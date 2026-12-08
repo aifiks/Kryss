@@ -7,8 +7,18 @@ vi.stubGlobal('localStorage', {
   removeItem: vi.fn((key) => { delete store[key]; }),
 });
 
-const { saveActivityPills } = await import('../../public/js/storage.js');
-const { initFeltLayout } = await import('../../public/js/felt-layout.js');
+const loadActivitiesMock = vi.fn();
+const chooseItemMock = vi.fn();
+
+vi.mock('../../public/js/api.js?v=v1.75.5', () => ({
+  loadActivities: loadActivitiesMock,
+}));
+vi.mock('../../public/js/species-search.js?v=v1.75.5', () => ({
+  chooseItem: chooseItemMock,
+}));
+
+const { saveActivityPills, loadActivityPills } = await import('../../public/js/storage.js');
+const { initFeltLayout, splitPillsIntoBalancedRows } = await import('../../public/js/felt-layout.js');
 
 function buildReportDom() {
   document.body.innerHTML = `
@@ -37,6 +47,7 @@ function buildReportDom() {
                   <input id="count" type="number" value="1" />
                 </div>
               </div>
+              <div id="results" class="results"></div>
               <input id="count-estimated" type="checkbox" />
               <input id="count-unknown" type="checkbox" />
               <input id="include-subtaxa" type="checkbox" />
@@ -59,6 +70,9 @@ function buildReportDom() {
                 <option value="23" data-canonical-label="Stasjonær">Stasjonær</option>
                 <option value="24" data-canonical-label="Rastende">Rastande</option>
                 <option value="25" data-canonical-label="Overflygende">Overflygande</option>
+                <option value="26" data-canonical-label="Næringssøkende">Næringssøkjande</option>
+                <option value="27" data-canonical-label="Syngende">Syngjande</option>
+                <option value="28" data-canonical-label="Hekkende">Hekkande</option>
               </select>
               <button type="button" id="activity-submit" disabled></button>
               <button type="button" id="extra-fields-open-btn"></button>
@@ -112,21 +126,185 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(document.getElementById('felt-bottom-nav')).toBeNull();
   });
 
-  it('slår alltid på underarter i søket, fjerner hurtigartrad og underart-knapp, viser Felt + og har Medobs nest nederst', () => {
+  it('har tilbake Underartar-valget (av som standard), Fleire felt-knapp, Medobs nest nederst og kort Meny-fane', () => {
     document.body.classList.add('layout-tommel', 'page-report');
     const dom = buildReportDom();
-    expect(document.getElementById('include-subtaxa').checked).toBe(false);
 
     initFeltLayout({ observations: [], selectedSpecies: null }, dom, {});
 
-    expect(document.getElementById('include-subtaxa').checked).toBe(true);
-    expect(document.getElementById('felt-quick-species')).toBeNull();
-    expect(document.getElementById('felt-btn-subtaxa')).toBeNull();
-    expect(document.getElementById('felt-btn-extra').textContent).toBe('Felt +');
+    // Underarter er av som standard og kan slås av/på via #felt-btn-subtaxa
+    const subtaxaCb = document.getElementById('include-subtaxa');
+    const subtaxaBtn = document.getElementById('felt-btn-subtaxa');
+    expect(subtaxaCb.checked).toBe(false);
+    expect(subtaxaBtn).not.toBeNull();
+    subtaxaBtn.click();
+    expect(subtaxaCb.checked).toBe(true);
+    expect(subtaxaBtn.classList.contains('has-value')).toBe(true);
 
+    // Fleire felt (nynorsk standardspråk) i stedet for Felt +, og kort «Meny» på bunnlinja som ligger direkte i body
+    expect(document.getElementById('felt-btn-extra').textContent).toBe('Fleire felt');
+    const nav = document.getElementById('felt-bottom-nav');
+    expect(nav.parentElement).toBe(document.body);
+    expect(nav.querySelector('[data-felt-nav-label="menu"]').textContent).toBe('Meny');
+
+    // Medobs er nest nederst og Flere … nederst i sidespalta
     const railBtns = Array.from(document.querySelectorAll('#felt-side-rail > .felt-rail-btn:not([hidden])'));
     expect(railBtns[railBtns.length - 2].id).toBe('felt-btn-medobs');
     expect(railBtns[railBtns.length - 1].id).toBe('felt-act-more');
+  });
+
+  it('fordeler aktivitetspiller likt på rader, og legger flest/bredest på nederste linje ved ulike antall', () => {
+    const mk = (n, isShort = true) =>
+      Array.from({ length: n }, (_, i) => ({ display: isShort ? `P${i}` : `Aktivitet ${i}`, isShort }));
+
+    // 5 korte piller -> 2 på øverste, 3 på nederste
+    expect(splitPillsIntoBalancedRows(mk(5, true)).map((r) => r.length)).toEqual([2, 3]);
+    // 6 korte piller -> 3 + 3 (like mange)
+    expect(splitPillsIntoBalancedRows(mk(6, true)).map((r) => r.length)).toEqual([3, 3]);
+    // 7 korte piller -> 3 + 4 (flest nederst)
+    expect(splitPillsIntoBalancedRows(mk(7, true)).map((r) => r.length)).toEqual([3, 4]);
+    // 8 korte piller -> 4 + 4 (like mange)
+    expect(splitPillsIntoBalancedRows(mk(8, true)).map((r) => r.length)).toEqual([4, 4]);
+    // 3 lange piller -> 1 øverst, 2 nederst
+    expect(splitPillsIntoBalancedRows(mk(3, false)).map((r) => r.length)).toEqual([1, 2]);
+  });
+
+  it('støtter dra-og-slepp-sortering av aktivitetspiller og lagrer ny rekkefølge', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    saveActivityPills(
+      [
+        { value: '23', label: 'Stasjonær', short: 'S' },
+        { value: '24', label: 'Rastende', short: 'R' },
+        { value: '25', label: 'Overflygende', short: 'O' },
+        { value: '26', label: 'Næringssøkende', short: 'N' },
+        { value: '27', label: 'Syngende', short: 'Sy' },
+      ],
+      '8'
+    );
+    const dom = buildReportDom();
+    const doCommit = vi.fn();
+    const state = {
+      observations: [],
+      selectedSpecies: { taxonName: 'Kjøttmeis', nynorsk: 'kjøtmeis' },
+      selectedSpeciesGroup: '8',
+    };
+
+    initFeltLayout(state, dom, { doCommit });
+
+    // 5 korte piller rendres som 2 rader: 2 øverst og 3 nederst
+    const rows = document.querySelectorAll('#felt-activity-grid .felt-activity-row');
+    expect(rows.length).toBe(2);
+    expect(rows[0].querySelectorAll('.felt-act-btn').length).toBe(2);
+    expect(rows[1].querySelectorAll('.felt-act-btn').length).toBe(3);
+
+    // Simuler HTML5 dra-og-slepp fra indeks 0 (S) til indeks 2 (O)
+    const pills = document.querySelectorAll('#felt-activity-grid .felt-act-btn');
+    pills[0].dispatchEvent(new Event('dragstart', { bubbles: true }));
+    pills[2].dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true }));
+    pills[2].dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
+
+    // Rekkefølgen er oppdatert i storage og ingen utilsiktet registrering skjedde
+    expect(doCommit).not.toHaveBeenCalled();
+    const saved = loadActivityPills('8');
+    expect(saved.map((p) => p.short)).toEqual(['R', 'O', 'S', 'N', 'Sy']);
+  });
+
+  it('viser eget justerbart tommeltastatur kun ved aktivt trykk i artsfeltet, skriver og velger beste treff på Neste', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildReportDom();
+    const state = {
+      observations: [],
+      selectedSpecies: null,
+      currentResults: [{ taxonName: 'Gråmåke', nynorsk: 'gråmåse' }],
+      activeIndex: 0,
+    };
+    const inputListener = vi.fn();
+    dom.input.addEventListener('input', inputListener);
+
+    initFeltLayout(state, dom, {});
+
+    // Skjult ved oppstart (også uten å reagere på programmatisk focus())
+    const kbWrap = document.getElementById('felt-thumb-kb');
+    expect(kbWrap.hidden).toBe(true);
+    expect(dom.input.getAttribute('inputmode')).toBe('none');
+    dom.input.focus();
+    expect(document.body.classList.contains('felt-kb-open')).toBe(false);
+
+    // Åpnes ved eksplisitt brukertrykk på søkefeltet
+    dom.input.click();
+    expect(kbWrap.hidden).toBe(false);
+    expect(document.body.classList.contains('felt-kb-open')).toBe(true);
+    expect(document.body.classList.contains('felt-thumb-kb-open')).toBe(true);
+
+    // Trykk bokstaver og slett
+    kbWrap.querySelector('[data-kb-key="g"]').click();
+    kbWrap.querySelector('[data-kb-key="r"]').click();
+    kbWrap.querySelector('[data-kb-key="å"]').click();
+    expect(dom.input.value).toBe('grå');
+    expect(inputListener).toHaveBeenCalledTimes(3);
+
+    kbWrap.querySelector('[data-kb-key="BACKSPACE"]').click();
+    expect(dom.input.value).toBe('gr');
+
+    // Juster bredde og høyde, og sjekk at størrelsen lagres + oppdaterer --felt-kb-h på seksjonen
+    kbWrap.querySelector('[data-kb-dw="6"]').click();
+    kbWrap.querySelector('[data-kb-dh="18"]').click();
+    const savedSize = JSON.parse(store['ao_thumb_kb_size_v1']);
+    expect(savedSize.widthPct).toBe(86);
+    expect(savedSize.heightPx).toBe(232);
+    expect(document.querySelector('.section-observasjon').style.getPropertyValue('--felt-kb-h')).toBe('232px');
+
+    // Trykk Neste -> velger beste treff og lukker tastaturet så bunnmenyen kommer tilbake
+    kbWrap.querySelector('#felt-kb-enter-btn').click();
+    expect(chooseItemMock).toHaveBeenCalledTimes(1);
+    expect(kbWrap.hidden).toBe(true);
+    expect(document.body.classList.contains('felt-kb-open')).toBe(false);
+  });
+
+  it('viser ALLE aktiviteter i Flere …-arket (høyt ark uten kutting)', async () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildReportDom();
+    const doCommit = vi.fn();
+    const state = {
+      observations: [],
+      selectedSpecies: { taxonName: 'Gråmåke', nynorsk: 'gråmåse' },
+    };
+    initFeltLayout(state, dom, { doCommit });
+
+    document.getElementById('felt-act-more').click();
+    await Promise.resolve();
+
+    const sheet = document.querySelector('.felt-sheet');
+    expect(sheet.classList.contains('is-tall')).toBe(true);
+    const items = document.querySelectorAll('#felt-all-activities-list .felt-option-btn');
+    expect(items.length).toBe(dom.activitySelect.options.length);
+
+    // Trykk på siste aktivitet registrerer direkte
+    items[items.length - 1].click();
+    expect(dom.activitySelect.value).toBe('28');
+    expect(doCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it('laster full aktivitetsliste via loadActivities dersom #activity bare har plassholdervalg', async () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildReportDom();
+    dom.activitySelect.innerHTML = '<option value="">Velg</option>';
+    loadActivitiesMock.mockResolvedValueOnce([
+      { value: '23', label: 'Stasjonær' },
+      { value: '24', label: 'Rastende' },
+      { value: '29', label: 'Spillende' },
+    ]);
+    const state = {
+      observations: [],
+      selectedSpecies: { taxonName: 'Gråmåke', nynorsk: 'gråmåse' },
+    };
+    initFeltLayout(state, dom, {});
+
+    document.getElementById('felt-act-more').click();
+    await vi.waitFor(() => {
+      expect(document.querySelectorAll('#felt-all-activities-list .felt-option-btn').length).toBe(4);
+    });
+    expect(loadActivitiesMock).toHaveBeenCalledTimes(1);
   });
 
   it('viser tydelige overskrifter for Antal og Aktivitet og oppdaterer ekte #count og ca.', () => {
@@ -176,45 +354,12 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(store['ao_hand_v1']).toBe('left');
   });
 
-  it('registrerer funnet direkte ved trykk på aktivitetspill og merker korte forkortelser individuelt', () => {
-    document.body.classList.add('layout-tommel', 'page-report');
-    saveActivityPills(
-      [
-        { value: '23', label: 'Stasjonær', short: 'S' },
-        { value: '24', label: 'Rastende', short: 'R' },
-        { value: '25', label: 'Overflygende' },
-      ],
-      '8'
-    );
-    const dom = buildReportDom();
-    const doCommit = vi.fn();
-    const state = {
-      observations: [],
-      selectedSpecies: { taxonName: 'Kjøttmeis', nynorsk: 'kjøtmeis' },
-      selectedSpeciesGroup: '8',
-    };
-
-    initFeltLayout(state, dom, { doCommit });
-
-    const pills = document.querySelectorAll('#felt-activity-grid .felt-act-btn');
-    expect(pills.length).toBe(3);
-    expect(pills[0].classList.contains('is-short-pill')).toBe(true);
-    expect(pills[1].classList.contains('is-short-pill')).toBe(true);
-    expect(pills[2].classList.contains('is-short-pill')).toBe(false);
-
-    pills[1].click();
-    expect(dom.activitySelect.disabled).toBe(false);
-    expect(dom.activitySelect.value).toBe('24');
-    expect(doCommit).toHaveBeenCalledTimes(1);
-  });
-
   it('plasserer 1K, 1K+, 2K og 2K+ nederst i Alder-arket og viser Kjønn som liste til høyre', () => {
     document.body.classList.add('layout-tommel', 'page-report');
     const dom = buildReportDom();
     const state = { observations: [], selectedSpecies: { taxonName: 'Gråmåke', nynorsk: 'gråmåse' } };
     initFeltLayout(state, dom, {});
 
-    // Alder-ark
     document.getElementById('felt-btn-age').click();
     const commonRow = document.getElementById('felt-age-common-row');
     expect(commonRow).not.toBeNull();
@@ -223,7 +368,6 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     commonRow.querySelectorAll('button')[1].click();
     expect(dom.ageSelect.value).toBe('1K+');
 
-    // Kjønn-ark som høyrejustert vertikal liste
     document.getElementById('felt-btn-gender').click();
     const genderList = document.getElementById('felt-gender-list');
     expect(genderList).not.toBeNull();
@@ -247,19 +391,16 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     const origSendParent = sendSection.parentElement;
     const sheetBody = document.getElementById('felt-sheet-body');
 
-    // Åpne lokalitets-ark
     document.querySelector('[data-felt-nav="site"]').click();
     expect(locSection.parentElement).toBe(sheetBody);
     expect(expandLocation).toHaveBeenCalledTimes(1);
 
-    // Åpne Lista-ark — både .section-liste og .section-handlinger (Send inn) under lista, uten #loc-pinned
     document.querySelector('[data-felt-nav="list"]').click();
     expect(locSection.parentElement).toBe(origLocParent);
     expect(listSection.parentElement).toBe(sheetBody);
     expect(sendSection.parentElement).toBe(sheetBody);
     expect(locPinned.parentElement).not.toBe(sheetBody);
 
-    // Lukk arket — begge skal tilbake til opprinnelig forelder
     document.getElementById('felt-sheet-close').click();
     expect(listSection.parentElement).toBe(origListParent);
     expect(sendSection.parentElement).toBe(origSendParent);
@@ -270,9 +411,11 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     const dom = buildReportDom();
     initFeltLayout({ observations: [], selectedSpecies: null }, dom, {});
 
-    const blurSpy = vi.spyOn(dom.input, 'blur');
+    dom.input.click();
+    expect(document.body.classList.contains('felt-kb-open')).toBe(true);
+
     document.getElementById('felt-kb-hide-btn').click();
-    expect(blurSpy).toHaveBeenCalledTimes(1);
     expect(document.body.classList.contains('felt-kb-open')).toBe(false);
+    expect(document.getElementById('felt-thumb-kb').hidden).toBe(true);
   });
 });

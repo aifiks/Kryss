@@ -3,31 +3,46 @@
  *
  * Bygger på den EKTE DOM-en, appState og alle modulene i main.js:
  *  - Ingen duplisert lagring, validering, sjeldenhetssjekk eller AO-sending.
- *  - Asymmetrisk to-kolonners cockpit (speilvendes for venstre hånd):
- *      * Sidefelt (venstre for høyrehendte): Felt +, Ukjent (hvis aktivert),
- *        Medobs (nest nederst) og Flere … (nederst). Underarter er alltid
- *        aktivt i søket uten egen knapp.
- *      * Tommelsone (høyre ~72%): tydelig Antal + «ca.», Alder + Kjønn, og
- *        ALLE konfigurerte aktivitetspiller med egen overskrift — skalert
- *        etter bredden på forkortelsen og med 1-trykks registrering.
- *  - Artssøk ligger nederst i arbeidsflaten (rett over tastaturet/navigasjonen)
- *    med trefflista oppover rett over skrivefeltet og beste treff nærmest feltet.
- *  - Bunn-arkene flytter inn ekte ① Lokasjon, ③ Lista di (+ ④ Send inn under
- *    lista) og ④ Send inn og setter dem alltid ryddig tilbake ved lukking, mens
- *    navigasjonslinja alltid forblir synlig nederst.
+ *  - Eget, justerbart norsk tommeltastatur forankret nede til høyre (speiles
+ *    for venstre hånd) med kun nødvendige bokstaver + Mellomrom/Backspace/Neste,
+ *    der brukeren selv kan dra eller trykke for å endre både bredde og høyde.
+ *  - Navigasjonslinja er fast forankret nederst til enhver tid, og skjules KUN
+ *    mens brukeren skriver inn artsnavn slik at artsfeltet ligger helt inntil
+ *    tastaturet med artsforslag oppover (beste treff nærmest skrivefeltet).
+ *  - Asymmetrisk to-kolonners cockpit:
+ *      * Sidefelt: Underarter, Flere felt (2 linjer ved behov), Ukjent (hvis på),
+ *        Medobs (nest nederst) og Flere … (nederst med ALLE aktiviteter).
+ *      * Tommelsone: Antal + ca., Alder (1K/1K+/2K/2K+ nederst) + Kjønn (liste
+ *        til høyre), og Aktivitetspiller med balanserte rader (flest/bredest på
+ *        nederste linje) og dra-og-slepp-sortering som lagres direkte.
+ *  - Lista er skjult fra den øvre flata på mobil og åpnes via Lista-knappen
+ *    (med Send inn-boksen rett under lista, i tillegg til egen Send inn-fane).
  */
 
 import { t } from './i18n.js?v=v1.75.5';
 import {
   loadActivityPills,
+  saveActivityPills,
   activityDisplayName,
   activityBokmalName,
   speciesDisplayName,
   loadAllowUnknownCount,
   loadMedobs,
 } from './storage.js?v=v1.75.5';
+import { loadActivities } from './api.js?v=v1.75.5';
+import { chooseItem } from './species-search.js?v=v1.75.5';
 
 const COMMON_AGES = ['1K', '1K+', '2K', '2K+'];
+const THUMB_KB_MODE_KEY = 'ao_thumb_kb_v1';
+const THUMB_KB_SIZE_KEY = 'ao_thumb_kb_size_v1';
+const DEFAULT_KB_SIZE = { widthPct: 80, heightPx: 214 };
+
+// Kun de helt nødvendige bokstavene for norske artsnavn (QWERTY-plassering)
+const THUMB_KB_ROWS = [
+  ['e', 'r', 't', 'y', 'u', 'i', 'o', 'p', 'å'],
+  ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'ø'],
+  ['c', 'v', 'b', 'n', 'm', 'æ', 'BACKSPACE'],
+];
 
 function escapeHtml(text) {
   return String(text ?? '')
@@ -55,6 +70,75 @@ function setCurrentHand(hand) {
   }
 }
 
+function isThumbKbEnabled() {
+  try {
+    return localStorage.getItem(THUMB_KB_MODE_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+function setThumbKbEnabled(enabled) {
+  try {
+    localStorage.setItem(THUMB_KB_MODE_KEY, enabled ? 'on' : 'off');
+  } catch {
+    // Ignorer
+  }
+}
+
+function loadKbSize() {
+  try {
+    const raw = localStorage.getItem(THUMB_KB_SIZE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        widthPct: Math.max(56, Math.min(100, Number(parsed.widthPct) || DEFAULT_KB_SIZE.widthPct)),
+        heightPx: Math.max(156, Math.min(340, Number(parsed.heightPx) || DEFAULT_KB_SIZE.heightPx)),
+      };
+    }
+  } catch {
+    // Ignorer
+  }
+  return { ...DEFAULT_KB_SIZE };
+}
+
+function saveKbSize(size) {
+  const clean = {
+    widthPct: Math.round(Math.max(56, Math.min(100, size.widthPct))),
+    heightPx: Math.round(Math.max(156, Math.min(340, size.heightPx))),
+  };
+  try {
+    localStorage.setItem(THUMB_KB_SIZE_KEY, JSON.stringify(clean));
+  } catch {
+    // Ignorer
+  }
+  return clean;
+}
+
+/**
+ * Fordel aktivitetspiller på balanserte rader med like mange per rad, eller
+ * flest/bredest på nederste rad (nærmest tommelen) ved odde fordeling.
+ */
+export function splitPillsIntoBalancedRows(items) {
+  const n = items.length;
+  if (n === 0) return [];
+  const maxLen = Math.max(...items.map((it) => (it.display || '').length));
+  const maxPerRow = maxLen <= 5 ? 4 : maxLen <= 10 ? 3 : 2;
+  const rowCount = Math.ceil(n / maxPerRow);
+  const base = Math.floor(n / rowCount);
+  const rem = n % rowCount;
+
+  // Øvre (rowCount - rem) rader får `base` piller, nederste `rem` rader får `base + 1`
+  const rows = [];
+  let cursor = 0;
+  for (let r = 0; r < rowCount; r++) {
+    const count = r >= rowCount - rem ? base + 1 : base;
+    rows.push(items.slice(cursor, cursor + count));
+    cursor += count;
+  }
+  return rows;
+}
+
 export function initFeltLayout(appState, dom, callbacks) {
   if (!document.body.classList.contains('layout-tommel')) return null;
 
@@ -70,12 +154,6 @@ export function initFeltLayout(appState, dom, callbacks) {
 
   if (!card || !listCol || !obsSection) return null;
 
-  // Underarter skal alltid være aktivt i søket i tommel-layout
-  const subtaxaCb = document.getElementById('include-subtaxa');
-  if (subtaxaCb && !subtaxaCb.checked) {
-    subtaxaCb.checked = true;
-  }
-
   // Lagre opprinnelige foreldre slik at ekte seksjoner alltid returneres ryddig
   const locHomeParent = locSection?.parentElement || null;
   const locHomeNext = locSection?.nextSibling || null;
@@ -88,6 +166,10 @@ export function initFeltLayout(appState, dom, callbacks) {
 
   let activeSheetKind = null;
   let baselineHeight = typeof window !== 'undefined' ? window.innerHeight : 0;
+  let thumbKbOpen = false;
+  let userWantsOsKb = false;
+  let kbSize = loadKbSize();
+  let suppressNextPillClick = false;
 
   // ------------------------------------------------------------------
   // 1. Flytt #loc-pinned øverst i lesesonen + legg inn ren tomt-kort
@@ -125,9 +207,8 @@ export function initFeltLayout(appState, dom, callbacks) {
   }
 
   // ------------------------------------------------------------------
-  // 3. Asymmetrisk tommel-cockpit i ② Registrer art
+  // 3. Søkefelt-knapper + Asymmetrisk tommel-cockpit i ② Registrer art
   // ------------------------------------------------------------------
-  // Tøm-knapp og skjul-tastatur-knapp inne i søkefeltet (i flex-flyt, null overlapp!)
   const searchWrap = dom.input?.closest('.input-wrap');
   const clearSearchBtn = document.createElement('button');
   clearSearchBtn.type = 'button';
@@ -153,15 +234,14 @@ export function initFeltLayout(appState, dom, callbacks) {
     searchWrap.appendChild(kbHideBtn);
   }
 
-  // Asymmetrisk 2-kolonners arbeidsflate:
-  // - Sidefelt (venstre for høyrehendte): Felt +, Ukjent (hvis aktivert),
-  //   Medobs (nest nederst) og Flere … (nederst).
-  // - Tommelsone (høyre ~72%): Antal + ca., Alder + Kjønn, Aktivitetspiller (1-trykk!)
+  // Sidefelt: Underarter, Flere felt (2 linjer ved behov), Ukjent (hvis på),
+  // Medobs (nest nederst), Flere … (nederst).
   const cockpitGrid = document.createElement('div');
   cockpitGrid.className = 'felt-cockpit-grid';
   cockpitGrid.id = 'felt-cockpit-grid';
   cockpitGrid.innerHTML = `
     <div class="felt-side-rail" id="felt-side-rail">
+      <button type="button" class="felt-rail-btn" id="felt-btn-subtaxa"></button>
       <button type="button" class="felt-rail-btn" id="felt-btn-extra"></button>
       <button type="button" class="felt-rail-btn" id="felt-btn-unknown" hidden></button>
       <button type="button" class="felt-rail-btn is-medobs" id="felt-btn-medobs"></button>
@@ -220,7 +300,73 @@ export function initFeltLayout(appState, dom, callbacks) {
   const moreActBtn = cockpitGrid.querySelector('#felt-act-more');
 
   // ------------------------------------------------------------------
-  // 4. Fast 5-faners bunnmeny (alltid synlig) + bunn-ark (Bottom Sheet)
+  // 4. Eget, justerbart tommeltastatur (nede til høyre / speilet venstre)
+  // ------------------------------------------------------------------
+  const thumbKbWrap = document.createElement('div');
+  thumbKbWrap.className = 'felt-thumb-kb-wrap';
+  thumbKbWrap.id = 'felt-thumb-kb';
+  thumbKbWrap.hidden = true;
+  thumbKbWrap.innerHTML = `
+    <div class="felt-thumb-kb-panel" id="felt-thumb-kb-panel">
+      <div class="felt-kb-toolbar">
+        <button type="button" class="felt-kb-resize-handle" id="felt-kb-resize-handle" aria-label="Endre størrelse">⤢</button>
+        <div class="felt-kb-size-group">
+          <span class="felt-kb-dim-lbl" id="felt-kb-lbl-w">B</span>
+          <button type="button" class="felt-kb-mini-btn" data-kb-dw="-6" aria-label="Smalere">−</button>
+          <button type="button" class="felt-kb-mini-btn" data-kb-dw="6" aria-label="Bredere">+</button>
+          <span class="felt-kb-dim-lbl" id="felt-kb-lbl-h">H</span>
+          <button type="button" class="felt-kb-mini-btn" data-kb-dh="-18" aria-label="Lavere">−</button>
+          <button type="button" class="felt-kb-mini-btn" data-kb-dh="18" aria-label="Høyere">+</button>
+        </div>
+        <button type="button" class="felt-kb-mini-btn is-os-btn" id="felt-kb-os-btn">OS</button>
+        <button type="button" class="felt-kb-mini-btn is-close-btn" id="felt-kb-close-btn">⌄</button>
+      </div>
+      <div class="felt-kb-keys" id="felt-kb-keys">
+        ${THUMB_KB_ROWS.map(
+          (row, rIdx) => `
+          <div class="felt-kb-row felt-kb-row-${rIdx}">
+            ${row
+              .map((k) =>
+                k === 'BACKSPACE'
+                  ? `<button type="button" class="felt-kb-key is-fn is-back" data-kb-key="BACKSPACE" aria-label="Slett">⌫</button>`
+                  : `<button type="button" class="felt-kb-key" data-kb-key="${k}">${k.toUpperCase()}</button>`
+              )
+              .join('')}
+          </div>
+        `
+        ).join('')}
+        <div class="felt-kb-row felt-kb-row-actions">
+          <button type="button" class="felt-kb-key is-space" data-kb-key=" " id="felt-kb-space-btn"></button>
+          <button type="button" class="felt-kb-key is-enter" data-kb-key="ENTER" id="felt-kb-enter-btn"></button>
+        </div>
+      </div>
+    </div>
+  `;
+  obsSection.appendChild(thumbKbWrap);
+
+  const thumbKbPanel = thumbKbWrap.querySelector('#felt-thumb-kb-panel');
+  const kbResizeHandle = thumbKbWrap.querySelector('#felt-kb-resize-handle');
+
+  function applyKbSize(next) {
+    kbSize = saveKbSize(next);
+    thumbKbPanel.style.setProperty('--felt-kb-w', `${kbSize.widthPct}%`);
+    thumbKbPanel.style.setProperty('--felt-kb-h', `${kbSize.heightPx}px`);
+    obsSection.style.setProperty('--felt-kb-h', `${kbSize.heightPx}px`);
+  }
+  applyKbSize(kbSize);
+
+  function applyInputMode() {
+    if (!dom.input) return;
+    if (isThumbKbEnabled()) {
+      dom.input.setAttribute('inputmode', 'none');
+    } else {
+      dom.input.setAttribute('inputmode', 'text');
+    }
+  }
+  applyInputMode();
+
+  // ------------------------------------------------------------------
+  // 5. Fast 5-faners bunnmeny + bunn-ark (Bottom Sheet)
   // ------------------------------------------------------------------
   const bottomNav = document.createElement('nav');
   bottomNav.className = 'felt-bottom-nav';
@@ -228,27 +374,27 @@ export function initFeltLayout(appState, dom, callbacks) {
   bottomNav.innerHTML = `
     <button type="button" class="felt-nav-tab is-active" data-felt-nav="register">
       <span class="felt-nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span>
-      <span data-felt-nav-label="register"></span>
+      <span class="felt-nav-lbl" data-felt-nav-label="register"></span>
     </button>
     <button type="button" class="felt-nav-tab" data-felt-nav="site">
       <span class="felt-nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></span>
-      <span data-felt-nav-label="site"></span>
+      <span class="felt-nav-lbl" data-felt-nav-label="site"></span>
     </button>
     <button type="button" class="felt-nav-tab" data-felt-nav="list">
       <span class="felt-nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span>
-      <span data-felt-nav-label="list"></span>
+      <span class="felt-nav-lbl" data-felt-nav-label="list"></span>
       <span class="felt-nav-badge" id="felt-nav-list-badge" hidden>0</span>
     </button>
     <button type="button" class="felt-nav-tab" data-felt-nav="send">
       <span class="felt-nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></span>
-      <span data-felt-nav-label="send"></span>
+      <span class="felt-nav-lbl" data-felt-nav-label="send"></span>
     </button>
     <button type="button" class="felt-nav-tab" data-felt-nav="menu">
       <span class="felt-nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span>
-      <span data-felt-nav-label="menu"></span>
+      <span class="felt-nav-lbl" data-felt-nav-label="menu"></span>
     </button>
   `;
-  card.appendChild(bottomNav);
+  document.body.appendChild(bottomNav);
 
   const sheetBackdrop = document.createElement('div');
   sheetBackdrop.className = 'felt-sheet-backdrop';
@@ -273,15 +419,42 @@ export function initFeltLayout(appState, dom, callbacks) {
   const navListBadge = bottomNav.querySelector('#felt-nav-list-badge');
 
   // ------------------------------------------------------------------
-  // 5. Tastatur-tilpasset visualViewport-håndtering (mobil)
+  // 6. Tastatur-tilstand (eget tommeltastatur + systemtastatur)
   // ------------------------------------------------------------------
   function isCompactMobile() {
     return typeof window !== 'undefined' && window.innerWidth < 900;
   }
 
+  function openThumbKeyboard() {
+    if (!isThumbKbEnabled()) return;
+    thumbKbOpen = true;
+    thumbKbWrap.hidden = false;
+    document.body.classList.add('felt-kb-open', 'felt-thumb-kb-open');
+    document.documentElement.style.removeProperty('--felt-vvh');
+    document.documentElement.style.removeProperty('--felt-vvt');
+  }
+
+  function closeKeyboard() {
+    thumbKbOpen = false;
+    userWantsOsKb = false;
+    thumbKbWrap.hidden = true;
+    document.body.classList.remove('felt-kb-open', 'felt-thumb-kb-open');
+    document.documentElement.style.removeProperty('--felt-vvh');
+    document.documentElement.style.removeProperty('--felt-vvt');
+    if (dom.input && document.activeElement === dom.input) {
+      dom.input.blur();
+    }
+  }
+
   function updateKeyboardViewport() {
-    if (!isCompactMobile()) {
-      document.body.classList.remove('felt-kb-open');
+    // Eget tommeltastatur styrer felt-kb-open direkte uten å bruke visualViewport-krymping
+    if (thumbKbOpen) {
+      document.body.classList.add('felt-kb-open', 'felt-thumb-kb-open');
+      return;
+    }
+
+    if (!isCompactMobile() || isThumbKbEnabled()) {
+      document.body.classList.remove('felt-kb-open', 'felt-thumb-kb-open');
       document.documentElement.style.removeProperty('--felt-vvh');
       document.documentElement.style.removeProperty('--felt-vvt');
       return;
@@ -298,10 +471,10 @@ export function initFeltLayout(appState, dom, callbacks) {
     const vvt = vv ? vv.offsetTop : 0;
     const shrunk = baselineHeight > 0 && vvh < baselineHeight - 110;
     const searchFocused = document.activeElement === dom.input;
-    const isTouch = typeof navigator !== 'undefined' && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window);
-    const kbOpen = (shrunk && (searchFocused || !sheetBackdrop.hidden)) || (searchFocused && isTouch);
+    const kbOpen = (shrunk && searchFocused) || (userWantsOsKb && searchFocused);
 
     document.body.classList.toggle('felt-kb-open', kbOpen);
+    document.body.classList.remove('felt-thumb-kb-open');
     if (kbOpen) {
       document.documentElement.style.setProperty('--felt-vvh', `${Math.round(vvh)}px`);
       document.documentElement.style.setProperty('--felt-vvt', `${Math.round(vvt)}px`);
@@ -320,17 +493,174 @@ export function initFeltLayout(appState, dom, callbacks) {
   }
 
   if (dom.input) {
-    dom.input.addEventListener('focus', () => {
-      updateKeyboardViewport();
-      setTimeout(updateKeyboardViewport, 120);
-    });
+    // Åpne tastatur kun ved eksplisitt brukertrykk i søkefeltet (ikke ved
+    // programmatisk .focus() etter observasjonsregistrering!)
+    const handleUserActivateSearch = () => {
+      if (isThumbKbEnabled()) {
+        openThumbKeyboard();
+      } else {
+        userWantsOsKb = true;
+        updateKeyboardViewport();
+        setTimeout(updateKeyboardViewport, 140);
+      }
+    };
+    dom.input.addEventListener('pointerdown', handleUserActivateSearch);
+    dom.input.addEventListener('click', handleUserActivateSearch);
     dom.input.addEventListener('blur', () => {
-      setTimeout(updateKeyboardViewport, 120);
+      if (!thumbKbOpen) {
+        userWantsOsKb = false;
+        setTimeout(updateKeyboardViewport, 120);
+      }
+    });
+  }
+
+  // Lukk tommeltastaturet idet brukeren trykker på et treff i #results
+  const resultsEl = document.getElementById('results');
+  if (resultsEl) {
+    resultsEl.addEventListener('click', (e) => {
+      if (e.target.closest('.result-item')) {
+        setTimeout(() => {
+          closeKeyboard();
+          syncAll();
+        }, 0);
+      }
     });
   }
 
   // ------------------------------------------------------------------
-  // 6. Hjelpefunksjoner for bunn-ark og sikker retur av ekte seksjoner
+  // 7. Tastetrykk + dra-størrelse på tommeltastaturet
+  // ------------------------------------------------------------------
+  function handleThumbKey(key) {
+    if (!dom.input) return;
+
+    if (key === 'ENTER') {
+      // Velg beste treff (#1) dersom det finnes artsforslag, og lukk tastaturet
+      if (Array.isArray(appState.currentResults) && appState.currentResults.length > 0) {
+        const idx = appState.activeIndex >= 0 ? appState.activeIndex : 0;
+        chooseItem(idx, appState, dom, callbacks);
+      }
+      closeKeyboard();
+      syncAll();
+      return;
+    }
+
+    const pending = dom.input.dataset.pendingClear === 'true';
+    const hasSelection =
+      typeof dom.input.selectionStart === 'number' &&
+      typeof dom.input.selectionEnd === 'number' &&
+      dom.input.selectionEnd > dom.input.selectionStart &&
+      dom.input.selectionStart === 0 &&
+      dom.input.selectionEnd === dom.input.value.length;
+
+    if (key === 'BACKSPACE') {
+      if (pending || hasSelection) {
+        dom.input.value = '';
+      } else {
+        dom.input.value = dom.input.value.slice(0, -1);
+      }
+    } else {
+      if (pending || hasSelection) {
+        dom.input.value = key;
+      } else {
+        dom.input.value += key;
+      }
+    }
+
+    dom.input.dispatchEvent(new Event('input', { bubbles: true }));
+    syncAll();
+  }
+
+  // Mousedown preventDefault slik at tastetrykk ikke stjeler fokus fra #search
+  thumbKbWrap.addEventListener('mousedown', (e) => e.preventDefault());
+
+  let backspaceHoldTimer = null;
+  let backspaceRepeatTimer = null;
+  function clearBackspaceRepeat() {
+    clearTimeout(backspaceHoldTimer);
+    clearInterval(backspaceRepeatTimer);
+    backspaceHoldTimer = null;
+    backspaceRepeatTimer = null;
+  }
+
+  thumbKbWrap.addEventListener('pointerdown', (e) => {
+    const keyBtn = e.target.closest('[data-kb-key]');
+    if (!keyBtn) return;
+    const key = keyBtn.dataset.kbKey;
+    if (key === 'BACKSPACE') {
+      clearBackspaceRepeat();
+      backspaceHoldTimer = setTimeout(() => {
+        backspaceRepeatTimer = setInterval(() => handleThumbKey('BACKSPACE'), 75);
+      }, 380);
+    }
+  });
+  thumbKbWrap.addEventListener('pointerup', clearBackspaceRepeat);
+  thumbKbWrap.addEventListener('pointercancel', clearBackspaceRepeat);
+  thumbKbWrap.addEventListener('pointerleave', clearBackspaceRepeat);
+
+  thumbKbWrap.addEventListener('click', (e) => {
+    const keyBtn = e.target.closest('[data-kb-key]');
+    if (keyBtn) {
+      handleThumbKey(keyBtn.dataset.kbKey);
+      return;
+    }
+    const dwBtn = e.target.closest('[data-kb-dw]');
+    if (dwBtn) {
+      applyKbSize({ widthPct: kbSize.widthPct + Number(dwBtn.dataset.kbDw), heightPx: kbSize.heightPx });
+      return;
+    }
+    const dhBtn = e.target.closest('[data-kb-dh]');
+    if (dhBtn) {
+      applyKbSize({ widthPct: kbSize.widthPct, heightPx: kbSize.heightPx + Number(dhBtn.dataset.kbDh) });
+      return;
+    }
+  });
+
+  thumbKbWrap.querySelector('#felt-kb-close-btn').addEventListener('click', closeKeyboard);
+  thumbKbWrap.querySelector('#felt-kb-os-btn').addEventListener('click', () => {
+    setThumbKbEnabled(false);
+    applyInputMode();
+    closeKeyboard();
+    userWantsOsKb = true;
+    dom.input?.focus();
+    updateKeyboardViewport();
+  });
+
+  // Dra hjørnehåndtaket for å justere bredde og høyde direkte med finger/mus
+  kbResizeHandle.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startW = kbSize.widthPct;
+    const startH = kbSize.heightPx;
+    const vw = Math.max(320, window.innerWidth || 390);
+    const isLeft = getCurrentHand() === 'left';
+
+    kbResizeHandle.setPointerCapture?.(e.pointerId);
+
+    const onMove = (ev) => {
+      // Høyrehendt: dra mot venstre øker bredden; venstrehendt: dra mot høyre øker bredden
+      const dx = isLeft ? ev.clientX - startX : startX - ev.clientX;
+      // Dra oppover øker høyden
+      const dy = startY - ev.clientY;
+      applyKbSize({
+        widthPct: startW + (dx / vw) * 100,
+        heightPx: startH + dy,
+      });
+    };
+
+    const onUp = () => {
+      kbResizeHandle.removeEventListener('pointermove', onMove);
+      kbResizeHandle.removeEventListener('pointerup', onUp);
+      kbResizeHandle.removeEventListener('pointercancel', onUp);
+    };
+
+    kbResizeHandle.addEventListener('pointermove', onMove);
+    kbResizeHandle.addEventListener('pointerup', onUp);
+    kbResizeHandle.addEventListener('pointercancel', onUp);
+  });
+
+  // ------------------------------------------------------------------
+  // 8. Bunn-ark og sikker retur av ekte seksjoner
   // ------------------------------------------------------------------
   function restoreMountedSections() {
     if (locSection && locHomeParent && locSection.parentElement !== locHomeParent) {
@@ -354,15 +684,6 @@ export function initFeltLayout(appState, dom, callbacks) {
     });
   }
 
-  function dismissKeyboardIfFocused() {
-    if (dom.input && document.activeElement === dom.input) {
-      dom.input.blur();
-    }
-    document.body.classList.remove('felt-kb-open');
-    document.documentElement.style.removeProperty('--felt-vvh');
-    document.documentElement.style.removeProperty('--felt-vvt');
-  }
-
   function closeSheet() {
     restoreMountedSections();
     sheetBody.innerHTML = '';
@@ -373,7 +694,7 @@ export function initFeltLayout(appState, dom, callbacks) {
   }
 
   function openCustomSheet(kind, title, html, onMount, { tall = false } = {}) {
-    dismissKeyboardIfFocused();
+    closeKeyboard();
     restoreMountedSections();
     activeSheetKind = kind;
     sheetEl.classList.toggle('is-tall', tall);
@@ -389,7 +710,7 @@ export function initFeltLayout(appState, dom, callbacks) {
       closeSheet();
       return;
     }
-    dismissKeyboardIfFocused();
+    closeKeyboard();
     restoreMountedSections();
     activeSheetKind = 'site';
     setActiveTab('site');
@@ -411,7 +732,7 @@ export function initFeltLayout(appState, dom, callbacks) {
       closeSheet();
       return;
     }
-    dismissKeyboardIfFocused();
+    closeKeyboard();
     restoreMountedSections();
     activeSheetKind = 'list';
     setActiveTab('list');
@@ -420,16 +741,9 @@ export function initFeltLayout(appState, dom, callbacks) {
     sheetTitle.textContent = t('felt.sheet.list_title', { n });
     sheetClose.textContent = t('felt.sheet.done');
     sheetBody.innerHTML = '';
-    if (listSection) {
-      sheetBody.appendChild(listSection);
-    }
-    // Vis også Send inn-boksen rett under lista i Lista-arket
-    if (sendSection) {
-      sheetBody.appendChild(sendSection);
-    }
-    if (clearWrap) {
-      sheetBody.appendChild(clearWrap);
-    }
+    if (listSection) sheetBody.appendChild(listSection);
+    if (sendSection) sheetBody.appendChild(sendSection);
+    if (clearWrap) sheetBody.appendChild(clearWrap);
     sheetBackdrop.hidden = false;
     sheetBody.scrollTop = 0;
   }
@@ -439,7 +753,7 @@ export function initFeltLayout(appState, dom, callbacks) {
       closeSheet();
       return;
     }
-    dismissKeyboardIfFocused();
+    closeKeyboard();
     restoreMountedSections();
     activeSheetKind = 'send';
     setActiveTab('send');
@@ -452,8 +766,25 @@ export function initFeltLayout(appState, dom, callbacks) {
   }
 
   // ------------------------------------------------------------------
-  // 7. Registrer direkte via aktivitetspill (samme logikk som standard-pills)
+  // 9. Registrer direkte via aktivitetspill + dra-og-slepp-sortering
   // ------------------------------------------------------------------
+  function getActiveSpeciesGroupId() {
+    return String(document.getElementById('species-group-select')?.value || appState.selectedSpeciesGroup || '8');
+  }
+
+  function reorderActivityPills(fromIndex, toIndex) {
+    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return false;
+    const gid = getActiveSpeciesGroupId();
+    const pills = loadActivityPills(gid);
+    if (fromIndex >= pills.length || toIndex >= pills.length) return false;
+    const next = pills.slice();
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+    saveActivityPills(next, gid);
+    syncActivityUI();
+    return true;
+  }
+
   function commitWithActivityOption(matchValue, matchCanonicalNb) {
     if (!dom.activitySelect) return;
     const hasLocation = !!(dom.placeInput && dom.placeInput.value.trim());
@@ -480,11 +811,120 @@ export function initFeltLayout(appState, dom, callbacks) {
       dom.activitySubmitBtn.disabled = false;
       dom.activitySubmitBtn.click();
     }
+    // Sørg for at tastaturet forblir lukket etter registrering så navigasjon og cockpit vises
+    closeKeyboard();
     syncAll();
   }
 
+  // Dra-og-slepp på aktivitetspiller (støtter både touch og mus uten feilregistrering)
+  let dragState = null;
+
+  activityGrid.addEventListener('pointerdown', (e) => {
+    const btn = e.target.closest('.felt-act-btn');
+    if (!btn) return;
+    const fromIdx = Number(btn.dataset.feltActIdx);
+    if (!Number.isFinite(fromIdx)) return;
+
+    dragState = {
+      pointerId: e.pointerId,
+      fromIdx,
+      toIdx: fromIdx,
+      startX: e.clientX,
+      startY: e.clientY,
+      active: false,
+      btn,
+      holdTimer: setTimeout(() => {
+        if (!dragState) return;
+        dragState.active = true;
+        btn.classList.add('is-dragging');
+        activityGrid.classList.add('is-reordering');
+      }, 280),
+    };
+  });
+
+  activityGrid.addEventListener('pointermove', (e) => {
+    if (!dragState || e.pointerId !== dragState.pointerId) return;
+    const dist = Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY);
+    if (!dragState.active && dist > 12) {
+      clearTimeout(dragState.holdTimer);
+      dragState.active = true;
+      dragState.btn.classList.add('is-dragging');
+      activityGrid.classList.add('is-reordering');
+    }
+    if (!dragState.active) return;
+
+    const hitEl = typeof document.elementFromPoint === 'function'
+      ? document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.felt-act-btn')
+      : null;
+    activityGrid.querySelectorAll('.felt-act-btn.is-drop-target').forEach((el) => el.classList.remove('is-drop-target'));
+    if (hitEl && activityGrid.contains(hitEl)) {
+      const targetIdx = Number(hitEl.dataset.feltActIdx);
+      if (Number.isFinite(targetIdx) && targetIdx !== dragState.fromIdx) {
+        dragState.toIdx = targetIdx;
+        hitEl.classList.add('is-drop-target');
+      }
+    }
+  });
+
+  function finishPillDrag(commitReorder) {
+    if (!dragState) return;
+    clearTimeout(dragState.holdTimer);
+    const { active, fromIdx, toIdx, btn } = dragState;
+    btn.classList.remove('is-dragging');
+    activityGrid.classList.remove('is-reordering');
+    activityGrid.querySelectorAll('.felt-act-btn.is-drop-target').forEach((el) => el.classList.remove('is-drop-target'));
+    dragState = null;
+
+    if (active) {
+      suppressNextPillClick = true;
+      setTimeout(() => { suppressNextPillClick = false; }, 120);
+      if (commitReorder && fromIdx !== toIdx) {
+        reorderActivityPills(fromIdx, toIdx);
+      }
+    }
+  }
+
+  activityGrid.addEventListener('pointerup', () => finishPillDrag(true));
+  activityGrid.addEventListener('pointercancel', () => finishPillDrag(false));
+
+  // Støtt også HTML5 dra-og-slepp på PC-mus
+  let html5DragFrom = null;
+  activityGrid.addEventListener('dragstart', (e) => {
+    const btn = e.target.closest('.felt-act-btn');
+    if (!btn) return;
+    html5DragFrom = Number(btn.dataset.feltActIdx);
+    btn.classList.add('is-dragging');
+    e.dataTransfer?.setData('text/plain', String(html5DragFrom));
+  });
+  activityGrid.addEventListener('dragover', (e) => {
+    const btn = e.target.closest('.felt-act-btn');
+    if (!btn || html5DragFrom === null) return;
+    e.preventDefault();
+    activityGrid.querySelectorAll('.felt-act-btn.is-drop-target').forEach((el) => el.classList.remove('is-drop-target'));
+    if (Number(btn.dataset.feltActIdx) !== html5DragFrom) {
+      btn.classList.add('is-drop-target');
+    }
+  });
+  activityGrid.addEventListener('drop', (e) => {
+    const btn = e.target.closest('.felt-act-btn');
+    if (!btn || html5DragFrom === null) return;
+    e.preventDefault();
+    const toIdx = Number(btn.dataset.feltActIdx);
+    const fromIdx = html5DragFrom;
+    html5DragFrom = null;
+    suppressNextPillClick = true;
+    setTimeout(() => { suppressNextPillClick = false; }, 120);
+    reorderActivityPills(fromIdx, toIdx);
+  });
+  activityGrid.addEventListener('dragend', () => {
+    html5DragFrom = null;
+    activityGrid.querySelectorAll('.felt-act-btn').forEach((el) => {
+      el.classList.remove('is-dragging', 'is-drop-target');
+    });
+  });
+
   // ------------------------------------------------------------------
-  // 8. Synkronisering med ekte tilstand
+  // 10. Synkronisering med ekte tilstand
   // ------------------------------------------------------------------
   function setCountValue(nextVal) {
     if (!dom.countInput) return;
@@ -523,11 +963,11 @@ export function initFeltLayout(appState, dom, callbacks) {
     kbHideBtn.title = t('felt.kb.hide');
     kbHideBtn.setAttribute('aria-label', t('felt.kb.hide'));
 
-    // Hold underarter alltid påslått i søket
-    const cb = document.getElementById('include-subtaxa');
-    if (cb && !cb.checked) {
-      cb.checked = true;
-    }
+    thumbKbWrap.querySelector('#felt-kb-lbl-w').textContent = t('felt.kb.width_short');
+    thumbKbWrap.querySelector('#felt-kb-lbl-h').textContent = t('felt.kb.height_short');
+    thumbKbWrap.querySelector('#felt-kb-space-btn').textContent = t('felt.kb.space');
+    thumbKbWrap.querySelector('#felt-kb-enter-btn').textContent = `↵ ${t('felt.kb.next')}`;
+    kbResizeHandle.title = t('felt.kb.resize_title');
   }
 
   function syncLocationVisibility() {
@@ -601,19 +1041,29 @@ export function initFeltLayout(appState, dom, callbacks) {
       activityHint.textContent = t('felt.activity.tap_to_register', { art: spName });
     }
 
-    const activeGroupId = document.getElementById('species-group-select')?.value || appState.selectedSpeciesGroup || '8';
-    const pills = loadActivityPills(String(activeGroupId));
+    const pills = loadActivityPills(getActiveSpeciesGroupId());
+    const decorated = pills.map((p, idx) => {
+      const labelNb = p.label ?? '';
+      const translated = activityDisplayName(labelNb);
+      const short = (p.short || '').trim();
+      const display = short || translated;
+      return { p, idx, labelNb, translated, display, isShort: display.length <= 3 };
+    });
 
-    // Hver pill skalerer naturlig etter bredden på egen etikett/forkortelse
-    activityGrid.innerHTML = pills
-      .map((p) => {
-        const labelNb = p.label ?? '';
-        const translated = activityDisplayName(labelNb);
-        const short = (p.short || '').trim();
-        const display = short || translated;
-        const isShort = display.length <= 3;
-        return `<button type="button" class="felt-act-btn${isShort ? ' is-short-pill' : ''}" data-felt-act-val="${escapeHtml(p.value ?? '')}" data-felt-act-nb="${escapeHtml(labelNb)}" title="${escapeHtml(translated)}">${escapeHtml(display)}</button>`;
-      })
+    const rows = splitPillsIntoBalancedRows(decorated);
+    activityGrid.innerHTML = rows
+      .map(
+        (row) => `
+          <div class="felt-activity-row">
+            ${row
+              .map(
+                ({ p, idx, labelNb, translated, display, isShort }) =>
+                  `<button type="button" draggable="true" class="felt-act-btn${isShort ? ' is-short-pill' : ''}" data-felt-act-idx="${idx}" data-felt-act-val="${escapeHtml(p.value ?? '')}" data-felt-act-nb="${escapeHtml(labelNb)}" title="${escapeHtml(translated)}">${escapeHtml(display)}</button>`
+              )
+              .join('')}
+          </div>
+        `
+      )
       .join('');
   }
 
@@ -621,7 +1071,6 @@ export function initFeltLayout(appState, dom, callbacks) {
     const hasLocation = !!(dom.placeInput && dom.placeInput.value.trim());
     const hasSpecies = !!appState.selectedSpecies;
 
-    // Alder & Kjønn rett over aktivitetspillene (bestemmes før 1-trykks registrering)
     const ageVal = dom.ageSelect?.value || '';
     const ageBtn = attrRow.querySelector('#felt-btn-age');
     ageBtn.textContent = ageVal ? `${t('felt.detail.age')}: ${ageVal}` : `${t('felt.detail.age')} ▾`;
@@ -637,7 +1086,12 @@ export function initFeltLayout(appState, dom, callbacks) {
     genderBtn.classList.toggle('has-value', Boolean(genderVal));
     genderBtn.disabled = !hasLocation || !hasSpecies;
 
-    // Sidefeltet: Felt +, Ukjent (hvis på), Medobs (nest nederst), Flere … (nederst)
+    // Sidefelt: Underarter, Flere felt (2 linjer ved behov), Ukjent, Medobs (nest nederst), Flere …
+    const subtaxaCb = document.getElementById('include-subtaxa');
+    const subBtn = cockpitGrid.querySelector('#felt-btn-subtaxa');
+    subBtn.textContent = t('felt.detail.subtaxa');
+    subBtn.classList.toggle('has-value', Boolean(subtaxaCb && subtaxaCb.checked));
+
     const extraBtn = cockpitGrid.querySelector('#felt-btn-extra');
     const hasExtra = document.getElementById('extra-fields-open-btn')?.classList.contains('has-extra');
     extraBtn.textContent = t('felt.detail.extra');
@@ -677,7 +1131,7 @@ export function initFeltLayout(appState, dom, callbacks) {
   }
 
   // ------------------------------------------------------------------
-  // 9. Bunn-ark for 123-tallpad, aktivitet, alder, kjønn og meny
+  // 11. Bunn-ark for 123-tallpad, alle aktiviteter, alder, kjønn og meny
   // ------------------------------------------------------------------
   function openNumpadSheet() {
     let buffer = dom.countInput?.value || '1';
@@ -744,9 +1198,33 @@ export function initFeltLayout(appState, dom, callbacks) {
     });
   }
 
-  function openActivitiesSheet() {
+  async function openActivitiesSheet() {
     const sel = dom.activitySelect;
     if (!sel) return;
+
+    // Dersom #activity av en eller annen grunn ikke er fylt ennå, last full liste fra /data/activities.json
+    if (sel.options.length <= 1) {
+      try {
+        const list = await loadActivities();
+        if (Array.isArray(list) && list.length > 0) {
+          sel.innerHTML = '';
+          const noneOpt = document.createElement('option');
+          noneOpt.value = '';
+          noneOpt.textContent = t('index.common.not_specified');
+          sel.appendChild(noneOpt);
+          list.forEach((a) => {
+            const opt = document.createElement('option');
+            opt.value = a.value;
+            opt.dataset.canonicalLabel = a.label;
+            opt.textContent = activityDisplayName(a.label);
+            sel.appendChild(opt);
+          });
+        }
+      } catch {
+        // Vis det som allerede finnes i #activity
+      }
+    }
+
     const options = Array.from(sel.options).map((opt, idx) => ({
       idx,
       value: opt.value,
@@ -755,7 +1233,7 @@ export function initFeltLayout(appState, dom, callbacks) {
     }));
 
     const html = `
-      <div class="felt-option-list">
+      <div class="felt-option-list" id="felt-all-activities-list">
         ${options
           .map(
             (o) => `
@@ -768,19 +1246,24 @@ export function initFeltLayout(appState, dom, callbacks) {
           .join('')}
       </div>
     `;
-    openCustomSheet('activity', t('felt.activity.sheet_commit_title'), html, (body) => {
-      body.querySelectorAll('[data-act-idx]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const val = btn.dataset.actVal;
-          const nb = btn.dataset.actNb;
-          closeSheet();
-          commitWithActivityOption(val, nb);
+    openCustomSheet(
+      'activity',
+      t('felt.activity.sheet_commit_title'),
+      html,
+      (body) => {
+        body.querySelectorAll('[data-act-idx]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const val = btn.dataset.actVal;
+            const nb = btn.dataset.actNb;
+            closeSheet();
+            commitWithActivityOption(val, nb);
+          });
         });
-      });
-    });
+      },
+      { tall: true }
+    );
   }
 
-  // Alder: mest brukte (1K, 1K+, 2K, 2K+) plasseres NEDERST, nærmest tommelen
   function openAgeSheet() {
     const selectEl = dom.ageSelect;
     if (!selectEl) return;
@@ -835,7 +1318,6 @@ export function initFeltLayout(appState, dom, callbacks) {
     });
   }
 
-  // Kjønn: vertikal liste langs høyre side av skjermen (lett tilgjengelig for tommelen)
   function openGenderSheet() {
     const selectEl = dom.genderSelect;
     if (!selectEl) return;
@@ -882,6 +1364,7 @@ export function initFeltLayout(appState, dom, callbacks) {
     const aoStatusText = document.getElementById('ao-status-dot')?.textContent?.trim() || '';
     const hand = getCurrentHand();
     const isDark = !document.body.classList.contains('theme-light');
+    const useThumb = isThumbKbEnabled();
 
     const html = `
       <div class="felt-option-list">
@@ -896,6 +1379,10 @@ export function initFeltLayout(appState, dom, callbacks) {
         <button type="button" class="felt-option-btn" id="felt-m-hand">
           <span>${escapeHtml(t('felt.menu.hand'))}</span>
           <span class="felt-option-sub">${escapeHtml(hand === 'left' ? t('felt.menu.hand_left') : t('felt.menu.hand_right'))} ⇄</span>
+        </button>
+        <button type="button" class="felt-option-btn" id="felt-m-kb">
+          <span>${escapeHtml(t('felt.menu.keyboard'))}</span>
+          <span class="felt-option-sub">${escapeHtml(useThumb ? t('felt.kb.use_thumb') : t('felt.kb.use_system'))} ⇄</span>
         </button>
         <button type="button" class="felt-option-btn" id="felt-m-theme">
           <span>${escapeHtml(t('felt.menu.theme'))}</span>
@@ -947,6 +1434,12 @@ export function initFeltLayout(appState, dom, callbacks) {
         activeSheetKind = null;
         openMenuSheet();
       });
+      body.querySelector('#felt-m-kb').addEventListener('click', () => {
+        setThumbKbEnabled(!isThumbKbEnabled());
+        applyInputMode();
+        activeSheetKind = null;
+        openMenuSheet();
+      });
       body.querySelector('#felt-m-theme').addEventListener('click', () => {
         toggleQuickTheme();
         activeSheetKind = null;
@@ -977,7 +1470,7 @@ export function initFeltLayout(appState, dom, callbacks) {
   }
 
   // ------------------------------------------------------------------
-  // 10. Event-koblinger
+  // 12. Event-koblinger
   // ------------------------------------------------------------------
   handBtn.addEventListener('click', () => {
     setCurrentHand(getCurrentHand() === 'right' ? 'left' : 'right');
@@ -1005,29 +1498,24 @@ export function initFeltLayout(appState, dom, callbacks) {
     }, true);
   }
 
-  // Tøm søkefelt og skjul tastatur
   clearSearchBtn.addEventListener('mousedown', (e) => e.preventDefault());
   clearSearchBtn.addEventListener('click', () => {
     if (!dom.input) return;
     dom.input.value = '';
     dom.input.dispatchEvent(new Event('input', { bubbles: true }));
-    dom.input.focus();
+    if (isThumbKbEnabled()) {
+      openThumbKeyboard();
+    } else {
+      userWantsOsKb = true;
+      dom.input.focus();
+      updateKeyboardViewport();
+    }
     syncAll();
   });
 
   kbHideBtn.addEventListener('click', () => {
     dom.input?.blur();
-    dismissKeyboardIfFocused();
-  });
-
-  // Hindre at hurtigtrykk på antall/ca./aktivitetspiller lukker aktivt tastatur under registrering
-  [countCockpit, activityGrid].forEach((el) => {
-    el.addEventListener('mousedown', (e) => {
-      const btn = e.target.closest('button');
-      if (document.activeElement === dom.input && btn && btn.id !== 'felt-count-readout') {
-        e.preventDefault();
-      }
-    });
+    closeKeyboard();
   });
 
   // Antall-knapper og ca.-knapp
@@ -1051,18 +1539,26 @@ export function initFeltLayout(appState, dom, callbacks) {
     }
   });
 
-  // Aktivitetspiller -> REGISTRERER FUNNET UMIDDELBART VED TRYKK
+  // Aktivitetspiller -> REGISTRERER FUNNET UMIDDELBART VED TRYKK (ikke ved dra-og-slepp)
   activityGrid.addEventListener('click', (e) => {
+    if (suppressNextPillClick) return;
     const actBtn = e.target.closest('[data-felt-act-nb]');
     if (!actBtn) return;
     commitWithActivityOption(actBtn.dataset.feltActVal, actBtn.dataset.feltActNb);
   });
 
-  // Alder (1K/1K+/2K/2K+ nærmest tommel) og Kjønn (liste til høyre)
   attrRow.querySelector('#felt-btn-age').addEventListener('click', openAgeSheet);
   attrRow.querySelector('#felt-btn-gender').addEventListener('click', openGenderSheet);
 
-  // Sidefelt-knapper (Felt +, Ukjent, Medobs nest nederst, Flere … nederst)
+  // Sidefelt: Underarter, Flere felt, Ukjent, Medobs (nest nederst), Flere … (nederst)
+  cockpitGrid.querySelector('#felt-btn-subtaxa').addEventListener('click', () => {
+    const cb = document.getElementById('include-subtaxa');
+    if (cb) {
+      cb.checked = !cb.checked;
+      cb.dispatchEvent(new Event('change', { bubbles: true }));
+      syncAll();
+    }
+  });
   cockpitGrid.querySelector('#felt-btn-extra').addEventListener('click', () => {
     document.getElementById('extra-fields-open-btn')?.click();
   });
@@ -1077,7 +1573,7 @@ export function initFeltLayout(appState, dom, callbacks) {
   });
   moreActBtn.addEventListener('click', openActivitiesSheet);
 
-  // Bunnmeny (alltid synlig og klikkbar)
+  // Bunnmeny
   bottomNav.addEventListener('click', (e) => {
     const tab = e.target.closest('[data-felt-nav]');
     if (!tab) return;
@@ -1086,8 +1582,12 @@ export function initFeltLayout(appState, dom, callbacks) {
       closeSheet();
       if (!(dom.placeInput && dom.placeInput.value.trim())) {
         openSiteSheet();
+      } else if (isThumbKbEnabled()) {
+        openThumbKeyboard();
       } else {
+        userWantsOsKb = true;
         dom.input?.focus();
+        updateKeyboardViewport();
       }
     } else if (target === 'site') {
       openSiteSheet();
@@ -1106,7 +1606,10 @@ export function initFeltLayout(appState, dom, callbacks) {
     if (e.target === sheetBackdrop) closeSheet();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !sheetBackdrop.hidden) closeSheet();
+    if (e.key === 'Escape') {
+      if (!sheetBackdrop.hidden) closeSheet();
+      else if (thumbKbOpen) closeKeyboard();
+    }
   });
 
   // Reager på alle ekte skjema-, liste- og språkhendelser
@@ -1139,5 +1642,17 @@ export function initFeltLayout(appState, dom, callbacks) {
 
   syncAll();
 
-  return { syncAll, openSiteSheet, openListSheet, openAgeSheet, openGenderSheet, closeSheet, updateKeyboardViewport };
+  return {
+    syncAll,
+    openSiteSheet,
+    openListSheet,
+    openActivitiesSheet,
+    openAgeSheet,
+    openGenderSheet,
+    openThumbKeyboard,
+    closeKeyboard,
+    closeSheet,
+    reorderActivityPills,
+    updateKeyboardViewport,
+  };
 }
