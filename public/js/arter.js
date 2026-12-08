@@ -81,6 +81,7 @@ import { hentAoMeldinger, totalAoMeldinger } from './ao-messages.js?v=v1.75.5';
 import { checkRarity } from './rarity.js';
 import { fyllArtsgruppeSkjema, artsgruppeVisningsnavn } from './gruppe-skjema.js?v=v1.75.5';
 import { initArtsgruppeVelger, urlForArtsgruppe } from './species-group-nav.js?v=v1.75.5';
+import { initTale } from './tale.js?v=v1.75.5';
 
 // ============================================================
 // Tilstand
@@ -1006,6 +1007,21 @@ async function init() {
       saveState();
     }, editKartvalg);
   }
+
+  initTale({
+    state: appState,
+    dom,
+    settLokalitet: (name, id) => {
+      settValgtPrivatLokalitet(name, id, Boolean(id) ? erIdEgenPrivat(id) : true);
+    },
+    registrer: () => commitFromActivity(),
+    oppdaterSkjema: () => updateSectionStates(appState, dom),
+    lagre: () => {
+      const ok = saveState();
+      doRenderObservations();
+      return ok;
+    },
+  });
 
   logPageView();
 }

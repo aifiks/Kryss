@@ -76,7 +76,6 @@ const STATIC_ASSETS = [
 '/js/news-splash.js',
 '/js/push-varsel.js',
 '/js/first-run-hint.js',
-'/js/species-group-hint.js',
 '/js/species_offline.js',
 '/js/species-matcher.js',
 '/js/version.js',

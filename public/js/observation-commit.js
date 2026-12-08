@@ -10,10 +10,8 @@ import { resolveVisitIdForNewObservation, getVisitTimeSpan, isVisitLocked, visit
 import { celebrateRareFind } from './celebrate.js';
 import { lagretProsjekt } from './project-picker.js?v=v1.75.5';
 import { isValidPairCount } from './form-state.js?v=v1.75.5';
-import { lagretProsjekt } from './project-picker.js?v=v1.75.5';
 import { initRullehint, oppdaterRullehint } from './pill-rullehint.js?v=v1.75.5';
 import { initPillSortering } from './pill-sortering.js';
-import { initRullehint, oppdaterRullehint } from './pill-rullehint.js';
 
 /**
  * Rund et tidspunkt til nærmeste 5 minutter (sekunder nulles). Ville det

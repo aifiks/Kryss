@@ -54,7 +54,6 @@ import { openShareDialog } from './share.js';
 import { initAutocomplete } from './autocomplete.js?v=v1.75.5';
 import { initNewsSplash } from './news-splash.js?v=v1.75.5';
 import { initFirstRunHint, shouldShowHint } from './first-run-hint.js?v=v1.75.5';
-import { initSpeciesGroupHint } from './species-group-hint.js?v=v1.75.5';
 import { hentAktivFellestur, forlatFellestur } from './fellestur-client.js';
 import { oppdaterSpeilFraServer, hentSpeilVersjon, lastSpeil } from './fellestur-sync.js';
 import { aktivInnhentetListe, lukkInnhentetListe } from './arbeidsliste-lokal.js';
@@ -1594,7 +1593,6 @@ async function init() {
     initNewsSplash();
   }
   initFirstRunHint();
-  initSpeciesGroupHint();
   // Hold modalfelt og Lagre over skjermtastaturet (iOS 26), se modal-tastatur.js
   initModalTastatur();
   // Gult banner når Artsobservasjoner er nede, se ao-status.js

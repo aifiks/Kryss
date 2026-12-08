@@ -169,15 +169,8 @@
             </details>
           </div>
         </header>
-        <!-- Talekommandoer (POC): mikrofonknapp øverst til høyre. Ligger i et anker med
-             høyde 0 rett under topplinja, så den ruller bort med siden og ikke flytter
-             noe annet. Se js/tale.js -->
-        <div class="tale-anker">
-          <button type="button" id="tale-knapp" class="tale-knapp" aria-label="Talekommando" title="Talekommando: «ny lokasjon …» eller «to gråmåke næringssøkende»">
-            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
-          </button>
-          <div id="tale-boble" class="tale-boble" role="status" aria-live="polite" hidden></div>
-        </div>
+        <!-- Statusboble for talekommandoer (flyttes til body av js/tale.js) -->
+        <div id="tale-boble" class="tale-boble" role="status" aria-live="polite" hidden></div>
         <script type="module">
           // Toppraden trappes ned bare så mye som faktisk trengs. Se
           // header-plass.js for hvorfor dette ikke kan gjøres i ren CSS.
@@ -345,15 +338,20 @@
             <!-- AO-lokasjoner custom dropdown (kun div) -->
             <div id="ao-sites-dropdown" class="ao-sites-dropdown-list" style="display:none;"></div>
             <label for="place" data-i18n="index.loc.place_label">Stedsnavn</label>
-            <input
-              type="text"
-              id="place"
-              autocomplete="off"
-              autocorrect="off"
-              autocapitalize="off"
-              spellcheck="false"
-              placeholder="F.eks. Osen, Herdla …"
-            />
+            <div class="input-wrap tale-felt-wrap har-tale-knapp">
+              <input
+                type="text"
+                id="place"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                placeholder="F.eks. Osen, Herdla …"
+              />
+              <button type="button" class="tale-knapp" data-tale-felt="lokasjon" aria-label="Talekommando for lokasjon" title="Talekommando: «ny lokasjon …» eller «sett lokasjon nærmeste»">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
+              </button>
+            </div>
             <div class="result-empty" id="ao-sites" style="display:none; margin-top:4px;"></div>
           </div>
           </div><!-- /loc-full -->
@@ -373,7 +371,7 @@
           <div id="art-antall-row" style="display:flex;gap:8px;margin-top:10px;align-items:flex-end;">
             <div style="flex:1;min-width:0;">
               <label for="search" style="display:block;">Art</label>
-              <div class="input-wrap" style="display:flex;align-items:center;gap:8px;">
+              <div class="input-wrap tale-felt-wrap har-tale-knapp" style="display:flex;align-items:center;gap:8px;">
                 <span class="search-icon">🔍</span>
                 <input
                   type="text"
@@ -386,6 +384,9 @@
                   data-i18n-attr="placeholder:index.search_placeholder"
                   style="flex:1;"
                 />
+                <button type="button" class="tale-knapp" data-tale-felt="art" aria-label="Talekommando for art" title="Talekommando: «to gråmåke næringssøkende» eller «legg til to gråmåker»">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
+                </button>
               </div>
             </div>
             <div style="width:80px;flex-shrink:0;">

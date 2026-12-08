@@ -1,9 +1,10 @@
 /**
  * Talekommandoer (POC, 2026-12-08).
  *
- * En fast mikrofonknapp oppe til høyre. Trykk for å snakke, trykk igjen for å
- * stoppe (eller vent: opptaket stopper selv etter MAKS_SEK). Lyden sendes til
- * /api/tale-kommando, som tolker den med Gemini og svarer med kommandoer:
+ * En diskré mikrofonknapp til høyre i aktuelle skrivefelt (stedsnavn og art).
+ * Trykk for å snakke, trykk igjen for å stoppe (eller vent: opptaket stopper
+ * selv etter MAKS_SEK). Lyden sendes til /api/tale-kommando, som tolker den med
+ * Gemini og svarer med kommandoer:
  *
  *   «ny lokasjon solheimsviken»   → { type: 'lokasjon', navn: 'Solheimsviken' }
  *   «to gråmåke næringssøkende»   → { type: 'art', art: 'gråmåke', antall: 2, aktivitet: 'Næringssøkende' }
@@ -171,41 +172,59 @@ async function finnArt(navn) {
  * @param {()=>boolean} ctx.lagre   lagre lista og tegn den på nytt
  */
 export function initTale(ctx) {
-  const knapp = document.getElementById('tale-knapp');
+  const knapper = Array.from(document.querySelectorAll('.tale-knapp'));
   const boble = document.getElementById('tale-boble');
-  if (!knapp) return;
-  // Flytt knapp og boble ut i <body>: .card har backdrop-filter (mørkt tema), og da
-  // blir kortet referansen for position: fixed — knappen rullet med siden på iPhone.
-  document.body.appendChild(knapp);
+  if (!knapper.length) return;
+  // Flytt boblen ut i <body>: .card har backdrop-filter (mørkt tema), og da
+  // blir kortet referansen for position: fixed.
   if (boble) document.body.appendChild(boble);
 
-  // Knappen er position: fixed. Rett under topplinja når den er synlig (så den
-  // ikke dekker ⋯-menyen), ellers helt øverst — den skal alltid være synlig.
-  const header = document.querySelector('.app-header');
-  const plasser = () => {
-    // getBoundingClientRect er alt i viewport-koordinater (safe-area inkludert)
-    const underHeader = Math.round(header ? header.getBoundingClientRect().bottom + 6 : 0);
-    knapp.style.top = `max(calc(env(safe-area-inset-top, 0px) + 8px), ${underHeader}px)`;
-    if (boble) boble.style.top = `max(calc(env(safe-area-inset-top, 0px) + 68px), ${underHeader + 60}px)`;
-  };
-  plasser();
-  window.addEventListener('scroll', plasser, { passive: true });
-  window.addEventListener('resize', plasser);
-  // Gult AO-banner og komprimering av toppraden flytter headeren uten scroll
-  if (header && window.ResizeObserver) new ResizeObserver(plasser).observe(document.body);
-
   const stottet = !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
-  // Av som standard; slås på øverst i Innstillinger (taleKommandoer_v1)
-  const visKnapp = () => {
-    let paa = false;
-    try { paa = localStorage.getItem('taleKommandoer_v1') === '1'; } catch { /* */ }
-    knapp.hidden = !(stottet && paa);
-    if (knapp.hidden && boble) boble.hidden = true;
+  let aktivKnapp = knapper[0];
+
+  // På som standard; kan slås av øverst i Innstillinger (taleKommandoer_v1 = '0')
+  const visKnapper = () => {
+    let paa = true;
+    try { paa = localStorage.getItem('taleKommandoer_v1') !== '0'; } catch { /* */ }
+    for (const knapp of knapper) {
+      knapp.hidden = !paa;
+      knapp.closest('.tale-felt-wrap')?.classList.toggle('har-tale-knapp', paa);
+    }
+    if (!paa && boble) boble.hidden = true;
   };
-  visKnapp();
+  visKnapper();
   // Tilbake fra innstillinger via bfcache kjører ikke init på nytt
-  window.addEventListener('pageshow', visKnapp);
-  if (!stottet) return;
+  window.addEventListener('pageshow', visKnapper);
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'taleKommandoer_v1') visKnapper();
+  });
+
+  function finnSynligKnapp(foretrukket) {
+    const harBoks = (el) => {
+      const r = el?.getBoundingClientRect?.();
+      return !!(r && (r.width > 0 || r.height > 0));
+    };
+    if (foretrukket && !foretrukket.hidden && harBoks(foretrukket)) return foretrukket;
+    return knapper.find(k => !k.hidden && harBoks(k)) || null;
+  }
+
+  function plasserBoble() {
+    if (!boble || boble.hidden) return;
+    const anker = finnSynligKnapp(aktivKnapp);
+    if (!anker) {
+      boble.style.top = 'calc(env(safe-area-inset-top, 0px) + 56px)';
+      boble.style.right = '12px';
+      return;
+    }
+    const rect = anker.getBoundingClientRect();
+    const vw = window.innerWidth || document.documentElement?.clientWidth || 375;
+    const top = Math.max(12, Math.round(rect.bottom + 8));
+    const right = Math.max(12, Math.round(vw - rect.right));
+    boble.style.top = `${top}px`;
+    boble.style.right = `${right}px`;
+  }
+  window.addEventListener('scroll', plasserBoble, { passive: true });
+  window.addEventListener('resize', plasserBoble);
 
   let opptak = null;
   let stoppTimer = null;
@@ -216,13 +235,23 @@ export function initTale(ctx) {
     boble.textContent = tekst;
     boble.classList.toggle('feil', feil);
     boble.hidden = !tekst;
+    if (tekst) plasserBoble();
     clearTimeout(boble._t);
     if (tekst) boble._t = setTimeout(() => { boble.hidden = true; }, feil ? 7000 : 5000);
   }
 
   function settTilstand(t) {
-    knapp.dataset.tilstand = t;
-    knapp.setAttribute('aria-label', t === 'opptak' ? 'Stopp opptak' : 'Talekommando');
+    for (const knapp of knapper) {
+      const erAktiv = t !== 'klar' && knapp === aktivKnapp;
+      const tilstand = erAktiv ? t : 'klar';
+      knapp.dataset.tilstand = tilstand;
+      const standardLabel = knapp.dataset.taleFelt === 'lokasjon'
+        ? 'Talekommando for lokasjon'
+        : knapp.dataset.taleFelt === 'art'
+          ? 'Talekommando for art'
+          : 'Talekommando';
+      knapp.setAttribute('aria-label', tilstand === 'opptak' ? 'Stopp opptak' : standardLabel);
+    }
   }
 
   async function startOpptak() {
@@ -376,13 +405,22 @@ export function initTale(ctx) {
     return { feil: true, tekst: `❌ Ukjent kommando` };
   }
 
-  knapp.addEventListener('click', () => {
-    if (opptatt) return;
-    if (opptak && opptak.state === 'recording') {
-      opptak.stop();
-      return;
-    }
-    startOpptak();
-  });
+  for (const knapp of knapper) {
+    knapp.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (opptatt) return;
+      if (opptak && opptak.state === 'recording') {
+        opptak.stop();
+        return;
+      }
+      aktivKnapp = knapp;
+      if (!stottet) {
+        visBoble('Mikrofon støttes ikke i denne nettleseren', true);
+        return;
+      }
+      startOpptak();
+    });
+  }
   settTilstand('klar');
 }

@@ -1,10 +1,10 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 vi.mock('../../public/js/species_offline.js', () => ({ searchOfflineSpecies: vi.fn() }));
 vi.mock('../../public/js/api.js', () => ({ fetchAoSites: vi.fn() }));
 vi.mock('../../public/js/location.js', () => ({ mergeAoSitesWithPrivateCache: (s) => s }));
 
-const { velgLokalitet, velgAktivitet, naermesteLokalitet, finnObsAaOke } = await import('../../public/js/tale.js');
+const { velgLokalitet, velgAktivitet, naermesteLokalitet, finnObsAaOke, initTale } = await import('../../public/js/tale.js');
 
 describe('velgLokalitet', () => {
   const res = [{ value: 'Solheimsviken nord' }, { value: 'Solheimsviken' }, { value: 'Nordnes' }];
@@ -60,5 +60,51 @@ describe('finnObsAaOke', () => {
   });
   it('ingen rad → ingen', () => {
     expect(finnObsAaOke([g('Nordnes', '', 1)], 'gråmåke', 'Solheimsviken').ingen).toBe(true);
+  });
+});
+
+describe('initTale (mikrofonknapp i skrivefelt)', () => {
+  const store = {};
+  beforeEach(() => {
+    for (const k of Object.keys(store)) delete store[k];
+    vi.stubGlobal('localStorage', {
+      getItem: vi.fn((key) => store[key] ?? null),
+      setItem: vi.fn((key, value) => { store[key] = String(value); }),
+      removeItem: vi.fn((key) => { delete store[key]; }),
+    });
+    document.body.innerHTML = `
+      <div id="tale-boble" class="tale-boble" hidden></div>
+      <div class="input-wrap tale-felt-wrap">
+        <input type="text" id="place" />
+        <button type="button" class="tale-knapp" data-tale-felt="lokasjon"></button>
+      </div>
+      <div class="input-wrap tale-felt-wrap">
+        <input type="text" id="search" />
+        <button type="button" class="tale-knapp" data-tale-felt="art"></button>
+      </div>
+    `;
+  });
+
+  it('viser begge mikrofonknappene som standard og gir tilbakemelding uten MediaRecorder', () => {
+    initTale({ state: {}, dom: {}, settLokalitet: vi.fn(), registrer: vi.fn(), oppdaterSkjema: vi.fn(), lagre: vi.fn() });
+    const knapper = document.querySelectorAll('.tale-knapp');
+    expect(knapper.length).toBe(2);
+    for (const k of knapper) {
+      expect(k.hidden).toBe(false);
+      expect(k.closest('.tale-felt-wrap').classList.contains('har-tale-knapp')).toBe(true);
+    }
+    knapper[0].click();
+    const boble = document.getElementById('tale-boble');
+    expect(boble.hidden).toBe(false);
+    expect(boble.textContent).toContain('støttes ikke');
+  });
+
+  it('skjuler mikrofonknappene når taleKommandoer_v1 er skrudd av (0)', () => {
+    store.taleKommandoer_v1 = '0';
+    initTale({ state: {}, dom: {}, settLokalitet: vi.fn(), registrer: vi.fn(), oppdaterSkjema: vi.fn(), lagre: vi.fn() });
+    for (const k of document.querySelectorAll('.tale-knapp')) {
+      expect(k.hidden).toBe(true);
+      expect(k.closest('.tale-felt-wrap').classList.contains('har-tale-knapp')).toBe(false);
+    }
   });
 });

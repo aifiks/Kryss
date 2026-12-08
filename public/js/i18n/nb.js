@@ -672,10 +672,6 @@ export default {
   'export.direct.manual_publish_prefix': 'Det som ligger igjen kan publiseres manuelt: ',
   'export.direct.open_review_link': 'Åpne gjennomgang',
 
-  'species_group_hint.aria': 'Nyhet: Pattedyr i tillegg til fugl',
-  'species_group_hint.body': 'Nå er det mulig å rapportere pattedyr i tillegg til fugl.',
-  'species_group_hint.cta': 'Prøv selv!',
-
   // Massehandling-modal på «Tidligere sendt» (sendt-handlinger.js)
   'sendt_actions.what_to_do': 'Hva vil du gjøre?',
   'sendt_actions.opt_activity': 'Endre aktivitet på mine funn',
