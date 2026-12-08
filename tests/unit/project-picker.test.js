@@ -108,6 +108,6 @@ describe('initProjectPicker ved feilsvar', () => {
     globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status: 503, json: async () => ({ error: 'Offline' }) });
     initProjectPicker({ input: document.getElementById('i'), list: document.getElementById('l'), clearBtn: document.getElementById('c') });
     document.getElementById('i').dispatchEvent(new Event('focus'));
-    await vi.waitFor(() => expect(document.getElementById('l').textContent).toContain('Fikk ikke kontakt'));
+    await vi.waitFor(() => expect(document.getElementById('l').textContent).toContain('Fekk ikkje kontakt'));
   });
 });

@@ -19,9 +19,9 @@ beforeEach(() => {
 });
 
 describe('getLanguage/setLanguage', () => {
-  it('default er bokmål uten lagret valg', () => {
+  it('default er nynorsk uten lagret valg', () => {
     Object.keys(store).forEach((k) => delete store[k]);
-    expect(i18n.getLanguage()).toBe('nb');
+    expect(i18n.getLanguage()).toBe('nn');
   });
 
   it('setLanguage lagrer og getLanguage gjenspeiler valget', () => {
@@ -61,6 +61,14 @@ describe('bakoverkompatibilitet med eksisterende nynorsk-valg', () => {
     vi.resetModules();
     const fresh = await import('../../public/js/i18n.js');
     expect(fresh.getLanguage()).toBe('nn');
+  });
+
+  it('arver nb fra nynorsk_artsnavn_v1="0" når app_language_v1 ikke finnes ennå', async () => {
+    delete store['app_language_v1'];
+    store['nynorsk_artsnavn_v1'] = '0';
+    vi.resetModules();
+    const fresh = await import('../../public/js/i18n.js');
+    expect(fresh.getLanguage()).toBe('nb');
   });
 });
 

@@ -74,6 +74,7 @@ import { initModalTastatur } from './modal-tastatur.js?v=v1.75.5';
 import { initTale } from './tale.js?v=v1.75.5';
 import { initAoStatus } from './ao-status.js?v=v1.75.5';
 import { aktiveEmner } from './push-varsel.js?v=v1.75.5';
+import { initFeltLayout } from './felt-layout.js?v=v1.75.5';
 
 // ============================================================
 // Applikasjonstilstand (fugl = '8'; andre artsgrupper lever i arter.html)
@@ -198,6 +199,8 @@ const callbacks = {
   lesLagretListe: lesArbeidslisteForOverforing,
   renderResults: () => renderResults(appState, dom),
   getSpeciesGroup: () => appState.selectedSpeciesGroup,
+  expandLocation: () => expandLocation(),
+  doCommit: () => commitFromActivity(),
 };
 appState._callbacks = callbacks;
 
@@ -2021,6 +2024,15 @@ document.addEventListener('i18n:language-changed', () => {
 // Gjenopprettet fra bfcache (tilbake-knappen) eller vanlig navigasjon —
 // les innlogging og nettverksmodus på nytt så badge og modusvelger aldri er utdatert.
 window.addEventListener('pageshow', () => {
+  try {
+    const wantTommel = localStorage.getItem('ao_layout_v1') === 'tommel';
+    if (wantTommel !== document.body.classList.contains('layout-tommel')) {
+      window.location.reload();
+      return;
+    }
+    const hand = localStorage.getItem('ao_hand_v1') === 'left' ? 'left' : 'right';
+    document.body.dataset.hand = hand;
+  } catch (_) {}
   applyTranslations();
   renderAoDirectVisibility();
   updateOfflineModeUI();
@@ -2058,6 +2070,7 @@ window.addEventListener('DOMContentLoaded', () => {
   setupOfflineDisabledInterceptors();
   updateAoDirectVisibility();
   setupFellesturBanner();
+  initFeltLayout(appState, dom, callbacks);
 
   // Hvis appen starter i Offline- eller Hybrid-modus, forhåndslast lagrede lokaliteter fra IndexedDB
   if (isOfflineMode() || isHybridMode()) {

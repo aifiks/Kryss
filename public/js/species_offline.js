@@ -46,12 +46,16 @@ function getDefaultUserLanguage(explicitLanguage) {
   }
   if (typeof window !== 'undefined' && window.localStorage) {
     try {
-      return window.localStorage.getItem('nynorsk_artsnavn_v1') === '1' ? 'nn' : 'nb';
+      const lang = window.localStorage.getItem('app_language_v1');
+      if (lang === 'nb' || lang === 'nn') return lang;
+      const legacy = window.localStorage.getItem('nynorsk_artsnavn_v1');
+      if (legacy === '0') return 'nb';
+      if (legacy === '1') return 'nn';
     } catch {
-      return 'nb';
+      return 'nn';
     }
   }
-  return 'nb';
+  return 'nn';
 }
 
 function validNorwegian(subNorwegian, mainNorwegian) {

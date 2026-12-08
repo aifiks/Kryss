@@ -246,7 +246,7 @@ describe('edit-modal artssøk og validering', () => {
     expect(document.getElementById('observation-edit-modal').style.display).toBe('flex');
     const errorEl = document.getElementById('em-species-error');
     expect(errorEl.hidden).toBe(false);
-    expect(errorEl.textContent).toContain('trefflisten');
+    expect(errorEl.textContent).toContain('trefflista');
     expect(speciesInput.classList.contains('em-species-invalid')).toBe(true);
     expect(list[0].species.taxonName).toBe('blåmeis');
     expect(store.fugleobservasjoner_v1).toBeUndefined();
@@ -270,7 +270,7 @@ describe('edit-modal artssøk og validering', () => {
     expect(resultsEl.hidden).toBe(false);
     const items = resultsEl.querySelectorAll('.result-item');
     expect(items.length).toBeGreaterThanOrEqual(1);
-    expect(items[0].textContent).toContain('kjøttmeis');
+    expect(items[0].textContent).toContain('kjøtmeis');
     expect(items[0].textContent).toContain('Parus major');
 
     // Velg med Enter fra søkefeltet
@@ -278,7 +278,7 @@ describe('edit-modal artssøk og validering', () => {
 
     expect(document.getElementById('em-species-selected-row').hidden).toBe(false);
     expect(document.getElementById('em-species-search-wrap').hidden).toBe(true);
-    expect(document.getElementById('em-species-display').textContent).toContain('kjøttmeis');
+    expect(document.getElementById('em-species-display').textContent).toContain('kjøtmeis');
     expect(document.getElementById('em-species-display').textContent).toContain('(var blåmeis)');
     expect(resultsEl.hidden).toBe(true);
 
@@ -361,7 +361,7 @@ describe('edit-modal artssøk og validering', () => {
 
     const items = document.querySelectorAll('#em-species-results .result-item');
     expect(items).toHaveLength(1);
-    expect(items[0].textContent).toContain('Sibirspurv');
+    expect(items[0].textContent).toContain('Sibirsporv');
 
     items[0].click();
     document.getElementById('em-form').dispatchEvent(new Event('submit', { cancelable: true }));
@@ -548,13 +548,13 @@ describe('edit-modal artssøk og validering', () => {
       visitId: herdlaVisit,
     });
     const obsBoneset = makeObs({
-      species: { ...makeObs().species, id: 4547, taxonId: 4547, taxonName: 'rødvingetrost' },
+      species: { ...makeObs().species, id: 4547, taxonId: 4547, taxonName: 'rødvingetrost', nynorsk: 'raudvengtrast', nameNno: 'raudvengtrast' },
       placeName: 'Bøneset',
       placeId: 99,
       visitId: bonesetVisit,
     });
     const obsHerdla2 = makeObs({
-      species: { ...makeObs().species, id: 5969, taxonId: 5969, taxonName: 'kjøttmeis' },
+      species: { ...makeObs().species, id: 5969, taxonId: 5969, taxonName: 'kjøttmeis', nynorsk: 'kjøtmeis', nameNno: 'kjøtmeis' },
       placeName: 'Herdla',
       placeId: 55,
       visitId: herdlaVisit,
@@ -595,7 +595,7 @@ describe('edit-modal artssøk og validering', () => {
     }
     expect(grupper).toEqual([
       { sted: 'Herdla', arter: ['blåmeis'] },
-      { sted: 'Bøneset', arter: ['kjøttmeis', 'rødvingetrost'] },
+      { sted: 'Bøneset', arter: ['kjøtmeis', 'raudvengtrast'] },
     ]);
   });
 

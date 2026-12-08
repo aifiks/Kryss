@@ -113,7 +113,9 @@ export function chooseItem(index, state, dom, callbacks) {
   } else {
     dom.countInput.value = '1';
     dom.countInput.dataset.isDefault = '1';
-    dom.countInput.focus();
+    if (!(document.body && document.body.classList.contains('layout-tommel'))) {
+      dom.countInput.focus();
+    }
     dom.countInput.classList.remove('focus-flash');
     void dom.countInput.offsetWidth;
     dom.countInput.classList.add('focus-flash');

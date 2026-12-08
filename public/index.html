@@ -47,7 +47,7 @@
       })();
     </script>
   </head>
-  <body>
+  <body class="page-report">
     <script src="/js/theme.js"></script>
     <script src="/js/migration-banner.js"></script>
     <div class="shell shell-main">
@@ -634,6 +634,7 @@
         }
 
         function plasserSendInn() {
+          if (document.body.classList.contains('layout-tommel')) return;
           const listeHoyde = liste.getBoundingClientRect().height;
           const regHoyde = registreringHoyde();
           // I to-kolonnevisning flyttes ④ Send inn under registreringskolonnen når

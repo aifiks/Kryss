@@ -23,7 +23,7 @@ const LANGUAGE_KEY = 'app_language_v1';
 const LEGACY_NYNORSK_KEY = 'nynorsk_artsnavn_v1';
 
 const DICTIONARIES = { nb, nn };
-export const DEFAULT_LANGUAGE = 'nb';
+export const DEFAULT_LANGUAGE = 'nn';
 export const SUPPORTED_LANGUAGES = Object.keys(DICTIONARIES);
 
 export function getDictionary(lang = getLanguage()) {
@@ -43,9 +43,11 @@ function readStoredLanguage() {
     const stored = normalizeLanguage(window.localStorage.getItem(LANGUAGE_KEY));
     if (stored) return stored;
 
-    // Finnes ingen LANGUAGE_KEY ennå, men brukeren har tidligere slått på
-    // nynorske artsnavn - behandle det som et nynorsk-valg også her.
-    if (window.localStorage.getItem(LEGACY_NYNORSK_KEY) === '1') return 'nn';
+    // Bakoverkompatibilitet med den gamle artsnavn-nøkkelen dersom
+    // app_language_v1 ikke er skrevet ennå.
+    const legacy = window.localStorage.getItem(LEGACY_NYNORSK_KEY);
+    if (legacy === '1') return 'nn';
+    if (legacy === '0') return 'nb';
   } catch (e) {
     // localStorage utilgjengelig (f.eks. privat nettlesing) - bruk default.
   }
@@ -128,7 +130,7 @@ export function setLanguage(code) {
  */
 export function tFor(lang, key, vars) {
   const dict = DICTIONARIES[lang] || DICTIONARIES[DEFAULT_LANGUAGE];
-  let text = (dict && dict[key]) ?? DICTIONARIES[DEFAULT_LANGUAGE][key];
+  let text = (dict && dict[key]) ?? DICTIONARIES[DEFAULT_LANGUAGE][key] ?? DICTIONARIES.nb[key];
 
   if (text === undefined) {
     console.warn(`i18n: mangler oversettelse for nøkkel "${key}"`);

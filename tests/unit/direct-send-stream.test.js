@@ -277,7 +277,7 @@ describe('SSE Stream Parsing og Error in input stream resiliens', () => {
       await handleDirectSend(observations, dom, callbacks);
       vi.advanceTimersByTime(1500);
 
-      expect(window.confirm).toHaveBeenCalledWith('Sending vellykket! Vil du tømme observasjonslisten?');
+      expect(window.confirm).toHaveBeenCalledWith('Sending vellukka! Vil du tøma observasjonslista?');
       expect(observations.length).toBe(1);
     });
 
@@ -320,7 +320,7 @@ describe('SSE Stream Parsing og Error in input stream resiliens', () => {
       if (endret) lagret.push({ species: { taxonName: 'Tjeld' }, count: 2 });
       vi.advanceTimersByTime(1500);
 
-      expect(window.confirm).toHaveBeenCalledWith('Sending vellykket! Vil du tømme observasjonslisten?');
+      expect(window.confirm).toHaveBeenCalledWith('Sending vellukka! Vil du tøma observasjonslista?');
       expect(observations.length).toBe(endret ? 1 : 0);
       if (endret) expect(lagret.at(-1).species.taxonName).toBe('Tjeld');
     });
@@ -352,7 +352,7 @@ describe('SSE Stream Parsing og Error in input stream resiliens', () => {
 
       await handleDirectSend(observations, dom, callbacks);
 
-      expect(dom.aoDirectStatus.textContent).toContain('Sendingen kunne ikke bekreftes');
+      expect(dom.aoDirectStatus.textContent).toContain('Sendinga kunne ikkje stadfestast');
       expect(observations[0].sentTs).toBeUndefined();
       expect(callbacks.saveState).not.toHaveBeenCalled();
       vi.advanceTimersByTime(1500);
@@ -402,8 +402,8 @@ describe('SSE Stream Parsing og Error in input stream resiliens', () => {
         ? { ok: true, json: async () => ({ success: true }) }
         : { ok: true, status: scenario === 'tomt svar' ? 204 : 200, body }));
       await handleDirectSend(observations, dom, callbacks);
-      expect(dom.aoDirectStatus.textContent).toContain('Sendingen kunne ikke bekreftes');
-      expect(dom.aoDirectStatus.textContent).toContain('Kontroller funnene hos Artsobservasjoner før du prøver på nytt');
+      expect(dom.aoDirectStatus.textContent).toContain('Sendinga kunne ikkje stadfestast');
+      expect(dom.aoDirectStatus.textContent).toContain('Kontroller funna hjå Artsobservasjoner før du prøver på nytt');
       expect(observations[0].sentTs).toBeUndefined();
       expect(callbacks.saveState).not.toHaveBeenCalled();
       vi.advanceTimersByTime(1500);

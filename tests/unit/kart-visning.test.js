@@ -44,27 +44,28 @@ describe('nesteVisning', () => {
 
 describe('knappetekst', () => {
   it('beskriver hva neste trykk gjør', () => {
-    expect(knappetekst('alt')).toContain('Skjul navn');
+    expect(knappetekst('alt')).toContain('Skjul namn');
     expect(knappetekst('kun-pins')).toContain('Skjul linjer');
     expect(knappetekst('uten-linjer')).toContain('Skjul alt');
     expect(knappetekst('ingen')).toContain('Vis alt');
   });
 
   it('har en tekst for hver tilstand', () => {
-    const tekster = VISNINGER.map(knappetekst);
+    const tekster = VISNINGER.map((v) => knappetekst(v));
     expect(new Set(tekster).size).toBe(VISNINGER.length);
     tekster.forEach((t) => expect(t.length).toBeGreaterThan(0));
   });
 
-  it('bruker nynorsk når lang er nn', () => {
+  it('bruker bokmål når lang er nb og nynorsk når lang er nn', () => {
+    expect(knappetekst('alt', 'nb')).toContain('Skjul navn');
     expect(knappetekst('alt', 'nn')).toContain('Skjul namn');
   });
 });
 
 describe('knappetittel', () => {
   it('lover det samme som knappeteksten i hver tilstand', () => {
-    expect(knappetittel('alt')).toMatch(/[Ss]kjul navn/);
-    expect(knappetittel('kun-pins')).toMatch(/[Ss]kjul stiplede linjer/);
+    expect(knappetittel('alt')).toMatch(/[Ss]kjul namn/);
+    expect(knappetittel('kun-pins')).toMatch(/[Ss]kjul stipla linjer/);
     expect(knappetittel('uten-linjer')).toMatch(/[Ss]kjul alle/);
     // Det var denne som motsa seg selv med en fast tittel: her VISER neste trykk
     expect(knappetittel('ingen')).toMatch(/[Vv]is/);
@@ -72,11 +73,12 @@ describe('knappetittel', () => {
   });
 
   it('har en egen tittel for hver tilstand', () => {
-    const titler = VISNINGER.map(knappetittel);
+    const titler = VISNINGER.map((v) => knappetittel(v));
     expect(new Set(titler).size).toBe(VISNINGER.length);
   });
 
-  it('bruker nynorsk når lang er nn', () => {
+  it('bruker bokmål når lang er nb og nynorsk når lang er nn', () => {
+    expect(knappetittel('alt', 'nb')).toMatch(/[Ss]kjul navn/);
     expect(knappetittel('alt', 'nn')).toBe('Skjul namna på lokalitetane');
     expect(knappetittel('kun-pins', 'nn')).toBe('Skjul stipla linjer mellom super- og underlokalitetar');
   });

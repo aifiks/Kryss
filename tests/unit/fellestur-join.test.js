@@ -47,7 +47,7 @@ describe('Fellestur – bli med via kode', () => {
   it('forteller at en lokal tur ble funnet og beholder ledende nuller', async () => {
     fetch.mockResolvedValue(svar(tur()));
     await start('00123');
-    expect(document.getElementById('tur-kilde-status').textContent).toContain('Fant turen i Enkel-AO');
+    expect(document.getElementById('tur-kilde-status').textContent).toContain('Fann turen i Enkel-AO');
     expect(JSON.parse(localStorage.getItem('aktivFellestur_v1')).kode).toBe('00123');
     expect(fetch).toHaveBeenCalledWith('/api/fellestur?kode=00123');
   });
@@ -55,7 +55,7 @@ describe('Fellestur – bli med via kode', () => {
   it('forteller at en ekstern tur er kjent fra mottatte hendelser', async () => {
     fetch.mockResolvedValue(svar(tur({ opprinnelse: 'ekstern', eksternBekreftet: true })));
     await start('00123');
-    expect(document.getElementById('tur-kilde-status').textContent).toContain('Fant en ekstern tur');
+    expect(document.getElementById('tur-kilde-status').textContent).toContain('Fann ein ekstern tur');
     expect(document.getElementById('btn-bli-med-likevel')).toBeNull();
   });
 
@@ -64,9 +64,9 @@ describe('Fellestur – bli med via kode', () => {
     await start('00123');
     const varsel = document.querySelector('.tur-advarsel');
     expect(varsel.getAttribute('role')).toBe('alert');
-    expect(varsel.textContent).toContain('uten at noen funn er sendt');
-    expect(varsel.textContent).toContain('ikke i bruk noe sted');
-    expect(varsel.textContent).toContain('Kontroller selv koden');
+    expect(varsel.textContent).toContain('utan at nokon funn er sende');
+    expect(varsel.textContent).toContain('ikkje i bruk nokon stad');
+    expect(varsel.textContent).toContain('Kontroller sjølv koden');
     expect(localStorage.getItem('aktivFellestur_v1')).toBeNull();
     expect(fetch).toHaveBeenCalledTimes(1);
   });
@@ -79,7 +79,7 @@ describe('Fellestur – bli med via kode', () => {
     await vi.waitFor(() => expect(document.getElementById('tur-kilde-status')).not.toBeNull());
     const [, request] = fetch.mock.calls[1];
     expect(JSON.parse(request.body)).toEqual({ kode: '00123', godtaUbekreftet: true });
-    expect(document.getElementById('tur-kilde-status').textContent).toContain('Ekstern tur er ikke bekreftet');
+    expect(document.getElementById('tur-kilde-status').textContent).toContain('Ekstern tur er ikkje stadfesta');
     expect(JSON.parse(localStorage.getItem('aktivFellestur_v1')).kode).toBe('00123');
   });
 
@@ -108,7 +108,7 @@ describe('Fellestur – bli med via kode', () => {
     localStorage.setItem('aktivFellestur_v1', JSON.stringify({ kode: '00123', navn: '' }));
     fetch.mockResolvedValue(svar(tur({ opprinnelse: 'ekstern' })));
     await start('00123');
-    expect(document.getElementById('tur-kilde-status').textContent).toContain('Ekstern tur er ikke bekreftet');
+    expect(document.getElementById('tur-kilde-status').textContent).toContain('Ekstern tur er ikkje stadfesta');
     expect(document.getElementById('btn-bli-med-likevel')).toBeNull();
   });
 
@@ -118,14 +118,14 @@ describe('Fellestur – bli med via kode', () => {
       .mockResolvedValueOnce(svar(tur({ opprinnelse: 'ekstern', eksternBekreftet: true })));
     await start('00123');
     document.getElementById('btn-oppdater-na').click();
-    await vi.waitFor(() => expect(document.getElementById('tur-kilde-status').textContent).toContain('Fant en ekstern tur'));
+    await vi.waitFor(() => expect(document.getElementById('tur-kilde-status').textContent).toContain('Fann ein ekstern tur'));
     expect(document.querySelector('.tur-advarsel')).toBeNull();
   });
 
   it.each([500, 429])('tolker ikke HTTP %s som ukjent kode', async (status) => {
     fetch.mockResolvedValue(svar({}, status));
     await start('00123');
-    expect(document.body.textContent).toContain('Kunne ikke sjekke turkoden');
+    expect(document.body.textContent).toContain('Kunne ikkje sjekka turkoden');
     expect(document.getElementById('btn-bli-med-likevel')).toBeNull();
     expect(localStorage.getItem('aktivFellestur_v1')).toBeNull();
   });
@@ -169,7 +169,7 @@ describe('Fellestur – bli med via kode', () => {
     document.getElementById('btn-bli-med').click();
     document.getElementById('tur-kode').value = '123ab';
     document.getElementById('btn-bli-med-send').click();
-    expect(document.getElementById('feil').textContent).toBe('Koden skal være 5 siffer.');
+    expect(document.getElementById('feil').textContent).toBe('Koden skal vera 5 siffer.');
     expect(fetch).not.toHaveBeenCalled();
   });
 

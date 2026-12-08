@@ -96,7 +96,7 @@ describe('initTale (mikrofonknapp i skrivefelt)', () => {
     knapper[0].click();
     const boble = document.getElementById('tale-boble');
     expect(boble.hidden).toBe(false);
-    expect(boble.textContent).toContain('støttes ikke');
+    expect(boble.textContent).toContain('ikkje støtta');
   });
 
   it('skjuler mikrofonknappene når taleKommandoer_v1 er skrudd av (0)', () => {

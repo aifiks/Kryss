@@ -50,7 +50,7 @@ describe('oppdaterAoKoHint', () => {
     await vi.waitFor(() => expect(dom.aoKoHint.style.display).toBe('block'));
 
     expect(dom.aoKoHint.innerHTML).toContain('3 funn');
-    expect(dom.aoKoHint.innerHTML).toContain('ikke publisert');
+    expect(dom.aoKoHint.innerHTML).toContain('ikkje publiserte');
   });
 
   it('viser ingenting når køen er tom', async () => {

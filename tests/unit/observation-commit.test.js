@@ -345,7 +345,7 @@ describe('commitObservation — sjeldenhetsvarsel-feiring', () => {
     commitObservation(state, dom, nyeCallbacks());
 
     const toast = document.getElementById('registered-toast');
-    expect(toast.querySelector('button').textContent).toBe('Angre');
+    expect(toast.querySelector('button').textContent).toBe('Angra');
   });
 
   it('viser den vanlige registrerings-toasten for en vanlig registrering', () => {
@@ -449,7 +449,7 @@ describe('Angre registrering', () => {
     commitObservation(state, dom, callbacks);
     expect(state.observations).toHaveLength(0); expect(dom.countInput.value).toBe('3');
     expect(celebrateRareFind).not.toHaveBeenCalled();
-    expect(document.querySelector('#registered-toast').textContent).toContain('kunne ikke lagres');
+    expect(document.querySelector('#registered-toast').textContent).toContain('kunne ikkje lagrast');
     expect(localStorage.getItem('activityShortcutUsed_v1')).not.toBe('1');
   });
 
@@ -459,7 +459,7 @@ describe('Angre registrering', () => {
     commitObservation(state, dom, callbacks); angre();
     expect(state.observations).toHaveLength(1);
     expect(document.querySelector('#registered-toast').style.visibility).toBe('visible');
-    expect(document.querySelector('#registered-toast').textContent).toContain('Kunne ikke angre');
+    expect(document.querySelector('#registered-toast').textContent).toContain('Kunne ikkje angra');
     angre(); expect(state.observations).toHaveLength(0);
   });
 });

@@ -198,8 +198,8 @@ describe('loadAoDirectAutoClear / saveAoDirectAutoClear', () => {
 });
 
 describe('loadNynorskArtsnavn / saveNynorskArtsnavn', () => {
-  it('should default to false when nothing stored', () => {
-    expect(loadNynorskArtsnavn()).toBe(false);
+  it('should default to true when nothing stored (nynorsk er hovedspråk)', () => {
+    expect(loadNynorskArtsnavn()).toBe(true);
   });
 
   it('should round-trip true', () => {

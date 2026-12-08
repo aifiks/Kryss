@@ -395,7 +395,7 @@ describe('setAoSiteSuggestions', () => {
   it('should hide dropdown and show message for empty sites', () => {
     setAoSiteSuggestions([], { lat: 59.9, lon: 10.7 }, dropdown, aoSitesEl, placeInput, setCurrentPlace);
     expect(dropdown.style.display).toBe('none');
-    expect(aoSitesEl.textContent).toContain('Ingen lokasjoner');
+    expect(aoSitesEl.textContent).toContain('Ingen lokalitetar');
   });
 
   it('should return original sites if no dropdown element', () => {
@@ -412,9 +412,9 @@ describe('setAoSiteSuggestions', () => {
 
     setAoSiteSuggestions(sites, { lat: 59.9, lon: 10.7 }, dropdown, aoSitesEl, placeInput, setCurrentPlace);
 
-    // 1 tom "Velg lokasjon" + 2 sites
+    // 1 tom "Vel lokalitet..." + 2 sites
     expect(dropdown.children).toHaveLength(3);
-    expect(dropdown.children[0].textContent).toBe('Velg lokasjon...');
+    expect(dropdown.children[0].textContent).toBe('Vel lokalitet...');
   });
 
   it('should sort superlokasjoner first', () => {

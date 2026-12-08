@@ -248,7 +248,7 @@ describe('searchOfflineSpecies', () => {
 
   // Sortering
   it('should sort: starts with > contains > other', async () => {
-    const result = await searchOfflineSpecies('meis');
+    const result = await searchOfflineSpecies('meis', false, 'nb');
     const names = result.map(r => r.taxonName);
 
     // Ingen arter starter med "meis", men alle inneholder det

@@ -29,6 +29,15 @@
   }
   // 'dark' = ingen klasse (basetokens gjelder)
 
+  // Layout-valg: 'standard' (default) eller 'tommel' (tommelførst feltlayout)
+  try {
+    var layout = localStorage.getItem('ao_layout_v1');
+    var hand = localStorage.getItem('ao_hand_v1');
+    if (hand !== 'left' && hand !== 'right') hand = 'right';
+    b.classList.toggle('layout-tommel', layout === 'tommel');
+    b.dataset.hand = hand;
+  } catch (e) {}
+
   // Settes som klassisk <script>, ikke type="module" (se filkommentaren over
   // - unngå FOUC), så dette er den ENE stedet appen kan lese språkvalget
   // synkront før i18n.js (en ES-modul) er lastet. window.__isNynorsk er en
@@ -41,9 +50,11 @@
       if (lang === 'nn') return true;
       if (lang === 'nb') return false;
       var ny = localStorage.getItem('nynorsk_artsnavn_v1');
-      return ny === '1' || ny === 'true';
+      if (ny === '0' || ny === 'false') return false;
+      if (ny === '1' || ny === 'true') return true;
+      return true;
     } catch (e) {
-      return false;
+      return true;
     }
   }
 

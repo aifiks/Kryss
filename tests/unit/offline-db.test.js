@@ -539,7 +539,7 @@ describe('deaktivering av Fellestur, Tidligere sendt og Mine delinger i offline-
     const modal = uiModule.showOfflineNotAvailableDialog();
     expect(modal).not.toBeNull();
     expect(document.getElementById('offline-not-available-modal')).toBe(modal);
-    expect(modal.textContent).toContain('Ikke tilgjengelig i offline-modus!');
+    expect(modal.textContent).toContain('Ikkje tilgjengeleg i offline-modus!');
     const okBtn = modal.querySelector('#offline-modal-ok-btn');
     expect(okBtn).not.toBeNull();
     okBtn.click();
@@ -575,7 +575,7 @@ describe('deaktivering av Fellestur, Tidligere sendt og Mine delinger i offline-
     expect(fellestur.getAttribute('aria-disabled')).toBe('true');
     expect(sendt.getAttribute('aria-disabled')).toBe('true');
     expect(delinger.getAttribute('aria-disabled')).toBe('true');
-    expect(fellestur.title).toContain('Ikke tilgjengelig i offline-modus!');
+    expect(fellestur.title).toContain('Ikkje tilgjengeleg i offline-modus!');
 
     // 3. Hybrid-modus: knappene er igjen aktive
     setNetworkMode('hybrid');
