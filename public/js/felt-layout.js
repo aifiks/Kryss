@@ -115,28 +115,78 @@ function saveKbSize(size) {
   return clean;
 }
 
+const PILL_BASE_WIDTH_PX = 18;
+const PILL_CHAR_WIDTH_PX = 8;
+const PILL_GAP_PX = 5;
+
+function estimatePillWidthPx(item) {
+  const text = String(item?.display || '');
+  return PILL_BASE_WIDTH_PX + Math.max(1, text.length) * PILL_CHAR_WIDTH_PX;
+}
+
+export function estimatePillRowWidthPx(row) {
+  if (!Array.isArray(row) || row.length === 0) return 0;
+  const pillsWidth = row.reduce((sum, item) => sum + estimatePillWidthPx(item), 0);
+  return pillsWidth + (row.length - 1) * PILL_GAP_PX;
+}
+
 /**
- * Fordel aktivitetspiller på balanserte rader med like mange per rad, eller
- * flest/bredest på nederste rad (nærmest tommelen) ved odde fordeling.
+ * Fordel aktivitetspiller på balanserte rader og plasser bredeste rad nederst
+ * (nærmest tommelen). Dersom f.eks. 3 piller med lengre navn blir bredere enn
+ * 4 kortere piller, havner de 4 øverst og de 3 nederst.
  */
-export function splitPillsIntoBalancedRows(items) {
+export function splitPillsIntoBalancedRows(items, maxRowWidthPx = 280) {
   const n = items.length;
   if (n === 0) return [];
-  const maxLen = Math.max(...items.map((it) => (it.display || '').length));
-  const maxPerRow = maxLen <= 5 ? 4 : maxLen <= 10 ? 3 : 2;
-  const rowCount = Math.ceil(n / maxPerRow);
+
+  const totalWidth = estimatePillRowWidthPx(items);
+  const rowCount = Math.min(
+    n,
+    Math.max(1, Math.ceil(n / 4), Math.ceil(totalWidth / maxRowWidthPx))
+  );
   const base = Math.floor(n / rowCount);
   const rem = n % rowCount;
 
-  // Øvre (rowCount - rem) rader får `base` piller, nederste `rem` rader får `base + 1`
-  const rows = [];
-  let cursor = 0;
-  for (let r = 0; r < rowCount; r++) {
-    const count = r >= rowCount - rem ? base + 1 : base;
-    rows.push(items.slice(cursor, cursor + count));
-    cursor += count;
+  // Velg hvilke `rem` rader som får `base + 1` piller: unngå breddeoverløp over
+  // `maxRowWidthPx` først; ved likt overløp (typisk 0) foretrekkes `base` øverst
+  // og `base + 1` nederst slik at brukerens rekkefølge bevares.
+  let bestRows = null;
+  let bestOverflow = Infinity;
+
+  function search(rowIdx, cursor, remLeft, acc) {
+    if (rowIdx === rowCount) {
+      const overflow = Math.max(0, ...acc.map((row) => estimatePillRowWidthPx(row) - maxRowWidthPx));
+      // `<=` sikrer at ved likt overløp vinner fordelingen der `base + 1` ligger nederst
+      if (overflow <= bestOverflow) {
+        bestOverflow = overflow;
+        bestRows = acc.slice();
+      }
+      return;
+    }
+    const rowsLeft = rowCount - rowIdx;
+    if (remLeft > 0) {
+      acc.push(items.slice(cursor, cursor + base + 1));
+      search(rowIdx + 1, cursor + base + 1, remLeft - 1, acc);
+      acc.pop();
+    }
+    if (rowsLeft > remLeft) {
+      acc.push(items.slice(cursor, cursor + base));
+      search(rowIdx + 1, cursor + base, remLeft, acc);
+      acc.pop();
+    }
   }
-  return rows;
+
+  search(0, 0, rem, []);
+
+  // Sorter radene slik at smaleste rad ligger øverst og bredeste rad nederst
+  return bestRows
+    .map((row, idx) => ({ row, idx, width: estimatePillRowWidthPx(row) }))
+    .sort((a, b) => {
+      if (a.width !== b.width) return a.width - b.width;
+      if (a.row.length !== b.row.length) return a.row.length - b.row.length;
+      return a.idx - b.idx;
+    })
+    .map((entry) => entry.row);
 }
 
 export function initFeltLayout(appState, dom, callbacks) {
@@ -359,8 +409,12 @@ export function initFeltLayout(appState, dom, callbacks) {
     if (!dom.input) return;
     if (isThumbKbEnabled()) {
       dom.input.setAttribute('inputmode', 'none');
+      dom.input.setAttribute('virtualkeyboardpolicy', 'manual');
+      dom.input.readOnly = true;
     } else {
       dom.input.setAttribute('inputmode', 'text');
+      dom.input.removeAttribute('virtualkeyboardpolicy');
+      dom.input.readOnly = false;
     }
   }
   applyInputMode();
@@ -427,6 +481,14 @@ export function initFeltLayout(appState, dom, callbacks) {
 
   function openThumbKeyboard() {
     if (!isThumbKbEnabled()) return;
+    if (dom.input) {
+      if (appState.selectedSpecies && dom.input.value) {
+        dom.input.dataset.pendingClear = 'true';
+      }
+      if (document.activeElement === dom.input) {
+        dom.input.blur();
+      }
+    }
     thumbKbOpen = true;
     thumbKbWrap.hidden = false;
     document.body.classList.add('felt-kb-open', 'felt-thumb-kb-open');
@@ -494,9 +556,15 @@ export function initFeltLayout(appState, dom, callbacks) {
 
   if (dom.input) {
     // Åpne tastatur kun ved eksplisitt brukertrykk i søkefeltet (ikke ved
-    // programmatisk .focus() etter observasjonsregistrering!)
-    const handleUserActivateSearch = () => {
+    // programmatisk .focus() etter observasjonsregistrering!). Når eget
+    // tommeltastatur er aktivt, blokkeres fokus og standardhendelser slik at
+    // iOS/Android aldri fremkaller systemtastaturet.
+    const handleUserActivateSearch = (e) => {
       if (isThumbKbEnabled()) {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        if (document.activeElement === dom.input) {
+          dom.input.blur();
+        }
         openThumbKeyboard();
       } else {
         userWantsOsKb = true;
@@ -504,8 +572,17 @@ export function initFeltLayout(appState, dom, callbacks) {
         setTimeout(updateKeyboardViewport, 140);
       }
     };
+    dom.input.addEventListener('touchstart', handleUserActivateSearch, { passive: false });
     dom.input.addEventListener('pointerdown', handleUserActivateSearch);
+    dom.input.addEventListener('mousedown', (e) => {
+      if (isThumbKbEnabled()) e.preventDefault();
+    });
     dom.input.addEventListener('click', handleUserActivateSearch);
+    dom.input.addEventListener('focus', () => {
+      if (isThumbKbEnabled()) {
+        dom.input.blur();
+      }
+    });
     dom.input.addEventListener('blur', () => {
       if (!thumbKbOpen) {
         userWantsOsKb = false;
@@ -566,6 +643,7 @@ export function initFeltLayout(appState, dom, callbacks) {
       }
     }
 
+    delete dom.input.dataset.pendingClear;
     dom.input.dispatchEvent(new Event('input', { bubbles: true }));
     syncAll();
   }

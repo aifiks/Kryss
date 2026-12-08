@@ -521,7 +521,8 @@ body.layout-tommel.page-report #art-antall-row .input-wrap {
   position: relative !important;
 }
 
-body.layout-tommel.page-report #art-antall-row .input-wrap:focus-within {
+body.layout-tommel.page-report #art-antall-row .input-wrap:focus-within,
+body.layout-tommel.page-report.felt-thumb-kb-open #art-antall-row .input-wrap {
   background: var(--felt-surface) !important;
   border-color: var(--felt-warm) !important;
 }
@@ -917,9 +918,10 @@ body.layout-tommel.page-report[data-hand="left"] .felt-activity-row {
 
 .felt-act-btn {
   flex: 0 1 auto;
-  min-width: 44px;
+  width: fit-content;
+  min-width: 0;
   min-height: 40px;
-  padding: 0 11px;
+  padding: 0 8px;
   border-radius: 10px;
   border: 1.5px solid var(--felt-border-strong);
   background: var(--felt-cta);
@@ -937,9 +939,9 @@ body.layout-tommel.page-report[data-hand="left"] .felt-activity-row {
 }
 
 .felt-act-btn.is-short-pill {
-  min-width: 42px;
+  min-width: 0;
   min-height: 42px;
-  padding: 0 10px;
+  padding: 0 8px;
   font-family: var(--felt-mono);
   font-size: 14px;
   letter-spacing: 0.01em;

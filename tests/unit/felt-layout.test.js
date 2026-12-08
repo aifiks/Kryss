@@ -167,6 +167,36 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(splitPillsIntoBalancedRows(mk(8, true)).map((r) => r.length)).toEqual([4, 4]);
     // 3 lange piller -> 1 øverst, 2 nederst
     expect(splitPillsIntoBalancedRows(mk(3, false)).map((r) => r.length)).toEqual([1, 2]);
+
+    // 4 smale piller + 3 bredere piller -> de 4 øverst og de 3 bredere nederst
+    const fireSmaleTreBrede = [
+      { display: 'S' },
+      { display: 'R' },
+      { display: 'O' },
+      { display: 'N' },
+      { display: 'Syngjande' },
+      { display: 'Rastande' },
+      { display: 'Hekkande' },
+    ];
+    const rader1 = splitPillsIntoBalancedRows(fireSmaleTreBrede);
+    expect(rader1.map((r) => r.length)).toEqual([4, 3]);
+    expect(rader1[0].map((it) => it.display)).toEqual(['S', 'R', 'O', 'N']);
+    expect(rader1[1].map((it) => it.display)).toEqual(['Syngjande', 'Rastande', 'Hekkande']);
+
+    // Samme resultat når de 3 bredere står først i lista: de 4 smale over, de 3 brede nederst
+    const treBredeFireSmale = [
+      { display: 'Syngjande' },
+      { display: 'Rastande' },
+      { display: 'Hekkande' },
+      { display: 'S' },
+      { display: 'R' },
+      { display: 'O' },
+      { display: 'N' },
+    ];
+    const rader2 = splitPillsIntoBalancedRows(treBredeFireSmale);
+    expect(rader2.map((r) => r.length)).toEqual([4, 3]);
+    expect(rader2[0].map((it) => it.display)).toEqual(['S', 'R', 'O', 'N']);
+    expect(rader2[1].map((it) => it.display)).toEqual(['Syngjande', 'Rastande', 'Hekkande']);
   });
 
   it('støtter dra-og-slepp-sortering av aktivitetspiller og lagrer ny rekkefølge', () => {
@@ -227,11 +257,15 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     const kbWrap = document.getElementById('felt-thumb-kb');
     expect(kbWrap.hidden).toBe(true);
     expect(dom.input.getAttribute('inputmode')).toBe('none');
+    expect(dom.input.getAttribute('virtualkeyboardpolicy')).toBe('manual');
+    expect(dom.input.readOnly).toBe(true);
     dom.input.focus();
+    expect(document.activeElement).not.toBe(dom.input);
     expect(document.body.classList.contains('felt-kb-open')).toBe(false);
 
-    // Åpnes ved eksplisitt brukertrykk på søkefeltet
+    // Åpnes ved eksplisitt brukertrykk på søkefeltet uten å gi fokus til feltet (hindrer OS-tastatur)
     dom.input.click();
+    expect(document.activeElement).not.toBe(dom.input);
     expect(kbWrap.hidden).toBe(false);
     expect(document.body.classList.contains('felt-kb-open')).toBe(true);
     expect(document.body.classList.contains('felt-thumb-kb-open')).toBe(true);
