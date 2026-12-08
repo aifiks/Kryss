@@ -493,7 +493,7 @@ describe('nettverksmodus-knapp (#offline-mode-toggle) flimmerfri hydrering og pe
     expect(localStorage.getItem('network_mode_v1')).toBe('hybrid');
     expect(firstLaunch.btn.dataset.networkMode).toBe('hybrid');
     expect(firstLaunch.btn.classList.contains('is-hybrid')).toBe(true);
-    expect(firstLaunch.text.textContent).toBe('🔄 Hybrid');
+    expect(firstLaunch.text.textContent).toBe('Hybrid');
 
     // 2. Bruker bytter til 'online', navigerer til kart/innstillinger og kommer tilbake til rapporteringssiden
     setNetworkMode('online');
@@ -501,7 +501,7 @@ describe('nettverksmodus-knapp (#offline-mode-toggle) flimmerfri hydrering og pe
     expect(afterReturnOnline.btn.dataset.networkMode).toBe('online');
     expect(afterReturnOnline.btn.classList.contains('is-online')).toBe(true);
     expect(afterReturnOnline.btn.classList.contains('is-hybrid')).toBe(false);
-    expect(afterReturnOnline.text.textContent).toBe('🌐 Online');
+    expect(afterReturnOnline.text.textContent).toBe('Online');
     expect(localStorage.getItem('network_mode_v1')).toBe('online');
 
     // 3. Bruker bytter til 'offline', navigerer bort og kommer tilbake til rapporteringssiden
@@ -510,7 +510,7 @@ describe('nettverksmodus-knapp (#offline-mode-toggle) flimmerfri hydrering og pe
     expect(afterReturnOffline.btn.dataset.networkMode).toBe('offline');
     expect(afterReturnOffline.btn.classList.contains('is-offline')).toBe(true);
     expect(afterReturnOffline.btn.classList.contains('is-hybrid')).toBe(false);
-    expect(afterReturnOffline.text.textContent).toBe('📴 Offline');
+    expect(afterReturnOffline.text.textContent).toBe('Offline');
     expect(localStorage.getItem('network_mode_v1')).toBe('offline');
   });
 

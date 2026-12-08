@@ -82,6 +82,18 @@ it('revaliderer HTML og uversjonerte appfiler også ved cachetreff', async () =>
   }
 });
 
+it('revaliderer versjonerte JS-filer på dev- og preview-verter selv ved cachetreff', async () => {
+  const fetchMock = vi.fn(async () => new Response('fersk fra server'));
+  const { context } = worker(fetchMock);
+  const cache = await cachesMock.open(vm.runInContext('CACHE_NAME', context));
+  for (const origin of ['http://localhost:3000', 'https://ais-dev-abc.run.app']) {
+    const request = new Request(`${origin}/js/i18n/nn.js?v=v1.75.5`);
+    await cache.put(request, new Response('gammel i cache'));
+    expect(await (await context.handleAppShellFetch(request)).text()).toBe('fersk fra server');
+  }
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
 it.each(['nettverksbrudd', 'HTTP-feil'])('beholder gammel offline-cache hvis appskallet ikke kan oppdateres: %s', async (scenario) => {
   const oldCache = await cachesMock.open('fugleobs-v194');
   await oldCache.put('/index.html', new Response('gammelt fungerende appskall'));

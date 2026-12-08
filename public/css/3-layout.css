@@ -186,31 +186,21 @@ header {
     display: flex;
   }
 
-  /* Trinn 4, siste utvei: nettverksordet vekk, symbolet alene. Symbolet
-     finnes allerede i data-network-mode, så JS-en som skriver teksten
-     trenger ingen endring, og aria-label beholder ordene for skjermleser. */
+  /* Trinn 4, siste utvei: nettverksordet vekk, vektorikonet alene i modusfargen. */
   .app-header[data-komprimering='4'] #offline-mode-toggle {
     min-width: 44px;
     padding: 0;
     justify-content: center;
-    font-size: 0 !important;
+    gap: 0;
+  }
+
+  .app-header[data-komprimering='4'] #offline-mode-toggle #offline-mode-toggle-text {
+    display: none;
   }
 
   .app-header[data-komprimering='4'] #offline-mode-toggle::before {
-    font-size: 1.15rem;
-    line-height: 1;
-  }
-
-  .app-header[data-komprimering='4'] #offline-mode-toggle[data-network-mode='online']::before {
-    content: '\1F310';
-  }
-
-  .app-header[data-komprimering='4'] #offline-mode-toggle[data-network-mode='hybrid']::before {
-    content: '\1F504';
-  }
-
-  .app-header[data-komprimering='4'] #offline-mode-toggle[data-network-mode='offline']::before {
-    content: '\1F4F4';
+    width: 17px;
+    height: 17px;
   }
 
 }

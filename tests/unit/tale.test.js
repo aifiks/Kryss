@@ -107,4 +107,13 @@ describe('initTale (mikrofonknapp i skrivefelt)', () => {
       expect(k.closest('.tale-felt-wrap').classList.contains('har-tale-knapp')).toBe(false);
     }
   });
+
+  it('viser tilbakemelding på nynorsk når app_language_v1 er nn', () => {
+    store.app_language_v1 = 'nn';
+    initTale({ state: {}, dom: {}, settLokalitet: vi.fn(), registrer: vi.fn(), oppdaterSkjema: vi.fn(), lagre: vi.fn() });
+    document.querySelector('.tale-knapp').click();
+    const boble = document.getElementById('tale-boble');
+    expect(boble.hidden).toBe(false);
+    expect(boble.textContent).toBe('Mikrofon vert ikkje støtta i denne nettlesaren');
+  });
 });

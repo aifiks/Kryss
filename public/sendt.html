@@ -370,12 +370,12 @@
         enhetene dine. <a href="/help.html#tidligere-sendt">Slik virker den</a>.
       </p>
       <div class="ao-topp">
-        <select id="ao-dager" class="ao-dager" aria-label="Hvor langt tilbake">
-          <option value="2" selected>Siste 2 dager</option>
-          <option value="7">Siste 7 dager</option>
-          <option value="14">Siste 14 dager</option>
-          <option value="30">Siste 30 dager</option>
-          <option value="60">Siste 60 dager</option>
+        <select id="ao-dager" class="ao-dager" aria-label="Hvor langt tilbake" data-i18n-attr="aria-label:sendt.days_aria">
+          <option value="2" selected data-i18n="sendt.days_2">Siste 2 dager</option>
+          <option value="7" data-i18n="sendt.days_7">Siste 7 dager</option>
+          <option value="14" data-i18n="sendt.days_14">Siste 14 dager</option>
+          <option value="30" data-i18n="sendt.days_30">Siste 30 dager</option>
+          <option value="60" data-i18n="sendt.days_60">Siste 60 dager</option>
         </select>
         <button id="ao-oppdater" class="btn-liten" data-i18n="sendt.update_btn">↻ Oppdater</button>
         <label class="filter-pille">
@@ -463,12 +463,12 @@
           </div>
 
           <div class="em-rad">
-            <span class="em-etikett">Medobservatører</span>
+            <span class="em-etikett" data-i18n="sendt.em_medobs_heading">Medobservatører</span>
             <div id="em-medobs-liste" class="gruppe-medobs-liste"></div>
-            <label for="em-medobs-sok">Søk etter en observatør hos AO</label>
+            <label for="em-medobs-sok" data-i18n="sendt.em_medobs_search_label">Søk etter en observatør hos AO</label>
             <div class="gruppe-medobs-sok">
-              <input id="em-medobs-sok" type="text" placeholder="Navn eller AO-alias" autocomplete="off">
-              <button id="em-medobs-legg-til" type="button" class="btn-liten">Legg til</button>
+              <input id="em-medobs-sok" type="text" placeholder="Navn eller AO-alias" data-i18n-attr="placeholder:sendt_actions.medobs_search_placeholder" autocomplete="off">
+              <button id="em-medobs-legg-til" type="button" class="btn-liten" data-i18n="common.add">Legg til</button>
             </div>
           </div>
 

@@ -649,7 +649,7 @@ async function pollFellestur() {
     loadState();
     doRenderObservations();
     updateFellesturBanner();
-    showToast('Fellesturen er utløpt eller slettet — det du hadde ble lagt i din private liste', { raw: true, borderColor: '#f59e0b', duration: 4500 });
+    showToast(t('main.fellestur_expired'), { raw: true, borderColor: '#f59e0b', duration: 4500 });
     return;
   }
   if (!r.ok) return;
@@ -1848,19 +1848,19 @@ export function updateOfflineModeUI() {
     toggleBtn.dataset.networkMode = mode;
 
     if (offline) {
-      if (toggleText) toggleText.textContent = '📴 Offline';
+      if (toggleText) toggleText.textContent = 'Offline';
       toggleBtn.className = 'pill offline-toggle-pill is-offline';
       toggleBtn.setAttribute('aria-pressed', 'true');
       toggleBtn.setAttribute('aria-label', t('main.network.offline_aria'));
       toggleBtn.title = t('main.network.offline_title');
     } else if (mode === 'hybrid') {
-      if (toggleText) toggleText.textContent = '🔄 Hybrid';
+      if (toggleText) toggleText.textContent = 'Hybrid';
       toggleBtn.className = 'pill offline-toggle-pill is-hybrid';
       toggleBtn.setAttribute('aria-pressed', 'mixed');
       toggleBtn.setAttribute('aria-label', t('main.network.hybrid_aria'));
       toggleBtn.title = t('main.network.hybrid_title');
     } else {
-      if (toggleText) toggleText.textContent = '🌐 Online';
+      if (toggleText) toggleText.textContent = 'Online';
       toggleBtn.className = 'pill offline-toggle-pill is-online';
       toggleBtn.setAttribute('aria-pressed', 'false');
       toggleBtn.setAttribute('aria-label', t('main.network.online_aria'));
@@ -2021,6 +2021,7 @@ document.addEventListener('i18n:language-changed', () => {
 // Gjenopprettet fra bfcache (tilbake-knappen) eller vanlig navigasjon —
 // les innlogging og nettverksmodus på nytt så badge og modusvelger aldri er utdatert.
 window.addEventListener('pageshow', () => {
+  applyTranslations();
   renderAoDirectVisibility();
   updateOfflineModeUI();
   syncNetworkModeToServiceWorker(getNetworkMode()).catch(() => {});

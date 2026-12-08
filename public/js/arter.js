@@ -575,13 +575,13 @@ function updateNetworkModeUI() {
   if (!dom.offlineToggleBtn || !dom.offlineToggleText) return;
   dom.offlineToggleBtn.dataset.networkMode = mode;
   if (mode === 'offline') {
-    dom.offlineToggleText.textContent = '📴 Offline';
+    dom.offlineToggleText.textContent = 'Offline';
     dom.offlineToggleBtn.className = 'pill offline-toggle-pill is-offline';
   } else if (mode === 'online') {
-    dom.offlineToggleText.textContent = '🌐 Online';
+    dom.offlineToggleText.textContent = 'Online';
     dom.offlineToggleBtn.className = 'pill offline-toggle-pill is-online';
   } else {
-    dom.offlineToggleText.textContent = '🔄 Hybrid';
+    dom.offlineToggleText.textContent = 'Hybrid';
     dom.offlineToggleBtn.className = 'pill offline-toggle-pill is-hybrid';
   }
   syncNetworkModeToServiceWorker(mode).catch(() => {});

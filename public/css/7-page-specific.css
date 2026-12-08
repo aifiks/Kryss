@@ -3292,16 +3292,19 @@ body.theme-clean .loc-pinned {
 }
 .tale-felt-wrap.har-tale-knapp input[type="text"],
 .tale-felt-wrap.har-tale-knapp #search {
-  padding-right: 38px;
+  padding-right: 34px;
+}
+.tale-felt-wrap.har-tale-knapp #search::placeholder {
+  font-size: 0.95rem;
 }
 .tale-knapp {
   position: absolute;
-  right: 5px;
+  right: 4px;
   top: 50%;
   transform: translateY(-50%);
   z-index: 2;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   padding: 0;
   border-radius: 50%;
   border: none;

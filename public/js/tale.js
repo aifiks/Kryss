@@ -20,6 +20,7 @@ import { searchOfflineSpecies } from './species_offline.js';
 import { fetchAoSites } from './api.js';
 import { mergeAoSitesWithPrivateCache } from './location.js';
 import { haversine } from './utils.js';
+import { t } from './i18n.js?v=v1.75.5';
 
 const MAKS_SEK = 12;
 
@@ -120,14 +121,14 @@ export function naermesteLokalitet(posisjon, sites) {
 
 async function finnNaermeste(fallbackPosisjon) {
   const pos = await hentGps(fallbackPosisjon);
-  if (!pos) return { feil: 'Fant ikke GPS-posisjon' };
+  if (!pos) return { feil: t('tale.no_gps') };
   // Først tett rundt, så videre ut hvis det er tomt
   for (const radius of [1000, 3000]) {
     const sites = mergeAoSitesWithPrivateCache(await fetchAoSites(pos.lat, pos.lon, radius), pos, radius);
     const beste = naermesteLokalitet(pos, sites);
     if (beste) return { ...beste, posisjon: pos };
   }
-  return { feil: 'Ingen lokaliteter innen 3 km' };
+  return { feil: t('tale.no_sites_nearby') };
 }
 
 function sammeAktivitet(lagret, talt) {
@@ -153,7 +154,7 @@ export function finnObsAaOke(observasjoner, taxonName, sted, aktivitet = null) {
   if (aktivitet) kandidater = kandidater.filter(o => sammeAktivitet(o.activity, aktivitet));
   if (kandidater.length === 1) return { obs: kandidater[0] };
   if (kandidater.length === 0) return { ingen: true };
-  return { tvetydig: kandidater.map(o => o.activity || 'ikke oppgitt') };
+  return { tvetydig: kandidater.map(o => o.activity || t('tale.activity_not_specified')) };
 }
 
 async function finnArt(navn) {
@@ -240,17 +241,17 @@ export function initTale(ctx) {
     if (tekst) boble._t = setTimeout(() => { boble.hidden = true; }, feil ? 7000 : 5000);
   }
 
-  function settTilstand(t) {
+  function settTilstand(tilstandNavn) {
     for (const knapp of knapper) {
-      const erAktiv = t !== 'klar' && knapp === aktivKnapp;
-      const tilstand = erAktiv ? t : 'klar';
+      const erAktiv = tilstandNavn !== 'klar' && knapp === aktivKnapp;
+      const tilstand = erAktiv ? tilstandNavn : 'klar';
       knapp.dataset.tilstand = tilstand;
       const standardLabel = knapp.dataset.taleFelt === 'lokasjon'
-        ? 'Talekommando for lokasjon'
+        ? t('tale.btn_location_aria')
         : knapp.dataset.taleFelt === 'art'
-          ? 'Talekommando for art'
-          : 'Talekommando';
-      knapp.setAttribute('aria-label', tilstand === 'opptak' ? 'Stopp opptak' : standardLabel);
+          ? t('tale.btn_species_aria')
+          : t('tale.btn_aria');
+      knapp.setAttribute('aria-label', tilstand === 'opptak' ? t('tale.btn_stop_aria') : standardLabel);
     }
   }
 
@@ -259,7 +260,7 @@ export function initTale(ctx) {
     try {
       strom = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
-      visBoble('Fikk ikke tilgang til mikrofonen', true);
+      visBoble(t('tale.no_mic_access'), true);
       return;
     }
     const mime = velgMime();
@@ -267,28 +268,28 @@ export function initTale(ctx) {
     opptak = mime ? new MediaRecorder(strom, { mimeType: mime }) : new MediaRecorder(strom);
     opptak.ondataavailable = e => { if (e.data && e.data.size) biter.push(e.data); };
     opptak.onstop = async () => {
-      strom.getTracks().forEach(t => t.stop());
+      strom.getTracks().forEach(track => track.stop());
       clearTimeout(stoppTimer);
       const type = (opptak.mimeType || mime || 'audio/webm');
       opptak = null;
       const blob = new Blob(biter, { type });
       if (blob.size < 1000) {
         settTilstand('klar');
-        visBoble('Hørte ingenting', true);
+        visBoble(t('tale.heard_nothing'), true);
         return;
       }
       await behandle(blob, type);
     };
     opptak.start();
     settTilstand('opptak');
-    visBoble('Lytter … trykk igjen når du er ferdig');
+    visBoble(t('tale.listening'));
     stoppTimer = setTimeout(() => opptak && opptak.state === 'recording' && opptak.stop(), MAKS_SEK * 1000);
   }
 
   async function behandle(blob, mime) {
     opptatt = true;
     settTilstand('tenker');
-    visBoble('Tolker …');
+    visBoble(t('tale.interpreting'));
     try {
       const aktiviteter = Array.from(ctx.dom.activitySelect?.options || [])
         .filter(o => o.value !== '').map(o => o.textContent.trim());
@@ -299,11 +300,11 @@ export function initTale(ctx) {
       });
       const data = await svar.json();
       if (!data.ok) {
-        visBoble(data.error || 'Talegjenkjenningen feilet', true);
+        visBoble(data.error || t('tale.failed'), true);
         return;
       }
       if (!data.kommandoer || !data.kommandoer.length) {
-        visBoble(`Forsto ikke: «${data.hort || '…'}»`, true);
+        visBoble(t('tale.not_understood', { hort: data.hort || '…' }), true);
         return;
       }
       const meldinger = [];
@@ -318,7 +319,7 @@ export function initTale(ctx) {
       visBoble(`«${data.hort}»\n${meldinger.join('\n')}`);
     } catch (e) {
       console.error('[TALE]', e);
-      visBoble('Talegjenkjenningen svarte ikke', true);
+      visBoble(t('tale.no_response'), true);
     } finally {
       opptatt = false;
       settTilstand('klar');
@@ -331,23 +332,23 @@ export function initTale(ctx) {
       if (res.feil) return { feil: true, tekst: `❌ ${res.feil}` };
       ctx.state.currentPosition = res.posisjon;
       ctx.settLokalitet(res.site.name, res.site.id ?? null);
-      visSplash(`📍 Byttet til ${res.site.name}`);
-      return { tekst: `📍 ${res.site.name} (${Math.round(res.avstand)} m unna)` };
+      visSplash(t('tale.switched_to', { navn: res.site.name }));
+      return { tekst: t('tale.distance_away', { navn: res.site.name, meter: Math.round(res.avstand) }) };
     }
     if (k.type === 'lokasjon') {
       const navn = (k.navn || '').trim();
-      if (!navn) return { feil: true, tekst: '❌ Hørte ikke navnet på lokasjonen' };
+      if (!navn) return { feil: true, tekst: t('tale.no_location_name') };
       const lok = await finnLokalitet(navn, ctx.state.currentPosition);
-      if (!lok) return { feil: true, tekst: `❌ Fant ingen lokasjon «${navn}»` };
+      if (!lok) return { feil: true, tekst: t('tale.location_not_found', { navn }) };
       ctx.settLokalitet(lok.value, lok.id ?? null);
-      visSplash(`📍 Byttet til ${lok.value}`);
+      visSplash(t('tale.switched_to', { navn: lok.value }));
       return { tekst: `📍 ${lok.value}` };
     }
     if (k.type === 'art') {
       const sted = (ctx.state.currentPlaceName || '').trim();
-      if (!sted) return { feil: true, tekst: '❌ Ingen lokasjon valgt — si «ny lokasjon …» først' };
+      if (!sted) return { feil: true, tekst: t('tale.no_location_selected') };
       const art = await finnArt(k.art);
-      if (!art) return { feil: true, tekst: `❌ Fant ikke arten «${k.art || '?'}»` };
+      if (!art) return { feil: true, tekst: t('tale.species_not_found', { art: k.art || '?' }) };
       const antall = Number.isInteger(k.antall) && k.antall > 0 ? k.antall : 1;
 
       const { state, dom } = ctx;
@@ -371,7 +372,7 @@ export function initTale(ctx) {
       const før = state.observations.length;
       ctx.registrer();
       if (state.observations.length === før) {
-        return { feil: true, tekst: `❌ Klarte ikke å registrere ${art.taxonName}` };
+        return { feil: true, tekst: t('tale.register_failed', { art: art.taxonName }) };
       }
       const akt = dom.activitySelect?.selectedOptions?.[0];
       const aktTekst = akt && akt.value !== '' ? ` ${akt.textContent.trim().toLowerCase()}` : '';
@@ -379,30 +380,38 @@ export function initTale(ctx) {
     }
     if (k.type === 'leggtil') {
       const sted = (ctx.state.currentPlaceName || '').trim();
-      if (!sted) return { feil: true, tekst: '❌ Ingen lokasjon valgt — si «ny lokasjon …» først' };
+      if (!sted) return { feil: true, tekst: t('tale.no_location_selected') };
       const art = await finnArt(k.art);
-      if (!art) return { feil: true, tekst: `❌ Fant ikke arten «${k.art || '?'}»` };
+      if (!art) return { feil: true, tekst: t('tale.species_not_found', { art: k.art || '?' }) };
       const antall = Number.isInteger(k.antall) && k.antall > 0 ? k.antall : 1;
       const treff = finnObsAaOke(ctx.state.observations, art.taxonName, sted, k.aktivitet);
       if (treff.tvetydig) {
         const liste = treff.tvetydig.map(a => a.toLowerCase()).join(', ');
-        return { feil: true, tekst: `❓ Flere rader med ${art.taxonName} (${liste}). Si aktiviteten, f.eks. «legg til ${antall} ${art.taxonName} ${treff.tvetydig[0].toLowerCase()}»` };
+        return {
+          feil: true,
+          tekst: t('tale.ambiguous', {
+            art: art.taxonName,
+            liste,
+            antall,
+            eksempel: treff.tvetydig[0].toLowerCase(),
+          }),
+        };
       }
       if (treff.ingen) {
         // Ingen rad å øke: registrer som nytt funn, med aktiviteten som ble sagt
         const res = await utfor({ type: 'art', art: k.art, antall, aktivitet: k.aktivitet || null });
-        return res.feil ? res : { tekst: `${res.tekst} (ny rad)` };
+        return res.feil ? res : { tekst: t('tale.new_row_suffix', { tekst: res.tekst }) };
       }
       const obs = treff.obs;
       const fra = obs.count;
       obs.count = (Number.isInteger(fra) ? fra : 0) + antall;
       if (ctx.lagre() === false) {
         obs.count = fra;
-        return { feil: true, tekst: '❌ Klarte ikke å lagre' };
+        return { feil: true, tekst: t('tale.save_failed') };
       }
       return { tekst: `➕ ${art.taxonName}: ${fra ?? '?'} → ${obs.count} @ ${sted}` };
     }
-    return { feil: true, tekst: `❌ Ukjent kommando` };
+    return { feil: true, tekst: t('tale.unknown_command') };
   }
 
   for (const knapp of knapper) {
@@ -416,7 +425,7 @@ export function initTale(ctx) {
       }
       aktivKnapp = knapp;
       if (!stottet) {
-        visBoble('Mikrofon støttes ikke i denne nettleseren', true);
+        visBoble(t('tale.unsupported'), true);
         return;
       }
       startOpptak();

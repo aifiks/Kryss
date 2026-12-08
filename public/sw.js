@@ -2,7 +2,7 @@
  * Service Worker for Enkel-AO (PWA app-shell og kartflis-cache).
  */
 
-const CACHE_NAME = 'enkel-ao-v288';
+const CACHE_NAME = 'enkel-ao-v291';
 const MAP_TILE_CACHE_NAME = 'enkel-ao-kartverket-tiles-v1';
 const NETWORK_MODE_CACHE_URL = 'https://enkel-ao.local/__network_mode__';
 
@@ -420,10 +420,17 @@ return null;
 async function handleAppShellFetch(request) {
 const cache = await openCacheSafe(CACHE_NAME);
 
-// Bruk bare eksakt cachetreff for versjonerte appfiler. En ny ?v= skal
+// Bruk bare eksakt cachetreff for versjonerte appfiler i produksjon. En ny ?v= skal
 // hentes fra nettet selv om en eldre eller uversjonert kopi ligger i cachen.
+// På dev/preview-verter (localhost / AI Studio) endres JS uten versjonsbump, så der
+// må filene alltid revalideres mot serveren når appen er online.
 const url = new URL(request.url);
-if (cache && request.mode !== 'navigate' && /^\?v=v\d+\.\d+\.\d+$/.test(url.search) &&
+const isDevHost =
+  url.hostname === 'localhost' ||
+  url.hostname === '127.0.0.1' ||
+  url.hostname.startsWith('ais-dev-') ||
+  url.hostname.startsWith('ais-pre-');
+if (cache && !isDevHost && request.mode !== 'navigate' && /^\?v=v\d+\.\d+\.\d+$/.test(url.search) &&
     (/^\/js\/.+\.js$/.test(url.pathname) || url.pathname === '/style.css')) {
 const cached = await cache.match(request).catch(() => null);
 if (cached) return cached;

@@ -25,14 +25,14 @@
           </div>
           <div class="header-actions">
             <a href="/profil.html" id="ao-status-dot" class="ao-status-dot" aria-label="Ikke innlogget mot Artsobservasjoner. Trykk for å logge inn.">Logg inn</a>
-            <a href="/artsobservasjoner.html#ao-messages-section" id="ao-mail-link" class="header-mail-link" style="display:none;color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; transition: all 0.2s; align-items: center;" title="Meldinger fra Artsobservasjoner" aria-label="Meldinger fra Artsobservasjoner">✉️<span id="ao-mail-badge-count" class="header-mail-badge"></span></a>
+            <a href="/artsobservasjoner.html#ao-messages-section" id="ao-mail-link" class="header-mail-link" style="display:none;color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; transition: all 0.2s; align-items: center;" title="Meldinger fra Artsobservasjoner" aria-label="Meldinger fra Artsobservasjoner" data-i18n-attr="title:index.mail_link_title,aria-label:index.mail_link_title">✉️<span id="ao-mail-badge-count" class="header-mail-badge"></span></a>
             <button type="button" class="species-group-toggle is-non-bird" id="species-group-trigger" aria-pressed="true" aria-label="Bytt artsgruppe" title="Bytt artsgruppe"><span id="species-group-icon" aria-hidden="true">🦌</span></button>
             <a href="/varsler.html" id="varsler-header-btn" aria-label="Varsler er av – trykk for å slå på" style="color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; transition: all 0.2s; display: flex; align-items: center;" title="Varsler er av – trykk for å slå på" onmouseover="this.style.color='var(--accent)'; this.style.background='var(--accent-soft)'" onmouseout="this.style.color='var(--muted)'; this.style.background='transparent'">🔕</a>
             <a href="/help.html" aria-label="Hjelp" data-i18n-attr="aria-label:index.help_link,title:index.help_link" style="color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; transition: all 0.2s; display: flex; align-items: center;" title="Hjelp">📖</a>
             <a href="/settings.html" aria-label="Innstillinger" data-i18n-attr="aria-label:settings.title,title:settings.title" style="color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; transition: all 0.2s; display: flex; align-items: center;" title="Innstillinger">⚙️</a>
             <details class="header-menu" id="header-menu">
               <summary aria-label="Meny" title="Meny" data-i18n-attr="aria-label:index.menu,title:index.menu"><span aria-hidden="true">⋯</span></summary>
-              <nav class="header-menu-links" aria-label="Hovedmeny">
+              <nav class="header-menu-links" aria-label="Hovedmeny" data-i18n-attr="aria-label:index.nav_aria">
                 <button type="button" id="arbeidsliste-overfor" hidden data-i18n="index.arbeidsliste.overfor">Fortsett på en annen enhet</button>
                 <button type="button" id="arbeidsliste-hent" data-i18n="index.arbeidsliste.hent">Hent liste fra en annen enhet</button>
                 <button type="button" id="arbeidsliste-lokal" hidden data-i18n="index.arbeidsliste.lokal">Åpne innhentet liste</button>
@@ -95,7 +95,7 @@
             <span id="loc-pinned-name" class="loc-pinned-name"></span>
             <span id="loc-pinned-visit" class="loc-pinned-visit" style="display:none;"></span>
           </button>
-          <button type="button" id="loc-pinned-map-btn" class="loc-pinned-map-btn" aria-label="Åpne kart" title="Åpne kart">🗺️</button>
+          <button type="button" id="loc-pinned-map-btn" class="loc-pinned-map-btn" aria-label="Åpne kart" title="Åpne kart" data-i18n-attr="aria-label:index.map_open,title:index.map_open">🗺️</button>
           <button type="button" id="loc-change-btn" class="loc-change-btn" data-i18n="index.loc.change_btn">Bytt lokasjon</button>
         </div>
 
@@ -111,10 +111,10 @@
               <span id="loc-text" style="font-size:0.75em;color:var(--muted);line-height:1.2;"></span>
             </div>
             <div id="gps-controls-row" class="row" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:0;">
-              <button class="icon-btn" id="loc-btn" title="Finn dine private lokaliteter nær posisjonen din" style="border: 2px solid var(--accent); border-radius: 8px; background: var(--accent-soft); color: var(--text); padding: 7px 16px; font-size: 0.95em; height: 38px; cursor: pointer; display: flex; align-items: center; gap: 4px;">
+              <button class="icon-btn" id="loc-btn" title="Finn dine private lokaliteter nær posisjonen din" data-i18n-attr="title:index.loc.private_btn_title" style="border: 2px solid var(--accent); border-radius: 8px; background: var(--accent-soft); color: var(--text); padding: 7px 16px; font-size: 0.95em; height: 38px; cursor: pointer; display: flex; align-items: center; gap: 4px;">
                 <span style="font-size:0.9em;font-weight:500;" data-i18n="index.loc.btn_label">📍 Hent lokasjoner</span>
               </button>
-              <button class="icon-btn" id="loc-map-btn" aria-label="Åpne kart" title="Åpne kart" style="font-size:1.5em;padding:6px 10px;border:2px solid var(--accent);border-radius:8px;background:var(--accent-soft);color:var(--text);height:38px;min-width:46px;transition:all 0.2s;">🗺️<span id="loc-map-btn-label" style="font-size:0.8rem;font-weight:600;margin-left:6px;vertical-align:middle;">Kart</span></button>
+              <button class="icon-btn" id="loc-map-btn" aria-label="Åpne kart" title="Åpne kart" data-i18n-attr="aria-label:index.map_open,title:index.map_open" style="font-size:1.5em;padding:6px 10px;border:2px solid var(--accent);border-radius:8px;background:var(--accent-soft);color:var(--text);height:38px;min-width:46px;transition:all 0.2s;">🗺️<span id="loc-map-btn-label" style="font-size:0.8rem;font-weight:600;margin-left:6px;vertical-align:middle;">Kart</span></button>
               <button class="icon-btn" id="create-site-btn" aria-label="Opprett ny AO-lokasjon" title="Opprett ny AO-lokasjon" data-i18n-attr="aria-label:index.create_site.btn_title,title:index.create_site.btn_title" style="font-size:1.3em;padding:6px 10px;border:2px solid var(--accent);border-radius:8px;background:var(--accent-soft);color:var(--text);height:38px;min-width:46px;transition:all 0.2s;display:none;">➕</button>
             </div>
             <div class="row" style="margin-top:10px;position:relative;">
@@ -129,13 +129,14 @@
                   autocapitalize="off"
                   spellcheck="false"
                   placeholder="Søk i dine private lokaliteter …"
+                  data-i18n-attr="placeholder:index.loc.private_place_placeholder"
                 />
-                <button type="button" class="tale-knapp" data-tale-felt="lokasjon" aria-label="Talekommando for lokasjon" title="Talekommando: «ny lokasjon …» eller «sett lokasjon nærmeste»">
+                <button type="button" class="tale-knapp" data-tale-felt="lokasjon" aria-label="Talekommando for lokasjon" title="Talekommando: «ny lokasjon …» eller «sett lokasjon nærmeste»" data-i18n-attr="aria-label:tale.btn_location_aria,title:tale.btn_location_title">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
                 </button>
               </div>
               <div class="result-empty" id="ao-sites" style="display:none; margin-top:4px;"></div>
-              <div class="private-site-notice" id="private-site-notice" style="display:none;">
+              <div class="private-site-notice" id="private-site-notice" style="display:none;" data-i18n="index.loc.private_site_notice">
                 Denne artsgruppen kan bare rapporteres på dine egne private lokaliteter.
               </div>
             </div>
@@ -166,9 +167,10 @@
                   autocapitalize="off"
                   spellcheck="false"
                   placeholder="Skriv artsnavn her …"
+                  data-i18n-attr="placeholder:index.search_placeholder"
                   style="flex:1;"
                 />
-                <button type="button" class="tale-knapp" data-tale-felt="art" aria-label="Talekommando for art" title="Talekommando: «to gråmåke næringssøkende» eller «legg til to gråmåker»">
+                <button type="button" class="tale-knapp" data-tale-felt="art" aria-label="Talekommando for art" title="Talekommando: «to gråmåke næringssøkende» eller «legg til to gråmåker»" data-i18n-attr="aria-label:tale.btn_species_aria,title:tale.btn_species_title">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
                 </button>
               </div>
@@ -277,12 +279,12 @@
                 <input type="date" id="obs-date" />
               </div>
               <div class="datetime-field">
-                <label for="obs-time">Fra</label>
-                <input type="time" id="obs-time" placeholder="Valgfri" />
+                <label for="obs-time" data-i18n="index.time_from">Fra</label>
+                <input type="time" id="obs-time" placeholder="Valgfri" data-i18n-attr="placeholder:index.time_optional" />
               </div>
               <div class="datetime-field">
                 <label for="obs-time-to">Til</label>
-                <input type="time" id="obs-time-to" placeholder="Valgfri" />
+                <input type="time" id="obs-time-to" placeholder="Valgfri" data-i18n-attr="placeholder:index.time_optional" />
               </div>
             </div>
           </div>
@@ -409,7 +411,7 @@
       })();
     </script>
     <script type="module" src="/js/arter.js?v=v1.75.5"></script>
-    <footer class="footer-credit">Versjon <span id="version">v1.75.5</span>  |  <button type="button" id="force-update-btn" data-i18n="settings.update.btn" style="background:none;border:none;padding:0;font:inherit;font-size:inherit !important;line-height:inherit;color:var(--accent);cursor:pointer;">🔄 Hent nyeste versjon</button>  |  <a href="/om.html" style="color:var(--accent);text-decoration:none;">Om</a>  |  <a href="/changelog.html" style="color:var(--accent);text-decoration:none;">Endringslogg</a>  |  <a href="/feedback.html" data-i18n="index.feedback_link" style="color:var(--accent);text-decoration:none;">Gi tilbakemelding</a>  |  <a href="/vilkar.html" style="color:var(--accent);text-decoration:none;">Vilkår</a>  |  © 2026 Kjetil Salomonsen</footer>
+    <footer class="footer-credit">Versjon <span id="version">v1.75.5</span>  |  <button type="button" id="force-update-btn" data-i18n="settings.update.btn" style="background:none;border:none;padding:0;font:inherit;font-size:inherit !important;line-height:inherit;color:var(--accent);cursor:pointer;">🔄 Hent nyeste versjon</button>  |  <a href="/om.html" style="color:var(--accent);text-decoration:none;">Om</a>  |  <a href="/changelog.html" style="color:var(--accent);text-decoration:none;">Endringslogg</a>  |  <a href="/feedback.html" data-i18n="index.feedback_link" style="color:var(--accent);text-decoration:none;">Gi tilbakemelding</a>  |  <a href="/vilkar.html" style="color:var(--accent);text-decoration:none;">Vilkår</a>  |  © 2026 Espen Bore Hollund · Basert på Enkel-AO av Kjetil Salomonsen</footer>
     <script type="module" src="/js/force-update.js?v=v1.75.5"></script>
 
     <!-- Modal: Medobservatører (delt JS i medobs-modal.js) -->
@@ -703,7 +705,7 @@
         <button type="button" class="btn" id="arbeidsliste-forhandsvis" hidden data-i18n="index.arbeidsliste.forhandsvis">Forhåndsvis kopien</button>
         <button type="button" class="btn" id="arbeidsliste-slett" hidden data-i18n="index.arbeidsliste.slett">Slett serverkopien</button>
       </div>
-      <p id="arbeidsliste-advarsel" hidden>Lista finnes fortsatt på den andre enheten. Sjekk om funn allerede er sendt og publiser fra én enhet.</p>
+      <p id="arbeidsliste-advarsel" hidden data-i18n="index.arbeidsliste.advarsel_kort">Lista finnes fortsatt på den andre enheten. Sjekk om funn allerede er sendt og publiser fra én enhet.</p>
       <ul id="arbeidsliste-rader" class="arbeidsliste-rader"></ul>
       <button type="button" class="btn btn-primary-action" id="arbeidsliste-ta-inn" hidden data-i18n="index.arbeidsliste.ta_inn">Hent inn i Lista di</button>
     </dialog>

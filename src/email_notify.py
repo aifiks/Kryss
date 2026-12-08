@@ -31,9 +31,12 @@ logger = logging.getLogger('fugleobs')
 _TYPE_LABEL = {'feil': 'Feil', 'ønske': 'Ønske', 'annet': 'Annet'}
 
 
+DEFAULT_NOTIFY_TO = 'ao@ifix.no'
+
+
 def is_configured() -> bool:
     """True hvis både en provider og mottaker er satt."""
-    to = os.environ.get('FEEDBACK_NOTIFY_TO')
+    to = os.environ.get('FEEDBACK_NOTIFY_TO', DEFAULT_NOTIFY_TO).strip()
     smtp = os.environ.get('SMTP_HOST') and os.environ.get('SMTP_USER') and os.environ.get('SMTP_PASS')
     provider = smtp or os.environ.get('RESEND_API_KEY') or os.environ.get('SMTP2GO_API_KEY')
     return bool(to and provider)
@@ -59,7 +62,8 @@ def _send_smtp(sender, to, subject, body, reply_to):
     from email.message import EmailMessage
 
     host = os.environ.get('SMTP_HOST')
-    port = int(os.environ.get('SMTP_PORT', '2525'))
+    default_port = '587' if host == 'send.one.com' else '2525'
+    port = int(os.environ.get('SMTP_PORT', default_port))
     user = os.environ.get('SMTP_USER')
     password = os.environ.get('SMTP_PASS')
 
@@ -71,10 +75,15 @@ def _send_smtp(sender, to, subject, body, reply_to):
         msg['Reply-To'] = reply_to
     msg.set_content(body)
 
-    with smtplib.SMTP(host, port, timeout=10) as s:
-        s.starttls()
-        s.login(user, password)
-        s.send_message(msg)
+    if port == 465:
+        with smtplib.SMTP_SSL(host, port, timeout=10) as s:
+            s.login(user, password)
+            s.send_message(msg)
+    else:
+        with smtplib.SMTP(host, port, timeout=10) as s:
+            s.starttls()
+            s.login(user, password)
+            s.send_message(msg)
 
 
 def _send_resend(api_key, sender, to, subject, body, reply_to):
@@ -113,9 +122,9 @@ def _send_smtp2go(api_key, sender, to, subject, body, reply_to):
 def send_feedback_notification(case_no, fb_type, message, email='',
                                app_version='', device='') -> bool:
     """Send varsel om ny tilbakemelding til eier. Best effort, kaster aldri."""
-    to = os.environ.get('FEEDBACK_NOTIFY_TO')
+    to = os.environ.get('FEEDBACK_NOTIFY_TO', DEFAULT_NOTIFY_TO).strip()
     if not to:
-        return False  # ikke konfigurert → stille no-op
+        return False  # eksplisitt deaktivert med tom FEEDBACK_NOTIFY_TO
 
     sender = os.environ.get('FEEDBACK_NOTIFY_FROM', to)
     subject = f"[Enkel-AO] Ny tilbakemelding {case_no} ({_TYPE_LABEL.get(fb_type, fb_type)})"

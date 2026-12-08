@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Vilkår og personvern – Enkel-AO</title>
+    <title>Vilkår og personvern</title>
     <link rel="icon" href="/favicon.png" type="image/png" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <link rel="manifest" href="/manifest.json">
@@ -36,22 +36,22 @@
         <h1>Vilkår og personvern</h1>
         <a href="/" class="back-link">← Tilbake</a>
       </header>
-      <p class="ingress">Gjelder tjenesten på ao.efugl.no. Sist endret 30.11.2026.</p>
+      <p class="ingress">Sist endret 08.12.2026.</p>
 
       <div class="boks">
-        <strong>Kort fortalt:</strong> Enkel-AO er gratis og laget på fritiden.
+        <strong>Kort fortalt:</strong> Appen er gratis og laget på fritiden.
         Observasjonene dine ligger på telefonen din til du selv sender dem til Artsobservasjoner.
         Serveren lagrer så lite som mulig, og det meste slettes av seg selv.
       </div>
 
       <h2>Hvem står bak</h2>
       <p>
-        Enkel-AO er laget og drevet av Kjetil Salomonsen som et privat hobbyprosjekt, med kodebidrag
-        fra andre. Han er ansvarlig for personopplysningene tjenesten behandler.
-        Kontakt: <a href="mailto:k@vikebo.com">k@vikebo.com</a>.
+        Denne appen drives av Espen Bore Hollund som et privat hobbyprosjekt.
+        Espen Bore Hollund er ansvarlig for personopplysningene tjenesten behandler.
+        Kontakt: <a href="mailto:ao@ifix.no">ao@ifix.no</a>.
       </p>
       <p>
-        Enkel-AO er <strong>ikke</strong> laget av eller tilknyttet Artsdatabanken eller
+        Appen er <strong>ikke</strong> laget av eller tilknyttet Artsdatabanken eller
         Artsobservasjoner.no. Appen bruker din egen AO-konto til å sende inn funnene dine.
       </p>
 
@@ -106,27 +106,194 @@
         <li><strong>Artsobservasjoner.no:</strong> innlogging, lokaliteter, arter og innsending.</li>
         <li><strong>OpenStreetMap og Kartverket:</strong> kartbilder hentes direkte fra dem, og
             stedsnavn slås opp hos OpenStreetMap via serveren.</li>
-        <li><strong>Cloudflare:</strong> all trafikk til ao.efugl.no går gjennom Cloudflare.</li>
+        <li><strong>Google Gemini:</strong> brukes kun dersom du benytter talekommandoer (mikrofonen)
+            til å tolke tale til lokasjon eller observasjon.</li>
         <li><strong>unpkg og cdnjs:</strong> leverer kartbiblioteket.</li>
-        <li><strong>SMTP2GO:</strong> sender e-postvarselet om nye tilbakemeldinger.</li>
+        <li><strong>E-postvarsling:</strong> kan brukes for å varsle eieren om nye tilbakemeldinger.</li>
       </ul>
 
       <h2>Dine rettigheter</h2>
       <p>
         Du kan be om innsyn i eller sletting av det serveren har om deg, ved å skrive til
-        <a href="mailto:k@vikebo.com">k@vikebo.com</a>. Du kan også klage til
+        <a href="mailto:ao@ifix.no">ao@ifix.no</a>. Du kan også klage til
         <a href="https://www.datatilsynet.no" rel="noopener">Datatilsynet</a>.
       </p>
 
       <h2>Kildekoden</h2>
       <p>
-        Koden er fri under MIT-lisensen på
-        <a href="https://github.com/kjetil-salo/enkel-ao" rel="noopener">GitHub</a>.
-        Bygger du videre på den, blir jeg glad for en synlig «Basert på Enkel-AO av Kjetil Salomonsen»
-        og en melding om det. En fork som driftes offentlig, skal ikke kalle seg bare «Enkel-AO»,
-        slik at brukerne ser hvem som driver den.
+        Appen er basert på
+        <a href="https://github.com/kjetil-salo/enkel-ao" rel="noopener">Enkel-AO av Kjetil Salomonsen</a>,
+        som er fri kildekode under MIT-lisensen.
       </p>
 
-      <footer>© 2026 Kjetil Salomonsen</footer>
+      <footer>© 2026 Espen Bore Hollund</footer>
     </div>
+
+    <template id="vilkar-nn">
+      <header>
+        <h1>Vilkår og personvern</h1>
+        <a href="/" class="back-link">← Attende</a>
+      </header>
+      <p class="ingress">Sist endra 08.12.2026.</p>
+
+      <div class="boks">
+        <strong>Kort fortalt:</strong> Appen er gratis og laga på fritida.
+        Observasjonane dine ligg på telefonen din til du sjølv sender dei til Artsobservasjoner.
+        Serveren lagrar så lite som mogleg, og det meste vert sletta av seg sjølv.
+      </div>
+
+      <h2>Kven står bak</h2>
+      <p>
+        Denne appen vert driven av Espen Bore Hollund som eit privat hobbyprosjekt.
+        Espen Bore Hollund er ansvarleg for personopplysningane tenesta handsamar.
+        Kontakt: <a href="mailto:ao@ifix.no">ao@ifix.no</a>.
+      </p>
+      <p>
+        Appen er <strong>ikkje</strong> laga av eller knytt til Artsdatabanken eller
+        Artsobservasjoner.no. Appen brukar din eigen AO-konto til å senda inn funna dine.
+      </p>
+
+      <h2>Bruk av tenesta</h2>
+      <ul>
+        <li>Tenesta er gratis og vert levert som ho er, utan garanti for at ho alltid verkar.
+            Kontroller funna dine på Artsobservasjoner.no etter innsending.</li>
+        <li>Det du sender til Artsobservasjoner, følgjer
+            <a href="https://www.artsobservasjoner.no" rel="noopener">Artsobservasjoner sine eigne vilkår</a>.
+            Du er sjølv ansvarleg for at observasjonane er rette.</li>
+        <li>Ikkje bruk tenesta til å belasta Artsobservasjoner eller andre med automatiserte
+            førespurnader.</li>
+        <li>Tenesta kan verta endra eller lagd ned. Store endringar vert varsla i appen.</li>
+      </ul>
+
+      <h2>Det som berre ligg på di eining</h2>
+      <p>
+        Observasjonslista, innstillingar, sendt-logg, nedlasta kartområde og AO-innlogginga di
+        vert lagra i nettlesaren på eininga di. Vel du å lagra passordet, vert det berre lagra der.
+        Serveren brukar det berre til sjølve innlogginga hjå Artsobservasjoner og lagrar det ikkje.
+        «Fjern innlogging» på profilsida slettar det frå eininga.
+      </p>
+
+      <h2>Det serveren lagrar</h2>
+      <ul>
+        <li><strong>Bruksstatistikk:</strong> ved sidebesøk vert IP-adresse, nettlesartype og ein
+            tilfeldig einings-ID lagra, for å telja kor mange som brukar appen. Ingen posisjon.
+            Vert førebels lagra utan fast slettetid.</li>
+        <li><strong>Tekniske loggar:</strong> IP-adresse og AO-brukarnamn eller -ID ved innlogging og feil,
+            nytta til feilsøking. Eldste logg vert overskriven fortløpande.</li>
+        <li><strong>Tilbakemeldingar:</strong> meldinga, e-post om du oppgjev han, IP-adresse og
+            nettlesartype. Eigaren får eit varsel på e-post.</li>
+        <li><strong>Delte lister:</strong> observasjonane du deler, utan koordinatar, og namnet du
+            vel. Har du ikkje valt eit namn og AO-brukarnamnet ditt er ei e-postadresse,
+            vert e-postadressa nytta som namn på delingssida. Vert sletta etter 14 dagar, eller når du trekkjer delinga attende.</li>
+        <li><strong>Fellestur:</strong> namnet på turen, medobservatørar og observasjonar, utan
+            koordinatar. Vert sletta etter 48 timar.</li>
+        <li><strong>Overføring av arbeidsliste mellom einingar:</strong> ein kopi av lista. Vert sletta
+            etter sju døgn, eller når du slettar han.</li>
+        <li><strong>Medobservatørar:</strong> ein tryggingskopi av lista di, knytt til
+            AO-brukarnamnet, slik at ho ikkje forsvinn ved ny installasjon.</li>
+        <li><strong>Varsel:</strong> ei adresse frå varseltenesta i nettlesaren, om du slår på
+            varsel. Vert sletta når du slår dei av.</li>
+        <li><strong>AO-sesjonen:</strong> innloggingsnøkkelen frå Artsobservasjoner vert nytta av
+            serveren til å senda og henta på dine vegner.</li>
+      </ul>
+      <p>Posisjonen din vert send til serveren for å finna stadnamn og lokalitetar i nærleiken,
+        men vert ikkje lagra.</p>
+
+      <h2>Andre tenester appen brukar</h2>
+      <ul>
+        <li><strong>Artsobservasjoner.no:</strong> innlogging, lokalitetar, artar og innsending.</li>
+        <li><strong>OpenStreetMap og Kartverket:</strong> kartbilete vert henta direkte frå dei, og
+            stadnamn vert slegne opp hjå OpenStreetMap via serveren.</li>
+        <li><strong>Google Gemini:</strong> vert berre nytta dersom du brukar talekommandoar (mikrofonen)
+            til å tolka tale til lokasjon eller observasjon.</li>
+        <li><strong>unpkg og cdnjs:</strong> leverer kartbiblioteket.</li>
+        <li><strong>E-postvarsling:</strong> kan nyttast til å varsla eigaren om nye tilbakemeldingar.</li>
+      </ul>
+
+      <h2>Dine rettar</h2>
+      <p>
+        Du kan be om innsyn i eller sletting av det serveren har om deg, ved å skriva til
+        <a href="mailto:ao@ifix.no">ao@ifix.no</a>. Du kan òg klaga til
+        <a href="https://www.datatilsynet.no" rel="noopener">Datatilsynet</a>.
+      </p>
+
+      <h2>Kjeldekoden</h2>
+      <p>
+        Appen er basert på
+        <a href="https://github.com/kjetil-salo/enkel-ao" rel="noopener">Enkel-AO av Kjetil Salomonsen</a>,
+        som er fri kjeldekode under MIT-lisensen.
+      </p>
+
+      <footer>© 2026 Espen Bore Hollund</footer>
+    </template>
+
+    <script>
+      (function () {
+        var shell = document.querySelector('.shell');
+        var tplNn = document.getElementById('vilkar-nn');
+        if (!shell || !tplNn) return;
+        var nbHtml = shell.innerHTML;
+
+        function erNynorsk() {
+          if (typeof window.__isNynorsk === 'function') return window.__isNynorsk();
+          try {
+            var lang = (localStorage.getItem('app_language_v1') || '').trim().toLowerCase();
+            if (lang === 'nn') return true;
+            if (lang === 'nb') return false;
+            var ny = localStorage.getItem('nynorsk_artsnavn_v1');
+            return ny === '1' || ny === 'true';
+          } catch (e) {
+            return false;
+          }
+        }
+
+        function oppdaterSprak(erNn) {
+          if (erNn) {
+            if (tplNn.content && typeof shell.replaceChildren === 'function') {
+              shell.replaceChildren(tplNn.content.cloneNode(true));
+            } else {
+              shell.innerHTML = tplNn.innerHTML;
+            }
+            document.documentElement.lang = 'nn';
+          } else {
+            shell.innerHTML = nbHtml;
+            document.documentElement.lang = 'nb';
+          }
+        }
+
+        oppdaterSprak(erNynorsk());
+        window.__oppdaterVilkarSprak = oppdaterSprak;
+        window.addEventListener('pageshow', function () { oppdaterSprak(erNynorsk()); });
+        window.addEventListener('storage', function (e) {
+          if (!e || e.key === 'app_language_v1' || e.key === 'nynorsk_artsnavn_v1') {
+            oppdaterSprak(erNynorsk());
+          }
+        });
+      })();
+    </script>
+    <script type="module">
+      import { getLanguage } from './js/i18n.js?v=v1.75.5';
+      if (typeof window.__oppdaterVilkarSprak === 'function') {
+        window.__oppdaterVilkarSprak(getLanguage() === 'nn');
+      }
+      if ('serviceWorker' in navigator) {
+        const isDevHost =
+          location.hostname === 'localhost' ||
+          location.hostname === '127.0.0.1' ||
+          location.hostname.startsWith('ais-dev-') ||
+          location.hostname.startsWith('ais-pre-');
+        if (isDevHost) {
+          let reloaded = false;
+          navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (reloaded) return;
+            reloaded = true;
+            window.location.reload();
+          });
+          navigator.serviceWorker.getRegistration().then((reg) => {
+            if (reg) reg.update().catch(() => {});
+          }).catch(() => {});
+        }
+      }
+    </script>
   </body>
+</html>
