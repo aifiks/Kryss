@@ -7,20 +7,6 @@ vi.stubGlobal('localStorage', {
   removeItem: vi.fn((key) => { delete store[key]; }),
 });
 
-vi.mock('../../public/js/species_offline.js?v=v1.75.5', () => ({
-  searchOfflineSpecies: vi.fn(async (term) => [
-    { taxonId: 123, taxonName: term, nynorsk: term === 'Kjøttmeis' ? 'kjøtmeis' : term, scientificName: 'Parus major' },
-  ]),
-}));
-
-const chooseItemMock = vi.fn((idx, state, dom) => {
-  state.selectedSpecies = state.currentResults[idx];
-  dom.activitySubmitBtn.disabled = false;
-});
-vi.mock('../../public/js/species-search.js?v=v1.75.5', () => ({
-  chooseItem: chooseItemMock,
-}));
-
 const { saveActivityPills } = await import('../../public/js/storage.js');
 const { initFeltLayout } = await import('../../public/js/felt-layout.js');
 
@@ -54,8 +40,21 @@ function buildReportDom() {
               <input id="count-estimated" type="checkbox" />
               <input id="count-unknown" type="checkbox" />
               <input id="include-subtaxa" type="checkbox" />
-              <select id="age"><option value="">Ikkje oppgjeve</option><option value="Adult">Adult</option></select>
-              <select id="gender"><option value="">Ikkje oppgjeve</option><option value="Hann">Hann</option></select>
+              <select id="age">
+                <option value="">Ikkje oppgjeve</option>
+                <option value="Adult">Adult</option>
+                <option value="1K">1K</option>
+                <option value="1K+">1K+</option>
+                <option value="2K">2K</option>
+                <option value="2K+">2K+</option>
+                <option value="3K">3K</option>
+              </select>
+              <select id="gender">
+                <option value="">Ikkje oppgjeve</option>
+                <option value="Hann">Hann</option>
+                <option value="Hunn">Hunn</option>
+                <option value="I par">I par</option>
+              </select>
               <select id="activity" disabled>
                 <option value="23" data-canonical-label="Stasjonær">Stasjonær</option>
                 <option value="24" data-canonical-label="Rastende">Rastande</option>
@@ -113,7 +112,24 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(document.getElementById('felt-bottom-nav')).toBeNull();
   });
 
-  it('oppdaterer ekte #count via hurtigknapper, +1/−1 og ca.-knapp', () => {
+  it('slår alltid på underarter i søket, fjerner hurtigartrad og underart-knapp, viser Felt + og har Medobs nest nederst', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildReportDom();
+    expect(document.getElementById('include-subtaxa').checked).toBe(false);
+
+    initFeltLayout({ observations: [], selectedSpecies: null }, dom, {});
+
+    expect(document.getElementById('include-subtaxa').checked).toBe(true);
+    expect(document.getElementById('felt-quick-species')).toBeNull();
+    expect(document.getElementById('felt-btn-subtaxa')).toBeNull();
+    expect(document.getElementById('felt-btn-extra').textContent).toBe('Felt +');
+
+    const railBtns = Array.from(document.querySelectorAll('#felt-side-rail > .felt-rail-btn:not([hidden])'));
+    expect(railBtns[railBtns.length - 2].id).toBe('felt-btn-medobs');
+    expect(railBtns[railBtns.length - 1].id).toBe('felt-act-more');
+  });
+
+  it('viser tydelige overskrifter for Antal og Aktivitet og oppdaterer ekte #count og ca.', () => {
     document.body.classList.add('layout-tommel', 'page-report');
     const dom = buildReportDom();
     const state = { observations: [], selectedSpecies: { taxonName: 'Gråmåke', nynorsk: 'gråmåse' } };
@@ -123,6 +139,9 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     dom.countEstimatedCheckbox.addEventListener('change', estListener);
 
     initFeltLayout(state, dom, {});
+
+    expect(document.getElementById('felt-count-title').textContent).toBeTruthy();
+    expect(document.getElementById('felt-activity-title').textContent).toBe('Aktivitet');
 
     document.querySelector('[data-felt-count="5"]').click();
     expect(dom.countInput.value).toBe('5');
@@ -135,12 +154,10 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     document.querySelector('[data-felt-delta="-1"]').click();
     expect(dom.countInput.value).toBe('5');
 
-    // ca.-knapp skal alltid være tilgjengelig i tommelsonen og koble til #count-estimated
     const caBtn = document.getElementById('felt-btn-ca');
     caBtn.click();
     expect(dom.countEstimatedCheckbox.checked).toBe(true);
     expect(estListener).toHaveBeenCalledTimes(1);
-    expect(caBtn.classList.contains('is-active')).toBe(true);
     expect(document.getElementById('felt-count-val').textContent).toBe('~5');
   });
 
@@ -159,13 +176,13 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(store['ao_hand_v1']).toBe('left');
   });
 
-  it('registrerer funnet direkte ved trykk på aktivitetspill og bruker kompakt rutenett for korte forkortelser', () => {
+  it('registrerer funnet direkte ved trykk på aktivitetspill og merker korte forkortelser individuelt', () => {
     document.body.classList.add('layout-tommel', 'page-report');
     saveActivityPills(
       [
         { value: '23', label: 'Stasjonær', short: 'S' },
         { value: '24', label: 'Rastende', short: 'R' },
-        { value: '25', label: 'Overflygende', short: 'O' },
+        { value: '25', label: 'Overflygende' },
       ],
       '8'
     );
@@ -179,20 +196,43 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
 
     initFeltLayout(state, dom, { doCommit });
 
-    const grid = document.getElementById('felt-activity-grid');
-    expect(grid.classList.contains('is-compact-pills')).toBe(true);
-    const pills = grid.querySelectorAll('.felt-act-btn');
+    const pills = document.querySelectorAll('#felt-activity-grid .felt-act-btn');
     expect(pills.length).toBe(3);
-    expect(Array.from(pills).map((b) => b.textContent)).toEqual(['S', 'R', 'O']);
+    expect(pills[0].classList.contains('is-short-pill')).toBe(true);
+    expect(pills[1].classList.contains('is-short-pill')).toBe(true);
+    expect(pills[2].classList.contains('is-short-pill')).toBe(false);
 
-    // Trykk på «R» (Rastende, value 24) skal aktivere #activity, velge riktig verdi og kalle doCommit
     pills[1].click();
     expect(dom.activitySelect.disabled).toBe(false);
     expect(dom.activitySelect.value).toBe('24');
     expect(doCommit).toHaveBeenCalledTimes(1);
   });
 
-  it('flytter ekte Lokalitet, Lista di (uten lokalitetslinje) og Send inn i bunn-ark og setter dem trygt tilbake', () => {
+  it('plasserer 1K, 1K+, 2K og 2K+ nederst i Alder-arket og viser Kjønn som liste til høyre', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildReportDom();
+    const state = { observations: [], selectedSpecies: { taxonName: 'Gråmåke', nynorsk: 'gråmåse' } };
+    initFeltLayout(state, dom, {});
+
+    // Alder-ark
+    document.getElementById('felt-btn-age').click();
+    const commonRow = document.getElementById('felt-age-common-row');
+    expect(commonRow).not.toBeNull();
+    const commonLabels = Array.from(commonRow.querySelectorAll('button')).map((b) => b.textContent);
+    expect(commonLabels).toEqual(['1K', '1K+', '2K', '2K+']);
+    commonRow.querySelectorAll('button')[1].click();
+    expect(dom.ageSelect.value).toBe('1K+');
+
+    // Kjønn-ark som høyrejustert vertikal liste
+    document.getElementById('felt-btn-gender').click();
+    const genderList = document.getElementById('felt-gender-list');
+    expect(genderList).not.toBeNull();
+    expect(genderList.classList.contains('felt-option-list')).toBe(true);
+    genderList.querySelectorAll('button')[1].click();
+    expect(dom.genderSelect.value).toBe('Hann');
+  });
+
+  it('viser både Lista di og Send inn under lista i Lista-arket og returnerer seksjoner ryddig', () => {
     document.body.classList.add('layout-tommel', 'page-report');
     const dom = buildReportDom();
     const expandLocation = vi.fn();
@@ -206,30 +246,22 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     const origListParent = listSection.parentElement;
     const origSendParent = sendSection.parentElement;
     const sheetBody = document.getElementById('felt-sheet-body');
-    const sheetEl = document.querySelector('.felt-sheet');
 
     // Åpne lokalitets-ark
     document.querySelector('[data-felt-nav="site"]').click();
-    expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(false);
     expect(locSection.parentElement).toBe(sheetBody);
     expect(expandLocation).toHaveBeenCalledTimes(1);
 
-    // Bytt til Lista-ark — lokalitet tilbake, bare ekte .section-liste (ikke #loc-pinned) inn i høyt ark
+    // Åpne Lista-ark — både .section-liste og .section-handlinger (Send inn) under lista, uten #loc-pinned
     document.querySelector('[data-felt-nav="list"]').click();
     expect(locSection.parentElement).toBe(origLocParent);
     expect(listSection.parentElement).toBe(sheetBody);
-    expect(locPinned.parentElement).not.toBe(sheetBody);
-    expect(sheetEl.classList.contains('is-tall')).toBe(true);
-
-    // Bytt til Send-ark — Lista di tilbake til opprinnelig forelder
-    document.querySelector('[data-felt-nav="send"]').click();
-    expect(listSection.parentElement).toBe(origListParent);
     expect(sendSection.parentElement).toBe(sheetBody);
-    expect(sheetEl.classList.contains('is-tall')).toBe(false);
+    expect(locPinned.parentElement).not.toBe(sheetBody);
 
-    // Lukk arket — Send-seksjonen skal tilbake til opprinnelig forelder
+    // Lukk arket — begge skal tilbake til opprinnelig forelder
     document.getElementById('felt-sheet-close').click();
-    expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(true);
+    expect(listSection.parentElement).toBe(origListParent);
     expect(sendSection.parentElement).toBe(origSendParent);
   });
 

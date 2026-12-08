@@ -2759,11 +2759,11 @@ class Handler(SimpleHTTPRequestHandler):
             logger.warning(f'[INDEX] Kunne ikke generere miljømerket index: {e}')
             return False
 
-        # Match hele meta-tagen: `content="Enkel-AO"` alene treffer også
+        # Match hele meta-tagen: `content="artslogg"` alene treffer også
         # og:site_name lenger nede i head.
         html = html.replace(
-            'name="apple-mobile-web-app-title" content="Enkel-AO"',
-            f'name="apple-mobile-web-app-title" content="Enkel-AO{APP_NAME_SUFFIX}"',
+            'name="apple-mobile-web-app-title" content="artslogg"',
+            f'name="apple-mobile-web-app-title" content="artslogg{APP_NAME_SUFFIX}"',
         )
         for prod_icon, staging_icon in STAGING_ICON_MAP.items():
             html = html.replace(f'href="{prod_icon}"', f'href="{staging_icon}"')

@@ -38,15 +38,15 @@ def test_prod_serverer_manifest_og_index_umerket(monkeypatch):
     srv = start_server(port)
     try:
         manifest = requests.get(f'http://127.0.0.1:{port}/manifest.json').json()
-        assert manifest['short_name'] == 'Enkel-AO'
-        assert manifest['name'] == 'Enkel-AO'
+        assert manifest['short_name'] == 'artslogg'
+        assert manifest['name'] == 'artslogg'
         assert not manifest['description'].startswith('TESTMILJØ')
         assert {i['src'] for i in manifest['icons']} == {
             '/favicon.png', '/icon-192.png', '/icon-512.png'
         }
 
         html = requests.get(f'http://127.0.0.1:{port}/').text
-        assert 'name="apple-mobile-web-app-title" content="Enkel-AO"' in html
+        assert 'name="apple-mobile-web-app-title" content="artslogg"' in html
         assert 'href="/apple-touch-icon.png"' in html
         assert 'staging' not in html
     finally:
@@ -66,8 +66,8 @@ def test_staging_merker_navn_og_ikon(monkeypatch):
 
         manifest = r.json()
         # short_name er det som faktisk står under ikonet på hjemskjermen.
-        assert manifest['short_name'] == 'Enkel-AO-S'
-        assert manifest['name'] == 'Enkel-AO-S'
+        assert manifest['short_name'] == 'artslogg-S'
+        assert manifest['name'] == 'artslogg-S'
         assert manifest['description'].startswith('TESTMILJØ')
         assert {i['src'] for i in manifest['icons']} == {
             '/favicon-staging.png', '/icon-staging-192.png', '/icon-staging-512.png'
@@ -75,11 +75,11 @@ def test_staging_merker_navn_og_ikon(monkeypatch):
 
         # iOS leser navnet fra HTML-en, ikke fra manifestet.
         html = requests.get(f'http://127.0.0.1:{port}/').text
-        assert 'name="apple-mobile-web-app-title" content="Enkel-AO-S"' in html
+        assert 'name="apple-mobile-web-app-title" content="artslogg-S"' in html
         assert 'href="/apple-touch-icon-staging.png"' in html
         assert 'href="/favicon-staging.png"' in html
         # og:site_name skal IKKE ha blitt truffet av navneerstatningen.
-        assert 'property="og:site_name" content="Enkel-AO"' in html
+        assert 'property="og:site_name" content="artslogg"' in html
     finally:
         srv.shutdown()
 

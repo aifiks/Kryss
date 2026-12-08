@@ -4,15 +4,17 @@
  * Bygger på den EKTE DOM-en, appState og alle modulene i main.js:
  *  - Ingen duplisert lagring, validering, sjeldenhetssjekk eller AO-sending.
  *  - Asymmetrisk to-kolonners cockpit (speilvendes for venstre hånd):
- *      * Hovedsone under tommelen: Antall + «ca.», Alder + Kjønn, og ALLE
- *        konfigurerte aktivitetspiller som registrerer funnet direkte ved trykk.
- *      * Sidefelt (til venstre for høyrehendte): sjeldnere brukt kontroll
- *        (Underarter, Flere felt, Medobs, Ukjent antall, Flere aktiviteter).
- *  - Tastatur-tilpasset visning (visualViewport): når tastaturet åpnes,
- *    festes artsfeltet øverst slik at Art, Antall, ca., Alder, Kjønn og
- *    aktivitetspiller alle er synlige og nåbare over tastaturet.
- *  - Bunn-arkene flytter inn ekte ① Lokasjon, ③ Lista di og ④ Send inn og
- *    setter dem alltid ryddig tilbake når arket lukkes.
+ *      * Sidefelt (venstre for høyrehendte): Felt +, Ukjent (hvis aktivert),
+ *        Medobs (nest nederst) og Flere … (nederst). Underarter er alltid
+ *        aktivt i søket uten egen knapp.
+ *      * Tommelsone (høyre ~72%): tydelig Antal + «ca.», Alder + Kjønn, og
+ *        ALLE konfigurerte aktivitetspiller med egen overskrift — skalert
+ *        etter bredden på forkortelsen og med 1-trykks registrering.
+ *  - Artssøk ligger nederst i arbeidsflaten (rett over tastaturet/navigasjonen)
+ *    med trefflista oppover rett over skrivefeltet og beste treff nærmest feltet.
+ *  - Bunn-arkene flytter inn ekte ① Lokasjon, ③ Lista di (+ ④ Send inn under
+ *    lista) og ④ Send inn og setter dem alltid ryddig tilbake ved lukking, mens
+ *    navigasjonslinja alltid forblir synlig nederst.
  */
 
 import { t } from './i18n.js?v=v1.75.5';
@@ -24,16 +26,8 @@ import {
   loadAllowUnknownCount,
   loadMedobs,
 } from './storage.js?v=v1.75.5';
-import { searchOfflineSpecies } from './species_offline.js?v=v1.75.5';
-import { chooseItem } from './species-search.js?v=v1.75.5';
 
-const FALLBACK_QUICK_SPECIES = [
-  'Gråmåke',
-  'Kjøttmeis',
-  'Svarttrost',
-  'Kråke',
-  'Ærfugl',
-];
+const COMMON_AGES = ['1K', '1K+', '2K', '2K+'];
 
 function escapeHtml(text) {
   return String(text ?? '')
@@ -75,6 +69,12 @@ export function initFeltLayout(appState, dom, callbacks) {
   const headerActions = document.querySelector('.header-actions');
 
   if (!card || !listCol || !obsSection) return null;
+
+  // Underarter skal alltid være aktivt i søket i tommel-layout
+  const subtaxaCb = document.getElementById('include-subtaxa');
+  if (subtaxaCb && !subtaxaCb.checked) {
+    subtaxaCb.checked = true;
+  }
 
   // Lagre opprinnelige foreldre slik at ekte seksjoner alltid returneres ryddig
   const locHomeParent = locSection?.parentElement || null;
@@ -127,11 +127,6 @@ export function initFeltLayout(appState, dom, callbacks) {
   // ------------------------------------------------------------------
   // 3. Asymmetrisk tommel-cockpit i ② Registrer art
   // ------------------------------------------------------------------
-  const quickSpeciesEl = document.createElement('div');
-  quickSpeciesEl.className = 'felt-quick-species';
-  quickSpeciesEl.id = 'felt-quick-species';
-  obsSection.prepend(quickSpeciesEl);
-
   // Tøm-knapp og skjul-tastatur-knapp inne i søkefeltet (i flex-flyt, null overlapp!)
   const searchWrap = dom.input?.closest('.input-wrap');
   const clearSearchBtn = document.createElement('button');
@@ -159,21 +154,25 @@ export function initFeltLayout(appState, dom, callbacks) {
   }
 
   // Asymmetrisk 2-kolonners arbeidsflate:
-  // - Sidefelt (venstre for høyrehendte, høyre for venstrehendte): sjeldnere brukt
-  // - Tommelsone (høyre ~72% for høyrehendte): Antall + ca., Alder + Kjønn, Aktivitetspiller (1-trykk!)
+  // - Sidefelt (venstre for høyrehendte): Felt +, Ukjent (hvis aktivert),
+  //   Medobs (nest nederst) og Flere … (nederst).
+  // - Tommelsone (høyre ~72%): Antal + ca., Alder + Kjønn, Aktivitetspiller (1-trykk!)
   const cockpitGrid = document.createElement('div');
   cockpitGrid.className = 'felt-cockpit-grid';
   cockpitGrid.id = 'felt-cockpit-grid';
   cockpitGrid.innerHTML = `
     <div class="felt-side-rail" id="felt-side-rail">
-      <button type="button" class="felt-rail-btn" id="felt-btn-subtaxa"></button>
       <button type="button" class="felt-rail-btn" id="felt-btn-extra"></button>
-      <button type="button" class="felt-rail-btn" id="felt-btn-medobs"></button>
       <button type="button" class="felt-rail-btn" id="felt-btn-unknown" hidden></button>
+      <button type="button" class="felt-rail-btn is-medobs" id="felt-btn-medobs"></button>
       <button type="button" class="felt-rail-btn is-more" id="felt-act-more"></button>
     </div>
     <div class="felt-thumb-col" id="felt-thumb-col">
       <div class="felt-count-block" id="felt-count-cockpit">
+        <div class="felt-section-head">
+          <span class="felt-section-title" id="felt-count-title"></span>
+          <span class="felt-section-sub" id="felt-count-status"></span>
+        </div>
         <div class="felt-count-top">
           <button type="button" class="felt-count-readout" id="felt-count-readout">
             <span class="felt-count-readout-val" id="felt-count-val">1</span>
@@ -198,16 +197,22 @@ export function initFeltLayout(appState, dom, callbacks) {
       </div>
 
       <div class="felt-activity-block" id="felt-activity-block">
-        <div class="felt-activity-hint" id="felt-activity-hint"></div>
+        <div class="felt-section-head">
+          <span class="felt-section-title" id="felt-activity-title"></span>
+          <span class="felt-section-sub" id="felt-activity-hint"></span>
+        </div>
         <div class="felt-activity-grid" id="felt-activity-grid" role="group"></div>
       </div>
     </div>
   `;
-  obsSection.appendChild(cockpitGrid);
+  obsSection.prepend(cockpitGrid);
 
   const countCockpit = cockpitGrid.querySelector('#felt-count-cockpit');
+  const countTitle = cockpitGrid.querySelector('#felt-count-title');
+  const countStatus = cockpitGrid.querySelector('#felt-count-status');
   const attrRow = cockpitGrid.querySelector('#felt-attr-row');
   const activityBlock = cockpitGrid.querySelector('#felt-activity-block');
+  const activityTitle = cockpitGrid.querySelector('#felt-activity-title');
   const activityHint = cockpitGrid.querySelector('#felt-activity-hint');
   const activityGrid = cockpitGrid.querySelector('#felt-activity-grid');
   const caBtn = cockpitGrid.querySelector('#felt-btn-ca');
@@ -215,7 +220,7 @@ export function initFeltLayout(appState, dom, callbacks) {
   const moreActBtn = cockpitGrid.querySelector('#felt-act-more');
 
   // ------------------------------------------------------------------
-  // 4. Fast 5-faners bunnmeny + bunn-ark (Bottom Sheet)
+  // 4. Fast 5-faners bunnmeny (alltid synlig) + bunn-ark (Bottom Sheet)
   // ------------------------------------------------------------------
   const bottomNav = document.createElement('nav');
   bottomNav.className = 'felt-bottom-nav';
@@ -317,7 +322,6 @@ export function initFeltLayout(appState, dom, callbacks) {
   if (dom.input) {
     dom.input.addEventListener('focus', () => {
       updateKeyboardViewport();
-      // Sørg for at artsfeltet ligger helt øverst i synlig flate når tastaturet åpnes
       setTimeout(updateKeyboardViewport, 120);
     });
     dom.input.addEventListener('blur', () => {
@@ -350,15 +354,6 @@ export function initFeltLayout(appState, dom, callbacks) {
     });
   }
 
-  function closeSheet() {
-    restoreMountedSections();
-    sheetBody.innerHTML = '';
-    sheetBackdrop.hidden = true;
-    activeSheetKind = null;
-    setActiveTab('register');
-    syncAll();
-  }
-
   function dismissKeyboardIfFocused() {
     if (dom.input && document.activeElement === dom.input) {
       dom.input.blur();
@@ -366,6 +361,15 @@ export function initFeltLayout(appState, dom, callbacks) {
     document.body.classList.remove('felt-kb-open');
     document.documentElement.style.removeProperty('--felt-vvh');
     document.documentElement.style.removeProperty('--felt-vvt');
+  }
+
+  function closeSheet() {
+    restoreMountedSections();
+    sheetBody.innerHTML = '';
+    sheetBackdrop.hidden = true;
+    activeSheetKind = null;
+    setActiveTab('register');
+    syncAll();
   }
 
   function openCustomSheet(kind, title, html, onMount, { tall = false } = {}) {
@@ -419,6 +423,13 @@ export function initFeltLayout(appState, dom, callbacks) {
     if (listSection) {
       sheetBody.appendChild(listSection);
     }
+    // Vis også Send inn-boksen rett under lista i Lista-arket
+    if (sendSection) {
+      sheetBody.appendChild(sendSection);
+    }
+    if (clearWrap) {
+      sheetBody.appendChild(clearWrap);
+    }
     sheetBackdrop.hidden = false;
     sheetBody.scrollTop = 0;
   }
@@ -449,7 +460,6 @@ export function initFeltLayout(appState, dom, callbacks) {
     const hasSpecies = !!appState.selectedSpecies;
     if (!hasLocation || !hasSpecies) return;
 
-    // Sørg for at #activity er aktiv slik at commitObservation leser valgt aktivitet
     dom.activitySelect.disabled = false;
     for (let i = 0; i < dom.activitySelect.options.length; i++) {
       const opt = dom.activitySelect.options[i];
@@ -512,6 +522,12 @@ export function initFeltLayout(appState, dom, callbacks) {
     emptySiteCard.querySelector('#felt-site-empty-btn').textContent = t('felt.site.pick');
     kbHideBtn.title = t('felt.kb.hide');
     kbHideBtn.setAttribute('aria-label', t('felt.kb.hide'));
+
+    // Hold underarter alltid påslått i søket
+    const cb = document.getElementById('include-subtaxa');
+    if (cb && !cb.checked) {
+      cb.checked = true;
+    }
   }
 
   function syncLocationVisibility() {
@@ -520,53 +536,9 @@ export function initFeltLayout(appState, dom, callbacks) {
     if (locPinned) {
       locPinned.style.display = hasLocation ? 'flex' : 'none';
     }
-    // Lukk lokalitets-bunnarket automatisk idet brukeren har valgt plass
     if (activeSheetKind === 'site' && hasLocation && locSection && locSection.style.display === 'none') {
       closeSheet();
     }
-  }
-
-  function syncQuickSpecies() {
-    const seen = new Set();
-    const items = [];
-
-    for (const obs of appState.observations || []) {
-      const sp = obs?.species;
-      const nbName = sp?.taxonName;
-      if (!nbName || seen.has(nbName)) continue;
-      seen.add(nbName);
-      items.push({ nbName, label: speciesDisplayName(sp) || nbName, species: sp });
-      if (items.length >= 7) break;
-    }
-
-    for (const fallbackNb of FALLBACK_QUICK_SPECIES) {
-      if (items.length >= 6) break;
-      if (seen.has(fallbackNb)) continue;
-      seen.add(fallbackNb);
-      items.push({ nbName: fallbackNb, label: fallbackNb, species: null });
-    }
-
-    const activeNb = appState.selectedSpecies?.taxonName || '';
-    quickSpeciesEl.innerHTML = items
-      .map((item) => {
-        const selected = activeNb && activeNb === item.nbName;
-        return `<button type="button" class="felt-quick-btn${selected ? ' is-selected' : ''}" data-quick-nb="${escapeHtml(item.nbName)}">${escapeHtml(item.label)}</button>`;
-      })
-      .join('');
-
-    items.forEach(async (item) => {
-      if (item.species) return;
-      try {
-        const hits = await searchOfflineSpecies(item.nbName, false);
-        const exact = hits.find((h) => h.taxonName.toLowerCase() === item.nbName.toLowerCase()) || hits[0];
-        if (!exact) return;
-        const btn = Array.from(quickSpeciesEl.querySelectorAll('[data-quick-nb]'))
-          .find((el) => el.dataset.quickNb === item.nbName);
-        if (btn) btn.textContent = speciesDisplayName(exact) || item.nbName;
-      } catch {
-        // Ignorer
-      }
-    });
   }
 
   function syncCountUI() {
@@ -576,8 +548,22 @@ export function initFeltLayout(appState, dom, callbacks) {
     const estimated = !!(dom.countEstimatedCheckbox && dom.countEstimatedCheckbox.checked);
     const rawCount = parseInt(dom.countInput?.value, 10);
     const countNum = Number.isFinite(rawCount) && rawCount > 0 ? rawCount : 0;
+    const isDefaultCount = dom.countInput?.dataset?.isDefault === 'true';
 
     countCockpit.classList.toggle('is-disabled', !hasLocation || !hasSpecies);
+    countCockpit.classList.toggle('needs-attention', hasLocation && hasSpecies && !unknown && (isDefaultCount || countNum <= 0));
+
+    countTitle.textContent = t('felt.count.heading');
+    if (!hasLocation || !hasSpecies) {
+      countStatus.textContent = '';
+    } else if (unknown) {
+      countStatus.textContent = t('felt.count.unknown');
+    } else if (isDefaultCount || countNum <= 0) {
+      countStatus.textContent = t('felt.count.hint_required');
+    } else {
+      countStatus.textContent = estimated ? `${t('felt.count.ca_short')} ${countNum}` : String(countNum);
+    }
+
     countCockpit.querySelector('#felt-count-val').textContent = unknown
       ? '–'
       : countNum > 0
@@ -605,6 +591,7 @@ export function initFeltLayout(appState, dom, callbacks) {
     activityBlock.classList.toggle('is-disabled', !ready);
     moreActBtn.disabled = !ready;
 
+    activityTitle.textContent = t('felt.activity.heading');
     if (!hasLocation) {
       activityHint.textContent = t('felt.submit.pick_location');
     } else if (!hasSpecies) {
@@ -617,23 +604,16 @@ export function initFeltLayout(appState, dom, callbacks) {
     const activeGroupId = document.getElementById('species-group-select')?.value || appState.selectedSpeciesGroup || '8';
     const pills = loadActivityPills(String(activeGroupId));
 
-    const rendered = pills.map((p) => {
-      const labelNb = p.label ?? '';
-      const translated = activityDisplayName(labelNb);
-      const short = (p.short || '').trim();
-      const display = short || translated;
-      return { p, labelNb, translated, display };
-    });
-
-    // Bruk kompakt 4-kolonners rutenett når brukeren har korte pill-etiketter (S, R, O, N, V, T, SS …)
-    const allShort = rendered.length > 0 && rendered.every((r) => r.display.length <= 5);
-    activityGrid.classList.toggle('is-compact-pills', allShort);
-
-    activityGrid.innerHTML = rendered
-      .map(
-        ({ p, labelNb, translated, display }) =>
-          `<button type="button" class="felt-act-btn" data-felt-act-val="${escapeHtml(p.value ?? '')}" data-felt-act-nb="${escapeHtml(labelNb)}" title="${escapeHtml(translated)}">${escapeHtml(display)}</button>`
-      )
+    // Hver pill skalerer naturlig etter bredden på egen etikett/forkortelse
+    activityGrid.innerHTML = pills
+      .map((p) => {
+        const labelNb = p.label ?? '';
+        const translated = activityDisplayName(labelNb);
+        const short = (p.short || '').trim();
+        const display = short || translated;
+        const isShort = display.length <= 3;
+        return `<button type="button" class="felt-act-btn${isShort ? ' is-short-pill' : ''}" data-felt-act-val="${escapeHtml(p.value ?? '')}" data-felt-act-nb="${escapeHtml(labelNb)}" title="${escapeHtml(translated)}">${escapeHtml(display)}</button>`;
+      })
       .join('');
   }
 
@@ -657,12 +637,7 @@ export function initFeltLayout(appState, dom, callbacks) {
     genderBtn.classList.toggle('has-value', Boolean(genderVal));
     genderBtn.disabled = !hasLocation || !hasSpecies;
 
-    // Sidefeltet (sjeldnere brukt – trygg avstand fra tommelen)
-    const subtaxaCb = document.getElementById('include-subtaxa');
-    const subBtn = cockpitGrid.querySelector('#felt-btn-subtaxa');
-    subBtn.textContent = t('felt.detail.subtaxa');
-    subBtn.classList.toggle('has-value', Boolean(subtaxaCb && subtaxaCb.checked));
-
+    // Sidefeltet: Felt +, Ukjent (hvis på), Medobs (nest nederst), Flere … (nederst)
     const extraBtn = cockpitGrid.querySelector('#felt-btn-extra');
     const hasExtra = document.getElementById('extra-fields-open-btn')?.classList.contains('has-extra');
     extraBtn.textContent = t('felt.detail.extra');
@@ -685,7 +660,6 @@ export function initFeltLayout(appState, dom, callbacks) {
 
     clearSearchBtn.hidden = !(dom.input && dom.input.value.trim().length > 0);
 
-    // Badge på Lista-fanen + oppdater tittel dersom Lista-arket er åpent
     const countObs = (appState.observations || []).length;
     navListBadge.hidden = countObs === 0;
     navListBadge.textContent = String(countObs);
@@ -697,7 +671,6 @@ export function initFeltLayout(appState, dom, callbacks) {
   function syncAll() {
     syncNavAndLabels();
     syncLocationVisibility();
-    syncQuickSpecies();
     syncCountUI();
     syncActivityUI();
     syncAttributesAndRail();
@@ -807,7 +780,64 @@ export function initFeltLayout(appState, dom, callbacks) {
     });
   }
 
-  function openSelectSheet(kind, title, selectEl) {
+  // Alder: mest brukte (1K, 1K+, 2K, 2K+) plasseres NEDERST, nærmest tommelen
+  function openAgeSheet() {
+    const selectEl = dom.ageSelect;
+    if (!selectEl) return;
+    const allOptions = Array.from(selectEl.options).map((opt, idx) => ({
+      idx,
+      value: opt.value,
+      label: opt.textContent?.trim() || '',
+      active: idx === selectEl.selectedIndex,
+      disabled: opt.disabled,
+    }));
+
+    const common = COMMON_AGES
+      .map((code) => allOptions.find((o) => o.value === code))
+      .filter(Boolean);
+    const commonSet = new Set(common.map((o) => o.idx));
+    const others = allOptions.filter((o) => !commonSet.has(o.idx));
+
+    const html = `
+      <div class="felt-age-sheet-wrap">
+        <div class="felt-sheet-sublabel">${escapeHtml(t('felt.age.other_label'))}</div>
+        <div class="felt-chip-grid felt-age-other-grid">
+          ${others
+            .map(
+              (o) => `<button type="button" class="felt-chip-btn${o.active ? ' is-active' : ''}" data-sel-idx="${o.idx}" ${o.disabled ? 'disabled' : ''}>${escapeHtml(o.label)}</button>`
+            )
+            .join('')}
+        </div>
+        ${
+          common.length > 0
+            ? `
+          <div class="felt-sheet-sublabel is-common">${escapeHtml(t('felt.age.common_label'))}</div>
+          <div class="felt-age-common-row" id="felt-age-common-row">
+            ${common
+              .map(
+                (o) => `<button type="button" class="felt-chip-btn is-common-age${o.active ? ' is-active' : ''}" data-sel-idx="${o.idx}" ${o.disabled ? 'disabled' : ''}>${escapeHtml(o.label)}</button>`
+              )
+              .join('')}
+          </div>
+        `
+            : ''
+        }
+      </div>
+    `;
+    openCustomSheet('age', t('felt.detail.age'), html, (body) => {
+      body.querySelectorAll('[data-sel-idx]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectEl.selectedIndex = Number(btn.dataset.selIdx);
+          selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+          closeSheet();
+        });
+      });
+    });
+  }
+
+  // Kjønn: vertikal liste langs høyre side av skjermen (lett tilgjengelig for tommelen)
+  function openGenderSheet() {
+    const selectEl = dom.genderSelect;
     if (!selectEl) return;
     const options = Array.from(selectEl.options).map((opt, idx) => ({
       idx,
@@ -817,15 +847,20 @@ export function initFeltLayout(appState, dom, callbacks) {
     }));
 
     const html = `
-      <div class="felt-chip-grid">
+      <div class="felt-option-list felt-gender-list" id="felt-gender-list">
         ${options
           .map(
-            (o) => `<button type="button" class="felt-chip-btn${o.active ? ' is-active' : ''}" data-sel-idx="${o.idx}" ${o.disabled ? 'disabled' : ''}>${escapeHtml(o.label)}</button>`
+            (o) => `
+              <button type="button" class="felt-option-btn${o.active ? ' is-active' : ''}" data-sel-idx="${o.idx}" ${o.disabled ? 'disabled' : ''}>
+                <span>${escapeHtml(o.label)}</span>
+                <span class="felt-option-sub">${o.active ? '✓' : ''}</span>
+              </button>
+            `
           )
           .join('')}
       </div>
     `;
-    openCustomSheet(kind, title, html, (body) => {
+    openCustomSheet('gender', t('felt.detail.gender'), html, (body) => {
       body.querySelectorAll('[data-sel-idx]').forEach((btn) => {
         btn.addEventListener('click', () => {
           selectEl.selectedIndex = Number(btn.dataset.selIdx);
@@ -953,7 +988,6 @@ export function initFeltLayout(appState, dom, callbacks) {
 
   emptySiteCard.querySelector('#felt-site-empty-btn').addEventListener('click', openSiteSheet);
 
-  // Overstyr «Bytt lokasjon» / trykk på lokalitetsnavnet slik at lokalitets-bunnarket åpnes
   const locChangeBtn = document.getElementById('loc-change-btn');
   const locPinnedLabel = document.getElementById('loc-pinned-label');
   if (locChangeBtn) {
@@ -971,28 +1005,6 @@ export function initFeltLayout(appState, dom, callbacks) {
     }, true);
   }
 
-  // Hurtigarter (1 trykk -> velger den ekte arten via species_offline + chooseItem)
-  quickSpeciesEl.addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-quick-nb]');
-    if (!btn) return;
-    const hasLocation = !!(dom.placeInput && dom.placeInput.value.trim());
-    if (!hasLocation) {
-      openSiteSheet();
-      return;
-    }
-    const nbName = btn.dataset.quickNb;
-    try {
-      const hits = await searchOfflineSpecies(nbName, false);
-      const exact = hits.find((h) => h.taxonName.toLowerCase() === nbName.toLowerCase()) || hits[0];
-      if (!exact) return;
-      appState.currentResults = [exact];
-      chooseItem(0, appState, dom, callbacks);
-      syncAll();
-    } catch (err) {
-      console.warn('Kunne ikke velge hurtigart:', err);
-    }
-  });
-
   // Tøm søkefelt og skjul tastatur
   clearSearchBtn.addEventListener('mousedown', (e) => e.preventDefault());
   clearSearchBtn.addEventListener('click', () => {
@@ -1005,9 +1017,7 @@ export function initFeltLayout(appState, dom, callbacks) {
 
   kbHideBtn.addEventListener('click', () => {
     dom.input?.blur();
-    document.body.classList.remove('felt-kb-open');
-    document.documentElement.style.removeProperty('--felt-vvh');
-    document.documentElement.style.removeProperty('--felt-vvt');
+    dismissKeyboardIfFocused();
   });
 
   // Hindre at hurtigtrykk på antall/ca./aktivitetspiller lukker aktivt tastatur under registrering
@@ -1048,23 +1058,11 @@ export function initFeltLayout(appState, dom, callbacks) {
     commitWithActivityOption(actBtn.dataset.feltActVal, actBtn.dataset.feltActNb);
   });
 
-  // Alder og Kjønn
-  attrRow.querySelector('#felt-btn-age').addEventListener('click', () => {
-    openSelectSheet('age', t('felt.detail.age'), dom.ageSelect);
-  });
-  attrRow.querySelector('#felt-btn-gender').addEventListener('click', () => {
-    openSelectSheet('gender', t('felt.detail.gender'), dom.genderSelect);
-  });
+  // Alder (1K/1K+/2K/2K+ nærmest tommel) og Kjønn (liste til høyre)
+  attrRow.querySelector('#felt-btn-age').addEventListener('click', openAgeSheet);
+  attrRow.querySelector('#felt-btn-gender').addEventListener('click', openGenderSheet);
 
-  // Sidefelt-knapper (sjeldnere brukt)
-  cockpitGrid.querySelector('#felt-btn-subtaxa').addEventListener('click', () => {
-    const cb = document.getElementById('include-subtaxa');
-    if (cb) {
-      cb.checked = !cb.checked;
-      cb.dispatchEvent(new Event('change', { bubbles: true }));
-      syncAll();
-    }
-  });
+  // Sidefelt-knapper (Felt +, Ukjent, Medobs nest nederst, Flere … nederst)
   cockpitGrid.querySelector('#felt-btn-extra').addEventListener('click', () => {
     document.getElementById('extra-fields-open-btn')?.click();
   });
@@ -1079,7 +1077,7 @@ export function initFeltLayout(appState, dom, callbacks) {
   });
   moreActBtn.addEventListener('click', openActivitiesSheet);
 
-  // Bunnmeny
+  // Bunnmeny (alltid synlig og klikkbar)
   bottomNav.addEventListener('click', (e) => {
     const tab = e.target.closest('[data-felt-nav]');
     if (!tab) return;
@@ -1141,5 +1139,5 @@ export function initFeltLayout(appState, dom, callbacks) {
 
   syncAll();
 
-  return { syncAll, openSiteSheet, openListSheet, closeSheet, updateKeyboardViewport };
+  return { syncAll, openSiteSheet, openListSheet, openAgeSheet, openGenderSheet, closeSheet, updateKeyboardViewport };
 }

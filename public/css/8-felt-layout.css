@@ -5,15 +5,15 @@
  * og alle undersider forblir helt urørt.
  *
  * Ergonomi:
- *  - Asymmetrisk to-kolonners cockpit (speilvendes med data-hand="left"):
- *      * Sidefelt (~84px på motsatt side av tommelen): sjeldnere brukt
- *        (Underarter, Flere felt, Medobs, Ukjent, Flere …).
- *      * Tommelkolonne (~72% under tommelen): Antall + ca., Alder + Kjønn,
- *        og ALLE konfigurerte aktivitetspiller nederst (1 trykk = registrer).
- *  - Når tastaturet åpnes (body.felt-kb-open): artsfeltet festes helt øverst
- *    over tastaturet slik at Art, Antall, ca., Alder, Kjønn og aktivitetspiller
- *    alle kan nås uten å lukke tastaturet.
- *  - Lista-knappen åpner et høyt bunn-ark med ekte ③ Lista di (uten lokalitetslinje).
+ *  - Artssøk ligger nederst i registreringsfeltet (rett over navigasjon/tastatur),
+ *    med trefflista oppover rett over skrivefeltet og beste treff nærmest feltet.
+ *  - Asymmetrisk to-kolonners cockpit over artssøket (speilvendes for venstre hånd):
+ *      * Sidefelt (~82px): Felt +, Ukjent (hvis på), Medobs (nest nederst), Flere … (nederst).
+ *      * Tommelkolonne (~72%): tydelig Antal + ca., Alder + Kjønn, og Aktivitet
+ *        med proporsjonalt skalerte 1-trykks piller.
+ *  - Send inn-boksen vises under lista (både i lesesonen og i Lista-arket) i
+ *    tillegg til egen Send inn-fane i bunnmenyen.
+ *  - Navigasjonslinja nederst er alltid synlig (også over tastatur og når ark er åpne).
  */
 
 body.layout-tommel.page-report {
@@ -36,6 +36,7 @@ body.layout-tommel.page-report {
   --felt-danger: #f87171;
   --felt-danger-soft: rgba(248, 113, 113, 0.14);
   --felt-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --felt-nav-h: 56px;
 
   background: var(--felt-canvas) !important;
   color: var(--felt-ink) !important;
@@ -96,7 +97,7 @@ body.layout-tommel.page-report .shell.shell-main > .card {
 }
 
 /* ==========================================================================
-   Topplinje – rolig, flat stil uten fargede bobler
+   Topplinje – rolig, flat stil med artslogg-logo
    ========================================================================== */
 
 body.layout-tommel.page-report .app-header {
@@ -122,7 +123,7 @@ body.layout-tommel.page-report .app-header .title {
 }
 
 body.layout-tommel.page-report #app-title {
-  font-size: 15px !important;
+  font-size: 16px !important;
   font-weight: 700 !important;
   letter-spacing: -0.02em;
   color: var(--felt-ink) !important;
@@ -155,7 +156,7 @@ body.layout-tommel.page-report .header-actions {
   flex-shrink: 0;
 }
 
-/* Skjul sjeldne topp-lenker på mobil – alle finnes i bunnmenyen «Meny» */
+/* Skjul sjeldne topp-lenker på mobil – alle finnes i bunnmenyen «Felt / Meny» */
 body.layout-tommel.page-report .header-actions > a[href="/help.html"],
 body.layout-tommel.page-report .header-actions > a[href="/varsler.html"],
 body.layout-tommel.page-report .header-actions > .species-group-toggle,
@@ -203,22 +204,16 @@ body.layout-tommel.page-report .tablet-layout {
   position: relative;
 }
 
-/* Øvre lesesone: lokalitetskort + observasjonslista */
+/* Øvre lesesone: lokalitetskort + observasjonslista + Send inn-boks under lista */
 body.layout-tommel.page-report .tablet-list-column {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 8px 10px 12px !important;
+  padding: 8px 10px 14px !important;
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-/* Skjul ④ Send inn og Tøm liste fra lesesonen – de bor i «Send inn»-bunnarket */
-body.layout-tommel.page-report .tablet-list-column > .section-handlinger,
-body.layout-tommel.page-report .tablet-list-column > div:has(> #clear-btn) {
-  display: none !important;
 }
 
 /* Skjul ① Lokasjon i registreringskolonnen – den åpnes i «Lokalitet»-bunnarket */
@@ -312,8 +307,9 @@ body.layout-tommel.page-report .felt-site-empty-text {
   color: var(--felt-ink-secondary);
 }
 
-/* ③ Lista di – rent papirkort med hårtynne skillelinjer */
-body.layout-tommel.page-report .section-liste {
+/* ③ Lista di og ④ Send inn – rolige papirkort med hårtynne skillelinjer */
+body.layout-tommel.page-report .section-liste,
+body.layout-tommel.page-report .section-handlinger {
   margin: 0 !important;
   padding: 0 !important;
   background: var(--felt-surface) !important;
@@ -322,7 +318,12 @@ body.layout-tommel.page-report .section-liste {
   box-shadow: none !important;
 }
 
-body.layout-tommel.page-report .section-liste > legend {
+body.layout-tommel.page-report .section-handlinger {
+  padding: 10px 12px 12px !important;
+}
+
+body.layout-tommel.page-report .section-liste > legend,
+body.layout-tommel.page-report .section-handlinger > legend {
   float: left;
   width: 100%;
   margin: 0 !important;
@@ -339,7 +340,13 @@ body.layout-tommel.page-report .section-liste > legend {
   justify-content: space-between;
 }
 
-body.layout-tommel.page-report .section-liste > legend + * {
+body.layout-tommel.page-report .section-handlinger > legend {
+  padding: 0 0 8px !important;
+  margin-bottom: 10px !important;
+}
+
+body.layout-tommel.page-report .section-liste > legend + *,
+body.layout-tommel.page-report .section-handlinger > legend + * {
   clear: both;
 }
 
@@ -376,6 +383,10 @@ body.layout-tommel.page-report .section-liste .count-btn {
 
 /* ==========================================================================
    Nedre tommel-cockpit (② Registrer art – forankret nederst!)
+   Rekkefølge (ovenfra og ned):
+     1. Cockpit-grid (Antal+ca., Alder+Kjønn, Aktivitet + sidefelt)
+     2. Treffliste-anker (vokser OPPOVER rett over artssøk med #1 nederst!)
+     3. Artssøkefeltet (#art-antall-row) – rett over bunnmeny / tastatur!
    ========================================================================== */
 
 body.layout-tommel.page-report .tablet-input-column {
@@ -385,6 +396,7 @@ body.layout-tommel.page-report .tablet-input-column {
   border-top: 1px solid var(--felt-border-strong) !important;
   padding: 7px 10px 8px !important;
   z-index: 15;
+  overflow: visible;
 }
 
 body.layout-tommel.page-report .section-observasjon {
@@ -415,29 +427,51 @@ body.layout-tommel.page-report .section-observasjon > .row:has(#medobs-open-btn)
   display: none !important;
 }
 
-/* Omvendt treffliste (tastatur lukket): vokser OPPOVER rett over søkefeltet */
+/* Vertikal rekkefølge i registreringsfeltet: Cockpit -> Treffliste-anker -> Artssøk nederst */
+body.layout-tommel.page-report .felt-cockpit-grid {
+  order: 1;
+}
+
+body.layout-tommel.page-report #datetime-fields {
+  order: 2;
+}
+
+body.layout-tommel.page-report #rarity-warning,
+body.layout-tommel.page-report #gender-pair-hint,
+body.layout-tommel.page-report #empty-msg {
+  order: 2;
+}
+
+/* Trefflista vokser ALLTID OPPOVER rett over artsnamnfeltet med beste treff (#1) nederst */
 body.layout-tommel.page-report .results-anchor {
   position: relative;
   height: 0;
   margin: 0 !important;
-  order: -2;
+  order: 3;
+}
+
+body.layout-tommel.page-report #art-antall-row {
+  order: 4;
+  margin: 0 !important;
+  gap: 0 !important;
+  align-items: center !important;
 }
 
 body.layout-tommel.page-report #results.results {
   position: absolute !important;
   left: 0;
   right: 0;
-  bottom: 8px;
+  bottom: 4px;
   top: auto !important;
-  max-height: 255px !important;
+  max-height: 270px !important;
   overflow-y: auto;
   display: flex;
   flex-direction: column-reverse;
   background: var(--felt-surface) !important;
   border: 1px solid var(--felt-border-strong) !important;
   border-radius: 14px !important;
-  box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.16) !important;
-  z-index: 40;
+  box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.22) !important;
+  z-index: 45;
 }
 
 body.layout-tommel.page-report #results.results:empty {
@@ -455,7 +489,7 @@ body.layout-tommel.page-report #results .result-item {
   align-items: center;
 }
 
-/* Første treff (#1 i DOM) ligger nederst i column-reverse og øverst i column */
+/* Første treff (#1 i DOM) ligger HELT NEDERST rett over skrivefeltet pga column-reverse */
 body.layout-tommel.page-report #results .result-item:first-child {
   background: var(--felt-warm-soft) !important;
   border-bottom: none !important;
@@ -467,56 +501,7 @@ body.layout-tommel.page-report[data-hand="right"] #results .result-name-row {
   justify-content: flex-end;
 }
 
-/* Hurtigarter (1-trykk, null tastatur) */
-.felt-quick-species {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  order: -1;
-}
-
-.felt-quick-species::-webkit-scrollbar {
-  display: none;
-}
-
-body.layout-tommel.page-report[data-hand="right"] .felt-quick-species {
-  direction: rtl;
-}
-
-body.layout-tommel.page-report[data-hand="right"] .felt-quick-species > * {
-  direction: ltr;
-}
-
-.felt-quick-btn {
-  flex-shrink: 0;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 8px;
-  border: 1px solid var(--felt-border);
-  background: var(--felt-subtle);
-  color: var(--felt-ink);
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.felt-quick-btn.is-selected {
-  border-color: var(--felt-warm);
-  background: var(--felt-warm-soft);
-  color: var(--felt-warm);
-  font-weight: 700;
-}
-
 /* Artssøk-linje – ren flex-flyt slik at forstørrelsesglass og mikrofon ALDRI overlapper tekst */
-body.layout-tommel.page-report #art-antall-row {
-  margin: 0 !important;
-  gap: 0 !important;
-  align-items: center !important;
-}
-
 body.layout-tommel.page-report #art-antall-row > div:first-child {
   flex: 1 1 100% !important;
   min-width: 0 !important;
@@ -528,7 +513,7 @@ body.layout-tommel.page-report #art-antall-row .input-wrap {
   gap: 7px !important;
   height: 44px !important;
   border-radius: 11px !important;
-  border: 1.5px solid var(--felt-border) !important;
+  border: 1.5px solid var(--felt-border-strong) !important;
   background: var(--felt-subtle) !important;
   padding: 0 7px 0 11px !important;
   position: relative !important;
@@ -614,7 +599,6 @@ body.layout-tommel.page-report #search.species-selected {
   display: none;
 }
 
-/* Skjul-tastatur-knapp vises kun når tastaturet er åpent på mobil */
 .felt-kb-hide-btn {
   display: none;
   background: var(--felt-subtle);
@@ -624,19 +608,19 @@ body.layout-tommel.page-report #search.species-selected {
 
 /* ==========================================================================
    Asymmetrisk 2-kolonners cockpit:
-     Venstre (for høyrehendte): rolig sidefelt for sjeldnere kontroller
-     Høyre (~72%): tommelsone med Antall+ca., Alder+Kjønn og 1-trykks aktiviteter
+     Venstre (for høyrehendte): Felt +, Ukjent, Medobs (nest nederst), Flere …
+     Høyre (~72%): Antal + ca., Alder + Kjønn, Aktivitet (skalerte 1-trykks piller)
    ========================================================================== */
 
 .felt-cockpit-grid {
   display: grid;
-  grid-template-columns: 82px minmax(0, 1fr);
+  grid-template-columns: 80px minmax(0, 1fr);
   gap: 7px;
   align-items: stretch;
 }
 
 body.layout-tommel.page-report[data-hand="left"] .felt-cockpit-grid {
-  grid-template-columns: minmax(0, 1fr) 82px;
+  grid-template-columns: minmax(0, 1fr) 80px;
 }
 
 body.layout-tommel.page-report[data-hand="left"] .felt-side-rail {
@@ -647,7 +631,7 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
   order: 1;
 }
 
-/* Sidefelt (sjeldnere brukt – trygg avstand fra tommelens primærsone) */
+/* Sidefelt: Medobs er forankret nest nederst rett over «Flere …» */
 .felt-side-rail {
   display: flex;
   flex-direction: column;
@@ -663,7 +647,7 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
   border: 1px solid var(--felt-border);
   background: var(--felt-subtle);
   color: var(--felt-ink-secondary);
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
   line-height: 1.15;
   text-align: center;
@@ -684,8 +668,11 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
   font-weight: 700;
 }
 
-.felt-rail-btn.is-more {
+.felt-rail-btn.is-medobs {
   margin-top: auto;
+}
+
+.felt-rail-btn.is-more {
   min-height: 38px;
   background: var(--felt-surface);
   color: var(--felt-ink);
@@ -697,15 +684,43 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
   cursor: not-allowed;
 }
 
-/* Tommelkolonne: Antall + ca., Alder + Kjønn, 1-trykks Aktivitetspiller */
+/* Tommelkolonne: Antal + ca., Alder + Kjønn, Aktivitetspiller */
 .felt-thumb-col {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
 }
 
-/* Antall-blokk (kompakt 2-raders blokk med «ca.» alltid tilgjengelig) */
+/* Felles seksjonsoverskrift for Antal og Aktivitet */
+.felt-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 2px;
+}
+
+.felt-section-title {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--felt-ink-secondary);
+  flex-shrink: 0;
+}
+
+.felt-section-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--felt-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+}
+
+/* Antal-blokk – tydelig at antal skal registreres */
 .felt-count-block {
   display: flex;
   flex-direction: column;
@@ -717,6 +732,16 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
   pointer-events: none;
 }
 
+.felt-count-block.needs-attention .felt-section-title,
+.felt-count-block.needs-attention .felt-section-sub {
+  color: var(--felt-warm);
+}
+
+.felt-count-block.needs-attention .felt-count-readout {
+  border-color: var(--felt-warm);
+  background: var(--felt-warm-soft);
+}
+
 .felt-count-top {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr) minmax(0, 0.85fr) minmax(0, 0.85fr);
@@ -725,9 +750,9 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
 
 .felt-count-readout {
   height: 36px;
-  padding: 0 7px;
+  padding: 0 8px;
   border-radius: 9px;
-  border: 1px solid var(--felt-border-strong);
+  border: 1.5px solid var(--felt-border-strong);
   background: var(--felt-subtle);
   color: var(--felt-ink);
   display: flex;
@@ -824,7 +849,7 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
   color: var(--felt-ink-secondary);
 }
 
-/* Alder og Kjønn rett over aktivitetspillene (velges før registrering) */
+/* Alder og Kjønn rett over aktivitetspillene */
 .felt-attr-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -859,11 +884,11 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
   cursor: not-allowed;
 }
 
-/* Aktivitetspiller – REGISTRERER FUNNET UMIDDELBART VED TRYKK */
+/* Aktivitetspiller – skalerer proporsjonalt etter bredden på egen etikett/forkortelse */
 .felt-activity-block {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 
 .felt-activity-block.is-disabled {
@@ -871,39 +896,22 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
   pointer-events: none;
 }
 
-.felt-activity-hint {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--felt-ink-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding: 0 2px;
-}
-
-body.layout-tommel.page-report[data-hand="right"] .felt-activity-hint {
-  text-align: right;
-}
-
-body.layout-tommel.page-report[data-hand="left"] .felt-activity-hint {
-  text-align: left;
-}
-
 .felt-activity-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: 5px;
+  justify-content: flex-end;
 }
 
-/* Korte brukerdefinerte pill-etiketter (S, R, O, N, V, T, SS …): 4 per rad */
-.felt-activity-grid.is-compact-pills {
-  grid-template-columns: repeat(4, 1fr);
-  gap: 5px;
+body.layout-tommel.page-report[data-hand="left"] .felt-activity-grid {
+  justify-content: flex-start;
 }
 
 .felt-act-btn {
+  flex: 0 1 auto;
+  min-width: 44px;
   min-height: 40px;
-  padding: 4px 6px;
+  padding: 0 11px;
   border-radius: 10px;
   border: 1.5px solid var(--felt-border-strong);
   background: var(--felt-cta);
@@ -912,13 +920,16 @@ body.layout-tommel.page-report[data-hand="left"] .felt-activity-hint {
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   transition: transform 80ms ease, opacity 120ms ease;
 }
 
-.felt-activity-grid.is-compact-pills .felt-act-btn {
+.felt-act-btn.is-short-pill {
+  min-width: 42px;
   min-height: 42px;
+  padding: 0 10px;
   font-family: var(--felt-mono);
   font-size: 14px;
   letter-spacing: 0.01em;
@@ -934,12 +945,17 @@ body.layout-tommel.page-report #datetime-fields {
 }
 
 /* ==========================================================================
-   Tastatur åpent (mobil): Fest artsfeltet øverst over tastaturet!
-   Alt viktig (Art, Antall, ca., Alder, Kjønn, Aktivitetspiller) er nåbart
-   samtidig over tastaturet, og trefflista åpner NEDOVER rett under søkefeltet.
+   Tastatur åpent (mobil):
+     - Artsnamnfeltet (#art-antall-row) ligger nederst rett over tastatur/nav
+     - Artsforslag (#results) åpner OPPOVER rett over skrivefeltet med #1 nederst
+     - Navigasjonslinja (.felt-bottom-nav) forblir ALLTID synlig nederst
    ========================================================================== */
 
 @media (max-width: 899px) {
+  body.layout-tommel.page-report.felt-kb-open {
+    --felt-nav-h: 48px;
+  }
+
   body.layout-tommel.page-report.felt-kb-open .shell.shell-main {
     position: fixed;
     left: 0;
@@ -950,9 +966,7 @@ body.layout-tommel.page-report #datetime-fields {
   }
 
   body.layout-tommel.page-report.felt-kb-open .app-header,
-  body.layout-tommel.page-report.felt-kb-open .tablet-list-column,
-  body.layout-tommel.page-report.felt-kb-open .felt-quick-species,
-  body.layout-tommel.page-report.felt-kb-open .felt-bottom-nav {
+  body.layout-tommel.page-report.felt-kb-open .tablet-list-column {
     display: none !important;
   }
 
@@ -967,37 +981,33 @@ body.layout-tommel.page-report #datetime-fields {
   body.layout-tommel.page-report.felt-kb-open .tablet-input-column {
     flex: 1 1 auto;
     min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    border-top: none !important;
+    padding: 4px 10px 6px !important;
+    overflow: visible;
+  }
+
+  body.layout-tommel.page-report.felt-kb-open .section-observasjon {
+    flex: 1 1 auto;
+    min-height: 0;
+    justify-content: flex-end;
+    gap: 5px;
+  }
+
+  body.layout-tommel.page-report.felt-kb-open .felt-cockpit-grid {
+    min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    border-top: none !important;
-    padding: 6px 10px 8px !important;
   }
 
-  /* Trefflista åpner NEDOVER rett under artsfeltet når artsfeltet er øverst */
-  body.layout-tommel.page-report.felt-kb-open .results-anchor {
-    order: 0;
-  }
-
+  /* Trefflista åpner OPPOVER rett over skrivefeltet med beste treff (#1) nederst */
   body.layout-tommel.page-report.felt-kb-open #results.results {
-    top: 4px !important;
-    bottom: auto !important;
-    flex-direction: column !important;
-    max-height: calc(var(--felt-vvh, 360px) - 58px) !important;
-    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22) !important;
-  }
-
-  body.layout-tommel.page-report.felt-kb-open #results .result-item {
-    border-top: none !important;
-    border-bottom: 1px solid var(--felt-border) !important;
-  }
-
-  body.layout-tommel.page-report.felt-kb-open #results .result-item:last-child {
-    border-bottom: none !important;
-  }
-
-  /* Litt tettere vertikal rytme så alt får plass selv på kompakte skjermer */
-  body.layout-tommel.page-report.felt-kb-open .section-observasjon {
-    gap: 5px;
+    bottom: 4px !important;
+    top: auto !important;
+    flex-direction: column-reverse !important;
+    max-height: calc(var(--felt-vvh, 360px) - 104px) !important;
   }
 
   body.layout-tommel.page-report.felt-kb-open #art-antall-row .input-wrap {
@@ -1007,48 +1017,59 @@ body.layout-tommel.page-report #datetime-fields {
   body.layout-tommel.page-report.felt-kb-open .felt-count-top .felt-count-key,
   body.layout-tommel.page-report.felt-kb-open .felt-count-readout,
   body.layout-tommel.page-report.felt-kb-open .felt-ca-btn {
-    height: 34px;
+    height: 33px;
   }
 
   body.layout-tommel.page-report.felt-kb-open .felt-count-key,
   body.layout-tommel.page-report.felt-kb-open .felt-attr-btn {
-    height: 32px;
+    height: 31px;
   }
 
   body.layout-tommel.page-report.felt-kb-open .felt-rail-btn {
-    min-height: 31px;
+    min-height: 30px;
   }
 
   body.layout-tommel.page-report.felt-kb-open .felt-act-btn {
-    min-height: 38px;
+    min-height: 36px;
+  }
+
+  body.layout-tommel.page-report.felt-kb-open .felt-bottom-nav {
+    height: var(--felt-nav-h);
+    padding-bottom: 0;
+  }
+
+  body.layout-tommel.page-report.felt-kb-open .felt-nav-tab {
+    height: 44px;
+    font-size: 10px;
   }
 
   body.layout-tommel.page-report.felt-kb-open .felt-sheet-backdrop {
     top: var(--felt-vvt, 0px);
-    height: var(--felt-vvh, 100dvh);
+    height: calc(var(--felt-vvh, 100dvh) - var(--felt-nav-h));
     bottom: auto;
   }
 
   body.layout-tommel.page-report.felt-kb-open .toast {
     bottom: auto !important;
-    top: calc(var(--felt-vvt, 0px) + var(--felt-vvh, 360px) - 54px) !important;
+    top: calc(var(--felt-vvt, 0px) + 8px) !important;
   }
 }
 
 /* ==========================================================================
-   Fast 5-faners bunnmeny
+   Fast 5-faners bunnmeny – ALLTID synlig nederst
    ========================================================================== */
 
 .felt-bottom-nav {
   flex-shrink: 0;
-  height: 56px;
+  height: calc(var(--felt-nav-h, 56px) + env(safe-area-inset-bottom, 0px));
   padding: 0 4px env(safe-area-inset-bottom, 0px);
   background: var(--felt-surface);
   border-top: 1px solid var(--felt-border);
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   align-items: center;
-  z-index: 25;
+  position: relative;
+  z-index: 70;
 }
 
 .felt-nav-tab {
@@ -1109,12 +1130,15 @@ body.layout-tommel.page-report #datetime-fields {
 }
 
 /* ==========================================================================
-   Bunn-ark (Bottom Sheets) – Lokalitet, Lista di, Send inn, Alder, Kjønn, 123
+   Bunn-ark (Bottom Sheets) – sitter rett over navigasjonslinja så den alltid vises
    ========================================================================== */
 
 .felt-sheet-backdrop {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--felt-nav-h, 56px) + env(safe-area-inset-bottom, 0px));
   background: rgba(22, 22, 20, 0.45);
   display: flex;
   align-items: flex-end;
@@ -1129,12 +1153,12 @@ body.layout-tommel.page-report #datetime-fields {
 .felt-sheet {
   width: 100%;
   max-width: 560px;
-  max-height: 82dvh;
+  max-height: 100%;
   background: var(--felt-surface);
   color: var(--felt-ink);
   border-top: 1px solid var(--felt-border-strong);
   border-radius: 20px 20px 0 0;
-  padding: 10px 14px calc(18px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 14px 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1142,8 +1166,7 @@ body.layout-tommel.page-report #datetime-fields {
 }
 
 .felt-sheet.is-tall {
-  max-height: 90dvh;
-  min-height: 68dvh;
+  min-height: 76%;
 }
 
 .felt-sheet-handle {
@@ -1187,12 +1210,14 @@ body.layout-tommel.page-report #datetime-fields {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
-/* Ekte seksjoner inne i bunn-ark (Lokalitet, Lista di, Send inn) */
+/* Ekte seksjoner inne i bunn-ark (Lokalitet, Lista di + Send inn, Send inn) */
 .felt-sheet .section-lokasjon,
-.felt-sheet .section-liste,
-.felt-sheet .section-handlinger {
+.felt-sheet .section-liste {
   display: block !important;
   margin: 0 !important;
   padding: 0 !important;
@@ -1203,13 +1228,70 @@ body.layout-tommel.page-report #datetime-fields {
 }
 
 .felt-sheet .section-lokasjon > legend,
-.felt-sheet .section-liste > legend,
-.felt-sheet .section-handlinger > legend {
+.felt-sheet .section-liste > legend {
   display: none !important;
+}
+
+.felt-sheet .section-handlinger {
+  display: block !important;
+  margin: 0 !important;
+  padding: 12px !important;
+  border: 1px solid var(--felt-border) !important;
+  border-radius: 12px !important;
+  background: var(--felt-subtle) !important;
+  box-shadow: none !important;
 }
 
 .felt-sheet .section-liste .obs-list {
   padding: 0 !important;
+}
+
+/* Alder-ark: vanlige aldre (1K, 1K+, 2K, 2K+) ligger NEDERST, nærmest tommel */
+.felt-age-sheet-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 82%;
+  margin-left: auto;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-age-sheet-wrap {
+  margin-left: 0;
+  margin-right: auto;
+}
+
+.felt-sheet-sublabel {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--felt-ink-muted);
+}
+
+.felt-sheet-sublabel.is-common {
+  color: var(--felt-warm);
+  margin-top: 4px;
+}
+
+.felt-age-common-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.felt-chip-btn.is-common-age {
+  min-height: 48px;
+  font-family: var(--felt-mono);
+  font-size: 15px;
+  font-weight: 700;
+  border-color: var(--felt-border-strong);
+  background: var(--felt-subtle);
+}
+
+/* Kjønn-ark: vertikal liste langs høyre side av skjermen */
+.felt-gender-list {
+  width: min(250px, 68%);
+  margin-left: auto;
 }
 
 /* Tommel-forankret tallpad i bunn-ark */
@@ -1313,11 +1395,11 @@ body.layout-tommel.page-report[data-hand="left"] .felt-numpad-wrap {
 .felt-chip-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 7px;
+  gap: 6px;
 }
 
 .felt-chip-btn {
-  min-height: 44px;
+  min-height: 42px;
   border-radius: 10px;
   border: 1px solid var(--felt-border);
   background: var(--felt-surface);

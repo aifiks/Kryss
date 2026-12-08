@@ -158,7 +158,7 @@ header {
   }
 
   .app-header[data-komprimering='1'] #app-title::before {
-    content: 'EAO';
+    content: 'AL';
     font-size: 0.95rem;
   }
 

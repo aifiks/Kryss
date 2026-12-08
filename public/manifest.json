@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Enkel-AO",
-  "short_name": "Enkel-AO",
+  "name": "artslogg",
+  "short_name": "artslogg",
   "description": "Enkel registrering av fugleobservasjoner til Artsobservasjoner.no",
   "start_url": "/",
   "scope": "/",
