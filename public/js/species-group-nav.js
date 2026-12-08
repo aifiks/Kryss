@@ -7,10 +7,10 @@
  *   med alle aktiverte grupper, helt uten kodeendring i HTML-sidene.
  */
 
-import { loadSpeciesGroupsIndex } from './api.js?v=v1.74.0';
-import { artsgruppeVisningsnavn } from './gruppe-skjema.js?v=v1.74.0';
-import { isNynorsk } from './storage.js?v=v1.74.0';
-import { t } from './i18n.js?v=v1.74.0';
+import { loadSpeciesGroupsIndex } from './api.js?v=v1.75.5';
+import { artsgruppeVisningsnavn } from './gruppe-skjema.js?v=v1.75.5';
+import { isNynorsk } from './storage.js?v=v1.75.5';
+import { t } from './i18n.js?v=v1.75.5';
 
 export const ACTIVE_SPECIES_GROUP_KEY = 'activeSpeciesGroup_v1';
 

@@ -1,5 +1,166 @@
 # TODO
 
+## 51. HØYESTE PRIORITET: vis at aktivitetspillene kan dras sidelengs (Kjetil, 2026-12-04) — utført i v1.71.2
+
+Brukeren må kunne SE at det finnes flere aktivitetsknapper utenfor skjermen, og at
+raden kan dras horisontalt. I dag er eneste hint en tynn rullestripe
+(`scrollbar-width: thin` på `.activity-pills`, `css/4-components.css` og
+`css/7-page-specific.css`), og den skjuler iOS når man ikke ruller. Prioriteres foran
+punkt 48 og 52.
+
+**Løst i v1.71.2** med uttoning i kanten (`public/js/pill-rullehint.js`, maske i
+`css/4-components.css`, `tests/unit/pill-rullehint.test.js`). Gjenstår: sjekk på ekte
+telefon at uttoningen er tydelig nok, særlig mens pillene er grå før art er valgt.
+Hvis ikke: legg til halvt synlig siste pill eller ›-pil.
+
+- [x] Velg virkemiddel. Kandidater, enkleste først: uttoning i kanten der det finnes mer
+      (fade-maske, styrt av `scrollLeft`/`scrollWidth`, forsvinner i enden); en halvt
+      synlig siste pill som «stikker ut»; en liten ›-pil i kanten; en kort engangs-
+      «nudge»-animasjon første gang. Ikke ekstra trykk, ikke mer tekst
+- [x] Hintet vises bare når raden faktisk flyter over. Med få pills eller bred skjerm
+      (breddelogikken fra PR #19) skal ingenting vises
+- [x] Må virke i lyst og mørkt tema, og respektere `prefers-reduced-motion` (maske, ingen animasjon)
+- [ ] Testes på ekte iPhone og Android via staging (320/360/390 px). Dekket av vitest
+      (beregning og attributter); E2E ikke laget
+
+## 52. UX-vurdering av restforslagene etter v1.71.0 (Claude, 2026-12-04)
+
+Vurdert mot koden, ikke testet på enhet. Tas stegvis, ikke som én stor omlegging.
+Premiss: felt, kulde, færrest mulig trykk; nykommere skal få veiledning uten at
+den raske flyten blir tregere; alder/kjønn synlige; behold breddelogikken.
+
+**Rekkefølge:** 1) stedsvalg → 2) hengelås-toast (kan følge med 1) → 3) usendt-teller.
+Tema 3 og 5 legges bort inntil videre.
+
+- [ ] **Stedsvalg (først).** Problemet er statustekstene, ikke knappenavnene:
+  - Før valg står «Trykk «Hent lokasjoner» før registrering.» (`location.idle_hint`) —
+    misvisende, man kan også søke på navn eller velge på kart. Forslag: «Finn steder
+    nær deg, søk på navn eller velg på kart.»
+  - Etter henting står bare «Lokaliteter innenfor 1 km» (`main.sites_within_radius`) —
+    sier ikke at man må velge. Forslag: «Velg lokalitet i lista (innenfor 1 km)»
+  - Etiketten «Stedsnavn» → «Søk etter sted» (`index.loc.place_label`, egen linje, trygt)
+  - Knappen eventuelt «📍 Nær meg», som er KORTERE enn i dag. «Finn steder nær meg» og
+    «Velg på kart» får trolig ikke plass: `#gps-controls-row` er `nowrap` under 420 px
+    og krymper alt teksten. «Kart» beholdes (etterregistrering har alt «Velg fra kart»)
+  - Ordbruken spriker: lokasjon/lokalitet/sted/plass. Rydd når tekstene uansett endres
+  - Husk nynorsk (`js/i18n/nn.js`). Sjekk på 320/360/390 px på staging
+- [ ] **Hengelåsen i besøksoverskriften** (jf. punkt 23). ↩/🔒/✏️ forklares bare i
+      `title`, som aldri vises på mobil. ↩ forklarer seg i etterkant (festet linje viser
+      «↩ 17:09–17:18»), hengelåsen gjør ikke. Minste endring: toasten
+      (`observations.visit.lock_toast_locked`, i dag «Besøk avsluttet») får konsekvensen
+      fra tittelen: «Besøk avsluttet – nye funn her starter et nytt besøk». Ingen ekstra
+      trykk. Engangsveiledning først hvis dette ikke holder
+- [ ] **Usendt-teller (senere).** «③ Lista di (4)» teller også funn med `sentTs`
+      (`oppdaterListeTeller()` i `main.js`). Vis bare usendte, f.eks. «(3 usendt)».
+      IKKE en lang statuslinje om «lagret på denne enheten»: feil på fellestur (felles
+      liste, sending fra Fellestur-siden). Et antall på sendeknappen må stemme med det
+      som faktisk sendes etter dublettspørsmålet (`_visDublettAdvarsel`) — ikke gjør det
+      før det er løst
+- Lagt bort: **prioritering i sendeseksjonen** — finnes stort sett alt («📡 Publiser til
+  AO» som hovedknapp, «Publiser med ett trykk – logg inn» for uinnloggede, kopier/del som
+  sekundære). Ekstra forklaringstekst gir bare mer å lese
+- Lagt bort: **ordvalg for modus/nettverk** — Felt/Etterreg. er forståelig, «Hybrid» er
+  fagspråk men en standard de fleste aldri endrer. Mange tekster (aria, title, nn,
+  offline-toasts) for liten gevinst. Tas opp igjen hvis noen faktisk spør
+
+## 53. VENTER: ➕ «legg til glemt art» på et besøk i «Tidligere sendt» (Kjetil, 2026-12-06)
+
+Utgangspunkt: en glemt art på Floni dagen etter. Lista var sendt og tømt, så ↩
+«tilbake til besøket» finnes ikke lenger. I dag må man inn i etterregistrering og
+bygge besøket opp igjen for hånd (dato, lokalitet, tidsrom).
+
+**Besluttet å vente:** gevinsten er noen få trykk, og glemte arter er sjeldne.
+Estimert ca. en halv dag uten medobservatører og ca. en dag med.
+
+**Tas opp igjen hvis** ett av disse slår til:
+- Det skjer ofte, for Kjetil eller andre som melder om det
+- Den glemte arten hører til besøk med medobservatører som må legges inn på nytt
+- Folk velger feil lokalitet eller dato når de etterregistrerer
+
+**Skisse hvis den bygges** (minor-versjon):
+- ➕ på lokalitetsoverskriften i gruppa (dato → lokalitet) på `sendt.html`, ikke per funn
+- Sender til hovedsiden i etterregistrering med dato, lokalitet (`siteId`) og besøkets
+  tidsrom (første–siste funn) ferdig satt. Gjenbruk ↩-mekanismen, ingen ny
+  registreringsflyt og ingen ny AO-skrivevei. Det som settes skal synes
+  (`#loc-pinned-visit`)
+- Medobservatører krever et ekstra kall til `ao-sighting-details`. Aktivitet og prosjekt
+  arves ikke
+
+## 50. SNART: nyhet om push-varsler, med lenke til varselsiden (Kjetil, 2026-11-26)
+
+Push er en kanal til å «prikke folk på skulderen» når de har glemt appen. Det
+forutsetter at de slår det på, så det trengs en nyhetssplash (`nyhet-enkel-ao`) med
+lenke rett til siden der man velger varsler.
+
+- [ ] Én varselside der man velger **nyheter** og/eller **meldinger fra
+      Artsobservasjoner**. `/varsler.html` finnes alt med valg per type
+      (`VARSELTYPER` i `public/js/push-varsel.js`), men bare «Nyheter» ennå
+- [x] Meldingspush bygget som beta 2026-11-26 (`src/ao_meldingsvakt.py`), skjult bak
+      `/varsler.html?beta=1` og `AO_MELDINGSVAKT=1`. Ikke i nyheter før Kjetil har testet
+      noen dager
+- [ ] Før bredere utrulling: punkt 9 (logge ut vaktens sesjon hos AO ved avslag?) og 12
+      (informere AO?) i `docs/push-ao-meldinger-design.md`
+- [ ] Nyhetssplash med lenke til `/varsler.html`. Appen ber aldri om tillatelse selv,
+      brukeren slår på fra siden
+
+## 49. Lokalitetsbasen: det som gjenstår etter uttrekket (Kjetil, 2026-11-25)
+
+Kartet svarer fra en egen fuglebase siden v1.65.1 (prod: `/data/locations-fugl.db`,
+`KART_FRA_LOKAL_DB=1`), vasket hver natt fra Dagens Funn (`tools/vask_lokaliteter.py`,
+cron 02:30 staging / 02:45 prod). Hele prosessen: Obsidian
+`02-projects/enkel-ao/lokalitetsuttrekk-prosess.md` og `docs/lokalitetsuttrekk-2026-11.md`.
+
+**Regler (Kjetil):** private lokaliteter fra AO3-kartet (designfeilen i `Sites/ByBoundingBox`)
+vises aldri. Private som Dagens Funn har sett i åpne funn, kan vises bak «andres private».
+Den gamle `/shared/locations.db` skal aldri slettes — den er referanse og brukes av Dagens Funn.
+Changelog og nyheter nevner bare fart, aldri at skjulte/private lokaliteter er borte.
+
+- [ ] Steder vasken gjør offentlige (`bird`) mangler polygon — `GetSite` gir det ikke.
+      Hent AO3-rådata for akkurat det stedet (liten `ByBoundingBox` rundt punktet)
+- [ ] Svalbard ble utsatt i uttrekket (`state='skipped'`) — egen runde med mindre
+      startbokser mot nord
+- [ ] Slett de skadde uttrekkskopiene når du er trygg: den gamle arbeidsmappa på Pi-ens
+      SD-kort og `data/uttrekk/` på Mac. Den hele basen (på SSD-en) BEHOLDES
+- [ ] Dagens Funn lagrer steder fra observasjoner med `is_private=0` uten å vite status
+      (`pi/location-db.js`). Ufarlig for enkel-ao nå (egen base), men feil i den delte basen
+- [ ] Neste fulle uttrekk sjelden (≈ årlig) — vasken tar resten
+- [ ] Kartfilteret uten `KART_FRA_LOKAL_DB` (AO3-svar filtrert mot basen) brukes ikke lenger
+      i prod; vurder å fjerne det når lokal base har vist seg stabil
+
+## 48. HØYESTE PRIORITET: navneforslag fra Kartverkets stedsnavn ved ny privat lokalitet, også offline (Kjetil, 2026-11-23) — nett-delen utført i v1.72.1
+
+Behov: på tur i ødemarka (feltmelding: Vossafjellene) uten AO-lokaliteter i nærheten
+vil man i det minste ha et hint om hva en ny privat lokalitet kan hete. AO-lokaliteter
+gir ikke det der ute, og andres private lokaliteter er feil kilde (personopplysninger,
+navn som «Hytta»). Riktig kilde er Kartverkets sentrale stedsnavnregister (åpne data,
+CC BY 4.0), med alle offisielle navn som vann, topper, myrer og støler.
+
+- Online: nærmeste stedsnavn rundt pin/GPS-punkt via Kartverkets stedsnavn-API (via
+  backend-proxy, samme mønster som `/api/reverse`), vist som forslag i navnefeltet for
+  ny lokasjon (`#new-site-name` i `map.js`)
+- Offline: nedlasting av offline-område tar også med stedsnavnene i området (IndexedDB),
+  så forslaget virker uten nett
+- Forslaget skal aldri fylles inn stille. Brukeren velger det selv
+- Påbegynt 2026-11-23 av subagent (gren `feature/stedsnavn-forslag`, `~/git/enkel-ao-stedsnavn`,
+  basert på v1.65.0, aldri committet eller testet). **Status 04.12.2026:** nett-delen er i prod i v1.72.1 (forslag i ➕-dialogen og ved nål på
+  kartet). Analyse, målinger og offline-plan: `docs/stedsnavn-forslag.md`. Offline (steg 2)
+  gjenstår, og krever IndexedDB-versjon 2. Den gamle grenen er nå bare kilde for offline-delen
+
+## ~~47. Felt/Etterreg-pillen, nettverkspillen og KJ-sirkelen tar for mye vertikal plass i toppraden (Kjetil, 2026-11-20)~~ ✅
+
+~~Alle tre (`.mode-pill`, `#offline-mode-toggle`, `#ao-status-dot`) ble tvunget
+til `min-height: 44px` (og `min-width: 44px` for `ao-status-dot`) i
+mobil-media i `public/css/3-layout.css`, bevisst satt som touch-target for
+feltbruk — men effekten var at de også ble *tegnet* 44px høye, ikke bare fikk
+44px klikkflate.~~
+
+Vurderte løsningen med usynlig utvidet trykkflate (samme `::after`-mønster som
+`.activity-submit-btn`, se TODO #28), men brukeren valgte selv den enkle
+veien: senket `min-height`/`min-width` fra 44px til 38px på alle tre, rett og
+slett. Mindre trykkflate enn Apples anbefalte 44px, men en bevisst,
+brukervalgt avveining — ikke noe som bør "rettes opp" til 44px igjen uten at
+han ber om det.
+
 ## 46. «Sendingen kunne ikke bekreftes» selv om funnet lå klart på AO (Espen, 2026-11-19) — utført 2026-11-19
 
 - **Rotårsak**: commit `15843bfb` (15.11.2026, "Bruk AO3 som reserve") endret
@@ -74,12 +235,17 @@ og en kryptert-på-disk-løsning (retning 1) kan være et bedre mellomsteg.
 
 ## 43. Øk maks antall medobservatører fra 10 til 20 (2026-11-13)
 
+**Status 25.11.2026:** ikke gjort. `MEDOBS_MAX = 10` står fortsatt i `public/js/coobserver-picker.js` på alle brancher og i både prod og staging.
+Ikke et rent tall å bumpe: AOs CSV-importmal har nøyaktig 10 `Medobservatør`-kolonner (`observations.js`, `storage.js` fyller alltid 10 plasser). Først: test med ett funn på testkontoen om AO godtar flere kolonner (slett fra køen før publisering, jf. #37). Godtar AO det ikke: send 10 med CSV og legg på 11–20 etterpå via `ao_edit.py`.
+
 `MEDOBS_MAX = 10` i `public/js/coobserver-picker.js` setter grensen for hvor
 mange medobservatører som kan velges på én observasjon. Trolig et enkelt
 tall å bumpe til 20 — verifiser at ingenting annet (AO sin egen grense,
 lagringsformat) er avhengig av 10 før det gjøres.
 
-## 42. Overfør arbeidslista fra mobil til Mac (2026-11-11)
+## ~~42. Overfør arbeidslista fra mobil til Mac (2026-11-11)~~ ✅
+
+**Utført:** i prod siden v1.60.15 (12.11.2026) og annonsert i nyheten 13.11. Engangskode uten innlogging (trinn 2) er ikke laget, og trengs bare om noen etterspør det.
 
 **Høyeste prioritet.** La en observatør lagre arbeidslista fra mobilen som en
 privat kopi, finne den igjen på Mac med samme AO-konto og gå gjennom funnene
@@ -176,6 +342,10 @@ To ting som må bevises, hver for seg:
    upublisert (hele den scopede publiseringen i `/api/ao-import` finnes for å
    unngå å dra med andres ventende funn), men sletting har vi aldri sett.
    Mål med `/api/ao-queue-count` før og etter: samme tall = borte
+   **✅ Bevist 23.11.2026 på `kjetil-test`:** ett importert funn (kjøttmeis på den
+   private testlokaliteten) ble fjernet med «Fjern» på `/ReviewSighting`. AO viser
+   sin egen ja/nei-dialog (ikke en nettleser-`confirm`). Køen gikk 0 → 1 → 0, og
+   `BindReviewSightingsGrid` var tom etterpå. Se docs/ao-prosjekt.md
 2. **Kan et publisert funn slettes helt — ikke bare skjules?** AO har `hideUntil`,
    som er noe annet: funnet finnes fortsatt. Bekreft med `/api/ao-my-sightings`
    at raden er vekk, ikke bare usynlig
@@ -215,7 +385,9 @@ antakelse:
   `/s/<hemmelighet>/tilbakemeldinger`. Sistnevnte viser brukernes e-postadresser
   og fritekst, altså personopplysninger — det er den som veier tyngst her
 
-## 35. Nyhet i appen: bilder på sendte funn (fra v1.54.0–v1.54.4, 2026-10-25)
+## ~~35. Nyhet i appen: bilder på sendte funn (fra v1.54.0–v1.54.4, 2026-10-25)~~ ✅
+
+**Utført:** nyhetssplash 26.10.2026 (v1.55.1), se `tidligere-nyheter.md`.
 
 Dette er den mest nyttige funksjonen på lenge, og den er usynlig for den som
 ikke går inn i «Tidligere sendt». Den fortjener en nyhetssplash
@@ -233,7 +405,9 @@ Hva som er verdt å si, i den rekkefølgen brukeren bryr seg om det:
 Vis den kun til innloggede brukere — funksjonen krever AO-innlogging, og for
 andre blir den en reklame for noe de ikke kan bruke.
 
-## 34. Nyhet: enkel-ao er åpen kildekode
+## ~~34. Nyhet: enkel-ao er åpen kildekode~~ ✅
+
+**Utført:** sagt i nyheten 13.11.2026 (Espen-punktet: «Enkel-AO er åpen kildekode …»).
 
 Repoet er offentlig (se punkt 33), men det står ingen steder i appen eller mot
 brukerne. Lag en nyhet om det.
@@ -311,7 +485,9 @@ alternativ uavhengig av piloten: en statuslinje øverst i hvert plandokument
 (`Status: planlagt | under arbeid (vNN) | implementert vNN | forkastet`) og
 flytting til `docs/archive/` når punktet lukkes.
 
-## 31. Offline kart med lokasjoner (planlagt 2026-09-29, ikke startet)
+## ~~31. Offline kart med lokasjoner (planlagt 2026-09-29, ikke startet)~~ ✅
+
+**Utført:** levert i v1.60.0 (4.11.2026), annonsert 6.11.
 
 Bruker skal kunne velge et geografisk område (a la Google Maps' «last ned
 område for offline bruk») og laste ned det — karttiler OG AO-lokasjoner
@@ -598,18 +774,9 @@ atskilt fra produksjonens navngitte volum), deler kun den skrivebeskyttede
 `shared-locations`-volumet med produksjon (så `LOCATION_DB_PATH` faktisk
 virker — bekreftet med treff på "Herdla" uten AO-innlogging). Deploy:
 `./deploy-staging-pi.sh` (kjører tester, rsync, `docker compose -f
-docker-compose.staging.yml up -d --build`). Cloudflare Tunnel-ingress lagt
-til i `/etc/cloudflared/config.yml` på Pi-en, DNS-CNAME opprettet via
-`cloudflared tunnel route dns`. Fly-staging (`enkel-ao-staging.fly.dev`)
-beholdes som i dag — ingen endring der.
-
-**Gotcha oppdaget under oppsettet:** `cloudflared tunnel route dns <navn>
-<hostname>` uten `--config` kan plukke opp feil tunnel hvis
-`~/.cloudflared/config.yml` (brukerens default) peker på en annen tunnel enn
-den som faktisk kjører fra `/etc/cloudflared/config.yml`. Bruk tunnelens
-fulle UUID (fra `cloudflared tunnel list`) i stedet for navnet for å unngå
-tvetydighet, og verifiser alltid `tunnelID=...` i kommandoens output stemmer
-med den tiltenkte tunnelen før du går videre.
+docker-compose.staging.yml up -d --build`). Trafikken kommer inn via en
+Cloudflare Tunnel på Pi-en; driftsdetaljene står i eierens egne driftsnotater.
+Fly-staging (`enkel-ao-staging.fly.dev`) beholdes som i dag — ingen endring der.
 
 ## 15. Fjern kråke-unntak i toCsv (~juli 2026)
 

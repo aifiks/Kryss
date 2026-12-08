@@ -13,6 +13,10 @@
     <meta name="theme-color" content="#0f172a" />
     <title>Enkel-AO – rask fugleregistrering til Artsobservasjoner</title>
     <meta name="description" content="Rask digital feltnotatbok for fugleobservasjoner. Registrer art, antall og aktivitet på sekunder – og publiser rett til Artsobservasjoner.no. Fungerer offline." />
+    <link rel="canonical" href="https://ao.efugl.no/" />
+    <script type="application/ld+json">
+      {"@context":"https://schema.org","@type":"WebApplication","name":"Enkel-AO","url":"https://ao.efugl.no/","applicationCategory":"UtilitiesApplication","operatingSystem":"iOS, Android, nettleser","inLanguage":"nb","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"NOK"},"description":"Gratis app for å registrere fugleobservasjoner i felt og sende dem rett til Artsobservasjoner.no. Virker uten dekning."}
+    </script>
     <!-- Deling på sosiale medier -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Enkel-AO" />
@@ -24,7 +28,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="stylesheet" href="style.css?v=v1.74.0" />
+    <link rel="stylesheet" href="style.css?v=v1.75.5" />
     <script>
       // Husk valgt artsgruppe (f.eks. pattedyr) ved navigering til undersider og tilbake til /
       (function () {
@@ -127,19 +131,11 @@
                  bak ⋯-menyen. -->
             <a href="/artsobservasjoner.html#ao-messages-section" id="ao-mail-link" class="header-mail-link" style="display:none;color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; transition: all 0.2s; align-items: center;" title="Meldinger fra Artsobservasjoner" aria-label="Meldinger fra Artsobservasjoner" onmouseover="this.style.color='var(--accent)'; this.style.background='var(--accent-soft)'" onmouseout="this.style.color='var(--muted)'; this.style.background='transparent'">✉️<span id="ao-mail-badge-count" class="header-mail-badge"></span></a>
             <button type="button" class="species-group-toggle" id="species-group-trigger" aria-pressed="false" aria-label="Artsgruppe: Fugl. Trykk for å bytte artsgruppe." title="Artsgruppe: Fugl – trykk for å bytte artsgruppe"><span id="species-group-icon" aria-hidden="true">🦉</span></button>
-            <!-- Fellestur hører hjemme i nav-ikonraden, ikke i ④ Send inn der den
-                 lå før: en tur må startes FØR man registrerer noe, ellers havner
-                 ikke funnene i den delte loggen. ④ står dessuten grå og død
-                 akkurat når lista er tom — altså nøyaktig når man starter en tur.
-                 Ikon uten tekst er et bevisst valg: funksjonen brukes sjelden og
-                 skal ikke koste en hel rad i hver eneste økt.
-                 TRE hoder, ikke 👥-emojiens to: 👥 betyr allerede
-                 «Medobservatører» på knappen i ② Registrer art, og to like
-                 ikoner for to ulike ting på samme skjerm er verre enn ingen
-                 ikoner. Tre hoder sier dessuten «gruppe», som er hele poenget
-                 med en fellestur. SVG arver currentColor, så den følger
-                 muted→accent på hover slik emoji-naboene ikke gjør. -->
-            <a href="/fellestur.html" id="fellestur-header-btn" aria-label="Fellestur – registrer sammen med andre i én delt logg" style="color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; transition: all 0.2s; display: flex; align-items: center;" title="Fellestur – registrer sammen med andre i én delt logg" onmouseover="this.style.color='var(--accent)'; this.style.background='var(--accent-soft)'" onmouseout="this.style.color='var(--muted)'; this.style.background='transparent'"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg></a>
+            <!-- Varsler fikk eget ikon fordi siden ellers bare var å finne under
+                 Innstillinger og Hjelp, og ingen lette der. Står foran 📖/⚙️ og
+                 er, som ✉️, unntatt mobil-skjulingen. Blir raden for smal, flytter
+                 header-plass.js den inn i ⋯-menyen (trinn 3) før nettverksordet går. -->
+            <a href="/varsler.html" id="varsler-header-btn" aria-label="Varsler er av – trykk for å slå på" style="color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; transition: all 0.2s; display: flex; align-items: center;" title="Varsler er av – trykk for å slå på" onmouseover="this.style.color='var(--accent)'; this.style.background='var(--accent-soft)'" onmouseout="this.style.color='var(--muted)'; this.style.background='transparent'">🔕</a>
             <a href="/help.html" aria-label="Hjelp" data-i18n-attr="aria-label:index.help_link,title:index.help_link" style="color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; transition: all 0.2s; display: flex; align-items: center;" title="Hjelp" onmouseover="this.style.color='var(--accent)'; this.style.background='var(--accent-soft)'" onmouseout="this.style.color='var(--muted)'; this.style.background='transparent'">📖</a>
             <a href="/settings.html" aria-label="Innstillinger" data-i18n-attr="aria-label:settings.title,title:settings.title" style="color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; transition: all 0.2s; display: flex; align-items: center;" title="Innstillinger" onmouseover="this.style.color='var(--accent)'; this.style.background='var(--accent-soft)'" onmouseout="this.style.color='var(--muted)'; this.style.background='transparent'">⚙️</a>
             <!-- ⋯ står sist i raden, der en overflytsmeny hører hjemme: den
@@ -155,22 +151,37 @@
                 <!-- Kun i ⋯-menyen, bevisst uten eget ikon i header-actions-raden
                      ved siden av — en side man sjelden trenger (meldinger,
                      arts-/lokalitetsoversikt) skal ikke koste en hel rad i hver
-                     eneste økt, samme begrunnelse som Fellestur-ikonet under.
+                     eneste økt, samme begrunnelse som for Fellestur under.
                      Derfor <button> og ikke <a>: `.header-menu-links > a` er
                      skjult på desktop (den antar en lenke har sitt eget ikon i
                      header-actions fra før, se CSS), men knapper vises alltid. -->
                 <button type="button" id="artsobservasjoner-nav-btn"><span class="header-menu-icon" aria-hidden="true"><img src="/img/ao-favicon.png" width="18" height="18" alt="" style="display:block;border-radius:3px;"></span><span data-i18n="main.nav.artsobservasjoner">Artsobservasjoner</span></button>
-                <a href="/fellestur.html"><span class="header-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg></span><span data-i18n="main.nav.fellestur">Fellestur</span></a>
+                <!-- Fellestur sto før som eget ikon i raden, men brukes sjelden og
+                     ligger nå bare her, også på PC (klassen alltid-i-meny). Ikonet er
+                     tre hoder, ikke 👥, som allerede betyr «Medobservatører» i ②.
+                     id-en beholdes: main.js og inline-scriptet over sperrer den i
+                     offline-modus. -->
+                <a href="/fellestur.html" id="fellestur-header-btn" class="alltid-i-meny"><span class="header-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg></span><span data-i18n="main.nav.fellestur">Fellestur</span></a>
+                <a href="/varsler.html" class="varsler-meny-lenke"><span class="header-menu-icon" aria-hidden="true" id="varsler-meny-ikon">🔕</span><span data-i18n="index.varsler_link">Varsler</span></a>
                 <a href="/help.html"><span class="header-menu-icon" aria-hidden="true">📖</span><span data-i18n="index.help_link">Hjelp</span></a>
                 <a href="/settings.html"><span class="header-menu-icon" aria-hidden="true">⚙️</span><span data-i18n="settings.title">Innstillinger</span></a>
               </nav>
             </details>
           </div>
         </header>
+        <!-- Talekommandoer (POC): mikrofonknapp øverst til høyre. Ligger i et anker med
+             høyde 0 rett under topplinja, så den ruller bort med siden og ikke flytter
+             noe annet. Se js/tale.js -->
+        <div class="tale-anker">
+          <button type="button" id="tale-knapp" class="tale-knapp" aria-label="Talekommando" title="Talekommando: «ny lokasjon …» eller «to gråmåke næringssøkende»">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
+          </button>
+          <div id="tale-boble" class="tale-boble" role="status" aria-live="polite" hidden></div>
+        </div>
         <script type="module">
           // Toppraden trappes ned bare så mye som faktisk trengs. Se
           // header-plass.js for hvorfor dette ikke kan gjøres i ren CSS.
-          import { tilpassHeader } from '/js/header-plass.js?v=v1.74.0';
+          import { tilpassHeader } from '/js/header-plass.js?v=v1.75.5';
 
           const appHeader = document.querySelector('.app-header');
 
@@ -670,13 +681,13 @@
         }
       })();
     </script>
-    <script type="module" src="/js/main.js?v=v1.74.0"></script>
+    <script type="module" src="/js/main.js?v=v1.75.5"></script>
     <script type="module">
       // Registrer Service Worker for offline-støtte.
       // Versjonert URL: Cloudflare overstyrer origin sin max-age=300 med 4 timer, så
       // en endret /sw.js kan bli liggende i edge-cachen og aldri nå installerte apper.
       // Bruk inline versjon her: /js/version.js kan selv være cachet i gammel versjon.
-      const VERSION = 'v1.74.0';
+      const VERSION = 'v1.75.5';
       if ('serviceWorker' in navigator) {
         const hadController = Boolean(navigator.serviceWorker.controller);
         navigator.serviceWorker.register(`/sw.js?v=${VERSION}`).catch(() => {});
@@ -691,10 +702,10 @@
         }
       }
     </script>
-    <footer class="footer-credit">Versjon <span id="version"></span>  |  <button type="button" id="force-update-btn" data-i18n="settings.update.btn" style="background:none;border:none;padding:0;font:inherit;font-size:inherit !important;line-height:inherit;color:var(--accent);cursor:pointer;">🔄 Hent nyeste versjon</button>  |  <a href="/changelog.html" style="color:var(--accent);text-decoration:none;">Endringslogg</a>  |  <a href="/feedback.html" data-i18n="index.feedback_link" style="color:var(--accent);text-decoration:none;">Gi tilbakemelding</a>  |  <a href="/vilkar.html" style="color:var(--accent);text-decoration:none;">Vilkår</a>  |  © 2026 Kjetil Salomonsen</footer>
-    <script type="module" src="/js/force-update.js?v=v1.74.0"></script>
+    <footer class="footer-credit">Versjon <span id="version"></span>  |  <button type="button" id="force-update-btn" data-i18n="settings.update.btn" style="background:none;border:none;padding:0;font:inherit;font-size:inherit !important;line-height:inherit;color:var(--accent);cursor:pointer;">🔄 Hent nyeste versjon</button>  |  <a href="/om.html" style="color:var(--accent);text-decoration:none;">Om</a>  |  <a href="/changelog.html" style="color:var(--accent);text-decoration:none;">Endringslogg</a>  |  <a href="/feedback.html" data-i18n="index.feedback_link" style="color:var(--accent);text-decoration:none;">Gi tilbakemelding</a>  |  <a href="/vilkar.html" style="color:var(--accent);text-decoration:none;">Vilkår</a>  |  © 2026 Kjetil Salomonsen</footer>
+    <script type="module" src="/js/force-update.js?v=v1.75.5"></script>
     <script type="module">
-      const VERSION = 'v1.74.0';
+      const VERSION = 'v1.75.5';
       document.getElementById('version').textContent = VERSION;
     </script>
 
@@ -759,7 +770,7 @@
       .medobs-drag-handle:hover, .medobs-drag-handle:active { color: var(--accent, #3b82f6); }
       .medobs-drag-handle:active { cursor: grabbing; }
     </style>
-    <script type="module" src="/js/medobs-modal.js?v=v1.74.0"></script>
+    <script type="module" src="/js/medobs-modal.js?v=v1.75.5"></script>
 
     <!-- Modal: Flere felt (⋯-knappen ved siden av ✓ i ② Registrer art). AO-felt appen
          ellers ikke fanger: usikker artsbestemming, ikke spontan, privat kommentar,
@@ -858,7 +869,7 @@
         border: 1.5px solid var(--card-bg, #111827);
       }
     </style>
-    <script type="module" src="/js/extra-fields-modal.js?v=v1.74.0"></script>
+    <script type="module" src="/js/extra-fields-modal.js?v=v1.75.5"></script>
 
     <!-- Modal: Rediger observasjon (✎-knappen i observasjonslisten). Erstatter tidligere
          navigering til edit.html — samme felt, men som modal i stedet for egen side.

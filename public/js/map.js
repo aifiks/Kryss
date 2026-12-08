@@ -3,11 +3,11 @@
  */
 
 // Versjonert import
-import { createAoSite, ensureAoTokens, ensureAoPrivateSites, fetchAoSitesCached, fetchAoSitesByBounds, getCachedPrivateSites, hasFreshPrivateSitesCache, hasActiveAoLogin } from './api.js?v=v1.74.0';
-import { mergeAoSitesWithPrivateCache, isPrivateSite, shouldShowOthersPrivateSites, DEFAULT_MAP_CENTER } from './location.js?v=v1.74.0';
-import { saveLastKnownPosition, loadLastKnownPosition, clearLastKnownPosition } from './storage.js?v=v1.74.0';
+import { createAoSite, ensureAoTokens, ensureAoPrivateSites, fetchAoSitesCached, fetchAoSitesByBounds, getCachedPrivateSites, hasFreshPrivateSitesCache, hasActiveAoLogin } from './api.js?v=v1.75.5';
+import { mergeAoSitesWithPrivateCache, isPrivateSite, shouldShowOthersPrivateSites, DEFAULT_MAP_CENTER } from './location.js?v=v1.75.5';
+import { saveLastKnownPosition, loadLastKnownPosition, clearLastKnownPosition } from './storage.js?v=v1.75.5';
 import { haversine } from './utils.js';
-import { t, getLanguage, applyTranslations } from './i18n.js?v=v1.74.0';
+import { t, getLanguage, applyTranslations } from './i18n.js?v=v1.75.5';
 import { byggFunnPopupDom, lagFunnSirkelStorrelse } from './funn-kart.js';
 
 applyTranslations(); // statisk data-i18n-markup i map.html (back-lenke, FAB, opprett-panel)
@@ -22,7 +22,7 @@ import {
   visLinjer,
   visLokaliteter,
   visNavn,
-} from './kart-visning.js?v=v1.74.0';
+} from './kart-visning.js?v=v1.75.5';
 import {
   DEFAULT_OFFLINE_AREA_SIDE_M,
   KARTVERKET_TOPO_URL_TEMPLATE,
@@ -44,7 +44,7 @@ import {
   getBoundsDimensionsMeters,
   moveBoundsToCenter,
   resizeBoundsFromCorner,
-} from './offline-area.js?v=v1.74.0';
+} from './offline-area.js?v=v1.75.5';
 import {
   getNetworkMode,
   setNetworkMode,
@@ -61,7 +61,7 @@ import {
   syncOfflineAreas,
   clearAllOfflineData,
   syncNetworkModeToServiceWorker,
-} from './offline-db.js?v=v1.74.0';
+} from './offline-db.js?v=v1.75.5';
 import { initStedsnavnForslag } from './stedsnavn.js';
 
 // Hent data fra localStorage — fall tilbake til Svortland, Bømlo dersom mapData mangler

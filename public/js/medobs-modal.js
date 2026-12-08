@@ -2,8 +2,8 @@
  * Delt modul for «👥 Medobservatører»-modalen (brukes av både index.html og arter.html).
  */
 
-import { loadMedobs, saveMedobs, refreshMedobsFromServer } from './storage.js?v=v1.74.0';
-import { t } from './i18n.js?v=v1.74.0';
+import { loadMedobs, saveMedobs, refreshMedobsFromServer } from './storage.js?v=v1.75.5';
+import { t } from './i18n.js?v=v1.75.5';
 
 const modal = document.getElementById('medobs-modal');
 const tbody = document.getElementById('medobs-modal-tbody');

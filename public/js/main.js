@@ -10,7 +10,7 @@
 // og en manglende navngitt eksport gir SyntaxError som stopper HELE main.js,
 // ikke bare den ene funksjonen. Bump ved hver nye eksport vi blir avhengige
 // av. Samme fallgruve som storage.js-importen under og map.js sin api.js-import.
-import { logPageView, loadActivities, fetchAoSites, ensureAoPrivateSites, getCachedPrivateSites } from './api.js?v=v1.74.0';
+import { logPageView, loadActivities, fetchAoSites, ensureAoPrivateSites, getCachedPrivateSites } from './api.js?v=v1.75.5';
 // Versjonert import: denne linjen har en HARD avhengighet til to navngitte
 // eksporter (loadAoDirectAutoClear/saveAoDirectAutoClear) som ikke fantes i
 // tiderligere versjoner av storage.js. Uten ?v= her kan Cloudflare servere en
@@ -19,10 +19,10 @@ import { logPageView, loadActivities, fetchAoSites, ensureAoPrivateSites, getCac
 // altså hele appen, se samme fallgruve for map.js/location.js (v1.53.15) og
 // sjekklisten i CLAUDE.md. Bump SAMTIDIG som index.html sin egen ?v=-tag for
 // main.js, hver gang storage.js får en ny eksport main.js begynner å bruke.
-import { loadObservations, saveObservations, loadAoSearchRadius, saveAoSearchRadius, loadLocationSortMode, saveLocationSortMode, loadAoDirectAutoClear, saveAoDirectAutoClear, saveLastKnownPosition, loadLastKnownPosition, saveCurrentPlace, loadCurrentPlace, clearCurrentPlace, activityDisplayName, lesArbeidslisteForOverforing, loadAllowUnknownCount, loadAllowEstimatedCount, leggTilMedobservatorer } from './storage.js?v=v1.74.0';
-import { setStatus, setLocationStatus, showToast, showOfflineNotAvailableDialog, haversine, MODE_SPLASH_DURATION_MS } from './ui.js?v=v1.74.0';
-import { t, applyTranslations } from './i18n.js?v=v1.74.0';
-import { DEFAULT_MAP_CENTER, setAoSiteSuggestions, initLocation, openMap, openMapPage, updateCreateSiteBtnVisibility, initCreateSite } from './location.js?v=v1.74.0';
+import { loadObservations, saveObservations, loadAoSearchRadius, saveAoSearchRadius, loadLocationSortMode, saveLocationSortMode, loadAoDirectAutoClear, saveAoDirectAutoClear, saveLastKnownPosition, loadLastKnownPosition, saveCurrentPlace, loadCurrentPlace, clearCurrentPlace, activityDisplayName, lesArbeidslisteForOverforing, loadAllowUnknownCount, loadAllowEstimatedCount, leggTilMedobservatorer } from './storage.js?v=v1.75.5';
+import { setStatus, setLocationStatus, showToast, showOfflineNotAvailableDialog, haversine, MODE_SPLASH_DURATION_MS } from './ui.js?v=v1.75.5';
+import { t, applyTranslations } from './i18n.js?v=v1.75.5';
+import { DEFAULT_MAP_CENTER, setAoSiteSuggestions, initLocation, openMap, openMapPage, updateCreateSiteBtnVisibility, initCreateSite } from './location.js?v=v1.75.5';
 // Versjonert import: observations.js sitt eget innhold (ikke bare hvilke
 // eksporter den har) endret seg vesentlig i dag (speciesDisplayName-bruk i
 // ③-lista og slett-toasten). En stale cachet kopi av selve FILEN - ikke bare
@@ -32,11 +32,11 @@ import { DEFAULT_MAP_CENTER, setAoSiteSuggestions, initLocation, openMap, openMa
 // timer, uten noen SyntaxError som varsler om det (funksjonene fantes jo
 // allerede - bare med gammel logikk). Se species-search.js/
 // observation-commit.js under for samme fiks, og docs/CLAUDE.md.
-import { renderObservations } from './observations.js?v=v1.74.0';
+import { renderObservations } from './observations.js?v=v1.75.5';
 import { samleFunnPerLokalitet } from './funn-kart.js';
 import { getVisitTimeSpan, isVisitLocked, visitExists, findOpenVisitId } from './visits.js';
-import { apneGruppeRedigering, lagreVentendeKartvalg, hentOgFjernVentendeKartvalg } from './gruppe-redigering.js?v=v1.74.0';
-import { openEditModal, hentOgFjernVentendeEditKartvalg } from './edit-modal.js?v=v1.74.0';
+import { apneGruppeRedigering, lagreVentendeKartvalg, hentOgFjernVentendeKartvalg } from './gruppe-redigering.js?v=v1.75.5';
+import { openEditModal, hentOgFjernVentendeEditKartvalg } from './edit-modal.js?v=v1.75.5';
 
 // Nye moduler
 import { updateSectionStates, pulseSearchFieldAndFocus, syncPairGenderOption } from './form-state.js?v=v1.61.0';
@@ -46,19 +46,19 @@ import { updateSectionStates, pulseSearchFieldAndFocus, syncPairGenderOption } f
 // gang har vært versjonert. Dette var den faktiske årsaken til at Kjetil
 // testet v1.53.25 og fortsatt bare så gammel oppførsel i vanlig søk -
 // nettleseren hans hadde en cachet species-search.js fra v1.53.24.
-import { fetchResults, renderResults, chooseItem, updateSubtaxaCheckboxState } from './species-search.js?v=v1.74.0';
-import { commitObservation, renderActivityPills } from './observation-commit.js?v=v1.74.0';
+import { fetchResults, renderResults, chooseItem, updateSubtaxaCheckboxState } from './species-search.js?v=v1.75.5';
+import { commitObservation, renderActivityPills } from './observation-commit.js?v=v1.75.5';
 import { handleExport, handleCopy, handleCopyAndOpen, handleClear, handleDirectSend, oppdaterAoKoHint, aoSendingPagar }
-  from './export-operations.js?v=v1.74.0';
+  from './export-operations.js?v=v1.75.5';
 import { openShareDialog } from './share.js';
-import { initAutocomplete } from './autocomplete.js?v=v1.74.0';
-import { initNewsSplash } from './news-splash.js?v=v1.74.0';
-import { initFirstRunHint, shouldShowHint } from './first-run-hint.js?v=v1.74.0';
-import { initSpeciesGroupHint } from './species-group-hint.js?v=v1.74.0';
+import { initAutocomplete } from './autocomplete.js?v=v1.75.5';
+import { initNewsSplash } from './news-splash.js?v=v1.75.5';
+import { initFirstRunHint, shouldShowHint } from './first-run-hint.js?v=v1.75.5';
+import { initSpeciesGroupHint } from './species-group-hint.js?v=v1.75.5';
 import { hentAktivFellestur, forlatFellestur } from './fellestur-client.js';
 import { oppdaterSpeilFraServer, hentSpeilVersjon, lastSpeil } from './fellestur-sync.js';
 import { aktivInnhentetListe, lukkInnhentetListe } from './arbeidsliste-lokal.js';
-import { initArbeidslisteOverforing } from './arbeidsliste-overforing.js?v=v1.74.0';
+import { initArbeidslisteOverforing } from './arbeidsliste-overforing.js?v=v1.75.5';
 import {
   getNetworkMode,
   cycleNetworkMode,
@@ -68,9 +68,13 @@ import {
   fetchLocationsWithNetworkMode,
   saveOpportunisticOfflineLocations,
   syncNetworkModeToServiceWorker,
-} from './offline-db.js?v=v1.74.0';
-import { hentAoMeldinger, totalAoMeldinger } from './ao-messages.js?v=v1.74.0';
-import { initArtsgruppeVelger } from './species-group-nav.js?v=v1.74.0';
+} from './offline-db.js?v=v1.75.5';
+import { hentAoMeldinger, totalAoMeldinger } from './ao-messages.js?v=v1.75.5';
+import { initArtsgruppeVelger } from './species-group-nav.js?v=v1.75.5';
+import { initModalTastatur } from './modal-tastatur.js?v=v1.75.5';
+import { initTale } from './tale.js?v=v1.75.5';
+import { initAoStatus } from './ao-status.js?v=v1.75.5';
+import { aktiveEmner } from './push-varsel.js?v=v1.75.5';
 
 // ============================================================
 // Applikasjonstilstand (fugl = '8'; andre artsgrupper lever i arter.html)
@@ -1591,6 +1595,60 @@ async function init() {
   }
   initFirstRunHint();
   initSpeciesGroupHint();
+  // Hold modalfelt og Lagre over skjermtastaturet (iOS 26), se modal-tastatur.js
+  initModalTastatur();
+  // Gult banner når Artsobservasjoner er nede, se ao-status.js
+  initAoStatus();
+  // Talekommandoer (POC): lokasjon og art med stemmen, se tale.js
+  initTale({
+    state: appState,
+    dom,
+    settLokalitet: (name, id) => {
+      avsluttEtterregistrering();
+      appState.currentPlaceName = name;
+      appState.currentPlaceId = id;
+      saveCurrentPlace(name, id);
+      if (dom.placeInput) {
+        dom.placeInput.value = name;
+        dom.placeInput.dataset.autofilled = 'true';
+      }
+      updateSectionStates(appState, dom);
+      collapseLocation();
+      varsleLokalitetValgt();
+    },
+    registrer: () => commitObservation(appState, dom, callbacks),
+    oppdaterSkjema: () => updateSectionStates(appState, dom),
+    lagre: () => {
+      const ok = saveState();
+      doRenderObservations();
+      return ok;
+    },
+  });
+  oppdaterVarselBjelle();
+  // Tilbake fra /varsler.html via bfcache: init kjøres ikke på nytt.
+  window.addEventListener('pageshow', (e) => { if (e.persisted) oppdaterVarselBjelle(); });
+}
+
+/**
+ * 🔔 når denne enheten har push-varsler på, 🔕 ellers. HTML-en starter i 🔕,
+ * så en nettleser uten push (eller en service worker som aldri blir klar)
+ * står trygt på «av». Leser bare lokal tilstand — ingen nettverkskall.
+ */
+async function oppdaterVarselBjelle() {
+  const knapp = document.getElementById('varsler-header-btn');
+  if (!knapp) return;
+  let pa = false;
+  try {
+    pa = (await aktiveEmner()).length > 0;
+  } catch {
+    // Ukjent tilstand vises som av; siden selv forteller hva som gjelder.
+  }
+  const tekst = t(pa ? 'index.varsler_pa' : 'index.varsler_av');
+  knapp.textContent = pa ? '🔔' : '🔕';
+  const menyIkon = document.getElementById('varsler-meny-ikon');
+  if (menyIkon) menyIkon.textContent = pa ? '🔔' : '🔕';
+  knapp.title = tekst;
+  knapp.setAttribute('aria-label', tekst);
 }
 
 /**

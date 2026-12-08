@@ -5,8 +5,8 @@
 import { toCsv } from './observations.js?v=v1.60.30';
 import { flashButton, showToast } from './ui.js';
 import { appendSentBatch, loadAoDirectAutoClear, isNynorsk } from './storage.js';
-import { loadSpeciesGroupsIndex } from './api.js?v=v1.74.0';
-import { t } from './i18n.js?v=v1.74.0';
+import { loadSpeciesGroupsIndex } from './api.js?v=v1.75.5';
+import { t } from './i18n.js?v=v1.75.5';
 import { isOfflineMode } from './offline-db.js';
 import { hentAktivFellestur } from './fellestur-client.js';
 import { aktivInnhentetListe } from './arbeidsliste-lokal.js';

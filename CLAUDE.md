@@ -92,6 +92,17 @@ The `Handler` class routes requests:
 - `/` → `public/index.html`
 - `/api/species?search=X` → proxies to artsobservasjoner.no (HTML scraping + JSON extraction)
 - `/api/reverse?lat=X&lon=Y` → proxies to Nominatim for reverse geocoding
+- `/api/tale-kommando` (POST) → talekommandoer (beta, v1.75.x): `{lyd: base64, mime, aktiviteter}`
+  → `{ok, hort, kommandoer}`. Lyden går rett til Gemini (`src/tale.py`) med artslista i instruksen
+  og JSON-skjema. Serveren tolker bare — `public/js/tale.js` slår opp lokalitet/art og registrerer.
+  Krever `GEMINI_API_KEY`, kvote 60/10 min per IP. Logger bare kommandotyper, aldri hva som ble sagt.
+  Se `docs/talekommandoer.md`
+- `/api/ao-status` (GET) → `{nede, status}` for det gule «AO er nede»-banneret (`src/ao_status.py`,
+  `public/js/ao-status.js`). Mellomlagret for hele serveren: 60 s oppe, 15 s nede. Se `docs/ao-nede-banner.md`
+- `/api/stedsnavn?lat=X&lon=Y` → navneforslag til ny lokalitet fra Kartverkets stedsnavn (v1.72.1),
+  vist som knapper under navnefeltet i ➕-dialogen og ved nål på kartet (`public/js/stedsnavn.js`).
+  Fyller aldri feltet uten trykk. Administrative navn, gatenavn og tunneler filtreres bort.
+  Kartverket-feil → `{navn: []}`/200. Offline ikke bygget ennå. Se `docs/stedsnavn-forslag.md`
 - `/api/ao-sites?lat=X&lon=Y&size=M` → fetches nearby observation locations from Artsobservasjoner
   - **Backend returnerer både private og offentlige** (maxSites=1000)
   - **Frontend (map.js)**: Kun offentlige vises på kart (sparer CPU/minne, brukeren vet hvor egne er)
@@ -433,6 +444,20 @@ Pure ES6 modules with no framework:
   - **Full funksjonell beskrivelse:** `docs/offline-kart-og-nettverksmodus.md`. Fire
     designvalg er merket uavklart der (zoom-nivåene, hva opportunistisk lagring er ment å
     være, og om noe er halvferdig) — de bør fylles ut av den som tok dem
+- `tale.js` — talekommandoer (beta, av som standard, `taleKommandoer_v1` øverst i Innstillinger):
+  «ny lokasjon X», «sett lokasjon nærmeste», «to gråmåke næringssøkende», «legg til to gråmåker».
+  Art legges alltid på gjeldende lokasjon, ellers feil. «Legg til» gjetter aldri: flere rader med
+  arten og ingen aktivitet sagt → brukeren må si aktiviteten (`finnObsAaOke()`)
+  - **Knappen og boblen flyttes til `<body>`**: `.card` har `backdrop-filter` i mørkt tema, og da
+    blir kortet referanse for `position: fixed` — knappen rullet med siden på iPhone (v1.75.3).
+    Test fast-posisjonerte elementer i mørkt tema og WebKit. Se `docs/talekommandoer.md`
+- `ao-status.js` — gult banner øverst når AO er nede (forsiden, profil, «Tidligere sendt»),
+  kan lukkes, forsvinner av seg selv når AO er oppe igjen. Se `docs/ao-nede-banner.md`
+- `modal-tastatur.js` — holder feltet og Lagre synlig over skjermtastaturet i modalene
+  (v1.73.1). iOS krymper ikke layout-viewporten, så `inset:0`-modaler havnet under
+  tastaturet og verktøylinja i iOS 26. Fester modalen til `visualViewport` mens
+  tastaturet er oppe og setter de opprinnelige inline-verdiene tilbake etterpå. Finner
+  modalen generisk (heldekkende `position:fixed`-forelder). Se `docs/modal-tastatur-ios.md`
 - `header-plass.js` — trinnvis komprimering av toppraden når den ikke får plass
   - CSS kan ikke svare på «får dette plass?». Container queries måler containerens bredde,
     ikke hva innholdet trenger, så et fast breakpoint må gjette — og gjettet feil: på en
@@ -440,11 +465,13 @@ Pure ES6 modules with no framework:
     (feltmelding 05.11.2026). `tilpassHeader()` måler faktisk overflyt og trapper ned bare
     så langt den må
   - Trinnene (`data-komprimering` på `.app-header`, leses av `css/3-layout.css`):
-    `0` alt → `1` «EAO» i stedet for «Enkel-AO» → `2` uten appnavn → `3` uten nettverksord
+    `0` alt → `1` «EAO» i stedet for «Enkel-AO» → `2` uten appnavn → `3` varselbjella (🔔/🔕)
+    flytter inn i ⋯-menyen → `4` uten nettverksord
   - **Rekkefølgen er en prioritering:** nettverksmodusen (Online/Hybrid/Offline) er driftsinfo
     man må kunne lese i felt, appnavnet er bare identitet — og logoen bærer den alene. Derfor
-    ofres appnavnet i to steg FØR ordet røres. Målt gir det «Enkel-AO» fra 390 px, «EAO» fra
-    360 px, og nettverksordet helt ned til 320 px. Logoen står i alle trinn
+    ofres appnavnet i to steg FØR ordet røres, og bjella flyttes før ordet. Målt (v1.74.1, med
+    bjella i raden) gir det «Enkel-AO» fra ~430 px, «EAO» fra ~400 px, og nettverksordet helt
+    ned til 320 px. Logoen står i alle trinn
   - Flex-barna har `flex-shrink: 0` i mobil-media. Uten det krymper de til de «passer», og
     overflyten målingen bygger på oppstår aldri
   - Første måling kjøres **synkront** i `index.html`; en debounce der lot raden stå
@@ -808,6 +835,8 @@ funn FØR testkontoen brukes til noe annet.
   - Aktiverer lokalt navnesøk og avstandssortering i autocomplete uten innlogging
   - Fylles med `tools/import_ao_locations.py` (~487k norske lokasjoner, 78 MB)
 - `SUPABASE_URL`, `SUPABASE_KEY` (optional logging)
+- `GEMINI_API_KEY` (valgfri) — talekommandoer (`src/tale.py`). Uten den svarer `/api/tale-kommando`
+  at tale ikke er satt opp. Foreløpig lånt fra ask-ao. `GEMINI_TALEMODELLER` overstyrer modellkjeden
 - `ADMIN_STI` (valgfri) — fast hemmelig sti til admin-sidene. Utelatt genereres den og
   lagres i `ADMIN_STI_FIL` (default `/data/admin_sti.txt`, docker-volum)
   - Erstatter `STATS_KEY`, som hadde standardverdien `'salo'` i klartekst i et offentlig

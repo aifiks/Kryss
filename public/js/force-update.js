@@ -5,8 +5,8 @@
  * og laster siden ferskt fra serveren, med offline-beskyttelse og fremdriftsdialog.
  */
 
-import { clearAppCachesPreservingMapTiles } from './offline-db.js?v=v1.74.0';
-import { t } from './i18n.js?v=v1.74.0';
+import { clearAppCachesPreservingMapTiles } from './offline-db.js?v=v1.75.5';
+import { t } from './i18n.js?v=v1.75.5';
 
 function isAppOffline() {
   try {

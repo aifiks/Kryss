@@ -2,14 +2,16 @@
  * Observasjons-modul for validering, lagring og aktivitets-pills
  */
 
-import { defaultCoObservers, loadActivityPills, saveActivityPills, speciesDisplayName, activityDisplayName, activityBokmalName, genderBokmalName, unitBokmalName, discoveryMethodBokmalName, loadRoundTime5 } from './storage.js?v=v1.74.0';
+import { defaultCoObservers, loadActivityPills, saveActivityPills, speciesDisplayName, activityDisplayName, activityBokmalName, genderBokmalName, unitBokmalName, discoveryMethodBokmalName, loadRoundTime5 } from './storage.js?v=v1.75.5';
 import { showToast } from './ui.js';
-import { t } from './i18n.js?v=v1.74.0';
+import { t } from './i18n.js?v=v1.75.5';
 import { toLocalISOString } from './utils.js';
 import { resolveVisitIdForNewObservation, getVisitTimeSpan, isVisitLocked, visitExists } from './visits.js';
 import { celebrateRareFind } from './celebrate.js';
-import { lagretProsjekt } from './project-picker.js?v=v1.74.0';
-import { isValidPairCount } from './form-state.js?v=v1.74.0';
+import { lagretProsjekt } from './project-picker.js?v=v1.75.5';
+import { isValidPairCount } from './form-state.js?v=v1.75.5';
+import { lagretProsjekt } from './project-picker.js?v=v1.75.5';
+import { initRullehint, oppdaterRullehint } from './pill-rullehint.js?v=v1.75.5';
 import { initPillSortering } from './pill-sortering.js';
 import { initRullehint, oppdaterRullehint } from './pill-rullehint.js';
 
