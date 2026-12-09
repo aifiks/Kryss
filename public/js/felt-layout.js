@@ -33,9 +33,16 @@ import {
 } from './storage.js?v=v1.75.5';
 import { loadActivities } from './api.js?v=v1.75.5';
 import { chooseItem } from './species-search.js?v=v1.75.5';
+import {
+  MAP_BASELAYER_ORDER,
+  MAP_BASELAYER_STORAGE_KEY,
+  clearFallbackTileMemo,
+  createBaseMapLayers,
+  getBaseLayerAttributionHtml,
+  resolveInitialBaseLayerName,
+  savePreferredBaseLayerName,
+} from './map-tiles.js?v=v1.75.5';
 
-const FELT_MAP_TOPO_URL =
-  'https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/{z}/{y}/{x}.png';
 const FELT_DEFAULT_MAP_CENTER = { lat: 59.7963, lon: 5.1995 };
 let leafletLoadPromise = null;
 
@@ -340,6 +347,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   miniMapCard.innerHTML = `
     <div class="felt-mini-map-canvas" id="felt-mini-map"></div>
     <div class="felt-mini-map-controls">
+      <button type="button" class="felt-mini-map-btn" id="felt-mini-map-layer" aria-label="Bytt kartlag" title="Bytt kartlag">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
+      </button>
       <button type="button" class="felt-mini-map-btn" id="felt-mini-map-recenter" aria-label="Sentrer på lokalitet" title="Sentrer på lokalitet">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
       </button>
@@ -347,13 +357,15 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
       </button>
     </div>
-    <div class="felt-mini-map-attr">
-      <a href="https://www.kartverket.no/" target="_blank" rel="noopener">© Kartverket</a>
+    <div class="felt-mini-map-attr" id="felt-mini-map-attr">
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
     </div>
   `;
   const miniMapCanvas = miniMapCard.querySelector('#felt-mini-map');
+  const miniMapLayerBtn = miniMapCard.querySelector('#felt-mini-map-layer');
   const miniMapRecenterBtn = miniMapCard.querySelector('#felt-mini-map-recenter');
   const miniMapExpandBtn = miniMapCard.querySelector('#felt-mini-map-expand');
+  const miniMapAttr = miniMapCard.querySelector('#felt-mini-map-attr');
 
   listCol.prepend(miniMapCard);
   listCol.prepend(emptySiteCard);
@@ -362,10 +374,50 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   }
 
   let miniMap = null;
+  let miniMapBaseLayers = null;
+  let miniMapActiveBaseLayer = null;
+  let miniMapActiveBaseName = resolveInitialBaseLayerName();
   let miniMapSiteLayer = null;
   let miniMapUserLayer = null;
   let miniMapLastKey = '';
   let miniMapInitStarted = false;
+
+  function updateMiniMapBaseLayerUi(layerName) {
+    miniMapCard.dataset.baseLayer = layerName;
+    if (miniMapAttr) {
+      miniMapAttr.innerHTML = getBaseLayerAttributionHtml(layerName);
+    }
+    if (miniMapLayerBtn) {
+      const label = `Kartlag: ${layerName}`;
+      miniMapLayerBtn.title = label;
+      miniMapLayerBtn.setAttribute('aria-label', label);
+    }
+  }
+
+  function setMiniMapBaseLayer(layerName, { persist = false, forceRedraw = false } = {}) {
+    const resolvedName = MAP_BASELAYER_ORDER.includes(layerName) ? layerName : 'OpenStreetMap';
+    if (persist) {
+      savePreferredBaseLayerName(resolvedName);
+    }
+    miniMapActiveBaseName = resolvedName;
+    updateMiniMapBaseLayerUi(resolvedName);
+
+    if (!miniMap || !miniMapBaseLayers) return;
+    const nextLayer = miniMapBaseLayers[resolvedName];
+    if (!nextLayer) return;
+
+    if (nextLayer !== miniMapActiveBaseLayer) {
+      if (miniMapActiveBaseLayer && typeof miniMap.removeLayer === 'function') {
+        miniMap.removeLayer(miniMapActiveBaseLayer);
+      }
+      nextLayer.addTo(miniMap);
+      miniMapActiveBaseLayer = nextLayer;
+    } else if (forceRedraw && typeof miniMapActiveBaseLayer.redraw === 'function') {
+      miniMapActiveBaseLayer.redraw();
+    }
+  }
+
+  updateMiniMapBaseLayerUi(miniMapActiveBaseName);
 
   function parseGeoCandidate(obj) {
     if (!obj || typeof obj !== 'object') return null;
@@ -640,15 +692,15 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       if (!miniMap) {
         const initialGeo = resolveSelectedSiteGeo();
         miniMap = L.map(miniMapCanvas, {
+          minZoom: 0,
+          maxZoom: 19,
           zoomControl: false,
           attributionControl: false,
           center: [initialGeo.lat, initialGeo.lon],
           zoom: initialGeo.isSite ? 15 : 13,
         });
-        L.tileLayer(FELT_MAP_TOPO_URL, {
-          maxZoom: 18,
-          crossOrigin: true,
-        }).addTo(miniMap);
+        miniMapBaseLayers = createBaseMapLayers(L);
+        setMiniMapBaseLayer(resolveInitialBaseLayerName(), { persist: false });
         miniMapSiteLayer = L.layerGroup().addTo(miniMap);
         miniMapUserLayer = L.layerGroup().addTo(miniMap);
       }
@@ -667,6 +719,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     syncMiniMap({ forceCenter: true });
   }
 
+  miniMapLayerBtn?.addEventListener('click', () => {
+    const idx = MAP_BASELAYER_ORDER.indexOf(miniMapActiveBaseName);
+    const nextName = MAP_BASELAYER_ORDER[(idx + 1) % MAP_BASELAYER_ORDER.length];
+    setMiniMapBaseLayer(nextName, { persist: true });
+  });
+
   miniMapRecenterBtn.addEventListener('click', () => {
     refreshMiniMapSizeAndCenter();
   });
@@ -676,6 +734,31 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const realMapBtn = document.getElementById('loc-map-btn');
     if (pinnedMapBtn) pinnedMapBtn.click();
     else if (realMapBtn) realMapBtn.click();
+  });
+
+  const syncMiniMapWithNetworkOrPref = ({ forceRedraw = false } = {}) => {
+    clearFallbackTileMemo();
+    setMiniMapBaseLayer(resolveInitialBaseLayerName(), { persist: false, forceRedraw });
+  };
+
+  window.addEventListener('network_mode_changed', () => {
+    syncMiniMapWithNetworkOrPref({ forceRedraw: true });
+  });
+  window.addEventListener('offline_mode_changed', () => {
+    syncMiniMapWithNetworkOrPref({ forceRedraw: true });
+  });
+  window.addEventListener('storage', (e) => {
+    if (e && e.key === MAP_BASELAYER_STORAGE_KEY) {
+      syncMiniMapWithNetworkOrPref({ forceRedraw: false });
+    }
+  });
+  window.addEventListener('pageshow', () => {
+    syncMiniMapWithNetworkOrPref({ forceRedraw: true });
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      syncMiniMapWithNetworkOrPref({ forceRedraw: false });
+    }
   });
 
   if (typeof ResizeObserver === 'function') {

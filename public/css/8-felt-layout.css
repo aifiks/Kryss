@@ -368,22 +368,22 @@ body.layout-tommel.page-report:not(.theme-light) .felt-mini-map-canvas .leaflet-
 
 body.layout-tommel.page-report .felt-mini-map-controls {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: 7px;
+  right: 7px;
   z-index: 410;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-direction: row;
+  gap: 5px;
 }
 
 body.layout-tommel.page-report[data-hand="left"] .felt-mini-map-controls {
   right: auto;
-  left: 8px;
+  left: 7px;
 }
 
 body.layout-tommel.page-report .felt-mini-map-btn {
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   padding: 0;
   border-radius: 9px;
   border: 1px solid var(--felt-border-strong);

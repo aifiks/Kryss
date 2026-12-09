@@ -96,6 +96,7 @@ const STATIC_ASSETS = [
 '/js/fellestur-sync.js',
 '/js/fellestur.js',
 '/js/map.js',
+'/js/map-tiles.js',
 '/js/migration-banner.js',
 '/js/offline-area.js',
 '/js/offline-db.js',

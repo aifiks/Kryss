@@ -659,9 +659,14 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
 
       expect(mapMock).toHaveBeenCalledTimes(1);
       expect(tileLayerMock).toHaveBeenCalledWith(
-        expect.stringContaining('cache.kartverket.no'),
-        expect.any(Object)
+        expect.stringContaining('tile.openstreetmap.org'),
+        expect.objectContaining({ crossOrigin: 'anonymous' })
       );
+      expect(tileLayerMock).toHaveBeenCalledWith(
+        expect.stringContaining('cache.kartverket.no'),
+        expect.objectContaining({ crossOrigin: 'anonymous' })
+      );
+      expect(mapCard.dataset.baseLayer).toBe('OpenStreetMap');
       expect(setViewMock).toHaveBeenCalledWith([59.7912, 5.2045], 15, { animate: false });
       expect(circleMarkerMock).toHaveBeenCalledWith([59.7912, 5.2045], expect.any(Object));
 
@@ -674,6 +679,86 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       expect(mapCard.dataset.centerLat).toBe('59.81230');
       expect(mapCard.dataset.centerLon).toBe('5.18890');
       expect(setViewMock).toHaveBeenLastCalledWith([59.8123, 5.1889], 15, { animate: false });
+    } finally {
+      delete window.L;
+    }
+  });
+
+  it('bruker same kartgrunnlag som vanleg kart, byter til Kartverket Topo i offline og lagrar lagval', async () => {
+    const addedLayers = [];
+    const removedLayers = [];
+    const makeLayer = (url) => {
+      const layer = {
+        url,
+        redraw: vi.fn(),
+        addTo: vi.fn(() => {
+          addedLayers.push(url);
+          return layer;
+        }),
+      };
+      return layer;
+    };
+    window.L = {
+      map: vi.fn(() => ({
+        setView: vi.fn(),
+        invalidateSize: vi.fn(),
+        removeLayer: vi.fn((layer) => removedLayers.push(layer.url)),
+      })),
+      tileLayer: vi.fn((url) => makeLayer(url)),
+      layerGroup: vi.fn(() => ({ addTo: vi.fn(() => ({ clearLayers: vi.fn() })) })),
+      circleMarker: vi.fn(() => ({ addTo: vi.fn() })),
+      marker: vi.fn(() => ({ addTo: vi.fn() })),
+      divIcon: vi.fn((opts) => opts),
+      circle: vi.fn(() => ({ addTo: vi.fn() })),
+      polygon: vi.fn(() => ({ addTo: vi.fn(() => ({ getBounds: vi.fn() })) })),
+    };
+
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildReportDom();
+      const state = {
+        observations: [],
+        selectedSpecies: null,
+        currentPlaceName: 'Svortland-Søri',
+        currentPlaceId: 42,
+        currentAoSites: [{ id: 42, name: 'Svortland-Søri', lat: 59.7912, lon: 5.2045 }],
+      };
+
+      initFeltLayout(state, dom, {});
+      await Promise.resolve();
+      await Promise.resolve();
+
+      const mapCard = document.getElementById('felt-mini-map-card');
+      const attrEl = document.getElementById('felt-mini-map-attr');
+      const layerBtn = document.getElementById('felt-mini-map-layer');
+
+      // Standard i hybrid/online er OpenStreetMap (likt map.js)
+      expect(mapCard.dataset.baseLayer).toBe('OpenStreetMap');
+      expect(attrEl.textContent).toContain('OpenStreetMap');
+      expect(addedLayers[addedLayers.length - 1]).toContain('tile.openstreetmap.org');
+
+      // Trykk på lagknappen -> byter til Kartverket Topo og lagrar preferanse
+      layerBtn.click();
+      expect(mapCard.dataset.baseLayer).toBe('Kartverket Topo');
+      expect(attrEl.textContent).toContain('Kartverket');
+      expect(localStorage.getItem('ao_map_baselayer_v1')).toBe('Kartverket Topo');
+      expect(addedLayers[addedLayers.length - 1]).toContain('cache.kartverket.no/v1/wmts/1.0.0/topo/');
+
+      // Trykk igjen -> Kartverket Gråtone
+      layerBtn.click();
+      expect(mapCard.dataset.baseLayer).toBe('Kartverket Gråtone');
+      expect(addedLayers[addedLayers.length - 1]).toContain('topograatone');
+
+      // Byt til offline-modus -> skal automatisk skifta til Kartverket Topo (offline-områda)
+      localStorage.setItem('network_mode_v1', 'offline');
+      window.dispatchEvent(new CustomEvent('network_mode_changed', { detail: { mode: 'offline' } }));
+      expect(mapCard.dataset.baseLayer).toBe('Kartverket Topo');
+      expect(addedLayers[addedLayers.length - 1]).toContain('cache.kartverket.no/v1/wmts/1.0.0/topo/');
+
+      // Tilbake til hybrid -> gjenopprettar lagra lagval (Kartverket Gråtone)
+      localStorage.setItem('network_mode_v1', 'hybrid');
+      window.dispatchEvent(new CustomEvent('network_mode_changed', { detail: { mode: 'hybrid' } }));
+      expect(mapCard.dataset.baseLayer).toBe('Kartverket Gråtone');
     } finally {
       delete window.L;
     }

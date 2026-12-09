@@ -63,6 +63,14 @@ import {
   syncNetworkModeToServiceWorker,
 } from './offline-db.js?v=v1.75.5';
 import { initStedsnavnForslag } from './stedsnavn.js';
+import {
+  OSM_URL_TEMPLATE,
+  KARTVERKET_GRAYSCALE_URL_TEMPLATE,
+  clearFallbackTileMemo,
+  createCachedTileLayer as createSharedCachedTileLayer,
+  loadPreferredBaseLayerName,
+  savePreferredBaseLayerName,
+} from './map-tiles.js?v=v1.75.5';
 
 // Hent data fra localStorage — fall tilbake til Svortland, Bømlo dersom mapData mangler
 let data = {};
@@ -301,184 +309,8 @@ function initMap(centerPosition) {
 
 syncNetworkModeToServiceWorker(getNetworkMode()).catch(() => {});
 
-/**
- * Generer en manglende flis dynamisk fra fliser som ligger i cachen (over-/underzooming
- * med Canvas). Brukes når bare enkelte zoom-nivåer (12 og 15) er lastet ned.
- *
- * - Overzoom: etterspurt nivå er høyere enn cachet nivå → klipp ut og forstørr delen av
- *   foreldreflisen som dekker flisen.
- * - Underzoom: etterspurt nivå er lavere enn cachet nivå → sett sammen 2×2, 4×4 eller 8×8
- *   barnefliser. Mangler noen barn (kanten av et nedlastet område), fylles hullene med
- *   overzoom fra et lavere nivå i stedet for å la flisen stå halvtom.
- */
-// Kartmaler brukt av cache-oppslaget (må stå FØR kartlagene lages — første flis lages umiddelbart).
-const OSM_URL_TEMPLATE = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
-const KARTVERKET_GRAYSCALE_URL_TEMPLATE =
-  'https://cache.kartverket.no/v1/wmts/1.0.0/topograatone/default/webmercator/{z}/{y}/{x}.png';
-
-const FALLBACK_MIN_ZOOM = 8;
-const FALLBACK_MAX_ZOOM = 19;
-const FALLBACK_MAX_UNDERZOOM_SCALE = 8; // 8×8 = 64 barnefliser
-const TILE_PX = 256;
-
-// Små minne-cacher: avkodede bilder (foreldrefliser gjenbrukes av mange nabofliser) og
-// ferdige fallback-fliser (Leaflet ber om samme flis igjen ved panorering).
-const decodedTileImages = new Map();
-const generatedFallbackTiles = new Map();
-
-function rememberBounded(map, key, value, max) {
-  if (map.has(key)) map.delete(key);
-  map.set(key, value);
-  while (map.size > max) map.delete(map.keys().next().value);
-}
-
-/** Hent og avkod en flis fra cachen. Returnerer null hvis den mangler eller er ubrukelig. */
-function loadCachedTileImage(url, cache) {
-  if (decodedTileImages.has(url)) {
-    const hit = decodedTileImages.get(url);
-    rememberBounded(decodedTileImages, url, hit, 48); // «nylig brukt»
-    return hit;
-  }
-  const promise = (async () => {
-    const resp = await cache.match(url);
-    // Opake svar (no-cors) kan ikke leses til Canvas — blob() blir tom.
-    if (!resp || resp.type === 'opaque') return null;
-    const blob = await resp.blob();
-    if (!blob || blob.size === 0) return null;
-    const objectUrl = URL.createObjectURL(blob);
-    try {
-      return await new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = () => reject(new Error('Image load error'));
-        img.src = objectUrl;
-      });
-    } finally {
-      URL.revokeObjectURL(objectUrl);
-    }
-  })().catch(() => null);
-  rememberBounded(decodedTileImages, url, promise, 48);
-  return promise;
-}
-
-function newTileCanvas() {
-  const canvas = document.createElement('canvas');
-  canvas.width = TILE_PX;
-  canvas.height = TILE_PX;
-  return canvas;
-}
-
-/** Forstørr riktig del av foreldreflisen (cachet nivå fz) til en flis på nivå coords.z. */
-async function buildOverzoomTile(coords, fz, getTileUrlFn, cache) {
-  const scale = Math.pow(2, coords.z - fz);
-  const img = await loadCachedTileImage(
-    getTileUrlFn({ x: Math.floor(coords.x / scale), y: Math.floor(coords.y / scale), z: fz }),
-    cache,
-  );
-  if (!img) return null;
-  const srcW = (img.naturalWidth || TILE_PX) / scale;
-  const srcH = (img.naturalHeight || TILE_PX) / scale;
-  const canvas = newTileCanvas();
-  const ctx = canvas.getContext('2d');
-  ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(
-    img,
-    (coords.x % scale) * srcW,
-    (coords.y % scale) * srcH,
-    srcW,
-    srcH,
-    0,
-    0,
-    TILE_PX,
-    TILE_PX,
-  );
-  return canvas;
-}
-
-/** Sett sammen barnefliser fra et høyere cachet nivå fz. */
-async function buildUnderzoomTile(coords, fz, getTileUrlFn, cache) {
-  const scale = Math.pow(2, fz - coords.z);
-  if (scale > FALLBACK_MAX_UNDERZOOM_SCALE) return null;
-  const size = TILE_PX / scale;
-  const canvas = newTileCanvas();
-  const ctx = canvas.getContext('2d');
-  ctx.imageSmoothingEnabled = true;
-
-  const jobs = [];
-  for (let dx = 0; dx < scale; dx++) {
-    for (let dy = 0; dy < scale; dy++) {
-      jobs.push(
-        loadCachedTileImage(
-          getTileUrlFn({ x: coords.x * scale + dx, y: coords.y * scale + dy, z: fz }),
-          cache,
-        ).then((img) => ({ img, dx, dy })),
-      );
-    }
-  }
-  const results = await Promise.all(jobs);
-  let drawn = 0;
-  results.forEach(({ img, dx, dy }) => {
-    if (!img) return;
-    ctx.drawImage(img, 0, 0, img.naturalWidth || TILE_PX, img.naturalHeight || TILE_PX, dx * size, dy * size, size, size);
-    drawn++;
-  });
-  return { canvas, drawn, total: jobs.length };
-}
-
-async function getDynamicFallbackTile(coords, getTileUrlFn, cache) {
-  if (typeof window === 'undefined' || !('caches' in window) || !cache) return null;
-
-  const memoKey = getTileUrlFn(coords);
-  if (generatedFallbackTiles.has(memoKey)) return generatedFallbackTiles.get(memoKey);
-
-  // Nærmeste zoom-nivå først. Ved likt avstand prøves høyere nivå (skarpere) først.
-  const zooms = [];
-  for (let z = FALLBACK_MIN_ZOOM; z <= FALLBACK_MAX_ZOOM; z++) if (z !== coords.z) zooms.push(z);
-  zooms.sort((a, b) => Math.abs(coords.z - a) - Math.abs(coords.z - b) || b - a);
-
-  let partial = null; // beste ufullstendige underzoom-flis (med hull)
-  let result = null;
-
-  for (const fz of zooms) {
-    try {
-      if (fz < coords.z) {
-        const over = await buildOverzoomTile(coords, fz, getTileUrlFn, cache);
-        if (over) {
-          // Lapp inn de barneflisene vi fant, oppå den forstørrede bakgrunnen.
-          if (partial) over.getContext('2d').drawImage(partial.canvas, 0, 0);
-          result = over;
-          break;
-        }
-      } else {
-        const under = await buildUnderzoomTile(coords, fz, getTileUrlFn, cache);
-        if (under && under.drawn === under.total) {
-          result = under.canvas;
-          break;
-        }
-        if (under && under.drawn > 0 && (!partial || under.drawn > partial.drawn)) partial = under;
-      }
-    } catch (e) {
-      console.warn('Fallback over-/underzoom feilet:', e);
-    }
-  }
-
-  const isPartialResult = !result && Boolean(partial);
-  if (isPartialResult) result = partial.canvas;
-  const dataUrl = result ? result.toDataURL('image/png') : null;
-  // Kun fullstendige fliser huskes; en flis med hull skal regnes ut på nytt.
-  if (dataUrl && !isPartialResult) rememberBounded(generatedFallbackTiles, memoKey, dataUrl, 300);
-  return dataUrl;
-}
-
-/** Tøm husket fallback-fliser (kalles etter nedlasting, så nye fliser blir brukt). */
-function clearFallbackTileMemo() {
-  generatedFallbackTiles.clear();
-  decodedTileImages.clear();
-}
-
-// Gjennomsiktig 1×1 PNG: tom flis uten nettverkskall.
-const BLANK_TILE_DATA_URL =
-  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+// Over-/underzoom-fallback og flis-cache ligger i felles modul (map-tiles.js)
+// slik at hovedkartet og minikartet i tommelmodus deler nøyaktig samme kartgrunnlag.
 
 // ============================================================
 // Varsel når kartet ikke får en eneste flis
@@ -503,21 +335,7 @@ function registrerFlis(erEkte) {
   flisVarselTimer = setTimeout(oppdaterTomtKartVarsel, 600);
 }
 
-/**
- * Setter flis-kilden og bokfører UTFALLET, ikke intensjonen: i hybrid-modus
- * settes nettverks-URL-en først og feiler etterpå når dekningen mangler, så en
- * bokføring i det src settes ville regnet den tomme flisen som en ekte en — og
- * varselet uteblitt nettopp der det trengs mest (målt i hybrid uten nett).
- */
-function settFlisKilde(tile, src) {
-  if (src === BLANK_TILE_DATA_URL) {
-    registrerFlis(false);
-  } else {
-    tile.addEventListener('load', () => registrerFlis(true), { once: true });
-    tile.addEventListener('error', () => registrerFlis(false), { once: true });
-  }
-  tile.src = src;
-}
+// Flis-kilde og utfallsrapportering håndteres av createSharedCachedTileLayer i map-tiles.js.
 
 /** Nullstiller tellingen — nytt utsnitt skal vurderes på egne fliser. */
 function nullstillFlisTeller() {
@@ -583,115 +401,7 @@ function oppdaterTomtKartVarsel() {
 }
 
 function createCachedTileLayer(urlTemplate, options = {}) {
-  const CachedTileLayer = L.TileLayer.extend({
-    createTile(coords, done) {
-      const tile = document.createElement('img');
-      L.DomEvent.on(tile, 'load', L.Util.bind(this._tileOnLoad, this, done, tile));
-      L.DomEvent.on(tile, 'error', L.Util.bind(this._tileOnError, this, done, tile));
-
-      if (this.options.crossOrigin || this.options.crossOrigin === '') {
-        tile.crossOrigin = this.options.crossOrigin === true ? '' : this.options.crossOrigin;
-      }
-      tile.alt = '';
-      tile.setAttribute('role', 'presentation');
-
-      try {
-        const url = this.getTileUrl(coords);
-        const mode = getNetworkMode();
-        const hasCaches = typeof window !== 'undefined' && 'caches' in window && window.caches;
-
-        // Om me er online eller nettlesaren manglar støtte for Cache API, last flisa normalt
-        if (mode === 'online' || !hasCaches) {
-          settFlisKilde(tile, url);
-          return tile;
-        }
-
-        window.caches.open(MAP_TILE_CACHE_NAME).then(async (cache) => {
-          // Byggar korrekt URL-streng for kvar kartmal
-          const buildUrl = (tpl, c) => {
-            let u = tpl.replace(/\{z\}/g, c.z).replace(/\{x\}/g, c.x).replace(/\{y\}/g, c.y);
-            if (u.includes('{s}')) {
-              const s = 'abc'[Math.abs(c.x + c.y) % 3];
-              u = u.replace(/\{s\}/g, s);
-            }
-            return u;
-          };
-
-          // Prioritet når flisa skal hentes fra cachen (offline/hybrid):
-          //   valgt lag → 1. Kartverket Topo → 2. OpenStreetMap → 3. Kartverket Gråtone.
-          // For hvert lag prøves først eksakt flis, så over-/underzoom fra cachede nivåer,
-          // før neste lag. Topo brukes altså så langt det rekker, og OSM/Gråtone fyller hullene.
-          const templatesToTry = [
-            urlTemplate,
-            KARTVERKET_TOPO_URL_TEMPLATE,
-            OSM_URL_TEMPLATE,
-            KARTVERKET_GRAYSCALE_URL_TEMPLATE,
-          ].filter((t, idx, arr) => arr.indexOf(t) === idx);
-
-          // Slår opp flisa i cachen. Returnerer en URL (blob: eller data:) eller null.
-          const resolveFromCache = async () => {
-            for (const tpl of templatesToTry) {
-              // a) Eksakt flis i dette laget
-              const exact = await cache.match(buildUrl(tpl, coords));
-              if (exact && exact.type !== 'opaque') {
-                const blob = await exact.blob();
-                if (blob && blob.size > 0) {
-                  const objectUrl = URL.createObjectURL(blob);
-                  const revoke = () => URL.revokeObjectURL(objectUrl);
-                  tile.addEventListener('load', revoke, { once: true });
-                  tile.addEventListener('error', revoke, { once: true });
-                  return objectUrl;
-                }
-              }
-              // b) Mangler flisa for innstilt zoom-nivå: over-/underzoom fra cachede nivåer
-              try {
-                const dataUrl = await getDynamicFallbackTile(coords, (c) => buildUrl(tpl, c), cache);
-                if (dataUrl) return dataUrl;
-              } catch (e) {
-                console.warn('Over-/underzoom feilet:', e);
-              }
-            }
-            return null;
-          };
-
-          // Hybrid: la nettlesaren/tjenestearbeideren hente flisa fra nettverket.
-          // Feilar det (ingen dekning), bruk det som ligger i cachen i stedet.
-          if (mode === 'hybrid') {
-            const exactSelected = await cache.match(url);
-            if (exactSelected) {
-              const resolved = await resolveFromCache();
-              if (resolved) { settFlisKilde(tile, resolved); return; }
-            }
-            tile.addEventListener(
-              'error',
-              async () => {
-                try {
-                  const resolved = await resolveFromCache();
-                  if (resolved) settFlisKilde(tile, resolved);
-                } catch (_) { /* tile blir stående tom */ }
-              },
-              { once: true },
-            );
-            settFlisKilde(tile, url);
-            return;
-          }
-
-          // Offline-modus (cache-only): aldri nettverk. Ingenting brukbart = tom flis.
-          settFlisKilde(tile, (await resolveFromCache()) || BLANK_TILE_DATA_URL);
-        }).catch(() => {
-          // Cache API feilet. Offline: tom flis; ellers last normalt.
-          settFlisKilde(tile, mode === 'offline' ? BLANK_TILE_DATA_URL : url);
-        });
-      } catch (err) {
-        console.error("Kritisk feil under oppteikning av flis:", err);
-        setTimeout(() => this._tileOnError(done, tile, err), 0);
-      }
-
-      return tile;
-    },
-  });
-
-  return new CachedTileLayer(urlTemplate, options);
+  return createSharedCachedTileLayer(L, urlTemplate, options, { onTileResult: registrerFlis });
 }
 
 function startMapUI() {
@@ -765,11 +475,22 @@ const osmLayer = createCachedTileLayer('https://{s}.tile.openstreetmap.org/{z}/{
 const userLocationPane = map.createPane('userLocationPane');
 userLocationPane.style.zIndex = 650;
 
-let activeTileUrlTemplate = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+let activeTileUrlTemplate = OSM_URL_TEMPLATE;
+const preferredBaseLayer = loadPreferredBaseLayerName();
+let activeBaseLayerName = 'OpenStreetMap';
 
 if (isOfflineMode()) {
   kartverketTopoLayer.addTo(map);
+  activeBaseLayerName = 'Kartverket Topo';
   activeTileUrlTemplate = KARTVERKET_TOPO_URL_TEMPLATE;
+} else if (preferredBaseLayer === 'Kartverket Topo') {
+  kartverketTopoLayer.addTo(map);
+  activeBaseLayerName = 'Kartverket Topo';
+  activeTileUrlTemplate = KARTVERKET_TOPO_URL_TEMPLATE;
+} else if (preferredBaseLayer === 'Kartverket Gråtone') {
+  kartverketGrayscaleLayer.addTo(map);
+  activeBaseLayerName = 'Kartverket Gråtone';
+  activeTileUrlTemplate = KARTVERKET_GRAYSCALE_URL_TEMPLATE;
 } else {
   osmLayer.addTo(map);
 }
@@ -793,11 +514,12 @@ function updateMapAttribution(activeLayerName) {
 
 map.on('baselayerchange', (e) => {
   updateMapAttribution(e.name);
+  savePreferredBaseLayerName(e.name);
   if (e.name === 'Kartverket Topo') activeTileUrlTemplate = KARTVERKET_TOPO_URL_TEMPLATE;
-  else if (e.name === 'Kartverket Gråtone') activeTileUrlTemplate = 'https://cache.kartverket.no/v1/wmts/1.0.0/topograatone/default/webmercator/{z}/{y}/{x}.png';
-  else activeTileUrlTemplate = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+  else if (e.name === 'Kartverket Gråtone') activeTileUrlTemplate = KARTVERKET_GRAYSCALE_URL_TEMPLATE;
+  else activeTileUrlTemplate = OSM_URL_TEMPLATE;
 });
-updateMapAttribution(isOfflineMode() ? 'Kartverket Topo' : 'OpenStreetMap');
+updateMapAttribution(activeBaseLayerName);
 
 if (typeof L.control.scale === 'function') {
   L.control.scale({ metric: true, imperial: false, maxWidth: 140, position: 'bottomleft' }).addTo(map);
