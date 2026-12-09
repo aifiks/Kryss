@@ -339,6 +339,7 @@ export default {
   'felt.count.hint_required': 'Velg antall',
   'felt.activity.heading': 'Aktivitet',
   'felt.activity.more': 'Flere …',
+  'felt.activity.more_full': 'Flere aktiviteter',
   'felt.activity.sheet_title': 'Velg aktivitet',
   'felt.activity.sheet_commit_title': 'Velg aktivitet (registrerer)',
   'felt.activity.tap_to_register': 'Trykk for å registrere {art}',

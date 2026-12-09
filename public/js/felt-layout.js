@@ -19,7 +19,7 @@
  *    (med Send inn-boksen rett under lista, i tillegg til egen Send inn-fane).
  */
 
-import { t } from './i18n.js?v=v1.75.5';
+import { t } from './i18n.js?v=v1.75.9';
 import {
   loadActivityPills,
   saveActivityPills,
@@ -33,6 +33,12 @@ import { loadActivities } from './api.js?v=v1.75.5';
 import { chooseItem } from './species-search.js?v=v1.75.5';
 
 const COMMON_AGES = ['1K', '1K+', '2K', '2K+'];
+const GENDER_QUICK_PILLS = [
+  { value: 'Hann', symbol: '♂\uFE0E', labelKey: 'index.common.gender_hann' },
+  { value: 'Hunn', symbol: '♀\uFE0E', labelKey: 'index.common.gender_hunn' },
+  { value: 'Hunnfarget', symbol: '♀\uFE0Ef', labelKey: 'index.common.gender_hunnfarget' },
+  { value: 'I par', symbol: '♂\uFE0E♀\uFE0E', labelKey: 'index.common.gender_i_par' },
+];
 const THUMB_KB_MODE_KEY = 'ao_thumb_kb_v1';
 const THUMB_KB_SIZE_KEY = 'ao_thumb_kb_size_v1';
 const DEFAULT_KB_SIZE = { widthPct: 80, heightPx: 214 };
@@ -299,46 +305,57 @@ export function initFeltLayout(appState, dom, callbacks) {
   cockpitGrid.className = 'felt-cockpit-grid';
   cockpitGrid.id = 'felt-cockpit-grid';
   cockpitGrid.innerHTML = `
-    <div class="felt-side-rail" id="felt-side-rail">
-      <button type="button" class="felt-rail-btn" id="felt-btn-subtaxa"></button>
-      <button type="button" class="felt-rail-btn" id="felt-btn-extra"></button>
-      <button type="button" class="felt-rail-btn" id="felt-btn-unknown" hidden></button>
-      <button type="button" class="felt-rail-btn is-medobs" id="felt-btn-medobs"></button>
-      <button type="button" class="felt-rail-btn is-more" id="felt-act-more"></button>
+    <div class="felt-cockpit-top">
+      <div class="felt-side-rail" id="felt-side-rail">
+        <button type="button" class="felt-rail-btn" id="felt-btn-subtaxa"></button>
+        <button type="button" class="felt-rail-btn" id="felt-btn-extra"></button>
+        <button type="button" class="felt-rail-btn" id="felt-btn-unknown" hidden></button>
+      </div>
+      <div class="felt-thumb-col" id="felt-thumb-col">
+        <div class="felt-count-block" id="felt-count-cockpit">
+          <div class="felt-section-head">
+            <span class="felt-section-title" id="felt-count-title"></span>
+            <span class="felt-section-sub" id="felt-count-status"></span>
+          </div>
+          <div class="felt-count-top">
+            <button type="button" class="felt-count-readout" id="felt-count-readout">
+              <span class="felt-count-readout-val" id="felt-count-val">1</span>
+              <span class="felt-count-readout-tag">123</span>
+            </button>
+            <button type="button" class="felt-ca-btn" id="felt-btn-ca" aria-pressed="false"></button>
+            <button type="button" class="felt-count-key is-muted" data-felt-delta="-1">−1</button>
+            <button type="button" class="felt-count-key is-delta" data-felt-delta="1">+1</button>
+          </div>
+          <div class="felt-count-presets" role="group">
+            <button type="button" class="felt-count-key" data-felt-count="1">1</button>
+            <button type="button" class="felt-count-key" data-felt-count="3">3</button>
+            <button type="button" class="felt-count-key" data-felt-count="5">5</button>
+            <button type="button" class="felt-count-key" data-felt-count="10">10</button>
+          </div>
+        </div>
+      </div>
     </div>
-    <div class="felt-thumb-col" id="felt-thumb-col">
-      <div class="felt-count-block" id="felt-count-cockpit">
-        <div class="felt-section-head">
-          <span class="felt-section-title" id="felt-count-title"></span>
-          <span class="felt-section-sub" id="felt-count-status"></span>
-        </div>
-        <div class="felt-count-top">
-          <button type="button" class="felt-count-readout" id="felt-count-readout">
-            <span class="felt-count-readout-val" id="felt-count-val">1</span>
-            <span class="felt-count-readout-tag">123</span>
-          </button>
-          <button type="button" class="felt-ca-btn" id="felt-btn-ca" aria-pressed="false"></button>
-          <button type="button" class="felt-count-key is-muted" data-felt-delta="-1">−1</button>
-          <button type="button" class="felt-count-key is-delta" data-felt-delta="1">+1</button>
-        </div>
-        <div class="felt-count-presets" role="group">
-          <button type="button" class="felt-count-key" data-felt-count="1">1</button>
-          <button type="button" class="felt-count-key" data-felt-count="2">2</button>
-          <button type="button" class="felt-count-key" data-felt-count="3">3</button>
-          <button type="button" class="felt-count-key" data-felt-count="5">5</button>
-          <button type="button" class="felt-count-key" data-felt-count="10">10</button>
-        </div>
-      </div>
 
-      <div class="felt-attr-row" id="felt-attr-row">
-        <button type="button" class="felt-attr-btn" id="felt-btn-age"></button>
-        <button type="button" class="felt-attr-btn" id="felt-btn-gender"></button>
-      </div>
+    <div class="felt-attr-row" id="felt-attr-row" role="group">
+      ${COMMON_AGES.map(
+        (age) => `<button type="button" class="felt-quick-pill" data-felt-age="${escapeHtml(age)}" aria-pressed="false">${escapeHtml(age)}</button>`
+      ).join('')}
+      <button type="button" class="felt-attr-btn is-age-more" id="felt-btn-age"></button>
+      <span class="felt-attr-sep" aria-hidden="true"></span>
+      ${GENDER_QUICK_PILLS.map(
+        (g) => `<button type="button" class="felt-quick-pill is-gender-pill" data-felt-gender="${escapeHtml(g.value)}" aria-pressed="false">${escapeHtml(g.symbol)}</button>`
+      ).join('')}
+    </div>
 
-      <div class="felt-activity-block" id="felt-activity-block">
-        <div class="felt-section-head">
-          <span class="felt-section-title" id="felt-activity-title"></span>
-          <span class="felt-section-sub" id="felt-activity-hint"></span>
+    <div class="felt-activity-block" id="felt-activity-block">
+      <div class="felt-section-head">
+        <span class="felt-section-title" id="felt-activity-title"></span>
+        <span class="felt-section-sub" id="felt-activity-hint"></span>
+      </div>
+      <div class="felt-activity-split">
+        <div class="felt-activity-left" id="felt-activity-left">
+          <button type="button" class="felt-rail-btn is-medobs" id="felt-btn-medobs"></button>
+          <button type="button" class="felt-rail-btn is-more" id="felt-act-more"></button>
         </div>
         <div class="felt-activity-grid" id="felt-activity-grid" role="group"></div>
       </div>
@@ -1143,6 +1160,10 @@ export function initFeltLayout(appState, dom, callbacks) {
     });
 
     const rows = splitPillsIntoBalancedRows(decorated);
+    const maxRowWidth = Math.max(0, ...rows.map(estimatePillRowWidthPx));
+    moreActBtn.textContent = maxRowWidth <= 200 ? t('felt.activity.more_full') : t('felt.activity.more');
+    moreActBtn.title = t('felt.activity.more_full');
+
     activityGrid.innerHTML = rows
       .map(
         (row) => `
@@ -1162,23 +1183,42 @@ export function initFeltLayout(appState, dom, callbacks) {
   function syncAttributesAndRail() {
     const hasLocation = !!(dom.placeInput && dom.placeInput.value.trim());
     const hasSpecies = !!appState.selectedSpecies;
+    const disabled = !hasLocation || !hasSpecies;
 
     const ageVal = dom.ageSelect?.value || '';
+    attrRow.querySelectorAll('[data-felt-age]').forEach((btn) => {
+      const val = btn.dataset.feltAge;
+      const active = ageVal === val;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+      btn.disabled = disabled;
+    });
+
     const ageBtn = attrRow.querySelector('#felt-btn-age');
-    ageBtn.textContent = ageVal ? `${t('felt.detail.age')}: ${ageVal}` : `${t('felt.detail.age')} ▾`;
-    ageBtn.classList.toggle('has-value', Boolean(ageVal));
-    ageBtn.disabled = !hasLocation || !hasSpecies;
+    const isOtherAge = Boolean(ageVal) && !COMMON_AGES.includes(ageVal);
+    ageBtn.textContent = isOtherAge ? ageVal : '▾';
+    ageBtn.title = t('felt.detail.age');
+    ageBtn.setAttribute('aria-label', isOtherAge ? `${t('felt.detail.age')}: ${ageVal}` : t('felt.detail.age'));
+    ageBtn.classList.toggle('has-value', isOtherAge);
+    ageBtn.disabled = disabled;
 
-    const genderOpt = dom.genderSelect?.options?.[dom.genderSelect.selectedIndex];
     const genderVal = dom.genderSelect?.value || '';
-    const genderBtn = attrRow.querySelector('#felt-btn-gender');
-    genderBtn.textContent = genderVal
-      ? `${t('felt.detail.gender')}: ${genderOpt?.textContent || genderVal}`
-      : `${t('felt.detail.gender')} ▾`;
-    genderBtn.classList.toggle('has-value', Boolean(genderVal));
-    genderBtn.disabled = !hasLocation || !hasSpecies;
+    attrRow.querySelectorAll('[data-felt-gender]').forEach((btn) => {
+      const val = btn.dataset.feltGender;
+      const cfg = GENDER_QUICK_PILLS.find((g) => g.value === val);
+      const label = cfg ? t(cfg.labelKey) : val;
+      const opt = dom.genderSelect
+        ? Array.from(dom.genderSelect.options).find((o) => o.value === val)
+        : null;
+      const active = genderVal === val;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+      btn.title = label;
+      btn.setAttribute('aria-label', label);
+      btn.disabled = disabled || Boolean(opt && opt.disabled);
+    });
 
-    // Sidefelt: Underarter, Flere felt (2 linjer ved behov), Ukjent, Medobs (nest nederst), Flere …
+    // Sidefelt: Underarter, Flere felt (2 linjer ved behov), Ukjent, Medobs og Flere
     const subtaxaCb = document.getElementById('include-subtaxa');
     const subBtn = cockpitGrid.querySelector('#felt-btn-subtaxa');
     subBtn.textContent = t('felt.detail.subtaxa');
@@ -1201,8 +1241,6 @@ export function initFeltLayout(appState, dom, callbacks) {
       unknownBtn.textContent = t('felt.count.unknown');
       unknownBtn.classList.toggle('has-value', isUnk);
     }
-
-    moreActBtn.textContent = t('felt.activity.more');
 
     clearSearchBtn.hidden = !(dom.input && dom.input.value.trim().length > 0);
 
@@ -1652,8 +1690,75 @@ export function initFeltLayout(appState, dom, callbacks) {
     commitWithActivityOption(actBtn.dataset.feltActVal, actBtn.dataset.feltActNb);
   });
 
-  attrRow.querySelector('#felt-btn-age').addEventListener('click', openAgeSheet);
-  attrRow.querySelector('#felt-btn-gender').addEventListener('click', openGenderSheet);
+  attrRow.addEventListener('click', (e) => {
+    const agePill = e.target.closest('[data-felt-age]');
+    if (agePill && dom.ageSelect) {
+      const val = agePill.dataset.feltAge;
+      dom.ageSelect.disabled = false;
+      dom.ageSelect.value = dom.ageSelect.value === val ? '' : val;
+      dom.ageSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      syncAll();
+      return;
+    }
+    const genderPill = e.target.closest('[data-felt-gender]');
+    if (genderPill && dom.genderSelect) {
+      const val = genderPill.dataset.feltGender;
+      dom.genderSelect.disabled = false;
+      dom.genderSelect.value = dom.genderSelect.value === val ? '' : val;
+      dom.genderSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      syncAll();
+      return;
+    }
+    if (e.target.closest('#felt-btn-age')) {
+      openAgeSheet();
+    }
+  });
+
+  // Når «Hent lokalitetar» finner posisjon og fyller ut forslagslista, utvid
+  // lokalitetsarket og rull innholdet opp så oppdagede lokaliteter vises godt.
+  const aoSitesDropdown = document.getElementById('ao-sites-dropdown');
+  const aoSitesInfo = document.getElementById('ao-sites');
+  const scrollDiscoveredSitesIntoView = () => {
+    if (activeSheetKind !== 'site') return;
+    const hasDropdown =
+      aoSitesDropdown &&
+      aoSitesDropdown.style.display !== 'none' &&
+      aoSitesDropdown.children.length > 0;
+    const hasInfo =
+      aoSitesInfo &&
+      aoSitesInfo.style.display !== 'none' &&
+      aoSitesInfo.textContent.trim().length > 0;
+    const target = hasDropdown ? aoSitesDropdown : hasInfo ? aoSitesInfo : null;
+    if (!target) return;
+    sheetEl.classList.add('is-tall');
+    const scrollNow = () => {
+      if (typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      if (sheetBody) {
+        const top = Math.max(0, (target.offsetTop || 0) - 8);
+        if (typeof sheetBody.scrollTo === 'function') {
+          sheetBody.scrollTo({ top, behavior: 'smooth' });
+        } else {
+          sheetBody.scrollTop = top;
+        }
+      }
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(scrollNow);
+    } else {
+      scrollNow();
+    }
+  };
+  if (typeof MutationObserver !== 'undefined') {
+    const sitesObserver = new MutationObserver(scrollDiscoveredSitesIntoView);
+    if (aoSitesDropdown) {
+      sitesObserver.observe(aoSitesDropdown, { attributes: true, attributeFilter: ['style'], childList: true });
+    }
+    if (aoSitesInfo) {
+      sitesObserver.observe(aoSitesInfo, { attributes: true, attributeFilter: ['style'], childList: true });
+    }
+  }
 
   // Sidefelt: Underarter, Flere felt, Ukjent, Medobs (nest nederst), Flere … (nederst)
   cockpitGrid.querySelector('#felt-btn-subtaxa').addEventListener('click', () => {

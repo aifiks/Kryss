@@ -64,6 +64,7 @@ function buildReportDom() {
                 <option value="">Ikkje oppgjeve</option>
                 <option value="Hann">Hann</option>
                 <option value="Hunn">Hunn</option>
+                <option value="Hunnfarget">Hofarga</option>
                 <option value="I par">I par</option>
               </select>
               <select id="activity" disabled>
@@ -147,10 +148,13 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(nav.parentElement).toBe(document.body);
     expect(nav.querySelector('[data-felt-nav-label="menu"]').textContent).toBe('Meny');
 
-    // Medobs er nest nederst og Flere … nederst i sidespalta
-    const railBtns = Array.from(document.querySelectorAll('#felt-side-rail > .felt-rail-btn:not([hidden])'));
-    expect(railBtns[railBtns.length - 2].id).toBe('felt-btn-medobs');
-    expect(railBtns[railBtns.length - 1].id).toBe('felt-act-more');
+    // Medobs er over Flere-knappen i venstre aktivitetsfelt (dynamisk bredde ved siden av pillene)
+    const leftActBtns = Array.from(document.querySelectorAll('#felt-activity-left > .felt-rail-btn'));
+    expect(leftActBtns.map((b) => b.id)).toEqual(['felt-btn-medobs', 'felt-act-more']);
+
+    // Antallspiller mangler «2» og har 1, 3, 5, 10
+    const countPresets = Array.from(document.querySelectorAll('[data-felt-count]')).map((b) => b.dataset.feltCount);
+    expect(countPresets).toEqual(['1', '3', '5', '10']);
   });
 
   it('fordeler aktivitetspiller likt på rader, og legger flest/bredest på nederste linje ved ulike antall', () => {
@@ -388,26 +392,29 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(store['ao_hand_v1']).toBe('left');
   });
 
-  it('plasserer 1K, 1K+, 2K og 2K+ nederst i Alder-arket og viser Kjønn som liste til høyre', () => {
+  it('viser 1K, 1K+, 2K og 2K+ og monokrome kjønnssymboler (inkl. ♀︎f) på samme linje uten Kjønn-knapp', () => {
     document.body.classList.add('layout-tommel', 'page-report');
     const dom = buildReportDom();
     const state = { observations: [], selectedSpecies: { taxonName: 'Gråmåke', nynorsk: 'gråmåse' } };
     initFeltLayout(state, dom, {});
 
-    document.getElementById('felt-btn-age').click();
-    const commonRow = document.getElementById('felt-age-common-row');
-    expect(commonRow).not.toBeNull();
-    const commonLabels = Array.from(commonRow.querySelectorAll('button')).map((b) => b.textContent);
-    expect(commonLabels).toEqual(['1K', '1K+', '2K', '2K+']);
-    commonRow.querySelectorAll('button')[1].click();
-    expect(dom.ageSelect.value).toBe('1K+');
+    expect(document.getElementById('felt-btn-gender')).toBeNull();
 
-    document.getElementById('felt-btn-gender').click();
-    const genderList = document.getElementById('felt-gender-list');
-    expect(genderList).not.toBeNull();
-    expect(genderList.classList.contains('felt-option-list')).toBe(true);
-    genderList.querySelectorAll('button')[1].click();
-    expect(dom.genderSelect.value).toBe('Hann');
+    const agePills = Array.from(document.querySelectorAll('#felt-attr-row [data-felt-age]'));
+    expect(agePills.map((b) => b.textContent)).toEqual(['1K', '1K+', '2K', '2K+']);
+    agePills[1].click();
+    expect(dom.ageSelect.value).toBe('1K+');
+    // Trykk igjen fjerner valget
+    agePills[1].click();
+    expect(dom.ageSelect.value).toBe('');
+
+    const genderPills = Array.from(document.querySelectorAll('#felt-attr-row [data-felt-gender]'));
+    expect(genderPills.map((b) => b.dataset.feltGender)).toEqual(['Hann', 'Hunn', 'Hunnfarget', 'I par']);
+    expect(genderPills.map((b) => b.textContent)).toEqual(['♂\uFE0E', '♀\uFE0E', '♀\uFE0Ef', '♂\uFE0E♀\uFE0E']);
+    genderPills[2].click();
+    expect(dom.genderSelect.value).toBe('Hunnfarget');
+    genderPills[2].click();
+    expect(dom.genderSelect.value).toBe('');
   });
 
   it('viser både Lista di og Send inn under lista i Lista-arket og returnerer seksjoner ryddig', () => {
