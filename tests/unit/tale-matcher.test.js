@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  cleanTranscriptText,
   normalizeNorwegianSpeech,
   levenshteinDistance,
   buildAllSpeciesTargets,
@@ -22,6 +23,8 @@ const SAMPLE_SPECIES = [
   { norwegian: 'hvitkinngås', nynorsk: 'kvitkinngås', latin: 'Branta leucopsis', antallFunn: 55000 },
   { norwegian: 'kjøttmeis', nynorsk: 'kjøttmeis', latin: 'Parus major', antallFunn: 200000 },
   { norwegian: 'blåmeis', nynorsk: 'blåmeis', latin: 'Cyanistes caeruleus', antallFunn: 180000 },
+  { norwegian: 'kråke', nynorsk: 'kråke', latin: 'Corvus corone', antallFunn: 670000 },
+  { norwegian: 'gråspurv', nynorsk: 'gråsporv', latin: 'Passer domesticus', antallFunn: 295000 },
   { norwegian: 'dvergdykker', nynorsk: 'dvergdykkar', latin: 'Tachybaptus ruficollis', antallFunn: 6000 },
   { norwegian: 'ub. grå-/sildemåke', nynorsk: 'ub. grå-/sildemåse', latin: 'Larus sp.', erGruppe: true },
 ];
@@ -111,6 +114,30 @@ describe('matchSpeciesTranscript (Modus A)', () => {
     expect(res.candidates.length).toBeGreaterThanOrEqual(2);
     expect(res.candidates.length).toBeLessThanOrEqual(4);
     expect(res.autoSelect).toBe(false);
+  });
+
+  it('fjerner avsluttende punktum, matcher fonetisk («Grake.» -> kråke) og velger alltid beste art fra lista', () => {
+    expect(cleanTranscriptText('Romspørrelse.')).toBe('Romspørrelse');
+    expect(cleanTranscriptText('Grake.')).toBe('Grake');
+
+    const grake = matchSpeciesTranscript('Grake.', targets, { lang: 'nn' });
+    expect(grake.transcript).toBe('Grake');
+    expect(grake.topMatch).not.toBeNull();
+    expect(grake.topMatch.label).toBe('kråke');
+
+    const graspurv = matchSpeciesTranscript('Gråspurv.', targets, { lang: 'nn' });
+    expect(graspurv.transcript).toBe('Gråspurv');
+    expect(graspurv.topMatch.label).toBe('gråsporv');
+
+    // Selv ved svært dårlig transkripsjon skal den alltid finne minst dårlige art fra listen
+    const garbled = matchSpeciesTranscript('Romspørrelse.', targets, { lang: 'nn' });
+    expect(garbled.transcript).toBe('Romspørrelse');
+    expect(garbled.topMatch).not.toBeNull();
+    expect(garbled.candidates.length).toBeGreaterThan(0);
+
+    const takk = matchSpeciesTranscript('Takk.', targets, { lang: 'nn' });
+    expect(takk.transcript).toBe('Takk');
+    expect(takk.topMatch).not.toBeNull();
   });
 });
 

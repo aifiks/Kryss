@@ -9,6 +9,7 @@ import {
   linearResample,
   trimSilence,
   normalizeAudioVolume,
+  padAudioWithSilence,
   validateRecordedAudio,
   createAudioRecorder,
 } from '../../public/js/audio-recorder.js';
@@ -90,6 +91,13 @@ describe('audio-recorder DSP-hjelpere', () => {
     const silent = new Float32Array(1600);
     const silentOut = normalizeAudioVolume(silent);
     expect(computePeak(silentOut)).toBe(0);
+
+    // Polstring legger til 250 ms ren stillhet på begge sider
+    const padded = padAudioWithSilence(new Float32Array([0.5, -0.5]), 16000, 0.25);
+    expect(padded.length).toBe(2 + 4000 * 2);
+    expect(padded[0]).toBe(0);
+    expect(padded[4000]).toBeCloseTo(0.5, 5);
+    expect(padded[padded.length - 1]).toBe(0);
   });
 
   it('klassifiserer mikrofonfeil riktig', () => {
@@ -163,6 +171,14 @@ describe('createAudioRecorder livssyklus', () => {
 
     await rec.start();
     expect(rec.isRecording()).toBe(true);
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith({
+      audio: {
+        channelCount: 1,
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: true,
+      },
+    });
 
     const result = await rec.stop();
     expect(rec.isRecording()).toBe(false);

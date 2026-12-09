@@ -54,7 +54,7 @@ describe('whisper-manager kontekstprompter og formatering', () => {
   it('beskytter NB-Whisper mot treg 448-token-løkke, WebGPU q8-feil og utropstegn-utdata', () => {
     expect(WHISPER_DECODE_OPTIONS.max_new_tokens).toBeLessThanOrEqual(32);
     expect(WHISPER_DECODE_OPTIONS.num_beams).toBe(1);
-    expect(WHISPER_DECODE_OPTIONS.repetition_penalty).toBeGreaterThan(1);
+    expect(WHISPER_DECODE_OPTIONS.repetition_penalty).toBeUndefined();
     expect(WHISPER_DECODE_OPTIONS.no_repeat_ngram_size).toBeGreaterThanOrEqual(2);
     expect(WHISPER_DECODE_OPTIONS.condition_on_previous_text).toBe(false);
 

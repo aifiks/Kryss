@@ -492,10 +492,11 @@ export function initTale(ctx) {
   }
 
   /**
-   * Behandler transkribert artsresultat (Modus A) med auto-valg (>80 %) eller hurtigknapper.
+   * Behandler transkribert artsresultat (Modus A): velger alltid beste matchende art
+   * fra artslisten (aldri rå tekst/punktum i feltet) og viser hurtigknapper for
+   * alternative arter når treffet er usikkert.
    */
   async function anvendWhisperArtResultat(transcript) {
-    const { state, dom } = ctx || {};
     const lang = hentBrukerSprak();
     const match = await finnBesteArtMedFuzzy(transcript, lang);
 
@@ -504,9 +505,12 @@ export function initTale(ctx) {
       return;
     }
 
-    if (match.autoSelect && match.topMatch) {
+    if (match.topMatch) {
       velgArtKandidat(match.topMatch.item, match.topMatch.label);
-      const runnerUps = match.candidates.slice(1).filter((c) => c.score >= 0.58);
+      const runnerUps = match.autoSelect
+        ? match.candidates.slice(1).filter((c) => c.score >= 0.58)
+        : match.candidates.slice(1);
+
       if (runnerUps.length > 0) {
         visKandidatBoble(
           t('tale.selected_with_alts', {
@@ -518,7 +522,7 @@ export function initTale(ctx) {
             velgArtKandidat(kand.item, kand.label);
             visBoble(`✓ ${kand.label}`, false, 2400);
           },
-          7000
+          match.autoSelect ? 7000 : 12000
         );
       } else {
         visBoble(`✓ ${match.topMatch.label} (${match.topMatch.confidence} %)`);
@@ -527,43 +531,6 @@ export function initTale(ctx) {
       return;
     }
 
-    if (match.candidates.length > 0) {
-      const treff = match.candidates.map((c) => c.item);
-      if (state) {
-        if (state.debounceTimer) {
-          clearTimeout(state.debounceTimer);
-          state.debounceTimer = null;
-        }
-        state.selectedSpecies = null;
-        state.currentResults = treff;
-        state.activeIndex = 0;
-      }
-      if (dom?.input) {
-        dom.input.value = match.transcript;
-        dom.input.dataset.pendingClear = 'false';
-        dom.input.classList.remove('species-selected', 'is-marked', 'field-highlight');
-      }
-      if (dom?.resultsEl) {
-        dom.resultsEl.style.display = '';
-      }
-      if (typeof ctx?.visResultater === 'function') ctx.visResultater();
-      if (typeof ctx?.oppdaterSkjema === 'function') ctx.oppdaterSkjema();
-
-      visKandidatBoble(
-        t('tale.did_you_mean', { tekst: match.transcript }),
-        match.candidates,
-        (kand) => {
-          velgArtKandidat(kand.item, kand.label);
-          visBoble(`✓ ${kand.label}`, false, 2400);
-        }
-      );
-      document.dispatchEvent(new CustomEvent('tale:sokt', { detail: match }));
-      return;
-    }
-
-    if (dom?.input) {
-      dom.input.value = match.transcript;
-    }
     visBoble(t('tale.species_not_found', { art: match.transcript }), true);
   }
 

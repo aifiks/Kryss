@@ -157,7 +157,7 @@ export function trimSilence(
     samples,
     sampleRate = WHISPER_SAMPLE_RATE,
     threshold = 0.008,
-    padSeconds = 0.12
+    padSeconds = 0.25
 ) {
     if (!samples || samples.length === 0) return new Float32Array(0);
 
@@ -180,16 +180,15 @@ export function trimSilence(
 }
 
 /**
- * Normaliserer lydstyrken slik at svak tale og hvisking får et jevnt lydnivå
- * som passer NB-Whispers mel-spektrogram, uten å klippe kraftig tale eller
- * forsterke bakgrunnsstøy ukontrollert.
+ * Normaliserer lydstyrken forsiktig slik at svak tale og hvisking løftes uten å
+ * blåse opp romstøy til høy sus som utløser Whisper-hallusinasjoner («Takk»/«OK»).
  *
  * @param {Float32Array} samples
- * @param {number} [targetPeak=0.85]
- * @param {number} [maxGain=15]
+ * @param {number} [targetPeak=0.65]
+ * @param {number} [maxGain=6]
  * @returns {Float32Array}
  */
-export function normalizeAudioVolume(samples, targetPeak = 0.85, maxGain = 15) {
+export function normalizeAudioVolume(samples, targetPeak = 0.65, maxGain = 6) {
     if (!samples || samples.length === 0) return new Float32Array(0);
     const peak = computePeak(samples);
     if (peak <= 1e-6) {
@@ -198,7 +197,7 @@ export function normalizeAudioVolume(samples, targetPeak = 0.85, maxGain = 15) {
 
     const gain = Math.min(maxGain, targetPeak / peak);
     // Ikke juster dersom lydnivået allerede ligger i et godt arbeidsområde
-    if (gain >= 0.95 && gain <= 1.08 && peak <= 0.98) {
+    if (gain >= 0.9 && gain <= 1.15 && peak <= 0.98) {
         return new Float32Array(samples);
     }
 
@@ -207,6 +206,24 @@ export function normalizeAudioVolume(samples, targetPeak = 0.85, maxGain = 15) {
         const scaled = samples[i] * gain;
         out[i] = scaled > 1 ? 1 : (scaled < -1 ? -1 : scaled);
     }
+    return out;
+}
+
+/**
+ * Legger til ren stillhet (nuller) før og etter korte taleklipp slik at Whispers
+ * mel-spektrogram får en ren start og slutt uten å klippe første/siste konsonant.
+ *
+ * @param {Float32Array} samples
+ * @param {number} [sampleRate=WHISPER_SAMPLE_RATE]
+ * @param {number} [padSeconds=0.25]
+ * @returns {Float32Array}
+ */
+export function padAudioWithSilence(samples, sampleRate = WHISPER_SAMPLE_RATE, padSeconds = 0.25) {
+    if (!samples || samples.length === 0) return new Float32Array(0);
+    const padSamples = Math.max(0, Math.round(sampleRate * padSeconds));
+    if (padSamples === 0) return new Float32Array(samples);
+    const out = new Float32Array(samples.length + padSamples * 2);
+    out.set(samples, padSamples);
     return out;
 }
 
@@ -407,11 +424,13 @@ export function createAudioRecorder(options = {}) {
         }
 
         try {
+            // Slå av aggressiv WebRTC noiseSuppression/echoCancellation: de behandler ofte
+            // hvisking og ustemte konsonanter (kr-, gr-, sp-) som støy og kutter starten av ord.
             return await mediaDevices.getUserMedia({
                 audio: {
                     channelCount: 1,
-                    echoCancellation: true,
-                    noiseSuppression: true,
+                    echoCancellation: false,
+                    noiseSuppression: false,
                     autoGainControl: true,
                 },
             });
@@ -514,15 +533,16 @@ export function createAudioRecorder(options = {}) {
             minDurationSec,
             silenceRmsThreshold,
         });
-        const adaptiveTrimThreshold = Math.max(0.0015, Math.min(0.008, metrics.peak * 0.1));
-        const trimmed = trimSilence(rawSamples, WHISPER_SAMPLE_RATE, adaptiveTrimThreshold);
+        const adaptiveTrimThreshold = Math.max(0.0015, Math.min(0.006, metrics.peak * 0.08));
+        const trimmed = trimSilence(rawSamples, WHISPER_SAMPLE_RATE, adaptiveTrimThreshold, 0.25);
         const speechSamples = trimmed.length >= Math.round(WHISPER_SAMPLE_RATE * minDurationSec)
             ? trimmed
             : rawSamples;
         const normalizedAudio = normalizeAudioVolume(speechSamples);
+        const paddedAudio = padAudioWithSilence(normalizedAudio, WHISPER_SAMPLE_RATE, 0.25);
 
         return {
-            audio: normalizedAudio,
+            audio: paddedAudio,
             sampleRate: WHISPER_SAMPLE_RATE,
             durationSec: metrics.durationSec,
             rms: metrics.rms,

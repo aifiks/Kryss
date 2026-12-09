@@ -15,6 +15,22 @@ export const MIN_CANDIDATE_SCORE = 0.42;
 export const MAX_CANDIDATES = 4;
 
 /**
+ * Fjerner ledende og avsluttende tegnsetting (spesielt punktum som Whisper ofte setter til slutt)
+ * og kollapser mellomrom til ren visningstekst.
+ *
+ * @param {string} rawText
+ * @returns {string}
+ */
+export function cleanTranscriptText(rawText) {
+    return String(rawText || '')
+        .normalize('NFC')
+        .replace(/^[\s.,!?;:…"'«»()[\]{}]+/g, '')
+        .replace(/[\s.,!?;:…"'«»()[\]{}]+$/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+/**
  * Enkle og raske bokmål/nynorsk-navnehjelpere for underarter (selvstendige for å unngå sirkulær kobling).
  */
 function formatSubspeciesBokmal(rawSubName, parentNb) {
@@ -95,14 +111,16 @@ export function normalizeNorwegianSpeech(rawText, options = {}) {
     if (mode === 'species') {
         text = text
             .replace(/song/g, 'sang')
+            .replace(/sporv/g, 'spurv')
             .replace(/vinge/g, 'ving')
             .replace(/veng/g, 'ving')
             .replace(/trast/g, 'trost')
             .replace(/måse/g, 'måke')
             .replace(/mås(?=\b|\s)/g, 'måk')
+            .replace(/\bskjur\b/g, 'skjere')
+            .replace(/\bskjor\b/g, 'skjere')
             .replace(/\bstare\b/g, 'ster')
             .replace(/stær/g, 'ster')
-            .replace(/dvergfalk/g, 'dvergfalk')
             .replace(/svaler/g, 'svale');
     } else {
         // Vanlige geografiske etterledd i norske og vestlandske stadnamn
@@ -213,10 +231,129 @@ export function levenshteinDistance(a, b) {
     return prev[bLen];
 }
 
+const VOWELS = new Set(['a', 'e', 'i', 'o', 'u', 'y', 'æ', 'ø', 'å']);
+const PHONETIC_PAIR_COSTS = new Map([
+    // Stemt / ustemt par (nesten identiske ved hvisking og svak uttale)
+    ['g:k', 0.25], ['k:g', 0.25],
+    ['b:p', 0.25], ['p:b', 0.25],
+    ['d:t', 0.25], ['t:d', 0.25],
+    ['f:v', 0.25], ['v:f', 0.25],
+    ['v:w', 0.15], ['w:v', 0.15],
+    ['c:k', 0.15], ['k:c', 0.15],
+    ['q:k', 0.15], ['k:q', 0.15],
+    ['s:z', 0.20], ['z:s', 0.20],
+    // Nære norske vokaler (inkludert vestlandsdialekt og Whisper-forvekslinger)
+    ['a:å', 0.35], ['å:a', 0.35],
+    ['o:å', 0.30], ['å:o', 0.30],
+    ['o:u', 0.35], ['u:o', 0.35],
+    ['o:ø', 0.35], ['ø:o', 0.35],
+    ['u:ø', 0.35], ['ø:u', 0.35],
+    ['u:y', 0.35], ['y:u', 0.35],
+    ['y:ø', 0.35], ['ø:y', 0.35],
+    ['e:i', 0.35], ['i:e', 0.35],
+    ['e:ø', 0.40], ['ø:e', 0.40],
+    ['a:e', 0.40], ['e:a', 0.40],
+    ['i:y', 0.35], ['y:i', 0.35],
+    // Likvider / nasaler / glidelyder
+    ['l:r', 0.55], ['r:l', 0.55],
+    ['m:n', 0.45], ['n:m', 0.45],
+    ['g:j', 0.50], ['j:g', 0.50],
+    ['i:j', 0.40], ['j:i', 0.40],
+]);
+
+function phoneticSubCost(a, b) {
+    if (a === b) return 0;
+    const pair = PHONETIC_PAIR_COSTS.get(`${a}:${b}`);
+    if (pair !== undefined) return pair;
+    if (VOWELS.has(a) && VOWELS.has(b)) return 0.55;
+    return 1.0;
+}
+
+/**
+ * Fonetisk vektet redigeringsavstand for norsk tale (tåler typiske forvekslinger
+ * som k/g, p/b, t/d, a/å, ø/u og bortfall av stum h).
+ *
+ * @param {string} a
+ * @param {string} b
+ * @returns {number}
+ */
+export function phoneticEditDistance(a, b) {
+    if (a === b) return 0;
+    if (!a.length) return b.length;
+    if (!b.length) return a.length;
+
+    const bLen = b.length;
+    let prev = new Float64Array(bLen + 1);
+    let curr = new Float64Array(bLen + 1);
+
+    for (let j = 1; j <= bLen; j++) {
+        prev[j] = prev[j - 1] + (b[j - 1] === 'h' ? 0.5 : 1.0);
+    }
+
+    for (let i = 1; i <= a.length; i++) {
+        const chA = a[i - 1];
+        const delCost = chA === 'h' ? 0.5 : 1.0;
+        curr[0] = prev[0] + delCost;
+        for (let j = 1; j <= bLen; j++) {
+            const chB = b[j - 1];
+            const insCost = chB === 'h' ? 0.5 : 1.0;
+            const sub = prev[j - 1] + phoneticSubCost(chA, chB);
+            const del = prev[j] + delCost;
+            const ins = curr[j - 1] + insCost;
+            curr[j] = del < ins ? (del < sub ? del : sub) : (ins < sub ? ins : sub);
+        }
+        const swap = prev;
+        prev = curr;
+        curr = swap;
+    }
+
+    return prev[bLen];
+}
+
+/**
+ * Lager grov norsk fonetisk nøkkel for bigram-sammenligning ved kraftig feilhørt tale
+ * (f.eks. «Romspørrelse» vs «gråspurv»).
+ *
+ * @param {string} compact
+ * @returns {string}
+ */
+function toPhoneticSkeleton(compact) {
+    return compact
+        .replace(/[gq]/g, 'k')
+        .replace(/b/g, 'p')
+        .replace(/d/g, 't')
+        .replace(/[vw]/g, 'f')
+        .replace(/z/g, 's')
+        .replace(/[åo]/g, 'o')
+        .replace(/[øy]/g, 'u')
+        .replace(/[æi]/g, 'e')
+        .replace(/h/g, '')
+        .replace(/(.)\1+/g, '$1');
+}
+
+function bigramDiceScore(a, b) {
+    if (a.length < 2 || b.length < 2) return 0;
+    const counts = new Map();
+    for (let i = 0; i < a.length - 1; i++) {
+        const bg = a.slice(i, i + 2);
+        counts.set(bg, (counts.get(bg) || 0) + 1);
+    }
+    let matches = 0;
+    for (let i = 0; i < b.length - 1; i++) {
+        const bg = b.slice(i, i + 2);
+        const c = counts.get(bg) || 0;
+        if (c > 0) {
+            matches += 1;
+            counts.set(bg, c - 1);
+        }
+    }
+    return (2 * matches) / (a.length - 1 + (b.length - 1));
+}
+
 /**
  * Beregner en likhetsscore i [0, 1] mellom to ferdig normaliserte strenger/former.
- * Kombinerer sammenslått (compact) Levenshtein-likhet, ord-basert likhet og
- * presis delstreng-/ordtreff for lengre fraser.
+ * Kombinerer eksakt/kompakt Levenshtein, norsk fonetisk redigeringsavstand,
+ * fonetisk bigram-likhet, ord-basert likhet og presis delstreng-/prefikstreff.
  *
  * @param {{ normalized: string, compact: string, tokens: string[] }} queryNorm
  * @param {{ normalized: string, compact: string, tokens: string[] }} targetNorm
@@ -234,10 +371,27 @@ export function fuzzyScore(queryNorm, targetNorm, rawQueryLower = '', rawTargetL
         return 0.99;
     }
 
-    // 1. Compact Levenshtein (tåler særskriving som «blå meis» vs «blåmeis»)
+    // 1. Compact Levenshtein + norsk fonetisk redigeringsavstand
     const maxLen = Math.max(queryNorm.compact.length, targetNorm.compact.length);
     const dist = levenshteinDistance(queryNorm.compact, targetNorm.compact);
-    let score = Math.max(0, 1 - dist / maxLen);
+    const rawLevenshtein = Math.max(0, 1 - dist / maxLen);
+
+    const phonDist = phoneticEditDistance(queryNorm.compact, targetNorm.compact);
+    const phoneticSim = Math.max(0, 1 - phonDist / maxLen);
+
+    // Gi fonetisk likhet høy vekt slik at f.eks. «Grake» -> «kråke» scorer høyt
+    let score = Math.max(rawLevenshtein, rawLevenshtein * 0.25 + phoneticSim * 0.75);
+
+    // 1b. Fonetisk bigram-likhet hjelper ved lengre feilhørte ord (f.eks. «Romspørrelse» -> «gråspurv»)
+    if (queryNorm.compact.length >= 4 && targetNorm.compact.length >= 4) {
+        const qSkel = toPhoneticSkeleton(queryNorm.compact);
+        const tSkel = toPhoneticSkeleton(targetNorm.compact);
+        const dice = bigramDiceScore(qSkel, tSkel);
+        const blended = score * 0.6 + dice * 0.4;
+        if (blended > score) {
+            score = blended;
+        }
+    }
 
     // 2. Ord-nivå sammenligning når uttrykket har flere ord (f.eks. underarter eller stadnamn med kommune)
     if (queryNorm.tokens.length > 1 || targetNorm.tokens.length > 1) {
@@ -378,16 +532,22 @@ export function buildAllSpeciesTargets(speciesList, lang = 'nn') {
             for (const sub of sp.subspecies) {
                 if (!sub || !sub.latin) continue;
 
-                const subRawNb = sub.norwegian || sub.taxonName || '';
+                // Ignorer «nan»-verdier som kan forekomme i rå artsdata fra eksport
+                const subRawNb = cleanRawSpeciesName(sub.nameNob)
+                    || cleanRawSpeciesName(sub.norwegian)
+                    || cleanRawSpeciesName(sub.taxonName);
+                const subRawNn = cleanRawSpeciesName(sub.nameNno)
+                    || cleanRawSpeciesName(sub.nynorsk);
                 const subNb = subRawNb
                     ? formatSubspeciesBokmal(subRawNb, nbName)
                     : `${nbName}, ${sub.latin}`;
-                const subNn = sub.nynorsk || (subRawNb
+                const subNn = subRawNn || (subRawNb
                     ? formatSubspeciesNynorsk(subRawNb, nbName, nnName)
                     : subNb);
 
                 // Underartsnavn uten foreldrenavn eller latinsk siste ledd (f.eks. «cabaret»)
-                const latinParts = String(sub.latin).trim().split(/\s+/);
+                const fullLatin = String(sub.latinName || sub.latin).trim();
+                const latinParts = fullLatin.split(/\s+/);
                 const subEpithet = latinParts.length >= 3 ? latinParts[2] : '';
                 const combinedNb = subNb && nbName && !subNb.toLowerCase().includes(nbName.toLowerCase())
                     ? `${nbName} ${subNb}`
@@ -463,8 +623,9 @@ export function matchSpeciesTranscript(transcript, speciesListOrTargets, options
     const maxCandidates = options.maxCandidates ?? MAX_CANDIDATES;
     const minScore = options.minScore ?? MIN_CANDIDATE_SCORE;
     const autoSelectThreshold = options.autoSelectThreshold ?? AUTO_SELECT_THRESHOLD;
+    const alwaysPickBest = options.alwaysPickBest ?? true;
 
-    const rawTranscript = String(transcript || '').trim();
+    const rawTranscript = cleanTranscriptText(transcript);
     const rawLower = rawTranscript.toLowerCase();
     const queryNorm = normalizeNorwegianSpeech(rawTranscript, { mode: 'species' });
 
@@ -483,7 +644,8 @@ export function matchSpeciesTranscript(transcript, speciesListOrTargets, options
         ? speciesListOrTargets
         : buildAllSpeciesTargets(speciesListOrTargets, lang);
 
-    const scored = [];
+    const scoredAboveMin = [];
+    const allScored = [];
 
     for (const target of targets) {
         let bestScore = 0;
@@ -498,23 +660,41 @@ export function matchSpeciesTranscript(transcript, speciesListOrTargets, options
             }
         }
 
+        // Popularitetsvekt: minimal ved tydelige treff (>= 0.70) slik at sjeldne arter alltid treffer,
+        // men sterkere ved svært usikre/feilhørte treff slik at vanlige norske arter slår tilfeldige sjeldenheter
+        const basePop = target.antallFunn > 0 ? Math.log10(target.antallFunn + 10) : 0;
+        const uncertaintyBoost = bestScore < 0.65 ? (0.65 - bestScore) * 0.03 : 0;
+        const commonalityTieBreak = basePop > 0
+            ? Math.min(0.11, basePop * (0.006 + uncertaintyBoost))
+            : 0;
+        const rankScore = bestScore + (target.isSubspecies ? 0 : commonalityTieBreak);
+
+        const entry = {
+            item: target.raw,
+            target,
+            label: target.label,
+            latin: target.latin,
+            isSubspecies: target.isSubspecies,
+            score: bestScore,
+            rankScore,
+            confidence: Math.round(bestScore * 100),
+            matchedVariant,
+        };
+
         if (bestScore >= minScore) {
-            scored.push({
-                item: target.raw,
-                target,
-                label: target.label,
-                latin: target.latin,
-                isSubspecies: target.isSubspecies,
-                score: bestScore,
-                confidence: Math.round(bestScore * 100),
-                matchedVariant,
-            });
+            scoredAboveMin.push(entry);
+        }
+        if (alwaysPickBest) {
+            allScored.push(entry);
         }
     }
 
-    scored.sort((a, b) => {
-        if (Math.abs(b.score - a.score) > 0.008) {
-            return b.score - a.score;
+    // Velg alltid de beste treffene fra artslisten – også når ingen når over minScore
+    const pool = scoredAboveMin.length > 0 ? scoredAboveMin : allScored;
+
+    pool.sort((a, b) => {
+        if (Math.abs(b.rankScore - a.rankScore) > 0.008) {
+            return b.rankScore - a.rankScore;
         }
         // Ved tilnærmet uavgjort: hovedart slår underart, og mer vanlige arter slår sjeldne
         if (a.isSubspecies !== b.isSubspecies) {
@@ -523,7 +703,18 @@ export function matchSpeciesTranscript(transcript, speciesListOrTargets, options
         return (b.target.antallFunn || 0) - (a.target.antallFunn || 0);
     });
 
-    const candidates = scored.slice(0, maxCandidates).map(({ target, ...rest }) => rest);
+    const deduped = [];
+    const seenLabels = new Set();
+    for (const entry of pool) {
+        const key = entry.label.toLowerCase();
+        if (seenLabels.has(key)) continue;
+        seenLabels.add(key);
+        const { target, rankScore, ...rest } = entry;
+        deduped.push(rest);
+        if (deduped.length >= maxCandidates) break;
+    }
+
+    const candidates = deduped;
     const topMatch = candidates[0] || null;
     const runnerUp = candidates[1] || null;
 
@@ -554,7 +745,7 @@ export function matchLocalityTranscript(transcript, localities, options = {}) {
     const minScore = options.minScore ?? MIN_CANDIDATE_SCORE;
     const autoSelectThreshold = options.autoSelectThreshold ?? AUTO_SELECT_THRESHOLD;
 
-    const rawTranscript = String(transcript || '').trim();
+    const rawTranscript = cleanTranscriptText(transcript);
     const rawLower = rawTranscript.toLowerCase();
     const queryNorm = normalizeNorwegianSpeech(rawTranscript, { mode: 'locality' });
 
@@ -639,6 +830,12 @@ export function matchLocalityTranscript(transcript, localities, options = {}) {
         autoSelect,
         confidence: topMatch ? topMatch.confidence : 0,
     };
+}
+
+function cleanRawSpeciesName(val) {
+    const s = String(val || '').trim();
+    if (!s || s.toLowerCase() === 'nan') return '';
+    return s;
 }
 
 /**

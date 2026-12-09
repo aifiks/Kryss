@@ -55,7 +55,6 @@ async function loadTransformers() {
 export const WHISPER_DECODE_OPTIONS = Object.freeze({
   max_new_tokens: 24,
   num_beams: 1,
-  repetition_penalty: 1.2,
   no_repeat_ngram_size: 3,
   condition_on_previous_text: false,
   return_timestamps: false,
@@ -229,8 +228,14 @@ export function buildWhisperOptions(transcriber, options = {}) {
 }
 
 function extractTranscriptText(output) {
-  if (typeof output === 'string') return output.trim();
-  return String(output?.text || '').trim();
+  const raw = typeof output === 'string'
+    ? output
+    : String(output?.text || '');
+  return raw
+    .replace(/^[\s.,!?;:…"'«»]+/g, '')
+    .replace(/[\s.,!?;:…"'«»]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**
