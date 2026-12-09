@@ -891,6 +891,7 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  margin-top: auto;
 }
 
 .felt-activity-block.is-disabled {
@@ -901,8 +902,13 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
 .felt-activity-grid {
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
   gap: 5px;
   touch-action: none;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-activity-grid {
+  align-items: flex-start;
 }
 
 .felt-activity-row {
@@ -910,6 +916,7 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
   flex-wrap: nowrap;
   gap: 5px;
   justify-content: flex-end;
+  width: 100%;
 }
 
 body.layout-tommel.page-report[data-hand="left"] .felt-activity-row {
