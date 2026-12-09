@@ -360,7 +360,7 @@ export default {
   'felt.age.common_label': 'Mest brukt',
   'felt.age.other_label': 'Andre aldrar',
   'felt.detail.gender': 'Kjønn',
-  'felt.detail.subtaxa': 'Underartar',
+  'felt.detail.subtaxa': 'Underart',
   'felt.detail.extra': 'Fleire felt',
   'felt.detail.medobs': 'Medobs',
   'felt.submit.pick_location': 'Vel lokalitet fyrst',

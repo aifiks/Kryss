@@ -370,11 +370,22 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   const miniMapToast = miniMapCard.querySelector('#felt-mini-map-toast');
   const miniMapAttr = miniMapCard.querySelector('#felt-mini-map-attr');
 
-  listCol.prepend(miniMapCard);
-  listCol.prepend(emptySiteCard);
+  // Samlet lokalitet + kart-kort (uten mellomrom og dobbel ramme mellom dem)
+  const siteMapCard = document.createElement('div');
+  siteMapCard.className = 'felt-location-map-card';
+  siteMapCard.id = 'felt-location-map-card';
+
   if (locPinned) {
-    listCol.prepend(locPinned);
+    const pinnedMapBtnEl = locPinned.querySelector('#loc-pinned-map-btn');
+    if (pinnedMapBtnEl && !pinnedMapBtnEl.querySelector('svg')) {
+      pinnedMapBtnEl.innerHTML =
+        '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>';
+    }
+    siteMapCard.appendChild(locPinned);
   }
+  siteMapCard.appendChild(emptySiteCard);
+  siteMapCard.appendChild(miniMapCard);
+  listCol.prepend(siteMapCard);
 
   let miniMap = null;
   let miniMapBaseLayers = null;
@@ -1037,6 +1048,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 
   if (searchWrap) {
+    const searchIconEl = searchWrap.querySelector('.search-icon');
+    if (searchIconEl && !searchIconEl.querySelector('svg')) {
+      searchIconEl.setAttribute('aria-hidden', 'true');
+      searchIconEl.innerHTML =
+        '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg>';
+    }
     if (dom.input) {
       dom.input.insertAdjacentElement('beforebegin', searchFieldWrap);
       searchFieldWrap.appendChild(dom.input);
@@ -2166,6 +2183,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
     const isDark = !document.body.classList.contains('theme-light');
     themeBtn.classList.toggle('is-active', isDark);
+    themeBtn.innerHTML = isDark
+      ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>'
+      : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
     const stdLbl = t('main.nav.layout_standard');
     layoutBtn.title = stdLbl;
     layoutBtn.setAttribute('aria-label', stdLbl);

@@ -32,6 +32,7 @@ function buildReportDom() {
             </fieldset>
             <div id="loc-pinned">
               <span id="loc-pinned-label">Svortland-Søri</span>
+              <button type="button" id="loc-pinned-map-btn">🗺️</button>
               <button type="button" id="loc-change-btn">Bytt</button>
             </div>
             <fieldset class="section-observasjon">
@@ -133,14 +134,25 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
 
     initFeltLayout({ observations: [], selectedSpecies: null }, dom, {});
 
-    // Underarter er av som standard og kan slås av/på via #felt-btn-subtaxa
+    // Underart er av som standard, står på én linje («Underart») og kan slås av/på via #felt-btn-subtaxa
     const subtaxaCb = document.getElementById('include-subtaxa');
     const subtaxaBtn = document.getElementById('felt-btn-subtaxa');
     expect(subtaxaCb.checked).toBe(false);
     expect(subtaxaBtn).not.toBeNull();
+    expect(subtaxaBtn.textContent).toBe('Underart');
     subtaxaBtn.click();
     expect(subtaxaCb.checked).toBe(true);
     expect(subtaxaBtn.classList.contains('has-value')).toBe(true);
+
+    // Lokalitet og minikart er slått sammen i ett felles kort uten mellomrom
+    const locMapCard = document.getElementById('felt-location-map-card');
+    expect(locMapCard).not.toBeNull();
+    expect(document.getElementById('loc-pinned').parentElement).toBe(locMapCard);
+    expect(document.getElementById('felt-mini-map-card').parentElement).toBe(locMapCard);
+
+    // Emoji-ikon i kartknapp og søkefelt er byttet ut med ensfarga SVG-ikon
+    expect(document.querySelector('#loc-pinned-map-btn svg')).not.toBeNull();
+    expect(document.querySelector('#art-antall-row .search-icon svg')).not.toBeNull();
 
     // Fleire felt (nynorsk standardspråk) i stedet for Felt +, og kort «Meny» på bunnlinja som ligger direkte i body
     expect(document.getElementById('felt-btn-extra').textContent).toBe('Fleire felt');

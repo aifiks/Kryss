@@ -607,6 +607,9 @@ select:focus {
   left: 10px;
   top: 50%;
   transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: var(--font-md);
   color: rgba(148, 163, 184, 0.9);
   pointer-events: none;
