@@ -289,7 +289,7 @@ function withTimeout(promise, ms) {
  */
 export async function sokArter(term, options = {}) {
   const q = (term || '').trim();
-  if (q.length < 2) {
+  if (q.length < 1) {
     return { results: [], source: 'short' };
   }
 
@@ -317,6 +317,11 @@ export async function sokArter(term, options = {}) {
 
   if (forceOffline) {
     return { results: [], source: 'offline_empty' };
+  }
+
+  // Eksternt AO-søk krever fortsatt minst 2 tegn for å unngå unødvendig trafikk
+  if (q.length < 2) {
+    return { results: [], source: 'short' };
   }
 
   if (typeof options.onAoStart === 'function') {
@@ -371,13 +376,12 @@ export async function fetchResults(term, state, dom, callbacks) {
   updateSubtaxaCheckboxState();
   const q = term.trim();
 
-  if (q.length < 2) {
+  if (!q.length) {
     state.currentResults = [];
     state.activeIndex = -1;
     renderResults(state, dom);
-    dom.emptyMsgEl.style.display = q.length ? 'block' : 'none';
-    if (!q.length) dom.emptyMsgEl.textContent = t('species.min_two_chars');
-    else dom.emptyMsgEl.textContent = t('species.type_more');
+    dom.emptyMsgEl.style.display = 'none';
+    dom.emptyMsgEl.textContent = t('species.min_two_chars');
     return;
   }
 
@@ -398,6 +402,13 @@ export async function fetchResults(term, state, dom, callbacks) {
   state.currentResults = res.results;
   state.activeIndex = state.currentResults.length ? 0 : -1;
   renderResults(state, dom);
+
+  if (res.source === 'short') {
+    dom.emptyMsgEl.style.display = 'block';
+    dom.emptyMsgEl.textContent = t('species.type_more');
+    callbacks.updateStatus('idle', t('species.ready'));
+    return;
+  }
 
   if (res.source === 'offline') {
     dom.emptyMsgEl.style.display = state.currentResults.length ? 'none' : 'block';

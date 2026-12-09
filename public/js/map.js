@@ -126,6 +126,8 @@ const hideOthersPrivateInMap = Boolean(data.hideOthersPrivate);
 const PRIVATE_SHAPES_CACHE_KEY = 'ao_private_shapes_v1';
 const privateShapeCache = new Map();
 const privateShapeFetchedIds = new Set();
+const renderedSiteGeoById = new Map();
+const renderedSiteGeoByName = new Map();
 
 (function lastLagredePrivateFormer() {
   try {
@@ -1431,6 +1433,20 @@ function renderSites(sitesToRender, { fitToBounds = false } = {}) {
       if (isNaN(lat) || isNaN(lon)) return;
 
       if (site.id != null) siteCoordsById.set(String(site.id), { lat, lon });
+      const geoEntry = {
+        lat,
+        lon,
+        isMine,
+        isPrivate,
+        isSuper: Boolean(site.isSuper),
+      };
+      const accVal = parseFloat(site.raw?.accuracy ?? site.raw?.Accuracy ?? site.acc);
+      if (!isNaN(accVal) && accVal > 0) geoEntry.acc = accVal;
+      if (site.raw?.isPolygon && Array.isArray(site.raw.polygonCoordinates) && site.raw.polygonCoordinates.length >= 3) {
+        geoEntry.polygon = site.raw.polygonCoordinates;
+      }
+      if (site.id != null) renderedSiteGeoById.set(String(site.id), geoEntry);
+      if (site.name) renderedSiteGeoByName.set(String(site.name).trim().toLowerCase(), geoEntry);
 
       let markerColor, polygonColor;
       if (isMine) {
@@ -1774,13 +1790,31 @@ function handleMapMoveEnd() {
   }, 600);
 }
 
-function selectLocation(locationName, locationId, isMine = false) {
+function selectLocation(locationName, locationId, isMine = false, explicitCoords = null) {
   const erEgenPrivat = Boolean(isMine);
   if (onlyOwnPrivateSites && !erEgenPrivat) return;
   localStorage.setItem('selectedLocation', locationName);
   if (locationId != null && locationId !== '') localStorage.setItem('selectedLocationId', String(locationId));
   else localStorage.removeItem('selectedLocationId');
   localStorage.setItem('selectedLocationIsMine', erEgenPrivat ? '1' : '0');
+  const geo =
+    explicitCoords ||
+    (locationId != null && locationId !== '' ? renderedSiteGeoById.get(String(locationId)) : null) ||
+    (locationName ? renderedSiteGeoByName.get(String(locationName).trim().toLowerCase()) : null) ||
+    null;
+  if (geo && Number.isFinite(Number(geo.lat)) && Number.isFinite(Number(geo.lon))) {
+    try {
+      const geoToStore = {
+        ...geo,
+        isMine: erEgenPrivat || Boolean(geo.isMine),
+        isPrivate: erEgenPrivat || Boolean(geo.isPrivate),
+        isSuper: Boolean(geo.isSuper),
+      };
+      localStorage.setItem('selectedLocationCoords', JSON.stringify(geoToStore));
+    } catch (_) {}
+  } else {
+    localStorage.removeItem('selectedLocationCoords');
+  }
   window.location.href = returnToUrl;
 }
 window.selectLocation = selectLocation;

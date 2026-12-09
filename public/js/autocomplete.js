@@ -412,6 +412,21 @@ export function initAutocomplete(placeInput, onSelect, getPosition = null, getSp
 
     invalidateResults();
     placeInput.value = name;
+    const latNum = parseFloat(selected.lat ?? selected.latitude);
+    const lonNum = parseFloat(selected.lon ?? selected.lng ?? selected.longitude);
+    if (Number.isFinite(latNum) && Number.isFinite(lonNum)) {
+      placeInput.dataset.selectedLat = String(latNum);
+      placeInput.dataset.selectedLon = String(lonNum);
+    } else {
+      delete placeInput.dataset.selectedLat;
+      delete placeInput.dataset.selectedLon;
+    }
+    const rawPriv = selected.raw?.isPrivate ?? selected.raw?.IsPrivate ?? selected.isPrivate;
+    if (rawPriv === true || rawPriv === 'true') placeInput.dataset.selectedIsPrivate = '1';
+    else delete placeInput.dataset.selectedIsPrivate;
+    const rawSuper = selected.isSuper ?? selected.raw?.isSuper ?? selected.raw?.IsSuper;
+    if (rawSuper === true || rawSuper === 'true') placeInput.dataset.selectedIsSuper = '1';
+    else delete placeInput.dataset.selectedIsSuper;
 
     // Callback til parent-komponent
     if (onSelect) {

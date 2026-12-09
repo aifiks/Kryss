@@ -725,13 +725,18 @@ body.theme-light #search:disabled::placeholder {
 
       .result-name-row {
         display: flex;
+        flex-wrap: wrap;
         align-items: baseline;
-        gap: 8px;
+        column-gap: 8px;
+        row-gap: 2px;
+        min-width: 0;
       }
 
       .result-name {
         font-size: 1.08rem;
         font-weight: 500;
+        min-width: 0;
+        overflow-wrap: break-word;
       }
 
       .result-taxon-id {
@@ -744,6 +749,8 @@ body.theme-light #search:disabled::placeholder {
       .result-sci {
         font-size: 0.8rem;
         color: var(--muted);
+        min-width: 0;
+        overflow-wrap: break-word;
       }
 
 

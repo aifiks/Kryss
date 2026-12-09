@@ -28,9 +28,69 @@ import {
   speciesDisplayName,
   loadAllowUnknownCount,
   loadMedobs,
+  loadCurrentPlace,
+  loadLastKnownPosition,
 } from './storage.js?v=v1.75.5';
 import { loadActivities } from './api.js?v=v1.75.5';
 import { chooseItem } from './species-search.js?v=v1.75.5';
+
+const FELT_MAP_TOPO_URL =
+  'https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/{z}/{y}/{x}.png';
+const FELT_DEFAULT_MAP_CENTER = { lat: 59.7963, lon: 5.1995 };
+let leafletLoadPromise = null;
+
+/**
+ * Last Leaflet 1.9.4 på forespørsel (kun når tommelførst feltlayout er aktiv).
+ * Gjenbruker eksisterende window.L dersom biblioteket allerede er lastet.
+ */
+function ensureLeafletLoaded() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return Promise.resolve(null);
+  }
+  if (window.L && typeof window.L.map === 'function') {
+    return Promise.resolve(window.L);
+  }
+  // Ikke last eksterne CDN-skript under jsdom-enhetstester
+  if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '')) {
+    return Promise.resolve(null);
+  }
+  if (leafletLoadPromise) return leafletLoadPromise;
+
+  leafletLoadPromise = new Promise((resolve) => {
+    if (!document.querySelector('link[data-felt-leaflet-css]')) {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+      link.crossOrigin = '';
+      link.dataset.feltLeafletCss = '1';
+      document.head.appendChild(link);
+    }
+
+    const loadScript = (src, fallbackSrc) => {
+      const script = document.createElement('script');
+      script.src = src;
+      script.crossOrigin = '';
+      script.async = true;
+      script.onload = () => resolve(window.L && typeof window.L.map === 'function' ? window.L : null);
+      script.onerror = () => {
+        if (fallbackSrc) {
+          loadScript(fallbackSrc, null);
+        } else {
+          leafletLoadPromise = null;
+          resolve(null);
+        }
+      };
+      document.head.appendChild(script);
+    };
+
+    loadScript(
+      'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js'
+    );
+  });
+
+  return leafletLoadPromise;
+}
 
 const COMMON_AGES = ['1K', '1K+', '2K', '2K+'];
 const GENDER_QUICK_PILLS = [
@@ -41,7 +101,43 @@ const GENDER_QUICK_PILLS = [
 ];
 const THUMB_KB_MODE_KEY = 'ao_thumb_kb_v1';
 const THUMB_KB_SIZE_KEY = 'ao_thumb_kb_size_v1';
+const ACTIVITY_ROW1_COUNT_PREFIX = 'ao_felt_act_row1_v1_';
 const DEFAULT_KB_SIZE = { widthPct: 80, heightPx: 214 };
+
+function loadActivityRow1Count(gid) {
+  try {
+    const raw = localStorage.getItem(`${ACTIVITY_ROW1_COUNT_PREFIX}${gid}`);
+    if (raw === null || raw === '') return null;
+    const n = Number(raw);
+    return Number.isInteger(n) && n >= 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveActivityRow1Count(count, gid) {
+  const clean = Math.max(0, Math.round(Number(count) || 0));
+  try {
+    localStorage.setItem(`${ACTIVITY_ROW1_COUNT_PREFIX}${gid}`, String(clean));
+  } catch {
+    // Ignorer ved full lagring
+  }
+  return clean;
+}
+
+/**
+ * Finn samme lokalitetsfarge som i hovedkartet (map.js):
+ * - Egen privat lokalitet: blå (#2563eb)
+ * - Andres private lokalitet: grå (#9ca3af)
+ * - Superlokalitet: oransje (#f97316)
+ * - Vanlig offentlig lokalitet: grønn (#22c55e)
+ */
+export function resolveSiteColor(geo) {
+  if (geo?.isMine) return '#2563eb';
+  if (geo?.isPrivate) return '#9ca3af';
+  if (geo?.isSuper) return '#f97316';
+  return '#22c55e';
+}
 
 // Alle 29 norske bokstaver (standard norsk QWERTY-oppsett)
 const THUMB_KB_ROWS = [
@@ -228,7 +324,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   let suppressNextPillClick = false;
 
   // ------------------------------------------------------------------
-  // 1. Flytt #loc-pinned øverst i lesesonen + legg inn ren tomt-kort
+  // 1. Flytt #loc-pinned øverst i lesesonen + tomt-kort + minikart
   // ------------------------------------------------------------------
   const emptySiteCard = document.createElement('div');
   emptySiteCard.className = 'felt-site-empty-card';
@@ -237,9 +333,362 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     <span class="felt-site-empty-text" id="felt-site-empty-text"></span>
     <button type="button" class="felt-site-empty-btn" id="felt-site-empty-btn"></button>
   `;
+
+  const miniMapCard = document.createElement('div');
+  miniMapCard.className = 'felt-mini-map-card';
+  miniMapCard.id = 'felt-mini-map-card';
+  miniMapCard.innerHTML = `
+    <div class="felt-mini-map-canvas" id="felt-mini-map"></div>
+    <div class="felt-mini-map-controls">
+      <button type="button" class="felt-mini-map-btn" id="felt-mini-map-recenter" aria-label="Sentrer på lokalitet" title="Sentrer på lokalitet">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+      </button>
+      <button type="button" class="felt-mini-map-btn" id="felt-mini-map-expand" aria-label="Opne fullskjermkart" title="Opne fullskjermkart">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+      </button>
+    </div>
+    <div class="felt-mini-map-attr">
+      <a href="https://www.kartverket.no/" target="_blank" rel="noopener">© Kartverket</a>
+    </div>
+  `;
+  const miniMapCanvas = miniMapCard.querySelector('#felt-mini-map');
+  const miniMapRecenterBtn = miniMapCard.querySelector('#felt-mini-map-recenter');
+  const miniMapExpandBtn = miniMapCard.querySelector('#felt-mini-map-expand');
+
+  listCol.prepend(miniMapCard);
   listCol.prepend(emptySiteCard);
   if (locPinned) {
     listCol.prepend(locPinned);
+  }
+
+  let miniMap = null;
+  let miniMapSiteLayer = null;
+  let miniMapUserLayer = null;
+  let miniMapLastKey = '';
+  let miniMapInitStarted = false;
+
+  function parseGeoCandidate(obj) {
+    if (!obj || typeof obj !== 'object') return null;
+    const lat = parseFloat(obj.lat ?? obj.latitude ?? obj.y);
+    const lon = parseFloat(obj.lon ?? obj.lng ?? obj.longitude ?? obj.x);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    const acc = parseFloat(obj.raw?.accuracy ?? obj.raw?.Accuracy ?? obj.acc ?? obj.accuracy);
+    const polygon =
+      obj.raw?.isPolygon && Array.isArray(obj.raw.polygonCoordinates) && obj.raw.polygonCoordinates.length >= 3
+        ? obj.raw.polygonCoordinates
+        : Array.isArray(obj.polygon) && obj.polygon.length >= 3
+          ? obj.polygon
+          : null;
+    const isMine = Boolean(obj.isMine);
+    const rawPriv = obj.raw?.isPrivate ?? obj.raw?.IsPrivate ?? obj.isPrivate;
+    const isPrivate = isMine || rawPriv === true || rawPriv === 'true';
+    const rawSuper = obj.isSuper ?? obj.raw?.isSuper ?? obj.raw?.IsSuper;
+    const isSuper = rawSuper === true || rawSuper === 'true';
+    return {
+      lat,
+      lon,
+      acc: Number.isFinite(acc) && acc > 0 ? acc : null,
+      polygon,
+      isMine,
+      isPrivate,
+      isSuper,
+    };
+  }
+
+  function findPrivateSiteGeoFromCache(placeName, placeId) {
+    try {
+      const raw = localStorage.getItem('ao_private_sites_v1');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.sites) ? parsed.sites : []);
+      const targetId = placeId != null && placeId !== '' ? String(placeId) : null;
+      const targetName = (placeName || '').trim().toLowerCase();
+      for (const site of list) {
+        if (!site) continue;
+        if (targetId && site.id != null && String(site.id) === targetId) {
+          const g = parseGeoCandidate(site);
+          if (g) return { ...g, isMine: true, isPrivate: true };
+        }
+        if (targetName && typeof site.name === 'string' && site.name.trim().toLowerCase() === targetName) {
+          const g = parseGeoCandidate(site);
+          if (g) return { ...g, isMine: true, isPrivate: true };
+        }
+      }
+    } catch {
+      // Ignorer localStorage/JSON-feil
+    }
+    return null;
+  }
+
+  function resolveSelectedSiteGeo() {
+    const placeName = ((dom.placeInput && dom.placeInput.value) || appState.currentPlaceName || '').trim();
+    const placeId = appState.currentPlaceId ?? null;
+    const targetId = placeId != null && placeId !== '' ? String(placeId) : null;
+    const targetName = placeName.toLowerCase();
+
+    if (placeName) {
+      // 1. Direkte lagrede koordinater på appState (så lenge de tilhører valgt lokalitet)
+      const directRaw = appState.currentPlaceCoords;
+      const directMatchesPlace =
+        !directRaw ||
+        (!directRaw._placeName && !directRaw._placeId) ||
+        (targetId && directRaw._placeId && String(directRaw._placeId) === targetId) ||
+        (directRaw._placeName && directRaw._placeName === targetName);
+      const direct = directMatchesPlace ? parseGeoCandidate(directRaw) : null;
+      if (direct) return { ...direct, isSite: true, name: placeName };
+
+      // 2. Oppslag i kjente AO-lokaliteter i minnet
+      const pools = [appState.currentAoSites, appState.lastBboxSites, appState.unfilteredAoSites];
+      for (const pool of pools) {
+        if (!Array.isArray(pool)) continue;
+        for (const site of pool) {
+          if (!site) continue;
+          const idMatch = targetId && site.id != null && String(site.id) === targetId;
+          const nameMatch = targetName && typeof site.name === 'string' && site.name.trim().toLowerCase() === targetName;
+          if (idMatch || nameMatch) {
+            const g = parseGeoCandidate(site);
+            if (g) {
+              appState.currentPlaceCoords = { ...g, _placeName: targetName, _placeId: targetId };
+              return { ...g, isSite: true, name: placeName };
+            }
+          }
+        }
+      }
+
+      // 3. Lagret gjeldende lokalitet fra localStorage
+      const savedPlace = loadCurrentPlace();
+      if (
+        savedPlace &&
+        savedPlace.coords &&
+        ((targetId && savedPlace.placeId != null && String(savedPlace.placeId) === targetId) ||
+          savedPlace.placeName.trim().toLowerCase() === targetName)
+      ) {
+        const g = parseGeoCandidate(savedPlace.coords);
+        if (g) {
+          appState.currentPlaceCoords = g;
+          return { ...g, isSite: true, name: placeName };
+        }
+      }
+
+      // 4. Privat lokalitet i lokal cache
+      const priv = findPrivateSiteGeoFromCache(placeName, placeId);
+      if (priv) {
+        appState.currentPlaceCoords = priv;
+        return { ...priv, isSite: true, name: placeName };
+      }
+
+      // 5. Posisjon fra en observasjon registrert på samme lokalitet
+      if (Array.isArray(appState.observations)) {
+        for (let i = appState.observations.length - 1; i >= 0; i -= 1) {
+          const obs = appState.observations[i];
+          if (!obs || !obs.position) continue;
+          const obsIdMatch = targetId && obs.placeId != null && String(obs.placeId) === targetId;
+          const obsNameMatch = typeof obs.placeName === 'string' && obs.placeName.trim().toLowerCase() === targetName;
+          if (obsIdMatch || obsNameMatch) {
+            const g = parseGeoCandidate(obs.position);
+            if (g) return { ...g, isSite: true, name: placeName };
+          }
+        }
+      }
+    }
+
+    // Fallback når lokalitet mangler koordinater eller ikke er valgt ennå:
+    // sentrer på brukerens posisjon (GPS -> sist kjente -> standard kartsenter)
+    const gps = parseGeoCandidate(appState.currentPosition);
+    if (gps) return { ...gps, isSite: false, name: placeName };
+    const lastKnown = parseGeoCandidate(loadLastKnownPosition());
+    if (lastKnown) return { ...lastKnown, isSite: false, name: placeName };
+    return { ...FELT_DEFAULT_MAP_CENTER, acc: null, polygon: null, isSite: false, name: placeName };
+  }
+
+  function applyMiniMapView(L, geo, { forceCenter = false } = {}) {
+    if (!miniMap || !L || !geo) return;
+    const accent = resolveSiteColor(geo);
+    const key = [
+      geo.isSite ? '1' : '0',
+      geo.name || '',
+      geo.lat.toFixed(5),
+      geo.lon.toFixed(5),
+      geo.acc || 0,
+      geo.polygon ? geo.polygon.length : 0,
+      accent,
+    ].join('|');
+
+    if (miniMapSiteLayer) {
+      miniMapSiteLayer.clearLayers();
+    }
+    if (miniMapUserLayer) {
+      miniMapUserLayer.clearLayers();
+    }
+
+    let boundsToFit = null;
+
+    if (geo.isSite && miniMapSiteLayer) {
+      const addPulseMarker = (isPolyCenter) => {
+        if (typeof L.marker !== 'function' || typeof L.divIcon !== 'function') return;
+        const size = isPolyCenter ? 38 : 48;
+        L.marker([geo.lat, geo.lon], {
+          icon: L.divIcon({
+            className: 'felt-site-pulse-icon',
+            html: `<span class="felt-site-pulse-ring${isPolyCenter ? ' is-polygon-center' : ''}" style="--felt-site-color:${accent}"></span>`,
+            iconSize: [size, size],
+            iconAnchor: [size / 2, size / 2],
+          }),
+          interactive: false,
+          keyboard: false,
+        }).addTo(miniMapSiteLayer);
+      };
+
+      if (geo.polygon && geo.polygon.length >= 3) {
+        const latlngs = geo.polygon
+          .map((c) => [parseFloat(c[1]), parseFloat(c[0])])
+          .filter((pt) => Number.isFinite(pt[0]) && Number.isFinite(pt[1]));
+        if (latlngs.length >= 3) {
+          const poly = L.polygon(latlngs, {
+            color: accent,
+            weight: 2.5,
+            opacity: 0.9,
+            fillColor: accent,
+            fillOpacity: 0.18,
+            className: 'felt-site-shape-pulse',
+          }).addTo(miniMapSiteLayer);
+          if (typeof poly.getBounds === 'function') {
+            boundsToFit = poly.getBounds();
+          }
+        }
+        addPulseMarker(true);
+        L.circleMarker([geo.lat, geo.lon], {
+          radius: 5,
+          color: '#ffffff',
+          weight: 2,
+          fillColor: accent,
+          fillOpacity: 1,
+          className: 'felt-site-dot-pulse',
+        }).addTo(miniMapSiteLayer);
+      } else {
+        if (geo.acc && geo.acc > 0) {
+          L.circle([geo.lat, geo.lon], {
+            radius: geo.acc,
+            color: accent,
+            weight: 2,
+            opacity: 0.8,
+            dashArray: '5 5',
+            fillColor: accent,
+            fillOpacity: 0.12,
+            className: 'felt-site-shape-pulse',
+          }).addTo(miniMapSiteLayer);
+        }
+        addPulseMarker(false);
+        L.circleMarker([geo.lat, geo.lon], {
+          radius: 7,
+          color: '#ffffff',
+          weight: 2.5,
+          fillColor: accent,
+          fillOpacity: 1,
+          className: 'felt-site-dot-pulse',
+        }).addTo(miniMapSiteLayer);
+      }
+    }
+
+    // Vis brukerens egen GPS-posisjon som en diskret blå prikk når tilgjengelig
+    const userPos = appState.currentPosition && !appState.currentPosition.isFallback
+      ? parseGeoCandidate(appState.currentPosition)
+      : null;
+    if (userPos && miniMapUserLayer) {
+      L.circleMarker([userPos.lat, userPos.lon], {
+        radius: 5.5,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: '#2563eb',
+        fillOpacity: 0.95,
+      }).addTo(miniMapUserLayer);
+    }
+
+    if (forceCenter || key !== miniMapLastKey) {
+      miniMapLastKey = key;
+      if (boundsToFit && typeof miniMap.fitBounds === 'function') {
+        miniMap.fitBounds(boundsToFit, { padding: [22, 22], maxZoom: 16, animate: false });
+      } else {
+        const zoom = geo.isSite
+          ? (geo.acc >= 500 ? 13 : geo.acc >= 200 ? 14 : 15)
+          : 13;
+        miniMap.setView([geo.lat, geo.lon], zoom, { animate: false });
+      }
+    }
+  }
+
+  function syncMiniMap({ forceCenter = false } = {}) {
+    const geo = resolveSelectedSiteGeo();
+    miniMapCard.dataset.centerLat = geo.lat.toFixed(5);
+    miniMapCard.dataset.centerLon = geo.lon.toFixed(5);
+    miniMapCard.dataset.hasSite = geo.isSite ? 'true' : 'false';
+    miniMapCard.dataset.siteColor = geo.isSite ? resolveSiteColor(geo) : '';
+
+    if (miniMap && window.L) {
+      applyMiniMapView(window.L, geo, { forceCenter });
+      return;
+    }
+
+    if (miniMapInitStarted) return;
+    miniMapInitStarted = true;
+
+    ensureLeafletLoaded().then((L) => {
+      if (!L || !miniMapCanvas || !miniMapCanvas.isConnected) {
+        miniMapInitStarted = false;
+        return;
+      }
+      if (!miniMap) {
+        const initialGeo = resolveSelectedSiteGeo();
+        miniMap = L.map(miniMapCanvas, {
+          zoomControl: false,
+          attributionControl: false,
+          center: [initialGeo.lat, initialGeo.lon],
+          zoom: initialGeo.isSite ? 15 : 13,
+        });
+        L.tileLayer(FELT_MAP_TOPO_URL, {
+          maxZoom: 18,
+          crossOrigin: true,
+        }).addTo(miniMap);
+        miniMapSiteLayer = L.layerGroup().addTo(miniMap);
+        miniMapUserLayer = L.layerGroup().addTo(miniMap);
+      }
+      applyMiniMapView(L, resolveSelectedSiteGeo(), { forceCenter: true });
+      if (typeof miniMap.invalidateSize === 'function') {
+        miniMap.invalidateSize({ animate: false });
+      }
+    });
+  }
+
+  function refreshMiniMapSizeAndCenter() {
+    if (!miniMap) return;
+    if (typeof miniMap.invalidateSize === 'function') {
+      miniMap.invalidateSize({ animate: false });
+    }
+    syncMiniMap({ forceCenter: true });
+  }
+
+  miniMapRecenterBtn.addEventListener('click', () => {
+    refreshMiniMapSizeAndCenter();
+  });
+
+  miniMapExpandBtn.addEventListener('click', () => {
+    const pinnedMapBtn = document.getElementById('loc-pinned-map-btn');
+    const realMapBtn = document.getElementById('loc-map-btn');
+    if (pinnedMapBtn) pinnedMapBtn.click();
+    else if (realMapBtn) realMapBtn.click();
+  });
+
+  if (typeof ResizeObserver === 'function') {
+    let resizeRaf = null;
+    const mapRo = new ResizeObserver(() => {
+      if (!miniMap) return;
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = null;
+        refreshMiniMapSizeAndCenter();
+      });
+    });
+    mapRo.observe(miniMapCard);
   }
 
   // ------------------------------------------------------------------
@@ -274,9 +723,73 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   // 3. Søkefelt-knapper + Asymmetrisk tommel-cockpit i ② Registrer art
   // ------------------------------------------------------------------
   const searchWrap = dom.input?.closest('.input-wrap');
+  const searchFieldWrap = document.createElement('span');
+  searchFieldWrap.className = 'felt-search-field';
+
+  const searchMirror = document.createElement('span');
+  searchMirror.className = 'felt-search-mirror';
+  searchMirror.setAttribute('aria-hidden', 'true');
+
   const searchCaret = document.createElement('span');
   searchCaret.className = 'felt-search-caret';
   searchCaret.setAttribute('aria-hidden', 'true');
+  searchCaret.style.left = '0px';
+
+  let caretMeasureCtx = null;
+  function measureInputTextWidth(text) {
+    if (!text || !dom.input) return 0;
+    const cs =
+      typeof window !== 'undefined' && typeof window.getComputedStyle === 'function'
+        ? window.getComputedStyle(dom.input)
+        : null;
+    if (cs) {
+      if (cs.fontFamily) searchMirror.style.fontFamily = cs.fontFamily;
+      if (cs.fontSize) searchMirror.style.fontSize = cs.fontSize;
+      if (cs.fontWeight) searchMirror.style.fontWeight = cs.fontWeight;
+      if (cs.letterSpacing) searchMirror.style.letterSpacing = cs.letterSpacing;
+    }
+    searchMirror.textContent = text;
+    const mirrorRect = typeof searchMirror.getBoundingClientRect === 'function'
+      ? searchMirror.getBoundingClientRect().width
+      : 0;
+    const domWidth = mirrorRect || searchMirror.offsetWidth || 0;
+    if (domWidth > 0) return domWidth;
+
+    // Fallback via Canvas 2D når DOM-bredde ikke er målt ennå
+    try {
+      if (!caretMeasureCtx && typeof document !== 'undefined') {
+        const canvas = document.createElement('canvas');
+        caretMeasureCtx = canvas.getContext ? canvas.getContext('2d') : null;
+      }
+      if (caretMeasureCtx) {
+        const fontWeight = (cs && cs.fontWeight) || '600';
+        const fontSize = (cs && cs.fontSize) || '16px';
+        const fontFamily = (cs && cs.fontFamily) || 'sans-serif';
+        caretMeasureCtx.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+        const m = caretMeasureCtx.measureText(text);
+        if (m && m.width > 0) return m.width;
+      }
+    } catch {
+      // Ignorer canvas-feil i testmiljø
+    }
+    // Siste utvei i miljø uten layout/canvas (f.eks. jsdom)
+    return text.length * 9;
+  }
+
+  function syncCaretPosition() {
+    if (!dom.input) return;
+    const text = dom.input.value || '';
+    if (!text) {
+      searchMirror.textContent = '';
+      searchCaret.style.left = '0px';
+      return;
+    }
+    const textWidth = measureInputTextWidth(text);
+    const scrollLeft = dom.input.scrollLeft || 0;
+    const maxLeft = dom.input.clientWidth > 4 ? dom.input.clientWidth - 3 : Infinity;
+    const leftPx = Math.min(maxLeft, Math.max(0, textWidth - scrollLeft + 1));
+    searchCaret.style.left = `${Math.round(leftPx * 10) / 10}px`;
+  }
 
   const clearSearchBtn = document.createElement('button');
   clearSearchBtn.type = 'button';
@@ -302,7 +815,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
   if (searchWrap) {
     if (dom.input) {
-      dom.input.insertAdjacentElement('afterend', searchCaret);
+      dom.input.insertAdjacentElement('beforebegin', searchFieldWrap);
+      searchFieldWrap.appendChild(dom.input);
+      searchFieldWrap.appendChild(searchMirror);
+      searchFieldWrap.appendChild(searchCaret);
     }
     const taleBtn = searchWrap.querySelector('.tale-knapp');
     if (taleBtn) {
@@ -540,6 +1056,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     document.body.classList.add('felt-kb-open', 'felt-thumb-kb-open');
     document.documentElement.style.removeProperty('--felt-vvh');
     document.documentElement.style.removeProperty('--felt-vvt');
+    syncCaretPosition();
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        syncCaretPosition();
+        refreshMiniMapSizeAndCenter();
+      });
+    }
   }
 
   function closeKeyboard() {
@@ -551,6 +1074,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     document.documentElement.style.removeProperty('--felt-vvt');
     if (dom.input && document.activeElement === dom.input) {
       dom.input.blur();
+    }
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(refreshMiniMapSizeAndCenter);
     }
   }
 
@@ -598,6 +1124,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       window.visualViewport.addEventListener('scroll', updateKeyboardViewport);
     }
     window.addEventListener('resize', updateKeyboardViewport);
+    window.addEventListener('resize', syncCaretPosition);
+    if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(syncCaretPosition).catch(() => {});
+    }
   }
 
   if (dom.input) {
@@ -624,6 +1154,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       if (isThumbKbEnabled()) e.preventDefault();
     });
     dom.input.addEventListener('click', handleUserActivateSearch);
+    dom.input.addEventListener('input', syncCaretPosition);
+    dom.input.addEventListener('scroll', syncCaretPosition);
     dom.input.addEventListener('focus', () => {
       if (isThumbKbEnabled()) {
         dom.input.blur();
@@ -690,6 +1222,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
 
     delete dom.input.dataset.pendingClear;
+    if (dom.input.scrollWidth > dom.input.clientWidth) {
+      dom.input.scrollLeft = dom.input.scrollWidth;
+    }
     dom.input.dispatchEvent(new Event('input', { bubbles: true }));
     syncAll();
   }
@@ -1036,16 +1571,74 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     return null;
   }
 
+  function findFeltRowAtPoint(clientX, clientY) {
+    const rowEls = activityGrid.querySelectorAll('.felt-activity-row');
+    for (const rowEl of rowEls) {
+      const r = rowEl.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      if (clientX >= r.left - 8 && clientX <= r.right + 8 && clientY >= r.top - 4 && clientY <= r.bottom + 4) {
+        return rowEl;
+      }
+    }
+    return null;
+  }
+
+  function syncEmptyRowPlaceholders() {
+    const rowEls = activityGrid.querySelectorAll('.felt-activity-row');
+    const hintText = t('felt.activity.drop_here');
+    rowEls.forEach((rowEl) => {
+      const hasPills = rowEl.querySelector('.felt-act-btn') !== null;
+      rowEl.classList.toggle('is-empty-row', !hasPills);
+      let hint = rowEl.querySelector('.felt-activity-drop-hint');
+      if (!hasPills && !hint) {
+        hint = document.createElement('span');
+        hint.className = 'felt-activity-drop-hint';
+        hint.textContent = hintText;
+        rowEl.appendChild(hint);
+      } else if (hasPills && hint) {
+        hint.remove();
+      }
+    });
+  }
+
+  function capturePillRects(ignoreBtn) {
+    const beforeRects = new Map();
+    if (prefersReducedMotion()) return beforeRects;
+    const allPills = activityGrid.querySelectorAll('.felt-act-btn');
+    for (const el of allPills) {
+      if (el !== ignoreBtn) beforeRects.set(el, el.getBoundingClientRect());
+    }
+    return beforeRects;
+  }
+
+  function animatePillFlip(beforeRects) {
+    if (!beforeRects || beforeRects.size === 0) return;
+    for (const [el, prev] of beforeRects.entries()) {
+      const running = pillFlipAnims.get(el);
+      if (running) {
+        running.cancel();
+        pillFlipAnims.delete(el);
+      }
+      const next = el.getBoundingClientRect();
+      const dx = prev.left - next.left;
+      const dy = prev.top - next.top;
+      if ((Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) && typeof el.animate === 'function') {
+        const anim = el.animate(
+          [{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }],
+          { duration: PILL_FLIP_MS, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
+        );
+        pillFlipAnims.set(el, anim);
+        anim.onfinish = () => {
+          if (pillFlipAnims.get(el) === anim) pillFlipAnims.delete(el);
+        };
+      }
+    }
+  }
+
   function swapPillsWithFlip(draggedBtn, targetBtn) {
     if (!draggedBtn || !targetBtn || draggedBtn === targetBtn) return false;
     const allPills = Array.from(activityGrid.querySelectorAll('.felt-act-btn'));
-    const animate = !prefersReducedMotion();
-    const beforeRects = new Map();
-    if (animate) {
-      for (const el of allPills) {
-        if (el !== draggedBtn) beforeRects.set(el, el.getBoundingClientRect());
-      }
-    }
+    const beforeRects = capturePillRects(draggedBtn);
 
     const draggedIdx = allPills.indexOf(draggedBtn);
     const targetIdx = allPills.indexOf(targetBtn);
@@ -1059,41 +1652,106 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       targetParent.insertBefore(draggedBtn, targetBtn);
     }
 
-    if (animate) {
-      for (const [el, prev] of beforeRects.entries()) {
-        const running = pillFlipAnims.get(el);
-        if (running) {
-          running.cancel();
-          pillFlipAnims.delete(el);
-        }
-        const next = el.getBoundingClientRect();
-        const dx = prev.left - next.left;
-        const dy = prev.top - next.top;
-        if ((Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) && typeof el.animate === 'function') {
-          const anim = el.animate(
-            [{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }],
-            { duration: PILL_FLIP_MS, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
-          );
-          pillFlipAnims.set(el, anim);
-          anim.onfinish = () => {
-            if (pillFlipAnims.get(el) === anim) pillFlipAnims.delete(el);
-          };
+    syncEmptyRowPlaceholders();
+    animatePillFlip(beforeRects);
+    return true;
+  }
+
+  function movePillIntoRowWithFlip(draggedBtn, targetRow, clientX) {
+    if (!draggedBtn || !targetRow) return false;
+    const otherPills = Array.from(targetRow.querySelectorAll('.felt-act-btn')).filter((el) => el !== draggedBtn);
+    let insertBeforeEl = null;
+    if (Number.isFinite(clientX)) {
+      for (const pill of otherPills) {
+        const r = pill.getBoundingClientRect();
+        if (r.width > 0 && clientX < r.left + r.width / 2) {
+          insertBeforeEl = pill;
+          break;
         }
       }
     }
+
+    // Allerede på nøyaktig riktig plass i samme rad?
+    if (draggedBtn.parentNode === targetRow) {
+      const nextEl = draggedBtn.nextElementSibling;
+      const nextPill = nextEl && nextEl.classList.contains('felt-act-btn') ? nextEl : null;
+      if (nextPill === insertBeforeEl) return false;
+    }
+
+    const beforeRects = capturePillRects(draggedBtn);
+    if (insertBeforeEl) {
+      targetRow.insertBefore(draggedBtn, insertBeforeEl);
+    } else {
+      targetRow.appendChild(draggedBtn);
+    }
+
+    syncEmptyRowPlaceholders();
+    animatePillFlip(beforeRects);
     return true;
+  }
+
+  function clearRowDropTargets() {
+    activityGrid.querySelectorAll('.felt-activity-row.is-row-drop-target').forEach((el) => {
+      el.classList.remove('is-row-drop-target');
+    });
   }
 
   function saveDomPillOrder() {
     const gid = getActiveSpeciesGroupId();
     const current = loadActivityPills(gid);
+    const rowEls = Array.from(activityGrid.querySelectorAll('.felt-activity-row'));
     const domIdxs = Array.from(activityGrid.querySelectorAll('.felt-act-btn'))
       .map((b) => Number(b.dataset.feltActIdx))
       .filter((i) => Number.isFinite(i) && i >= 0 && i < current.length);
     if (domIdxs.length !== current.length) return;
     const reordered = domIdxs.map((i) => current[i]);
     saveActivityPills(reordered, gid);
+    if (rowEls.length >= 2) {
+      saveActivityRow1Count(rowEls[0].querySelectorAll('.felt-act-btn').length, gid);
+    }
     syncActivityUI();
+  }
+
+  function moveActivityPillToRow(fromIndex, fromRow, toRow, targetIndex = null) {
+    const gid = getActiveSpeciesGroupId();
+    const current = loadActivityPills(gid);
+    if (fromIndex < 0 || fromIndex >= current.length) return false;
+
+    const rowEls = Array.from(activityGrid.querySelectorAll('.felt-activity-row'));
+    const currentRow0Count = rowEls[0] ? rowEls[0].querySelectorAll('.felt-act-btn').length : 0;
+
+    if (targetIndex !== null && targetIndex >= 0 && targetIndex < current.length) {
+      if (fromIndex === targetIndex && fromRow === toRow) return false;
+      const next = current.slice();
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(targetIndex, 0, moved);
+      let nextRow0Count = currentRow0Count;
+      if (fromRow === 0 && toRow === 1) nextRow0Count = Math.max(0, currentRow0Count - 1);
+      else if (fromRow === 1 && toRow === 0) nextRow0Count = Math.min(next.length, currentRow0Count + 1);
+      saveActivityPills(next, gid);
+      saveActivityRow1Count(nextRow0Count, gid);
+      syncActivityUI();
+      return true;
+    }
+
+    // Sluppet på en rad (tom rad eller åpen plass i raden)
+    const row0Items = current.slice(0, currentRow0Count);
+    const row1Items = current.slice(currentRow0Count);
+    let moved;
+    if (fromRow === 0 && fromIndex < row0Items.length) {
+      [moved] = row0Items.splice(fromIndex, 1);
+    } else if (fromIndex >= currentRow0Count) {
+      [moved] = row1Items.splice(fromIndex - currentRow0Count, 1);
+    } else {
+      return false;
+    }
+    if (toRow === 0) row0Items.push(moved);
+    else row1Items.push(moved);
+
+    saveActivityPills([...row0Items, ...row1Items], gid);
+    saveActivityRow1Count(row0Items.length, gid);
+    syncActivityUI();
+    return true;
   }
 
   activityGrid.addEventListener('pointerdown', (e) => {
@@ -1148,15 +1806,28 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       dragState.floatingClone.style.top = `${dragState.cloneStartTop + dy}px`;
     }
 
+    clearRowDropTargets();
     const hitEl = findFeltPillAtPoint(e.clientX, e.clientY, dragState.btn);
-    if (hitEl && swapPillsWithFlip(dragState.btn, hitEl)) {
-      dragState.changed = true;
+    if (hitEl) {
+      if (swapPillsWithFlip(dragState.btn, hitEl)) {
+        dragState.changed = true;
+      }
+      return;
+    }
+
+    const hitRow = findFeltRowAtPoint(e.clientX, e.clientY);
+    if (hitRow) {
+      hitRow.classList.add('is-row-drop-target');
+      if (movePillIntoRowWithFlip(dragState.btn, hitRow, e.clientX)) {
+        dragState.changed = true;
+      }
     }
   });
 
   function finishPillDrag(commitReorder) {
     if (!dragState) return;
     clearTimeout(dragState.holdTimer);
+    clearRowDropTargets();
     const { active, changed, btn, floatingClone } = dragState;
     if (floatingClone && floatingClone.parentNode) {
       floatingClone.parentNode.removeChild(floatingClone);
@@ -1183,37 +1854,59 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
   }, true);
 
-  // Støtt også HTML5 dra-og-slepp på PC-mus
+  // Støtt også HTML5 dra-og-slepp på PC-mus (både på piller og på tomme/åpne rader)
   let html5DragFrom = null;
+  let html5DragFromRow = 0;
   activityGrid.addEventListener('dragstart', (e) => {
     const btn = e.target.closest('.felt-act-btn');
     if (!btn) return;
     html5DragFrom = Number(btn.dataset.feltActIdx);
+    html5DragFromRow = Number(btn.closest('.felt-activity-row')?.dataset.feltRow ?? 0);
     btn.classList.add('is-dragging');
     e.dataTransfer?.setData('text/plain', String(html5DragFrom));
   });
   activityGrid.addEventListener('dragover', (e) => {
+    if (html5DragFrom === null) return;
     const btn = e.target.closest('.felt-act-btn');
-    if (!btn || html5DragFrom === null) return;
+    const rowEl = e.target.closest('.felt-activity-row');
+    if (!btn && !rowEl) return;
     e.preventDefault();
     activityGrid.querySelectorAll('.felt-act-btn.is-drop-target').forEach((el) => el.classList.remove('is-drop-target'));
-    if (Number(btn.dataset.feltActIdx) !== html5DragFrom) {
-      btn.classList.add('is-drop-target');
+    clearRowDropTargets();
+    if (btn) {
+      if (Number(btn.dataset.feltActIdx) !== html5DragFrom) {
+        btn.classList.add('is-drop-target');
+      }
+    } else if (rowEl) {
+      rowEl.classList.add('is-row-drop-target');
     }
   });
   activityGrid.addEventListener('drop', (e) => {
+    if (html5DragFrom === null) return;
     const btn = e.target.closest('.felt-act-btn');
-    if (!btn || html5DragFrom === null) return;
+    const rowEl = e.target.closest('.felt-activity-row');
+    if (!btn && !rowEl) return;
     e.preventDefault();
-    const toIdx = Number(btn.dataset.feltActIdx);
     const fromIdx = html5DragFrom;
+    const fromRow = html5DragFromRow;
     html5DragFrom = null;
+    html5DragFromRow = 0;
+    clearRowDropTargets();
     suppressNextPillClick = true;
     setTimeout(() => { suppressNextPillClick = false; }, 120);
-    reorderActivityPills(fromIdx, toIdx);
+    if (btn) {
+      const toIdx = Number(btn.dataset.feltActIdx);
+      const toRow = Number(btn.closest('.felt-activity-row')?.dataset.feltRow ?? 0);
+      moveActivityPillToRow(fromIdx, fromRow, toRow, toIdx);
+    } else if (rowEl) {
+      const toRow = Number(rowEl.dataset.feltRow ?? 0);
+      moveActivityPillToRow(fromIdx, fromRow, toRow, null);
+    }
   });
   activityGrid.addEventListener('dragend', () => {
     html5DragFrom = null;
+    html5DragFromRow = 0;
+    clearRowDropTargets();
     activityGrid.querySelectorAll('.felt-act-btn').forEach((el) => {
       el.classList.remove('is-dragging', 'is-drop-target');
     });
@@ -1340,7 +2033,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       activityHint.textContent = t('felt.activity.tap_to_register', { art: spName });
     }
 
-    const pills = loadActivityPills(getActiveSpeciesGroupId());
+    const gid = getActiveSpeciesGroupId();
+    const pills = loadActivityPills(gid);
     const decorated = pills.map((p, idx) => {
       const labelNb = p.label ?? '';
       const translated = activityDisplayName(labelNb);
@@ -1349,21 +2043,43 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       return { p, idx, labelNb, translated, display, isShort: display.length <= 3 };
     });
 
-    const rows = splitPillsIntoBalancedRows(decorated);
+    const customRow1Count = loadActivityRow1Count(gid);
+    let rows;
+    if (customRow1Count !== null) {
+      const split = Math.max(0, Math.min(decorated.length, customRow1Count));
+      rows = [decorated.slice(0, split), decorated.slice(split)];
+    } else {
+      const balanced = splitPillsIntoBalancedRows(decorated);
+      if (balanced.length === 0) {
+        rows = [[], []];
+      } else if (balanced.length === 1) {
+        rows = [[], balanced[0]];
+      } else if (balanced.length === 2) {
+        rows = balanced;
+      } else {
+        rows = [balanced.slice(0, -1).flat(), balanced[balanced.length - 1]];
+      }
+    }
+
     const maxRowWidth = Math.max(0, ...rows.map(estimatePillRowWidthPx));
     moreActBtn.textContent = maxRowWidth <= 200 ? t('felt.activity.more_full') : t('felt.activity.more');
     moreActBtn.title = t('felt.activity.more_full');
 
+    const dropHintText = escapeHtml(t('felt.activity.drop_here'));
     activityGrid.innerHTML = rows
       .map(
-        (row) => `
-          <div class="felt-activity-row">
-            ${row
-              .map(
-                ({ p, idx, labelNb, translated, display, isShort }) =>
-                  `<button type="button" draggable="true" class="felt-act-btn${isShort ? ' is-short-pill' : ''}" data-felt-act-idx="${idx}" data-felt-act-val="${escapeHtml(p.value ?? '')}" data-felt-act-nb="${escapeHtml(labelNb)}" title="${escapeHtml(translated)}">${escapeHtml(display)}</button>`
-              )
-              .join('')}
+        (row, rowIdx) => `
+          <div class="felt-activity-row${row.length === 0 ? ' is-empty-row' : ''}" data-felt-row="${rowIdx}">
+            ${
+              row.length === 0
+                ? `<span class="felt-activity-drop-hint">${dropHintText}</span>`
+                : row
+                    .map(
+                      ({ p, idx, labelNb, translated, display, isShort }) =>
+                        `<button type="button" draggable="true" class="felt-act-btn${isShort ? ' is-short-pill' : ''}" data-felt-act-idx="${idx}" data-felt-act-val="${escapeHtml(p.value ?? '')}" data-felt-act-nb="${escapeHtml(labelNb)}" title="${escapeHtml(translated)}">${escapeHtml(display)}</button>`
+                    )
+                    .join('')
+            }
           </div>
         `
       )
@@ -1440,6 +2156,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         dom.input.classList.contains('species-selected'))
     );
     searchCaret.hidden = isSpeciesMarked;
+    syncCaretPosition();
     if (dom.input) {
       dom.input.classList.toggle(
         'is-marked',
@@ -1458,6 +2175,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   function syncAll() {
     syncNavAndLabels();
     syncLocationVisibility();
+    syncMiniMap();
     syncCountUI();
     syncActivityUI();
     syncAttributesAndRail();
@@ -2028,7 +2746,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
   }
 
-  document.addEventListener('lokalitet:valgt', activateSearchKeyboard);
+  document.addEventListener('lokalitet:valgt', () => {
+    syncMiniMap({ forceCenter: true });
+    activateSearchKeyboard();
+  });
+  document.addEventListener('lokalitet:posisjon-oppdatert', () => {
+    syncMiniMap();
+  });
 
   // Reager på alle ekte skjema-, liste- og språkhendelser
   const syncEvents = ['input', 'change'];
@@ -2066,6 +2790,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
   return {
     syncAll,
+    syncMiniMap,
     activateSearchKeyboard,
     openSiteSheet,
     openListSheet,

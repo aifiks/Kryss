@@ -165,7 +165,7 @@ const MAX_FAMILIAR = 1;
 export async function searchOfflineSpecies(term, includeSubtaxa = false, userLanguage = undefined) {
   const list = await loadOfflineSpecies();
   const q = (term || '').trim().toLowerCase();
-  if (q.length < 2) return [];
+  if (q.length < 1) return [];
 
   const activeLang = getDefaultUserLanguage(userLanguage);
   const candidates = [];

@@ -345,6 +345,7 @@ export default {
   'felt.activity.sheet_commit_title': 'Vel aktivitet (registrerer)',
   'felt.activity.tap_to_register': 'Trykk for å registrera {art}',
   'felt.activity.tap_generic': 'Trykk for å registrera',
+  'felt.activity.drop_here': 'Plasser snøggknapp her',
   'felt.count.ca_short': 'ca.',
   'felt.kb.hide': 'Skjul tastatur',
   'felt.kb.next': 'Neste',

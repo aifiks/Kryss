@@ -142,10 +142,21 @@ describe('loadOfflineSpecies', () => {
 
 describe('searchOfflineSpecies', () => {
   // Grunnleggende
-  it('should return empty array for short term', async () => {
-    expect(await searchOfflineSpecies('a')).toEqual([]);
+  it('should return empty array for empty term', async () => {
     expect(await searchOfflineSpecies('')).toEqual([]);
     expect(await searchOfflineSpecies(' ')).toEqual([]);
+  });
+
+  it('should find species on single-letter search (e.g. "k" or "s")', async () => {
+    const kResults = await searchOfflineSpecies('k');
+    expect(kResults.some(r => r.taxonName === 'Kjøttmeis')).toBe(true);
+    expect(kResults.every(r =>
+      (r.nynorsk || r.taxonName).toLowerCase().startsWith('k') ||
+      r.taxonName.toLowerCase().startsWith('k')
+    )).toBe(true);
+
+    const sResults = await searchOfflineSpecies('s');
+    expect(sResults.some(r => r.taxonName === 'Svartmeis')).toBe(true);
   });
 
   it('should find species by Norwegian name', async () => {

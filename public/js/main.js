@@ -52,7 +52,7 @@ import { handleExport, handleCopy, handleCopyAndOpen, handleClear, handleDirectS
   from './export-operations.js?v=v1.75.5';
 import { openShareDialog } from './share.js';
 import { initAutocomplete } from './autocomplete.js?v=v1.75.5';
-import { initNewsSplash } from './news-splash.js?v=v1.75.5';
+import { initNewsSplash } from './news-splash.js?v=v1.75.15';
 import { initFirstRunHint, shouldShowHint } from './first-run-hint.js?v=v1.75.5';
 import { hentAktivFellestur, forlatFellestur } from './fellestur-client.js';
 import { oppdaterSpeilFraServer, hentSpeilVersjon, lastSpeil } from './fellestur-sync.js';
@@ -67,7 +67,7 @@ import {
   fetchLocationsWithNetworkMode,
   saveOpportunisticOfflineLocations,
   syncNetworkModeToServiceWorker,
-} from './offline-db.js?v=v1.75.5';
+} from './offline-db.js?v=v1.75.15';
 import { hentAoMeldinger, totalAoMeldinger } from './ao-messages.js?v=v1.75.5';
 import { initArtsgruppeVelger } from './species-group-nav.js?v=v1.75.5';
 import { initModalTastatur } from './modal-tastatur.js?v=v1.75.5';
@@ -870,12 +870,62 @@ function varsleLokalitetValgt() {
 
 document.addEventListener('lokalitet:valgt', scrollToArtAntallRow);
 
+function extractSiteCoords(site) {
+  if (!site || typeof site !== 'object') return null;
+  const lat = parseFloat(site.lat ?? site.latitude ?? site.y);
+  const lon = parseFloat(site.lon ?? site.lng ?? site.longitude ?? site.x);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  const coords = { lat, lon };
+  const accVal = parseFloat(site.raw?.accuracy ?? site.raw?.Accuracy ?? site.acc ?? site.accuracy);
+  if (Number.isFinite(accVal) && accVal > 0) coords.acc = accVal;
+  if (site.raw?.isPolygon && Array.isArray(site.raw.polygonCoordinates) && site.raw.polygonCoordinates.length >= 3) {
+    coords.polygon = site.raw.polygonCoordinates;
+  } else if (Array.isArray(site.polygon) && site.polygon.length >= 3) {
+    coords.polygon = site.polygon;
+  }
+  if (typeof site.isMine === 'boolean') coords.isMine = site.isMine;
+  const rawPriv = site.raw?.isPrivate ?? site.raw?.IsPrivate ?? site.isPrivate;
+  if (rawPriv === true || rawPriv === 'true') coords.isPrivate = true;
+  else if (rawPriv === false || rawPriv === 'false') coords.isPrivate = false;
+  const rawSuper = site.isSuper ?? site.raw?.isSuper ?? site.raw?.IsSuper;
+  if (rawSuper === true || rawSuper === 'true') coords.isSuper = true;
+  else if (rawSuper === false || rawSuper === 'false') coords.isSuper = false;
+  return coords;
+}
+
+function findSiteCoordsInState(name, siteId) {
+  const pools = [appState.currentAoSites, appState.lastBboxSites, appState.unfilteredAoSites];
+  const targetId = siteId != null && siteId !== '' ? String(siteId) : null;
+  const targetName = typeof name === 'string' ? name.trim().toLowerCase() : '';
+  for (const pool of pools) {
+    if (!Array.isArray(pool)) continue;
+    for (const site of pool) {
+      if (!site) continue;
+      if (targetId && site.id != null && String(site.id) === targetId) {
+        const c = extractSiteCoords(site);
+        if (c) return c;
+      }
+      if (targetName && typeof site.name === 'string' && site.name.trim().toLowerCase() === targetName) {
+        const c = extractSiteCoords(site);
+        if (c) return c;
+      }
+    }
+  }
+  return null;
+}
+
 function makeSetCurrentPlaceAndUpdate() {
-  return (name, siteId = null) => {
+  return (name, siteId = null, isMine = false, siteObj = null) => {
     avsluttEtterregistrering();
+    const coords = extractSiteCoords(siteObj) || findSiteCoordsInState(name, siteId);
+    if (coords && isMine) {
+      coords.isMine = true;
+      coords.isPrivate = true;
+    }
     appState.currentPlaceName = name;
     appState.currentPlaceId = siteId;
-    saveCurrentPlace(name, siteId);
+    appState.currentPlaceCoords = coords;
+    saveCurrentPlace(name, siteId, coords);
     if (dom.placeInput) {
       dom.placeInput.value = name;
       dom.placeInput.dataset.autofilled = 'true';
@@ -1004,6 +1054,7 @@ function handlePositionUpdate(position, sites, radiusUsed = appState.currentAoSi
   // Første gang et søk faktisk ga lokaliteter, er det noe å avgrense og
   // sortere — da først hører Radius/Sortering hjemme på skjermen.
   updateLocationTuningVisibility();
+  document.dispatchEvent(new CustomEvent('lokalitet:posisjon-oppdatert'));
 
   if (apneKartEtterGps) {
     apneKartEtterGps = false;
@@ -1443,6 +1494,15 @@ async function init() {
   if (selectedLocation) {
     const selectedLocationId = localStorage.getItem('selectedLocationId');
     const valgtId = selectedLocationId ? parseInt(selectedLocationId, 10) || selectedLocationId : null;
+    let valgtCoords = null;
+    try {
+      const rawCoords = localStorage.getItem('selectedLocationCoords');
+      if (rawCoords) valgtCoords = extractSiteCoords(JSON.parse(rawCoords));
+      if (valgtCoords && localStorage.getItem('selectedLocationIsMine') === '1') {
+        valgtCoords.isMine = true;
+        valgtCoords.isPrivate = true;
+      }
+    } catch (_) {}
     if (ventendeEdit && appState.observations[ventendeEdit.index]) {
       editKartvalg = { ...ventendeEdit, placeName: selectedLocation, placeId: valgtId };
     } else if (ventendeGruppe && visitExists(appState.observations, ventendeGruppe.visitKey)) {
@@ -1451,39 +1511,28 @@ async function init() {
       avsluttEtterregistrering();
       appState.currentPlaceName = selectedLocation;
       appState.currentPlaceId = valgtId;
+      appState.currentPlaceCoords = valgtCoords;
       if (dom.placeInput) {
         dom.placeInput.value = selectedLocation;
         dom.placeInput.dataset.autofilled = 'true';
       }
-      saveCurrentPlace(selectedLocation, appState.currentPlaceId);
+      saveCurrentPlace(selectedLocation, appState.currentPlaceId, valgtCoords);
     }
     localStorage.removeItem('selectedLocation');
     localStorage.removeItem('selectedLocationId');
     localStorage.removeItem('selectedLocationIsMine');
+    localStorage.removeItem('selectedLocationCoords');
   } else if (ventendeEdit && appState.observations[ventendeEdit.index]) {
     editKartvalg = ventendeEdit;
   }
   if (!selectedLocation || gruppeKartvalg || editKartvalg) {
-    // Ingen eksplisitt kartvalg akkurat nå — gjenopprett lokasjonen brukeren
-    // satt FØR en reload (Mac/PC uten GPS mister ellers valget ved hver
-    // Cmd+R, siden loadState() over kun kan gjette den fra siste lagrede
-    // OBSERVASJON). Kun fersk innenfor CURRENT_PLACE_TTL (storage.js) —
-    // en ukes gammel lokasjon skal ikke dukke opp uoppfordret.
-    //
-    // Bevisst prioritet: dette vinner over loadState() sin gjetning fra siste
-    // observasjon, selv om den gjetningen akkurat ble satt over. Det er selve
-    // poenget — den vanlige feilen er at gjetningen peker på et ELDRE sted enn
-    // det brukeren nettopp valgte, ikke omvendt. Kjent, akseptert bieffekt: er
-    // SISTE observasjons sted endret via redigeringsmodalen (ikke via et nytt
-    // lokasjonsvalg) siden forrige eksplisitte valg, og brukeren reloader
-    // innen TTL-vinduet UTEN å velge sted på nytt, vises det gamle valget i
-    // ① i stedet for det nettopp redigerte. Smalt og lavt i konsekvens
-    // (feilutfylt forslagsfelt, ikke feil i lagrede data) — ikke verdt
-    // kompleksiteten av en ekte "hva skjedde sist"-sammenligning for dette.
     const gjeldende = loadCurrentPlace();
     if (gjeldende) {
       appState.currentPlaceName = gjeldende.placeName;
       appState.currentPlaceId = gjeldende.placeId;
+      if (gjeldende.coords) {
+        appState.currentPlaceCoords = gjeldende.coords;
+      }
       if (dom.placeInput) {
         dom.placeInput.value = gjeldende.placeName;
         dom.placeInput.dataset.autofilled = 'true';
@@ -1502,11 +1551,32 @@ async function init() {
   if (dom.placeInput && !autocompleteCleanup) {
     autocompleteCleanup = initAutocomplete(
       dom.placeInput,
-      (name, id) => {
+      (name, id, isMine) => {
         avsluttEtterregistrering();
+        const dsLat = parseFloat(dom.placeInput.dataset.selectedLat);
+        const dsLon = parseFloat(dom.placeInput.dataset.selectedLon);
+        const dsCoords = Number.isFinite(dsLat) && Number.isFinite(dsLon)
+          ? {
+              lat: dsLat,
+              lon: dsLon,
+              isMine: Boolean(isMine),
+              isPrivate: Boolean(isMine) || dom.placeInput.dataset.selectedIsPrivate === '1',
+              isSuper: dom.placeInput.dataset.selectedIsSuper === '1',
+            }
+          : null;
+        const stateCoords = findSiteCoordsInState(name, id);
+        const coords = stateCoords
+          ? {
+              ...stateCoords,
+              isMine: Boolean(isMine || stateCoords.isMine),
+              isPrivate: Boolean(isMine || stateCoords.isPrivate || dsCoords?.isPrivate),
+              isSuper: Boolean(stateCoords.isSuper || dsCoords?.isSuper),
+            }
+          : dsCoords;
         appState.currentPlaceName = name;
         appState.currentPlaceId = id;
-        saveCurrentPlace(name, id);
+        appState.currentPlaceCoords = coords;
+        saveCurrentPlace(name, id, coords);
         dom.placeInput.dataset.autofilled = 'true';
         updateSectionStates(appState, dom);
         collapseLocation();
@@ -1545,7 +1615,7 @@ async function init() {
       // Brukeren opprettet lokasjonen fordi hen er der nå — velg den automatisk
       // som gjeldende lokasjon, i stedet for å la ① stå uendret. Nyopprettede
       // lokasjoner i AO er alltid brukerens egne private lokaliteter.
-      makeSetCurrentPlaceAndUpdate()(name, siteId, true);
+      makeSetCurrentPlaceAndUpdate()(name, siteId, true, appState.currentPosition);
       // Re-hent AO-sites etter opprettelse. Radius fanges i en lokal variabel
       // FØR kallet, slik at et eventuelt radiusbytte fra brukeren mens dette
       // kallet pågår ikke feilmerker resultatet med feil radius i

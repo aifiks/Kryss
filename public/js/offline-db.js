@@ -34,7 +34,7 @@ export const DEFAULT_NETWORK_MODE = 'hybrid';
 // En avvikende URL får nettleseren til å bytte ut workeren ved sidebytte, og da mister
 // den modusen sin fra minnet. Versjonert URL omgår Cloudflares edge-cache av /sw.js,
 // og versjonen oppdateres sammen med de andre treffene ved release.
-export const SERVICE_WORKER_URL = '/sw.js?v=v1.75.5';
+export const SERVICE_WORKER_URL = '/sw.js?v=v1.75.15';
 
 // Trykk på et push-varsel mens appen er åpen: service workeren ber vinduet bytte
 // side når WindowClient.navigate() ikke virker (appvinduet på iPhone). Bare egne sider.
@@ -170,7 +170,20 @@ export async function initNetworkModeAndServiceWorker() {
   const mode = getNetworkMode();
   try {
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && navigator.serviceWorker) {
-      await navigator.serviceWorker.register(SERVICE_WORKER_URL).catch(() => {});
+      // Hvis siden (f.eks. index.html) allerede har registrert /sw.js, ikke overskriv
+      // med en potensielt annen ?v=-streng (som ellers utløser controllerchange-loop).
+      const existingReg =
+        typeof navigator.serviceWorker.getRegistration === 'function'
+          ? await navigator.serviceWorker.getRegistration().catch(() => null)
+          : null;
+      const existingScript =
+        existingReg?.installing?.scriptURL ||
+        existingReg?.waiting?.scriptURL ||
+        existingReg?.active?.scriptURL ||
+        '';
+      if (!existingScript.includes('/sw.js')) {
+        await navigator.serviceWorker.register(SERVICE_WORKER_URL).catch(() => {});
+      }
     }
   } catch {
     // Ignorer dersom Service Worker ikke støttes

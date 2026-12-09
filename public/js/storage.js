@@ -1179,12 +1179,39 @@ export const CURRENT_PLACE_TTL = 6 * 60 * 60 * 1000; // 6 timer
  * @param {string|number|null} placeId
  * @returns {boolean}
  */
-export function saveCurrentPlace(placeName, placeId = null) {
+export function saveCurrentPlace(placeName, placeId = null, placeCoords = null) {
   const name = typeof placeName === 'string' ? placeName.trim() : '';
   if (!name) return false;
 
   try {
     const payload = { placeName: name, placeId: placeId ?? null, timestamp: Date.now() };
+    if (
+      placeCoords &&
+      typeof placeCoords === 'object' &&
+      Number.isFinite(Number(placeCoords.lat)) &&
+      Number.isFinite(Number(placeCoords.lon))
+    ) {
+      const coords = {
+        lat: Number(placeCoords.lat),
+        lon: Number(placeCoords.lon),
+      };
+      if (Number.isFinite(Number(placeCoords.acc)) && Number(placeCoords.acc) > 0) {
+        coords.acc = Number(placeCoords.acc);
+      }
+      if (Array.isArray(placeCoords.polygon) && placeCoords.polygon.length >= 3) {
+        coords.polygon = placeCoords.polygon;
+      }
+      if (typeof placeCoords.isMine === 'boolean') {
+        coords.isMine = placeCoords.isMine;
+      }
+      if (typeof placeCoords.isPrivate === 'boolean') {
+        coords.isPrivate = placeCoords.isPrivate;
+      }
+      if (typeof placeCoords.isSuper === 'boolean') {
+        coords.isSuper = placeCoords.isSuper;
+      }
+      payload.coords = coords;
+    }
     window.localStorage.setItem(CURRENT_PLACE_KEY, JSON.stringify(payload));
     return true;
   } catch (e) {
@@ -1205,7 +1232,7 @@ export function clearCurrentPlace() {
 /**
  * Hent sist lagrede "gjeldende lokasjon", eller null hvis ingen finnes eller
  * den er eldre enn CURRENT_PLACE_TTL.
- * @returns {{placeName: string, placeId: string|number|null}|null}
+ * @returns {{placeName: string, placeId: string|number|null, coords?: {lat: number, lon: number, acc?: number, polygon?: Array}}|null}
  */
 export function loadCurrentPlace() {
   if (typeof window === 'undefined' || !window.localStorage) return null;
@@ -1218,7 +1245,25 @@ export function loadCurrentPlace() {
     const name = typeof parsed.placeName === 'string' ? parsed.placeName.trim() : '';
     if (!name) return null;
     if (typeof parsed.timestamp !== 'number' || Date.now() - parsed.timestamp > CURRENT_PLACE_TTL) return null;
-    return { placeName: name, placeId: parsed.placeId ?? null };
+    const res = { placeName: name, placeId: parsed.placeId ?? null };
+    if (
+      parsed.coords &&
+      typeof parsed.coords === 'object' &&
+      Number.isFinite(Number(parsed.coords.lat)) &&
+      Number.isFinite(Number(parsed.coords.lon))
+    ) {
+      res.coords = {
+        lat: Number(parsed.coords.lat),
+        lon: Number(parsed.coords.lon),
+        ...(Number.isFinite(Number(parsed.coords.acc)) && Number(parsed.coords.acc) > 0
+          ? { acc: Number(parsed.coords.acc) }
+          : {}),
+        ...(Array.isArray(parsed.coords.polygon) && parsed.coords.polygon.length >= 3
+          ? { polygon: parsed.coords.polygon }
+          : {}),
+      };
+    }
+    return res;
   } catch (e) {
     console.warn('Kunne ikke lese gjeldende lokasjon fra localStorage', e);
     return null;

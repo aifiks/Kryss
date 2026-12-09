@@ -227,6 +227,9 @@ body.layout-tommel.page-report .tablet-list-column {
 }
 
 @media (max-width: 899px) {
+  body.layout-tommel.page-report .tablet-list-column {
+    overflow: hidden;
+  }
   body.layout-tommel.page-report .tablet-list-column > .section-liste,
   body.layout-tommel.page-report .tablet-list-column > .section-handlinger,
   body.layout-tommel.page-report .tablet-list-column > div:has(> #clear-btn) {
@@ -323,6 +326,174 @@ body.layout-tommel.page-report .felt-site-empty-text {
   font-size: 13.5px;
   font-weight: 600;
   color: var(--felt-ink-secondary);
+}
+
+/* Minikart mellom lokalitetslinja og nedre trykkeområde */
+body.layout-tommel.page-report .felt-mini-map-card {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 92px;
+  width: 100%;
+  border-radius: 13px;
+  border: 1px solid var(--felt-border);
+  background: var(--felt-subtle);
+  overflow: hidden;
+  isolation: isolate;
+  z-index: 1;
+}
+
+body.layout-tommel.page-report.felt-kb-open .felt-mini-map-card {
+  min-height: 0;
+}
+
+@media (min-width: 900px) {
+  body.layout-tommel.page-report .felt-mini-map-card {
+    flex: 0 0 auto;
+    height: 220px;
+  }
+}
+
+body.layout-tommel.page-report .felt-mini-map-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  background: var(--felt-subtle);
+}
+
+body.layout-tommel.page-report:not(.theme-light) .felt-mini-map-canvas .leaflet-tile-pane {
+  filter: brightness(0.86) contrast(1.05);
+}
+
+body.layout-tommel.page-report .felt-mini-map-controls {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 410;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-mini-map-controls {
+  right: auto;
+  left: 8px;
+}
+
+body.layout-tommel.page-report .felt-mini-map-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid var(--felt-border-strong);
+  background: var(--felt-surface);
+  color: var(--felt-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+  opacity: 0.94;
+}
+
+body.layout-tommel.page-report .felt-mini-map-btn:active {
+  transform: scale(0.95);
+}
+
+body.layout-tommel.page-report .felt-mini-map-attr {
+  position: absolute;
+  bottom: 5px;
+  left: 7px;
+  z-index: 410;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.8);
+  font-size: 10px;
+  line-height: 1.4;
+  pointer-events: auto;
+}
+
+body.layout-tommel.page-report:not(.theme-light) .felt-mini-map-attr {
+  background: rgba(21, 20, 18, 0.78);
+}
+
+body.layout-tommel.page-report .felt-mini-map-attr a {
+  color: var(--felt-ink-secondary);
+  text-decoration: none;
+}
+
+/* Behagelig pulserende markør og lokalitetsform på minikartet */
+body.layout-tommel.page-report .felt-site-pulse-icon {
+  background: transparent !important;
+  border: none !important;
+  pointer-events: none;
+}
+
+body.layout-tommel.page-report .felt-site-pulse-ring {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  --felt-site-color: #22c55e;
+}
+
+body.layout-tommel.page-report .felt-site-pulse-ring::before,
+body.layout-tommel.page-report .felt-site-pulse-ring::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--felt-site-color);
+  opacity: 0;
+  transform: scale(0.32);
+  animation: felt-site-sonar 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+body.layout-tommel.page-report .felt-site-pulse-ring::after {
+  animation-delay: 1.4s;
+}
+
+body.layout-tommel.page-report .felt-site-pulse-ring.is-polygon-center::before,
+body.layout-tommel.page-report .felt-site-pulse-ring.is-polygon-center::after {
+  animation-duration: 3.1s;
+}
+
+body.layout-tommel.page-report .felt-site-shape-pulse {
+  animation: felt-site-shape-breathe 2.8s ease-in-out infinite;
+}
+
+@keyframes felt-site-sonar {
+  0% {
+    transform: scale(0.32);
+    opacity: 0.46;
+  }
+  70% {
+    opacity: 0.12;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+@keyframes felt-site-shape-breathe {
+  0%, 100% {
+    fill-opacity: 0.14;
+    stroke-opacity: 0.82;
+  }
+  50% {
+    fill-opacity: 0.28;
+    stroke-opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.layout-tommel.page-report .felt-site-pulse-ring::before,
+  body.layout-tommel.page-report .felt-site-pulse-ring::after,
+  body.layout-tommel.page-report .felt-site-shape-pulse {
+    animation: none;
+  }
 }
 
 /* ③ Lista di og ④ Send inn – rolige papirkort med hårtynne skillelinjer */
@@ -499,14 +670,20 @@ body.layout-tommel.page-report #results.results:empty {
 }
 
 body.layout-tommel.page-report #results .result-item {
+  flex: 0 0 auto;
+  height: auto;
   min-height: 46px !important;
   padding: 9px 12px !important;
+  border-radius: 0 !important;
+  border-left: none !important;
+  border-right: none !important;
   border-bottom: none !important;
   border-top: 1px solid var(--felt-border) !important;
   background: var(--felt-surface) !important;
   color: var(--felt-ink) !important;
   display: flex;
   align-items: center;
+  box-sizing: border-box;
 }
 
 body.layout-tommel.page-report #results .result-item:first-child {
@@ -514,10 +691,38 @@ body.layout-tommel.page-report #results .result-item:first-child {
   border-bottom: none !important;
 }
 
-body.layout-tommel.page-report[data-hand="right"] #results .result-name-row {
+body.layout-tommel.page-report #results .result-item:last-child {
+  border-top: none !important;
+}
+
+body.layout-tommel.page-report #results .result-name-row {
   width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  row-gap: 2px;
+  line-height: 1.25;
+}
+
+body.layout-tommel.page-report #results .result-name,
+body.layout-tommel.page-report #results .result-sci {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.25;
+}
+
+body.layout-tommel.page-report[data-hand="right"] #results .result-name-row {
   text-align: right;
   justify-content: flex-end;
+}
+
+body.layout-tommel.page-report[data-hand="left"] #results .result-name-row {
+  text-align: left;
+  justify-content: flex-start;
 }
 
 /* Artssøk-linje – ren flex-flyt uten overlapp med forstørrelsesglass eller mikrofon */
@@ -577,10 +782,20 @@ body.layout-tommel.page-report #art-antall-row .tale-knapp {
   border-radius: 7px !important;
 }
 
+body.layout-tommel.page-report .felt-search-field {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+
 body.layout-tommel.page-report #search {
   flex: 1 1 auto !important;
   min-width: 0 !important;
-  width: auto !important;
+  width: 100% !important;
   height: 100% !important;
   font-size: 16px !important;
   font-weight: 600 !important;
@@ -600,19 +815,36 @@ body.layout-tommel.page-report #search.is-marked {
   color: var(--felt-warm) !important;
 }
 
+.felt-search-mirror {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  white-space: pre;
+  pointer-events: none;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  padding: 0;
+  margin: 0;
+}
+
 .felt-search-caret {
   display: none;
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
   width: 2px;
   height: 20px;
   border-radius: 1px;
   background: var(--felt-warm);
-  flex-shrink: 0;
-  margin-left: -4px;
+  pointer-events: none;
   animation: felt-caret-blink 1s steps(1, end) infinite;
 }
 
 body.layout-tommel.page-report.felt-thumb-kb-open .felt-search-caret:not([hidden]) {
-  display: inline-block;
+  display: block;
 }
 
 .felt-search-caret[hidden] {
@@ -987,9 +1219,13 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
   gap: 4px;
 }
 
-.felt-activity-block.is-disabled {
-  opacity: 0.42;
-  pointer-events: none;
+.felt-activity-block.is-disabled .felt-act-btn,
+.felt-activity-block.is-disabled .felt-activity-left .felt-rail-btn.is-more {
+  opacity: 0.45;
+}
+
+.felt-activity-block.is-disabled .felt-activity-row.is-empty-row {
+  opacity: 0.72;
 }
 
 .felt-activity-split {
@@ -1026,7 +1262,9 @@ body.layout-tommel.page-report[data-hand="left"] .felt-activity-split {
 }
 
 .felt-activity-grid {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: calc(100% - 78px);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -1043,11 +1281,59 @@ body.layout-tommel.page-report[data-hand="left"] .felt-activity-grid {
   flex-wrap: nowrap;
   gap: 5px;
   justify-content: flex-end;
+  align-items: center;
   width: 100%;
+  max-width: 100%;
+  min-height: 40px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: 10px;
+  box-sizing: border-box;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.felt-activity-row::-webkit-scrollbar {
+  display: none;
 }
 
 body.layout-tommel.page-report[data-hand="left"] .felt-activity-row {
   justify-content: flex-start;
+}
+
+.felt-activity-row.is-empty-row {
+  min-width: 170px;
+  padding: 0 12px;
+  justify-content: center;
+  border: 1.5px dashed var(--felt-border-strong);
+  background: transparent;
+}
+
+.felt-activity-drop-hint {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--felt-ink-muted);
+  opacity: 0.78;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.felt-activity-row.is-row-drop-target {
+  outline: 1.5px dashed var(--felt-warm);
+  outline-offset: 1px;
+  background: var(--felt-warm-soft);
+}
+
+.felt-activity-row.is-empty-row.is-row-drop-target {
+  outline: none;
+  border-color: var(--felt-warm);
+  background: var(--felt-warm-soft);
+}
+
+.felt-activity-row.is-row-drop-target .felt-activity-drop-hint {
+  color: var(--felt-warm);
+  opacity: 1;
 }
 
 .felt-act-btn {

@@ -255,12 +255,11 @@ async function runSpeciesSearch(term) {
   const seq = ++speciesSearchSeq;
   const q = (term || '').trim();
 
-  if (q.length < 2) {
+  if (!q.length) {
     hideSpeciesResults();
     if (els.speciesStatus) els.speciesStatus.textContent = '';
     if (els.speciesEmpty) {
-      els.speciesEmpty.style.display = q.length ? 'block' : 'none';
-      if (q.length) els.speciesEmpty.textContent = t('species.type_more');
+      els.speciesEmpty.style.display = 'none';
     }
     return;
   }
@@ -282,6 +281,15 @@ async function runSpeciesSearch(term) {
 
   if (seq !== speciesSearchSeq || !isOpen()) return;
   if (els.speciesStatus) els.speciesStatus.textContent = '';
+
+  if (res.source === 'short') {
+    hideSpeciesResults();
+    if (els.speciesEmpty) {
+      els.speciesEmpty.style.display = 'block';
+      els.speciesEmpty.textContent = t('species.type_more');
+    }
+    return;
+  }
 
   speciesResults = res.results;
   speciesActiveIndex = speciesResults.length ? 0 : -1;

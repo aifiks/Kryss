@@ -571,4 +571,232 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(caret.hidden).toBe(true);
     expect(dom.input.classList.contains('is-marked')).toBe(true);
   });
+
+  it('plasserer blinkende markør rett etter siste skrevne bokstav og flytter den ved skriving og sletting', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildReportDom();
+    initFeltLayout({ observations: [], selectedSpecies: null }, dom, {});
+
+    const fieldWrap = document.querySelector('.felt-search-field');
+    const caret = document.querySelector('.felt-search-caret');
+    const kbWrap = document.getElementById('felt-thumb-kb');
+
+    expect(fieldWrap).not.toBeNull();
+    expect(caret.parentElement).toBe(fieldWrap);
+    expect(dom.input.parentElement).toBe(fieldWrap);
+
+    // Tomt felt -> markør helt til venstre (0px)
+    dom.input.click();
+    expect(caret.hidden).toBe(false);
+    expect(parseFloat(caret.style.left)).toBe(0);
+
+    // Skriv bokstaver -> markøren flytter seg til høyre etter hvert tegn
+    kbWrap.querySelector('[data-kb-key="g"]').click();
+    const leftAfter1 = parseFloat(caret.style.left);
+    expect(leftAfter1).toBeGreaterThan(0);
+
+    kbWrap.querySelector('[data-kb-key="r"]').click();
+    kbWrap.querySelector('[data-kb-key="å"]').click();
+    const leftAfter3 = parseFloat(caret.style.left);
+    expect(leftAfter3).toBeGreaterThan(leftAfter1);
+
+    // Slett ett tegn -> markøren flytter seg tilbake
+    kbWrap.querySelector('[data-kb-key="BACKSPACE"]').click();
+    const leftAfterBack = parseFloat(caret.style.left);
+    expect(leftAfterBack).toBeLessThan(leftAfter3);
+    expect(leftAfterBack).toBeGreaterThan(leftAfter1);
+
+    // Tøm hele søkefeltet -> tilbake til 0px
+    document.getElementById('felt-clear-search').click();
+    expect(parseFloat(caret.style.left)).toBe(0);
+  });
+
+  it('viser minikart mellom lokalitetslinja og trykkeområdet med valgt lokalitet sentrert', async () => {
+    const setViewMock = vi.fn();
+    const invalidateSizeMock = vi.fn();
+    const clearLayersMock = vi.fn();
+    const circleMarkerMock = vi.fn(() => ({ addTo: vi.fn() }));
+    const tileLayerMock = vi.fn(() => ({ addTo: vi.fn() }));
+    const layerGroupMock = vi.fn(() => ({ addTo: vi.fn(() => ({ clearLayers: clearLayersMock })) }));
+    const mapMock = vi.fn(() => ({
+      setView: setViewMock,
+      invalidateSize: invalidateSizeMock,
+    }));
+    window.L = {
+      map: mapMock,
+      tileLayer: tileLayerMock,
+      layerGroup: layerGroupMock,
+      circleMarker: circleMarkerMock,
+      circle: vi.fn(() => ({ addTo: vi.fn() })),
+      polygon: vi.fn(() => ({ addTo: vi.fn(() => ({ getBounds: vi.fn() })) })),
+    };
+
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildReportDom();
+      const state = {
+        observations: [],
+        selectedSpecies: null,
+        currentPlaceName: 'Svortland-Søri',
+        currentPlaceId: 42,
+        currentAoSites: [
+          { id: 42, name: 'Svortland-Søri', lat: 59.7912, lon: 5.2045 },
+          { id: 99, name: 'Bliamonumentet', lat: 59.8123, lon: 5.1889 },
+        ],
+      };
+
+      initFeltLayout(state, dom, {});
+      await Promise.resolve();
+      await Promise.resolve();
+
+      const mapCard = document.getElementById('felt-mini-map-card');
+      const locPinned = document.getElementById('loc-pinned');
+      expect(mapCard).not.toBeNull();
+      expect(mapCard.parentElement).toBe(locPinned.parentElement);
+      expect(mapCard.dataset.hasSite).toBe('true');
+      expect(mapCard.dataset.centerLat).toBe('59.79120');
+      expect(mapCard.dataset.centerLon).toBe('5.20450');
+
+      expect(mapMock).toHaveBeenCalledTimes(1);
+      expect(tileLayerMock).toHaveBeenCalledWith(
+        expect.stringContaining('cache.kartverket.no'),
+        expect.any(Object)
+      );
+      expect(setViewMock).toHaveBeenCalledWith([59.7912, 5.2045], 15, { animate: false });
+      expect(circleMarkerMock).toHaveBeenCalledWith([59.7912, 5.2045], expect.any(Object));
+
+      // Bytte lokalitet -> sentrerer på ny valgt lokalitet
+      state.currentPlaceName = 'Bliamonumentet';
+      state.currentPlaceId = 99;
+      dom.placeInput.value = 'Bliamonumentet';
+      document.dispatchEvent(new CustomEvent('lokalitet:valgt'));
+
+      expect(mapCard.dataset.centerLat).toBe('59.81230');
+      expect(mapCard.dataset.centerLon).toBe('5.18890');
+      expect(setViewMock).toHaveBeenLastCalledWith([59.8123, 5.1889], 15, { animate: false });
+    } finally {
+      delete window.L;
+    }
+  });
+
+  it('lar brukar overstyra kor mange pillar som er i rad 1 og 2, og viser «Plasser snøggknapp her» på tom rad', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    saveActivityPills(
+      [
+        { label: 'Stasjonær', value: 'Stasjonær', short: 'S' },
+        { label: 'Rastende', value: 'Rastende', short: 'R' },
+        { label: 'Overflygende', value: 'Overflygende', short: 'O' },
+        { label: 'Næringssøkende', value: 'Næringssøkende', short: 'N' },
+      ],
+      '8'
+    );
+    const dom = buildReportDom();
+    const state = {
+      observations: [],
+      selectedSpecies: { taxonName: 'Kjøttmeis', nynorsk: 'kjøtmeis' },
+      selectedSpeciesGroup: '8',
+    };
+
+    initFeltLayout(state, dom, {});
+
+    // 4 korte piller havnar som standard på rad 2, med tom rad 1 som viser «Plasser snøggknapp her»
+    let rows = document.querySelectorAll('#felt-activity-grid .felt-activity-row');
+    expect(rows.length).toBe(2);
+    expect(rows[0].classList.contains('is-empty-row')).toBe(true);
+    expect(rows[0].textContent).toContain('Plasser snøggknapp her');
+    expect(rows[1].querySelectorAll('.felt-act-btn').length).toBe(4);
+
+    // Dra ein pill frå rad 2 opp til tom rad 1
+    let pills = document.querySelectorAll('#felt-activity-grid .felt-act-btn');
+    pills[0].dispatchEvent(new Event('dragstart', { bubbles: true }));
+    rows[0].dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true }));
+    rows[0].dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
+
+    rows = document.querySelectorAll('#felt-activity-grid .felt-activity-row');
+    expect(rows[0].classList.contains('is-empty-row')).toBe(false);
+    expect(rows[0].querySelectorAll('.felt-act-btn').length).toBe(1);
+    expect(rows[1].querySelectorAll('.felt-act-btn').length).toBe(3);
+
+    // Dra den eine pillen tilbake ned i rad 2 -> rad 1 blir tom igjen med stipla plasshaldar
+    pills = document.querySelectorAll('#felt-activity-grid .felt-act-btn');
+    pills[0].dispatchEvent(new Event('dragstart', { bubbles: true }));
+    rows[1].dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true }));
+    rows[1].dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
+
+    rows = document.querySelectorAll('#felt-activity-grid .felt-activity-row');
+    expect(rows[0].classList.contains('is-empty-row')).toBe(true);
+    expect(rows[0].querySelector('.felt-activity-drop-hint')?.textContent).toBe('Plasser snøggknapp her');
+    expect(rows[1].querySelectorAll('.felt-act-btn').length).toBe(4);
+  });
+
+  it('bruker same lokalitetsfarge på minikartet som på hovudkartet og legg til pulserande markør', async () => {
+    const circleMarkerMock = vi.fn(() => ({ addTo: vi.fn() }));
+    const markerMock = vi.fn(() => ({ addTo: vi.fn() }));
+    const divIconMock = vi.fn((opts) => opts);
+    window.L = {
+      map: vi.fn(() => ({ setView: vi.fn(), invalidateSize: vi.fn() })),
+      tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
+      layerGroup: vi.fn(() => ({ addTo: vi.fn(() => ({ clearLayers: vi.fn() })) })),
+      circleMarker: circleMarkerMock,
+      marker: markerMock,
+      divIcon: divIconMock,
+      circle: vi.fn(() => ({ addTo: vi.fn() })),
+      polygon: vi.fn(() => ({ addTo: vi.fn(() => ({ getBounds: vi.fn() })) })),
+    };
+
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildReportDom();
+      const state = {
+        observations: [],
+        selectedSpecies: null,
+        currentPlaceName: 'Offentleg',
+        currentPlaceId: 1,
+        currentAoSites: [
+          { id: 1, name: 'Offentleg', lat: 59.79, lon: 5.20 },
+          { id: 2, name: 'Min privat', lat: 59.80, lon: 5.21, isMine: true, isPrivate: true },
+          { id: 3, name: 'Andres privat', lat: 59.81, lon: 5.22, raw: { isPrivate: true } },
+          { id: 4, name: 'Superlok', lat: 59.82, lon: 5.23, isSuper: true },
+        ],
+      };
+
+      initFeltLayout(state, dom, {});
+      await Promise.resolve();
+      await Promise.resolve();
+
+      const mapCard = document.getElementById('felt-mini-map-card');
+      // Offentleg -> grøn (#22c55e) + pulserande markør
+      expect(mapCard.dataset.siteColor).toBe('#22c55e');
+      expect(divIconMock).toHaveBeenCalledWith(expect.objectContaining({ className: 'felt-site-pulse-icon' }));
+      expect(circleMarkerMock).toHaveBeenLastCalledWith(
+        [59.79, 5.20],
+        expect.objectContaining({ fillColor: '#22c55e', className: 'felt-site-dot-pulse' })
+      );
+
+      // Egen privat -> blå (#2563eb)
+      state.currentPlaceName = 'Min privat';
+      state.currentPlaceId = 2;
+      dom.placeInput.value = 'Min privat';
+      document.dispatchEvent(new CustomEvent('lokalitet:valgt'));
+      expect(mapCard.dataset.siteColor).toBe('#2563eb');
+
+      // Andres privat -> grå (#9ca3af)
+      state.currentPlaceName = 'Andres privat';
+      state.currentPlaceId = 3;
+      dom.placeInput.value = 'Andres privat';
+      document.dispatchEvent(new CustomEvent('lokalitet:valgt'));
+      expect(mapCard.dataset.siteColor).toBe('#9ca3af');
+
+      // Superlokalitet -> oransje (#f97316)
+      state.currentPlaceName = 'Superlok';
+      state.currentPlaceId = 4;
+      dom.placeInput.value = 'Superlok';
+      document.dispatchEvent(new CustomEvent('lokalitet:valgt'));
+      expect(mapCard.dataset.siteColor).toBe('#f97316');
+    } finally {
+      delete window.L;
+    }
+  });
 });
+
+

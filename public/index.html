@@ -697,9 +697,17 @@
         navigator.serviceWorker.register(`/sw.js?v=${VERSION}`).catch(() => {});
         const isDevHost = location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.hostname.startsWith('ais-dev-') || location.hostname.startsWith('ais-pre-');
         if (hadController && isDevHost) {
+          const prevScript = navigator.serviceWorker.controller?.scriptURL || '';
+          const reloadKey = `sw_dev_reloaded_${VERSION}`;
           let reloaded = false;
           navigator.serviceWorker.addEventListener('controllerchange', () => {
             if (reloaded) return;
+            const nextScript = navigator.serviceWorker.controller?.scriptURL || '';
+            if (!nextScript || nextScript === prevScript || !nextScript.includes(`v=${VERSION}`)) return;
+            try {
+              if (sessionStorage.getItem(reloadKey) === '1') return;
+              sessionStorage.setItem(reloadKey, '1');
+            } catch {}
             reloaded = true;
             window.location.reload();
           });
