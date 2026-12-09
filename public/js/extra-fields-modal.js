@@ -48,6 +48,7 @@ if (extraModal && extraOpenBtn && extraCloseBtn) {
       (extraPhotoValue && extraPhotoValue.value ? 1 : 0) +
       (lagretProsjekt() ? 1 : 0);
     extraOpenBtn.classList.toggle('has-extra', antallSatt > 0);
+    extraOpenBtn.dataset.extraCount = String(antallSatt);
   }
 
   const extraProjectPicker = initProjectPicker({

@@ -1082,13 +1082,13 @@ body.layout-tommel.page-report.felt-thumb-kb-open .felt-search-caret:not([hidden
 
 .felt-cockpit-top {
   display: grid;
-  grid-template-columns: 82px minmax(0, 1fr);
+  grid-template-columns: 94px minmax(0, 1fr);
   gap: 7px;
   align-items: stretch;
 }
 
 body.layout-tommel.page-report[data-hand="left"] .felt-cockpit-top {
-  grid-template-columns: minmax(0, 1fr) 82px;
+  grid-template-columns: minmax(0, 1fr) 94px;
 }
 
 body.layout-tommel.page-report[data-hand="left"] .felt-side-rail {
@@ -1099,7 +1099,7 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
   order: 1;
 }
 
-/* Sidefelt: Detaljar-knapp i full høyde, sentrert på én linje */
+/* Sidefelt: Detaljar-knapp i full høyde med primærtekst, undertittel og aktiv indikator */
 .felt-side-rail {
   display: flex;
   flex-direction: column;
@@ -1130,17 +1130,75 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
 }
 
 .felt-side-rail .felt-rail-btn {
+  position: relative;
   flex: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 4px 5px;
-  font-size: 11px;
-  line-height: 1;
+  gap: 3px;
+  padding: 6px 4px;
+  font-size: 11.5px;
+  line-height: 1.1;
   white-space: nowrap;
   word-break: normal;
   text-wrap: nowrap;
+}
+
+.felt-extra-title {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.felt-extra-sub {
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1.1;
+  color: var(--felt-ink-secondary);
+  opacity: 0.75;
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+}
+
+.felt-rail-btn.has-value .felt-extra-sub {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.felt-extra-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--felt-warm, #f59e0b);
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.felt-extra-badge:empty {
+  min-width: 8px;
+  width: 8px;
+  height: 8px;
+  padding: 0;
+}
+
+.felt-extra-badge[hidden] {
+  display: none;
 }
 
 .felt-rail-btn[hidden] {

@@ -19,7 +19,7 @@
  *    (med Send inn-boksen rett under lista, i tillegg til egen Send inn-fane).
  */
 
-import { t } from './i18n.js?v=v1.75.18';
+import { t } from './i18n.js?v=v1.75.19';
 import {
   loadActivityPills,
   saveActivityPills,
@@ -1087,7 +1087,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   cockpitGrid.innerHTML = `
     <div class="felt-cockpit-top">
       <div class="felt-side-rail" id="felt-side-rail">
-        <button type="button" class="felt-rail-btn" id="felt-btn-extra"></button>
+        <button type="button" class="felt-rail-btn is-extra" id="felt-btn-extra" aria-expanded="false">
+          <span class="felt-extra-title" id="felt-extra-title"></span>
+          <span class="felt-extra-sub" id="felt-extra-sub"></span>
+          <span class="felt-extra-badge" id="felt-extra-badge" hidden></span>
+        </button>
         <button type="button" class="felt-rail-btn" id="felt-btn-unknown" hidden></button>
       </div>
       <div class="felt-thumb-col" id="felt-thumb-col">
@@ -2392,9 +2396,26 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     subtaxaBtn.classList.toggle('has-value', subActive);
 
     const extraBtn = cockpitGrid.querySelector('#felt-btn-extra');
-    const hasExtra = document.getElementById('extra-fields-open-btn')?.classList.contains('has-extra');
-    extraBtn.textContent = t('felt.detail.extra');
-    extraBtn.classList.toggle('has-value', Boolean(hasExtra));
+    const extraOpenBtnReal = document.getElementById('extra-fields-open-btn');
+    const extraModalEl = document.getElementById('extra-fields-modal');
+    const isExtraOpen = Boolean(extraModalEl && extraModalEl.style.display === 'flex');
+    const extraCount = Number(extraOpenBtnReal?.dataset?.extraCount || 0);
+    const hasExtra = Boolean(extraOpenBtnReal?.classList.contains('has-extra')) || extraCount > 0;
+    const extraTitleEl = extraBtn.querySelector('#felt-extra-title');
+    const extraSubEl = extraBtn.querySelector('#felt-extra-sub');
+    const extraBadgeEl = extraBtn.querySelector('#felt-extra-badge');
+    if (extraTitleEl) {
+      extraTitleEl.textContent = `${t('felt.detail.extra')} ${isExtraOpen ? '▴' : '▾'}`;
+    }
+    if (extraSubEl) {
+      extraSubEl.textContent = t('felt.detail.extra_sub');
+    }
+    if (extraBadgeEl) {
+      extraBadgeEl.hidden = !hasExtra;
+      extraBadgeEl.textContent = extraCount > 0 ? String(extraCount) : '';
+    }
+    extraBtn.setAttribute('aria-expanded', String(isExtraOpen));
+    extraBtn.classList.toggle('has-value', hasExtra);
 
     const medobsBtn = cockpitGrid.querySelector('#felt-btn-medobs');
     const activeMedobsCount = loadMedobs().filter((m) => m && m.active && m.name).length;
@@ -3041,7 +3062,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   if (locSection) mo.observe(locSection, { attributes: true, attributeFilter: ['style'] });
   if (dom.activitySelect) mo.observe(dom.activitySelect, { childList: true, attributes: true });
   const extraBtnReal = document.getElementById('extra-fields-open-btn');
-  if (extraBtnReal) mo.observe(extraBtnReal, { attributes: true, attributeFilter: ['class'] });
+  if (extraBtnReal) mo.observe(extraBtnReal, { attributes: true, attributeFilter: ['class', 'data-extra-count'] });
+  const extraModalReal = document.getElementById('extra-fields-modal');
+  if (extraModalReal) mo.observe(extraModalReal, { attributes: true, attributeFilter: ['style'] });
 
   document.addEventListener('i18n:language-changed', syncAll);
   document.addEventListener('obs:utkast-gjenopprettet', syncAll);
