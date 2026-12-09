@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://ao.efugl.no/sitemap.xml
+Sitemap: https://ao.ifix.no/sitemap.xml
