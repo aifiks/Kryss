@@ -80,12 +80,13 @@
 
     .map-top-left-bar {
       position: absolute;
-      bottom: calc(36px + env(safe-area-inset-bottom, 0px));
+      bottom: calc(16px + env(safe-area-inset-bottom, 0px));
       left: 10px;
       z-index: 1000;
       display: flex;
-      align-items: center;
-      gap: 8px;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
       pointer-events: none;
     }
 
@@ -94,6 +95,11 @@
       flex-shrink: 0;
       pointer-events: auto;
       min-height: 44px;
+    }
+
+    .map-scale-slot {
+      display: flex;
+      pointer-events: none;
     }
 
     .map-species-group-banner {
@@ -921,13 +927,13 @@
       color: #0f172a;
     }
 
-    /* Midtstilt målestokk-indikator nede med luft mot nedre kant */
-    .leaflet-control-scale {
-      position: fixed !important;
-      bottom: 12px !important;
-      left: 50% !important;
-      transform: translateX(-50%) !important;
+    /* Målestokk-indikator montert under «Attende»-knappen */
+    .map-scale-slot .leaflet-control-scale {
+      position: static !important;
+      transform: none !important;
       margin: 0 !important;
+      float: none !important;
+      clear: none !important;
       z-index: 960 !important;
       pointer-events: none;
     }
@@ -944,6 +950,38 @@
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
       text-align: center;
       white-space: nowrap;
+    }
+
+    /* Venstrehåndsmodus (ao_hand_v1 = 'left'): speilvend alle knapper og kontroller på kartet */
+    body[data-hand="left"] .map-thumb-tools {
+      right: auto;
+      left: 10px;
+      align-items: flex-start;
+    }
+    body[data-hand="left"] .map-thumb-tools .map-control-slot {
+      justify-content: flex-start;
+    }
+    body[data-hand="left"] .map-thumb-tools #offline-area-controls {
+      flex-direction: row-reverse;
+    }
+    body[data-hand="left"] .map-top-left-bar {
+      left: auto;
+      right: 10px;
+      align-items: flex-end;
+    }
+    body[data-hand="left"] .obs-map-summary {
+      right: auto;
+      left: 10px;
+      align-items: flex-start;
+      text-align: left;
+    }
+    body[data-hand="left"] .cancel-pin-btn {
+      right: auto;
+      left: 24px;
+    }
+    body[data-hand="left"] .info-box {
+      right: auto;
+      left: 10px;
     }
 
     .offline-area-limit-msg {
@@ -1173,6 +1211,22 @@
 </head>
 <body>
   <script src="/js/theme.js"></script>
+  <script>
+    (function () {
+      function applyMapHand() {
+        try {
+          document.body.dataset.hand = localStorage.getItem('ao_hand_v1') === 'left' ? 'left' : 'right';
+        } catch {
+          document.body.dataset.hand = 'right';
+        }
+      }
+      applyMapHand();
+      window.addEventListener('pageshow', applyMapHand);
+      window.addEventListener('storage', function (e) {
+        if (e.key === 'ao_hand_v1') applyMapHand();
+      });
+    })();
+  </script>
 
   <!-- Fallback-banner når brukerens GPS-posisjon ikke er tilgjengelig -->
   <div class="missing-location-banner" id="missing-location-banner" role="status" aria-live="polite" data-i18n="map.html_pos_unavailable">Din posisjon er ikke tilgjengelig</div>
@@ -1209,6 +1263,7 @@
   <button type="button" class="map-species-group-banner" id="map-species-group-banner" aria-haspopup="dialog"></button>
   <div class="map-top-left-bar">
     <a href="/" class="back-btn" data-i18n="settings.back_link">← Tilbake</a>
+    <div id="map-slot-scale" class="map-scale-slot"></div>
   </div>
   <button type="button" class="obs-map-summary" id="obs-map-summary" style="display:none;" title="Tilpass kartet til alle funn" data-i18n-attr="title:map.observations.fit_all_title"></button>
   <div class="map-thumb-tools">
@@ -1341,7 +1396,7 @@
        egen HTTP-cache holde fast på en utdatert map.js i opptil 4 timer etter deploy,
        selv om siden lastes på nytt — helt til noe endrer selve URL-en. Samme mønster
        som main.js i index.html. -->
-  <script type="module" src="/js/map.js?v=v1.75.11"></script>
+  <script type="module" src="/js/map.js?v=v1.75.21"></script>
   <script>
     (function() {
       var banner = document.getElementById('map-species-group-banner');

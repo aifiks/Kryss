@@ -539,7 +539,12 @@ map.on('baselayerchange', (e) => {
 updateMapAttribution(activeBaseLayerName);
 
 if (typeof L.control.scale === 'function') {
-  L.control.scale({ metric: true, imperial: false, maxWidth: 140, position: 'bottomleft' }).addTo(map);
+  const scaleControl = L.control.scale({ metric: true, imperial: false, maxWidth: 140, position: 'bottomleft' }).addTo(map);
+  const scaleSlot = document.getElementById('map-slot-scale');
+  if (scaleSlot && typeof scaleControl.getContainer === 'function') {
+    const scaleContainer = scaleControl.getContainer();
+    if (scaleContainer) scaleSlot.appendChild(scaleContainer);
+  }
 }
 
 const mapContainer = document.getElementById('map');
