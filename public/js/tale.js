@@ -17,6 +17,7 @@ import { createAudioRecorder, AudioRecorderError } from './audio-recorder.js';
 import {
   isWhisperModelReady,
   transcribeAudioWithWhisper,
+  warmUpWhisperWorker,
 } from './whisper-manager.js';
 import {
   buildAllSpeciesTargets,
@@ -687,6 +688,8 @@ export function initTale(ctx) {
 
   async function startWhisperOpptak() {
     if (whisperOpptakPaagaar || whisperTenker) return;
+    // Start lasting av WASM-modellen fra Cache Storage parallelt med opptaket
+    void warmUpWhisperWorker();
     try {
       await recorder.start();
       whisperOpptakPaagaar = true;

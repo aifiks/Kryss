@@ -11,7 +11,7 @@ export const WHISPER_MODEL_ID = 'onnx-community/nb-whisper-base-ONNX';
 export const WHISPER_STORAGE_KEY = 'kryss_whisper_model_v1';
 export const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
 export const WHISPER_RUNTIME_CACHE_NAME = 'kryss-whisper-runtime-v1';
-export const WHISPER_APPROX_SIZE_MB = 80;
+export const WHISPER_APPROX_SIZE_MB = 180;
 
 const WORKER_SCRIPT_URL = '/js/whisper-worker.js';
 
@@ -271,6 +271,9 @@ let nextRequestId = 1;
 const pendingRequests = new Map();
 /** @type {Promise<any>|null} */
 let activeDownloadPromise = null;
+/** @type {Promise<void>|null} */
+let activeWarmUpPromise = null;
+let workerWarmedUp = false;
 let lastDownloadProgress = { percent: 0, loadedBytes: 0, totalBytes: 0, file: '', status: '' };
 
 /**
@@ -338,6 +341,8 @@ function getOrCreateWorker() {
     }
     pendingRequests.clear();
     workerInstance = null;
+    workerWarmedUp = false;
+    activeWarmUpPromise = null;
   };
 
   if (typeof workerInstance.addEventListener === 'function') {
@@ -382,10 +387,40 @@ export function terminateWhisperWorker() {
   }
   workerInstance = null;
   activeDownloadPromise = null;
+  activeWarmUpPromise = null;
+  workerWarmedUp = false;
   for (const [, entry] of pendingRequests.entries()) {
     entry.reject(new Error('Talemodell-worker ble avsluttet'));
   }
   pendingRequests.clear();
+}
+
+/**
+ * Forhåndslaster en allerede nedlastet NB-Whisper-modell fra Cache Storage inn i
+ * WASM-worker-minnet (f.eks. idet opptaket starter), slik at transkripsjonen går
+ * raskere når brukeren slipper mikrofonknappen. Starter aldri nettverksnedlasting
+ * dersom modellen ikke allerede er markert som klar.
+ *
+ * @returns {Promise<void>}
+ */
+export function warmUpWhisperWorker() {
+  if (!isWhisperModelReady() || workerWarmedUp || activeDownloadPromise) {
+    return Promise.resolve();
+  }
+  if (activeWarmUpPromise) {
+    return activeWarmUpPromise;
+  }
+  activeWarmUpPromise = sendWorkerRequest({ type: 'preload' })
+    .then(() => {
+      workerWarmedUp = true;
+    })
+    .catch(() => {
+      // Ignorer forhåndslastingsfeil; vanlig transkripsjon vil håndtere eventuelle feil
+    })
+    .finally(() => {
+      activeWarmUpPromise = null;
+    });
+  return activeWarmUpPromise;
 }
 
 /**

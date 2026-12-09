@@ -29,12 +29,12 @@
   }
   // 'dark' = ingen klasse (basetokens gjelder)
 
-  // Layout-valg: 'standard' (default) eller 'tommel' (tommelførst feltlayout)
+  // Layout-valg: 'tommel' (default, tommelførst feltlayout) eller 'standard'
   try {
     var layout = localStorage.getItem('ao_layout_v1');
     var hand = localStorage.getItem('ao_hand_v1');
     if (hand !== 'left' && hand !== 'right') hand = 'right';
-    b.classList.toggle('layout-tommel', layout === 'tommel');
+    b.classList.toggle('layout-tommel', layout !== 'standard');
     b.dataset.hand = hand;
   } catch (e) {}
 

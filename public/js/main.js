@@ -52,8 +52,7 @@ import { handleExport, handleCopy, handleCopyAndOpen, handleClear, handleDirectS
   from './export-operations.js?v=v1.75.5';
 import { openShareDialog } from './share.js';
 import { initAutocomplete } from './autocomplete.js?v=v1.75.5';
-import { initNewsSplash } from './news-splash.js?v=v1.75.15';
-import { initFirstRunHint, shouldShowHint } from './first-run-hint.js?v=v1.75.5';
+import { initFirstRunHint } from './first-run-hint.js?v=v1.75.5';
 import { hentAktivFellestur, forlatFellestur } from './fellestur-client.js';
 import { oppdaterSpeilFraServer, hentSpeilVersjon, lastSpeil } from './fellestur-sync.js';
 import { aktivInnhentetListe, lukkInnhentetListe } from './arbeidsliste-lokal.js';
@@ -1660,12 +1659,6 @@ async function init() {
   }
 
   logPageView();
-  // Skal «👋 Start her»-hintet vises akkurat nå, skal det møte brukeren
-  // først — ikke en teknisk nyhetsmelding om sjeldenhetsvarsel. Nyheten
-  // vises normalt igjen så snart hintet er lukket (eller aldri var aktuelt).
-  if (!shouldShowHint()) {
-    initNewsSplash();
-  }
   initFirstRunHint();
   // Hold modalfelt og Lagre over skjermtastaturet (iOS 26), se modal-tastatur.js
   initModalTastatur();
@@ -2112,7 +2105,7 @@ document.addEventListener('i18n:language-changed', () => {
 // les innlogging og nettverksmodus på nytt så badge og modusvelger aldri er utdatert.
 window.addEventListener('pageshow', () => {
   try {
-    const wantTommel = localStorage.getItem('ao_layout_v1') === 'tommel';
+    const wantTommel = localStorage.getItem('ao_layout_v1') !== 'standard';
     if (wantTommel !== document.body.classList.contains('layout-tommel')) {
       window.location.reload();
       return;
@@ -2160,7 +2153,7 @@ window.addEventListener('DOMContentLoaded', () => {
   const layoutModeNavBtn = document.getElementById('layout-mode-nav-btn');
   if (layoutModeNavBtn) {
     const syncLayoutMenuBtn = () => {
-      const erTommel = localStorage.getItem('ao_layout_v1') === 'tommel';
+      const erTommel = localStorage.getItem('ao_layout_v1') !== 'standard';
       const lbl = document.getElementById('layout-mode-nav-label');
       if (lbl) {
         lbl.textContent = t(erTommel ? 'main.nav.layout_standard' : 'main.nav.layout_tommel');
@@ -2169,7 +2162,7 @@ window.addEventListener('DOMContentLoaded', () => {
     syncLayoutMenuBtn();
     document.addEventListener('i18n:language-changed', syncLayoutMenuBtn);
     layoutModeNavBtn.addEventListener('click', () => {
-      const erTommel = localStorage.getItem('ao_layout_v1') === 'tommel';
+      const erTommel = localStorage.getItem('ao_layout_v1') !== 'standard';
       try {
         localStorage.setItem('ao_layout_v1', erTommel ? 'standard' : 'tommel');
       } catch {

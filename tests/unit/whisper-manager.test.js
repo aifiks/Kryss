@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   WHISPER_MODEL_ID,
@@ -14,8 +16,14 @@ import {
   deleteWhisperModel,
   transcribeAudioWithWhisper,
   terminateWhisperWorker,
+  warmUpWhisperWorker,
   _setWhisperWorkerFactoryForTests,
 } from '../../public/js/whisper-manager.js';
+import {
+  WHISPER_DECODE_OPTIONS,
+  buildWhisperOptions,
+  isDegenerateTranscript,
+} from '../../public/js/whisper-worker.js';
 
 describe('whisper-manager kontekstprompter og formatering', () => {
   it('bygger Modus A-prompt med ~50 representative norske fuglenavn', () => {
@@ -41,6 +49,46 @@ describe('whisper-manager kontekstprompter og formatering', () => {
   it('formaterer byte til MB lesbart', () => {
     expect(formatBytesToMB(80 * 1024 * 1024)).toBe('80,0 MB');
     expect(formatBytesToMB(0)).toBe('0,0 MB');
+  });
+
+  it('beskytter NB-Whisper mot treg 448-token-løkke, WebGPU q8-feil og utropstegn-utdata', () => {
+    expect(WHISPER_DECODE_OPTIONS.max_new_tokens).toBeLessThanOrEqual(32);
+    expect(WHISPER_DECODE_OPTIONS.num_beams).toBe(1);
+    expect(WHISPER_DECODE_OPTIONS.repetition_penalty).toBeGreaterThan(1);
+    expect(WHISPER_DECODE_OPTIONS.no_repeat_ngram_size).toBeGreaterThanOrEqual(2);
+    expect(WHISPER_DECODE_OPTIONS.condition_on_previous_text).toBe(false);
+
+    // Degenerert utdata (token 0 = '!') og støy skal fanges opp
+    expect(isDegenerateTranscript('!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!')).toBe(true);
+    expect(isDegenerateTranscript('.......')).toBe(true);
+    expect(isDegenerateTranscript('')).toBe(true);
+    expect(isDegenerateTranscript('! ! ! a ! ! ! !')).toBe(true);
+
+    // Gyldige norske fugle- og stedsnavn skal slippe gjennom
+    expect(isDegenerateTranscript('lauvsongar')).toBe(false);
+    expect(isDegenerateTranscript('gråsisik, ssp. cabaret')).toBe(false);
+    expect(isDegenerateTranscript('Hiskjo')).toBe(false);
+    expect(isDegenerateTranscript('Å')).toBe(false);
+
+    // Prompt-ID-er skal alltid begrenses godt under 224 tokens
+    const fakeTranscriber = {
+      tokenizer: {
+        get_prompt_ids: () => new Array(250).fill(42),
+      },
+    };
+    const { primary, fallback } = buildWhisperOptions(fakeTranscriber, {
+      language: 'no',
+      task: 'transcribe',
+      initial_prompt: 'Norske fuglenamn: blåmeis.',
+    });
+    expect(primary.prompt_ids.length).toBeLessThanOrEqual(200);
+    expect(primary.max_new_tokens).toBe(WHISPER_DECODE_OPTIONS.max_new_tokens);
+    expect(fallback.prompt_ids).toBeUndefined();
+
+    // q8 skal kjøre på WASM, aldri WebGPU (unngår NaN-logits -> '!' x 448)
+    const workerSrc = readFileSync(resolve(process.cwd(), 'public/js/whisper-worker.js'), 'utf8');
+    expect(workerSrc).not.toContain("device: 'webgpu'");
+    expect(workerSrc).not.toContain("tryDevice('webgpu')");
   });
 });
 
@@ -187,5 +235,22 @@ describe('whisper-manager nedlasting, status, transkripsjon og sletting', () => 
 
     const status = await getWhisperModelStatus();
     expect(status.ready).toBe(false);
+  });
+
+  it('forhåndslaster kun worker når modellen allerede er merket klar', async () => {
+    await warmUpWhisperWorker();
+    expect(lastPostedMessages.length).toBe(0);
+
+    store[WHISPER_STORAGE_KEY] = JSON.stringify({
+      ready: true,
+      modelId: WHISPER_MODEL_ID,
+      bytes: 80 * 1024 * 1024,
+      device: 'wasm',
+    });
+
+    await warmUpWhisperWorker();
+    await warmUpWhisperWorker();
+    const preloads = lastPostedMessages.filter((m) => m.type === 'preload');
+    expect(preloads.length).toBe(1);
   });
 });

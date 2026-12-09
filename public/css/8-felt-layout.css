@@ -746,30 +746,35 @@ body.layout-tommel.page-report .section-observasjon > .row:has(#medobs-open-btn)
   display: none !important;
 }
 
-/* Vertikal rekkefølge i registreringsfeltet */
-body.layout-tommel.page-report .felt-cockpit-grid {
+/* Vertikal rekkefølge i registreringsfeltet:
+   1. Treffliste-anker (vokser oppover over minikartet rett over artssøk)
+   2. Artssøkboksen (#art-antall-row) – like under minikartet
+   3. Tid/varsel/hint
+   4. Cockpit-grid (Antal+ca., Alder+Kjønn, Aktivitet + sidefelt)
+   5. Eget justerbart tommeltastatur (#felt-thumb-kb) når åpent */
+body.layout-tommel.page-report .results-anchor {
+  position: relative;
+  height: 0;
+  margin: 0 0 -6px 0 !important;
   order: 1;
+}
+
+body.layout-tommel.page-report #art-antall-row {
+  order: 2;
+  margin: 0 !important;
+  gap: 0 !important;
+  align-items: center !important;
 }
 
 body.layout-tommel.page-report #datetime-fields,
 body.layout-tommel.page-report #rarity-warning,
 body.layout-tommel.page-report #gender-pair-hint,
 body.layout-tommel.page-report #empty-msg {
-  order: 2;
-}
-
-body.layout-tommel.page-report .results-anchor {
-  position: relative;
-  height: 0;
-  margin: 0 !important;
   order: 3;
 }
 
-body.layout-tommel.page-report #art-antall-row {
+body.layout-tommel.page-report .felt-cockpit-grid {
   order: 4;
-  margin: 0 !important;
-  gap: 0 !important;
-  align-items: center !important;
 }
 
 body.layout-tommel.page-report .felt-thumb-kb-wrap {
@@ -2339,5 +2344,22 @@ body.layout-tommel.page-report .toast {
     flex: 1;
     padding: 0 !important;
     overflow: visible;
+  }
+
+  /* På bred skjerm sitter artssøk øverst i venstre kolonne, så trefflista åpner nedover */
+  body.layout-tommel.page-report #art-antall-row {
+    order: 1;
+  }
+
+  body.layout-tommel.page-report .results-anchor {
+    order: 2;
+    margin: -6px 0 0 0 !important;
+  }
+
+  body.layout-tommel.page-report #results.results {
+    top: 4px !important;
+    bottom: auto !important;
+    flex-direction: column;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24) !important;
   }
 }

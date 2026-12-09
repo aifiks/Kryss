@@ -35,25 +35,48 @@ async function loadTransformers() {
   if (mod && mod.env) {
     mod.env.allowLocalModels = false;
     mod.env.useBrowserCache = true;
+    // Bruk én WASM-tråd når SharedArrayBuffer ikke er tilgjengelig (unngår feil/forsinkelse)
+    if (mod.env.backends?.onnx?.wasm) {
+      const canMultiThread = typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated;
+      if (!canMultiThread) {
+        mod.env.backends.onnx.wasm.numThreads = 1;
+      }
+    }
   }
   transformersModule = mod;
   return mod;
 }
 
 /**
- * Sjekker om WebGPU er tilgjengelig og kan åpne en adapter i denne workeren.
- * @returns {Promise<boolean>}
+ * Raske og løkkesikre dekodingsvalg tilpasset korte fugle- og stedsnavn (1–5 ord).
+ * Begrenser maks antall nye tokens (24 i stedet for Whisper sin standard 448)
+ * og hindrer repetisjonsløkker ved svak tale/hvisking.
  */
-async function hasUsableWebGPU() {
-  try {
-    if (typeof navigator === 'undefined' || !navigator.gpu || typeof navigator.gpu.requestAdapter !== 'function') {
-      return false;
-    }
-    const adapter = await navigator.gpu.requestAdapter();
-    return Boolean(adapter);
-  } catch {
-    return false;
-  }
+export const WHISPER_DECODE_OPTIONS = Object.freeze({
+  max_new_tokens: 24,
+  num_beams: 1,
+  repetition_penalty: 1.2,
+  no_repeat_ngram_size: 3,
+  condition_on_previous_text: false,
+  return_timestamps: false,
+});
+
+/**
+ * Oppdager degenerert Whisper-utdata som kun består av tegnsetting/symboler
+ * (f.eks. «!!!!!!!!!!» eller «......») eller lange repetisjoner av ett tegn.
+ *
+ * @param {string} text
+ * @returns {boolean}
+ */
+export function isDegenerateTranscript(text) {
+  const trimmed = String(text || '').trim();
+  if (!trimmed) return true;
+  const letters = trimmed.match(/[\p{L}\p{N}]/gu);
+  if (!letters || letters.length === 0) return true;
+  if (/(.)\1{5,}/u.test(trimmed)) return true;
+  const nonWord = trimmed.replace(/[\p{L}\p{N}\s-]/gu, '');
+  if (trimmed.length >= 6 && nonWord.length > letters.length) return true;
+  return false;
 }
 
 /**
@@ -104,11 +127,14 @@ function aggregateProgress(progressEvent) {
 }
 
 /**
- * Initialiserer ASR-pipelinen med q8-kvantisering. Prøver WebGPU først hvis støttet,
- * og faller automatisk tilbake til WASM ved feil.
+ * Initialiserer ASR-pipelinen med q8-kvantisering på WASM (CPU SIMD).
+ *
+ * Kjør alltid q8 på WASM fremfor WebGPU: ONNX Runtime WebGPU med q8-kvantisert
+ * Whisper-dekoder kan produsere NaN-logits som dekodes som token-ID 0 («!»)
+ * i opptil 448 steg uten å kaste feil.
  *
  * @param {(info: { status: string, file: string, percent: number, loadedBytes: number, totalBytes: number }) => void} [onProgress]
- * @returns {Promise<{ transcriber: any, device: 'webgpu'|'wasm', totalBytes: number }>}
+ * @returns {Promise<{ transcriber: any, device: 'wasm', totalBytes: number }>}
  */
 async function ensureTranscriber(onProgress) {
   if (transcriberInstance) {
@@ -136,45 +162,25 @@ async function ensureTranscriber(onProgress) {
       }
     };
 
-    const tryDevice = async (device) => {
-      return pipeline(
-        'automatic-speech-recognition',
-        MODEL_ID,
-        {
-          dtype: 'q8',
-          device,
-          progress_callback: progressCallback,
-        },
-      );
-    };
-
-    let device = 'wasm';
-    let instance = null;
-
-    if (await hasUsableWebGPU()) {
-      try {
-        instance = await tryDevice('webgpu');
-        device = 'webgpu';
-      } catch {
-        // Automatisk fallback til WASM dersom WebGPU feiler under lasting/kompilering
-        instance = null;
-      }
-    }
-
-    if (!instance) {
-      instance = await tryDevice('wasm');
-      device = 'wasm';
-    }
+    const instance = await pipeline(
+      'automatic-speech-recognition',
+      MODEL_ID,
+      {
+        dtype: 'q8',
+        device: 'wasm',
+        progress_callback: progressCallback,
+      },
+    );
 
     transcriberInstance = instance;
-    activeDevice = device;
+    activeDevice = 'wasm';
 
     let totalBytes = 0;
     for (const entry of fileProgressMap.values()) {
       totalBytes += entry.total || entry.loaded;
     }
 
-    return { transcriber: instance, device, totalBytes };
+    return { transcriber: instance, device: 'wasm', totalBytes };
   })().catch((err) => {
     transcriberPromise = null;
     transcriberInstance = null;
@@ -186,15 +192,16 @@ async function ensureTranscriber(onProgress) {
 }
 
 /**
- * Bygger transkripsjonsvalg for NB-Whisper med kontekst-bias (initial_prompt / prompt_ids).
+ * Bygger transkripsjonsvalg for NB-Whisper med kontekst-bias (initial_prompt / prompt_ids)
+ * og løkkesikre dekodingsparametre for korte fugle- og lokalitetsnavn.
  * @param {any} transcriber
  * @param {{ language?: string, task?: string, initial_prompt?: string }} options
  */
-function buildWhisperOptions(transcriber, options = {}) {
+export function buildWhisperOptions(transcriber, options = {}) {
   const base = {
+    ...WHISPER_DECODE_OPTIONS,
     language: options.language || 'no',
     task: options.task || 'transcribe',
-    return_timestamps: false,
   };
 
   const promptText = typeof options.initial_prompt === 'string' ? options.initial_prompt.trim() : '';
@@ -208,7 +215,8 @@ function buildWhisperOptions(transcriber, options = {}) {
     if (transcriber?.tokenizer && typeof transcriber.tokenizer.get_prompt_ids === 'function') {
       const promptIds = transcriber.tokenizer.get_prompt_ids(promptText);
       if (promptIds && promptIds.length > 0) {
-        primary.prompt_ids = promptIds;
+        // Hold oss godt innenfor Whispers 224-token-grense for prompt
+        primary.prompt_ids = promptIds.length > 200 ? promptIds.slice(0, 200) : promptIds;
       }
     } else {
       primary.initial_prompt = promptText;
@@ -218,6 +226,11 @@ function buildWhisperOptions(transcriber, options = {}) {
   }
 
   return { primary, fallback: base };
+}
+
+function extractTranscriptText(output) {
+  if (typeof output === 'string') return output.trim();
+  return String(output?.text || '').trim();
 }
 
 /**
@@ -234,22 +247,35 @@ async function runTranscription(audio, options = {}, onProgress) {
   const { primary, fallback } = buildWhisperOptions(transcriber, options);
 
   const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
-  let output;
+  let text = '';
   try {
-    output = await transcriber(audio, primary);
+    const output = await transcriber(audio, primary);
+    text = extractTranscriptText(output);
   } catch (err) {
     // Hvis prompt_ids/initial_prompt ikke støttes av en spesifikk runtime-versjon, prøv uten prompt
     if (primary !== fallback) {
-      output = await transcriber(audio, fallback);
+      const retryOutput = await transcriber(audio, fallback);
+      text = extractTranscriptText(retryOutput);
     } else {
       throw err;
     }
   }
-  const endedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
-  const text = typeof output === 'string'
-    ? output.trim()
-    : String(output?.text || '').trim();
+  // Hvis kontekst-prompt ga tom eller degenerert utdata (f.eks. «!!!!!»), prøv én gang uten prompt
+  if (isDegenerateTranscript(text) && primary !== fallback) {
+    try {
+      const retryOutput = await transcriber(audio, fallback);
+      text = extractTranscriptText(retryOutput);
+    } catch {
+      // Behold opprinnelig utdata og filtrer under
+    }
+  }
+
+  if (isDegenerateTranscript(text)) {
+    text = '';
+  }
+
+  const endedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
   return {
     text,
@@ -276,64 +302,66 @@ async function unloadTranscriber() {
   }
 }
 
-self.addEventListener('message', async (event) => {
-  const msg = event?.data;
-  if (!msg || typeof msg !== 'object') return;
-  const { id, type } = msg;
+if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') {
+  self.addEventListener('message', async (event) => {
+    const msg = event?.data;
+    if (!msg || typeof msg !== 'object') return;
+    const { id, type } = msg;
 
-  const postProgress = (progress) => {
-    self.postMessage({ id, type: 'progress', ...progress });
-  };
+    const postProgress = (progress) => {
+      self.postMessage({ id, type: 'progress', ...progress });
+    };
 
-  try {
-    if (type === 'status') {
+    try {
+      if (type === 'status') {
+        self.postMessage({
+          id,
+          type: 'status',
+          loaded: Boolean(transcriberInstance),
+          device: activeDevice,
+          modelId: MODEL_ID,
+        });
+        return;
+      }
+
+      if (type === 'preload') {
+        const { device, totalBytes } = await ensureTranscriber(postProgress);
+        self.postMessage({
+          id,
+          type: 'ready',
+          device,
+          totalBytes,
+          modelId: MODEL_ID,
+        });
+        return;
+      }
+
+      if (type === 'transcribe') {
+        const audio = msg.audio instanceof Float32Array
+          ? msg.audio
+          : new Float32Array(msg.audio || []);
+        const result = await runTranscription(audio, msg.options || {}, postProgress);
+        self.postMessage({
+          id,
+          type: 'result',
+          ...result,
+        });
+        return;
+      }
+
+      if (type === 'unload') {
+        await unloadTranscriber();
+        self.postMessage({ id, type: 'unloaded' });
+        return;
+      }
+
+      self.postMessage({ id, type: 'error', error: `Ukjent worker-kommando: ${String(type)}` });
+    } catch (err) {
       self.postMessage({
         id,
-        type: 'status',
-        loaded: Boolean(transcriberInstance),
-        device: activeDevice,
-        modelId: MODEL_ID,
+        type: 'error',
+        error: err?.message || String(err || 'Ukjent feil i talemodell-worker'),
       });
-      return;
     }
-
-    if (type === 'preload') {
-      const { device, totalBytes } = await ensureTranscriber(postProgress);
-      self.postMessage({
-        id,
-        type: 'ready',
-        device,
-        totalBytes,
-        modelId: MODEL_ID,
-      });
-      return;
-    }
-
-    if (type === 'transcribe') {
-      const audio = msg.audio instanceof Float32Array
-        ? msg.audio
-        : new Float32Array(msg.audio || []);
-      const result = await runTranscription(audio, msg.options || {}, postProgress);
-      self.postMessage({
-        id,
-        type: 'result',
-        ...result,
-      });
-      return;
-    }
-
-    if (type === 'unload') {
-      await unloadTranscriber();
-      self.postMessage({ id, type: 'unloaded' });
-      return;
-    }
-
-    self.postMessage({ id, type: 'error', error: `Ukjent worker-kommando: ${String(type)}` });
-  } catch (err) {
-    self.postMessage({
-      id,
-      type: 'error',
-      error: err?.message || String(err || 'Ukjent feil i talemodell-worker'),
-    });
-  }
-});
+  });
+}

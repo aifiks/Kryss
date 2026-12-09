@@ -10,7 +10,7 @@
 export const WHISPER_SAMPLE_RATE = 16000;
 export const DEFAULT_MIN_DURATION_SEC = 0.25;
 export const DEFAULT_MAX_DURATION_SEC = 12;
-export const DEFAULT_SILENCE_RMS_THRESHOLD = 0.006;
+export const DEFAULT_SILENCE_RMS_THRESHOLD = 0.0025;
 
 /**
  * Strukturert feilklasse for lydopptak og mikrofonhåndtering.
@@ -177,6 +177,37 @@ export function trimSilence(
     const start = Math.max(0, first - padSamples);
     const end = Math.min(samples.length, last + padSamples + 1);
     return samples.slice(start, end);
+}
+
+/**
+ * Normaliserer lydstyrken slik at svak tale og hvisking får et jevnt lydnivå
+ * som passer NB-Whispers mel-spektrogram, uten å klippe kraftig tale eller
+ * forsterke bakgrunnsstøy ukontrollert.
+ *
+ * @param {Float32Array} samples
+ * @param {number} [targetPeak=0.85]
+ * @param {number} [maxGain=15]
+ * @returns {Float32Array}
+ */
+export function normalizeAudioVolume(samples, targetPeak = 0.85, maxGain = 15) {
+    if (!samples || samples.length === 0) return new Float32Array(0);
+    const peak = computePeak(samples);
+    if (peak <= 1e-6) {
+        return new Float32Array(samples);
+    }
+
+    const gain = Math.min(maxGain, targetPeak / peak);
+    // Ikke juster dersom lydnivået allerede ligger i et godt arbeidsområde
+    if (gain >= 0.95 && gain <= 1.08 && peak <= 0.98) {
+        return new Float32Array(samples);
+    }
+
+    const out = new Float32Array(samples.length);
+    for (let i = 0; i < samples.length; i++) {
+        const scaled = samples[i] * gain;
+        out[i] = scaled > 1 ? 1 : (scaled < -1 ? -1 : scaled);
+    }
+    return out;
 }
 
 /**
@@ -483,10 +514,15 @@ export function createAudioRecorder(options = {}) {
             minDurationSec,
             silenceRmsThreshold,
         });
-        const trimmed = trimSilence(rawSamples, WHISPER_SAMPLE_RATE);
+        const adaptiveTrimThreshold = Math.max(0.0015, Math.min(0.008, metrics.peak * 0.1));
+        const trimmed = trimSilence(rawSamples, WHISPER_SAMPLE_RATE, adaptiveTrimThreshold);
+        const speechSamples = trimmed.length >= Math.round(WHISPER_SAMPLE_RATE * minDurationSec)
+            ? trimmed
+            : rawSamples;
+        const normalizedAudio = normalizeAudioVolume(speechSamples);
 
         return {
-            audio: trimmed.length >= Math.round(WHISPER_SAMPLE_RATE * minDurationSec) ? trimmed : rawSamples,
+            audio: normalizedAudio,
             sampleRate: WHISPER_SAMPLE_RATE,
             durationSec: metrics.durationSec,
             rms: metrics.rms,

@@ -4,9 +4,11 @@ import {
   AudioRecorderError,
   classifyMicrophoneError,
   computeRms,
+  computePeak,
   mixToMono,
   linearResample,
   trimSilence,
+  normalizeAudioVolume,
   validateRecordedAudio,
   createAudioRecorder,
 } from '../../public/js/audio-recorder.js';
@@ -67,6 +69,27 @@ describe('audio-recorder DSP-hjelpere', () => {
     const trimmed = trimSilence(samples, 16000, 0.01, 0.05);
     expect(trimmed.length).toBeLessThan(samples.length);
     expect(trimmed.length).toBeGreaterThan(6000);
+  });
+
+  it('normaliserer svak tale og hvisking opp mot mål-peak uten å klippe', () => {
+    // Svak hvisking med peak ~0.04
+    const whisper = makeSineWave(16000, 0.8, 0.04);
+    const metrics = validateRecordedAudio(whisper);
+    expect(metrics.rms).toBeGreaterThan(0.0025);
+
+    const boosted = normalizeAudioVolume(whisper, 0.85, 15);
+    expect(computePeak(boosted)).toBeCloseTo(0.6, 2); // 0.04 * 15 (maxGain)
+    expect(computePeak(boosted)).toBeLessThanOrEqual(1);
+
+    // Normal tale med peak ~0.25 løftes til ~0.85
+    const normal = makeSineWave(16000, 0.5, 0.25);
+    const boostedNormal = normalizeAudioVolume(normal, 0.85, 15);
+    expect(computePeak(boostedNormal)).toBeCloseTo(0.85, 2);
+
+    // Ren stillhet forblir 0
+    const silent = new Float32Array(1600);
+    const silentOut = normalizeAudioVolume(silent);
+    expect(computePeak(silentOut)).toBe(0);
   });
 
   it('klassifiserer mikrofonfeil riktig', () => {
