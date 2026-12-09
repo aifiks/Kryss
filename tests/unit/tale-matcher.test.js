@@ -92,8 +92,8 @@ describe('matchSpeciesTranscript (Modus A)', () => {
     expect(lauv.raw.scientificName).toBe('Phylloscopus trochilus');
   });
 
-  it('auto-velger art ved bokmåls-transkripsjon av nynorsk/dialekt (>80 % treffsikkerhet)', () => {
-    const res = matchSpeciesTranscript('Løvsanger.', targets, { lang: 'nn' });
+  it('auto-velger art ved bokmåls-transkripsjon av nynorsk/dialekt i sesong (>80 % treffsikkerhet)', () => {
+    const res = matchSpeciesTranscript('Løvsanger.', targets, { lang: 'nn', month: 6 });
     expect(res.topMatch).not.toBeNull();
     expect(res.topMatch.label).toBe('lauvsongar');
     expect(res.topMatch.item.taxonName).toBe('løvsanger');
@@ -102,12 +102,12 @@ describe('matchSpeciesTranscript (Modus A)', () => {
   });
 
   it('matcher underarter både på eget navn og latinsk underartsepitet', () => {
-    const sub1 = matchSpeciesTranscript('brunsisik', targets, { lang: 'nn' });
+    const sub1 = matchSpeciesTranscript('brunsisik', targets, { lang: 'nn', month: 1 });
     expect(sub1.topMatch.item.scientificName).toBe('Acanthis flammea cabaret');
     expect(sub1.topMatch.item.isSub).toBe(true);
     expect(sub1.autoSelect).toBe(true);
 
-    const sub2 = matchSpeciesTranscript('rødvingetrost coburni', targets, { lang: 'nn' });
+    const sub2 = matchSpeciesTranscript('rødvingetrost coburni', targets, { lang: 'nn', month: 5 });
     expect(sub2.topMatch.item.scientificName).toBe('Turdus iliacus coburni');
     expect(sub2.autoSelect).toBe(true);
   });

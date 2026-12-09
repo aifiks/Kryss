@@ -7,6 +7,8 @@
  * - Kontekst-prompting for Modus A (fuglearter/underarter) og Modus B (lokaliteter/stedsnavn)
  */
 
+import { buildSeasonalSpeciesSeedNames } from './species-phenology.js?v=v1.75.24';
+
 export const WHISPER_MODEL_ID = 'onnx-community/nb-whisper-base-ONNX';
 export const WHISPER_STORAGE_KEY = 'kryss_whisper_model_v1';
 export const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
@@ -76,17 +78,37 @@ export const CURATED_BIRD_SEED_NAMES = [
 /**
  * Bygger initial_prompt for Modus A (fuglearter og underarter).
  * Begrenset til maks 50 navn for å holde seg trygt innenfor Whisper sin 224-token-grense.
+ * Når observasjonsmåned (1–12) oppgis, filtreres og prioriteres fonetisk krevende arter
+ * som er i sesong nå (pluss eventuelle lokalt observerte arter).
  *
- * @param {string[]} [extraNames] - Valgfrie ekstra navn (f.eks. nynorsk eller nylig brukte arter)
+ * @param {string[] | { month?: number, extraNames?: string[], localSpeciesNames?: string[], maxNames?: number }} [extraNames]
  * @param {number} [maxNames=50]
+ * @param {{ month?: number, localSpeciesNames?: string[] }} [options]
  * @returns {string}
  */
-export function buildSpeciesInitialPrompt(extraNames = [], maxNames = 50) {
+export function buildSpeciesInitialPrompt(extraNames = [], maxNames = 50, options = {}) {
+  const isOptionsObj = extraNames && !Array.isArray(extraNames) && typeof extraNames === 'object';
+  const resolvedExtra = isOptionsObj ? (extraNames.extraNames || []) : (Array.isArray(extraNames) ? extraNames : []);
+  const resolvedMax = isOptionsObj ? (extraNames.maxNames ?? 50) : maxNames;
+  const resolvedMonth = isOptionsObj ? extraNames.month : options?.month;
+  const localSpeciesNames = isOptionsObj ? (extraNames.localSpeciesNames || []) : (options?.localSpeciesNames || []);
+
+  const cap = Math.max(1, Math.min(55, Number(resolvedMax) || 50));
+
+  if (Number.isInteger(Number(resolvedMonth)) && Number(resolvedMonth) >= 1 && Number(resolvedMonth) <= 12) {
+    const seasonalNames = buildSeasonalSpeciesSeedNames({
+      month: Number(resolvedMonth),
+      extraNames: resolvedExtra,
+      localSpeciesNames,
+      maxNames: cap,
+    });
+    return `Norske fuglenamn: ${seasonalNames.join(', ')}.`;
+  }
+
   const seen = new Set();
   const names = [];
-  const cap = Math.max(1, Math.min(55, Number(maxNames) || 50));
 
-  for (const raw of [...(Array.isArray(extraNames) ? extraNames : []), ...CURATED_BIRD_SEED_NAMES]) {
+  for (const raw of [...localSpeciesNames, ...resolvedExtra, ...CURATED_BIRD_SEED_NAMES]) {
     const clean = String(raw || '').trim();
     if (!clean) continue;
     const key = clean.toLowerCase();
@@ -554,11 +576,15 @@ export async function transcribeAudioWithWhisper(audioFloat32Array, options = {}
   }
 
   const mode = options.mode === 'locality' ? 'locality' : 'species';
+  const activeMonth = options.month ?? (new Date().getMonth() + 1);
   const initialPrompt = typeof options.initialPrompt === 'string' && options.initialPrompt.trim()
     ? options.initialPrompt.trim()
     : mode === 'locality'
       ? buildLocalityInitialPrompt(options.localities || [])
-      : buildSpeciesInitialPrompt(options.speciesSeedNames || []);
+      : buildSpeciesInitialPrompt(options.speciesSeedNames || [], 50, {
+          month: activeMonth,
+          localSpeciesNames: options.localSpeciesNames || [],
+        });
 
   // Kopier bufferen dersom den er delt, slik at overføring (transferable) aldri gjør kallet utrygt
   const audioCopy = new Float32Array(audioFloat32Array);

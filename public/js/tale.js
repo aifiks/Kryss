@@ -18,12 +18,13 @@ import {
   isWhisperModelReady,
   transcribeAudioWithWhisper,
   warmUpWhisperWorker,
-} from './whisper-manager.js';
+} from './whisper-manager.js?v=v1.75.24';
 import {
   buildAllSpeciesTargets,
   matchSpeciesTranscript,
   matchLocalityTranscript,
-} from './tale-matcher.js?v=v1.75.17';
+  readLocalSeasonalContext,
+} from './tale-matcher.js?v=v1.75.24';
 
 const MAKS_SEK = 10;
 const HOLD_THRESHOLD_MS = 350;
@@ -184,19 +185,39 @@ async function hentAlleArtTargets(lang) {
 }
 
 /**
+ * Finner aktiv observasjonsmåned (1–12) fra #obs-date eller dagens dato.
+ *
+ * @returns {number}
+ */
+export function hentObservasjonsMaaned() {
+  if (typeof document !== 'undefined') {
+    const dateVal = document.getElementById('obs-date')?.value || '';
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateVal.trim());
+    if (m) {
+      const monthNum = Number(m[2]);
+      if (monthNum >= 1 && monthNum <= 12) return monthNum;
+    }
+  }
+  return new Date().getMonth() + 1;
+}
+
+/**
  * Matcher en transkripsjon mot hele den lokale arts- og underartsbasen (Modus A).
  * Underarter inkluderes kun når #include-subtaxa er aktivert (eller eksplisitt sendt i options).
+ * Bruker observasjonsmåned (1–12) og lokal lokalitets-/sjeldenhetscache for sesongvekting.
  *
  * @param {string} transcript
  * @param {'nb' | 'nn'} [userLanguage]
- * @param {{ includeSubtaxa?: boolean }} [options]
+ * @param {{ includeSubtaxa?: boolean, month?: number | null | false, seasonalContext?: object }} [options]
  */
 export async function finnBesteArtMedFuzzy(transcript, userLanguage = undefined, options = {}) {
   const lang = userLanguage || hentBrukerSprak();
   const includeSubtaxa = options.includeSubtaxa ?? erUnderartAktivert();
+  const month = options.month !== undefined ? options.month : hentObservasjonsMaaned();
+  const seasonalContext = options.seasonalContext ?? (month ? readLocalSeasonalContext({ month }) : {});
   const targets = await hentAlleArtTargets(lang);
   if (targets.length > 0) {
-    return matchSpeciesTranscript(transcript, targets, { lang, includeSubtaxa });
+    return matchSpeciesTranscript(transcript, targets, { lang, includeSubtaxa, month, seasonalContext });
   }
   // Fallback dersom loadOfflineSpecies ikke er tilgjengelig (f.eks. enkle tester)
   const fallback = await sokArtOgUnderartLokalt(transcript, lang, { includeSubtaxa });
@@ -208,10 +229,12 @@ export async function finnBesteArtMedFuzzy(transcript, userLanguage = undefined,
       topMatch: null,
       candidates: [],
       autoSelect: false,
+      requiresConfirmation: false,
       confidence: 0,
+      month,
     };
   }
-  return matchSpeciesTranscript(transcript, items, { lang, includeSubtaxa });
+  return matchSpeciesTranscript(transcript, items, { lang, includeSubtaxa, month, seasonalContext });
 }
 
 /**
@@ -550,13 +573,22 @@ export function initTale(ctx) {
   }
 
   /**
-   * Behandler transkribert artsresultat (Modus A): velger alltid beste matchende art
-   * fra artslisten (aldri rå tekst/punktum i feltet) og viser hurtigknapper for
-   * alternative arter når treffet er usikkert.
+   * Behandler transkribert artsresultat (Modus A): velger beste matchende art
+   * fra artslisten når den er i sesong, men krever ett-trykks bekreftelse i kandidatboblen
+   * for uvanlige funn utenfor sesong / nasjonale sjeldenheter.
    */
   async function anvendWhisperArtResultat(transcript) {
     const lang = hentBrukerSprak();
-    const match = await finnBesteArtMedFuzzy(transcript, lang);
+    const { state, dom } = ctx || {};
+    const month = hentObservasjonsMaaned();
+    const seasonalContext = readLocalSeasonalContext({
+      month,
+      siteId: state?.currentPlaceId,
+      placeName: dom?.placeInput?.value?.trim() || state?.currentPlaceName || '',
+      areas: state?.currentPlaceAreas,
+      observations: state?.observations,
+    });
+    const match = await finnBesteArtMedFuzzy(transcript, lang, { month, seasonalContext });
 
     if (!match.transcript) {
       visBoble(t('tale.heard_nothing'), true);
@@ -564,6 +596,20 @@ export function initTale(ctx) {
     }
 
     if (match.topMatch) {
+      if (match.requiresConfirmation && match.candidates.length > 0) {
+        visKandidatBoble(
+          t('tale.did_you_mean', { tekst: match.topMatch.label }),
+          match.candidates,
+          (kand) => {
+            velgArtKandidat(kand.item, kand.label);
+            visBoble(`✓ ${kand.label}`, false, 2400);
+          },
+          12000
+        );
+        document.dispatchEvent(new CustomEvent('tale:sokt', { detail: match }));
+        return;
+      }
+
       velgArtKandidat(match.topMatch.item, match.topMatch.label);
       const runnerUps = match.autoSelect
         ? match.candidates.slice(1).filter((c) => c.score >= 0.58)
@@ -684,10 +730,23 @@ export function initTale(ctx) {
       const { audio } = await resultPromise;
       const mode = felt === 'lokasjon' ? 'locality' : 'species';
       const localities = mode === 'locality' ? await hentLokalitetListe() : [];
+      const { state, dom } = ctx || {};
+      const month = hentObservasjonsMaaned();
+      const seasonalCtx = mode === 'species'
+        ? readLocalSeasonalContext({
+            month,
+            siteId: state?.currentPlaceId,
+            placeName: dom?.placeInput?.value?.trim() || state?.currentPlaceName || '',
+            areas: state?.currentPlaceAreas,
+            observations: state?.observations,
+          })
+        : null;
 
       const { text } = await transcribeAudioWithWhisper(audio, {
         mode,
         localities,
+        month,
+        localSpeciesNames: seasonalCtx?.localPromptNames || [],
       });
 
       whisperTenker = false;

@@ -10,6 +10,22 @@
  * fuglestammer som song/sang, veng/ving, trast/trost, måse/måke, kvit/hvit).
  */
 
+import {
+    SEASON_MULTIPLIERS,
+    getSpeciesSeasonProfile,
+    evaluateSpeciesSeasonality,
+    readLocalSeasonalContext,
+    buildSeasonalSpeciesSeedNames,
+} from './species-phenology.js?v=v1.75.24';
+
+export {
+    SEASON_MULTIPLIERS,
+    getSpeciesSeasonProfile,
+    evaluateSpeciesSeasonality,
+    readLocalSeasonalContext,
+    buildSeasonalSpeciesSeedNames,
+};
+
 export const AUTO_SELECT_THRESHOLD = 0.80;
 export const MIN_CANDIDATE_SCORE = 0.42;
 export const MAX_CANDIDATES = 4;
@@ -517,7 +533,7 @@ export function buildAllSpeciesTargets(speciesList, lang = 'nn') {
                 norwegian: nbName,
                 nynorsk: nnName,
                 latin: latinName,
-                antallFunn: sp.antallFunn || 0,
+                antallFunn: typeof sp.antallFunn === 'number' ? sp.antallFunn : null,
                 isSubspecies: Boolean(sp.isSub),
                 raw: aoMainEntry,
                 variants,
@@ -592,8 +608,9 @@ export function buildAllSpeciesTargets(speciesList, lang = 'nn') {
                     label: subLabel,
                     norwegian: subNb || sub.latin,
                     nynorsk: subNn || subNb || sub.latin,
-                    latin: sub.latin,
-                    antallFunn: sub.antallFunn || 0,
+                    latin: fullLatin || sub.latin,
+                    antallFunn: typeof sub.antallFunn === 'number' ? sub.antallFunn : null,
+                    parentAntallFunn: typeof sp.antallFunn === 'number' ? sp.antallFunn : null,
                     isSubspecies: true,
                     parentNor: nbName,
                     parentNynorsk: nnName,
@@ -648,11 +665,20 @@ export function computeSpeciesPriorAdjustment(antallFunn, bestScore, isSubspecie
 }
 
 /**
- * Matcher en tale-transkripsjon mot hele listen av arter og underarter (Modus A).
+ * Matcher en tale-transkripsjon mot hele listen av arter og underarter (Modus A)
+ * med myk sesongvekting basert på observasjonsmåned (1–12).
  *
  * @param {string} transcript
  * @param {Array<object>} speciesListOrTargets — rå norske_arter.json eller forhåndsbygde mål fra buildAllSpeciesTargets()
- * @param {{ lang?: 'nb' | 'nn', maxCandidates?: number, minScore?: number, autoSelectThreshold?: number, includeSubtaxa?: boolean }} [options]
+ * @param {{
+ *   lang?: 'nb' | 'nn',
+ *   maxCandidates?: number,
+ *   minScore?: number,
+ *   autoSelectThreshold?: number,
+ *   includeSubtaxa?: boolean,
+ *   month?: number | null | false,
+ *   seasonalContext?: object,
+ * }} [options]
  */
 export function matchSpeciesTranscript(transcript, speciesListOrTargets, options = {}) {
     const lang = options.lang || 'nn';
@@ -661,6 +687,10 @@ export function matchSpeciesTranscript(transcript, speciesListOrTargets, options
     const autoSelectThreshold = options.autoSelectThreshold ?? AUTO_SELECT_THRESHOLD;
     const alwaysPickBest = options.alwaysPickBest ?? true;
     const includeSubtaxa = options.includeSubtaxa ?? true;
+    const month = options.month === null || options.month === false
+        ? null
+        : (Number(options.month) || (new Date().getMonth() + 1));
+    const seasonalContext = options.seasonalContext || {};
 
     const rawTranscript = cleanTranscriptText(transcript);
     const rawLower = rawTranscript.toLowerCase();
@@ -673,7 +703,9 @@ export function matchSpeciesTranscript(transcript, speciesListOrTargets, options
             topMatch: null,
             candidates: [],
             autoSelect: false,
+            requiresConfirmation: false,
             confidence: 0,
+            month,
         };
     }
 
@@ -688,24 +720,33 @@ export function matchSpeciesTranscript(transcript, speciesListOrTargets, options
         if (!includeSubtaxa && (target.isSubspecies || target.raw?.isSub)) {
             continue;
         }
-        let bestScore = 0;
+        let textScore = 0;
         let matchedVariant = target.label;
 
         for (let i = 0; i < target.normalizedVariants.length; i++) {
             const nv = target.normalizedVariants[i];
             const s = fuzzyScore(queryNorm, nv.norm, rawLower, nv.rawLower);
-            if (s > bestScore) {
-                bestScore = s;
+            if (s > textScore) {
+                textScore = s;
                 matchedVariant = target.variants[i];
             }
         }
 
-        const priorAdjustment = computeSpeciesPriorAdjustment(
-            target.antallFunn,
-            bestScore,
-            target.isSubspecies
-        );
-        const rankScore = bestScore + priorAdjustment;
+        const seasonEval = month
+            ? evaluateSpeciesSeasonality(target, month, seasonalContext)
+            : { multiplier: 1.0, status: 'in_season', category: 'year_round', locallyConfirmed: false };
+
+        const seasonalScore = month
+            ? Math.min(1.0, textScore * seasonEval.multiplier)
+            : textScore;
+
+        const hasKnownFunn = typeof target.antallFunn === 'number';
+        const rawPrior = hasKnownFunn
+            ? computeSpeciesPriorAdjustment(target.antallFunn, textScore, target.isSubspecies)
+            : 0;
+        // Når 0.85-multiplikatoren allerede er brukt på nasjonale sjeldenheter, unngå dobbel nedvekting
+        const priorAdjustment = seasonEval.status === 'rare' ? rawPrior * 0.25 : rawPrior;
+        const rankScore = seasonalScore + priorAdjustment;
 
         const entry = {
             item: target.raw,
@@ -713,13 +754,18 @@ export function matchSpeciesTranscript(transcript, speciesListOrTargets, options
             label: target.label,
             latin: target.latin,
             isSubspecies: target.isSubspecies,
-            score: bestScore,
+            textScore,
+            score: seasonalScore,
+            seasonMultiplier: seasonEval.multiplier,
+            seasonStatus: seasonEval.status,
+            seasonCategory: seasonEval.category,
+            locallyConfirmed: seasonEval.locallyConfirmed,
             rankScore,
-            confidence: Math.round(bestScore * 100),
+            confidence: Math.round(seasonalScore * 100),
             matchedVariant,
         };
 
-        if (bestScore >= minScore) {
+        if (textScore >= minScore || seasonalScore >= minScore) {
             scoredAboveMin.push(entry);
         }
         if (alwaysPickBest) {
@@ -741,25 +787,57 @@ export function matchSpeciesTranscript(transcript, speciesListOrTargets, options
         return (b.target.antallFunn || 0) - (a.target.antallFunn || 0);
     });
 
-    const deduped = [];
+    const uniqueOrdered = [];
     const seenLabels = new Set();
     for (const entry of pool) {
         const key = entry.label.toLowerCase();
         if (seenLabels.has(key)) continue;
         seenLabels.add(key);
-        const { target, rankScore, ...rest } = entry;
-        deduped.push(rest);
-        if (deduped.length >= maxCandidates) break;
+        uniqueOrdered.push(entry);
     }
 
-    const candidates = deduped;
+    const selectedEntries = uniqueOrdered.slice(0, maxCandidates);
+
+    // Garanter at nær-eksakte fonetiske treff (textScore >= 0.92) utenfor sesong eller sjeldne
+    // alltid løftes inn blant de 3 øverste hurtigvalgskandidatene
+    const topThreeKeys = new Set(selectedEntries.slice(0, 3).map((e) => e.label.toLowerCase()));
+    const nearExactOutsideTop3 = uniqueOrdered.find(
+        (e) => e.textScore >= 0.92 && !topThreeKeys.has(e.label.toLowerCase())
+    );
+    if (nearExactOutsideTop3) {
+        const existingIdx = selectedEntries.findIndex(
+            (e) => e.label.toLowerCase() === nearExactOutsideTop3.label.toLowerCase()
+        );
+        if (existingIdx >= 0) {
+            selectedEntries.splice(existingIdx, 1);
+        }
+        const insertAt = Math.min(2, selectedEntries.length);
+        selectedEntries.splice(insertAt, 0, nearExactOutsideTop3);
+        if (selectedEntries.length > maxCandidates) {
+            selectedEntries.length = maxCandidates;
+        }
+    }
+
+    const candidates = selectedEntries.map(({ target, rankScore, ...rest }) => rest);
     const topMatch = candidates[0] || null;
     const runnerUp = candidates[1] || null;
 
-    // Auto-velg når konfidensen er over 80 % og toppkandidaten skiller seg klart fra nr. 2
-    // (eller er tilnærmet eksakt treff >= 94 %)
+    // Hindre auto-valg for arter utenfor sesong eller nasjonale sjeldenheter (med mindre lokalt bekreftet),
+    // slik at brukeren bekrefter uvanlige funn med ett trykk
+    const requiresConfirmation = Boolean(
+        topMatch &&
+        !topMatch.locallyConfirmed &&
+        (topMatch.seasonStatus === 'out_of_season' || topMatch.seasonStatus === 'rare')
+    );
+
+    // Auto-velg når konfidensen er over 80 %, funnet er i sesong/skuldermåned, og toppkandidaten skiller seg klart fra nr. 2
     const clearMargin = !runnerUp || (topMatch.score - runnerUp.score) >= 0.04 || topMatch.score >= 0.94;
-    const autoSelect = Boolean(topMatch && topMatch.score > autoSelectThreshold && clearMargin);
+    const autoSelect = Boolean(
+        topMatch &&
+        !requiresConfirmation &&
+        topMatch.score > autoSelectThreshold &&
+        clearMargin
+    );
 
     return {
         transcript: rawTranscript,
@@ -767,7 +845,9 @@ export function matchSpeciesTranscript(transcript, speciesListOrTargets, options
         topMatch,
         candidates,
         autoSelect,
+        requiresConfirmation,
         confidence: topMatch ? topMatch.confidence : 0,
+        month,
     };
 }
 

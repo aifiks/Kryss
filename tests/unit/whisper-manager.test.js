@@ -46,6 +46,30 @@ describe('whisper-manager kontekstprompter og formatering', () => {
     expect(namesPart.length).toBe(50);
   });
 
+  it('filtrerer og prioriterer dynamisk fonetisk krevende arter i sesong i buildSpeciesInitialPrompt', () => {
+    const janPrompt = buildSpeciesInitialPrompt([], 50, { month: 1, localSpeciesNames: ['vannrikse'] });
+    expect(janPrompt).toContain('vannrikse');
+    expect(janPrompt).toContain('sidensvans');
+    expect(janPrompt).toContain('alkekonge');
+    expect(janPrompt).toContain('polarmåke');
+    expect(janPrompt).toContain('kjøttmeis');
+    expect(janPrompt).not.toContain('lauvsongar');
+    expect(janPrompt).not.toContain('låvesvale');
+    expect(janPrompt).not.toContain('tårnseiler');
+    expect(janPrompt).not.toContain('makrellterne');
+
+    const junPrompt = buildSpeciesInitialPrompt({ month: 6 });
+    expect(junPrompt).toContain('lauvsongar');
+    expect(junPrompt).toContain('låvesvale');
+    expect(junPrompt).toContain('tårnseiler');
+    expect(junPrompt).toContain('makrellterne');
+    expect(junPrompt).toContain('svarthvit fluesnapper');
+    expect(junPrompt).not.toContain('alkekonge');
+    expect(junPrompt).not.toContain('polarmåke');
+    expect(junPrompt).not.toContain('konglebit');
+    expect(junPrompt).not.toContain('praktærfugl');
+  });
+
   it('formaterer byte til MB lesbart', () => {
     expect(formatBytesToMB(80 * 1024 * 1024)).toBe('80,0 MB');
     expect(formatBytesToMB(0)).toBe('0,0 MB');
