@@ -205,4 +205,38 @@ describe('initTale (lokalt Web Speech-søk etter art og underart)', () => {
 
     vi.unstubAllGlobals();
   });
+
+  it('holder tale-boblen innenfor skjermkantene når knappen er nær bunnen eller venstre kant', () => {
+    const knapp = document.querySelector('.tale-knapp[data-tale-felt="art"]');
+    const boble = document.getElementById('tale-boble');
+
+    Object.defineProperty(window, 'innerWidth', { value: 360, configurable: true });
+    Object.defineProperty(window, 'innerHeight', { value: 640, configurable: true });
+    knapp.getBoundingClientRect = () => ({
+      top: 590,
+      bottom: 626,
+      left: 80,
+      right: 116,
+      width: 36,
+      height: 36,
+    });
+    boble.getBoundingClientRect = () => ({
+      top: 0,
+      bottom: 120,
+      left: 0,
+      right: 280,
+      width: 280,
+      height: 120,
+    });
+
+    initTale({ state: {}, dom: { input: document.getElementById('search') } });
+    knapp.click();
+
+    const top = parseInt(boble.style.top, 10);
+    const left = parseInt(boble.style.left, 10);
+    expect(top).toBeGreaterThanOrEqual(12);
+    expect(top + 120).toBeLessThanOrEqual(640 - 12);
+    expect(left).toBeGreaterThanOrEqual(12);
+    expect(left + 280).toBeLessThanOrEqual(360 - 12);
+  });
 });

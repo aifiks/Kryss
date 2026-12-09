@@ -612,6 +612,42 @@ export function buildAllSpeciesTargets(speciesList, lang = 'nn') {
 }
 
 /**
+ * Beregner sannsynlighetsjustering (prior) basert på artens funnhyppighet i Norge (antallFunn).
+ * - Svært vanlige arter (f.eks. kjøttmeis, svarttrost, kråke, kvinand) får tydelig positiv vekting.
+ * - Mindre vanlige arter (f.eks. trane) får lavere positiv vekting enn svært vanlige (f.eks. kråke).
+ * - Sjeldne arter (< ~5 000 funn, f.eks. kveldsfalk/aftenfalk, svartterne, kaneland) får negativ vekting.
+ * - Vekten dempes kraftig ved eksakte treff (>= 0.99) slik at tydelig uttalte sjeldne arter fortsatt vinner.
+ *
+ * @param {number} antallFunn
+ * @param {number} bestScore
+ * @param {boolean} [isSubspecies=false]
+ * @returns {number}
+ */
+export function computeSpeciesPriorAdjustment(antallFunn, bestScore, isSubspecies = false) {
+    if (isSubspecies) return 0;
+
+    const count = Math.max(0, Number(antallFunn) || 0);
+    const logCount = Math.log10(count + 1);
+    const NEUTRAL_LOG = 3.7; // ~5 000 funn i Norge som nøytralt nivå
+
+    let signedPrior;
+    if (logCount < NEUTRAL_LOG) {
+        // Negativ vekting for sjeldne arter (f.eks. kaneland, kveldsfalk, svartterne)
+        signedPrior = -((NEUTRAL_LOG - logCount) / NEUTRAL_LOG) * 0.14;
+    } else {
+        // Positiv vekting for vanlige arter, med tydelig løft for de vanligste (kjøttmeis, svarttrost, kråke, kvinand)
+        const norm = Math.min(1, (logCount - NEUTRAL_LOG) / 2.2);
+        signedPrior = norm * 0.045 + norm * norm * 0.065;
+    }
+
+    const uncertaintyWeight = bestScore >= 0.99
+        ? 0.05
+        : Math.min(1.5, Math.max(0.15, (1.02 - bestScore) * 2.6));
+
+    return signedPrior * uncertaintyWeight;
+}
+
+/**
  * Matcher en tale-transkripsjon mot hele listen av arter og underarter (Modus A).
  *
  * @param {string} transcript
@@ -664,14 +700,12 @@ export function matchSpeciesTranscript(transcript, speciesListOrTargets, options
             }
         }
 
-        // Popularitetsvekt: minimal ved tydelige treff (>= 0.70) slik at sjeldne arter alltid treffer,
-        // men sterkere ved svært usikre/feilhørte treff slik at vanlige norske arter slår tilfeldige sjeldenheter
-        const basePop = target.antallFunn > 0 ? Math.log10(target.antallFunn + 10) : 0;
-        const uncertaintyBoost = bestScore < 0.65 ? (0.65 - bestScore) * 0.03 : 0;
-        const commonalityTieBreak = basePop > 0
-            ? Math.min(0.11, basePop * (0.006 + uncertaintyBoost))
-            : 0;
-        const rankScore = bestScore + (target.isSubspecies ? 0 : commonalityTieBreak);
+        const priorAdjustment = computeSpeciesPriorAdjustment(
+            target.antallFunn,
+            bestScore,
+            target.isSubspecies
+        );
+        const rankScore = bestScore + priorAdjustment;
 
         const entry = {
             item: target.raw,

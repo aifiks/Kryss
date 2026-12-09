@@ -23,7 +23,7 @@ import {
   buildAllSpeciesTargets,
   matchSpeciesTranscript,
   matchLocalityTranscript,
-} from './tale-matcher.js?v=v1.75.16';
+} from './tale-matcher.js?v=v1.75.17';
 
 const MAKS_SEK = 10;
 const HOLD_THRESHOLD_MS = 350;
@@ -378,21 +378,56 @@ export function initTale(ctx) {
 
   function plasserBoble() {
     if (!boble || boble.hidden) return;
+    const margin = 12;
+    const vv = window.visualViewport;
+    const vw = Math.round(vv?.width || window.innerWidth || document.documentElement?.clientWidth || 375);
+    const vh = Math.round(vv?.height || window.innerHeight || document.documentElement?.clientHeight || 667);
+    const offsetTop = Math.round(vv?.offsetTop || 0);
+    const offsetLeft = Math.round(vv?.offsetLeft || 0);
+
+    boble.style.maxWidth = `${Math.max(160, Math.min(340, vw - margin * 2))}px`;
+    boble.style.maxHeight = `${Math.max(120, vh - margin * 2)}px`;
+
     const anker = finnSynligKnapp(aktivKnapp);
     if (!anker) {
-      boble.style.top = 'calc(env(safe-area-inset-top, 0px) + 56px)';
-      boble.style.right = '12px';
+      boble.style.top = `${offsetTop + margin + 44}px`;
+      boble.style.left = 'auto';
+      boble.style.right = `${margin}px`;
       return;
     }
+
     const rect = anker.getBoundingClientRect();
-    const vw = window.innerWidth || document.documentElement?.clientWidth || 375;
-    const top = Math.max(12, Math.round(rect.bottom + 8));
-    const right = Math.max(12, Math.round(vw - rect.right));
+    const bobleRect = boble.getBoundingClientRect();
+    const bobleW = Math.round(bobleRect.width || boble.offsetWidth || 0);
+    const bobleH = Math.round(bobleRect.height || boble.offsetHeight || 0);
+
+    // Foretrekk under knappen; flytt over knappen hvis det ikke er plass under
+    let top = Math.round(rect.bottom + 8);
+    if (bobleH > 0 && top + bobleH > offsetTop + vh - margin) {
+      const overTop = Math.round(rect.top - bobleH - 8);
+      if (overTop >= offsetTop + margin) {
+        top = overTop;
+      } else {
+        top = Math.max(offsetTop + margin, offsetTop + vh - bobleH - margin);
+      }
+    }
+    const maxTop = Math.max(offsetTop + margin, offsetTop + vh - bobleH - margin);
+    top = Math.max(offsetTop + margin, Math.min(top, maxTop));
+
+    // Juster horisontalt slik at boblen aldri stikker utenfor venstre eller høyre skjermkant
+    const minLeft = offsetLeft + margin;
+    const maxLeft = Math.max(minLeft, offsetLeft + vw - bobleW - margin);
+    const rawLeft = bobleW > 0 ? Math.round(rect.right - bobleW) : minLeft;
+    const left = Math.max(minLeft, Math.min(rawLeft, maxLeft));
+
     boble.style.top = `${top}px`;
-    boble.style.right = `${right}px`;
+    boble.style.left = `${left}px`;
+    boble.style.right = 'auto';
   }
   window.addEventListener('scroll', plasserBoble, { passive: true });
   window.addEventListener('resize', plasserBoble);
+  window.visualViewport?.addEventListener('resize', plasserBoble);
+  window.visualViewport?.addEventListener('scroll', plasserBoble);
 
   /**
    * Viser ren tekstmelding i tale-boblen.

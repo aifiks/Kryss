@@ -4,6 +4,7 @@ import {
   normalizeNorwegianSpeech,
   levenshteinDistance,
   buildAllSpeciesTargets,
+  computeSpeciesPriorAdjustment,
   matchSpeciesTranscript,
   matchLocalityTranscript,
   AUTO_SELECT_THRESHOLD,
@@ -148,6 +149,51 @@ describe('matchSpeciesTranscript (Modus A)', () => {
     const takk = matchSpeciesTranscript('Takk.', targets, { lang: 'nn' });
     expect(takk.transcript).toBe('Takk');
     expect(takk.topMatch).not.toBeNull();
+  });
+
+  it('vekter vanlige arter positivt, sjeldne arter negativt, og kråke over trane ved forveksling', () => {
+    const score = 0.72;
+    const wKjottmeis = computeSpeciesPriorAdjustment(646041, score);
+    const wSvarttrost = computeSpeciesPriorAdjustment(561902, score);
+    const wKrake = computeSpeciesPriorAdjustment(673176, score);
+    const wKvinand = computeSpeciesPriorAdjustment(546661, score);
+    const wTrane = computeSpeciesPriorAdjustment(133919, score);
+    const wSvartterne = computeSpeciesPriorAdjustment(570, score);
+    const wKveldsfalk = computeSpeciesPriorAdjustment(361, score);
+    const wKaneland = computeSpeciesPriorAdjustment(3, score);
+
+    expect(wKjottmeis).toBeGreaterThan(0);
+    expect(wSvarttrost).toBeGreaterThan(0);
+    expect(wKrake).toBeGreaterThan(0);
+    expect(wKvinand).toBeGreaterThan(0);
+
+    expect(wSvartterne).toBeLessThan(0);
+    expect(wKveldsfalk).toBeLessThan(0);
+    expect(wKaneland).toBeLessThan(0);
+
+    expect(wKrake).toBeGreaterThan(wTrane);
+
+    const priorTargets = buildAllSpeciesTargets([
+      { norwegian: 'kråke', nynorsk: 'kråke', latin: 'Corvus corone', antallFunn: 673176 },
+      { norwegian: 'trane', nynorsk: 'trane', latin: 'Grus grus', antallFunn: 133919 },
+      { norwegian: 'kvinand', nynorsk: 'kvinand', latin: 'Bucephala clangula', antallFunn: 546661 },
+      { norwegian: 'kaneland', nynorsk: 'kaneland', latin: 'Spatula cyanoptera', antallFunn: 3 },
+      { norwegian: 'svarttrost', nynorsk: 'svarttrast', latin: 'Turdus merula', antallFunn: 561902 },
+      { norwegian: 'svartterne', nynorsk: 'svartterne', latin: 'Chlidonias niger', antallFunn: 570 },
+      { norwegian: 'aftenfalk', nynorsk: 'kveldsfalk', latin: 'Falco vespertinus', antallFunn: 361 },
+    ], 'nn');
+
+    // Ved forveksling mellom kråke og trane («kråne» / «tråke») skal kråke vinne klart
+    const krane = matchSpeciesTranscript('kråne', priorTargets, { lang: 'nn', includeSubtaxa: false });
+    expect(krane.topMatch.label).toBe('kråke');
+    const trake = matchSpeciesTranscript('tråke', priorTargets, { lang: 'nn', includeSubtaxa: false });
+    expect(trake.topMatch.label).toBe('kråke');
+
+    // Eksakt uttalt sjelden art eller trane skal likevel vinne
+    const eksaktKaneland = matchSpeciesTranscript('kaneland', priorTargets, { lang: 'nn', includeSubtaxa: false });
+    expect(eksaktKaneland.topMatch.label).toBe('kaneland');
+    const eksaktTrane = matchSpeciesTranscript('trane', priorTargets, { lang: 'nn', includeSubtaxa: false });
+    expect(eksaktTrane.topMatch.label).toBe('trane');
   });
 });
 
