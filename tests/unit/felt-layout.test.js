@@ -492,4 +492,42 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(kbWrap.hidden).toBe(false);
     expect(document.body.classList.contains('felt-thumb-kb-open')).toBe(true);
   });
+
+  it('aktiverer tommeltastatur automatisk etter valg av lokalitet, har modusskifteknapp i header og ristende dra-og-slepp', () => {
+    vi.useFakeTimers();
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildReportDom();
+      initFeltLayout({ observations: [], selectedSpecies: null }, dom, {});
+
+      // Modusskifteknapp i topplinja
+      const layoutBtn = document.getElementById('felt-layout-btn');
+      expect(layoutBtn).not.toBeNull();
+      expect(document.querySelector('.felt-search-caret')).not.toBeNull();
+
+      // Velg lokalitet -> lukker lokalitetsarket og åpner tommeltastaturet automatisk
+      document.querySelector('[data-felt-nav="site"]').click();
+      expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(false);
+      document.dispatchEvent(new CustomEvent('lokalitet:valgt'));
+      expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(true);
+      expect(document.getElementById('felt-thumb-kb').hidden).toBe(false);
+      expect(document.body.classList.contains('felt-thumb-kb-open')).toBe(true);
+
+      // Langt trykk på aktivitetspill -> ristende redigeringsmodus + løftet flytende kopi
+      const grid = document.getElementById('felt-activity-grid');
+      const firstPill = grid.querySelector('.felt-act-btn');
+      firstPill.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      vi.advanceTimersByTime(460);
+      expect(grid.classList.contains('is-reordering')).toBe(true);
+      expect(document.querySelector('.activity-pill-floating')).not.toBeNull();
+
+      // Slipp og trykk Escape -> avslutter omsorteringsmodus
+      grid.dispatchEvent(new Event('pointerup', { bubbles: true }));
+      expect(document.querySelector('.activity-pill-floating')).toBeNull();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(grid.classList.contains('is-reordering')).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -596,6 +596,26 @@ body.layout-tommel.page-report #search.species-selected {
   color: var(--felt-ink) !important;
 }
 
+.felt-search-caret {
+  display: none;
+  width: 2px;
+  height: 20px;
+  border-radius: 1px;
+  background: var(--felt-warm);
+  flex-shrink: 0;
+  margin-left: -4px;
+  animation: felt-caret-blink 1s steps(1, end) infinite;
+}
+
+body.layout-tommel.page-report.felt-thumb-kb-open .felt-search-caret {
+  display: inline-block;
+}
+
+@keyframes felt-caret-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
 .felt-clear-search,
 .felt-kb-to-thumb-btn,
 .felt-kb-hide-btn {
@@ -1051,6 +1071,46 @@ body.layout-tommel.page-report[data-hand="left"] .felt-activity-row {
   font-family: var(--felt-mono);
   font-size: 14px;
   letter-spacing: 0.01em;
+}
+
+.felt-activity-grid.is-reordering .felt-act-btn {
+  cursor: grab;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  transform-origin: center center;
+  animation: activity-pill-jiggle 0.25s ease-in-out infinite alternate;
+}
+
+.felt-activity-grid.is-reordering .felt-act-btn:nth-child(even) {
+  animation-delay: -0.12s;
+  animation-direction: alternate-reverse;
+}
+
+.felt-activity-grid.is-reordering .felt-act-btn.is-reordering-drag,
+.felt-act-btn.is-reordering-drag {
+  animation: none !important;
+  transform: none !important;
+  opacity: 0.25;
+  border-style: dashed !important;
+  box-shadow: none;
+}
+
+.felt-act-btn.activity-pill-floating {
+  animation: none !important;
+  transform: scale(1.07);
+  border-style: solid !important;
+  border-color: var(--felt-warm) !important;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.38);
+  opacity: 0.96;
+  cursor: grabbing;
+  will-change: left, top;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .felt-activity-grid.is-reordering .felt-act-btn {
+    animation: none;
+    border-style: dashed;
+  }
 }
 
 .felt-act-btn.is-dragging {

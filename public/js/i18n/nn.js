@@ -229,6 +229,8 @@ export default {
   'main.network.online_aria': 'Nettverksmodus: Online. Trykk for å byta til Hybrid.',
   'main.network.online_title': 'Nettverksmodus: Online (hentar alltid ferskaste data). Trykk for å byta til Hybrid.',
   'main.nav.fellestur': 'Fellestur',
+  'main.nav.layout_tommel': 'Tommelmodus',
+  'main.nav.layout_standard': 'Vanleg modus',
   'main.nav.artsobservasjoner': 'Artsobservasjoner',
   'main.nav.sendt': 'Tidlegare sendt',
   'main.nav.delinger': 'Mine delingar',

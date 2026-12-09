@@ -19,7 +19,7 @@
  *    (med Send inn-boksen rett under lista, i tillegg til egen Send inn-fane).
  */
 
-import { t } from './i18n.js?v=v1.75.9';
+import { t } from './i18n.js?v=v1.75.10';
 import {
   loadActivityPills,
   saveActivityPills,
@@ -243,12 +243,19 @@ export function initFeltLayout(appState, dom, callbacks) {
   }
 
   // ------------------------------------------------------------------
-  // 2. Toppknapper (H/V tommelgrep og lys/mørk modus)
+  // 2. Toppknapper (H/V tommelgrep, lys/mørk modus og bytt til vanlig modus)
   // ------------------------------------------------------------------
   const handBtn = document.createElement('button');
   handBtn.type = 'button';
   handBtn.className = 'felt-top-btn';
   handBtn.id = 'felt-hand-btn';
+
+  const layoutBtn = document.createElement('button');
+  layoutBtn.type = 'button';
+  layoutBtn.className = 'felt-top-btn';
+  layoutBtn.id = 'felt-layout-btn';
+  layoutBtn.innerHTML =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>';
 
   const themeBtn = document.createElement('button');
   themeBtn.type = 'button';
@@ -259,6 +266,7 @@ export function initFeltLayout(appState, dom, callbacks) {
 
   if (headerActions) {
     headerActions.prepend(themeBtn);
+    headerActions.prepend(layoutBtn);
     headerActions.prepend(handBtn);
   }
 
@@ -266,6 +274,10 @@ export function initFeltLayout(appState, dom, callbacks) {
   // 3. Søkefelt-knapper + Asymmetrisk tommel-cockpit i ② Registrer art
   // ------------------------------------------------------------------
   const searchWrap = dom.input?.closest('.input-wrap');
+  const searchCaret = document.createElement('span');
+  searchCaret.className = 'felt-search-caret';
+  searchCaret.setAttribute('aria-hidden', 'true');
+
   const clearSearchBtn = document.createElement('button');
   clearSearchBtn.type = 'button';
   clearSearchBtn.className = 'felt-clear-search';
@@ -289,6 +301,9 @@ export function initFeltLayout(appState, dom, callbacks) {
     '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 
   if (searchWrap) {
+    if (dom.input) {
+      dom.input.insertAdjacentElement('afterend', searchCaret);
+    }
     const taleBtn = searchWrap.querySelector('.tale-knapp');
     if (taleBtn) {
       searchWrap.insertBefore(clearSearchBtn, taleBtn);
@@ -925,8 +940,161 @@ export function initFeltLayout(appState, dom, callbacks) {
     syncAll();
   }
 
-  // Dra-og-slepp på aktivitetspiller (støtter både touch og mus uten feilregistrering)
+  // Dra-og-slepp i iPad-stil på aktivitetspiller: langt trykk (450 ms) starter
+  // ristende redigeringsmodus (vibrasjon + jiggle), valgt pill løftes i en
+  // flytende kopi som følger fingeren mens nabopiller glir mykt til side (FLIP).
+  const PILL_LONG_PRESS_MS = 450;
+  const PILL_MOVE_TOLERANCE_PX = 8;
+  const PILL_FLIP_MS = 180;
+  const pillFlipAnims = new WeakMap();
+  let isPillReordering = false;
   let dragState = null;
+
+  function prefersReducedMotion() {
+    return (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  }
+
+  function enterPillReorderMode() {
+    if (isPillReordering) return;
+    isPillReordering = true;
+    activityGrid.classList.add('is-reordering');
+    activityGrid.dataset.reordering = 'true';
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try { navigator.vibrate(25); } catch { /* ignorer */ }
+    }
+  }
+
+  function exitPillReorderMode() {
+    if (!isPillReordering) return;
+    isPillReordering = false;
+    activityGrid.classList.remove('is-reordering');
+    delete activityGrid.dataset.reordering;
+    if (dragState) finishPillDrag(true);
+  }
+
+  function createFloatingPillClone(pill) {
+    const rect = pill.getBoundingClientRect();
+    const stil =
+      typeof window !== 'undefined' && typeof window.getComputedStyle === 'function'
+        ? window.getComputedStyle(pill)
+        : null;
+    const klon = pill.cloneNode(true);
+    klon.classList.remove('is-reordering-drag', 'is-dragging');
+    klon.classList.add('activity-pill-floating');
+    klon.removeAttribute('id');
+    klon.disabled = false;
+    klon.setAttribute('aria-hidden', 'true');
+    klon.tabIndex = -1;
+    klon.style.position = 'fixed';
+    klon.style.left = `${rect.left}px`;
+    klon.style.top = `${rect.top}px`;
+    klon.style.width = `${rect.width}px`;
+    klon.style.height = `${rect.height}px`;
+    klon.style.margin = '0';
+    klon.style.zIndex = '9999';
+    klon.style.pointerEvents = 'none';
+    klon.style.boxSizing = 'border-box';
+    if (stil) {
+      if (stil.backgroundColor) klon.style.backgroundColor = stil.backgroundColor;
+      if (stil.borderColor) klon.style.borderColor = stil.borderColor;
+      if (stil.color) klon.style.color = stil.color;
+      if (stil.fontSize) klon.style.fontSize = stil.fontSize;
+      if (stil.fontWeight) klon.style.fontWeight = stil.fontWeight;
+      if (stil.fontFamily) klon.style.fontFamily = stil.fontFamily;
+      if (stil.padding) klon.style.padding = stil.padding;
+      if (stil.borderRadius) klon.style.borderRadius = stil.borderRadius;
+      if (stil.lineHeight) klon.style.lineHeight = stil.lineHeight;
+    }
+    document.body.appendChild(klon);
+    return { klon, startLeft: rect.left, startTop: rect.top };
+  }
+
+  function startFloatingDrag(state) {
+    if (state.active) return;
+    state.active = true;
+    const { klon, startLeft, startTop } = createFloatingPillClone(state.btn);
+    state.floatingClone = klon;
+    state.cloneStartLeft = startLeft;
+    state.cloneStartTop = startTop;
+    state.btn.classList.add('is-reordering-drag');
+  }
+
+  function findFeltPillAtPoint(clientX, clientY, ignoreBtn) {
+    const pills = activityGrid.querySelectorAll('.felt-act-btn');
+    for (const pill of pills) {
+      if (pill === ignoreBtn) continue;
+      const r = pill.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+        return pill;
+      }
+    }
+    return null;
+  }
+
+  function swapPillsWithFlip(draggedBtn, targetBtn) {
+    if (!draggedBtn || !targetBtn || draggedBtn === targetBtn) return false;
+    const allPills = Array.from(activityGrid.querySelectorAll('.felt-act-btn'));
+    const animate = !prefersReducedMotion();
+    const beforeRects = new Map();
+    if (animate) {
+      for (const el of allPills) {
+        if (el !== draggedBtn) beforeRects.set(el, el.getBoundingClientRect());
+      }
+    }
+
+    const draggedIdx = allPills.indexOf(draggedBtn);
+    const targetIdx = allPills.indexOf(targetBtn);
+    if (draggedIdx === -1 || targetIdx === -1) return false;
+
+    const targetParent = targetBtn.parentNode;
+    if (!targetParent) return false;
+    if (draggedIdx < targetIdx) {
+      targetParent.insertBefore(draggedBtn, targetBtn.nextSibling);
+    } else {
+      targetParent.insertBefore(draggedBtn, targetBtn);
+    }
+
+    if (animate) {
+      for (const [el, prev] of beforeRects.entries()) {
+        const running = pillFlipAnims.get(el);
+        if (running) {
+          running.cancel();
+          pillFlipAnims.delete(el);
+        }
+        const next = el.getBoundingClientRect();
+        const dx = prev.left - next.left;
+        const dy = prev.top - next.top;
+        if ((Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) && typeof el.animate === 'function') {
+          const anim = el.animate(
+            [{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }],
+            { duration: PILL_FLIP_MS, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
+          );
+          pillFlipAnims.set(el, anim);
+          anim.onfinish = () => {
+            if (pillFlipAnims.get(el) === anim) pillFlipAnims.delete(el);
+          };
+        }
+      }
+    }
+    return true;
+  }
+
+  function saveDomPillOrder() {
+    const gid = getActiveSpeciesGroupId();
+    const current = loadActivityPills(gid);
+    const domIdxs = Array.from(activityGrid.querySelectorAll('.felt-act-btn'))
+      .map((b) => Number(b.dataset.feltActIdx))
+      .filter((i) => Number.isFinite(i) && i >= 0 && i < current.length);
+    if (domIdxs.length !== current.length) return;
+    const reordered = domIdxs.map((i) => current[i]);
+    saveActivityPills(reordered, gid);
+    syncActivityUI();
+  }
 
   activityGrid.addEventListener('pointerdown', (e) => {
     const btn = e.target.closest('.felt-act-btn');
@@ -937,64 +1105,83 @@ export function initFeltLayout(appState, dom, callbacks) {
     dragState = {
       pointerId: e.pointerId,
       fromIdx,
-      toIdx: fromIdx,
       startX: e.clientX,
       startY: e.clientY,
       active: false,
+      changed: false,
       btn,
-      holdTimer: setTimeout(() => {
-        if (!dragState) return;
-        dragState.active = true;
-        btn.classList.add('is-dragging');
-        activityGrid.classList.add('is-reordering');
-      }, 280),
+      floatingClone: null,
+      cloneStartLeft: 0,
+      cloneStartTop: 0,
+      holdTimer: null,
     };
+
+    if (isPillReordering) {
+      e.preventDefault();
+      startFloatingDrag(dragState);
+      try { activityGrid.setPointerCapture?.(e.pointerId); } catch { /* ignorer */ }
+    } else {
+      dragState.holdTimer = setTimeout(() => {
+        if (!dragState) return;
+        enterPillReorderMode();
+        startFloatingDrag(dragState);
+        try { activityGrid.setPointerCapture?.(dragState.pointerId); } catch { /* ignorer */ }
+      }, PILL_LONG_PRESS_MS);
+    }
   });
 
   activityGrid.addEventListener('pointermove', (e) => {
     if (!dragState || e.pointerId !== dragState.pointerId) return;
-    const dist = Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY);
-    if (!dragState.active && dist > 12) {
-      clearTimeout(dragState.holdTimer);
-      dragState.active = true;
-      dragState.btn.classList.add('is-dragging');
-      activityGrid.classList.add('is-reordering');
-    }
-    if (!dragState.active) return;
-
-    const hitEl = typeof document.elementFromPoint === 'function'
-      ? document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.felt-act-btn')
-      : null;
-    activityGrid.querySelectorAll('.felt-act-btn.is-drop-target').forEach((el) => el.classList.remove('is-drop-target'));
-    if (hitEl && activityGrid.contains(hitEl)) {
-      const targetIdx = Number(hitEl.dataset.feltActIdx);
-      if (Number.isFinite(targetIdx) && targetIdx !== dragState.fromIdx) {
-        dragState.toIdx = targetIdx;
-        hitEl.classList.add('is-drop-target');
+    const dx = e.clientX - dragState.startX;
+    const dy = e.clientY - dragState.startY;
+    if (!dragState.active) {
+      if (Math.hypot(dx, dy) > PILL_MOVE_TOLERANCE_PX) {
+        clearTimeout(dragState.holdTimer);
+        dragState.holdTimer = null;
       }
+      return;
+    }
+
+    e.preventDefault();
+    if (dragState.floatingClone) {
+      dragState.floatingClone.style.left = `${dragState.cloneStartLeft + dx}px`;
+      dragState.floatingClone.style.top = `${dragState.cloneStartTop + dy}px`;
+    }
+
+    const hitEl = findFeltPillAtPoint(e.clientX, e.clientY, dragState.btn);
+    if (hitEl && swapPillsWithFlip(dragState.btn, hitEl)) {
+      dragState.changed = true;
     }
   });
 
   function finishPillDrag(commitReorder) {
     if (!dragState) return;
     clearTimeout(dragState.holdTimer);
-    const { active, fromIdx, toIdx, btn } = dragState;
-    btn.classList.remove('is-dragging');
-    activityGrid.classList.remove('is-reordering');
-    activityGrid.querySelectorAll('.felt-act-btn.is-drop-target').forEach((el) => el.classList.remove('is-drop-target'));
+    const { active, changed, btn, floatingClone } = dragState;
+    if (floatingClone && floatingClone.parentNode) {
+      floatingClone.parentNode.removeChild(floatingClone);
+    }
+    btn.classList.remove('is-reordering-drag', 'is-dragging');
     dragState = null;
 
     if (active) {
       suppressNextPillClick = true;
-      setTimeout(() => { suppressNextPillClick = false; }, 120);
-      if (commitReorder && fromIdx !== toIdx) {
-        reorderActivityPills(fromIdx, toIdx);
+      setTimeout(() => { suppressNextPillClick = false; }, 250);
+      if (commitReorder && changed) {
+        saveDomPillOrder();
       }
     }
   }
 
   activityGrid.addEventListener('pointerup', () => finishPillDrag(true));
   activityGrid.addEventListener('pointercancel', () => finishPillDrag(false));
+
+  // Trykk utenfor aktivitetspillene avslutter ristende omsorteringsmodus
+  document.addEventListener('pointerdown', (e) => {
+    if (isPillReordering && !activityGrid.contains(e.target)) {
+      exitPillReorderMode();
+    }
+  }, true);
 
   // Støtt også HTML5 dra-og-slepp på PC-mus
   let html5DragFrom = null;
@@ -1063,6 +1250,9 @@ export function initFeltLayout(appState, dom, callbacks) {
 
     const isDark = !document.body.classList.contains('theme-light');
     themeBtn.classList.toggle('is-active', isDark);
+    const stdLbl = t('main.nav.layout_standard');
+    layoutBtn.title = stdLbl;
+    layoutBtn.setAttribute('aria-label', stdLbl);
 
     const locChangeBtn = document.getElementById('loc-change-btn');
     if (locChangeBtn) locChangeBtn.textContent = t('felt.site.change');
@@ -1608,6 +1798,12 @@ export function initFeltLayout(appState, dom, callbacks) {
   });
 
   themeBtn.addEventListener('click', toggleQuickTheme);
+  layoutBtn.addEventListener('click', () => {
+    try { localStorage.setItem('ao_layout_v1', 'standard'); } catch { /* ignorer */ }
+    if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
+      window.location.reload();
+    }
+  });
 
   emptySiteCard.querySelector('#felt-site-empty-btn').addEventListener('click', openSiteSheet);
 
@@ -1682,9 +1878,9 @@ export function initFeltLayout(appState, dom, callbacks) {
     }
   });
 
-  // Aktivitetspiller -> REGISTRERER FUNNET UMIDDELBART VED TRYKK (ikke ved dra-og-slepp)
+  // Aktivitetspiller -> REGISTRERER FUNNET UMIDDELBART VED TRYKK (ikke ved dra-og-slepp / omsorteringsmodus)
   activityGrid.addEventListener('click', (e) => {
-    if (suppressNextPillClick) return;
+    if (suppressNextPillClick || isPillReordering) return;
     const actBtn = e.target.closest('[data-felt-act-nb]');
     if (!actBtn) return;
     commitWithActivityOption(actBtn.dataset.feltActVal, actBtn.dataset.feltActNb);
@@ -1817,8 +2013,25 @@ export function initFeltLayout(appState, dom, callbacks) {
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (!sheetBackdrop.hidden) closeSheet();
+      if (isPillReordering) exitPillReorderMode();
+      else if (!sheetBackdrop.hidden) closeSheet();
       else if (thumbKbOpen) closeKeyboard();
+    }
+  });
+
+  // Etter valg av lokalitet: lukk lokalitetsarket, sett markør i skrivefeltet
+  // og aktiver det proprietære tommeltastaturet automatisk (eller OS-tastatur).
+  document.addEventListener('lokalitet:valgt', () => {
+    if (activeSheetKind === 'site') {
+      closeSheet();
+    }
+    syncAll();
+    if (isThumbKbEnabled()) {
+      openThumbKeyboard();
+    } else {
+      userWantsOsKb = true;
+      dom.input?.focus();
+      updateKeyboardViewport();
     }
   });
 

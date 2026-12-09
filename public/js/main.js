@@ -74,7 +74,7 @@ import { initModalTastatur } from './modal-tastatur.js?v=v1.75.5';
 import { initTale } from './tale.js?v=v1.75.5';
 import { initAoStatus } from './ao-status.js?v=v1.75.5';
 import { aktiveEmner } from './push-varsel.js?v=v1.75.5';
-import { initFeltLayout } from './felt-layout.js?v=v1.75.9';
+import { initFeltLayout } from './felt-layout.js?v=v1.75.10';
 
 // ============================================================
 // Applikasjonstilstand (fugl = '8'; andre artsgrupper lever i arter.html)
@@ -2070,6 +2070,27 @@ window.addEventListener('DOMContentLoaded', () => {
   setupOfflineDisabledInterceptors();
   updateAoDirectVisibility();
   setupFellesturBanner();
+  const layoutModeNavBtn = document.getElementById('layout-mode-nav-btn');
+  if (layoutModeNavBtn) {
+    const syncLayoutMenuBtn = () => {
+      const erTommel = localStorage.getItem('ao_layout_v1') === 'tommel';
+      const lbl = document.getElementById('layout-mode-nav-label');
+      if (lbl) {
+        lbl.textContent = t(erTommel ? 'main.nav.layout_standard' : 'main.nav.layout_tommel');
+      }
+    };
+    syncLayoutMenuBtn();
+    document.addEventListener('i18n:language-changed', syncLayoutMenuBtn);
+    layoutModeNavBtn.addEventListener('click', () => {
+      const erTommel = localStorage.getItem('ao_layout_v1') === 'tommel';
+      try {
+        localStorage.setItem('ao_layout_v1', erTommel ? 'standard' : 'tommel');
+      } catch {
+        // Ignorer ved full lagring
+      }
+      window.location.reload();
+    });
+  }
   initFeltLayout(appState, dom, callbacks);
 
   // Hvis appen starter i Offline- eller Hybrid-modus, forhåndslast lagrede lokaliteter fra IndexedDB
