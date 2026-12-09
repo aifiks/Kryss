@@ -84,10 +84,13 @@ body.layout-tommel.page-report.theme-light {
 
 body.layout-tommel.page-report .shell.shell-main {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--felt-nav-h, 58px) + env(safe-area-inset-bottom, 0px));
+  height: auto;
   max-width: none !important;
-  width: 100% !important;
-  height: 100dvh;
+  width: auto !important;
   min-height: 0 !important;
   margin: 0 !important;
   padding: 0 !important;
@@ -100,7 +103,7 @@ body.layout-tommel.page-report .shell.shell-main > .card {
   width: 100%;
   max-width: 100%;
   margin: 0 !important;
-  padding: 0 0 calc(var(--felt-nav-h) + env(safe-area-inset-bottom, 0px)) 0 !important;
+  padding: 0 !important;
   border: none !important;
   border-radius: 0 !important;
   box-shadow: none !important;
@@ -1181,8 +1184,12 @@ body.layout-tommel.page-report.felt-kb-open .felt-bottom-nav {
   display: none !important;
 }
 
+body.layout-tommel.page-report.felt-kb-open .shell.shell-main {
+  bottom: env(safe-area-inset-bottom, 0px);
+}
+
 body.layout-tommel.page-report.felt-kb-open .shell.shell-main > .card {
-  padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+  padding-bottom: 0 !important;
 }
 
 body.layout-tommel.page-report.felt-kb-open .felt-kb-hide-btn {
