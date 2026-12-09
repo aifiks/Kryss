@@ -361,7 +361,7 @@ export default {
   'felt.age.other_label': 'Andre aldrar',
   'felt.detail.gender': 'Kjønn',
   'felt.detail.subtaxa': 'Underart',
-  'felt.detail.extra': 'Fleire felt',
+  'felt.detail.extra': 'Detaljar ▾',
   'felt.detail.medobs': 'Medobs',
   'felt.submit.pick_location': 'Vel lokalitet fyrst',
   'felt.submit.pick_species': 'Vel art fyrst',

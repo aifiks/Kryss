@@ -159,8 +159,8 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(document.querySelector('#loc-pinned-map-btn svg')).not.toBeNull();
     expect(document.querySelector('#art-antall-row .search-icon svg')).not.toBeNull();
 
-    // Fleire felt (nynorsk standardspråk) i stedet for Felt +, og kort «Meny» på bunnlinja som ligger direkte i body
-    expect(document.getElementById('felt-btn-extra').textContent).toBe('Fleire felt');
+    // Detaljar ▾ (nynorsk standardspråk) i stedet for Felt +, og kort «Meny» på bunnlinja som ligger direkte i body
+    expect(document.getElementById('felt-btn-extra').textContent).toBe('Detaljar ▾');
     const nav = document.getElementById('felt-bottom-nav');
     expect(nav.parentElement).toBe(document.body);
     expect(nav.querySelector('[data-felt-nav-label="menu"]').textContent).toBe('Meny');

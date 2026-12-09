@@ -1099,7 +1099,7 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
   order: 1;
 }
 
-/* Sidefelt: tillat 2 linjer (f.eks. «Fleire felt»), Medobs nest nederst */
+/* Sidefelt: Detaljar-knapp i full høyde, sentrert på én linje */
 .felt-side-rail {
   display: flex;
   flex-direction: column;
@@ -1127,6 +1127,20 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.felt-side-rail .felt-rail-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 5px;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  word-break: normal;
+  text-wrap: nowrap;
 }
 
 .felt-rail-btn[hidden] {
