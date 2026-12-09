@@ -1526,6 +1526,7 @@ async function init() {
 
   // Hvis lokalitet ble valgt fra kart for hovedskjemaet, sett fokus på art-feltet
   if (selectedLocation && !gruppeKartvalg && !editKartvalg) {
+    appState.pendingMapLocationOpenSearch = true;
     pulseSearchFieldAndFocus(appState, dom);
     varsleLokalitetValgt();
   }
@@ -2091,9 +2092,9 @@ window.addEventListener('DOMContentLoaded', () => {
       window.location.reload();
     });
   }
-  initFeltLayout(appState, dom, callbacks, {
-    autoOpenSearch: Boolean(selectedLocation && !gruppeKartvalg && !editKartvalg),
-  });
+  const autoOpenSearch = Boolean(appState.pendingMapLocationOpenSearch);
+  delete appState.pendingMapLocationOpenSearch;
+  initFeltLayout(appState, dom, callbacks, { autoOpenSearch });
 
   // Hvis appen starter i Offline- eller Hybrid-modus, forhåndslast lagrede lokaliteter fra IndexedDB
   if (isOfflineMode() || isHybridMode()) {
