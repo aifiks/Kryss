@@ -52,7 +52,6 @@ import { handleExport, handleCopy, handleCopyAndOpen, handleClear, handleDirectS
   from './export-operations.js?v=v1.75.5';
 import { openShareDialog } from './share.js';
 import { initAutocomplete } from './autocomplete.js?v=v1.75.5';
-import { initFirstRunHint } from './first-run-hint.js?v=v1.75.5';
 import { hentAktivFellestur, forlatFellestur } from './fellestur-client.js';
 import { oppdaterSpeilFraServer, hentSpeilVersjon, lastSpeil } from './fellestur-sync.js';
 import { aktivInnhentetListe, lukkInnhentetListe } from './arbeidsliste-lokal.js';
@@ -1659,7 +1658,6 @@ async function init() {
   }
 
   logPageView();
-  initFirstRunHint();
   // Hold modalfelt og Lagre over skjermtastaturet (iOS 26), se modal-tastatur.js
   initModalTastatur();
   // Gult banner når Artsobservasjoner er nede, se ao-status.js
