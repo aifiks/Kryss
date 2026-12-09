@@ -47,7 +47,7 @@ describe('Fellestur – bli med via kode', () => {
   it('forteller at en lokal tur ble funnet og beholder ledende nuller', async () => {
     fetch.mockResolvedValue(svar(tur()));
     await start('00123');
-    expect(document.getElementById('tur-kilde-status').textContent).toContain('Fann turen i Enkel-AO');
+    expect(document.getElementById('tur-kilde-status').textContent).toContain('Fann turen i Kryss');
     expect(JSON.parse(localStorage.getItem('aktivFellestur_v1')).kode).toBe('00123');
     expect(fetch).toHaveBeenCalledWith('/api/fellestur?kode=00123');
   });
@@ -189,7 +189,7 @@ describe('Fellestur – bli med via kode', () => {
     localStorage.setItem('ao_password', 'hemmelig');
     fetch.mockResolvedValue(svar(tur()));
     await start('00123');
-    expect(document.getElementById('tur-kilde-status').textContent).toContain('Fann turen i Enkel-AO.');
+    expect(document.getElementById('tur-kilde-status').textContent).toContain('Fann turen i Kryss.');
     expect(document.getElementById('btn-kopier').textContent).toBe('🔗 Kopier delbar lenkje');
     expect(document.body.textContent).toContain('➕ Registrer på hovudsida');
     expect(document.body.textContent).toContain('Medobservatørar (blir krediterte når turen blir sendt til AO)');

@@ -46,7 +46,7 @@ export default {
   'fellestur.unconfirmed.title': '⚠️ Ekstern tur er ikke bekreftet',
   'fellestur.unconfirmed.body': 'Vi har ikke mottatt hendelser fra Feltlogg på kode {kode}. Turen kan finnes der uten funn, eller koden kan være feil eller ikke i bruk. Kontroller koden med den som startet turen.',
   'fellestur.found_external': 'Fant en ekstern tur – vi har mottatt hendelser fra Feltlogg eller en annen tilkoblet app.',
-  'fellestur.found_locally': 'Fant turen i Enkel-AO.',
+  'fellestur.found_locally': 'Fant turen i Kryss.',
   'fellestur.found_locally.also_external': 'Vi har også mottatt hendelser fra Feltlogg eller en annen tilkoblet app.',
   'fellestur.logged_in_as': 'Innlogget på AO som {navn} — dette navnet brukes på det du registrerer.',
   'fellestur.name_label': 'Ditt navn (valgfritt, vises kun til de andre i gruppa)',
@@ -1058,7 +1058,7 @@ export default {
   'fellestur.retry_btn': 'Prøv igjen',
   'fellestur.change_code_btn': 'Endre kode',
   'fellestur.not_found_title': '⚠️ Vi kan ikke bekrefte turkode {code}',
-  'fellestur.not_found_p1': 'Vi fant ingen bekreftet tur i Enkel-AO eller i hendelsene vi har mottatt fra Feltlogg.',
+  'fellestur.not_found_p1': 'Vi fant ingen bekreftet tur i Kryss eller i hendelsene vi har mottatt fra Feltlogg.',
   'fellestur.not_found_p2': 'Turen kan være opprettet i Feltlogg uten at noen funn er sendt hit ennå. Koden kan også være feil, utløpt eller ikke i bruk noe sted.',
   'fellestur.not_found_p3': 'Du kan bli med likevel. Kontroller selv koden med den som startet turen – en tom logg bekrefter ikke at turen finnes i Feltlogg.',
   'fellestur.join_anyway_btn': 'Bli med likevel',
@@ -1139,7 +1139,7 @@ export default {
 
   // Push-varsler (push-varsel.js, varsler.html)
   'push.topic_news_title': '📰 Nyheter i appen',
-  'push.topic_news_body': 'Et varsel når det kommer noe nytt i Enkel-AO. Sjelden — bare ved større nyheter.',
+  'push.topic_news_body': 'Et varsel når det kommer noe nytt i Kryss. Sjelden — bare ved større nyheter.',
   'push.ios_install_required': 'På iPhone må appen ligge på hjemskjermen før den kan sende varsler: trykk Del → «Legg til på Hjem-skjerm», og åpne appen derfra.',
   'push.not_supported': 'Denne nettleseren støtter ikke varsler.',
   'push.server_error': 'Serveren svarte {status}',
@@ -1156,7 +1156,7 @@ export default {
   // Førstegangs-hint (first-run-hint.js)
   'first_run.aria': 'Slik kommer du i gang',
   'first_run.title': '👋 Start her',
-  'first_run.body': 'artslogg hjelper deg å registrere fugleobservasjoner i felt og sende dem til Artsobservasjoner. Velg lokasjon først — trykk «Hent lokasjoner». Deretter kan du søke etter art.',
+  'first_run.body': 'Kryss hjelper deg å registrere fugleobservasjoner i felt og sende dem til Artsobservasjoner. Velg lokasjon først — trykk «Hent lokasjoner». Deretter kan du søke etter art.',
   'first_run.more_link': '📖 Les mer om hvordan appen fungerer',
   'first_run.ok_btn': 'Skjønner',
 

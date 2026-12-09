@@ -120,7 +120,7 @@ function createNewsSplash(items) {
 
   const title = document.createElement('h2');
   title.id = 'news-splash-title';
-  title.textContent = 'Nytt i Enkel-AO';
+  title.textContent = 'Nytt i Kryss';
 
   const list = document.createElement('div');
   list.className = 'news-splash-list';

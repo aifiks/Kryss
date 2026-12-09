@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-  <title>Kart - Enkel-AO</title>
+  <title>Kart – Kryss</title>
   <link rel="icon" href="/favicon.png" type="image/png" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
   <link rel="manifest" href="/manifest.json">
@@ -99,7 +99,7 @@
     .map-species-group-banner {
       display: none;
       position: absolute;
-      top: 10px;
+      top: calc(40px + env(safe-area-inset-top, 0px));
       left: 10px;
       max-width: calc(100vw - 20px);
       z-index: 1000;
@@ -141,13 +141,28 @@
       color: #3b82f6;
     }
 
-    /* Tydelig kreditering av Kartverket (CC BY 4.0) i hjørnet av kartet */
+    /* Kartkreditering oppe til venstre (både OpenStreetMap og Kartverket CC BY 4.0) */
+    .leaflet-top.leaflet-left .leaflet-control-attribution {
+      margin: calc(8px + env(safe-area-inset-top, 0px)) 0 0 10px !important;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(15, 23, 42, 0.18);
+      background: rgba(255, 255, 255, 0.92);
+      color: #0f172a;
+      font-size: 11px;
+      line-height: 1.35;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    }
+    .leaflet-top.leaflet-left .leaflet-control-attribution a {
+      color: #1d4ed8;
+    }
+
     .map-corner-attribution {
       position: absolute;
-      bottom: 8px;
+      top: calc(8px + env(safe-area-inset-top, 0px));
       left: 10px;
-      z-index: 950;
-      background: rgba(255, 255, 255, 0.92);
+      z-index: 1005;
+      background: rgba(255, 255, 255, 0.94);
       color: #0f172a;
       border: 1px solid rgba(15, 23, 42, 0.2);
       border-radius: 6px;
@@ -165,26 +180,49 @@
       text-decoration: underline;
     }
 
-    /* Lagsvelger og målestokk nede til venstre over Tilbake-knappen */
-    .leaflet-bottom.leaflet-left {
-      bottom: calc(88px + env(safe-area-inset-bottom, 0px));
-    }
-
-    /* Tommelvennlige + / − zoom-knapper nede til høyre over + og GPS-knappene */
-    .leaflet-bottom.leaflet-right {
-      bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+    /* Stabel med verktøyknapper langs høyre kant — sortert nederst til øverst:
+       1. Offline-område, 2. Skjul navn, 3. Kartzoom +/−, 4. GPS-posisjon,
+       5. Kartlagsvelger, 6. Ny lokalitet (+) */
+    .map-thumb-tools {
+      position: absolute;
+      bottom: calc(16px + env(safe-area-inset-bottom, 0px));
       right: 10px;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      pointer-events: none;
     }
 
-    .leaflet-bottom.leaflet-right .leaflet-control-zoom {
-      margin: 0;
+    .map-thumb-tools .back-btn,
+    .map-thumb-tools #offline-area-controls,
+    .map-thumb-tools .map-control-slot,
+    .map-thumb-tools .gps-recenter-btn,
+    .map-thumb-tools .add-site-fab {
+      position: static !important;
+      pointer-events: auto;
+    }
+
+    .map-thumb-tools .map-control-slot {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .map-thumb-tools .leaflet-control {
+      margin: 0 !important;
+      float: none !important;
+      clear: none !important;
+    }
+
+    .map-thumb-tools .leaflet-control-zoom {
       border: 2px solid rgba(0, 0, 0, 0.2);
       border-radius: 10px;
       overflow: hidden;
       box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
     }
 
-    .leaflet-bottom.leaflet-right .leaflet-control-zoom a {
+    .map-thumb-tools .leaflet-control-zoom a {
       width: 44px;
       height: 44px;
       line-height: 44px;
@@ -193,23 +231,17 @@
       color: #0f172a;
     }
 
-    /* Stabel med verktøyknapper i tommelsonen over + / − */
-    .map-thumb-tools {
-      position: absolute;
-      bottom: calc(184px + env(safe-area-inset-bottom, 0px));
-      right: 10px;
-      z-index: 1000;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 6px;
-      pointer-events: none;
+    .map-thumb-tools .leaflet-control-layers {
+      border: 2px solid rgba(0, 0, 0, 0.2);
+      border-radius: 10px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+      background: #ffffff;
+      color: #0f172a;
     }
 
-    .map-thumb-tools .back-btn,
-    .map-thumb-tools #offline-area-controls {
-      position: static !important;
-      pointer-events: auto;
+    .map-thumb-tools .leaflet-control-layers-toggle {
+      width: 44px;
+      height: 44px;
     }
 
     .map-thumb-tools .back-btn {
@@ -218,14 +250,10 @@
       min-height: 40px;
     }
 
-    /* Flytende GPS-resentreringsknapp nede til høyre (ved siden av +) */
+    /* GPS-resentreringsknapp i høyre kontrollstabel */
     .gps-recenter-btn {
-      position: absolute;
-      bottom: calc(22px + env(safe-area-inset-bottom, 0px));
-      right: 72px;
-      z-index: 1000;
-      width: 48px;
-      height: 48px;
+      width: 46px;
+      height: 46px;
       background: #ffffff;
       border: 2px solid rgba(0, 0, 0, 0.2);
       border-radius: 50%;
@@ -520,20 +548,16 @@
       transform: translateY(0);
     }
 
-    /* Pluss-knapp (FAB) for ny lokasjon – plassert tommelvennlig nede til høyre */
+    /* Pluss-knapp (FAB) for ny lokasjon – øverst i høyre kontrollstabel */
     .add-site-fab {
-      position: absolute;
-      bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-      right: 10px;
-      z-index: 1000;
-      width: 52px;
-      height: 52px;
+      width: 48px;
+      height: 48px;
       border-radius: 50%;
       background: #3b82f6;
       color: white;
       border: none;
-      font-size: 30px;
-      line-height: 52px;
+      font-size: 28px;
+      line-height: 48px;
       text-align: center;
       cursor: pointer;
       box-shadow: 0 4px 12px rgba(59, 130, 246, 0.5);
@@ -541,7 +565,7 @@
     }
     .add-site-fab:hover {
       background: #2563eb;
-      transform: scale(1.1);
+      transform: scale(1.08);
     }
 
     /* Instruksjonstekst under pin-drop */
@@ -568,7 +592,7 @@
       position: absolute;
       bottom: 24px;
       right: 24px;
-      z-index: 1000;
+      z-index: 1050;
       background: #ef4444;
       color: white;
       border: none;
@@ -1189,6 +1213,25 @@
   <button type="button" class="obs-map-summary" id="obs-map-summary" style="display:none;" title="Tilpass kartet til alle funn" data-i18n-attr="title:map.observations.fit_all_title"></button>
   <div class="map-thumb-tools">
     <button type="button" class="back-btn" id="toggle-offline-markers-btn" style="display:none;" title="Skjul eller vis lokalitetsmarkører i offline-modus" data-i18n="map.offline.toggle_markers.hide">📍 Skjul lokaliteter</button>
+    <!-- 6 (øverst): Ny lokalitet -->
+    <button class="add-site-fab" id="add-site-fab" style="display: none;" title="Opprett ny lokasjon" data-i18n-attr="title:map.create_site_heading">+</button>
+    <!-- 5: Kartlagsvelger (Leaflet L.control.layers monteres her) -->
+    <div id="map-slot-layers" class="map-control-slot"></div>
+    <!-- 4: Posisjonsoppdatering (GPS) -->
+    <button type="button" class="gps-recenter-btn" id="gps-recenter-btn" title="Sentrer på min posisjon (GPS)" aria-label="Sentrer på min posisjon">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="7"></circle>
+        <line x1="12" y1="1" x2="12" y2="4"></line>
+        <line x1="12" y1="20" x2="12" y2="23"></line>
+        <line x1="1" y1="12" x2="4" y2="12"></line>
+        <line x1="20" y1="12" x2="23" y2="12"></line>
+      </svg>
+    </button>
+    <!-- 3: Kartzoom + / − (Leaflet L.control.zoom monteres her) -->
+    <div id="map-slot-zoom" class="map-control-slot"></div>
+    <!-- 2: Skjul navn (fire trinn: Alt → Skjul navn → Skjul linjer → Skjul alt → Alt) -->
+    <button type="button" class="back-btn" id="toggle-labels-btn" title="Skjul navnene på lokalitetene" data-i18n="kart.visning.knapp.skjul_navn">🏷️ Skjul navn</button>
+    <!-- 1 (nederst): Offline-område -->
     <div id="offline-area-controls" style="display:flex;gap:6px;align-items:center;">
       <!-- Listeikon for nedlastede offline-områder (kun synlig når områdevalg er åpent) -->
       <button type="button" class="back-btn" id="offline-areas-list-btn" style="display:none;padding:8px 12px;font-size:16px;min-width:44px;min-height:44px;justify-content:center;" title="Vis nedlastede offline-områder" aria-label="Vis nedlastede offline-områder" data-i18n-attr="title:map.areas_list_btn,aria-label:map.areas_list_btn">
@@ -1203,26 +1246,11 @@
       </button>
       <button type="button" class="back-btn" id="toggle-offline-area-btn" title="Velg område på kartet for offline-bruk" data-i18n-attr="title:map.select_area_title">📦 Offline-område</button>
     </div>
-    <!-- Fire trinn: Alt → Skjul navn → Skjul linjer → Skjul alt → Alt. Teksten settes av
-         map.js (knappetekst() i kart-visning.js) og beskriver hva NESTE trykk
-         gjør; verdien her er bare det første trinnet før JS har kjørt. -->
-    <button type="button" class="back-btn" id="toggle-labels-btn" title="Skjul navnene på lokalitetene" data-i18n="kart.visning.knapp.skjul_navn">🏷️ Skjul navn</button>
   </div>
 
   <div id="map"></div>
 
-  <!-- Flytende GPS-sentreringsknapp (re-fetch og sentrer kartet på GPS) -->
-  <button type="button" class="gps-recenter-btn" id="gps-recenter-btn" title="Sentrer på min posisjon (GPS)" aria-label="Sentrer på min posisjon">
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="7"></circle>
-      <line x1="12" y1="1" x2="12" y2="4"></line>
-      <line x1="12" y1="20" x2="12" y2="23"></line>
-      <line x1="1" y1="12" x2="4" y2="12"></line>
-      <line x1="20" y1="12" x2="23" y2="12"></line>
-    </svg>
-  </button>
-
-  <!-- Kreditering i hjørnet i henhold til Kartverkets CC BY 4.0-lisens (skjules når OpenStreetMap er aktiv) -->
+  <!-- Kreditering oppe til venstre i henhold til Kartverkets CC BY 4.0-lisens (skjules når OpenStreetMap er aktiv) -->
   <div class="map-corner-attribution" id="map-corner-attribution" style="display:none;">
     <a href="https://www.kartverket.no/" target="_blank" rel="noopener">Kart: © Kartverket</a>
   </div>
@@ -1265,8 +1293,7 @@
     </div>
   </div>
 
-  <!-- Ny lokasjon: FAB, hint og avbryt -->
-  <button class="add-site-fab" id="add-site-fab" style="display: none;" title="Opprett ny lokasjon" data-i18n-attr="title:map.create_site_heading">+</button>
+  <!-- Ny lokasjon: hint og avbryt -->
   <div class="pin-drop-hint" id="pin-drop-hint" data-i18n="map.pin_drop_hint">Trykk på kartet for å plassere lokasjon</div>
   <button class="cancel-pin-btn" id="cancel-pin-btn" data-i18n="common.cancel">Avbryt</button>
 

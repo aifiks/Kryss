@@ -212,7 +212,7 @@ data = event.data ? event.data.json() : {};
 } catch {
 data = { body: event.data ? event.data.text() : '' };
 }
-const title = data.title || 'Enkel-AO';
+const title = data.title || 'Kryss';
 event.waitUntil(
 self.registration.showNotification(title, {
 body: data.body || '',

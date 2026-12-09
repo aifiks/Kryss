@@ -64,5 +64,31 @@ describe('Map features: default OSM, dynamic attribution, zoom 15, and GPS recen
     expect(mapJs).toContain("marker.on('add', () => { if (!visNavn(visning)) marker.closeTooltip(); });");
     expect(mapJs).toContain("map.on('zoomend', enforceLabelsVisibility);");
   });
+
+  it('6. plasserer kartkreditering oppe til venstre og sorterer høyre kontrollstabel nederst-til-øverst', () => {
+    // Kreditering oppe til venstre
+    expect(mapJs).toContain("L.control.attribution({ position: 'topleft' })");
+    expect(mapHtml).toMatch(/\.map-corner-attribution\s*\{[^}]*top:/s);
+    expect(mapHtml).toMatch(/\.map-corner-attribution\s*\{[^}]*left:/s);
+
+    // Kontrollstabel på høyre kant — DOM-rekkefølge (øverst til nederst) er speilvendt av nederst-til-øverst:
+    // ny lokalitet -> kartlagsvelger -> posisjonsoppdatering -> kartzoom -> skjul navn -> offline-område
+    const idsTopToBottom = [
+      'id="add-site-fab"',
+      'id="map-slot-layers"',
+      'id="gps-recenter-btn"',
+      'id="map-slot-zoom"',
+      'id="toggle-labels-btn"',
+      'id="offline-area-controls"',
+    ];
+    const positions = idsTopToBottom.map((needle) => mapHtml.indexOf(needle));
+    positions.forEach((pos, idx) => {
+      expect(pos, `Mangler ${idsTopToBottom[idx]} i map.html`).toBeGreaterThan(-1);
+      if (idx > 0) {
+        expect(pos, `${idsTopToBottom[idx]} skal ligge under ${idsTopToBottom[idx - 1]}`).toBeGreaterThan(positions[idx - 1]);
+      }
+    });
+  });
 });
+
 

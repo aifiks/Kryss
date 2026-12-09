@@ -9,20 +9,20 @@
     <!-- iOS bruker denne som navn under hjemskjerm-ikonet (ikke manifestets
          short_name). Uten den avleder iOS navnet fra <title> og kutter det.
          Staging overstyrer verdien server-side, se _send_env_index i server.py. -->
-    <meta name="apple-mobile-web-app-title" content="artslogg" />
+    <meta name="apple-mobile-web-app-title" content="Kryss" />
     <meta name="theme-color" content="#0f172a" />
-    <title>artslogg – rask fugleregistrering til Artsobservasjoner</title>
+    <title>Kryss – rask fugleregistrering til Artsobservasjoner</title>
     <meta name="description" content="Rask digital feltnotatbok for fugleobservasjoner. Registrer art, antall og aktivitet på sekunder – og publiser rett til Artsobservasjoner.no. Fungerer offline." />
     <link rel="canonical" href="https://ao.efugl.no/" />
     <script type="application/ld+json">
-      {"@context":"https://schema.org","@type":"WebApplication","name":"artslogg","url":"https://ao.efugl.no/","applicationCategory":"UtilitiesApplication","operatingSystem":"iOS, Android, nettleser","inLanguage":"nb","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"NOK"},"description":"Gratis app for å registrere fugleobservasjoner i felt og sende dem rett til Artsobservasjoner.no. Virker uten dekning."}
+      {"@context":"https://schema.org","@type":"WebApplication","name":"Kryss","url":"https://ao.efugl.no/","applicationCategory":"UtilitiesApplication","operatingSystem":"iOS, Android, nettleser","inLanguage":"nb","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"NOK"},"description":"Gratis app for å registrere fugleobservasjoner i felt og sende dem rett til Artsobservasjoner.no. Virker uten dekning."}
     </script>
     <!-- Deling på sosiale medier -->
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="artslogg" />
+    <meta property="og:site_name" content="Kryss" />
     <meta property="og:locale" content="nb_NO" />
     <meta property="og:url" content="https://ao.efugl.no/" />
-    <meta property="og:title" content="artslogg – rask fugleregistrering til Artsobservasjoner" />
+    <meta property="og:title" content="Kryss – rask fugleregistrering til Artsobservasjoner" />
     <meta property="og:description" content="Registrer art, antall og aktivitet på sekunder – og publiser rett til Artsobservasjoner.no. Fungerer offline." />
     <meta property="og:image" content="https://ao.efugl.no/img/og-image.png?v=57525414" />
     <meta property="og:image:width" content="1200" />
@@ -54,8 +54,8 @@
       <div class="card">
         <header class="app-header">
           <div class="title">
-            <span class="app-logo-badge" style="display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:7px;overflow:hidden;background:#f8f7f4;border:1px solid rgba(0,0,0,0.08);flex-shrink:0;"><img src="/assets/aistudio/bilde_540ff23c.png" alt="artslogg" style="width:100%;height:100%;object-fit:cover;transform:translateY(6%) scale(1.48);transform-origin:50% 42%;display:block;"></span>
-            <span id="app-title" style="cursor:default;user-select:none;">artslogg</span>
+            <span class="app-logo-badge" style="display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:7px;overflow:hidden;background:#f8f7f4;border:1px solid rgba(0,0,0,0.08);flex-shrink:0;"><img src="/assets/aistudio/bilde_540ff23c.png" alt="Kryss" style="width:100%;height:100%;object-fit:cover;transform:translateY(6%) scale(1.48);transform-origin:50% 42%;display:block;"></span>
+            <span id="app-title" style="cursor:default;user-select:none;">Kryss</span>
             <!-- Teksten bor i sin egen span fordi updateModeUI() skriver den ved hvert
                  modusbytte — satte den textContent på selve pillen, ville
                  bytte-ikonet blitt slettet med det samme. -->
@@ -714,7 +714,7 @@
         }
       }
     </script>
-    <footer class="footer-credit">Versjon <span id="version"></span>  |  <button type="button" id="force-update-btn" data-i18n="settings.update.btn" style="background:none;border:none;padding:0;font:inherit;font-size:inherit !important;line-height:inherit;color:var(--accent);cursor:pointer;">🔄 Hent nyeste versjon</button>  |  <a href="/om.html" style="color:var(--accent);text-decoration:none;">Om</a>  |  <a href="/changelog.html" style="color:var(--accent);text-decoration:none;">Endringslogg</a>  |  <a href="/feedback.html" data-i18n="index.feedback_link" style="color:var(--accent);text-decoration:none;">Gi tilbakemelding</a>  |  <a href="/vilkar.html" style="color:var(--accent);text-decoration:none;">Vilkår</a>  |  © 2026 Espen Bore Hollund · Basert på Enkel-AO av Kjetil Salomonsen</footer>
+    <footer class="footer-credit">Versjon <span id="version"></span>  |  <button type="button" id="force-update-btn" data-i18n="settings.update.btn" style="background:none;border:none;padding:0;font:inherit;font-size:inherit !important;line-height:inherit;color:var(--accent);cursor:pointer;">🔄 Hent nyeste versjon</button>  |  <a href="/om.html" style="color:var(--accent);text-decoration:none;">Om</a>  |  <a href="/changelog.html" style="color:var(--accent);text-decoration:none;">Endringslogg</a>  |  <a href="/feedback.html" data-i18n="index.feedback_link" style="color:var(--accent);text-decoration:none;">Gi tilbakemelding</a>  |  <a href="/vilkar.html" style="color:var(--accent);text-decoration:none;">Vilkår</a>  |  © 2026 Espen Bore Hollund</footer>
     <script type="module" src="/js/force-update.js?v=v1.75.5"></script>
     <script type="module">
       const VERSION = 'v1.75.15';

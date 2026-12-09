@@ -22,7 +22,7 @@ export const VARSELTYPER = [
   {
     id: 'nyheter',
     tittel: '📰 Nyheter i appen',
-    tekst: 'Et varsel når det kommer noe nytt i Enkel-AO. Sjelden — bare ved større nyheter.',
+    tekst: 'Et varsel når det kommer noe nytt i Kryss. Sjelden — bare ved større nyheter.',
   },
   {
     // Beta: vises bare med beta-flagget, og bare når serveren kjører

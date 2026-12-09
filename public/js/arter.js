@@ -843,7 +843,7 @@ async function init() {
   const nn = isNynorsk();
   const gruppeNavn = artsgruppeVisningsnavn(chosen, nn);
   appState.searchPlaceholder = t('species_group.search_placeholder_generic', { name: gruppeNavn.toLowerCase() });
-  document.title = `Enkel-AO – ${gruppeNavn}`;
+  document.title = `Kryss – ${gruppeNavn}`;
 
   const obsLegend = document.getElementById('obs-section-legend');
   if (obsLegend) {

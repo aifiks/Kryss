@@ -35,7 +35,7 @@ describe('news-splash', () => {
     initNewsSplash();
 
     expect(document.querySelector('.news-splash')).toBeTruthy();
-    expect(document.body.textContent).toContain('Nytt i Enkel-AO');
+    expect(document.body.textContent).toContain('Nytt i Kryss');
     expect(document.body.textContent).toContain('Se endringslogg');
 
     // Les forventningen ut av konfigen i stedet for å gjenta nyhetsteksten

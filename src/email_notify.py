@@ -45,7 +45,7 @@ def is_configured() -> bool:
 def _build_body(case_no, fb_type, message, email, app_version, device):
     reporter = email or '(ikke oppgitt)'
     return (
-        f"Ny tilbakemelding i Enkel-AO.\n\n"
+        f"Ny tilbakemelding i Kryss.\n\n"
         f"Saksnummer: {case_no}\n"
         f"Type:       {_TYPE_LABEL.get(fb_type, fb_type)}\n"
         f"Fra:        {reporter}\n"
@@ -127,7 +127,7 @@ def send_feedback_notification(case_no, fb_type, message, email='',
         return False  # eksplisitt deaktivert med tom FEEDBACK_NOTIFY_TO
 
     sender = os.environ.get('FEEDBACK_NOTIFY_FROM', to)
-    subject = f"[Enkel-AO] Ny tilbakemelding {case_no} ({_TYPE_LABEL.get(fb_type, fb_type)})"
+    subject = f"[Kryss] Ny tilbakemelding {case_no} ({_TYPE_LABEL.get(fb_type, fb_type)})"
     body = _build_body(case_no, fb_type, message, email, app_version, device)
     reply_to = email or None
 

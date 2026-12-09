@@ -43,7 +43,7 @@ describe('service worker: push', () => {
     // Et push uten synlig varsel straffes av nettleseren (iOS trekker abonnementet)
     const { handlers, showNotification } = worker();
     await kjor(handlers.push, { data: { json: () => { throw new Error('x'); }, text: () => 'ren tekst' } });
-    expect(showNotification).toHaveBeenCalledWith('Enkel-AO', expect.objectContaining({ body: 'ren tekst' }));
+    expect(showNotification).toHaveBeenCalledWith('Kryss', expect.objectContaining({ body: 'ren tekst' }));
   });
 });
 

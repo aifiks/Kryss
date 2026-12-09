@@ -298,10 +298,19 @@ function initMap(centerPosition) {
     minZoom: 0,
     maxZoom: 19,
     zoomControl: false,
+    attributionControl: false,
   }).setView([centerLat, centerLon], initialZoom);
 
+  if (L.control && typeof L.control.attribution === 'function') {
+    L.control.attribution({ position: 'topleft' }).addTo(mapInstance);
+  }
+
   if (L.control && typeof L.control.zoom === 'function') {
-    L.control.zoom({ position: 'bottomright' }).addTo(mapInstance);
+    const zoomCtrl = L.control.zoom({ position: 'bottomright' }).addTo(mapInstance);
+    const zoomSlot = document.getElementById('map-slot-zoom');
+    if (zoomSlot && typeof zoomCtrl.getContainer === 'function') {
+      zoomSlot.appendChild(zoomCtrl.getContainer());
+    }
   }
 
   return mapInstance;
@@ -495,20 +504,28 @@ if (isOfflineMode()) {
   osmLayer.addTo(map);
 }
 
-L.control.layers({
+const layersCtrl = L.control.layers({
   'OpenStreetMap': osmLayer,
   'Kartverket Topo': kartverketTopoLayer,
   'Kartverket Gråtone': kartverketGrayscaleLayer,
-}, null, { position: 'bottomleft', collapsed: true }).addTo(map);
+}, null, { position: 'topright', collapsed: true }).addTo(map);
+const layersSlot = document.getElementById('map-slot-layers');
+if (layersSlot && typeof layersCtrl.getContainer === 'function') {
+  layersSlot.appendChild(layersCtrl.getContainer());
+}
 
 function updateMapAttribution(activeLayerName) {
   const cornerAttr = document.getElementById('map-corner-attribution');
-  if (!cornerAttr) return;
+  const leafletAttr = map.getContainer()?.querySelector('.leaflet-control-attribution');
   if (!activeLayerName || activeLayerName === 'OpenStreetMap') {
-    cornerAttr.style.display = 'none';
+    if (cornerAttr) cornerAttr.style.display = 'none';
+    if (leafletAttr) leafletAttr.style.display = '';
   } else {
-    cornerAttr.style.display = 'block';
-    cornerAttr.innerHTML = '<a href="https://www.kartverket.no/" target="_blank" rel="noopener">Kart: © Kartverket</a>';
+    if (cornerAttr) {
+      cornerAttr.style.display = 'block';
+      cornerAttr.innerHTML = '<a href="https://www.kartverket.no/" target="_blank" rel="noopener">Kart: © Kartverket</a>';
+    }
+    if (leafletAttr) leafletAttr.style.display = 'none';
   }
 }
 

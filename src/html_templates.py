@@ -613,7 +613,7 @@ def generate_share_page(share, base_url=''):
     </header>
     {''.join(seksjoner)}
     <footer>
-      Delt fra <a href="/">Enkel-AO</a> · lenken slutter å virke etter en tid
+      Delt fra <a href="/">Kryss</a> · lenken slutter å virke etter en tid
     </footer>
   </div>
 </body>
@@ -656,7 +656,7 @@ def generate_share_missing_page():
     <h1>🔍 Denne delingen er ikke tilgjengelig</h1>
     <p>Delinger slutter å virke etter en tid, og kan også trekkes tilbake av den
        som delte dem. Spør gjerne om en ny lenke.</p>
-    <p><a href="/">Til Enkel-AO</a></p>
+    <p><a href="/">Til Kryss</a></p>
   </div>
 </body>
 </html>
