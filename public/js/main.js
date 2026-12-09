@@ -74,7 +74,7 @@ import { initModalTastatur } from './modal-tastatur.js?v=v1.75.5';
 import { initTale } from './tale.js?v=v1.75.5';
 import { initAoStatus } from './ao-status.js?v=v1.75.5';
 import { aktiveEmner } from './push-varsel.js?v=v1.75.5';
-import { initFeltLayout } from './felt-layout.js?v=v1.75.6';
+import { initFeltLayout } from './felt-layout.js?v=v1.75.7';
 
 // ============================================================
 // Applikasjonstilstand (fugl = '8'; andre artsgrupper lever i arter.html)

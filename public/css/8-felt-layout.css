@@ -16,6 +16,11 @@
  *    i både mørk og lys modus.
  */
 
+html:has(body.layout-tommel.page-report) {
+  height: 100%;
+  overflow: hidden;
+}
+
 body.layout-tommel.page-report {
   --felt-canvas: #111110;
   --felt-surface: #1a1a18;
@@ -42,8 +47,14 @@ body.layout-tommel.page-report {
   color: var(--felt-ink) !important;
   margin: 0 !important;
   padding: 0 !important;
-  overflow: hidden;
-  height: 100dvh;
+  min-height: 0 !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  overflow: hidden !important;
+}
+
+body.layout-tommel.page-report > .footer-credit {
+  display: none !important;
 }
 
 body.layout-tommel.page-report.theme-light {
@@ -68,13 +79,16 @@ body.layout-tommel.page-report.theme-light {
 }
 
 /* ==========================================================================
-   Ytre skall – 100dvh kolonne med plass reservert til fast bunnmeny
+   Ytre skall – låst til synlig viewport (100dvh) med plass til fast bunnmeny
    ========================================================================== */
 
 body.layout-tommel.page-report .shell.shell-main {
+  position: fixed;
+  inset: 0;
   max-width: none !important;
   width: 100% !important;
   height: 100dvh;
+  min-height: 0 !important;
   margin: 0 !important;
   padding: 0 !important;
 }
@@ -580,6 +594,7 @@ body.layout-tommel.page-report #search.species-selected {
 }
 
 .felt-clear-search,
+.felt-kb-to-thumb-btn,
 .felt-kb-hide-btn {
   width: 30px;
   height: 30px;
@@ -595,6 +610,16 @@ body.layout-tommel.page-report #search.species-selected {
   justify-content: center;
   flex-shrink: 0;
   padding: 0;
+}
+
+.felt-kb-to-thumb-btn {
+  background: var(--felt-warm-soft);
+  color: var(--felt-warm);
+  border: 1px solid var(--felt-warm-border);
+}
+
+.felt-kb-to-thumb-btn[hidden] {
+  display: none;
 }
 
 .felt-clear-search[hidden] {
@@ -1184,6 +1209,7 @@ body.layout-tommel.page-report.felt-thumb-kb-open #results.results {
     left: 0;
     right: 0;
     top: var(--felt-vvt, 0px);
+    bottom: auto;
     height: var(--felt-vvh, 100dvh);
     z-index: 30;
   }

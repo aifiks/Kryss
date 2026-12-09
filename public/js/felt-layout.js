@@ -37,11 +37,11 @@ const THUMB_KB_MODE_KEY = 'ao_thumb_kb_v1';
 const THUMB_KB_SIZE_KEY = 'ao_thumb_kb_size_v1';
 const DEFAULT_KB_SIZE = { widthPct: 80, heightPx: 214 };
 
-// Kun de helt nødvendige bokstavene for norske artsnavn (QWERTY-plassering)
+// Alle 29 norske bokstaver (standard norsk QWERTY-oppsett)
 const THUMB_KB_ROWS = [
-  ['e', 'r', 't', 'y', 'u', 'i', 'o', 'p', 'å'],
-  ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'ø'],
-  ['c', 'v', 'b', 'n', 'm', 'æ', 'BACKSPACE'],
+  ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', 'å'],
+  ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'ø', 'æ'],
+  ['z', 'x', 'c', 'v', 'b', 'n', 'm', 'BACKSPACE'],
 ];
 
 function escapeHtml(text) {
@@ -267,6 +267,14 @@ export function initFeltLayout(appState, dom, callbacks) {
   clearSearchBtn.textContent = '×';
   clearSearchBtn.hidden = true;
 
+  const kbToThumbBtn = document.createElement('button');
+  kbToThumbBtn.type = 'button';
+  kbToThumbBtn.className = 'felt-kb-to-thumb-btn';
+  kbToThumbBtn.id = 'felt-kb-to-thumb-btn';
+  kbToThumbBtn.innerHTML =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8"/></svg>';
+  kbToThumbBtn.hidden = true;
+
   const kbHideBtn = document.createElement('button');
   kbHideBtn.type = 'button';
   kbHideBtn.className = 'felt-kb-hide-btn';
@@ -281,6 +289,7 @@ export function initFeltLayout(appState, dom, callbacks) {
     } else {
       searchWrap.appendChild(clearSearchBtn);
     }
+    searchWrap.appendChild(kbToThumbBtn);
     searchWrap.appendChild(kbHideBtn);
   }
 
@@ -406,8 +415,13 @@ export function initFeltLayout(appState, dom, callbacks) {
   applyKbSize(kbSize);
 
   function applyInputMode() {
+    const useThumb = isThumbKbEnabled();
+    kbToThumbBtn.hidden = useThumb;
+    const toThumbLabel = t('felt.kb.use_thumb');
+    kbToThumbBtn.title = toThumbLabel;
+    kbToThumbBtn.setAttribute('aria-label', toThumbLabel);
     if (!dom.input) return;
-    if (isThumbKbEnabled()) {
+    if (useThumb) {
       dom.input.setAttribute('inputmode', 'none');
       dom.input.setAttribute('virtualkeyboardpolicy', 'manual');
       dom.input.readOnly = true;
@@ -1588,6 +1602,19 @@ export function initFeltLayout(appState, dom, callbacks) {
       dom.input.focus();
       updateKeyboardViewport();
     }
+    syncAll();
+  });
+
+  kbToThumbBtn.addEventListener('mousedown', (e) => e.preventDefault());
+  kbToThumbBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    setThumbKbEnabled(true);
+    applyInputMode();
+    userWantsOsKb = false;
+    if (dom.input && document.activeElement === dom.input) {
+      dom.input.blur();
+    }
+    openThumbKeyboard();
     syncAll();
   });
 

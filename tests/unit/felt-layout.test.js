@@ -452,4 +452,37 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(document.body.classList.contains('felt-kb-open')).toBe(false);
     expect(document.getElementById('felt-thumb-kb').hidden).toBe(true);
   });
+
+  it('har alle 29 norske bokstaver og kan veksle til OS-tastatur og tilbake til tommeltastatur', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildReportDom();
+    initFeltLayout({ observations: [], selectedSpecies: null }, dom, {});
+
+    const kbWrap = document.getElementById('felt-thumb-kb');
+    const keys = Array.from(kbWrap.querySelectorAll('[data-kb-key]'))
+      .map((el) => el.dataset.kbKey)
+      .filter((k) => k.length === 1 && k !== ' ');
+    const alleNorske = 'abcdefghijklmnopqrstuvwxyzæøå'.split('');
+    expect(keys.length).toBe(29);
+    for (const ch of alleNorske) {
+      expect(keys).toContain(ch);
+    }
+
+    // Bytt til OS-tastatur -> tilbake-knappen i søkefeltet blir synlig
+    const toThumbBtn = document.getElementById('felt-kb-to-thumb-btn');
+    expect(toThumbBtn.hidden).toBe(true);
+    dom.input.click();
+    kbWrap.querySelector('#felt-kb-os-btn').click();
+    expect(dom.input.readOnly).toBe(false);
+    expect(dom.input.getAttribute('inputmode')).toBe('text');
+    expect(toThumbBtn.hidden).toBe(false);
+
+    // Trykk på tilbake-knappen -> bytter rett tilbake til tommeltastatur og åpner det
+    toThumbBtn.click();
+    expect(dom.input.readOnly).toBe(true);
+    expect(dom.input.getAttribute('inputmode')).toBe('none');
+    expect(toThumbBtn.hidden).toBe(true);
+    expect(kbWrap.hidden).toBe(false);
+    expect(document.body.classList.contains('felt-thumb-kb-open')).toBe(true);
+  });
 });
