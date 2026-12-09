@@ -134,15 +134,20 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
 
     initFeltLayout({ observations: [], selectedSpecies: null }, dom, {});
 
-    // Underart er av som standard, står på én linje («Underart») og kan slås av/på via #felt-btn-subtaxa
+    // «ua.»-knappen ligg i skrivefeltet rett til venstre for mikrofonen og slår av/på #include-subtaxa
     const subtaxaCb = document.getElementById('include-subtaxa');
     const subtaxaBtn = document.getElementById('felt-btn-subtaxa');
+    const searchWrap = document.querySelector('#art-antall-row .input-wrap');
+    const taleBtn = searchWrap.querySelector('.tale-knapp');
     expect(subtaxaCb.checked).toBe(false);
     expect(subtaxaBtn).not.toBeNull();
-    expect(subtaxaBtn.textContent).toBe('Underart');
+    expect(subtaxaBtn.textContent).toBe('ua.');
+    expect(subtaxaBtn.parentElement).toBe(searchWrap);
+    expect(subtaxaBtn.nextElementSibling).toBe(taleBtn);
     subtaxaBtn.click();
     expect(subtaxaCb.checked).toBe(true);
     expect(subtaxaBtn.classList.contains('has-value')).toBe(true);
+    expect(subtaxaBtn.getAttribute('aria-pressed')).toBe('true');
 
     // Lokalitet og minikart er slått sammen i ett felles kort uten mellomrom
     const locMapCard = document.getElementById('felt-location-map-card');
@@ -492,11 +497,10 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       expect(keys).toContain(ch);
     }
 
-    // Bytt til OS-tastatur (tastaturikon i stedet for «OS») -> tilbake-knappen i søkefeltet blir synlig
+    // Bytt til OS-tastatur (tastaturemoji i stedet for «OS») -> tilbake-knappen i søkefeltet blir synlig
     const toThumbBtn = document.getElementById('felt-kb-to-thumb-btn');
     const osBtn = kbWrap.querySelector('#felt-kb-os-btn');
-    expect(osBtn.querySelector('svg')).not.toBeNull();
-    expect(osBtn.textContent.trim()).toBe('');
+    expect(osBtn.textContent).toBe('⌨️');
     expect(toThumbBtn.hidden).toBe(true);
     dom.input.click();
     osBtn.click();

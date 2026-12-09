@@ -860,13 +860,13 @@ body.layout-tommel.page-report #art-antall-row > div:first-child {
 body.layout-tommel.page-report #art-antall-row .input-wrap {
   display: flex !important;
   align-items: center !important;
-  gap: 8px !important;
+  gap: 6px !important;
   height: 46px !important;
   border-radius: 12px !important;
   border: 1.5px solid var(--felt-search-border) !important;
   background: var(--felt-search-bg) !important;
   box-shadow: var(--felt-search-shadow) !important;
-  padding: 0 8px 0 12px !important;
+  padding: 0 8px 0 11px !important;
   position: relative !important;
   transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
 }
@@ -1027,6 +1027,37 @@ body.layout-tommel.page-report.felt-thumb-kb-open .felt-search-caret:not([hidden
   display: none;
 }
 
+.felt-subtaxa-btn {
+  height: 30px;
+  min-width: 32px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1px solid var(--felt-border);
+  background: var(--felt-subtle);
+  color: var(--felt-ink-secondary);
+  font-family: var(--felt-sans);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease, transform 90ms ease;
+}
+
+.felt-subtaxa-btn:active {
+  transform: scale(0.95);
+}
+
+.felt-subtaxa-btn.has-value {
+  border-color: var(--felt-warm-border);
+  background: var(--felt-warm-soft);
+  color: var(--felt-warm);
+}
+
 .felt-kb-hide-btn {
   display: none;
   background: var(--felt-subtle);
@@ -1091,10 +1122,6 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-}
-
-#felt-btn-subtaxa {
-  white-space: nowrap;
 }
 
 .felt-rail-btn[hidden] {
@@ -1719,6 +1746,8 @@ body.layout-tommel.page-report[data-hand="left"] .felt-kb-size-group {
 .felt-kb-mini-btn.is-os-btn {
   min-width: 28px;
   padding: 0 5px;
+  font-size: 14px;
+  line-height: 1;
 }
 
 .felt-kb-mini-btn.is-close-btn {

@@ -1032,6 +1032,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   clearSearchBtn.textContent = '×';
   clearSearchBtn.hidden = true;
 
+  const subtaxaBtn = document.createElement('button');
+  subtaxaBtn.type = 'button';
+  subtaxaBtn.className = 'felt-subtaxa-btn';
+  subtaxaBtn.id = 'felt-btn-subtaxa';
+  subtaxaBtn.textContent = 'ua.';
+  subtaxaBtn.setAttribute('aria-pressed', 'false');
+
   const kbToThumbBtn = document.createElement('button');
   kbToThumbBtn.type = 'button';
   kbToThumbBtn.className = 'felt-kb-to-thumb-btn';
@@ -1063,14 +1070,16 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const taleBtn = searchWrap.querySelector('.tale-knapp');
     if (taleBtn) {
       searchWrap.insertBefore(clearSearchBtn, taleBtn);
+      searchWrap.insertBefore(subtaxaBtn, taleBtn);
     } else {
       searchWrap.appendChild(clearSearchBtn);
+      searchWrap.appendChild(subtaxaBtn);
     }
     searchWrap.appendChild(kbToThumbBtn);
     searchWrap.appendChild(kbHideBtn);
   }
 
-  // Sidefelt: Underarter, Flere felt (2 linjer ved behov), Ukjent (hvis på),
+  // Sidefelt: Flere felt (2 linjer ved behov), Ukjent (hvis på),
   // Medobs (nest nederst), Flere … (nederst).
   const cockpitGrid = document.createElement('div');
   cockpitGrid.className = 'felt-cockpit-grid';
@@ -1078,7 +1087,6 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   cockpitGrid.innerHTML = `
     <div class="felt-cockpit-top">
       <div class="felt-side-rail" id="felt-side-rail">
-        <button type="button" class="felt-rail-btn" id="felt-btn-subtaxa"></button>
         <button type="button" class="felt-rail-btn" id="felt-btn-extra"></button>
         <button type="button" class="felt-rail-btn" id="felt-btn-unknown" hidden></button>
       </div>
@@ -1165,7 +1173,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           <button type="button" class="felt-kb-mini-btn" data-kb-dh="-18" aria-label="Lavere">−</button>
           <button type="button" class="felt-kb-mini-btn" data-kb-dh="18" aria-label="Høyere">+</button>
         </div>
-        <button type="button" class="felt-kb-mini-btn is-os-btn" id="felt-kb-os-btn" aria-label="Systemtastatur" title="Systemtastatur"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8"/></svg></button>
+        <button type="button" class="felt-kb-mini-btn is-os-btn" id="felt-kb-os-btn" aria-label="Systemtastatur" title="Systemtastatur">⌨️</button>
         <button type="button" class="felt-kb-mini-btn is-close-btn" id="felt-kb-close-btn">⌄</button>
       </div>
       <div class="felt-kb-keys" id="felt-kb-keys">
@@ -2373,11 +2381,15 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       btn.disabled = disabled || Boolean(opt && opt.disabled);
     });
 
-    // Sidefelt: Underarter, Flere felt (2 linjer ved behov), Ukjent, Medobs og Flere
+    // Underart-knapp («ua.») i søkefeltet + sidefelt (Flere felt, Ukjent, Medobs og Flere)
     const subtaxaCb = document.getElementById('include-subtaxa');
-    const subBtn = cockpitGrid.querySelector('#felt-btn-subtaxa');
-    subBtn.textContent = t('felt.detail.subtaxa');
-    subBtn.classList.toggle('has-value', Boolean(subtaxaCb && subtaxaCb.checked));
+    const subActive = Boolean(subtaxaCb && subtaxaCb.checked);
+    const subLabel = t('felt.detail.subtaxa');
+    subtaxaBtn.textContent = 'ua.';
+    subtaxaBtn.title = subLabel;
+    subtaxaBtn.setAttribute('aria-label', subLabel);
+    subtaxaBtn.setAttribute('aria-pressed', String(subActive));
+    subtaxaBtn.classList.toggle('has-value', subActive);
 
     const extraBtn = cockpitGrid.querySelector('#felt-btn-extra');
     const hasExtra = document.getElementById('extra-fields-open-btn')?.classList.contains('has-extra');
@@ -2798,6 +2810,18 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     syncAll();
   });
 
+  // Underart-knapp («ua.») i søkefeltet: behold tastatur/fokus under skriving
+  subtaxaBtn.addEventListener('mousedown', (e) => e.preventDefault());
+  subtaxaBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    const cb = document.getElementById('include-subtaxa');
+    if (cb) {
+      cb.checked = !cb.checked;
+      cb.dispatchEvent(new Event('change', { bubbles: true }));
+      syncAll();
+    }
+  });
+
   kbToThumbBtn.addEventListener('mousedown', (e) => e.preventDefault());
   kbToThumbBtn.addEventListener('click', (e) => {
     e.preventDefault();
@@ -2915,15 +2939,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
   }
 
-  // Sidefelt: Underarter, Flere felt, Ukjent, Medobs (nest nederst), Flere … (nederst)
-  cockpitGrid.querySelector('#felt-btn-subtaxa').addEventListener('click', () => {
-    const cb = document.getElementById('include-subtaxa');
-    if (cb) {
-      cb.checked = !cb.checked;
-      cb.dispatchEvent(new Event('change', { bubbles: true }));
-      syncAll();
-    }
-  });
+  // Sidefelt: Flere felt, Ukjent, Medobs (nest nederst), Flere … (nederst)
   cockpitGrid.querySelector('#felt-btn-extra').addEventListener('click', () => {
     document.getElementById('extra-fields-open-btn')?.click();
   });
