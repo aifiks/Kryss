@@ -882,6 +882,83 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       delete window.L;
     }
   });
+
+  it('sentrerer minikartet på GPS ved trykk på sikteknappen og vekslar tilbake til vald lokalitet ved nytt trykk', async () => {
+    let currentCenter = { lat: 59.7912, lng: 5.2045 };
+    const flyToMock = vi.fn(([lat, lon]) => {
+      currentCenter = { lat, lng: lon };
+    });
+    const setViewMock = vi.fn(([lat, lon]) => {
+      currentCenter = { lat, lng: lon };
+    });
+
+    window.L = {
+      map: vi.fn(() => ({
+        setView: setViewMock,
+        flyTo: flyToMock,
+        getCenter: () => currentCenter,
+        getZoom: () => 15,
+        invalidateSize: vi.fn(),
+        removeLayer: vi.fn(),
+      })),
+      tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
+      layerGroup: vi.fn(() => ({ addTo: vi.fn(() => ({ clearLayers: vi.fn() })) })),
+      circleMarker: vi.fn(() => ({ addTo: vi.fn() })),
+      marker: vi.fn(() => ({ addTo: vi.fn() })),
+      divIcon: vi.fn((opts) => opts),
+      circle: vi.fn(() => ({ addTo: vi.fn() })),
+      polygon: vi.fn(() => ({ addTo: vi.fn(() => ({ getBounds: vi.fn() })) })),
+    };
+
+    const origGeo = navigator.geolocation;
+    const getCurrentPositionMock = vi.fn((success) => {
+      success({ coords: { latitude: 59.825, longitude: 5.25, accuracy: 25 } });
+    });
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition: getCurrentPositionMock },
+    });
+
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildReportDom();
+      const state = {
+        observations: [],
+        selectedSpecies: null,
+        currentPlaceName: 'Svortland-Søri',
+        currentPlaceId: 42,
+        currentAoSites: [{ id: 42, name: 'Svortland-Søri', lat: 59.7912, lon: 5.2045 }],
+      };
+
+      initFeltLayout(state, dom, {});
+      await Promise.resolve();
+      await Promise.resolve();
+
+      const recenterBtn = document.getElementById('felt-mini-map-recenter');
+      const toastEl = document.getElementById('felt-mini-map-toast');
+
+      // 1. trykk: hentar GPS og flyg til brukerens posisjon
+      recenterBtn.click();
+      expect(getCurrentPositionMock).toHaveBeenCalledTimes(1);
+      expect(flyToMock).toHaveBeenLastCalledWith([59.825, 5.25], 15, expect.any(Object));
+      expect(recenterBtn.classList.contains('is-active')).toBe(true);
+      expect(toastEl.hidden).toBe(false);
+      expect(toastEl.textContent).toBe('Min posisjon');
+
+      // 2. trykk mens kartet står på GPS: flyg tilbake til vald lokalitet
+      recenterBtn.click();
+      expect(flyToMock).toHaveBeenLastCalledWith([59.7912, 5.2045], 15, expect.any(Object));
+      expect(recenterBtn.classList.contains('is-active')).toBe(false);
+      expect(toastEl.textContent).toBe('Svortland-Søri');
+    } finally {
+      delete window.L;
+      Object.defineProperty(navigator, 'geolocation', {
+        configurable: true,
+        value: origGeo,
+      });
+    }
+  });
 });
+
 
 

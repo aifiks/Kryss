@@ -30,6 +30,7 @@ import {
   loadMedobs,
   loadCurrentPlace,
   loadLastKnownPosition,
+  saveLastKnownPosition,
 } from './storage.js?v=v1.75.5';
 import { loadActivities } from './api.js?v=v1.75.5';
 import { chooseItem } from './species-search.js?v=v1.75.5';
@@ -350,13 +351,14 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       <button type="button" class="felt-mini-map-btn" id="felt-mini-map-layer" aria-label="Bytt kartlag" title="Bytt kartlag">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
       </button>
-      <button type="button" class="felt-mini-map-btn" id="felt-mini-map-recenter" aria-label="Sentrer på lokalitet" title="Sentrer på lokalitet">
+      <button type="button" class="felt-mini-map-btn" id="felt-mini-map-recenter" aria-label="Sentrer på min posisjon (GPS)" title="Sentrer på min posisjon (GPS)">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
       </button>
       <button type="button" class="felt-mini-map-btn" id="felt-mini-map-expand" aria-label="Opne fullskjermkart" title="Opne fullskjermkart">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
       </button>
     </div>
+    <div class="felt-mini-map-toast" id="felt-mini-map-toast" role="status" aria-live="polite" hidden></div>
     <div class="felt-mini-map-attr" id="felt-mini-map-attr">
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
     </div>
@@ -365,6 +367,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   const miniMapLayerBtn = miniMapCard.querySelector('#felt-mini-map-layer');
   const miniMapRecenterBtn = miniMapCard.querySelector('#felt-mini-map-recenter');
   const miniMapExpandBtn = miniMapCard.querySelector('#felt-mini-map-expand');
+  const miniMapToast = miniMapCard.querySelector('#felt-mini-map-toast');
   const miniMapAttr = miniMapCard.querySelector('#felt-mini-map-attr');
 
   listCol.prepend(miniMapCard);
@@ -553,7 +556,61 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     return { ...FELT_DEFAULT_MAP_CENTER, acc: null, polygon: null, isSite: false, name: placeName };
   }
 
-  function applyMiniMapView(L, geo, { forceCenter = false } = {}) {
+  let miniMapToastTimer = null;
+
+  function showMiniMapToast(message, durationMs = 2000) {
+    if (!miniMapToast) return;
+    if (miniMapToastTimer) clearTimeout(miniMapToastTimer);
+    miniMapToast.textContent = message;
+    miniMapToast.hidden = false;
+    miniMapToastTimer = setTimeout(() => {
+      miniMapToast.hidden = true;
+      miniMapToastTimer = null;
+    }, durationMs);
+  }
+
+  function renderMiniMapUserMarker(L, userPos) {
+    if (!miniMapUserLayer || !L) return;
+    miniMapUserLayer.clearLayers();
+    if (!userPos) return;
+    const acc = parseFloat(userPos.acc ?? userPos.accuracy);
+    if (Number.isFinite(acc) && acc > 5 && acc <= 500 && typeof L.circle === 'function') {
+      L.circle([userPos.lat, userPos.lon], {
+        radius: acc,
+        color: '#2563eb',
+        weight: 1.5,
+        opacity: 0.45,
+        fillColor: '#3b82f6',
+        fillOpacity: 0.12,
+        interactive: false,
+      }).addTo(miniMapUserLayer);
+    }
+    L.circleMarker([userPos.lat, userPos.lon], {
+      radius: 5.5,
+      color: '#ffffff',
+      weight: 2,
+      fillColor: '#2563eb',
+      fillOpacity: 0.95,
+    }).addTo(miniMapUserLayer);
+  }
+
+  function moveMiniMapTo(lat, lon, zoom, { animate = true } = {}) {
+    if (!miniMap) return;
+    if (animate && typeof miniMap.flyTo === 'function') {
+      miniMap.flyTo([lat, lon], zoom, { duration: 0.6 });
+    } else if (typeof miniMap.setView === 'function') {
+      miniMap.setView([lat, lon], zoom, { animate });
+    }
+  }
+
+  function isMiniMapCenteredNear(lat, lon) {
+    if (!miniMap || typeof miniMap.getCenter !== 'function') return false;
+    const c = miniMap.getCenter();
+    if (!c || !Number.isFinite(c.lat) || !Number.isFinite(c.lng)) return false;
+    return Math.abs(c.lat - lat) < 0.00045 && Math.abs(c.lng - lon) < 0.0009;
+  }
+
+  function applyMiniMapView(L, geo, { forceCenter = false, animate = false } = {}) {
     if (!miniMap || !L || !geo) return;
     const accent = resolveSiteColor(geo);
     const key = [
@@ -568,9 +625,6 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
     if (miniMapSiteLayer) {
       miniMapSiteLayer.clearLayers();
-    }
-    if (miniMapUserLayer) {
-      miniMapUserLayer.clearLayers();
     }
 
     let boundsToFit = null;
@@ -646,25 +700,18 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const userPos = appState.currentPosition && !appState.currentPosition.isFallback
       ? parseGeoCandidate(appState.currentPosition)
       : null;
-    if (userPos && miniMapUserLayer) {
-      L.circleMarker([userPos.lat, userPos.lon], {
-        radius: 5.5,
-        color: '#ffffff',
-        weight: 2,
-        fillColor: '#2563eb',
-        fillOpacity: 0.95,
-      }).addTo(miniMapUserLayer);
-    }
+    renderMiniMapUserMarker(L, userPos);
 
     if (forceCenter || key !== miniMapLastKey) {
       miniMapLastKey = key;
+      miniMapRecenterBtn?.classList.remove('is-active');
       if (boundsToFit && typeof miniMap.fitBounds === 'function') {
-        miniMap.fitBounds(boundsToFit, { padding: [22, 22], maxZoom: 16, animate: false });
+        miniMap.fitBounds(boundsToFit, { padding: [22, 22], maxZoom: 16, animate });
       } else {
         const zoom = geo.isSite
           ? (geo.acc >= 500 ? 13 : geo.acc >= 200 ? 14 : 15)
           : 13;
-        miniMap.setView([geo.lat, geo.lon], zoom, { animate: false });
+        moveMiniMapTo(geo.lat, geo.lon, zoom, { animate });
       }
     }
   }
@@ -725,8 +772,101 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     setMiniMapBaseLayer(nextName, { persist: true });
   });
 
-  miniMapRecenterBtn.addEventListener('click', () => {
-    refreshMiniMapSizeAndCenter();
+  function recenterMiniMapToGpsOrSite() {
+    if (!miniMap || !window.L) {
+      syncMiniMap({ forceCenter: true });
+      return;
+    }
+    if (typeof miniMap.invalidateSize === 'function') {
+      miniMap.invalidateSize({ animate: false });
+    }
+
+    const siteGeo = resolveSelectedSiteGeo();
+    const existingGps = appState.currentPosition && !appState.currentPosition.isFallback
+      ? parseGeoCandidate(appState.currentPosition)
+      : null;
+
+    // Hvis kartet allerede står sentrert på brukerens GPS og valgt lokalitet ligger et annet sted,
+    // veksle mykt tilbake til valgt lokalitet ved nytt trykk.
+    const gpsDiffersFromSite = Boolean(
+      existingGps &&
+      siteGeo.isSite &&
+      (Math.abs(existingGps.lat - siteGeo.lat) > 0.00045 || Math.abs(existingGps.lon - siteGeo.lon) > 0.0009),
+    );
+    if (gpsDiffersFromSite && isMiniMapCenteredNear(existingGps.lat, existingGps.lon)) {
+      applyMiniMapView(window.L, siteGeo, { forceCenter: true, animate: true });
+      showMiniMapToast(siteGeo.name || 'Vald lokalitet');
+      return;
+    }
+
+    const focusOnGps = (pos, toastLabel = 'Min posisjon') => {
+      renderMiniMapUserMarker(window.L, pos);
+      const currentZoom = typeof miniMap.getZoom === 'function' ? miniMap.getZoom() : 15;
+      const targetZoom = Math.max(Number.isFinite(currentZoom) ? currentZoom : 15, 15);
+      moveMiniMapTo(pos.lat, pos.lon, targetZoom, { animate: true });
+      miniMapCard.dataset.centerLat = pos.lat.toFixed(5);
+      miniMapCard.dataset.centerLon = pos.lon.toFixed(5);
+      miniMapRecenterBtn.classList.add('is-active');
+      if (toastLabel) showMiniMapToast(toastLabel);
+    };
+
+    // Gi umiddelbar respons dersom vi allerede har en fersk GPS-posisjon
+    if (existingGps) {
+      focusOnGps(existingGps, 'Min posisjon');
+    }
+
+    if (typeof navigator === 'undefined' || !navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+      if (!existingGps) {
+        const lastKnown = parseGeoCandidate(loadLastKnownPosition());
+        if (lastKnown && (!siteGeo.isSite || !isMiniMapCenteredNear(lastKnown.lat, lastKnown.lon))) {
+          focusOnGps(lastKnown, 'Sist kjende posisjon');
+        } else {
+          applyMiniMapView(window.L, siteGeo, { forceCenter: true, animate: true });
+          showMiniMapToast(siteGeo.isSite ? (siteGeo.name || 'Vald lokalitet') : 'GPS ikkje tilgjengeleg');
+        }
+      }
+      return;
+    }
+
+    miniMapRecenterBtn.classList.add('is-locating');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        miniMapRecenterBtn.classList.remove('is-locating');
+        if (!pos || !pos.coords) return;
+        const fresh = {
+          lat: pos.coords.latitude,
+          lon: pos.coords.longitude,
+          acc: Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null,
+          accuracy: pos.coords.accuracy,
+          isFallback: false,
+        };
+        appState.currentPosition = {
+          lat: fresh.lat,
+          lon: fresh.lon,
+          accuracy: fresh.accuracy,
+          isFallback: false,
+        };
+        saveLastKnownPosition(appState.currentPosition);
+        focusOnGps(fresh, 'Min posisjon');
+      },
+      () => {
+        miniMapRecenterBtn.classList.remove('is-locating');
+        if (existingGps) return;
+        const lastKnown = parseGeoCandidate(loadLastKnownPosition());
+        if (lastKnown) {
+          focusOnGps(lastKnown, 'Sist kjende posisjon');
+        } else {
+          applyMiniMapView(window.L, siteGeo, { forceCenter: true, animate: true });
+          showMiniMapToast('Fann ikkje GPS-posisjon');
+        }
+      },
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 12000 },
+    );
+  }
+
+  miniMapRecenterBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    recenterMiniMapToGpsOrSite();
   });
 
   miniMapExpandBtn.addEventListener('click', () => {
