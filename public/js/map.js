@@ -436,9 +436,17 @@ function startMapUI() {
 
   const map = initMap(userPosition);
   if (!map) return;
+  const markUserMovedMap = () => { userHasMovedMap = true; };
   ['pointerdown', 'touchstart', 'wheel'].forEach((evt) => {
-  map.getContainer().addEventListener(evt, () => { userHasMovedMap = true; }, { once: true, passive: true });
-});
+    map.getContainer().addEventListener(evt, markUserMovedMap, { once: true, passive: true });
+  });
+  const zoomSlotEl = document.getElementById('map-slot-zoom');
+  if (zoomSlotEl) {
+    ['pointerdown', 'touchstart', 'click'].forEach((evt) => {
+      zoomSlotEl.addEventListener(evt, markUserMovedMap, { capture: true, once: true, passive: true });
+    });
+  }
+  map.on('dragstart', markUserMovedMap);
 
 // Sikring: kartet skal åpne på nivå 15 (GPS, ellers sist brukte posisjon) i vanlig
 // lokalitetsvelger-modus. I funnoversikt («Vis alle på kart») brukes fitBounds for
@@ -870,7 +878,7 @@ function updateUserPositionOnMap({ lat, lon, accuracy }) {
     initialGpsZoomDone = true;
     startViewCenter = [lat, lon]; // sikringen over skal gå tilbake til GPS, ikke gammel posisjon
     if (!userHasMovedMap) map.setView([lat, lon], GEOLOCATION_ZOOM_LEVEL, { animate: true });
-  } else if (!wasAvailable) {
+  } else if (!wasAvailable && !userHasMovedMap) {
     map.setView([lat, lon], Math.max(map.getZoom(), GEOLOCATION_ZOOM_LEVEL), { animate: true });
   }
 
