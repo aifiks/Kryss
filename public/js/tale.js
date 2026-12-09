@@ -18,13 +18,13 @@ import {
   isWhisperModelReady,
   transcribeAudioWithWhisper,
   warmUpWhisperWorker,
-} from './whisper-manager.js?v=v1.75.24';
+} from './whisper-manager.js?v=v1.75.25';
 import {
   buildAllSpeciesTargets,
   matchSpeciesTranscript,
   matchLocalityTranscript,
   readLocalSeasonalContext,
-} from './tale-matcher.js?v=v1.75.24';
+} from './tale-matcher.js?v=v1.75.25';
 
 const MAKS_SEK = 10;
 const HOLD_THRESHOLD_MS = 350;

@@ -54,11 +54,27 @@ describe('species-phenology regelbasert sesongklassifisering', () => {
       expect(evaluateSpeciesSeasonality(prof, 7).multiplier).toBe(SEASON_MULTIPLIERS.IN_SEASON);
     }
 
-    // Deltrekkere som av og til overvintrer på kysten (skuldervekt 0.92 om vinteren)
+    // Deltrekkere og potensielle vestlandske overvintrere (skal aldri straffes som out_of_season i januar)
     const munk = getSpeciesSeasonProfile({ norwegian: 'munk', latin: 'Sylvia atricapilla', antallFunn: 193197 });
     expect(evaluateSpeciesSeasonality(munk, 1).multiplier).toBe(SEASON_MULTIPLIERS.SHOULDER);
     const gransanger = getSpeciesSeasonProfile({ norwegian: 'gransanger', latin: 'Phylloscopus collybita', antallFunn: 267948 });
     expect(evaluateSpeciesSeasonality(gransanger, 1).multiplier).toBe(SEASON_MULTIPLIERS.SHOULDER);
+
+    for (const sp of [
+      { norwegian: 'rugde', latin: 'Scolopax rusticola', antallFunn: 67448 },
+      { norwegian: 'kvartbekkasin', latin: 'Lymnocryptes minimus', antallFunn: 12009 },
+      { norwegian: 'lappspove', latin: 'Limosa lapponica', antallFunn: 57881 },
+      { norwegian: 'vipe', latin: 'Vanellus vanellus', antallFunn: 265185 },
+      { norwegian: 'sanglerke', nynorsk: 'songlerke', latin: 'Alauda arvensis', antallFunn: 194350 },
+      { norwegian: 'heipiplerke', latin: 'Anthus pratensis', antallFunn: 310297 },
+      { norwegian: 'vintererle', latin: 'Motacilla cinerea', antallFunn: 50000 },
+      { norwegian: 'trelerke', latin: 'Lullula arborea', antallFunn: 5618 },
+      { norwegian: 'svartstrupe', latin: 'Saxicola rubicola', antallFunn: 12563 },
+    ]) {
+      const ev = evaluateSpeciesSeasonality(sp, 1);
+      expect(ev.status).not.toBe('out_of_season');
+      expect(ev.multiplier).toBeGreaterThanOrEqual(SEASON_MULTIPLIERS.SHOULDER);
+    }
 
     // Vintergjester
     for (const sp of [

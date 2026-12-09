@@ -69,7 +69,7 @@ import {
 import { hentAoMeldinger, totalAoMeldinger } from './ao-messages.js?v=v1.75.5';
 import { initArtsgruppeVelger } from './species-group-nav.js?v=v1.75.5';
 import { initModalTastatur } from './modal-tastatur.js?v=v1.75.5';
-import { initTale } from './tale.js?v=v1.75.24';
+import { initTale } from './tale.js?v=v1.75.25';
 import { initAoStatus } from './ao-status.js?v=v1.75.5';
 import { aktiveEmner } from './push-varsel.js?v=v1.75.5';
 import { initFeltLayout } from './felt-layout.js?v=v1.75.19';

@@ -7,7 +7,7 @@
  * - Kontekst-prompting for Modus A (fuglearter/underarter) og Modus B (lokaliteter/stedsnavn)
  */
 
-import { buildSeasonalSpeciesSeedNames } from './species-phenology.js?v=v1.75.24';
+import { buildSeasonalSpeciesSeedNames } from './species-phenology.js?v=v1.75.25';
 
 export const WHISPER_MODEL_ID = 'onnx-community/nb-whisper-base-ONNX';
 export const WHISPER_STORAGE_KEY = 'kryss_whisper_model_v1';
