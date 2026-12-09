@@ -23,7 +23,7 @@ import {
   buildAllSpeciesTargets,
   matchSpeciesTranscript,
   matchLocalityTranscript,
-} from './tale-matcher.js';
+} from './tale-matcher.js?v=v1.75.16';
 
 const MAKS_SEK = 10;
 const HOLD_THRESHOLD_MS = 350;
@@ -134,9 +134,25 @@ function vurderTreffKvalitet(soketerm, item) {
   return 0.5;
 }
 
-function filtrerArterOgUnderarter(rawTreff) {
+function erUnderartAktivert() {
+  if (typeof document === 'undefined') return false;
+  return Boolean(document.getElementById('include-subtaxa')?.checked);
+}
+
+function erUnderartItem(item) {
+  if (!item) return false;
+  return Boolean(
+    item.isSub ||
+    item.isSubspecies ||
+    /,\s*underarten\s+/i.test(item.taxonName || '') ||
+    /,\s*underarten\s+/i.test(item.nameNob || '') ||
+    /,\s*underarten\s+/i.test(item.nameNno || '')
+  );
+}
+
+function filtrerArterOgUnderarter(rawTreff, includeSubtaxa = true) {
   return (rawTreff || [])
-    .filter((item) => item && !item.erGruppe)
+    .filter((item) => item && !item.erGruppe && (includeSubtaxa || !erUnderartItem(item)))
     .map((item) => ({
       ...item,
       nameNno: item.nameNno ?? item.nynorsk,
@@ -169,18 +185,21 @@ async function hentAlleArtTargets(lang) {
 
 /**
  * Matcher en transkripsjon mot hele den lokale arts- og underartsbasen (Modus A).
+ * Underarter inkluderes kun når #include-subtaxa er aktivert (eller eksplisitt sendt i options).
  *
  * @param {string} transcript
  * @param {'nb' | 'nn'} [userLanguage]
+ * @param {{ includeSubtaxa?: boolean }} [options]
  */
-export async function finnBesteArtMedFuzzy(transcript, userLanguage = undefined) {
+export async function finnBesteArtMedFuzzy(transcript, userLanguage = undefined, options = {}) {
   const lang = userLanguage || hentBrukerSprak();
+  const includeSubtaxa = options.includeSubtaxa ?? erUnderartAktivert();
   const targets = await hentAlleArtTargets(lang);
   if (targets.length > 0) {
-    return matchSpeciesTranscript(transcript, targets, { lang });
+    return matchSpeciesTranscript(transcript, targets, { lang, includeSubtaxa });
   }
   // Fallback dersom loadOfflineSpecies ikke er tilgjengelig (f.eks. enkle tester)
-  const fallback = await sokArtOgUnderartLokalt(transcript, lang);
+  const fallback = await sokArtOgUnderartLokalt(transcript, lang, { includeSubtaxa });
   const items = fallback.treff || [];
   if (items.length === 0) {
     return {
@@ -192,18 +211,19 @@ export async function finnBesteArtMedFuzzy(transcript, userLanguage = undefined)
       confidence: 0,
     };
   }
-  return matchSpeciesTranscript(transcript, items, { lang });
+  return matchSpeciesTranscript(transcript, items, { lang, includeSubtaxa });
 }
 
 /**
- * Søker lokalt i offline-artslista (arter og underarter, aldri grupper)
+ * Søker lokalt i offline-artslista (arter og eventuelt underarter, aldri grupper)
  * basert på ett eller flere gjenkjente talealternativer.
  *
  * @param {string|string[]} alternativer
  * @param {string} [userLanguage]
+ * @param {{ includeSubtaxa?: boolean }} [options]
  * @returns {Promise<{query: string, treff: Array<object>, vistTekst: string}>}
  */
-export async function sokArtOgUnderartLokalt(alternativer, userLanguage = undefined) {
+export async function sokArtOgUnderartLokalt(alternativer, userLanguage = undefined, options = {}) {
   const raaListe = (Array.isArray(alternativer) ? alternativer : [alternativer])
     .map((s) => normaliserTekst(s))
     .filter(Boolean);
@@ -212,6 +232,7 @@ export async function sokArtOgUnderartLokalt(alternativer, userLanguage = undefi
   }
 
   const lang = userLanguage || hentBrukerSprak();
+  const includeSubtaxa = options.includeSubtaxa ?? erUnderartAktivert();
   const searchOfflineSpecies = speciesOffline.searchOfflineSpecies;
   const viste = new Set();
   let beste = null;
@@ -224,7 +245,7 @@ export async function sokArtOgUnderartLokalt(alternativer, userLanguage = undefi
       viste.add(variant);
 
       const treff = typeof searchOfflineSpecies === 'function'
-        ? filtrerArterOgUnderarter(await searchOfflineSpecies(variant, true, lang))
+        ? filtrerArterOgUnderarter(await searchOfflineSpecies(variant, includeSubtaxa, lang), includeSubtaxa)
         : [];
       if (treff.length > 0) {
         const kvalitet = vurderTreffKvalitet(variant, treff[0]);
@@ -238,20 +259,22 @@ export async function sokArtOgUnderartLokalt(alternativer, userLanguage = undefi
       }
     }
 
-    // Flerords-underart uten komma/«underarten» (f.eks. «rødvingetrost coburni»):
-    const ord = alt.replace(/^(?:en|ei|et|ein)\s+/i, '').split(' ').filter(Boolean);
-    if (ord.length >= 2) {
-      const kjerneOrd = ord.filter((w) => w !== 'underarten' && w !== 'underart' && w !== 'ssp');
-      if (kjerneOrd.length >= 2 && typeof searchOfflineSpecies === 'function') {
-        const hovedTreff = filtrerArterOgUnderarter(await searchOfflineSpecies(kjerneOrd[0], true, lang));
-        const filtrert = hovedTreff.filter((item) => {
-          const samlet = itemMatchTekster(item).join(' ');
-          return kjerneOrd.every((w) => samlet.includes(w));
-        });
-        if (filtrert.length > 0) {
-          const rang = 280;
-          if (!beste || rang > beste.rang) {
-            beste = { query: kjerneOrd.join(' '), treff: filtrert, vistTekst: alt, rang };
+    // Flerords-underart uten komma/«underarten» (f.eks. «rødvingetrost coburni») — kun når underarter er aktivert:
+    if (includeSubtaxa) {
+      const ord = alt.replace(/^(?:en|ei|et|ein)\s+/i, '').split(' ').filter(Boolean);
+      if (ord.length >= 2) {
+        const kjerneOrd = ord.filter((w) => w !== 'underarten' && w !== 'underart' && w !== 'ssp');
+        if (kjerneOrd.length >= 2 && typeof searchOfflineSpecies === 'function') {
+          const hovedTreff = filtrerArterOgUnderarter(await searchOfflineSpecies(kjerneOrd[0], true, lang), true);
+          const filtrert = hovedTreff.filter((item) => {
+            const samlet = itemMatchTekster(item).join(' ');
+            return kjerneOrd.every((w) => samlet.includes(w));
+          });
+          if (filtrert.length > 0) {
+            const rang = 280;
+            if (!beste || rang > beste.rang) {
+              beste = { query: kjerneOrd.join(' '), treff: filtrert, vistTekst: alt, rang };
+            }
           }
         }
       }

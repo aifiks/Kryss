@@ -21,7 +21,9 @@ const SAMPLE_SPECIES = [
   { norwegian: 'polarsisik', nynorsk: 'polarsisik', latin: 'Acanthis hornemanni', antallFunn: 2500 },
   { norwegian: 'gråmåke', nynorsk: 'gråmåse', latin: 'Larus argentatus', antallFunn: 140000 },
   { norwegian: 'hvitkinngås', nynorsk: 'kvitkinngås', latin: 'Branta leucopsis', antallFunn: 55000 },
-  { norwegian: 'kjøttmeis', nynorsk: 'kjøttmeis', latin: 'Parus major', antallFunn: 200000 },
+  { norwegian: 'kjøttmeis', nynorsk: 'kjøttmeis', latin: 'Parus major', antallFunn: 200000, subspecies: [
+    { norwegian: 'kjøttmeis, underarten major', latin: 'Parus major major', antallFunn: 0 },
+  ] },
   { norwegian: 'blåmeis', nynorsk: 'blåmeis', latin: 'Cyanistes caeruleus', antallFunn: 180000 },
   { norwegian: 'kråke', nynorsk: 'kråke', latin: 'Corvus corone', antallFunn: 670000 },
   { norwegian: 'gråspurv', nynorsk: 'gråsporv', latin: 'Passer domesticus', antallFunn: 295000 },
@@ -107,6 +109,14 @@ describe('matchSpeciesTranscript (Modus A)', () => {
     const sub2 = matchSpeciesTranscript('rødvingetrost coburni', targets, { lang: 'nn' });
     expect(sub2.topMatch.item.scientificName).toBe('Turdus iliacus coburni');
     expect(sub2.autoSelect).toBe(true);
+  });
+
+  it('ekskluderer alle underarter når includeSubtaxa er false (f.eks. kjøttmeis fremfor kjøttmeis, underarten major)', () => {
+    const res = matchSpeciesTranscript('kjøttmeis major', targets, { lang: 'nn', includeSubtaxa: false });
+    expect(res.topMatch).not.toBeNull();
+    expect(res.topMatch.label).toBe('kjøttmeis');
+    expect(res.topMatch.isSubspecies).toBe(false);
+    expect(res.candidates.every((c) => !c.isSubspecies)).toBe(true);
   });
 
   it('returnerer toppmatch pluss 2–3 runner-up-kandidater og auto-velger ikke ved lav konfidens', () => {

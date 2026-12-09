@@ -616,7 +616,7 @@ export function buildAllSpeciesTargets(speciesList, lang = 'nn') {
  *
  * @param {string} transcript
  * @param {Array<object>} speciesListOrTargets — rå norske_arter.json eller forhåndsbygde mål fra buildAllSpeciesTargets()
- * @param {{ lang?: 'nb' | 'nn', maxCandidates?: number, minScore?: number, autoSelectThreshold?: number }} [options]
+ * @param {{ lang?: 'nb' | 'nn', maxCandidates?: number, minScore?: number, autoSelectThreshold?: number, includeSubtaxa?: boolean }} [options]
  */
 export function matchSpeciesTranscript(transcript, speciesListOrTargets, options = {}) {
     const lang = options.lang || 'nn';
@@ -624,6 +624,7 @@ export function matchSpeciesTranscript(transcript, speciesListOrTargets, options
     const minScore = options.minScore ?? MIN_CANDIDATE_SCORE;
     const autoSelectThreshold = options.autoSelectThreshold ?? AUTO_SELECT_THRESHOLD;
     const alwaysPickBest = options.alwaysPickBest ?? true;
+    const includeSubtaxa = options.includeSubtaxa ?? true;
 
     const rawTranscript = cleanTranscriptText(transcript);
     const rawLower = rawTranscript.toLowerCase();
@@ -648,6 +649,9 @@ export function matchSpeciesTranscript(transcript, speciesListOrTargets, options
     const allScored = [];
 
     for (const target of targets) {
+        if (!includeSubtaxa && (target.isSubspecies || target.raw?.isSub)) {
+            continue;
+        }
         let bestScore = 0;
         let matchedVariant = target.label;
 

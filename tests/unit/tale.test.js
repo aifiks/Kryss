@@ -22,7 +22,7 @@ describe('sokArtOgUnderartLokalt', () => {
     searchOfflineSpeciesMock.mockReset();
   });
 
-  it('søker kun i lokal liste med underarter inkludert og filtrerer bort grupper (erGruppe)', async () => {
+  it('utelater underarter som standard når #include-subtaxa ikke er aktivert, og filtrerer bort grupper', async () => {
     searchOfflineSpeciesMock.mockResolvedValue([
       { taxonName: 'gråmåke', nynorsk: 'gråmåse', scientificName: 'Larus argentatus' },
       { taxonName: 'gråmåke, underarten argentatus', isSub: true, scientificName: 'Larus argentatus argentatus' },
@@ -31,8 +31,20 @@ describe('sokArtOgUnderartLokalt', () => {
     ]);
 
     const res = await sokArtOgUnderartLokalt(['Gråmåke.'], 'nn');
-    expect(searchOfflineSpeciesMock).toHaveBeenCalledWith('gråmåke', true, 'nn');
+    expect(searchOfflineSpeciesMock).toHaveBeenCalledWith('gråmåke', false, 'nn');
     expect(res.query).toBe('gråmåke');
+    expect(res.treff.map((x) => x.taxonName)).toEqual(['gråmåke']);
+  });
+
+  it('inkluderer underarter når includeSubtaxa er aktivert', async () => {
+    searchOfflineSpeciesMock.mockResolvedValue([
+      { taxonName: 'gråmåke', nynorsk: 'gråmåse', scientificName: 'Larus argentatus' },
+      { taxonName: 'gråmåke, underarten argentatus', isSub: true, scientificName: 'Larus argentatus argentatus' },
+      { taxonName: 'ub. grå-/sildemåke', erGruppe: true, gruppeType: 'ubestemt' },
+    ]);
+
+    const res = await sokArtOgUnderartLokalt(['Gråmåke.'], 'nn', { includeSubtaxa: true });
+    expect(searchOfflineSpeciesMock).toHaveBeenCalledWith('gråmåke', true, 'nn');
     expect(res.treff.map((x) => x.taxonName)).toEqual([
       'gråmåke',
       'gråmåke, underarten argentatus',
@@ -52,7 +64,7 @@ describe('sokArtOgUnderartLokalt', () => {
     expect(res.treff[0].taxonName).toBe('gråmåke');
   });
 
-  it('finner flerords-underart («rødvingetrost coburni») uten å kalle nettverk', async () => {
+  it('finner flerords-underart («rødvingetrost coburni») når underarter er aktivert', async () => {
     searchOfflineSpeciesMock.mockImplementation(async (term) => {
       if (term === 'rødvingetrost') {
         return [
@@ -68,7 +80,7 @@ describe('sokArtOgUnderartLokalt', () => {
       return [];
     });
 
-    const res = await sokArtOgUnderartLokalt(['rødvingetrost coburni'], 'nb');
+    const res = await sokArtOgUnderartLokalt(['rødvingetrost coburni'], 'nb', { includeSubtaxa: true });
     expect(res.treff.map((x) => x.taxonName)).toEqual(['rødvingetrost, underarten coburni']);
   });
 });
@@ -185,7 +197,6 @@ describe('initTale (lokalt Web Speech-søk etter art og underart)', () => {
     expect(searchEl.value).toBe('blåmeis');
     expect(state.currentResults.map((x) => x.taxonName)).toEqual([
       'blåmeis',
-      'blåmeis, underarten caeruleus',
     ]);
     expect(state.activeIndex).toBe(0);
     expect(visResultater).toHaveBeenCalledTimes(1);
