@@ -1165,7 +1165,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           <button type="button" class="felt-kb-mini-btn" data-kb-dh="-18" aria-label="Lavere">−</button>
           <button type="button" class="felt-kb-mini-btn" data-kb-dh="18" aria-label="Høyere">+</button>
         </div>
-        <button type="button" class="felt-kb-mini-btn is-os-btn" id="felt-kb-os-btn">OS</button>
+        <button type="button" class="felt-kb-mini-btn is-os-btn" id="felt-kb-os-btn" aria-label="Systemtastatur" title="Systemtastatur"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8"/></svg></button>
         <button type="button" class="felt-kb-mini-btn is-close-btn" id="felt-kb-close-btn">⌄</button>
       </div>
       <div class="felt-kb-keys" id="felt-kb-keys">
@@ -2202,6 +2202,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     thumbKbWrap.querySelector('#felt-kb-lbl-h').textContent = t('felt.kb.height_short');
     thumbKbWrap.querySelector('#felt-kb-space-btn').textContent = t('felt.kb.space');
     thumbKbWrap.querySelector('#felt-kb-enter-btn').textContent = `↵ ${t('felt.kb.next')}`;
+    const osKbBtn = thumbKbWrap.querySelector('#felt-kb-os-btn');
+    if (osKbBtn) {
+      const sysLbl = t('felt.kb.use_system');
+      osKbBtn.title = sysLbl;
+      osKbBtn.setAttribute('aria-label', sysLbl);
+    }
     kbResizeHandle.title = t('felt.kb.resize_title');
   }
 

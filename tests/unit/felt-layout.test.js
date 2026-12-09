@@ -492,11 +492,14 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       expect(keys).toContain(ch);
     }
 
-    // Bytt til OS-tastatur -> tilbake-knappen i søkefeltet blir synlig
+    // Bytt til OS-tastatur (tastaturikon i stedet for «OS») -> tilbake-knappen i søkefeltet blir synlig
     const toThumbBtn = document.getElementById('felt-kb-to-thumb-btn');
+    const osBtn = kbWrap.querySelector('#felt-kb-os-btn');
+    expect(osBtn.querySelector('svg')).not.toBeNull();
+    expect(osBtn.textContent.trim()).toBe('');
     expect(toThumbBtn.hidden).toBe(true);
     dom.input.click();
-    kbWrap.querySelector('#felt-kb-os-btn').click();
+    osBtn.click();
     expect(dom.input.readOnly).toBe(false);
     expect(dom.input.getAttribute('inputmode')).toBe('text');
     expect(toThumbBtn.hidden).toBe(false);

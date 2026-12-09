@@ -44,6 +44,7 @@ body.layout-tommel.page-report {
   --felt-search-border: #5e5d53;
   --felt-search-shadow: 0 2px 10px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.05);
   --felt-search-placeholder: #a9a599;
+  --felt-row-alt: #242420;
   --felt-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, 'Helvetica Neue', Arial, sans-serif;
   --felt-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   --felt-nav-h: 58px;
@@ -93,6 +94,7 @@ body.layout-tommel.page-report.theme-light {
   --felt-search-border: #8d887a;
   --felt-search-shadow: 0 2px 8px rgba(20, 20, 18, 0.09), 0 0 0 1px rgba(20, 20, 18, 0.03);
   --felt-search-placeholder: #504d45;
+  --felt-row-alt: #f2f0e9;
 }
 
 /* ==========================================================================
@@ -810,7 +812,12 @@ body.layout-tommel.page-report #results .result-item {
   color: var(--felt-ink) !important;
   display: flex;
   align-items: center;
+  text-align: left;
   box-sizing: border-box;
+}
+
+body.layout-tommel.page-report #results .result-item:nth-child(even) {
+  background: var(--felt-row-alt) !important;
 }
 
 body.layout-tommel.page-report #results .result-item:first-child {
@@ -828,6 +835,8 @@ body.layout-tommel.page-report #results .result-name-row {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
+  justify-content: flex-start;
+  text-align: left;
   column-gap: 8px;
   row-gap: 2px;
   line-height: 1.25;
@@ -840,16 +849,6 @@ body.layout-tommel.page-report #results .result-sci {
   overflow-wrap: anywhere;
   word-break: break-word;
   line-height: 1.25;
-}
-
-body.layout-tommel.page-report[data-hand="right"] #results .result-name-row {
-  text-align: right;
-  justify-content: flex-end;
-}
-
-body.layout-tommel.page-report[data-hand="left"] #results .result-name-row {
-  text-align: left;
-  justify-content: flex-start;
 }
 
 /* Artssøk-linje – ren flex-flyt uten overlapp med forstørrelsesglass eller mikrofon */
@@ -1715,6 +1714,11 @@ body.layout-tommel.page-report[data-hand="left"] .felt-kb-size-group {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.felt-kb-mini-btn.is-os-btn {
+  min-width: 28px;
+  padding: 0 5px;
 }
 
 .felt-kb-mini-btn.is-close-btn {

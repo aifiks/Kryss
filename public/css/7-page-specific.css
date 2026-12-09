@@ -713,8 +713,13 @@ body.theme-light #search:disabled::placeholder {
         gap: 0;
         cursor: pointer;
         border: 1px solid transparent;
+        text-align: left;
         pointer-events: auto; /* Resultat-elementer ER klikkbare */
         transition: background 120ms ease, border-color 120ms ease;
+      }
+
+      .results .result-item:nth-child(even) {
+        background: rgba(255, 255, 255, 0.045);
       }
 
       .result-item:hover,
@@ -727,6 +732,8 @@ body.theme-light #search:disabled::placeholder {
         display: flex;
         flex-wrap: wrap;
         align-items: baseline;
+        justify-content: flex-start;
+        text-align: left;
         column-gap: 8px;
         row-gap: 2px;
         min-width: 0;
@@ -2484,6 +2491,10 @@ body.theme-light .section-optional {
 }
 
 /* --- Resultater og dropdowns --- */
+body.theme-light .results .result-item:nth-child(even) {
+  background: rgba(15, 23, 42, 0.04);
+}
+
 body.theme-light .result-item:hover,
 body.theme-light .result-item[aria-selected="true"] {
   background: rgba(37, 99, 235, 0.06) !important;
@@ -2690,6 +2701,10 @@ body.theme-clean .btn:hover {
 body.theme-clean .icon-btn {
   background: rgba(0, 0, 0, 0.05) !important;
   border-color: #cbd5e1 !important;
+}
+
+body.theme-clean .results .result-item:nth-child(even) {
+  background: rgba(0, 0, 0, 0.035);
 }
 
 body.theme-clean .result-item:hover,
