@@ -274,6 +274,7 @@
   min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
+  overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
   gap: 10px;
   margin-bottom: 12px;
@@ -337,7 +338,7 @@
   white-space: nowrap;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
+  touch-action: pan-x pan-y;
   flex-shrink: 0;
 }
 
@@ -1049,18 +1050,9 @@ body.theme-light #search:disabled::placeholder {
           overflow: visible;
         }
 
-        fieldset.section-lokasjon,
-        fieldset.section-observasjon,
-        fieldset.section-handlinger {
-          min-width: min(100%, var(--min-input-col));
-        }
-
-        fieldset.section-liste {
-          min-width: min(100%, var(--min-list-col));
-        }
-
         .section-observasjon .row,
         .section-observasjon .row > div {
+          width: 100%;
           min-width: 0;
           max-width: 100%;
         }
