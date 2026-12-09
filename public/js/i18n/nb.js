@@ -322,7 +322,7 @@ export default {
   'settings.hand.left': 'Venstre hånd',
   'felt.nav.register': 'Registrer',
   'felt.nav.site': 'Lokalitet',
-  'felt.nav.list': 'Lista',
+  'felt.nav.list': 'Liste',
   'felt.nav.send': 'Send inn',
   'felt.nav.menu': 'Meny',
   'felt.site.none': 'Ingen lokalitet valgt',

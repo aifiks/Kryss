@@ -19,7 +19,7 @@
  *    (med Send inn-boksen rett under lista, i tillegg til egen Send inn-fane).
  */
 
-import { t } from './i18n.js?v=v1.75.10';
+import { t } from './i18n.js?v=v1.75.15';
 import {
   loadActivityPills,
   saveActivityPills,
