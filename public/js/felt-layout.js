@@ -3046,6 +3046,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   document.addEventListener('i18n:language-changed', syncAll);
   document.addEventListener('obs:utkast-gjenopprettet', syncAll);
   document.addEventListener('obs:extra-felt-nullstilt', syncAll);
+  document.addEventListener('tale:sokt', () => {
+    syncAll();
+    syncCaretPosition();
+  });
 
   syncAll();
 

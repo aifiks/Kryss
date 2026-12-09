@@ -1671,30 +1671,12 @@ async function init() {
   initModalTastatur();
   // Gult banner når Artsobservasjoner er nede, se ao-status.js
   initAoStatus();
-  // Talekommandoer (POC): lokasjon og art med stemmen, se tale.js
+  // Lokalt talesøk etter art og underart (Web Speech API), se tale.js
   initTale({
     state: appState,
     dom,
-    settLokalitet: (name, id) => {
-      avsluttEtterregistrering();
-      appState.currentPlaceName = name;
-      appState.currentPlaceId = id;
-      saveCurrentPlace(name, id);
-      if (dom.placeInput) {
-        dom.placeInput.value = name;
-        dom.placeInput.dataset.autofilled = 'true';
-      }
-      updateSectionStates(appState, dom);
-      collapseLocation();
-      varsleLokalitetValgt();
-    },
-    registrer: () => commitObservation(appState, dom, callbacks),
+    visResultater: () => renderResults(appState, dom),
     oppdaterSkjema: () => updateSectionStates(appState, dom),
-    lagre: () => {
-      const ok = saveState();
-      doRenderObservations();
-      return ok;
-    },
   });
   oppdaterVarselBjelle();
   // Tilbake fra /varsler.html via bfcache: init kjøres ikke på nytt.

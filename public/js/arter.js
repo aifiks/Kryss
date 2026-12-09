@@ -1011,16 +1011,8 @@ async function init() {
   initTale({
     state: appState,
     dom,
-    settLokalitet: (name, id) => {
-      settValgtPrivatLokalitet(name, id, Boolean(id) ? erIdEgenPrivat(id) : true);
-    },
-    registrer: () => commitFromActivity(),
+    visResultater: () => renderResults(appState, dom),
     oppdaterSkjema: () => updateSectionStates(appState, dom),
-    lagre: () => {
-      const ok = saveState();
-      doRenderObservations();
-      return ok;
-    },
   });
 
   logPageView();

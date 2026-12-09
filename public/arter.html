@@ -120,7 +120,7 @@
             <div class="row" style="margin-top:10px;position:relative;">
               <div id="ao-sites-dropdown" class="ao-sites-dropdown-list" style="display:none;"></div>
               <label for="place" data-i18n="index.loc.place_label">Stedsnavn</label>
-              <div class="input-wrap tale-felt-wrap har-tale-knapp">
+              <div class="input-wrap">
                 <input
                   type="text"
                   id="place"
@@ -131,9 +131,6 @@
                   placeholder="Søk i dine private lokaliteter …"
                   data-i18n-attr="placeholder:index.loc.private_place_placeholder"
                 />
-                <button type="button" class="tale-knapp" data-tale-felt="lokasjon" aria-label="Talekommando for lokasjon" title="Talekommando: «ny lokasjon …» eller «sett lokasjon nærmeste»" data-i18n-attr="aria-label:tale.btn_location_aria,title:tale.btn_location_title">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
-                </button>
               </div>
               <div class="result-empty" id="ao-sites" style="display:none; margin-top:4px;"></div>
               <div class="private-site-notice" id="private-site-notice" style="display:none;" data-i18n="index.loc.private_site_notice">
@@ -170,7 +167,7 @@
                   data-i18n-attr="placeholder:index.search_placeholder"
                   style="flex:1;"
                 />
-                <button type="button" class="tale-knapp" data-tale-felt="art" aria-label="Talekommando for art" title="Talekommando: «to gråmåke næringssøkende» eller «legg til to gråmåker»" data-i18n-attr="aria-label:tale.btn_species_aria,title:tale.btn_species_title">
+                <button type="button" class="tale-knapp" data-tale-felt="art" aria-label="Talesøk etter art eller underart" title="Si artsnavn eller underart for lokalt søk" data-i18n-attr="aria-label:tale.btn_species_aria,title:tale.btn_species_title">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
                 </button>
               </div>
