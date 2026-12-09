@@ -415,6 +415,11 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(dom.genderSelect.value).toBe('Hunnfarget');
     genderPills[2].click();
     expect(dom.genderSelect.value).toBe('');
+
+    // Alder-arket viser alle aldrer samlet uten «Mest brukt»-seksjonen
+    document.getElementById('felt-btn-age').click();
+    expect(document.getElementById('felt-age-common-row')).toBeNull();
+    expect(document.querySelectorAll('#felt-sheet-body .felt-chip-btn').length).toBe(dom.ageSelect.options.length);
   });
 
   it('viser både Lista di og Send inn under lista i Lista-arket og returnerer seksjoner ryddig', () => {

@@ -1608,36 +1608,15 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       disabled: opt.disabled,
     }));
 
-    const common = COMMON_AGES
-      .map((code) => allOptions.find((o) => o.value === code))
-      .filter(Boolean);
-    const commonSet = new Set(common.map((o) => o.idx));
-    const others = allOptions.filter((o) => !commonSet.has(o.idx));
-
     const html = `
       <div class="felt-age-sheet-wrap">
-        <div class="felt-sheet-sublabel">${escapeHtml(t('felt.age.other_label'))}</div>
         <div class="felt-chip-grid felt-age-other-grid">
-          ${others
+          ${allOptions
             .map(
               (o) => `<button type="button" class="felt-chip-btn${o.active ? ' is-active' : ''}" data-sel-idx="${o.idx}" ${o.disabled ? 'disabled' : ''}>${escapeHtml(o.label)}</button>`
             )
             .join('')}
         </div>
-        ${
-          common.length > 0
-            ? `
-          <div class="felt-sheet-sublabel is-common">${escapeHtml(t('felt.age.common_label'))}</div>
-          <div class="felt-age-common-row" id="felt-age-common-row">
-            ${common
-              .map(
-                (o) => `<button type="button" class="felt-chip-btn is-common-age${o.active ? ' is-active' : ''}" data-sel-idx="${o.idx}" ${o.disabled ? 'disabled' : ''}>${escapeHtml(o.label)}</button>`
-              )
-              .join('')}
-          </div>
-        `
-            : ''
-        }
       </div>
     `;
     openCustomSheet('age', t('felt.detail.age'), html, (body) => {
