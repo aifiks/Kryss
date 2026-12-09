@@ -287,7 +287,12 @@ function initMap(centerPosition) {
   const mapInstance = L.map('map', {
     minZoom: 0,
     maxZoom: 19,
+    zoomControl: false,
   }).setView([centerLat, centerLon], initialZoom);
+
+  if (L.control && typeof L.control.zoom === 'function') {
+    L.control.zoom({ position: 'bottomright' }).addTo(mapInstance);
+  }
 
   return mapInstance;
 }

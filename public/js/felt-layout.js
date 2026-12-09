@@ -195,7 +195,7 @@ export function splitPillsIntoBalancedRows(items, maxRowWidthPx = 280) {
     .map((entry) => entry.row);
 }
 
-export function initFeltLayout(appState, dom, callbacks) {
+export function initFeltLayout(appState, dom, callbacks, options = {}) {
   if (!document.body.classList.contains('layout-tommel')) return null;
 
   const card = document.querySelector('.shell.shell-main > .card');
@@ -2019,9 +2019,10 @@ export function initFeltLayout(appState, dom, callbacks) {
     }
   });
 
-  // Etter valg av lokalitet: lukk lokalitetsarket, sett markør i skrivefeltet
-  // og aktiver det proprietære tommeltastaturet automatisk (eller OS-tastatur).
-  document.addEventListener('lokalitet:valgt', () => {
+  // Etter valg av lokalitet (både i bunnarket og ved retur fra kartet):
+  // lukk lokalitetsarket, sett markør i skrivefeltet og aktiver det
+  // proprietære tommeltastaturet automatisk (eller OS-tastatur).
+  function activateSearchKeyboard() {
     if (activeSheetKind === 'site') {
       closeSheet();
     }
@@ -2033,7 +2034,9 @@ export function initFeltLayout(appState, dom, callbacks) {
       dom.input?.focus();
       updateKeyboardViewport();
     }
-  });
+  }
+
+  document.addEventListener('lokalitet:valgt', activateSearchKeyboard);
 
   // Reager på alle ekte skjema-, liste- og språkhendelser
   const syncEvents = ['input', 'change'];
@@ -2065,8 +2068,13 @@ export function initFeltLayout(appState, dom, callbacks) {
 
   syncAll();
 
+  if (options && options.autoOpenSearch) {
+    activateSearchKeyboard();
+  }
+
   return {
     syncAll,
+    activateSearchKeyboard,
     openSiteSheet,
     openListSheet,
     openActivitiesSheet,

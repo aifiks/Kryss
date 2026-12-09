@@ -530,4 +530,13 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       vi.useRealTimers();
     }
   });
+
+  it('åpner tommeltastaturet automatisk ved retur fra kartet (autoOpenSearch: true)', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildReportDom();
+    initFeltLayout({ observations: [], selectedSpecies: null }, dom, {}, { autoOpenSearch: true });
+
+    expect(document.getElementById('felt-thumb-kb').hidden).toBe(false);
+    expect(document.body.classList.contains('felt-thumb-kb-open')).toBe(true);
+  });
 });

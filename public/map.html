@@ -80,9 +80,8 @@
 
     .map-top-left-bar {
       position: absolute;
-      top: 10px;
+      bottom: calc(36px + env(safe-area-inset-bottom, 0px));
       left: 10px;
-      right: 74px;
       z-index: 1000;
       display: flex;
       align-items: center;
@@ -94,13 +93,16 @@
       position: static;
       flex-shrink: 0;
       pointer-events: auto;
+      min-height: 44px;
     }
 
     .map-species-group-banner {
       display: none;
-      position: static;
-      min-width: 0;
-      flex: 0 1 auto;
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      max-width: calc(100vw - 20px);
+      z-index: 1000;
       box-sizing: border-box;
       background: rgba(15, 23, 42, 0.92);
       color: #fef08a;
@@ -163,24 +165,67 @@
       text-decoration: underline;
     }
 
-    /* Flytt Leaflet zoom-kontroller ned så de ikke overlapper tilbakeknappen */
-    .leaflet-top.leaflet-left {
-      top: 52px;
-    }
-
-    /* Flytt lagsvelger i nedre venstre hjørne litt opp så den ikke dekker Kartverket-krediteringen */
+    /* Lagsvelger og målestokk nede til venstre over Tilbake-knappen */
     .leaflet-bottom.leaflet-left {
-      bottom: 32px;
+      bottom: calc(88px + env(safe-area-inset-bottom, 0px));
     }
 
-    /* Flytende GPS-resentreringsknapp nede til høyre */
-    .gps-recenter-btn {
-      position: absolute;
-      bottom: 24px;
-      right: 14px;
-      z-index: 1000;
+    /* Tommelvennlige + / − zoom-knapper nede til høyre over + og GPS-knappene */
+    .leaflet-bottom.leaflet-right {
+      bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+      right: 10px;
+    }
+
+    .leaflet-bottom.leaflet-right .leaflet-control-zoom {
+      margin: 0;
+      border: 2px solid rgba(0, 0, 0, 0.2);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+    }
+
+    .leaflet-bottom.leaflet-right .leaflet-control-zoom a {
       width: 44px;
       height: 44px;
+      line-height: 44px;
+      font-size: 22px;
+      font-weight: 600;
+      color: #0f172a;
+    }
+
+    /* Stabel med verktøyknapper i tommelsonen over + / − */
+    .map-thumb-tools {
+      position: absolute;
+      bottom: calc(184px + env(safe-area-inset-bottom, 0px));
+      right: 10px;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .map-thumb-tools .back-btn,
+    .map-thumb-tools #offline-area-controls {
+      position: static !important;
+      pointer-events: auto;
+    }
+
+    .map-thumb-tools .back-btn {
+      padding: 8px 12px;
+      font-size: 14px;
+      min-height: 40px;
+    }
+
+    /* Flytende GPS-resentreringsknapp nede til høyre (ved siden av +) */
+    .gps-recenter-btn {
+      position: absolute;
+      bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+      right: 72px;
+      z-index: 1000;
+      width: 48px;
+      height: 48px;
       background: #ffffff;
       border: 2px solid rgba(0, 0, 0, 0.2);
       border-radius: 50%;
@@ -475,20 +520,20 @@
       transform: translateY(0);
     }
 
-    /* Pluss-knapp (FAB) for ny lokasjon */
+    /* Pluss-knapp (FAB) for ny lokasjon – plassert tommelvennlig nede til høyre */
     .add-site-fab {
       position: absolute;
-      top: 10px;
+      bottom: calc(20px + env(safe-area-inset-bottom, 0px));
       right: 10px;
       z-index: 1000;
-      width: 56px;
-      height: 56px;
+      width: 52px;
+      height: 52px;
       border-radius: 50%;
       background: #3b82f6;
       color: white;
       border: none;
-      font-size: 32px;
-      line-height: 56px;
+      font-size: 30px;
+      line-height: 52px;
       text-align: center;
       cursor: pointer;
       box-shadow: 0 4px 12px rgba(59, 130, 246, 0.5);
@@ -1137,30 +1182,32 @@
     </div>
   </div>
 
+  <button type="button" class="map-species-group-banner" id="map-species-group-banner" aria-haspopup="dialog"></button>
   <div class="map-top-left-bar">
     <a href="/" class="back-btn" data-i18n="settings.back_link">← Tilbake</a>
-    <button type="button" class="map-species-group-banner" id="map-species-group-banner" aria-haspopup="dialog"></button>
   </div>
   <button type="button" class="obs-map-summary" id="obs-map-summary" style="display:none;" title="Tilpass kartet til alle funn" data-i18n-attr="title:map.observations.fit_all_title"></button>
-  <!-- Fire trinn: Alt → Skjul navn → Skjul linjer → Skjul alt → Alt. Teksten settes av
-       map.js (knappetekst() i kart-visning.js) og beskriver hva NESTE trykk
-       gjør; verdien her er bare det første trinnet før JS har kjørt. -->
-  <button type="button" class="back-btn" id="toggle-labels-btn" style="top:76px;right:10px;left:auto;" title="Skjul navnene på lokalitetene" data-i18n="kart.visning.knapp.skjul_navn">🏷️ Skjul navn</button>
-  <div id="offline-area-controls" style="position:absolute;top:122px;right:10px;z-index:1000;display:flex;gap:6px;align-items:center;">
-    <!-- Listeikon for nedlastede offline-områder (kun synlig når områdevalg er åpent) -->
-    <button type="button" class="back-btn" id="offline-areas-list-btn" style="display:none;position:static;padding:8px 12px;font-size:16px;min-width:44px;min-height:44px;justify-content:center;" title="Vis nedlastede offline-områder" aria-label="Vis nedlastede offline-områder" data-i18n-attr="title:map.areas_list_btn,aria-label:map.areas_list_btn">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <line x1="8" y1="6" x2="21" y2="6"></line>
-        <line x1="8" y1="12" x2="21" y2="12"></line>
-        <line x1="8" y1="18" x2="21" y2="18"></line>
-        <line x1="3" y1="6" x2="3.01" y2="6"></line>
-        <line x1="3" y1="12" x2="3.01" y2="12"></line>
-        <line x1="3" y1="18" x2="3.01" y2="18"></line>
-      </svg>
-    </button>
-    <button type="button" class="back-btn" id="toggle-offline-area-btn" style="position:static;" title="Velg område på kartet for offline-bruk" data-i18n-attr="title:map.select_area_title">📦 Offline-område</button>
+  <div class="map-thumb-tools">
+    <button type="button" class="back-btn" id="toggle-offline-markers-btn" style="display:none;" title="Skjul eller vis lokalitetsmarkører i offline-modus" data-i18n="map.offline.toggle_markers.hide">📍 Skjul lokaliteter</button>
+    <div id="offline-area-controls" style="display:flex;gap:6px;align-items:center;">
+      <!-- Listeikon for nedlastede offline-områder (kun synlig når områdevalg er åpent) -->
+      <button type="button" class="back-btn" id="offline-areas-list-btn" style="display:none;padding:8px 12px;font-size:16px;min-width:44px;min-height:44px;justify-content:center;" title="Vis nedlastede offline-områder" aria-label="Vis nedlastede offline-områder" data-i18n-attr="title:map.areas_list_btn,aria-label:map.areas_list_btn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="8" y1="6" x2="21" y2="6"></line>
+          <line x1="8" y1="12" x2="21" y2="12"></line>
+          <line x1="8" y1="18" x2="21" y2="18"></line>
+          <line x1="3" y1="6" x2="3.01" y2="6"></line>
+          <line x1="3" y1="12" x2="3.01" y2="12"></line>
+          <line x1="3" y1="18" x2="3.01" y2="18"></line>
+        </svg>
+      </button>
+      <button type="button" class="back-btn" id="toggle-offline-area-btn" title="Velg område på kartet for offline-bruk" data-i18n-attr="title:map.select_area_title">📦 Offline-område</button>
+    </div>
+    <!-- Fire trinn: Alt → Skjul navn → Skjul linjer → Skjul alt → Alt. Teksten settes av
+         map.js (knappetekst() i kart-visning.js) og beskriver hva NESTE trykk
+         gjør; verdien her er bare det første trinnet før JS har kjørt. -->
+    <button type="button" class="back-btn" id="toggle-labels-btn" title="Skjul navnene på lokalitetene" data-i18n="kart.visning.knapp.skjul_navn">🏷️ Skjul navn</button>
   </div>
-  <button type="button" class="back-btn" id="toggle-offline-markers-btn" style="display:none;top:174px;right:10px;left:auto;" title="Skjul eller vis lokalitetsmarkører i offline-modus" data-i18n="map.offline.toggle_markers.hide">📍 Skjul lokaliteter</button>
 
   <div id="map"></div>
 
@@ -1267,7 +1314,7 @@
        egen HTTP-cache holde fast på en utdatert map.js i opptil 4 timer etter deploy,
        selv om siden lastes på nytt — helt til noe endrer selve URL-en. Samme mønster
        som main.js i index.html. -->
-  <script type="module" src="/js/map.js?v=v1.75.5"></script>
+  <script type="module" src="/js/map.js?v=v1.75.11"></script>
   <script>
     (function() {
       var banner = document.getElementById('map-species-group-banner');

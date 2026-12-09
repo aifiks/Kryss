@@ -74,7 +74,7 @@ import { initModalTastatur } from './modal-tastatur.js?v=v1.75.5';
 import { initTale } from './tale.js?v=v1.75.5';
 import { initAoStatus } from './ao-status.js?v=v1.75.5';
 import { aktiveEmner } from './push-varsel.js?v=v1.75.5';
-import { initFeltLayout } from './felt-layout.js?v=v1.75.10';
+import { initFeltLayout } from './felt-layout.js?v=v1.75.11';
 
 // ============================================================
 // Applikasjonstilstand (fugl = '8'; andre artsgrupper lever i arter.html)
@@ -2091,7 +2091,9 @@ window.addEventListener('DOMContentLoaded', () => {
       window.location.reload();
     });
   }
-  initFeltLayout(appState, dom, callbacks);
+  initFeltLayout(appState, dom, callbacks, {
+    autoOpenSearch: Boolean(selectedLocation && !gruppeKartvalg && !editKartvalg),
+  });
 
   // Hvis appen starter i Offline- eller Hybrid-modus, forhåndslast lagrede lokaliteter fra IndexedDB
   if (isOfflineMode() || isHybridMode()) {
