@@ -539,4 +539,31 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(document.getElementById('felt-thumb-kb').hidden).toBe(false);
     expect(document.body.classList.contains('felt-thumb-kb-open')).toBe(true);
   });
+
+  it('åpner tommeltastaturet automatisk etter registrering med aktivitet og skjuler markør når art er markert', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildReportDom();
+    dom.input.value = 'Gråmåse';
+    dom.input.classList.add('species-selected');
+    const state = {
+      observations: [],
+      selectedSpecies: { taxonName: 'Gråmåke', nynorsk: 'gråmåse' },
+    };
+    const doCommit = vi.fn(() => {
+      dom.input.dataset.pendingClear = 'true';
+    });
+    initFeltLayout(state, dom, { doCommit });
+
+    const caret = document.querySelector('.felt-search-caret');
+    expect(caret.hidden).toBe(true);
+
+    // Registrer via aktivitetspill -> tommeltastatur åpnes automatisk, markør fortsatt skjult
+    const actBtn = document.querySelector('#felt-activity-grid .felt-act-btn');
+    actBtn.click();
+    expect(doCommit).toHaveBeenCalledTimes(1);
+    expect(document.getElementById('felt-thumb-kb').hidden).toBe(false);
+    expect(document.body.classList.contains('felt-thumb-kb-open')).toBe(true);
+    expect(caret.hidden).toBe(true);
+    expect(dom.input.classList.contains('is-marked')).toBe(true);
+  });
 });

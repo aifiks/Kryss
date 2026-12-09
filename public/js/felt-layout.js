@@ -935,9 +935,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       dom.activitySubmitBtn.disabled = false;
       dom.activitySubmitBtn.click();
     }
-    // Sørg for at tastaturet forblir lukket etter registrering så navigasjon og cockpit vises
-    closeKeyboard();
-    syncAll();
+    // Etter registrering av art med aktivitet: marker arten og åpne tastaturet
+    // automatisk klart for neste art (uten blinkende markør mens art er markert).
+    activateSearchKeyboard();
   }
 
   // Dra-og-slepp i iPad-stil på aktivitetspiller: langt trykk (450 ms) starter
@@ -1433,6 +1433,19 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
 
     clearSearchBtn.hidden = !(dom.input && dom.input.value.trim().length > 0);
+    const isSpeciesMarked = Boolean(
+      dom.input &&
+      (dom.input.dataset.pendingClear === 'true' ||
+        appState.selectedSpecies ||
+        dom.input.classList.contains('species-selected'))
+    );
+    searchCaret.hidden = isSpeciesMarked;
+    if (dom.input) {
+      dom.input.classList.toggle(
+        'is-marked',
+        Boolean(dom.input.dataset.pendingClear === 'true' && dom.input.value.trim().length > 0)
+      );
+    }
 
     const countObs = (appState.observations || []).length;
     navListBadge.hidden = countObs === 0;

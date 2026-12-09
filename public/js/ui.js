@@ -152,8 +152,17 @@ export function showToast(msg, options = {}) {
     toast.appendChild(undoBtn);
   }
 
-  // Plasser toasten midt i synlig viewport (over skjermtastatur)
-  if (window.visualViewport) {
+  const isTommel = Boolean(document.body && document.body.classList.contains('layout-tommel'));
+  const baseTranslate = isTommel ? 'translate(-50%, 0)' : 'translate(-50%, -50%)';
+
+  // I tommelmodus: legg splash for registrert art rett under lokalitetslinja øverst.
+  // Ellers: plasser toasten midt i synlig viewport (over skjermtastatur).
+  if (isTommel) {
+    const locBar = document.getElementById('loc-pinned') || document.querySelector('.felt-site-empty-card');
+    const locRect = locBar && typeof locBar.getBoundingClientRect === 'function' ? locBar.getBoundingClientRect() : null;
+    const topPx = locRect && locRect.bottom > 0 ? Math.round(locRect.bottom + 10) : 116;
+    toast.style.top = topPx + 'px';
+  } else if (window.visualViewport) {
     const vv = window.visualViewport;
     const topPx = vv.offsetTop + vv.height / 2;
     toast.style.top = topPx + 'px';
@@ -162,14 +171,14 @@ export function showToast(msg, options = {}) {
   }
 
   // Reset
-  toast.style.transform = 'translate(-50%, -50%) scale(0.7)';
+  toast.style.transform = `${baseTranslate} scale(0.7)`;
   toast.style.opacity = '0';
   toast.style.boxShadow = '0 0 0 0px rgba(34, 197, 94, 0)';
 
   // Trigger animasjon på neste frame
   requestAnimationFrame(() => {
     if (generation !== timers.generation) return;
-    toast.style.transform = 'translate(-50%, -50%) scale(1)';
+    toast.style.transform = `${baseTranslate} scale(1)`;
     toast.style.opacity = '1';
     toast.style.boxShadow = '0 0 0 20px rgba(34, 197, 94, 0), 0 8px 32px rgba(0,0,0,0.3)';
   });
@@ -182,7 +191,7 @@ export function showToast(msg, options = {}) {
       undoBtn.style.pointerEvents = 'none';
     }
     toast.style.opacity = '0';
-    toast.style.transform = 'translate(-50%, -50%) scale(0.95)';
+    toast.style.transform = `${baseTranslate} scale(0.95)`;
     timers.border = setTimeout(() => {
       if (generation !== timers.generation) return;
       toast.style.visibility = 'hidden';
