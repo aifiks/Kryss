@@ -1,0 +1,523 @@
+/**
+ * audio-recorder.js — Lydopptak og resampling til 16 kHz mono Float32Array for NB-Whisper.
+ *
+ * Håndterer mikrofontilgang via getUserMedia, opptak med trygg opprydding av
+ * mediespor, dekoding via AudioContext og resampling til 16000 Hz mono PCM.
+ * Validerer varighet og lydnivå slik at stillhet eller altfor korte opptak
+ * gir tydelige, strukturerte feilkoder til UI.
+ */
+
+export const WHISPER_SAMPLE_RATE = 16000;
+export const DEFAULT_MIN_DURATION_SEC = 0.25;
+export const DEFAULT_MAX_DURATION_SEC = 12;
+export const DEFAULT_SILENCE_RMS_THRESHOLD = 0.006;
+
+/**
+ * Strukturert feilklasse for lydopptak og mikrofonhåndtering.
+ */
+export class AudioRecorderError extends Error {
+    /**
+     * @param {string} code
+     * @param {string} message
+     * @param {unknown} [cause]
+     */
+    constructor(code, message, cause) {
+        super(message);
+        this.name = 'AudioRecorderError';
+        this.code = code;
+        if (cause !== undefined) {
+            this.cause = cause;
+        }
+    }
+}
+
+/**
+ * Kartlegger nettleserfeil fra getUserMedia til konsistente feilkoder.
+ *
+ * @param {unknown} err
+ * @returns {AudioRecorderError}
+ */
+export function classifyMicrophoneError(err) {
+    if (err instanceof AudioRecorderError) return err;
+
+    const name = String(err?.name || '');
+    const msg = String(err?.message || err || '');
+
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
+        return new AudioRecorderError('permission_denied', 'Mikrofontilgang ble avslått.', err);
+    }
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        return new AudioRecorderError('no_microphone', 'Fant ingen mikrofon på enheten.', err);
+    }
+    if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') {
+        return new AudioRecorderError('busy', 'Mikrofonen er opptatt av en annen app.', err);
+    }
+    return new AudioRecorderError('unknown', msg || 'Kunne ikke starte lydopptak.', err);
+}
+
+/**
+ * Beregner RMS-energi (root mean square) for en lydbuffer.
+ *
+ * @param {Float32Array} samples
+ * @returns {number}
+ */
+export function computeRms(samples) {
+    if (!samples || samples.length === 0) return 0;
+    let sumSq = 0;
+    for (let i = 0; i < samples.length; i++) {
+        const s = samples[i];
+        sumSq += s * s;
+    }
+    return Math.sqrt(sumSq / samples.length);
+}
+
+/**
+ * Finner høyeste absolutte amplitude (peak) i lydbufferen.
+ *
+ * @param {Float32Array} samples
+ * @returns {number}
+ */
+export function computePeak(samples) {
+    if (!samples || samples.length === 0) return 0;
+    let peak = 0;
+    for (let i = 0; i < samples.length; i++) {
+        const a = Math.abs(samples[i]);
+        if (a > peak) peak = a;
+    }
+    return peak;
+}
+
+/**
+ * Mikser én eller flere lydkanaler til én mono Float32Array.
+ *
+ * @param {Float32Array[]} channels
+ * @returns {Float32Array}
+ */
+export function mixToMono(channels) {
+    if (!Array.isArray(channels) || channels.length === 0) {
+        return new Float32Array(0);
+    }
+    if (channels.length === 1) {
+        return new Float32Array(channels[0]);
+    }
+    const length = channels[0].length;
+    const mono = new Float32Array(length);
+    const inv = 1 / channels.length;
+    for (let ch = 0; ch < channels.length; ch++) {
+        const data = channels[ch];
+        const len = Math.min(length, data.length);
+        for (let i = 0; i < len; i++) {
+            mono[i] += data[i] * inv;
+        }
+    }
+    return mono;
+}
+
+/**
+ * Lineær resampling av mono Float32Array fra sourceRate til targetRate (16 kHz).
+ * Brukes som deterministisk fallback når OfflineAudioContext ikke er tilgjengelig.
+ *
+ * @param {Float32Array} samples
+ * @param {number} sourceRate
+ * @param {number} [targetRate=WHISPER_SAMPLE_RATE]
+ * @returns {Float32Array}
+ */
+export function linearResample(samples, sourceRate, targetRate = WHISPER_SAMPLE_RATE) {
+    if (!samples || samples.length === 0) return new Float32Array(0);
+    if (!sourceRate || sourceRate <= 0 || sourceRate === targetRate) {
+        return new Float32Array(samples);
+    }
+
+    const ratio = sourceRate / targetRate;
+    const newLength = Math.max(1, Math.round(samples.length / ratio));
+    const output = new Float32Array(newLength);
+    const lastIdx = samples.length - 1;
+
+    for (let i = 0; i < newLength; i++) {
+        const srcPos = i * ratio;
+        const idx0 = Math.floor(srcPos);
+        const idx1 = Math.min(lastIdx, idx0 + 1);
+        const frac = srcPos - idx0;
+        output[i] = samples[idx0] * (1 - frac) + samples[idx1] * frac;
+    }
+    return output;
+}
+
+/**
+ * Kutter bort ren stillhet i starten og slutten av opptaket med en myk margin,
+ * slik at Whisper får et stramt lydklipp uten å klippe konsonanter.
+ *
+ * @param {Float32Array} samples
+ * @param {number} [sampleRate=WHISPER_SAMPLE_RATE]
+ * @param {number} [threshold=0.008]
+ * @param {number} [padSeconds=0.12]
+ * @returns {Float32Array}
+ */
+export function trimSilence(
+    samples,
+    sampleRate = WHISPER_SAMPLE_RATE,
+    threshold = 0.008,
+    padSeconds = 0.12
+) {
+    if (!samples || samples.length === 0) return new Float32Array(0);
+
+    let first = -1;
+    let last = -1;
+    for (let i = 0; i < samples.length; i++) {
+        if (Math.abs(samples[i]) >= threshold) {
+            if (first === -1) first = i;
+            last = i;
+        }
+    }
+    if (first === -1 || last === -1) {
+        return samples;
+    }
+
+    const padSamples = Math.round(sampleRate * padSeconds);
+    const start = Math.max(0, first - padSamples);
+    const end = Math.min(samples.length, last + padSamples + 1);
+    return samples.slice(start, end);
+}
+
+/**
+ * Validerer at lydklippet er langt nok og inneholder tale (ikke bare stillhet).
+ *
+ * @param {Float32Array} samples
+ * @param {{ sampleRate?: number, minDurationSec?: number, silenceRmsThreshold?: number }} [options]
+ * @returns {{ durationSec: number, rms: number, peak: number }}
+ */
+export function validateRecordedAudio(samples, options = {}) {
+    const sampleRate = options.sampleRate || WHISPER_SAMPLE_RATE;
+    const minDurationSec = options.minDurationSec ?? DEFAULT_MIN_DURATION_SEC;
+    const silenceRmsThreshold = options.silenceRmsThreshold ?? DEFAULT_SILENCE_RMS_THRESHOLD;
+
+    if (!samples || samples.length === 0) {
+        throw new AudioRecorderError('too_short', 'Opptaket var tomt.');
+    }
+
+    const durationSec = samples.length / sampleRate;
+    if (durationSec < minDurationSec) {
+        throw new AudioRecorderError('too_short', 'Opptaket var for kort. Hold litt lenger og prøv igjen.');
+    }
+
+    const rms = computeRms(samples);
+    const peak = computePeak(samples);
+    if (rms < silenceRmsThreshold && peak < silenceRmsThreshold * 4) {
+        throw new AudioRecorderError('silence', 'Hørte ingen tale. Snakk litt nærmere mikrofonen.');
+    }
+
+    return { durationSec, rms, peak };
+}
+
+/**
+ * Konverterer en dekodet Web Audio AudioBuffer til 16 kHz mono Float32Array.
+ * Bruker OfflineAudioContext (med anti-aliasing-filter) når tilgjengelig,
+ * med fall-back til lineær resampling.
+ *
+ * @param {AudioBuffer} audioBuffer
+ * @returns {Promise<Float32Array>}
+ */
+export async function resampleAudioBufferTo16kHz(audioBuffer) {
+    const channelCount = audioBuffer.numberOfChannels || 1;
+    const sourceRate = audioBuffer.sampleRate || WHISPER_SAMPLE_RATE;
+    const duration = audioBuffer.duration || (audioBuffer.length / sourceRate);
+
+    if (sourceRate === WHISPER_SAMPLE_RATE && channelCount === 1) {
+        return new Float32Array(audioBuffer.getChannelData(0));
+    }
+
+    const OfflineCtx = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
+    if (OfflineCtx && typeof OfflineCtx === 'function') {
+        try {
+            const targetLength = Math.max(1, Math.ceil(duration * WHISPER_SAMPLE_RATE));
+            const offlineCtx = new OfflineCtx(1, targetLength, WHISPER_SAMPLE_RATE);
+            const source = offlineCtx.createBufferSource();
+            source.buffer = audioBuffer;
+            source.connect(offlineCtx.destination);
+            source.start(0);
+            const rendered = await offlineCtx.startRendering();
+            return new Float32Array(rendered.getChannelData(0));
+        } catch {
+            // Fall tilbake til ren JS-resampling under.
+        }
+    }
+
+    const channels = [];
+    for (let ch = 0; ch < channelCount; ch++) {
+        channels.push(audioBuffer.getChannelData(ch));
+    }
+    const mono = mixToMono(channels);
+    return linearResample(mono, sourceRate, WHISPER_SAMPLE_RATE);
+}
+
+/**
+ * Dekoder en opptaks-Blob (WebM/Ogg/MP4) via AudioContext og resampler til 16 kHz mono.
+ *
+ * @param {Blob} blob
+ * @returns {Promise<Float32Array>}
+ */
+export async function decodeBlobTo16kHzMono(blob) {
+    const AudioCtx = globalThis.AudioContext || globalThis.webkitAudioContext;
+    if (!AudioCtx) {
+        throw new AudioRecorderError('unsupported', 'Nettleseren støtter ikke AudioContext.');
+    }
+
+    let arrayBuffer;
+    try {
+        arrayBuffer = await blob.arrayBuffer();
+    } catch (err) {
+        throw new AudioRecorderError('decode_failed', 'Kunne ikke lese lyddata fra opptaket.', err);
+    }
+
+    if (!arrayBuffer || arrayBuffer.byteLength === 0) {
+        throw new AudioRecorderError('too_short', 'Opptaket inneholdt ingen lyddata.');
+    }
+
+    const audioCtx = new AudioCtx();
+    try {
+        const decoded = await audioCtx.decodeAudioData(arrayBuffer.slice(0));
+        return await resampleAudioBufferTo16kHz(decoded);
+    } catch (err) {
+        throw new AudioRecorderError('decode_failed', 'Kunne ikke dekode lydopptaket.', err);
+    } finally {
+        try {
+            await audioCtx.close();
+        } catch {
+            // Ignorer lukkefeil
+        }
+    }
+}
+
+/**
+ * Velger beste støttede MIME-type for MediaRecorder.
+ *
+ * @returns {string}
+ */
+function pickSupportedMimeType() {
+    if (typeof globalThis.MediaRecorder !== 'function' || typeof globalThis.MediaRecorder.isTypeSupported !== 'function') {
+        return '';
+    }
+    const candidates = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/mp4',
+        'audio/ogg;codecs=opus',
+    ];
+    for (const mime of candidates) {
+        if (globalThis.MediaRecorder.isTypeSupported(mime)) {
+            return mime;
+        }
+    }
+    return '';
+}
+
+/**
+ * Sjekker om nettleseren støtter lokalt lydopptak via mikrofon + Web Audio.
+ *
+ * @returns {boolean}
+ */
+export function isAudioRecordingSupported() {
+    const hasGetUserMedia = Boolean(
+        globalThis.navigator?.mediaDevices &&
+        typeof globalThis.navigator.mediaDevices.getUserMedia === 'function'
+    );
+    const hasAudioCtx = Boolean(globalThis.AudioContext || globalThis.webkitAudioContext);
+    const hasMediaRecorder = typeof globalThis.MediaRecorder === 'function';
+    return hasGetUserMedia && hasAudioCtx && hasMediaRecorder;
+}
+
+/**
+ * Oppretter en gjenbrukbar push-to-talk / trykk-for-å-snakke lydopptaker
+ * som returnerer 16 kHz mono Float32Array klar for NB-Whisper.
+ *
+ * @param {{
+ *   minDurationSec?: number,
+ *   maxDurationSec?: number,
+ *   silenceRmsThreshold?: number,
+ *   onAutoStop?: (resultPromise: Promise<{ audio: Float32Array, sampleRate: number, durationSec: number, rms: number }>) => void,
+ * }} [options]
+ */
+export function createAudioRecorder(options = {}) {
+    const minDurationSec = options.minDurationSec ?? DEFAULT_MIN_DURATION_SEC;
+    const maxDurationSec = options.maxDurationSec ?? DEFAULT_MAX_DURATION_SEC;
+    const silenceRmsThreshold = options.silenceRmsThreshold ?? DEFAULT_SILENCE_RMS_THRESHOLD;
+    const onAutoStop = typeof options.onAutoStop === 'function' ? options.onAutoStop : null;
+
+    let stream = null;
+    let mediaRecorder = null;
+    let chunks = [];
+    let recording = false;
+    let autoStopTimer = null;
+    let startedAt = 0;
+
+    function clearAutoStopTimer() {
+        if (autoStopTimer !== null) {
+            clearTimeout(autoStopTimer);
+            autoStopTimer = null;
+        }
+    }
+
+    function releaseStream() {
+        clearAutoStopTimer();
+        if (stream) {
+            try {
+                stream.getTracks().forEach((track) => track.stop());
+            } catch {
+                // Ignorer feil ved rydding
+            }
+            stream = null;
+        }
+    }
+
+    async function requestMicrophoneStream() {
+        const mediaDevices = globalThis.navigator?.mediaDevices;
+        if (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function') {
+            throw new AudioRecorderError('unsupported', 'Mikrofonopptak støttes ikke i denne nettleseren.');
+        }
+
+        try {
+            return await mediaDevices.getUserMedia({
+                audio: {
+                    channelCount: 1,
+                    echoCancellation: true,
+                    noiseSuppression: true,
+                    autoGainControl: true,
+                },
+            });
+        } catch (err) {
+            if (err?.name === 'OverconstrainedError' || err?.name === 'TypeError') {
+                try {
+                    return await mediaDevices.getUserMedia({ audio: true });
+                } catch (fallbackErr) {
+                    throw classifyMicrophoneError(fallbackErr);
+                }
+            }
+            throw classifyMicrophoneError(err);
+        }
+    }
+
+    async function start() {
+        if (!isAudioRecordingSupported()) {
+            throw new AudioRecorderError('unsupported', 'Nettleseren støtter ikke lokalt lydopptak.');
+        }
+        if (recording) {
+            throw new AudioRecorderError('already_recording', 'Opptak pågår allerede.');
+        }
+
+        chunks = [];
+        stream = await requestMicrophoneStream();
+
+        try {
+            const mimeType = pickSupportedMimeType();
+            const recorderOptions = mimeType ? { mimeType } : undefined;
+            mediaRecorder = new globalThis.MediaRecorder(stream, recorderOptions);
+        } catch (err) {
+            releaseStream();
+            throw new AudioRecorderError('unsupported', 'Kunne ikke starte MediaRecorder.', err);
+        }
+
+        mediaRecorder.ondataavailable = (event) => {
+            if (event.data && event.data.size > 0) {
+                chunks.push(event.data);
+            }
+        };
+
+        recording = true;
+        startedAt = Date.now();
+        mediaRecorder.start();
+
+        if (maxDurationSec > 0) {
+            autoStopTimer = setTimeout(() => {
+                if (!recording) return;
+                const resultPromise = stop();
+                if (onAutoStop) {
+                    onAutoStop(resultPromise);
+                } else {
+                    resultPromise.catch(() => {});
+                }
+            }, maxDurationSec * 1000);
+        }
+    }
+
+    async function stop() {
+        if (!recording || !mediaRecorder) {
+            throw new AudioRecorderError('not_recording', 'Ingen aktivt opptak å stoppe.');
+        }
+
+        clearAutoStopTimer();
+        recording = false;
+
+        const recorder = mediaRecorder;
+        const mimeType = recorder.mimeType || 'audio/webm';
+        const elapsedSec = (Date.now() - startedAt) / 1000;
+
+        const blob = await new Promise((resolve, reject) => {
+            recorder.onstop = () => {
+                resolve(new Blob(chunks, { type: mimeType }));
+            };
+            recorder.onerror = (event) => {
+                reject(new AudioRecorderError('unknown', event?.error?.message || 'Opptaksfeil.', event?.error));
+            };
+            try {
+                if (recorder.state !== 'inactive') {
+                    recorder.stop();
+                } else {
+                    resolve(new Blob(chunks, { type: mimeType }));
+                }
+            } catch (err) {
+                reject(new AudioRecorderError('unknown', 'Kunne ikke avslutte opptaket.', err));
+            }
+        }).finally(() => {
+            mediaRecorder = null;
+            chunks = [];
+            releaseStream();
+        });
+
+        if (elapsedSec < minDurationSec && blob.size === 0) {
+            throw new AudioRecorderError('too_short', 'Opptaket var for kort.');
+        }
+
+        const rawSamples = await decodeBlobTo16kHzMono(blob);
+        const metrics = validateRecordedAudio(rawSamples, {
+            sampleRate: WHISPER_SAMPLE_RATE,
+            minDurationSec,
+            silenceRmsThreshold,
+        });
+        const trimmed = trimSilence(rawSamples, WHISPER_SAMPLE_RATE);
+
+        return {
+            audio: trimmed.length >= Math.round(WHISPER_SAMPLE_RATE * minDurationSec) ? trimmed : rawSamples,
+            sampleRate: WHISPER_SAMPLE_RATE,
+            durationSec: metrics.durationSec,
+            rms: metrics.rms,
+        };
+    }
+
+    function cancel() {
+        clearAutoStopTimer();
+        recording = false;
+        if (mediaRecorder) {
+            mediaRecorder.ondataavailable = null;
+            mediaRecorder.onstop = null;
+            mediaRecorder.onerror = null;
+            try {
+                if (mediaRecorder.state !== 'inactive') {
+                    mediaRecorder.stop();
+                }
+            } catch {
+                // Ignorer
+            }
+            mediaRecorder = null;
+        }
+        chunks = [];
+        releaseStream();
+    }
+
+    return {
+        isSupported: isAudioRecordingSupported,
+        isRecording: () => recording,
+        start,
+        stop,
+        cancel,
+    };
+}

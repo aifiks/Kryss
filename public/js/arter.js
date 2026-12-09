@@ -1013,6 +1013,24 @@ async function init() {
     dom,
     visResultater: () => renderResults(appState, dom),
     oppdaterSkjema: () => updateSectionStates(appState, dom),
+    velgArt: (item) => {
+      if (!item) return;
+      appState.currentResults = [item];
+      appState.activeIndex = 0;
+      chooseItem(0, appState, dom, getCallbacks());
+    },
+    velgLokalitet: (site) => {
+      if (!site || !site.name) return;
+      settValgtPrivatLokalitet(site.name, site.id ?? null, site.isMine !== false);
+    },
+    hentLokaliteter: async () => {
+      const offlineSites = await getAllOfflineLocations().catch(() => []);
+      return [
+        ...(getCachedPrivateSites() || []),
+        ...(appState.currentAoSites || []),
+        ...(Array.isArray(offlineSites) ? offlineSites : []),
+      ];
+    },
   });
 
   logPageView();

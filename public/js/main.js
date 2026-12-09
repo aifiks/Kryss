@@ -1671,12 +1671,46 @@ async function init() {
   initModalTastatur();
   // Gult banner når Artsobservasjoner er nede, se ao-status.js
   initAoStatus();
-  // Lokalt talesøk etter art og underart (Web Speech API), se tale.js
+  // Lokalt/offline talesøk (NB-Whisper + Web Speech fallback) for art og lokalitet, se tale.js
   initTale({
     state: appState,
     dom,
     visResultater: () => renderResults(appState, dom),
     oppdaterSkjema: () => updateSectionStates(appState, dom),
+    velgArt: (item) => {
+      if (!item) return;
+      appState.currentResults = [item];
+      appState.activeIndex = 0;
+      chooseItem(0, appState, dom, callbacks);
+    },
+    velgLokalitet: (site) => {
+      if (!site || !site.name) return;
+      makeSetCurrentPlaceAndUpdate()(site.name, site.id ?? null, Boolean(site.isMine), site);
+    },
+    hentLokaliteter: async () => {
+      const offlineSites = await getAllOfflineLocations().catch(() => []);
+      const combined = [
+        ...(appState.currentAoSites || []),
+        ...(appState.unfilteredAoSites || []),
+        ...(appState.lastBboxSites || []),
+        ...(getCachedPrivateSites() || []),
+        ...(Array.isArray(offlineSites) ? offlineSites : []),
+      ];
+      const pos = appState.currentPosition;
+      const hasPos = pos && typeof pos.lat === 'number' && typeof pos.lon === 'number' && !pos.isFallback;
+      if (!hasPos) return combined;
+      return combined
+        .map((site) => {
+          if (!site) return site;
+          const lat = site.lat ?? site.latitude ?? site.coords?.lat;
+          const lon = site.lon ?? site.longitude ?? site.coords?.lon;
+          if (typeof lat !== 'number' || typeof lon !== 'number') return site;
+          const dLat = (lat - pos.lat) * 111.32;
+          const dLon = (lon - pos.lon) * 111.32 * Math.cos((pos.lat * Math.PI) / 180);
+          return { ...site, distanceKm: Math.hypot(dLat, dLon) };
+        })
+        .sort((a, b) => (a?.distanceKm ?? Infinity) - (b?.distanceKm ?? Infinity));
+    },
   });
   oppdaterVarselBjelle();
   // Tilbake fra /varsler.html via bfcache: init kjøres ikke på nytt.

@@ -1117,7 +1117,10 @@ export async function clearAppCachesPreservingMapTiles(customCacheStorage) {
 
   const keys = await cacheStorage.keys();
   const keysToDelete = (Array.isArray(keys) ? keys : []).filter(
-    (key) => key !== MAP_TILE_CACHE_NAME,
+    (key) =>
+      key !== MAP_TILE_CACHE_NAME &&
+      key !== 'transformers-cache' &&
+      key !== 'kryss-whisper-runtime-v1',
   );
 
   await Promise.all(keysToDelete.map((key) => cacheStorage.delete(key)));

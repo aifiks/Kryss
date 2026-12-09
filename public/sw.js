@@ -4,6 +4,8 @@
 
 const CACHE_NAME = 'enkel-ao-v302';
 const MAP_TILE_CACHE_NAME = 'enkel-ao-kartverket-tiles-v1';
+const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
+const WHISPER_RUNTIME_CACHE_NAME = 'kryss-whisper-runtime-v1';
 const NETWORK_MODE_CACHE_URL = 'https://enkel-ao.local/__network_mode__';
 
 const STATIC_ASSETS = [
@@ -50,6 +52,11 @@ const STATIC_ASSETS = [
 '/js/header-plass.js',
 '/js/modal-tastatur.js',
 '/js/tale.js',
+'/js/tale-matcher.js',
+'/js/audio-recorder.js',
+'/js/whisper-manager.js',
+'/js/whisper-worker.js',
+'/js/whisper-settings-ui.js',
 '/js/ao-status.js',
 '/img/nyhet-nynorsk.jpg',
 '/img/nyhet-raskt-kart.jpg',
@@ -184,7 +191,12 @@ try {
 const keys = await caches.keys();
 await Promise.all(
 keys
-.filter((key) => key !== CACHE_NAME && key !== MAP_TILE_CACHE_NAME)
+.filter((key) =>
+key !== CACHE_NAME &&
+key !== MAP_TILE_CACHE_NAME &&
+key !== TRANSFORMERS_CACHE_NAME &&
+key !== WHISPER_RUNTIME_CACHE_NAME
+)
 .map((key) => caches.delete(key)),
 );
 } catch {
@@ -581,6 +593,52 @@ throw err;
 }
 }
 
+/**
+ * Transformers.js- og ONNX Runtime-filer (.js/.mjs/.wasm) fra jsDelivr.
+ * Lagres i egen cache (WHISPER_RUNTIME_CACHE_NAME) med Cache-First slik at
+ * offline NB-Whisper-workeren starter uten nettverkskall i felt.
+ */
+function isWhisperRuntimeRequest(request) {
+try {
+const url = new URL(request.url);
+if (url.hostname !== 'cdn.jsdelivr.net') return false;
+return (
+url.pathname.includes('@huggingface/transformers') ||
+url.pathname.includes('onnxruntime-web')
+);
+} catch {
+return false;
+}
+}
+
+async function handleWhisperRuntimeFetch(request) {
+const cache = await openCacheSafe(WHISPER_RUNTIME_CACHE_NAME);
+if (cache) {
+try {
+const cached = (await cache.match(request)) || (await cache.match(request.url));
+if (cached) return cached;
+} catch {
+// Ignorer oppslagsfeil
+}
+}
+const mode = await resolveSwNetworkMode(await openCacheSafe(MAP_TILE_CACHE_NAME));
+if (mode === 'offline') {
+return new Response('', { status: 504, statusText: 'Offline Mode (Whisper Runtime Not Cached)' });
+}
+const netResponse = await fetch(request);
+if (cache && netResponse && (netResponse.ok || netResponse.type === 'opaque')) {
+try {
+await cache.put(
+request.url,
+typeof netResponse.clone === 'function' ? netResponse.clone() : netResponse,
+);
+} catch {
+// Ignorer kvote-/lagringsfeil
+}
+}
+return netResponse;
+}
+
 self.addEventListener('fetch', (event) => {
 const { request } = event;
 
@@ -595,6 +653,11 @@ if (request.method !== 'GET') return;
 
 if (isMapTileRequest(request.url)) {
 event.respondWith(handleMapTileFetch(request));
+return;
+}
+
+if (isWhisperRuntimeRequest(request)) {
+event.respondWith(handleWhisperRuntimeFetch(request));
 return;
 }
 

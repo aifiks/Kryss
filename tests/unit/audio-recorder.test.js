@@ -1,0 +1,160 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import {
+  WHISPER_SAMPLE_RATE,
+  AudioRecorderError,
+  classifyMicrophoneError,
+  computeRms,
+  mixToMono,
+  linearResample,
+  trimSilence,
+  validateRecordedAudio,
+  createAudioRecorder,
+} from '../../public/js/audio-recorder.js';
+
+function makeSineWave(sampleRate, durationSec, amplitude = 0.25, freq = 440) {
+  const len = Math.round(sampleRate * durationSec);
+  const out = new Float32Array(len);
+  for (let i = 0; i < len; i++) {
+    out[i] = amplitude * Math.sin((2 * Math.PI * freq * i) / sampleRate);
+  }
+  return out;
+}
+
+describe('audio-recorder DSP-hjelpere', () => {
+  it('mikser stereo til mono riktig', () => {
+    const left = new Float32Array([1, 0, -1]);
+    const right = new Float32Array([0, 1, 1]);
+    const mono = mixToMono([left, right]);
+    expect(Array.from(mono)).toEqual([0.5, 0.5, 0]);
+  });
+
+  it('resampler 48 kHz til 16 kHz med riktig lengde', () => {
+    const input = makeSineWave(48000, 1.0);
+    const resampled = linearResample(input, 48000, WHISPER_SAMPLE_RATE);
+    expect(resampled).toBeInstanceOf(Float32Array);
+    expect(resampled.length).toBe(16000);
+    expect(computeRms(resampled)).toBeGreaterThan(0.1);
+  });
+
+  it('validerer for korte opptak og ren stillhet med strukturerte feilkoder', () => {
+    expect(() => validateRecordedAudio(new Float32Array(100))).toThrow(AudioRecorderError);
+    try {
+      validateRecordedAudio(new Float32Array(100));
+    } catch (err) {
+      expect(err.code).toBe('too_short');
+    }
+
+    const silence = new Float32Array(16000);
+    try {
+      validateRecordedAudio(silence);
+      expect.fail('Burde kaste silence-feil');
+    } catch (err) {
+      expect(err).toBeInstanceOf(AudioRecorderError);
+      expect(err.code).toBe('silence');
+    }
+
+    const speech = makeSineWave(16000, 0.8, 0.2);
+    const metrics = validateRecordedAudio(speech);
+    expect(metrics.durationSec).toBeCloseTo(0.8, 2);
+    expect(metrics.rms).toBeGreaterThan(0.1);
+  });
+
+  it('trimmer ren stillhet i starten og slutten uten å klippe lydsignalet', () => {
+    const samples = new Float32Array(16000 * 2);
+    for (let i = 12000; i < 18000; i++) {
+      samples[i] = 0.3;
+    }
+    const trimmed = trimSilence(samples, 16000, 0.01, 0.05);
+    expect(trimmed.length).toBeLessThan(samples.length);
+    expect(trimmed.length).toBeGreaterThan(6000);
+  });
+
+  it('klassifiserer mikrofonfeil riktig', () => {
+    expect(classifyMicrophoneError({ name: 'NotAllowedError' }).code).toBe('permission_denied');
+    expect(classifyMicrophoneError({ name: 'NotFoundError' }).code).toBe('no_microphone');
+    expect(classifyMicrophoneError({ name: 'NotReadableError' }).code).toBe('busy');
+  });
+});
+
+describe('createAudioRecorder livssyklus', () => {
+  let trackStopSpy;
+  let audioCtxCloseSpy;
+
+  beforeEach(() => {
+    trackStopSpy = vi.fn();
+    audioCtxCloseSpy = vi.fn().mockResolvedValue(undefined);
+
+    const mockStream = {
+      getTracks: () => [{ stop: trackStopSpy }],
+    };
+
+    vi.stubGlobal('navigator', {
+      mediaDevices: {
+        getUserMedia: vi.fn().mockResolvedValue(mockStream),
+      },
+    });
+
+    const speech48k = makeSineWave(48000, 0.6, 0.25);
+
+    vi.stubGlobal('AudioContext', class MockAudioContext {
+      async decodeAudioData() {
+        return {
+          numberOfChannels: 1,
+          sampleRate: 48000,
+          duration: 0.6,
+          length: speech48k.length,
+          getChannelData: () => speech48k,
+        };
+      }
+      close() {
+        return audioCtxCloseSpy();
+      }
+    });
+
+    vi.stubGlobal('OfflineAudioContext', undefined);
+
+    vi.stubGlobal('MediaRecorder', class MockMediaRecorder {
+      static isTypeSupported() { return true; }
+      constructor() {
+        this.state = 'inactive';
+        this.mimeType = 'audio/webm';
+      }
+      start() {
+        this.state = 'recording';
+      }
+      stop() {
+        this.state = 'inactive';
+        this.ondataavailable?.({ data: new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'audio/webm' }) });
+        this.onstop?.();
+      }
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('tar opp lyd, resampler til 16 kHz mono Float32Array og slipper mikrofonsporet', async () => {
+    const rec = createAudioRecorder();
+    expect(rec.isSupported()).toBe(true);
+
+    await rec.start();
+    expect(rec.isRecording()).toBe(true);
+
+    const result = await rec.stop();
+    expect(rec.isRecording()).toBe(false);
+    expect(result.sampleRate).toBe(16000);
+    expect(result.audio).toBeInstanceOf(Float32Array);
+    expect(result.audio.length).toBeGreaterThan(4000);
+    expect(trackStopSpy).toHaveBeenCalledTimes(1);
+    expect(audioCtxCloseSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('rydder opp mikrofonspor ved cancel()', async () => {
+    const rec = createAudioRecorder();
+    await rec.start();
+    rec.cancel();
+    expect(rec.isRecording()).toBe(false);
+    expect(trackStopSpy).toHaveBeenCalledTimes(1);
+  });
+});
