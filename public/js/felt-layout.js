@@ -12,7 +12,7 @@
  *  - Asymmetrisk to-kolonners cockpit:
  *      * Sidefelt: Underarter, Flere felt (2 linjer ved behov), Ukjent (hvis på),
  *        Medobs (nest nederst) og Flere … (nederst med ALLE aktiviteter).
- *      * Tommelsone: Antal + ca., Alder (1K/1K+/2K/2K+ nederst) + Kjønn (liste
+ *      * Tommelsone: Antal + ca., Alder (1K/2K/2K+/ad. nederst) + Kjønn (liste
  *        til høyre), og Aktivitetspiller med balanserte rader (flest/bredest på
  *        nederste linje) og dra-og-slepp-sortering som lagres direkte.
  *  - Lista er skjult fra den øvre flata på mobil og åpnes via Lista-knappen
@@ -43,6 +43,7 @@ import {
   resolveInitialBaseLayerName,
   savePreferredBaseLayerName,
 } from './map-tiles.js?v=v1.75.5';
+import { getAllOfflineLocations } from './offline-db.js?v=v1.75.5';
 
 const FELT_DEFAULT_MAP_CENTER = { lat: 59.7963, lon: 5.1995 };
 let leafletLoadPromise = null;
@@ -100,7 +101,12 @@ function ensureLeafletLoaded() {
   return leafletLoadPromise;
 }
 
-const COMMON_AGES = ['1K', '1K+', '2K', '2K+'];
+const COMMON_AGES = [
+  { value: '1K', label: '1K' },
+  { value: '2K', label: '2K' },
+  { value: '2K+', label: '2K+' },
+  { value: 'Adult', label: 'ad.' },
+];
 const GENDER_QUICK_PILLS = [
   { value: 'Hann', symbol: '♂\uFE0E', labelKey: 'index.common.gender_hann' },
   { value: 'Hunn', symbol: '♀\uFE0E', labelKey: 'index.common.gender_hunn' },
@@ -337,9 +343,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   const emptySiteCard = document.createElement('div');
   emptySiteCard.className = 'felt-site-empty-card';
   emptySiteCard.id = 'felt-site-empty-card';
+  emptySiteCard.setAttribute('role', 'button');
+  emptySiteCard.tabIndex = 0;
   emptySiteCard.innerHTML = `
     <span class="felt-site-empty-text" id="felt-site-empty-text"></span>
-    <button type="button" class="felt-site-empty-btn" id="felt-site-empty-btn"></button>
   `;
 
   const miniMapCard = document.createElement('div');
@@ -348,11 +355,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   miniMapCard.innerHTML = `
     <div class="felt-mini-map-canvas" id="felt-mini-map"></div>
     <div class="felt-mini-map-controls">
-      <button type="button" class="felt-mini-map-btn" id="felt-mini-map-layer" aria-label="Bytt kartlag" title="Bytt kartlag">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
-      </button>
       <button type="button" class="felt-mini-map-btn" id="felt-mini-map-recenter" aria-label="Sentrer på min posisjon (GPS)" title="Sentrer på min posisjon (GPS)">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+      </button>
+      <button type="button" class="felt-mini-map-btn" id="felt-mini-map-layer" aria-label="Bytt kartlag" title="Bytt kartlag">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
       </button>
       <button type="button" class="felt-mini-map-btn" id="felt-mini-map-expand" aria-label="Opne fullskjermkart" title="Opne fullskjermkart">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
@@ -391,10 +398,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   let miniMapBaseLayers = null;
   let miniMapActiveBaseLayer = null;
   let miniMapActiveBaseName = resolveInitialBaseLayerName();
+  let miniMapAllSitesLayer = null;
   let miniMapSiteLayer = null;
   let miniMapUserLayer = null;
   let miniMapLastKey = '';
   let miniMapInitStarted = false;
+  let cachedOfflineSites = [];
+  let suppressNextAutoKbOnSiteSelect = false;
 
   function updateMiniMapBaseLayerUi(layerName) {
     miniMapCard.dataset.baseLayer = layerName;
@@ -433,12 +443,42 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
   updateMiniMapBaseLayerUi(miniMapActiveBaseName);
 
+  function loadPrivateShapesCacheMap() {
+    try {
+      const raw = localStorage.getItem('ao_private_shapes_v1');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function enrichSiteWithCachedShape(site, shapesMap) {
+    if (!site || typeof site !== 'object' || !shapesMap) return site;
+    const sid = site.id != null && site.id !== '' ? String(site.id) : '';
+    const form = sid ? shapesMap[sid] : null;
+    if (!form || typeof form !== 'object') return site;
+    const raw = { ...(site.raw || {}) };
+    if (Array.isArray(form.polygon) && form.polygon.length >= 3 && !raw.isPolygon) {
+      raw.isPolygon = true;
+      raw.polygonCoordinates = form.polygon;
+    } else if (typeof form.radius === 'number' && form.radius > 0 && !(parseFloat(raw.accuracy ?? raw.Accuracy) > 0)) {
+      raw.accuracy = form.radius;
+    }
+    return {
+      ...site,
+      acc: site.acc ?? (typeof form.radius === 'number' && form.radius > 0 ? form.radius : undefined),
+      raw,
+    };
+  }
+
   function parseGeoCandidate(obj) {
     if (!obj || typeof obj !== 'object') return null;
     const lat = parseFloat(obj.lat ?? obj.latitude ?? obj.y);
     const lon = parseFloat(obj.lon ?? obj.lng ?? obj.longitude ?? obj.x);
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-    const acc = parseFloat(obj.raw?.accuracy ?? obj.raw?.Accuracy ?? obj.acc ?? obj.accuracy);
+    const acc = parseFloat(obj.raw?.accuracy ?? obj.raw?.Accuracy ?? obj.raw?.radius ?? obj.acc ?? obj.accuracy ?? obj.radius);
     const polygon =
       obj.raw?.isPolygon && Array.isArray(obj.raw.polygonCoordinates) && obj.raw.polygonCoordinates.length >= 3
         ? obj.raw.polygonCoordinates
@@ -467,10 +507,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.sites) ? parsed.sites : []);
+      const shapesMap = loadPrivateShapesCacheMap();
       const targetId = placeId != null && placeId !== '' ? String(placeId) : null;
       const targetName = (placeName || '').trim().toLowerCase();
-      for (const site of list) {
-        if (!site) continue;
+      for (const rawSite of list) {
+        if (!rawSite) continue;
+        const site = enrichSiteWithCachedShape(rawSite, shapesMap);
         if (targetId && site.id != null && String(site.id) === targetId) {
           const g = parseGeoCandidate(site);
           if (g) return { ...g, isMine: true, isPrivate: true };
@@ -493,6 +535,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const targetName = placeName.toLowerCase();
 
     if (placeName) {
+      const shapesMap = loadPrivateShapesCacheMap();
+
       // 1. Direkte lagrede koordinater på appState (så lenge de tilhører valgt lokalitet)
       const directRaw = appState.currentPlaceCoords;
       const directMatchesPlace =
@@ -500,15 +544,19 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         (!directRaw._placeName && !directRaw._placeId) ||
         (targetId && directRaw._placeId && String(directRaw._placeId) === targetId) ||
         (directRaw._placeName && directRaw._placeName === targetName);
-      const direct = directMatchesPlace ? parseGeoCandidate(directRaw) : null;
+      const directCandidate = directMatchesPlace && directRaw
+        ? enrichSiteWithCachedShape({ ...directRaw, id: directRaw.id ?? placeId }, shapesMap)
+        : null;
+      const direct = directCandidate ? parseGeoCandidate(directCandidate) : null;
       if (direct) return { ...direct, isSite: true, name: placeName };
 
       // 2. Oppslag i kjente AO-lokaliteter i minnet
       const pools = [appState.currentAoSites, appState.lastBboxSites, appState.unfilteredAoSites];
       for (const pool of pools) {
         if (!Array.isArray(pool)) continue;
-        for (const site of pool) {
-          if (!site) continue;
+        for (const rawSite of pool) {
+          if (!rawSite) continue;
+          const site = enrichSiteWithCachedShape(rawSite, shapesMap);
           const idMatch = targetId && site.id != null && String(site.id) === targetId;
           const nameMatch = targetName && typeof site.name === 'string' && site.name.trim().toLowerCase() === targetName;
           if (idMatch || nameMatch) {
@@ -621,6 +669,202 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     return Math.abs(c.lat - lat) < 0.00045 && Math.abs(c.lng - lon) < 0.0009;
   }
 
+  function loadCachedPrivateSitesList() {
+    try {
+      const raw = localStorage.getItem('ao_private_sites_v1');
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.sites) ? parsed.sites : []);
+      const shapesMap = loadPrivateShapesCacheMap();
+      return list
+        .filter((s) => s && typeof s === 'object')
+        .map((s) => enrichSiteWithCachedShape({ ...s, isMine: true, isPrivate: true }, shapesMap));
+    } catch {
+      return [];
+    }
+  }
+
+  function shouldShowOthersPrivateOnMiniMap() {
+    try {
+      return localStorage.getItem('showPrivateSitesOnMap') === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  function collectAllKnownMiniMapSites() {
+    const showOthersPrivate = shouldShowOthersPrivateOnMiniMap();
+    const shapesMap = loadPrivateShapesCacheMap();
+    const pools = [
+      appState.currentAoSites,
+      appState.lastBboxSites,
+      appState.unfilteredAoSites,
+      loadCachedPrivateSitesList(),
+      cachedOfflineSites,
+    ];
+    const dedup = new Map();
+
+    for (const pool of pools) {
+      if (!Array.isArray(pool)) continue;
+      for (const rawSite of pool) {
+        if (!rawSite || typeof rawSite !== 'object') continue;
+        const site = enrichSiteWithCachedShape(rawSite, shapesMap);
+        const geo = parseGeoCandidate(site);
+        if (!geo) continue;
+        if (geo.isPrivate && !geo.isMine && !showOthersPrivate) continue;
+        const name = typeof site.name === 'string' ? site.name.trim() : '';
+        if (!name) continue;
+        const key =
+          site.id != null && site.id !== ''
+            ? `id:${String(site.id)}`
+            : `name:${name.toLowerCase()}|${geo.lat.toFixed(4)}|${geo.lon.toFixed(4)}`;
+        const existing = dedup.get(key);
+        if (!existing) {
+          dedup.set(key, { site, geo, name });
+        } else {
+          // Foretrekk variant med polygon, radius eller egne private metadata
+          const hasBetterPoly = Boolean(geo.polygon && !existing.geo.polygon);
+          const hasBetterAcc = Boolean(geo.acc && !existing.geo.acc);
+          const hasMine = Boolean(geo.isMine && !existing.geo.isMine);
+          if (hasBetterPoly || hasBetterAcc || hasMine) {
+            dedup.set(key, {
+              site: { ...existing.site, ...site, isMine: existing.geo.isMine || geo.isMine },
+              geo: {
+                ...existing.geo,
+                ...geo,
+                acc: geo.acc || existing.geo.acc,
+                polygon: geo.polygon || existing.geo.polygon,
+                isMine: existing.geo.isMine || geo.isMine,
+                isPrivate: existing.geo.isPrivate || geo.isPrivate,
+              },
+              name,
+            });
+          }
+        }
+      }
+    }
+
+    return Array.from(dedup.values());
+  }
+
+  function isSiteCurrentlySelected(entry) {
+    const placeName = ((dom.placeInput && dom.placeInput.value) || appState.currentPlaceName || '').trim().toLowerCase();
+    const placeId = appState.currentPlaceId != null && appState.currentPlaceId !== '' ? String(appState.currentPlaceId) : null;
+    if (placeId && entry.site.id != null && String(entry.site.id) === placeId) return true;
+    if (placeName && entry.name.toLowerCase() === placeName) return true;
+    return false;
+  }
+
+  function selectSiteFromMiniMap(entry) {
+    if (!entry || !entry.name) return;
+    suppressNextAutoKbOnSiteSelect = true;
+    const siteId = entry.site.id ?? null;
+    const isMine = Boolean(entry.geo.isMine);
+    if (callbacks && typeof callbacks.selectLocation === 'function') {
+      callbacks.selectLocation(entry.name, siteId, isMine, entry.site);
+    } else {
+      appState.currentPlaceName = entry.name;
+      appState.currentPlaceId = siteId;
+      appState.currentPlaceCoords = {
+        ...entry.geo,
+        _placeName: entry.name.toLowerCase(),
+        _placeId: siteId != null ? String(siteId) : null,
+      };
+      if (dom.placeInput) {
+        dom.placeInput.value = entry.name;
+      }
+      document.dispatchEvent(new CustomEvent('lokalitet:valgt'));
+    }
+    showMiniMapToast(entry.name);
+  }
+
+  function renderMiniMapAllSites(L) {
+    if (!miniMapAllSitesLayer || !L) return;
+    miniMapAllSitesLayer.clearLayers();
+    const entries = collectAllKnownMiniMapSites().filter((entry) => !isSiteCurrentlySelected(entry));
+
+    const bindSiteInteraction = (layer, entry) => {
+      if (!layer) return;
+      if (typeof layer.addTo === 'function') {
+        layer.addTo(miniMapAllSitesLayer);
+      }
+      if (typeof layer.bindTooltip === 'function') {
+        layer.bindTooltip(entry.name, { direction: 'top', offset: [0, -6] });
+      }
+      if (typeof layer.on === 'function') {
+        layer.on('click', (ev) => {
+          if (ev && L.DomEvent && typeof L.DomEvent.stopPropagation === 'function') {
+            L.DomEvent.stopPropagation(ev);
+          }
+          selectSiteFromMiniMap(entry);
+        });
+      }
+    };
+
+    // 1. Tegn radius-sirkler nederst (som i hovedkartet) så polygoner og punkter over kan trykkes
+    if (typeof L.circle === 'function') {
+      for (const entry of entries) {
+        const { geo } = entry;
+        if ((geo.polygon && geo.polygon.length >= 3) || !(geo.acc > 0)) continue;
+        const color = resolveSiteColor(geo);
+        const radiusCircle = L.circle([geo.lat, geo.lon], {
+          radius: geo.acc,
+          color,
+          weight: 2,
+          opacity: 0.8,
+          dashArray: '5 5',
+          fillColor: color,
+          fillOpacity: 0.12,
+          interactive: true,
+          className: 'felt-mini-map-site-radius',
+        });
+        bindSiteInteraction(radiusCircle, entry);
+      }
+    }
+
+    // 2. Tegn polygoner over radius-sirkler
+    if (typeof L.polygon === 'function') {
+      for (const entry of entries) {
+        const { geo } = entry;
+        if (!geo.polygon || geo.polygon.length < 3) continue;
+        const latlngs = geo.polygon
+          .map((c) => [parseFloat(c[1]), parseFloat(c[0])])
+          .filter((pt) => Number.isFinite(pt[0]) && Number.isFinite(pt[1]));
+        if (latlngs.length < 3) continue;
+        const color = resolveSiteColor(geo);
+        const poly = L.polygon(latlngs, {
+          color,
+          weight: 1.5,
+          opacity: 0.72,
+          fillColor: color,
+          fillOpacity: 0.14,
+          interactive: true,
+          className: 'felt-mini-map-site-poly',
+        });
+        bindSiteInteraction(poly, entry);
+      }
+    }
+
+    // 3. Tegn punktmarkører øverst for lokaliteter uten polygon
+    if (typeof L.circleMarker === 'function') {
+      for (const entry of entries) {
+        const { geo } = entry;
+        if (geo.polygon && geo.polygon.length >= 3) continue;
+        const color = resolveSiteColor(geo);
+        const dot = L.circleMarker([geo.lat, geo.lon], {
+          radius: 6,
+          color: '#ffffff',
+          weight: 1.5,
+          fillColor: color,
+          fillOpacity: 0.88,
+          interactive: true,
+          className: 'felt-mini-map-site-dot',
+        });
+        bindSiteInteraction(dot, entry);
+      }
+    }
+  }
+
   function applyMiniMapView(L, geo, { forceCenter = false, animate = false } = {}) {
     if (!miniMap || !L || !geo) return;
     const accent = resolveSiteColor(geo);
@@ -634,6 +878,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       accent,
     ].join('|');
 
+    // Tegn alle øvrige lokaliteter først slik at valgt lokalitet alltid ligger øverst
+    renderMiniMapAllSites(L);
+
     if (miniMapSiteLayer) {
       miniMapSiteLayer.clearLayers();
     }
@@ -641,13 +888,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     let boundsToFit = null;
 
     if (geo.isSite && miniMapSiteLayer) {
-      const addPulseMarker = (isPolyCenter) => {
+      const addPulseMarker = () => {
         if (typeof L.marker !== 'function' || typeof L.divIcon !== 'function') return;
-        const size = isPolyCenter ? 38 : 48;
+        const size = 48;
         L.marker([geo.lat, geo.lon], {
           icon: L.divIcon({
             className: 'felt-site-pulse-icon',
-            html: `<span class="felt-site-pulse-ring${isPolyCenter ? ' is-polygon-center' : ''}" style="--felt-site-color:${accent}"></span>`,
+            html: `<span class="felt-site-pulse-ring" style="--felt-site-color:${accent}"></span>`,
             iconSize: [size, size],
             iconAnchor: [size / 2, size / 2],
           }),
@@ -656,32 +903,40 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         }).addTo(miniMapSiteLayer);
       };
 
-      if (geo.polygon && geo.polygon.length >= 3) {
-        const latlngs = geo.polygon
-          .map((c) => [parseFloat(c[1]), parseFloat(c[0])])
-          .filter((pt) => Number.isFinite(pt[0]) && Number.isFinite(pt[1]));
-        if (latlngs.length >= 3) {
-          const poly = L.polygon(latlngs, {
-            color: accent,
-            weight: 2.5,
-            opacity: 0.9,
-            fillColor: accent,
-            fillOpacity: 0.18,
-            className: 'felt-site-shape-pulse',
-          }).addTo(miniMapSiteLayer);
-          if (typeof poly.getBounds === 'function') {
-            boundsToFit = poly.getBounds();
-          }
+      const latlngs =
+        geo.polygon && geo.polygon.length >= 3
+          ? geo.polygon
+              .map((c) => [parseFloat(c[1]), parseFloat(c[0])])
+              .filter((pt) => Number.isFinite(pt[0]) && Number.isFinite(pt[1]))
+          : [];
+
+      if (latlngs.length >= 3 && typeof L.polygon === 'function') {
+        // Hele polygonlokaliteten pulserer (ytre glød + pustende fyll/kant), uten senterprikk
+        const halo = L.polygon(latlngs, {
+          color: accent,
+          weight: 8,
+          opacity: 0.32,
+          fill: false,
+          interactive: false,
+          className: 'felt-site-polygon-halo',
+        });
+        if (halo && typeof halo.addTo === 'function') {
+          halo.addTo(miniMapSiteLayer);
         }
-        addPulseMarker(true);
-        L.circleMarker([geo.lat, geo.lon], {
-          radius: 5,
-          color: '#ffffff',
-          weight: 2,
+
+        const poly = L.polygon(latlngs, {
+          color: accent,
+          weight: 2.8,
+          opacity: 0.95,
           fillColor: accent,
-          fillOpacity: 1,
-          className: 'felt-site-dot-pulse',
-        }).addTo(miniMapSiteLayer);
+          fillOpacity: 0.24,
+          interactive: false,
+          className: 'felt-site-polygon-pulse',
+        });
+        const addedPoly = poly && typeof poly.addTo === 'function' ? (poly.addTo(miniMapSiteLayer) || poly) : poly;
+        if (addedPoly && typeof addedPoly.getBounds === 'function') {
+          boundsToFit = addedPoly.getBounds();
+        }
       } else {
         if (geo.acc && geo.acc > 0) {
           L.circle([geo.lat, geo.lon], {
@@ -695,7 +950,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
             className: 'felt-site-shape-pulse',
           }).addTo(miniMapSiteLayer);
         }
-        addPulseMarker(false);
+        addPulseMarker();
         L.circleMarker([geo.lat, geo.lon], {
           radius: 7,
           color: '#ffffff',
@@ -725,6 +980,19 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         moveMiniMapTo(geo.lat, geo.lon, zoom, { animate });
       }
     }
+  }
+
+  function loadOfflineSitesForMiniMap() {
+    if (typeof getAllOfflineLocations !== 'function') return;
+    getAllOfflineLocations()
+      .then((sites) => {
+        if (!Array.isArray(sites) || sites.length === 0) return;
+        cachedOfflineSites = sites;
+        if (miniMap && window.L) {
+          applyMiniMapView(window.L, resolveSelectedSiteGeo(), { forceCenter: false });
+        }
+      })
+      .catch(() => {});
   }
 
   function syncMiniMap({ forceCenter = false } = {}) {
@@ -759,10 +1027,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         });
         miniMapBaseLayers = createBaseMapLayers(L);
         setMiniMapBaseLayer(resolveInitialBaseLayerName(), { persist: false });
+        miniMapAllSitesLayer = L.layerGroup().addTo(miniMap);
         miniMapSiteLayer = L.layerGroup().addTo(miniMap);
         miniMapUserLayer = L.layerGroup().addTo(miniMap);
       }
       applyMiniMapView(L, resolveSelectedSiteGeo(), { forceCenter: true });
+      loadOfflineSitesForMiniMap();
       if (typeof miniMap.invalidateSize === 'function') {
         miniMap.invalidateSize({ animate: false });
       }
@@ -1115,7 +1385,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
             <button type="button" class="felt-count-key is-delta" data-felt-delta="1">+1</button>
           </div>
           <div class="felt-count-presets" role="group">
-            <button type="button" class="felt-count-key" data-felt-count="1">1</button>
+            <button type="button" class="felt-count-key" data-felt-count="2">2</button>
             <button type="button" class="felt-count-key" data-felt-count="3">3</button>
             <button type="button" class="felt-count-key" data-felt-count="5">5</button>
             <button type="button" class="felt-count-key" data-felt-count="10">10</button>
@@ -1126,7 +1396,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
     <div class="felt-attr-row" id="felt-attr-row" role="group">
       ${COMMON_AGES.map(
-        (age) => `<button type="button" class="felt-quick-pill" data-felt-age="${escapeHtml(age)}" aria-pressed="false">${escapeHtml(age)}</button>`
+        (age) => `<button type="button" class="felt-quick-pill" data-felt-age="${escapeHtml(age.value)}" title="${escapeHtml(age.value)}" aria-label="${escapeHtml(age.value)}" aria-pressed="false">${escapeHtml(age.label)}</button>`
       ).join('')}
       <button type="button" class="felt-attr-btn is-age-more" id="felt-btn-age"></button>
       <span class="felt-attr-sep" aria-hidden="true"></span>
@@ -1239,7 +1509,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   applyInputMode();
 
   // ------------------------------------------------------------------
-  // 5. Fast 5-faners bunnmeny + bunn-ark (Bottom Sheet)
+  // 5. Fast 4-faners bunnmeny + bunn-ark (Bottom Sheet)
   // ------------------------------------------------------------------
   const bottomNav = document.createElement('nav');
   bottomNav.className = 'felt-bottom-nav';
@@ -1249,19 +1519,23 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       <span class="felt-nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span>
       <span class="felt-nav-lbl" data-felt-nav-label="register"></span>
     </button>
-    <button type="button" class="felt-nav-tab" data-felt-nav="site">
-      <span class="felt-nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></span>
-      <span class="felt-nav-lbl" data-felt-nav-label="site"></span>
-    </button>
-    <button type="button" class="felt-nav-tab" data-felt-nav="list">
-      <span class="felt-nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span>
-      <span class="felt-nav-lbl" data-felt-nav-label="list"></span>
+    <button type="button" class="felt-nav-tab felt-nav-tab-list-send" data-felt-nav="list">
+      <span class="felt-nav-list-send-wrap">
+        <span class="felt-nav-list-send-labels">
+          <span class="felt-nav-lbl" data-felt-nav-label="list"></span>
+          <span class="felt-nav-lbl" data-felt-nav-label="send_short"></span>
+        </span>
+        <span class="felt-nav-icon felt-nav-list-send-icons" aria-hidden="true">
+          <svg data-felt-icon="list" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+          <svg data-felt-icon="send" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+        </span>
+      </span>
       <span class="felt-nav-badge" id="felt-nav-list-badge" hidden>0</span>
     </button>
-    <button type="button" class="felt-nav-tab" data-felt-nav="send">
-      <span class="felt-nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></span>
-      <span class="felt-nav-lbl" data-felt-nav-label="send"></span>
-    </button>
+    <a href="/fellestur.html" class="felt-nav-tab" data-felt-nav="fellestur">
+      <span class="felt-nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M6 20v-1.2A4 4 0 0 1 10 14.8h4a4 4 0 0 1 4 4V20"/><circle cx="4.5" cy="10" r="2"/><path d="M1.8 19.4v-1a3.2 3.2 0 0 1 2.4-3.1"/><circle cx="19.5" cy="10" r="2"/><path d="M22.2 19.4v-1a3.2 3.2 0 0 0-2.4-3.1"/></svg></span>
+      <span class="felt-nav-lbl" data-felt-nav-label="fellestur"></span>
+    </a>
     <button type="button" class="felt-nav-tab" data-felt-nav="menu">
       <span class="felt-nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span>
       <span class="felt-nav-lbl" data-felt-nav-label="menu"></span>
@@ -2187,9 +2461,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
   function syncNavAndLabels() {
     bottomNav.querySelector('[data-felt-nav-label="register"]').textContent = t('felt.nav.register');
-    bottomNav.querySelector('[data-felt-nav-label="site"]').textContent = t('felt.nav.site');
     bottomNav.querySelector('[data-felt-nav-label="list"]').textContent = t('felt.nav.list');
-    bottomNav.querySelector('[data-felt-nav-label="send"]').textContent = t('felt.nav.send');
+    bottomNav.querySelector('[data-felt-nav-label="send_short"]').textContent = t('felt.nav.send_short');
+    bottomNav.querySelector('[data-felt-nav-label="fellestur"]').textContent = t('main.nav.fellestur');
     bottomNav.querySelector('[data-felt-nav-label="menu"]').textContent = t('felt.nav.menu');
 
     const hand = getCurrentHand();
@@ -2211,7 +2485,6 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (locChangeBtn) locChangeBtn.textContent = t('felt.site.change');
 
     emptySiteCard.querySelector('#felt-site-empty-text').textContent = t('felt.site.none');
-    emptySiteCard.querySelector('#felt-site-empty-btn').textContent = t('felt.site.pick');
     kbHideBtn.title = t('felt.kb.hide');
     kbHideBtn.setAttribute('aria-label', t('felt.kb.hide'));
 
@@ -2246,6 +2519,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const estimated = !!(dom.countEstimatedCheckbox && dom.countEstimatedCheckbox.checked);
     const rawCount = parseInt(dom.countInput?.value, 10);
     const countNum = Number.isFinite(rawCount) && rawCount > 0 ? rawCount : 0;
+    const displayCount = countNum > 0 ? countNum : 1;
     const isDefaultCount = dom.countInput?.dataset?.isDefault === 'true';
 
     countCockpit.classList.toggle('is-disabled', !hasLocation || !hasSpecies);
@@ -2264,9 +2538,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
     countCockpit.querySelector('#felt-count-val').textContent = unknown
       ? '–'
-      : countNum > 0
-        ? (estimated ? `~${countNum}` : String(countNum))
-        : '0';
+      : estimated
+        ? `~${displayCount}`
+        : String(displayCount);
 
     caBtn.textContent = t('felt.count.ca_short');
     caBtn.classList.toggle('is-active', estimated);
@@ -2367,7 +2641,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     });
 
     const ageBtn = attrRow.querySelector('#felt-btn-age');
-    const isOtherAge = Boolean(ageVal) && !COMMON_AGES.includes(ageVal);
+    const isOtherAge = Boolean(ageVal) && !COMMON_AGES.some((a) => a.value === ageVal);
     ageBtn.textContent = isOtherAge ? ageVal : '▾';
     ageBtn.title = t('felt.detail.age');
     ageBtn.setAttribute('aria-label', isOtherAge ? `${t('felt.detail.age')}: ${ageVal}` : t('felt.detail.age'));
@@ -2409,7 +2683,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const extraTitleEl = extraBtn.querySelector('#felt-extra-title');
     const extraBadgeEl = extraBtn.querySelector('#felt-extra-badge');
     if (extraTitleEl) {
-      extraTitleEl.textContent = `${t('felt.detail.extra')} ${isExtraOpen ? '▴' : '▾'}`;
+      extraTitleEl.textContent = t('felt.detail.extra');
     }
     extraBtn.title = `${t('felt.detail.extra')}: ${t('felt.detail.extra_sub')}`;
     if (extraBadgeEl) {
@@ -2673,75 +2947,90 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       return;
     }
     setActiveTab('menu');
-    const modeText = document.getElementById('mode-pill-text')?.textContent?.trim() || '';
-    const netText = document.getElementById('offline-mode-toggle-text')?.textContent?.trim() || '';
     const aoStatusText = document.getElementById('ao-status-dot')?.textContent?.trim() || '';
     const hand = getCurrentHand();
     const isDark = !document.body.classList.contains('theme-light');
     const useThumb = isThumbKbEnabled();
 
+    const menuIcon = (svgInner) =>
+      `<span class="felt-option-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${svgInner}</svg></span>`;
+
+    const icons = {
+      hand: menuIcon('<path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>'),
+      keyboard: menuIcon('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h.01M12 13h.01M16 13h.01M7 16h10"/>'),
+      theme: isDark
+        ? menuIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>')
+        : menuIcon('<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>'),
+      group: menuIcon('<path d="M16 7h.01"/><path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20"/><path d="m20 7 2 .5-2 .5"/><path d="M10 18v3"/><path d="M14 17.75V21"/><path d="M7 18a6 6 0 0 0 3.84-10.61"/>'),
+      account: menuIcon('<circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>'),
+      ao: menuIcon('<circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'),
+      alerts: menuIcon('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'),
+      settings: menuIcon('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>'),
+      layout: menuIcon('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/>'),
+      about: menuIcon('<circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'),
+      terms: menuIcon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/>'),
+      changelog: menuIcon('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>'),
+      update: menuIcon('<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>'),
+    };
+
     const html = `
       <div class="felt-option-list">
-        <button type="button" class="felt-option-btn" id="felt-m-mode">
-          <span>${escapeHtml(t('felt.menu.mode'))}</span>
-          <span class="felt-option-sub">${escapeHtml(modeText)} ⇄</span>
-        </button>
-        <button type="button" class="felt-option-btn" id="felt-m-net">
-          <span>${escapeHtml(t('felt.menu.network'))}</span>
-          <span class="felt-option-sub">${escapeHtml(netText)} ⇄</span>
-        </button>
         <button type="button" class="felt-option-btn" id="felt-m-hand">
-          <span>${escapeHtml(t('felt.menu.hand'))}</span>
+          <span class="felt-option-main">${icons.hand}<span>${escapeHtml(t('felt.menu.hand'))}</span></span>
           <span class="felt-option-sub">${escapeHtml(hand === 'left' ? t('felt.menu.hand_left') : t('felt.menu.hand_right'))} ⇄</span>
         </button>
         <button type="button" class="felt-option-btn" id="felt-m-kb">
-          <span>${escapeHtml(t('felt.menu.keyboard'))}</span>
+          <span class="felt-option-main">${icons.keyboard}<span>${escapeHtml(t('felt.menu.keyboard'))}</span></span>
           <span class="felt-option-sub">${escapeHtml(useThumb ? t('felt.kb.use_thumb') : t('felt.kb.use_system'))} ⇄</span>
         </button>
         <button type="button" class="felt-option-btn" id="felt-m-theme">
-          <span>${escapeHtml(t('felt.menu.theme'))}</span>
+          <span class="felt-option-main">${icons.theme}<span>${escapeHtml(t('felt.menu.theme'))}</span></span>
           <span class="felt-option-sub">${escapeHtml(isDark ? t('settings.theme.dark') : t('settings.theme.light'))} ⇄</span>
         </button>
         <button type="button" class="felt-option-btn" id="felt-m-group">
-          <span>${escapeHtml(t('felt.menu.species_group'))}</span>
+          <span class="felt-option-main">${icons.group}<span>${escapeHtml(t('felt.menu.species_group'))}</span></span>
           <span class="felt-option-sub">${escapeHtml(document.getElementById('species-group-icon')?.textContent || '🦉')} →</span>
         </button>
         <a href="/profil.html" class="felt-option-btn">
-          <span>${escapeHtml(t('felt.menu.account'))}</span>
+          <span class="felt-option-main">${icons.account}<span>${escapeHtml(t('felt.menu.account'))}</span></span>
           <span class="felt-option-sub">${escapeHtml(aoStatusText)} →</span>
         </a>
-        <a href="/fellestur.html" class="felt-option-btn">
-          <span>${escapeHtml(t('main.nav.fellestur'))}</span>
-          <span class="felt-option-sub">→</span>
-        </a>
         <a href="/artsobservasjoner.html" class="felt-option-btn">
-          <span>${escapeHtml(t('main.nav.artsobservasjoner'))}</span>
+          <span class="felt-option-main">${icons.ao}<span>${escapeHtml(t('main.nav.artsobservasjoner'))}</span></span>
           <span class="felt-option-sub">→</span>
         </a>
         <a href="/varsler.html" class="felt-option-btn">
-          <span>${escapeHtml(t('index.varsler_link'))}</span>
+          <span class="felt-option-main">${icons.alerts}<span>${escapeHtml(t('index.varsler_link'))}</span></span>
           <span class="felt-option-sub">→</span>
         </a>
         <a href="/settings.html" class="felt-option-btn">
-          <span>${escapeHtml(t('settings.title'))}</span>
+          <span class="felt-option-main">${icons.settings}<span>${escapeHtml(t('settings.title'))}</span></span>
           <span class="felt-option-sub">→</span>
         </a>
         <button type="button" class="felt-option-btn" id="felt-m-standard">
-          <span>${escapeHtml(t('felt.menu.standard_layout'))}</span>
+          <span class="felt-option-main">${icons.layout}<span>${escapeHtml(t('felt.menu.standard_layout'))}</span></span>
+          <span class="felt-option-sub">→</span>
+        </button>
+        <a href="/om.html" class="felt-option-btn">
+          <span class="felt-option-main">${icons.about}<span>${escapeHtml(t('felt.menu.about'))}</span></span>
+          <span class="felt-option-sub">→</span>
+        </a>
+        <a href="/vilkar.html" class="felt-option-btn">
+          <span class="felt-option-main">${icons.terms}<span>${escapeHtml(t('felt.menu.terms'))}</span></span>
+          <span class="felt-option-sub">→</span>
+        </a>
+        <a href="/changelog.html" class="felt-option-btn">
+          <span class="felt-option-main">${icons.changelog}<span>${escapeHtml(t('felt.menu.changelog'))}</span></span>
+          <span class="felt-option-sub">→</span>
+        </a>
+        <button type="button" class="felt-option-btn" id="felt-m-update">
+          <span class="felt-option-main">${icons.update}<span>${escapeHtml(t('felt.menu.update'))}</span></span>
           <span class="felt-option-sub">→</span>
         </button>
       </div>
     `;
 
     openCustomSheet('menu', t('felt.sheet.menu_title'), html, (body) => {
-      body.querySelector('#felt-m-mode').addEventListener('click', () => {
-        document.getElementById('mode-pill')?.click();
-        setTimeout(() => { activeSheetKind = null; openMenuSheet(); }, 40);
-      });
-      body.querySelector('#felt-m-net').addEventListener('click', () => {
-        document.getElementById('offline-mode-toggle')?.click();
-        setTimeout(() => { activeSheetKind = null; openMenuSheet(); }, 40);
-      });
       body.querySelector('#felt-m-hand').addEventListener('click', () => {
         setCurrentHand(getCurrentHand() === 'right' ? 'left' : 'right');
         syncAll();
@@ -2766,6 +3055,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       body.querySelector('#felt-m-standard').addEventListener('click', () => {
         try { localStorage.setItem('ao_layout_v1', 'standard'); } catch { /* ignorer */ }
         window.location.reload();
+      });
+      body.querySelector('#felt-m-update').addEventListener('click', () => {
+        closeSheet();
+        document.getElementById('force-update-btn')?.click();
       });
     });
   }
@@ -2799,7 +3092,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
   });
 
-  emptySiteCard.querySelector('#felt-site-empty-btn').addEventListener('click', openSiteSheet);
+  emptySiteCard.addEventListener('click', openSiteSheet);
+  emptySiteCard.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openSiteSheet();
+    }
+  });
 
   const locChangeBtn = document.getElementById('loc-change-btn');
   const locPinnedLabel = document.getElementById('loc-pinned-label');
@@ -2993,12 +3292,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         dom.input?.focus();
         updateKeyboardViewport();
       }
-    } else if (target === 'site') {
-      openSiteSheet();
     } else if (target === 'list') {
       openListSheet();
-    } else if (target === 'send') {
-      openSendSheet();
     } else if (target === 'menu') {
       openMenuSheet();
     }
@@ -3035,10 +3330,17 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   }
 
   document.addEventListener('lokalitet:valgt', () => {
+    if (!card.isConnected) return;
     syncMiniMap({ forceCenter: true });
-    activateSearchKeyboard();
+    if (suppressNextAutoKbOnSiteSelect) {
+      suppressNextAutoKbOnSiteSelect = false;
+      syncAll();
+    } else {
+      activateSearchKeyboard();
+    }
   });
   document.addEventListener('lokalitet:posisjon-oppdatert', () => {
+    if (!card.isConnected) return;
     syncMiniMap();
   });
 
@@ -3075,6 +3377,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     syncAll();
     syncCaretPosition();
   });
+
+  if (dom.countInput && !(dom.countUnknownCheckbox && dom.countUnknownCheckbox.checked) && !dom.countInput.value.trim()) {
+    dom.countInput.value = '1';
+  }
 
   syncAll();
 

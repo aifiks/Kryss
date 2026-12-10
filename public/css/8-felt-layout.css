@@ -414,6 +414,10 @@ body.layout-tommel.page-report #loc-pinned .loc-pinned-map-btn {
   color: var(--felt-ink-secondary) !important;
 }
 
+body.layout-tommel.page-report .felt-site-empty-card {
+  cursor: pointer;
+}
+
 body.layout-tommel.page-report .felt-site-empty-text {
   font-size: 13.5px;
   font-weight: 600;
@@ -424,7 +428,7 @@ body.layout-tommel.page-report .felt-site-empty-text {
 body.layout-tommel.page-report .felt-mini-map-card {
   position: relative;
   flex: 1 1 0;
-  min-height: 92px;
+  min-height: 114px;
   width: 100%;
   border-radius: 0;
   border: none;
@@ -460,11 +464,12 @@ body.layout-tommel.page-report:not(.theme-light) .felt-mini-map-canvas .leaflet-
 
 body.layout-tommel.page-report .felt-mini-map-controls {
   position: absolute;
-  top: 7px;
+  top: auto;
+  bottom: 7px;
   right: 7px;
   z-index: 1000;
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   gap: 5px;
 }
 
@@ -512,10 +517,12 @@ body.layout-tommel.page-report .felt-mini-map-btn.is-locating {
 
 body.layout-tommel.page-report .felt-mini-map-toast {
   position: absolute;
-  bottom: 6px;
-  right: 7px;
+  top: 7px;
+  left: 7px;
+  bottom: auto;
+  right: auto;
   z-index: 1000;
-  max-width: calc(100% - 115px);
+  max-width: calc(100% - 52px);
   padding: 2px 8px;
   border-radius: 7px;
   background: rgba(15, 23, 42, 0.86);
@@ -528,6 +535,11 @@ body.layout-tommel.page-report .felt-mini-map-toast {
   text-overflow: ellipsis;
   pointer-events: none;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-mini-map-toast {
+  left: auto;
+  right: 7px;
 }
 
 body.layout-tommel.page-report .felt-mini-map-attr {
@@ -543,6 +555,11 @@ body.layout-tommel.page-report .felt-mini-map-attr {
   pointer-events: auto;
 }
 
+body.layout-tommel.page-report[data-hand="left"] .felt-mini-map-attr {
+  left: auto;
+  right: 7px;
+}
+
 body.layout-tommel.page-report:not(.theme-light) .felt-mini-map-attr {
   background: rgba(21, 20, 18, 0.78);
 }
@@ -553,6 +570,12 @@ body.layout-tommel.page-report .felt-mini-map-attr a {
 }
 
 /* Behagelig pulserende markør og lokalitetsform på minikartet */
+body.layout-tommel.page-report .felt-mini-map-site-dot,
+body.layout-tommel.page-report .felt-mini-map-site-poly,
+body.layout-tommel.page-report .felt-mini-map-site-radius {
+  cursor: pointer;
+}
+
 body.layout-tommel.page-report .felt-site-pulse-icon {
   background: transparent !important;
   border: none !important;
@@ -583,13 +606,16 @@ body.layout-tommel.page-report .felt-site-pulse-ring::after {
   animation-delay: 1.4s;
 }
 
-body.layout-tommel.page-report .felt-site-pulse-ring.is-polygon-center::before,
-body.layout-tommel.page-report .felt-site-pulse-ring.is-polygon-center::after {
-  animation-duration: 3.1s;
-}
-
 body.layout-tommel.page-report .felt-site-shape-pulse {
   animation: felt-site-shape-breathe 2.8s ease-in-out infinite;
+}
+
+body.layout-tommel.page-report .felt-site-polygon-pulse {
+  animation: felt-site-polygon-breathe 2.2s ease-in-out infinite;
+}
+
+body.layout-tommel.page-report .felt-site-polygon-halo {
+  animation: felt-site-polygon-halo-pulse 2.2s ease-in-out infinite;
 }
 
 @keyframes felt-site-sonar {
@@ -617,10 +643,36 @@ body.layout-tommel.page-report .felt-site-shape-pulse {
   }
 }
 
+@keyframes felt-site-polygon-breathe {
+  0%, 100% {
+    fill-opacity: 0.12;
+    stroke-opacity: 0.68;
+    stroke-width: 2.2px;
+  }
+  50% {
+    fill-opacity: 0.42;
+    stroke-opacity: 1;
+    stroke-width: 3.6px;
+  }
+}
+
+@keyframes felt-site-polygon-halo-pulse {
+  0%, 100% {
+    stroke-opacity: 0.06;
+    stroke-width: 4px;
+  }
+  50% {
+    stroke-opacity: 0.44;
+    stroke-width: 11px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   body.layout-tommel.page-report .felt-site-pulse-ring::before,
   body.layout-tommel.page-report .felt-site-pulse-ring::after,
-  body.layout-tommel.page-report .felt-site-shape-pulse {
+  body.layout-tommel.page-report .felt-site-shape-pulse,
+  body.layout-tommel.page-report .felt-site-polygon-pulse,
+  body.layout-tommel.page-report .felt-site-polygon-halo {
     animation: none;
   }
 }
@@ -1147,19 +1199,21 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
 
 .felt-side-rail .felt-rail-btn.is-extra {
   justify-content: flex-start;
-  gap: 4px;
-  padding: 6px 6px 7px;
+  gap: 3px;
+  padding: 5px 4px 6px;
 }
 
 .felt-extra-title {
+  width: 100%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 1.1;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
   white-space: nowrap;
+  overflow: hidden;
   flex-shrink: 0;
 }
 
@@ -1191,8 +1245,12 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
 }
 
 .felt-side-rail:has(#felt-btn-unknown:not([hidden])) .felt-rail-btn.is-extra {
-  padding: 5px 5px 6px;
-  gap: 3px;
+  padding: 4px 4px 5px;
+  gap: 2px;
+}
+
+.felt-side-rail:has(#felt-btn-unknown:not([hidden])) .felt-extra-title {
+  font-size: 16px;
 }
 
 .felt-side-rail:has(#felt-btn-unknown:not([hidden])) .felt-extra-sub {
@@ -1213,14 +1271,15 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
 
 .felt-extra-badge {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  min-width: 15px;
-  height: 15px;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
   padding: 0 4px;
   border-radius: 999px;
   background: var(--felt-warm, #f59e0b);
   color: #fff;
+  box-shadow: 0 0 0 1.5px var(--felt-bg, #111827);
   font-size: 9.5px;
   font-weight: 700;
   line-height: 1;
@@ -1441,7 +1500,7 @@ body.layout-tommel.page-report.theme-light .felt-count-block.is-disabled {
   color: var(--felt-ink-secondary);
 }
 
-/* Alder (1K 1K+ 2K 2K+ ▾) og Kjønn (♂︎ ♀︎ ♀︎f ♂︎♀︎) på én samlet linje */
+/* Alder (1K 2K 2K+ ad. ▾) og Kjønn (♂︎ ♀︎ ♀︎f ♂︎♀︎) på én samlet linje */
 .felt-attr-row {
   display: flex;
   flex-wrap: nowrap;
@@ -2013,7 +2072,7 @@ body.layout-tommel.page-report.felt-thumb-kb-open #results.results {
 }
 
 /* ==========================================================================
-   Fast 5-faners bunnmeny – position: fixed nederst (skjules KUN i felt-kb-open)
+   Fast 4-faners bunnmeny – position: fixed nederst (skjules KUN i felt-kb-open)
    ========================================================================== */
 
 .felt-bottom-nav {
@@ -2026,7 +2085,7 @@ body.layout-tommel.page-report.felt-thumb-kb-open #results.results {
   background: var(--felt-surface);
   border-top: 1px solid var(--felt-border);
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   align-items: center;
   z-index: 70;
   box-sizing: border-box;
@@ -2048,6 +2107,7 @@ body.layout-tommel.page-report.felt-thumb-kb-open #results.results {
   padding: 0 2px;
   position: relative;
   min-width: 0;
+  text-decoration: none;
 }
 
 .felt-nav-lbl {
@@ -2066,6 +2126,34 @@ body.layout-tommel.page-report.felt-thumb-kb-open #results.results {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+.felt-nav-list-send-wrap {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.felt-nav-list-send-labels {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  text-align: left;
+}
+
+.felt-nav-list-send-icons {
+  width: 24px;
+  height: 36px;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.felt-nav-tab-list-send .felt-nav-badge {
+  right: calc(50% - 34px);
 }
 
 .felt-nav-tab.is-active {
@@ -2382,10 +2470,28 @@ body.layout-tommel.page-report[data-hand="left"] .felt-numpad-wrap {
   font-weight: 700;
 }
 
+.felt-option-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.felt-option-icon {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--felt-ink-secondary);
+  flex-shrink: 0;
+}
+
 .felt-option-sub {
   font-family: var(--felt-mono);
   font-size: 12px;
   color: var(--felt-ink-muted);
+  flex-shrink: 0;
 }
 
 .felt-chip-grid {

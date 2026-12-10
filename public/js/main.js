@@ -198,6 +198,7 @@ const callbacks = {
   renderResults: () => renderResults(appState, dom),
   getSpeciesGroup: () => appState.selectedSpeciesGroup,
   expandLocation: () => expandLocation(),
+  selectLocation: (...args) => makeSetCurrentPlaceAndUpdate()(...args),
   doCommit: () => commitFromActivity(),
 };
 appState._callbacks = callbacks;
@@ -1248,6 +1249,8 @@ function setupEventListeners() {
     dom.countUnknownCheckbox.addEventListener('change', () => {
       if (dom.countUnknownCheckbox.checked) {
         dom.countInput.value = '';
+      } else if (!dom.countInput.value.trim()) {
+        dom.countInput.value = '1';
       }
       updateSectionStates(appState, dom);
     });
@@ -1285,7 +1288,7 @@ function setupEventListeners() {
       appState.selectedSpecies = null;
       dom.input.classList.remove('species-selected');
       dom.countInput.disabled = true;
-      dom.countInput.value = '';
+      dom.countInput.value = dom.countUnknownCheckbox?.checked ? '' : '1';
       dom.activitySelect.disabled = true;
       dom.activitySubmitBtn.disabled = true;
       dom.ageSelect.disabled = true;
@@ -2180,6 +2183,7 @@ window.addEventListener('DOMContentLoaded', () => {
         if (offlineSites && offlineSites.length > 0 && (!appState.currentAoSites || appState.currentAoSites.length === 0)) {
           appState.unfilteredAoSites = offlineSites;
           appState.currentAoSites = offlineSites;
+          document.dispatchEvent(new CustomEvent('lokalitet:posisjon-oppdatert'));
         }
       })
       .catch(() => {});

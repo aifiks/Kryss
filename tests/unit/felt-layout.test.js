@@ -159,8 +159,8 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(document.querySelector('#loc-pinned-map-btn svg')).not.toBeNull();
     expect(document.querySelector('#art-antall-row .search-icon svg')).not.toBeNull();
 
-    // Detaljar ▾ (nynorsk standardspråk) øverst med 4 symboler (fotoapparat, snakkeboble, øye med strek, checkbox) under og aktiv indikator, samt kort «Meny» på bunnlinja som ligger direkte i body
-    expect(document.getElementById('felt-extra-title').textContent).toBe('Detaljar ▾');
+    // Detaljar (nynorsk standardspråk, uten pil) øverst med 4 symboler (fotoapparat, snakkeboble, øye med strek, checkbox) under og aktiv indikator, samt kort «Meny» på bunnlinja som ligger direkte i body
+    expect(document.getElementById('felt-extra-title').textContent).toBe('Detaljar');
     const extraIcons = Array.from(document.querySelectorAll('#felt-extra-sub .felt-extra-icon'));
     expect(extraIcons.map((el) => el.dataset.extraIcon)).toEqual(['photo', 'comment', 'hide', 'checks']);
     expect(extraIcons.every((el) => el.querySelector('svg') !== null)).toBe(true);
@@ -173,9 +173,10 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     const leftActBtns = Array.from(document.querySelectorAll('#felt-activity-left > .felt-rail-btn'));
     expect(leftActBtns.map((b) => b.id)).toEqual(['felt-btn-medobs', 'felt-act-more']);
 
-    // Antallspiller mangler «2» og har 1, 3, 5, 10
+    // Antallspiller har 2, 3, 5, 10 (standard er 1)
     const countPresets = Array.from(document.querySelectorAll('[data-felt-count]')).map((b) => b.dataset.feltCount);
-    expect(countPresets).toEqual(['1', '3', '5', '10']);
+    expect(countPresets).toEqual(['2', '3', '5', '10']);
+    expect(document.getElementById('felt-count-val').textContent).toBe('1');
   });
 
   it('fordeler aktivitetspiller likt på rader, og legger flest/bredest på nederste linje ved ulike antall', () => {
@@ -413,7 +414,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(store['ao_hand_v1']).toBe('left');
   });
 
-  it('viser 1K, 1K+, 2K og 2K+ og monokrome kjønnssymboler (inkl. ♀︎f) på samme linje uten Kjønn-knapp', () => {
+  it('viser 1K, 2K, 2K+ og ad. (Adult) og monokrome kjønnssymboler (inkl. ♀︎f) på samme linje uten Kjønn-knapp', () => {
     document.body.classList.add('layout-tommel', 'page-report');
     const dom = buildReportDom();
     const state = { observations: [], selectedSpecies: { taxonName: 'Gråmåke', nynorsk: 'gråmåse' } };
@@ -422,11 +423,13 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(document.getElementById('felt-btn-gender')).toBeNull();
 
     const agePills = Array.from(document.querySelectorAll('#felt-attr-row [data-felt-age]'));
-    expect(agePills.map((b) => b.textContent)).toEqual(['1K', '1K+', '2K', '2K+']);
-    agePills[1].click();
-    expect(dom.ageSelect.value).toBe('1K+');
+    expect(agePills.map((b) => b.textContent)).toEqual(['1K', '2K', '2K+', 'ad.']);
+    expect(agePills.map((b) => b.dataset.feltAge)).toEqual(['1K', '2K', '2K+', 'Adult']);
+    agePills[3].click();
+    expect(dom.ageSelect.value).toBe('Adult');
+    expect(document.getElementById('felt-btn-age').textContent).toBe('▾');
     // Trykk igjen fjerner valget
-    agePills[1].click();
+    agePills[3].click();
     expect(dom.ageSelect.value).toBe('');
 
     const genderPills = Array.from(document.querySelectorAll('#felt-attr-row [data-felt-gender]'));
@@ -458,7 +461,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     const origSendParent = sendSection.parentElement;
     const sheetBody = document.getElementById('felt-sheet-body');
 
-    document.querySelector('[data-felt-nav="site"]').click();
+    document.getElementById('loc-change-btn').click();
     expect(locSection.parentElement).toBe(sheetBody);
     expect(expandLocation).toHaveBeenCalledTimes(1);
 
@@ -534,7 +537,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       expect(document.querySelector('.felt-search-caret')).not.toBeNull();
 
       // Velg lokalitet -> lukker lokalitetsarket og åpner tommeltastaturet automatisk
-      document.querySelector('[data-felt-nav="site"]').click();
+      document.getElementById('loc-change-btn').click();
       expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(false);
       document.dispatchEvent(new CustomEvent('lokalitet:valgt'));
       expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(true);
@@ -980,6 +983,183 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
         value: origGeo,
       });
     }
+  });
+
+  it('viser alle lokalitetar på minikartet, lar brukar byta lokalitet direkte, pulserer heile polygonet og har vertikale kontrollknappar utan Vel-knapp', async () => {
+    const circleMarkerRecords = [];
+    const circleRecords = [];
+    const polygonRecords = [];
+    const divIconMock = vi.fn((opts) => opts);
+    const makeInteractiveLayer = (records, coords, opts) => {
+      const handlers = {};
+      const layer = {
+        coords,
+        opts,
+        addTo: vi.fn(() => layer),
+        bindTooltip: vi.fn(() => layer),
+        getBounds: vi.fn(() => ({ _bounds: coords })),
+        on: vi.fn((ev, fn) => {
+          handlers[ev] = fn;
+          return layer;
+        }),
+        trigger: (ev) => handlers[ev]?.({}),
+      };
+      records.push(layer);
+      return layer;
+    };
+
+    window.L = {
+      map: vi.fn(() => ({
+        setView: vi.fn(),
+        flyTo: vi.fn(),
+        fitBounds: vi.fn(),
+        invalidateSize: vi.fn(),
+        removeLayer: vi.fn(),
+      })),
+      tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
+      layerGroup: vi.fn(() => ({ addTo: vi.fn(() => ({ clearLayers: vi.fn() })) })),
+      circleMarker: vi.fn((coords, opts) => makeInteractiveLayer(circleMarkerRecords, coords, opts)),
+      polygon: vi.fn((coords, opts) => makeInteractiveLayer(polygonRecords, coords, opts)),
+      marker: vi.fn(() => ({ addTo: vi.fn() })),
+      divIcon: divIconMock,
+      circle: vi.fn((coords, opts) => makeInteractiveLayer(circleRecords, coords, opts)),
+    };
+
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildReportDom();
+      const selectLocation = vi.fn((name, siteId, isMine, siteObj) => {
+        state.currentPlaceName = name;
+        state.currentPlaceId = siteId;
+        state.currentPlaceCoords = {
+          lat: siteObj.lat,
+          lon: siteObj.lon,
+          acc: siteObj.raw?.accuracy ?? siteObj.acc ?? null,
+          polygon: siteObj.polygon || null,
+        };
+        dom.placeInput.value = name;
+        document.dispatchEvent(new CustomEvent('lokalitet:valgt'));
+      });
+
+      const polyCoords = [
+        [5.20, 59.79],
+        [5.21, 59.79],
+        [5.21, 59.80],
+        [5.20, 59.80],
+      ];
+      const state = {
+        observations: [],
+        selectedSpecies: null,
+        currentPlaceName: 'Polygonlokalitet',
+        currentPlaceId: 10,
+        currentAoSites: [
+          { id: 10, name: 'Polygonlokalitet', lat: 59.795, lon: 5.205, polygon: polyCoords },
+          { id: 20, name: 'Nabolokalitet', lat: 59.81, lon: 5.22, raw: { accuracy: 250 } },
+          { id: 30, name: 'Andres privat', lat: 59.82, lon: 5.23, raw: { isPrivate: true } },
+        ],
+      };
+
+      initFeltLayout(state, dom, { selectLocation });
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // Ingen «Vel →»-knapp på tomt lokalitetskort
+      expect(document.getElementById('felt-site-empty-btn')).toBeNull();
+
+      // Kontrollknappane står i rekkjefølgja GPS (øvst), kartlag (midten), utvid (nedst)
+      const controlIds = Array.from(document.querySelectorAll('.felt-mini-map-controls .felt-mini-map-btn')).map(
+        (b) => b.id
+      );
+      expect(controlIds).toEqual([
+        'felt-mini-map-recenter',
+        'felt-mini-map-layer',
+        'felt-mini-map-expand',
+      ]);
+
+      // Når polygonlokalitet er valt: heile polygonet pulserer (halo + pulse), og INGEN senterprikk/sonar
+      expect(polygonRecords.some((p) => p.opts?.className === 'felt-site-polygon-pulse')).toBe(true);
+      expect(polygonRecords.some((p) => p.opts?.className === 'felt-site-polygon-halo')).toBe(true);
+      expect(divIconMock).not.toHaveBeenCalled();
+      expect(circleMarkerRecords.some((c) => c.opts?.className === 'felt-site-dot-pulse')).toBe(false);
+
+      // Nabolokalitet vert vist på minikartet både med punktmarkør OG stipla radius-sirkel (250 m), som i hovudkartet
+      const otherSiteCircles = circleRecords.filter((c) => c.opts?.className === 'felt-mini-map-site-radius');
+      expect(otherSiteCircles.length).toBe(1);
+      expect(otherSiteCircles[0].coords).toEqual([59.81, 5.22]);
+      expect(otherSiteCircles[0].opts.radius).toBe(250);
+      expect(otherSiteCircles[0].opts.dashArray).toBe('5 5');
+
+      const otherSiteMarkers = circleMarkerRecords.filter((c) => c.opts?.className === 'felt-mini-map-site-dot');
+      expect(otherSiteMarkers.length).toBe(1);
+      expect(otherSiteMarkers[0].coords).toEqual([59.81, 5.22]);
+
+      // Klikk på radius-sirkelen til Nabolokalitet direkte i minikartet -> byter lokalitet utan å tvinga opp tastaturet
+      otherSiteCircles[0].trigger('click');
+      expect(selectLocation).toHaveBeenCalledWith(
+        'Nabolokalitet',
+        20,
+        false,
+        expect.objectContaining({ id: 20, name: 'Nabolokalitet' })
+      );
+      expect(document.getElementById('felt-mini-map-toast').textContent).toBe('Nabolokalitet');
+      expect(document.body.classList.contains('felt-thumb-kb-open')).toBe(false);
+    } finally {
+      delete window.L;
+    }
+  });
+
+  it('har oppdatert botnlinje (Liste/Send inn og Fellestur, utan Lokalitet og Send inn) og meny med ikon og nye val', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildReportDom();
+    const forceUpdateBtn = document.createElement('button');
+    forceUpdateBtn.id = 'force-update-btn';
+    const forceUpdateClick = vi.fn();
+    forceUpdateBtn.addEventListener('click', forceUpdateClick);
+    document.body.appendChild(forceUpdateBtn);
+
+    initFeltLayout({ observations: [], selectedSpecies: null }, dom, {});
+
+    const nav = document.getElementById('felt-bottom-nav');
+    const navKeys = Array.from(nav.querySelectorAll('[data-felt-nav]')).map((el) => el.dataset.feltNav);
+    expect(navKeys).toEqual(['register', 'list', 'fellestur', 'menu']);
+    expect(nav.querySelector('[data-felt-nav="site"]')).toBeNull();
+    expect(nav.querySelector('[data-felt-nav="send"]')).toBeNull();
+    expect(nav.querySelector('[data-felt-nav-label="list"]').textContent).toBe('Liste');
+    expect(nav.querySelector('[data-felt-nav-label="send_short"]').textContent).toBe('Send');
+    const listSendIcons = Array.from(nav.querySelectorAll('.felt-nav-list-send-icons svg')).map(
+      (svg) => svg.dataset.feltIcon
+    );
+    expect(listSendIcons).toEqual(['list', 'send']);
+    expect(nav.querySelector('.felt-nav-list-send-labels').nextElementSibling).toBe(
+      nav.querySelector('.felt-nav-list-send-icons')
+    );
+    expect(nav.querySelector('[data-felt-nav="fellestur"]').getAttribute('href')).toBe('/fellestur.html');
+
+    // Opne menyen
+    nav.querySelector('[data-felt-nav="menu"]').click();
+    const sheetBody = document.getElementById('felt-sheet-body');
+
+    // Nettverksmodus og Registreringsmodus er fjerna
+    expect(sheetBody.querySelector('#felt-m-mode')).toBeNull();
+    expect(sheetBody.querySelector('#felt-m-net')).toBeNull();
+
+    // Om, Vilkår, Endringslogg og Hent nyaste versjon er lagde til
+    expect(sheetBody.querySelector('a[href="/om.html"]')).not.toBeNull();
+    expect(sheetBody.querySelector('a[href="/vilkar.html"]')).not.toBeNull();
+    expect(sheetBody.querySelector('a[href="/changelog.html"]')).not.toBeNull();
+    const updateBtn = sheetBody.querySelector('#felt-m-update');
+    expect(updateBtn).not.toBeNull();
+    expect(updateBtn.textContent).toContain('Hent nyaste versjon');
+
+    // Alle menyval har SVG-ikon
+    const menuItems = Array.from(sheetBody.querySelectorAll('.felt-option-btn'));
+    expect(menuItems.length).toBeGreaterThan(8);
+    expect(menuItems.every((item) => item.querySelector('.felt-option-icon svg') !== null)).toBe(true);
+
+    // Trykk på Hent nyaste versjon -> lukkar arket og triggar #force-update-btn
+    updateBtn.click();
+    expect(forceUpdateClick).toHaveBeenCalledTimes(1);
+    expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(true);
   });
 });
 

@@ -78,7 +78,7 @@ export function updateSectionStates(state, dom) {
     if (!hasLocation) {
       dom.input.value = '';
       dom.input.classList.remove('species-selected');
-      dom.countInput.value = '';
+      dom.countInput.value = unknownCount ? '' : '1';
       state.selectedSpecies = null;
       dom.ageSelect.disabled = true;
       dom.genderSelect.disabled = true;
