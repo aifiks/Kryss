@@ -1310,13 +1310,14 @@ function renderSites(sitesToRender, { fitToBounds = false } = {}) {
       if (distStr) popupHtml += `<br>${t('map.distance', { dist: distStr })}`;
       popupHtml += `<br><br><button onclick="selectLocation(${escapeHtml(JSON.stringify(siteName))}, ${escapeHtml(JSON.stringify(siteIdStr))}, ${isMine ? 'true' : 'false'})">${t('map.site.select_button')}</button>`;
 
+      const isYellow = !site.isSuper && (isPrivate || isMine);
       const siteShapeLayers = [];
       const hasPolygon = !!(site.raw && site.raw.isPolygon && site.raw.polygonCoordinates && site.raw.polygonCoordinates.length > 0);
       if (hasPolygon) {
         const leafletCoords = site.raw.polygonCoordinates.map(coord => [coord[1], coord[0]]);
         const polygon = L.polygon(leafletCoords, {
           pane: 'sitePolygonPane',
-          color: polygonColor, weight: 2, opacity: 0.85, fillColor: polygonColor, fillOpacity: 0.16
+          color: strokeColor, weight: 2.5, opacity: 0.92, fillColor: polygonColor, fillOpacity: isYellow ? 0.36 : 0.18
         }).addTo(siteShapesGroup).bindPopup(popupHtml);
         polygon.on('click', () => { if (visNavn(visning)) selectLocation(siteName, site.id ?? null, isMine); });
         polygonLayers.push(polygon);
@@ -1328,7 +1329,7 @@ function renderSites(sitesToRender, { fitToBounds = false } = {}) {
         if (!isNaN(accuracyM) && accuracyM > 0) {
           const radiusCircle = L.circle([lat, lon], {
             pane: 'siteRadiusPane',
-            radius: accuracyM, color: polygonColor, weight: 2, opacity: 0.85, fillColor: polygonColor, fillOpacity: 0.14, dashArray: '5 5'
+            radius: accuracyM, color: strokeColor, weight: 2, opacity: 0.85, fillColor: polygonColor, fillOpacity: isYellow ? 0.28 : 0.14, dashArray: '5 5'
           }).addTo(siteShapesGroup).bindPopup(popupHtml);
           radiusCircle.on('click', () => { if (visNavn(visning)) selectLocation(siteName, site.id ?? null, isMine); });
           siteShapeLayers.push(radiusCircle);

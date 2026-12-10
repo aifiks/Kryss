@@ -200,8 +200,12 @@ export function resolveSiteColor(geo) {
 
 function resolveSiteStrokeColor(geo) {
   if (geo?.isSuper) return '#052e16';
-  if (geo?.isPrivate || geo?.isMine) return '#a16207';
-  return '#166534';
+  if (geo?.isPrivate || geo?.isMine) return '#854d0e';
+  return '#14532d';
+}
+
+function isYellowSite(geo) {
+  return Boolean(!geo?.isSuper && (geo?.isPrivate || geo?.isMine));
 }
 
 // Alle 29 norske bokstaver (standard norsk QWERTY-oppsett)
@@ -1028,14 +1032,15 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       for (const entry of radiusEntries) {
         const { geo } = entry;
         const color = resolveSiteColor(geo);
+        const strokeColor = resolveSiteStrokeColor(geo);
         const radiusCircle = L.circle([geo.lat, geo.lon], {
           radius: geo.acc,
-          color,
+          color: strokeColor,
           weight: 2,
-          opacity: 0.8,
+          opacity: 0.85,
           dashArray: '5 5',
           fillColor: color,
-          fillOpacity: 0.12,
+          fillOpacity: isYellowSite(geo) ? 0.28 : 0.12,
           interactive: true,
           className: 'felt-mini-map-site-radius',
           ...radiusPaneOpts,
@@ -1060,9 +1065,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         const poly = L.polygon(latlngs, {
           color: strokeColor,
           weight: 2.8,
-          opacity: 0.92,
+          opacity: 0.94,
           fillColor: color,
-          fillOpacity: 0.14,
+          fillOpacity: isYellowSite(geo) ? 0.36 : 0.16,
           interactive: true,
           className: 'felt-mini-map-site-poly',
           ...polygonPaneOpts,
@@ -1157,11 +1162,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         }
 
         const poly = L.polygon(latlngs, {
-          color: accent,
-          weight: 2.8,
-          opacity: 0.95,
+          color: resolveSiteStrokeColor(geo),
+          weight: 3,
+          opacity: 0.96,
           fillColor: accent,
-          fillOpacity: 0.24,
+          fillOpacity: isYellowSite(geo) ? 0.42 : 0.24,
           interactive: false,
           className: 'felt-site-polygon-pulse',
           ...polygonPaneOpts,
@@ -1174,12 +1179,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         if (geo.acc && geo.acc > 0) {
           L.circle([geo.lat, geo.lon], {
             radius: geo.acc,
-            color: accent,
+            color: resolveSiteStrokeColor(geo),
             weight: 2,
-            opacity: 0.8,
+            opacity: 0.85,
             dashArray: '5 5',
             fillColor: accent,
-            fillOpacity: 0.12,
+            fillOpacity: isYellowSite(geo) ? 0.28 : 0.12,
             interactive: false,
             className: 'felt-site-shape-pulse',
             ...radiusPaneOpts,
