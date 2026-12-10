@@ -2,7 +2,7 @@
  * Service Worker for Enkel-AO (PWA app-shell og kartflis-cache).
  */
 
-const CACHE_NAME = 'enkel-ao-v325';
+const CACHE_NAME = 'enkel-ao-v326';
 const MAP_TILE_CACHE_NAME = 'enkel-ao-kartverket-tiles-v1';
 const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
 const WHISPER_RUNTIME_CACHE_NAME = 'kryss-whisper-runtime-v1';
@@ -31,6 +31,7 @@ const STATIC_ASSETS = [
 '/manifest.json',
 '/favicon.png',
 '/icon-192.png',
+'/icon-512.png',
 '/apple-touch-icon.png',
 '/css/1-tokens.css',
 '/css/2-base.css',
@@ -152,6 +153,37 @@ return str;
 return 'hybrid'; // Samme standard som DEFAULT_NETWORK_MODE i offline-db.js
 }
 
+async function fetchAssetWithTimeout(asset, timeoutMs) {
+const hasAbort = typeof AbortController === 'function';
+const controller = hasAbort ? new AbortController() : null;
+const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+try {
+const opts = controller ? { cache: 'no-cache', signal: controller.signal } : { cache: 'no-cache' };
+const resp = await fetch(asset, opts);
+if (!resp || !resp.ok) throw new Error(`Kunne ikke laste ${asset}`);
+return resp;
+} finally {
+if (timer) clearTimeout(timer);
+}
+}
+
+async function cacheAssetsInBatches(cache, assets, batchSize, timeoutMs) {
+let hadFailure = false;
+for (let i = 0; i < assets.length; i += batchSize) {
+const batch = assets.slice(i, i + batchSize);
+const results = await Promise.allSettled(
+batch.map(async (asset) => {
+const resp = await fetchAssetWithTimeout(asset, timeoutMs);
+await cache.put(asset, resp);
+}),
+);
+if (results.some((r) => r.status === 'rejected')) {
+hadFailure = true;
+}
+}
+return !hadFailure;
+}
+
 self.addEventListener('install', (event) => {
 event.waitUntil(
 (async () => {
@@ -166,18 +198,16 @@ await self.skipWaiting();
 return;
 }
 const cache = await caches.open(CACHE_NAME);
-const results = await Promise.allSettled(
-STATIC_ASSETS.map(async (asset) => {
-const resp = await fetch(asset, { cache: 'no-cache' });
-if (!resp || !resp.ok) throw new Error(`Kunne ikke laste ${asset}`);
-await cache.put(asset, resp);
-}),
+const localAssets = STATIC_ASSETS.filter(
+(asset) => new URL(asset, self.location.origin).origin === self.location.origin,
 );
-// Behold den aktive workeren dersom appskallet ikke er komplett. Eksterne
-// kartressurser er valgfrie, slik at en CDN-feil ikke stopper oppdateringen.
-const missingLocalAsset = results.some((result, index) =>
-result.status === 'rejected' && new URL(STATIC_ASSETS[index], self.location.origin).origin === self.location.origin);
-if (missingLocalAsset) throw new Error('Oppdateringen av appskallet er ufullstendig');
+const externalAssets = STATIC_ASSETS.filter(
+(asset) => new URL(asset, self.location.origin).origin !== self.location.origin,
+);
+const allLocalOk = await cacheAssetsInBatches(cache, localAssets, 8, 10000);
+if (!allLocalOk) throw new Error('Oppdateringen av appskallet er ufullstendig');
+// Eksterne kartressurser er valgfrie og lastes i bakgrunnen uten å blokkere installasjon/PWA
+cacheAssetsInBatches(cache, externalAssets, 4, 3500).catch(() => {});
 } catch (error) {
 await caches.delete(CACHE_NAME);
 throw error;
