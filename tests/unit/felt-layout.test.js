@@ -1403,12 +1403,13 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(omHtml).toContain('src="/img/vipe-logo.png"');
     expect(indexHtml).toContain('href="/icon-512.png"');
     expect(indexHtml).toContain('kryss-splash-preload');
-    expect(indexHtml).toContain('264px');
-    expect(indexHtml).toContain('1500');
+    expect(indexHtml).toContain('396px');
+    expect(indexHtml).toContain('2000');
     expect(indexHtml).toContain('display-mode: standalone');
     expect(arterHtml).toContain('href="/icon-512.png"');
     expect(arterHtml).toContain('kryss-splash-preload');
-    expect(arterHtml).toContain('1500');
+    expect(arterHtml).toContain('396px');
+    expect(arterHtml).toContain('2000');
   });
 
   it('beholder blå farge (#2563eb) på valgt privat lokalitet etter gjenåpning selv uten isMine på direkte coords', async () => {

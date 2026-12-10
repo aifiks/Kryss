@@ -38,7 +38,7 @@
           img.decoding = 'sync';
           img.src = (preload && preload.getAttribute('href')) || '/icon-512.png';
           img.alt = 'Kryss';
-          img.style.cssText = 'width:min(70vw,264px);height:min(70vw,264px);object-fit:contain;display:block;';
+          img.style.cssText = 'width:min(98vw,396px);height:min(98vw,396px);object-fit:contain;display:block;';
           el.appendChild(img);
           document.body.appendChild(el);
           setTimeout(function () {
@@ -47,7 +47,7 @@
             setTimeout(function () {
               if (el.parentNode) el.parentNode.removeChild(el);
             }, 260);
-          }, 1500);
+          }, 2000);
         } catch (e) {}
       })();
     </script>
