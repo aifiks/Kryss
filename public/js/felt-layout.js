@@ -597,11 +597,15 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       for (const rawSite of list) {
         if (!rawSite) continue;
         const site = enrichSiteWithCachedShape(rawSite, shapesMap);
-        if (targetId && site.id != null && String(site.id) === targetId) {
-          const g = parseGeoCandidate(site);
-          if (g) return { ...g, isMine: true };
+        const siteIdStr = site.id != null && site.id !== '' ? String(site.id) : null;
+        if (targetId && siteIdStr) {
+          if (siteIdStr === targetId) {
+            const g = parseGeoCandidate(site);
+            if (g) return { ...g, isMine: true };
+          }
+          continue;
         }
-        if (targetName && typeof site.name === 'string' && site.name.trim().toLowerCase() === targetName) {
+        if (!targetId && targetName && typeof site.name === 'string' && site.name.trim().toLowerCase() === targetName) {
           const g = parseGeoCandidate(site);
           if (g) return { ...g, isMine: true };
         }
@@ -617,17 +621,23 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const placeId = appState.currentPlaceId ?? null;
     const targetId = placeId != null && placeId !== '' ? String(placeId) : null;
     const targetName = placeName.toLowerCase();
+    const matchesTargetSite = (site) => {
+      if (!site || typeof site !== 'object') return false;
+      const siteIdStr = site.id != null && site.id !== '' ? String(site.id) : null;
+      if (targetId && siteIdStr) return siteIdStr === targetId;
+      if (targetId && !siteIdStr) return false;
+      return Boolean(targetName && typeof site.name === 'string' && site.name.trim().toLowerCase() === targetName);
+    };
 
     if (placeName) {
       const shapesMap = loadPrivateShapesCacheMap();
 
       // 1. Direkte lagrede koordinater på appState (så lenge de tilhører valgt lokalitet)
       const directRaw = appState.currentPlaceCoords;
+      const directIdStr = directRaw && directRaw._placeId != null && directRaw._placeId !== '' ? String(directRaw._placeId) : null;
       const directMatchesPlace =
         !directRaw ||
-        (!directRaw._placeName && !directRaw._placeId) ||
-        (targetId && directRaw._placeId && String(directRaw._placeId) === targetId) ||
-        (directRaw._placeName && directRaw._placeName === targetName);
+        (targetId && directIdStr ? directIdStr === targetId : (!directRaw._placeName && !directIdStr) || (directRaw._placeName && directRaw._placeName === targetName));
       const directCandidate = directMatchesPlace && directRaw
         ? enrichSiteWithCachedShape({ ...directRaw, id: directRaw.id ?? placeId }, shapesMap)
         : null;
@@ -650,23 +660,19 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           for (const pool of pools) {
             if (!Array.isArray(pool)) continue;
             for (const rawSite of pool) {
-              if (!rawSite) continue;
-              const idMatch = targetId && rawSite.id != null && String(rawSite.id) === targetId;
-              const nameMatch = targetName && typeof rawSite.name === 'string' && rawSite.name.trim().toLowerCase() === targetName;
-              if (idMatch || nameMatch) {
-                const g = parseGeoCandidate(enrichSiteWithCachedShape(rawSite, shapesMap));
-                if (g && (g.isMine || g.isPrivate || g.isSuper)) {
-                  const merged = {
-                    ...direct,
-                    isMine: direct.isMine || g.isMine,
-                    isPrivate: direct.isPrivate || g.isPrivate,
-                    isSuper: direct.isSuper || g.isSuper,
-                    acc: direct.acc || g.acc,
-                    polygon: direct.polygon || g.polygon,
-                  };
-                  appState.currentPlaceCoords = { ...merged, _placeName: targetName, _placeId: targetId };
-                  return { ...merged, isSite: true, name: placeName };
-                }
+              if (!matchesTargetSite(rawSite)) continue;
+              const g = parseGeoCandidate(enrichSiteWithCachedShape(rawSite, shapesMap));
+              if (g && (g.isMine || g.isPrivate || g.isSuper)) {
+                const merged = {
+                  ...direct,
+                  isMine: direct.isMine || g.isMine,
+                  isPrivate: direct.isPrivate || g.isPrivate,
+                  isSuper: direct.isSuper || g.isSuper,
+                  acc: direct.acc || g.acc,
+                  polygon: direct.polygon || g.polygon,
+                };
+                appState.currentPlaceCoords = { ...merged, _placeName: targetName, _placeId: targetId };
+                return { ...merged, isSite: true, name: placeName };
               }
             }
           }
@@ -679,16 +685,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       for (const pool of pools) {
         if (!Array.isArray(pool)) continue;
         for (const rawSite of pool) {
-          if (!rawSite) continue;
+          if (!matchesTargetSite(rawSite)) continue;
           const site = enrichSiteWithCachedShape(rawSite, shapesMap);
-          const idMatch = targetId && site.id != null && String(site.id) === targetId;
-          const nameMatch = targetName && typeof site.name === 'string' && site.name.trim().toLowerCase() === targetName;
-          if (idMatch || nameMatch) {
-            const g = parseGeoCandidate(site);
-            if (g) {
-              appState.currentPlaceCoords = { ...g, _placeName: targetName, _placeId: targetId };
-              return { ...g, isSite: true, name: placeName };
-            }
+          const g = parseGeoCandidate(site);
+          if (g) {
+            appState.currentPlaceCoords = { ...g, _placeName: targetName, _placeId: targetId };
+            return { ...g, isSite: true, name: placeName };
           }
         }
       }
@@ -878,7 +880,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   function isSiteCurrentlySelected(entry) {
     const placeName = ((dom.placeInput && dom.placeInput.value) || appState.currentPlaceName || '').trim().toLowerCase();
     const placeId = appState.currentPlaceId != null && appState.currentPlaceId !== '' ? String(appState.currentPlaceId) : null;
-    if (placeId && entry.site.id != null && String(entry.site.id) === placeId) return true;
+    const entryId = entry?.site?.id != null && entry.site.id !== '' ? String(entry.site.id) : null;
+    if (placeId && entryId) return entryId === placeId;
+    if (placeId && !entryId) return false;
     if (placeName && entry.name.toLowerCase() === placeName) return true;
     return false;
   }

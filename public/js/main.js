@@ -72,7 +72,7 @@ import { initModalTastatur } from './modal-tastatur.js?v=v1.75.5';
 import { initTale } from './tale.js?v=v1.75.25';
 import { initAoStatus } from './ao-status.js?v=v1.75.5';
 import { aktiveEmner } from './push-varsel.js?v=v1.75.5';
-import { initFeltLayout } from './felt-layout.js?v=v1.75.37';
+import { initFeltLayout } from './felt-layout.js?v=v1.75.38';
 
 // ============================================================
 // Applikasjonstilstand (fugl = '8'; andre artsgrupper lever i arter.html)
@@ -904,14 +904,21 @@ function findSiteCoordsInState(name, siteId) {
   const pools = [appState.currentAoSites, appState.lastBboxSites, appState.unfilteredAoSites];
   const targetId = siteId != null && siteId !== '' ? String(siteId) : null;
   const targetName = typeof name === 'string' ? name.trim().toLowerCase() : '';
+  if (targetId) {
+    for (const pool of pools) {
+      if (!Array.isArray(pool)) continue;
+      for (const site of pool) {
+        if (!site || site.id == null || String(site.id) !== targetId) continue;
+        const c = extractSiteCoords(site);
+        if (c) return c;
+      }
+    }
+    return null;
+  }
   for (const pool of pools) {
     if (!Array.isArray(pool)) continue;
     for (const site of pool) {
       if (!site) continue;
-      if (targetId && site.id != null && String(site.id) === targetId) {
-        const c = extractSiteCoords(site);
-        if (c) return c;
-      }
       if (targetName && typeof site.name === 'string' && site.name.trim().toLowerCase() === targetName) {
         const c = extractSiteCoords(site);
         if (c) return c;
@@ -927,7 +934,7 @@ function makeSetCurrentPlaceAndUpdate() {
     const coords = extractSiteCoords(siteObj) || findSiteCoordsInState(name, siteId);
     if (coords && isMine) {
       coords.isMine = true;
-      coords.isPrivate = true;
+      if (coords.isPrivate !== false) coords.isPrivate = true;
     }
     appState.currentPlaceName = name;
     appState.currentPlaceId = siteId;
