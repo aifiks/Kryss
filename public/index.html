@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="/favicon.png" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="apple-touch-startup-image" href="/icon-512.png" />
+    <link rel="preload" as="image" href="/icon-512.png" id="kryss-splash-preload" />
     <link rel="manifest" href="/manifest.json">
     <!-- iOS bruker denne som navn under hjemskjerm-ikonet (ikke manifestets
          short_name). Uten den avleder iOS navnet fra <title> og kutter det.
@@ -66,11 +68,13 @@
           el.id = 'kryss-launch-splash';
           el.className = 'kryss-launch-splash';
           el.setAttribute('aria-hidden', 'true');
-          el.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#ffffff;display:flex;align-items:center;justify-content:center;padding:24px;opacity:1;transition:opacity 240ms ease;';
+          el.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#ffffff;display:flex;align-items:center;justify-content:center;padding:0;margin:0;opacity:1;transition:opacity 240ms ease;';
+          var preload = document.getElementById('kryss-splash-preload');
           var img = document.createElement('img');
-          img.src = '/img/kryss-splash.png';
+          img.decoding = 'sync';
+          img.src = (preload && preload.getAttribute('href')) || '/icon-512.png';
           img.alt = 'Kryss';
-          img.style.cssText = 'width:min(74vw,340px);height:auto;max-height:72vh;object-fit:contain;display:block;';
+          img.style.cssText = 'width:min(70vw,264px);height:min(70vw,264px);object-fit:contain;display:block;';
           el.appendChild(img);
           document.body.appendChild(el);
           setTimeout(function () {

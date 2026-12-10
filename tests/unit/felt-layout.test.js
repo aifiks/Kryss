@@ -1294,13 +1294,18 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     const indexHtml = fs.readFileSync(path.resolve(__dirname, '../../public/index.html'), 'utf-8');
     const arterHtml = fs.readFileSync(path.resolve(__dirname, '../../public/arter.html'), 'utf-8');
     const omHtml = fs.readFileSync(path.resolve(__dirname, '../../public/om.html'), 'utf-8');
+    const manifestJson = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/manifest.json'), 'utf-8'));
+    expect(manifestJson.background_color).toBe('#ffffff');
     expect(indexHtml).toContain('src="/img/vipe-logo.png"');
     expect(arterHtml).toContain('src="/img/vipe-logo.png"');
     expect(omHtml).toContain('src="/img/vipe-logo.png"');
-    expect(indexHtml).toContain('/img/kryss-splash.png');
+    expect(indexHtml).toContain('href="/icon-512.png"');
+    expect(indexHtml).toContain('kryss-splash-preload');
+    expect(indexHtml).toContain('264px');
     expect(indexHtml).toContain('1500');
     expect(indexHtml).toContain('display-mode: standalone');
-    expect(arterHtml).toContain('/img/kryss-splash.png');
+    expect(arterHtml).toContain('href="/icon-512.png"');
+    expect(arterHtml).toContain('kryss-splash-preload');
     expect(arterHtml).toContain('1500');
   });
 
