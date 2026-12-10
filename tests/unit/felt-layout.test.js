@@ -324,8 +324,10 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(savedSize.heightPx).toBe(232);
     expect(document.querySelector('.section-observasjon').style.getPropertyValue('--felt-kb-h')).toBe('232px');
 
-    // Trykk Neste -> velger beste treff og lukker tastaturet så bunnmenyen kommer tilbake
-    kbWrap.querySelector('#felt-kb-enter-btn').click();
+    // Trykk Neste/Lukk -> velger beste treff og lukker tastaturet så bunnmenyen kommer tilbake
+    const enterBtn = kbWrap.querySelector('#felt-kb-enter-btn');
+    expect(enterBtn.textContent).toBe('↵ Neste/Lukk');
+    enterBtn.click();
     expect(chooseItemMock).toHaveBeenCalledTimes(1);
     expect(kbWrap.hidden).toBe(true);
     expect(document.body.classList.contains('felt-kb-open')).toBe(false);
@@ -500,16 +502,16 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       expect(ageScroll.hasAttribute('data-mer-venstre')).toBe(true);
       expect(ageScroll.hasAttribute('data-mer-hoyre')).toBe(true);
 
-      // Velg ein ny art -> startar frå 7K+ (400), glir mjukt til Egg (0) og tilbake til 1K til venstre (80) over 1,5 s
+      // Velg ein ny art -> startar frå 4K (360), glir mjukt til Egg (0) og tilbake til 1K til venstre (80) over 1,5 s
       state.selectedSpecies = { taxonName: 'Gråmåke', nynorsk: 'gråmåse' };
       ctrl.syncAll();
-      expect(ageScroll.scrollLeft).toBe(400);
+      expect(ageScroll.scrollLeft).toBe(360);
 
-      vi.advanceTimersByTime(1100);
+      vi.advanceTimersByTime(1040);
       expect(ageScroll.scrollLeft).toBeLessThan(15);
       expect(ageScroll.hasAttribute('data-mer-hoyre')).toBe(true);
 
-      vi.advanceTimersByTime(500);
+      vi.advanceTimersByTime(560);
       expect(ageScroll.scrollLeft).toBe(80);
       expect(ageScroll.hasAttribute('data-mer-venstre')).toBe(true);
       expect(ageScroll.hasAttribute('data-mer-hoyre')).toBe(true);
@@ -522,7 +524,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       expect(ageScroll.scrollLeft).toBe(80);
 
       // Mobilflyt: tastatur er ope (cockpit er display:none -> bredde 0) når ny art blir valt.
-      // Animasjonen skal ikkje bli slukt i skjul, men køyra 1,5 s frå 7K+ (400) via Egg (0) til 1K (80) når tastaturet lukkast.
+      // Animasjonen skal ikkje bli slukt i skjul, men køyra 1,5 s frå 4K (360) via Egg (0) til 1K (80) når tastaturet lukkast.
       ctrl.openThumbKeyboard();
       Object.defineProperty(ageScroll, 'clientWidth', { configurable: true, value: 0 });
       Object.defineProperty(ageScroll, 'scrollWidth', { configurable: true, value: 0 });
@@ -536,12 +538,12 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       Object.defineProperty(ageScroll, 'scrollWidth', { configurable: true, value: 560 });
       Object.defineProperty(btn1K, 'offsetLeft', { configurable: true, value: 80 });
       ctrl.closeKeyboard();
-      expect(ageScroll.scrollLeft).toBe(400);
+      expect(ageScroll.scrollLeft).toBe(360);
 
-      vi.advanceTimersByTime(1100);
+      vi.advanceTimersByTime(1040);
       expect(ageScroll.scrollLeft).toBeLessThan(15);
 
-      vi.advanceTimersByTime(500);
+      vi.advanceTimersByTime(560);
       expect(ageScroll.scrollLeft).toBe(80);
     } finally {
       globalThis.requestAnimationFrame = origRaf;
@@ -687,22 +689,64 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       expect(document.getElementById('felt-thumb-kb').hidden).toBe(false);
       expect(document.body.classList.contains('felt-thumb-kb-open')).toBe(true);
 
-      // Langt trykk på aktivitetspill -> ristende redigeringsmodus + løftet flytende kopi
+      // Langt trykk på aktivitetspill -> vibrerer kort + ristende redigeringsmodus + løftet flytende kopi
+      const vibrateMock = vi.fn();
+      Object.defineProperty(navigator, 'vibrate', { value: vibrateMock, configurable: true });
       const grid = document.getElementById('felt-activity-grid');
-      const firstPill = grid.querySelector('.felt-act-btn');
-      firstPill.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      const pills = grid.querySelectorAll('.felt-act-btn');
+      const firstPill = pills[0];
+      const secondPill = pills[1];
+      firstPill.getBoundingClientRect = () => ({ left: 10, right: 60, top: 10, bottom: 50, width: 50, height: 40 });
+      secondPill.getBoundingClientRect = () => ({ left: 70, right: 120, top: 10, bottom: 50, width: 50, height: 40 });
+
+      const downEv = new Event('pointerdown', { bubbles: true });
+      downEv.clientX = 25;
+      downEv.clientY = 25;
+      downEv.pointerId = 1;
+      firstPill.dispatchEvent(downEv);
       vi.advanceTimersByTime(460);
+      expect(vibrateMock).toHaveBeenCalledWith(45);
       expect(grid.classList.contains('is-reordering')).toBe(true);
       expect(document.querySelector('.activity-pill-floating')).not.toBeNull();
 
-      // Slipp og trykk Escape -> avslutter omsorteringsmodus
+      // Slipp utan flytting og trykk Escape -> avslutter omsorteringsmodus
       grid.dispatchEvent(new Event('pointerup', { bubbles: true }));
       expect(document.querySelector('.activity-pill-floating')).toBeNull();
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       expect(grid.classList.contains('is-reordering')).toBe(false);
+
+      // Langt trykk + dra pille til ny plass -> lagrer og går automatisk ut av flyttemodus
+      const down2 = new Event('pointerdown', { bubbles: true });
+      down2.clientX = 25;
+      down2.clientY = 25;
+      down2.pointerId = 2;
+      grid.querySelectorAll('.felt-act-btn')[0].dispatchEvent(down2);
+      vi.advanceTimersByTime(460);
+      expect(grid.classList.contains('is-reordering')).toBe(true);
+
+      const moveEv = new Event('pointermove', { bubbles: true, cancelable: true });
+      moveEv.clientX = 90;
+      moveEv.clientY = 25;
+      moveEv.pointerId = 2;
+      grid.dispatchEvent(moveEv);
+      grid.dispatchEvent(new Event('pointerup', { bubbles: true }));
+      expect(grid.classList.contains('is-reordering')).toBe(false);
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('har proprietært tommeltastatur som standard på Android, iPadOS og iOS selv etter gammel off-verdi', () => {
+    store['ao_thumb_kb_v1'] = 'off';
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildReportDom();
+    initFeltLayout({ observations: [], selectedSpecies: null }, dom, {});
+
+    expect(dom.input.readOnly).toBe(true);
+    expect(dom.input.getAttribute('inputmode')).toBe('none');
+    expect(document.getElementById('felt-kb-to-thumb-btn').hidden).toBe(true);
+    dom.input.click();
+    expect(document.getElementById('felt-thumb-kb').hidden).toBe(false);
   });
 
   it('åpner tommeltastaturet automatisk ved retur fra kartet (autoOpenSearch: true)', () => {
@@ -1444,13 +1488,19 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(omHtml).toContain('src="/img/vipe-logo.png"');
     expect(indexHtml).toContain('href="/icon-512.png"');
     expect(indexHtml).toContain('kryss-splash-preload');
-    expect(indexHtml).toContain('600px');
+    expect(indexHtml).toContain('220px');
     expect(indexHtml).toContain('1500');
+    expect(indexHtml).toContain('scale(1.65)');
+    expect(indexHtml).toContain('blur(12px)');
+    expect(indexHtml).toContain('500ms');
     expect(indexHtml).toContain('display-mode: standalone');
     expect(arterHtml).toContain('href="/icon-512.png"');
     expect(arterHtml).toContain('kryss-splash-preload');
-    expect(arterHtml).toContain('600px');
+    expect(arterHtml).toContain('220px');
     expect(arterHtml).toContain('1500');
+    expect(arterHtml).toContain('scale(1.65)');
+    expect(arterHtml).toContain('blur(12px)');
+    expect(arterHtml).toContain('500ms');
   });
 
   it('beholder blå farge (#2563eb) på valgt privat lokalitet etter gjenåpning selv uten isMine på direkte coords', async () => {

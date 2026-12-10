@@ -350,7 +350,7 @@ export default {
   'felt.activity.drop_here': 'Plasser hurtigknapp her',
   'felt.count.ca_short': 'ca.',
   'felt.kb.hide': 'Skjul tastatur',
-  'felt.kb.next': 'Neste',
+  'felt.kb.next': 'Neste/Lukk',
   'felt.kb.space': 'Mellomrom',
   'felt.kb.width_short': 'B',
   'felt.kb.height_short': 'H',

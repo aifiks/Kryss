@@ -32,21 +32,24 @@
           el.id = 'kryss-launch-splash';
           el.className = 'kryss-launch-splash';
           el.setAttribute('aria-hidden', 'true');
-          el.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#ffffff;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0;margin:0;opacity:1;transition:opacity 240ms ease;';
+          el.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#ffffff;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0;margin:0;opacity:1;transition:opacity 500ms ease-in;';
           var preload = document.getElementById('kryss-splash-preload');
           var img = document.createElement('img');
           img.decoding = 'sync';
           img.src = (preload && preload.getAttribute('href')) || '/icon-512.png';
           img.alt = 'Kryss';
-          img.style.cssText = 'width:min(148vw,132dvh,600px);height:min(148vw,132dvh,600px);max-width:none;max-height:none;flex-shrink:0;object-fit:contain;display:block;';
+          img.style.cssText = 'width:min(62vw,220px);height:min(62vw,220px);max-width:none;max-height:none;flex-shrink:0;object-fit:contain;display:block;transform:scale(1);filter:blur(0px);opacity:1;transform-origin:center center;transition:transform 500ms ease-in,filter 500ms ease-in,opacity 500ms ease-in;will-change:transform,filter,opacity;';
           el.appendChild(img);
           document.body.appendChild(el);
           setTimeout(function () {
-            el.style.opacity = '0';
             el.style.pointerEvents = 'none';
+            img.style.transform = 'scale(1.65)';
+            img.style.filter = 'blur(12px)';
+            img.style.opacity = '0';
+            el.style.opacity = '0';
             setTimeout(function () {
               if (el.parentNode) el.parentNode.removeChild(el);
-            }, 260);
+            }, 520);
           }, 1500);
         } catch (e) {}
       })();

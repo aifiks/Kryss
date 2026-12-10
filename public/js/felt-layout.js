@@ -160,7 +160,7 @@ const GENDER_QUICK_PILLS = [
     labelKey: 'index.common.gender_i_par',
   },
 ];
-const THUMB_KB_MODE_KEY = 'ao_thumb_kb_v1';
+const THUMB_KB_MODE_KEY = 'ao_thumb_kb_v2';
 const THUMB_KB_SIZE_KEY = 'ao_thumb_kb_size_v1';
 const ACTIVITY_ROW1_COUNT_PREFIX = 'ao_felt_act_row1_v1_';
 const DEFAULT_KB_SIZE = { widthPct: 80, heightPx: 214 };
@@ -1759,6 +1759,31 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     return 0;
   }
 
+  function getIntroAgeStartScrollLeft() {
+    const pills = Array.from(ageScrollEl.querySelectorAll('[data-felt-age]'));
+    if (pills.length === 0) return 0;
+    const clientW = ageScrollEl.clientWidth || 0;
+    const maxScroll = Math.max(0, (ageScrollEl.scrollWidth || 0) - clientW);
+    if (maxScroll <= 0) return 0;
+    const idx4K = pills.findIndex((b) => b.dataset.feltAge === '4K');
+    if (idx4K >= 0) {
+      const btn4K = pills[idx4K];
+      if (btn4K.offsetLeft > 0) {
+        const rightEdge = btn4K.offsetWidth > 0 && clientW > 0
+          ? btn4K.offsetLeft + btn4K.offsetWidth - clientW
+          : btn4K.offsetLeft;
+        const candidate = rightEdge > 0 ? rightEdge : btn4K.offsetLeft;
+        return Math.min(maxScroll, Math.max(0, candidate));
+      }
+      if (ageScrollEl.scrollWidth > 0) {
+        const rightApprox = Math.round(((idx4K + 1) / pills.length) * ageScrollEl.scrollWidth - clientW);
+        const approx = rightApprox > 0 ? rightApprox : Math.round((idx4K / pills.length) * ageScrollEl.scrollWidth);
+        return Math.min(maxScroll, Math.max(0, approx));
+      }
+    }
+    return maxScroll;
+  }
+
   function positionAgeScrollToDefault({ animate = false, fromStart = true } = {}) {
     cancelAgeScrollAnimation();
     userScrolledAge = false;
@@ -1778,13 +1803,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       return;
     }
 
-    const initialMaxScroll = Math.max(0, (ageScrollEl.scrollWidth || 0) - (ageScrollEl.clientWidth || 0));
-    if (fromStart && initialMaxScroll > 0) {
-      ageScrollEl.scrollLeft = initialMaxScroll;
+    const initialStart = fromStart ? getIntroAgeStartScrollLeft() : (ageScrollEl.scrollLeft || 0);
+    if (fromStart && initialStart > 0) {
+      ageScrollEl.scrollLeft = initialStart;
       oppdaterRullehint(ageScrollEl);
     }
 
-    const startLeft = fromStart && initialMaxScroll > 0 ? initialMaxScroll : (ageScrollEl.scrollLeft || 0);
+    const startLeft = initialStart;
     const mode = fromStart ? 'intro' : 'reset';
     ageScrollAnimMode = mode;
 
@@ -1795,8 +1820,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         return;
       }
       const finalTarget = getDefaultAgeScrollLeft();
-      const maxScroll = Math.max(0, (ageScrollEl.scrollWidth || 0) - (ageScrollEl.clientWidth || 0));
-      if (finalTarget <= 0 && startLeft <= 0 && maxScroll <= 0) {
+      const sweepStart = fromStart ? getIntroAgeStartScrollLeft() : startLeft;
+      if (finalTarget <= 0 && sweepStart <= 0) {
         ageScrollAnimMode = null;
         ageScrollEl.scrollLeft = 0;
         oppdaterRullehint(ageScrollEl);
@@ -1809,8 +1834,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         return;
       }
       const durationMs = 1500;
-      const sweepFromRight = fromStart && maxScroll > 0;
-      const split = 0.72;
+      const sweepFrom4K = fromStart && sweepStart > 0;
+      const split = 0.68;
       const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
       let startTime = null;
       const step = (now) => {
@@ -1822,10 +1847,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         if (startTime === null) startTime = current;
         const progress = Math.min(1, Math.max(0, (current - startTime) / durationMs));
         let nextLeft;
-        if (sweepFromRight) {
+        if (sweepFrom4K) {
           if (progress <= split) {
             const p1 = easeInOut(progress / split);
-            nextLeft = maxScroll * (1 - p1);
+            nextLeft = sweepStart * (1 - p1);
           } else {
             const p2 = easeInOut((progress - split) / (1 - split));
             nextLeft = finalTarget * p2;
@@ -2007,7 +2032,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (typeof window === 'undefined') return false;
     const hasCoarsePointer =
       typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-    return window.innerWidth < 900 || hasCoarsePointer;
+    const hasTouch =
+      (typeof navigator !== 'undefined' && (navigator.maxTouchPoints || 0) > 0) ||
+      'ontouchstart' in window;
+    return window.innerWidth < 900 || hasCoarsePointer || hasTouch;
   }
 
   function openThumbKeyboard() {
@@ -2137,6 +2165,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       if (isThumbKbEnabled()) e.preventDefault();
     });
     dom.input.addEventListener('click', handleUserActivateSearch);
+    if (searchWrap) {
+      searchWrap.addEventListener('click', (e) => {
+        if (!isThumbKbEnabled()) return;
+        if (e.target.closest('button')) return;
+        handleUserActivateSearch(e);
+      });
+    }
     dom.input.addEventListener('input', syncCaretPosition);
     dom.input.addEventListener('scroll', syncCaretPosition);
     dom.input.addEventListener('focus', () => {
@@ -2498,7 +2533,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     activityGrid.classList.add('is-reordering');
     activityGrid.dataset.reordering = 'true';
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-      try { navigator.vibrate(25); } catch { /* ignorer */ }
+      try { navigator.vibrate(45); } catch { /* ignorer */ }
     }
   }
 
@@ -2761,6 +2796,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
     dragState = {
       pointerId: e.pointerId,
+      pointerType: e.pointerType || 'mouse',
       fromIdx,
       startX: e.clientX,
       startY: e.clientY,
@@ -2784,6 +2820,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         startFloatingDrag(dragState);
         try { activityGrid.setPointerCapture?.(dragState.pointerId); } catch { /* ignorer */ }
       }, PILL_LONG_PRESS_MS);
+    }
+  });
+
+  activityGrid.addEventListener('contextmenu', (e) => {
+    if (e.target.closest('.felt-act-btn')) {
+      e.preventDefault();
     }
   });
 
@@ -2839,6 +2881,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       setTimeout(() => { suppressNextPillClick = false; }, 250);
       if (commitReorder && changed) {
         saveDomPillOrder();
+        exitPillReorderMode();
       }
     }
   }
@@ -2857,6 +2900,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   let html5DragFrom = null;
   let html5DragFromRow = 0;
   activityGrid.addEventListener('dragstart', (e) => {
+    if (dragState && dragState.pointerType && dragState.pointerType !== 'mouse') {
+      e.preventDefault();
+      return;
+    }
     const btn = e.target.closest('.felt-act-btn');
     if (!btn) return;
     html5DragFrom = Number(btn.dataset.feltActIdx);
@@ -2893,13 +2940,17 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     clearRowDropTargets();
     suppressNextPillClick = true;
     setTimeout(() => { suppressNextPillClick = false; }, 120);
+    let moved = false;
     if (btn) {
       const toIdx = Number(btn.dataset.feltActIdx);
       const toRow = Number(btn.closest('.felt-activity-row')?.dataset.feltRow ?? 0);
-      moveActivityPillToRow(fromIdx, fromRow, toRow, toIdx);
+      moved = moveActivityPillToRow(fromIdx, fromRow, toRow, toIdx);
     } else if (rowEl) {
       const toRow = Number(rowEl.dataset.feltRow ?? 0);
-      moveActivityPillToRow(fromIdx, fromRow, toRow, null);
+      moved = moveActivityPillToRow(fromIdx, fromRow, toRow, null);
+    }
+    if (moved && isPillReordering) {
+      exitPillReorderMode();
     }
   });
   activityGrid.addEventListener('dragend', () => {
