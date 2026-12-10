@@ -45,6 +45,8 @@ it('er gyldig JavaScript og installerer appskallet', async () => {
   const cache = await cachesMock.open(vm.runInContext('CACHE_NAME', context));
   expect(await cache.match('/index.html')).toBeDefined();
   expect(await cache.match('/js/offline-db.js')).toBeDefined();
+  expect(await cache.match('/img/vipe-logo.png')).toBeDefined();
+  expect(await cache.match('/img/kryss-splash.png')).toBeDefined();
   expect(await cache.match('/img/nyhet-nynorsk.jpg')).toBeDefined();
   expect(await cache.match('/img/nyhet-offline-kart.jpg')).toBeUndefined();
   expect(await cache.match('/img/espen.jpg')).toBeUndefined();

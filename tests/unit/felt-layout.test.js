@@ -437,6 +437,8 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     const genderPills = Array.from(document.querySelectorAll('#felt-attr-row [data-felt-gender]'));
     expect(genderPills.map((b) => b.dataset.feltGender)).toEqual(['Hann', 'Hunn', 'Hunnfarget', 'I par']);
     expect(genderPills.map((b) => b.textContent)).toEqual(['♂\uFE0E', '♀\uFE0E', '♀\uFE0Ef', '♂\uFE0E♀\uFE0E']);
+    expect(genderPills.every((b) => b.querySelector('svg.felt-gender-svg') !== null)).toBe(true);
+    expect(genderPills[2].querySelector('.felt-gender-f')?.textContent).toBe('f');
     genderPills[2].click();
     expect(dom.genderSelect.value).toBe('Hunnfarget');
     genderPills[2].click();
@@ -1275,12 +1277,19 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     }
   });
 
-  it('skjuler kartknapp og Byt-knapp i lokalitetsnamnrada i felt-CSS, har feite kjønnssymbol og vipe-logo i HTML', () => {
+  it('skjuler kartknapp og Byt-knapp i lokalitetsnamnrada, brukar store SVG-kjønnssymbol med vanlig f, gjennomsiktig logo og 1,5 s oppstartssplash', () => {
     const css = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');
     expect(css).toMatch(/body\.layout-tommel\.page-report\s+#loc-pinned\s+\.loc-pinned-map-btn[\s\S]*?display:\s*none\s*!important;/);
     expect(css).toMatch(/body\.layout-tommel\.page-report\s+#loc-pinned\s+\.loc-change-btn[\s\S]*?display:\s*none\s*!important;/);
-    expect(css).toMatch(/\.felt-quick-pill\.is-gender-pill[\s\S]*?font-weight:\s*900;/);
+    expect(css).toMatch(/\.felt-gender-svg[\s\S]*?stroke-width:\s*2\.5;/);
+    expect(css).toMatch(/\.felt-quick-pill\.is-gender-pill\[data-felt-gender="Hann"\]\s+\.felt-gender-svg[\s\S]*?width:\s*24px;/);
+    expect(css).toMatch(/\.felt-quick-pill\.is-gender-pill\[data-felt-gender="Hunnfarget"\]\s+\.felt-gender-f[\s\S]*?font-weight:\s*400;/);
     expect(css).toMatch(/\.felt-quick-pill,\s*\.felt-attr-btn\s*\{[^}]*height:\s*38px;/s);
+
+    const compCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/4-components.css'), 'utf-8');
+    expect(compCss).toMatch(/\.app-logo-badge\s*\{[^}]*background:\s*transparent;/s);
+    expect(compCss).toMatch(/body:not\(\.theme-light\)\s+\.app-logo-badge\s+img[\s\S]*?drop-shadow/);
+    expect(compCss).toContain('.kryss-launch-splash');
 
     const indexHtml = fs.readFileSync(path.resolve(__dirname, '../../public/index.html'), 'utf-8');
     const arterHtml = fs.readFileSync(path.resolve(__dirname, '../../public/arter.html'), 'utf-8');
@@ -1288,6 +1297,56 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(indexHtml).toContain('src="/img/vipe-logo.png"');
     expect(arterHtml).toContain('src="/img/vipe-logo.png"');
     expect(omHtml).toContain('src="/img/vipe-logo.png"');
+    expect(indexHtml).toContain('/img/kryss-splash.png');
+    expect(indexHtml).toContain('1500');
+    expect(indexHtml).toContain('display-mode: standalone');
+    expect(arterHtml).toContain('/img/kryss-splash.png');
+    expect(arterHtml).toContain('1500');
+  });
+
+  it('beholder blå farge (#2563eb) på valgt privat lokalitet etter gjenåpning selv uten isMine på direkte coords', async () => {
+    const circleMarkerMock = vi.fn(() => ({ addTo: vi.fn() }));
+    window.L = {
+      map: vi.fn(() => ({ setView: vi.fn(), invalidateSize: vi.fn() })),
+      tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
+      layerGroup: vi.fn(() => ({ addTo: vi.fn(() => ({ clearLayers: vi.fn() })) })),
+      circleMarker: circleMarkerMock,
+      marker: vi.fn(() => ({ addTo: vi.fn() })),
+      divIcon: vi.fn((opts) => opts),
+      circle: vi.fn(() => ({ addTo: vi.fn() })),
+      polygon: vi.fn(() => ({ addTo: vi.fn(() => ({ getBounds: vi.fn() })) })),
+    };
+
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      store['ao_private_sites_v1'] = JSON.stringify({
+        sites: [{ id: 777, name: 'Heimehage', lat: 59.795, lon: 5.205, isMine: true, isPrivate: true }],
+      });
+      const dom = buildReportDom();
+      dom.placeInput.value = 'Heimehage';
+      const state = {
+        observations: [],
+        selectedSpecies: null,
+        currentPlaceName: 'Heimehage',
+        currentPlaceId: 777,
+        // Simulerer gjenåpning der direct coords mangler isMine
+        currentPlaceCoords: { lat: 59.795, lon: 5.205, acc: 25 },
+      };
+
+      initFeltLayout(state, dom, {});
+      await Promise.resolve();
+      await Promise.resolve();
+
+      const mapCard = document.getElementById('felt-mini-map-card');
+      expect(mapCard.dataset.siteColor).toBe('#2563eb');
+      expect(state.currentPlaceCoords.isMine).toBe(true);
+      expect(circleMarkerMock).toHaveBeenLastCalledWith(
+        [59.795, 5.205],
+        expect.objectContaining({ fillColor: '#2563eb' })
+      );
+    } finally {
+      delete window.L;
+    }
   });
 });
 

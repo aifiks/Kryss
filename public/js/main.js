@@ -315,9 +315,14 @@ function apneGruppeRedigeringForBesok(visitKey, utkast = null) {
     },
     etterLagring: ({ nyVisitKey, sted }) => {
       if (sted && (erEtterreg || erApentBesokHer)) {
+        const preservedCoords = findSiteCoordsInState(sted.navn, sted.id ?? null)
+          || ((appState.currentPlaceName || '').trim().toLowerCase() === String(sted.navn || '').trim().toLowerCase()
+            ? appState.currentPlaceCoords
+            : null);
         appState.currentPlaceName = sted.navn;
         appState.currentPlaceId = sted.id ?? null;
-        saveCurrentPlace(sted.navn, appState.currentPlaceId);
+        if (preservedCoords) appState.currentPlaceCoords = preservedCoords;
+        saveCurrentPlace(sted.navn, appState.currentPlaceId, preservedCoords);
         if (dom.placeInput) {
           dom.placeInput.value = sted.navn;
           dom.placeInput.dataset.autofilled = 'true';
@@ -1173,9 +1178,15 @@ function setupEventListeners() {
   document.addEventListener('obs:bruk-lokalitet', (e) => {
     const placeName = (e.detail && e.detail.placeName || '').trim();
     if (!placeName) return;
+    const placeId = (e.detail && e.detail.placeId) || null;
+    const preservedCoords = findSiteCoordsInState(placeName, placeId)
+      || ((appState.currentPlaceName || '').trim().toLowerCase() === placeName.toLowerCase()
+        ? appState.currentPlaceCoords
+        : null);
     appState.currentPlaceName = placeName;
-    appState.currentPlaceId = (e.detail && e.detail.placeId) || null;
-    saveCurrentPlace(placeName, appState.currentPlaceId);
+    appState.currentPlaceId = placeId;
+    if (preservedCoords) appState.currentPlaceCoords = preservedCoords;
+    saveCurrentPlace(placeName, appState.currentPlaceId, preservedCoords);
     if (dom.placeInput) {
       dom.placeInput.value = placeName;
       dom.placeInput.dataset.autofilled = 'true';

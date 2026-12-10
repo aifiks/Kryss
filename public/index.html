@@ -49,12 +49,46 @@
   </head>
   <body class="page-report">
     <script src="/js/theme.js"></script>
+    <script>
+      (function () {
+        try {
+          var isStandalone = (typeof window.matchMedia === 'function' && (
+            window.matchMedia('(display-mode: standalone)').matches ||
+            window.matchMedia('(display-mode: fullscreen)').matches ||
+            window.matchMedia('(display-mode: minimal-ui)').matches
+          )) || window.navigator.standalone === true ||
+            (typeof document.referrer === 'string' && document.referrer.indexOf('android-app://') === 0);
+          var forcePreview = typeof window.location.search === 'string' && window.location.search.indexOf('splash=1') !== -1;
+          if (!isStandalone && !forcePreview) return;
+          if (!forcePreview && window.sessionStorage && window.sessionStorage.getItem('kryss_launch_splash_v1') === '1') return;
+          if (window.sessionStorage) window.sessionStorage.setItem('kryss_launch_splash_v1', '1');
+          var el = document.createElement('div');
+          el.id = 'kryss-launch-splash';
+          el.className = 'kryss-launch-splash';
+          el.setAttribute('aria-hidden', 'true');
+          el.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#ffffff;display:flex;align-items:center;justify-content:center;padding:24px;opacity:1;transition:opacity 240ms ease;';
+          var img = document.createElement('img');
+          img.src = '/img/kryss-splash.png';
+          img.alt = 'Kryss';
+          img.style.cssText = 'width:min(74vw,340px);height:auto;max-height:72vh;object-fit:contain;display:block;';
+          el.appendChild(img);
+          document.body.appendChild(el);
+          setTimeout(function () {
+            el.style.opacity = '0';
+            el.style.pointerEvents = 'none';
+            setTimeout(function () {
+              if (el.parentNode) el.parentNode.removeChild(el);
+            }, 260);
+          }, 1500);
+        } catch (e) {}
+      })();
+    </script>
     <script src="/js/migration-banner.js"></script>
     <div class="shell shell-main">
       <div class="card">
         <header class="app-header">
           <div class="title">
-            <span class="app-logo-badge" style="display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:7px;overflow:hidden;background:#f8f7f4;border:1px solid rgba(0,0,0,0.08);flex-shrink:0;"><img src="/img/vipe-logo.png" alt="Kryss" style="width:100%;height:100%;object-fit:contain;padding:2px;display:block;"></span>
+            <span class="app-logo-badge"><img src="/img/vipe-logo.png" alt="Kryss"></span>
             <span id="app-title" style="cursor:default;user-select:none;">Kryss</span>
             <!-- Teksten bor i sin egen span fordi updateModeUI() skriver den ved hvert
                  modusbytte — satte den textContent på selve pillen, ville

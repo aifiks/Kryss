@@ -1564,21 +1564,60 @@ body.layout-tommel.page-report.theme-light .felt-count-block.is-disabled {
 }
 
 .felt-quick-pill.is-gender-pill {
-  padding: 0 1px;
+  position: relative;
+  padding: 0 2px;
+  gap: 1px;
   color: var(--felt-ink);
-  font-family: 'Arial Unicode MS', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols', system-ui, -apple-system, sans-serif;
-  font-size: clamp(16.5px, 4.6vw, 19.5px);
-  font-weight: 900;
+  font-family: var(--felt-sans);
+  font-weight: 400;
   line-height: 1;
-  letter-spacing: -0.05em;
-  paint-order: stroke fill;
-  -webkit-text-stroke: 0.55px currentColor;
 }
 
-.felt-quick-pill.is-gender-pill[data-felt-gender="Hann"],
-.felt-quick-pill.is-gender-pill[data-felt-gender="Hunn"] {
-  font-size: clamp(18.5px, 5.4vw, 22px);
+.felt-sr-glyph {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.felt-gender-svg {
+  display: block;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.felt-quick-pill.is-gender-pill[data-felt-gender="Hann"] .felt-gender-svg,
+.felt-quick-pill.is-gender-pill[data-felt-gender="Hunn"] .felt-gender-svg {
+  width: 24px;
+  height: 24px;
+}
+
+.felt-quick-pill.is-gender-pill[data-felt-gender="Hunnfarget"] .felt-gender-svg {
+  width: 21px;
+  height: 21px;
+  margin-right: -2px;
+}
+
+.felt-quick-pill.is-gender-pill[data-felt-gender="Hunnfarget"] .felt-gender-f {
+  font-family: var(--felt-sans);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1;
   letter-spacing: 0;
+  margin-top: 2px;
+}
+
+.felt-quick-pill.is-gender-pill[data-felt-gender="I par"] .felt-gender-svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.4;
 }
 
 .felt-attr-btn.is-age-more {
@@ -1604,9 +1643,12 @@ body.layout-tommel.page-report.theme-light .felt-count-block.is-disabled {
 }
 
 .felt-quick-pill.is-gender-pill.is-active {
-  font-weight: 900;
+  font-weight: 400;
   color: var(--felt-warm);
-  -webkit-text-stroke: 0.65px currentColor;
+}
+
+.felt-quick-pill.is-gender-pill.is-active .felt-gender-svg {
+  stroke-width: 2.75;
 }
 
 .felt-quick-pill:disabled,

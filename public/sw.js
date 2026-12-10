@@ -63,6 +63,7 @@ const STATIC_ASSETS = [
 '/img/nyhet-raskt-kart.jpg',
 '/img/ao-favicon.png',
 '/img/vipe-logo.png',
+'/img/kryss-splash.png',
 '/js/api.js',
 '/js/i18n.js',
 '/js/i18n/nb.js',

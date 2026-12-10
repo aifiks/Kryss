@@ -107,11 +107,37 @@ const COMMON_AGES = [
   { value: '2K+', label: '2K+' },
   { value: 'Adult', label: 'ad.' },
 ];
+const GENDER_SVG_MALE = `<svg class="felt-gender-svg is-male" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9.5" cy="14.5" r="5.5"/><path d="M13.4 10.6L20 4M14.8 4H20V9.2"/></svg>`;
+const GENDER_SVG_FEMALE = `<svg class="felt-gender-svg is-female" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8.8" r="5.5"/><path d="M12 14.3V21.5M8.5 18H15.5"/></svg>`;
 const GENDER_QUICK_PILLS = [
-  { value: 'Hann', symbol: '♂\uFE0E', labelKey: 'index.common.gender_hann' },
-  { value: 'Hunn', symbol: '♀\uFE0E', labelKey: 'index.common.gender_hunn' },
-  { value: 'Hunnfarget', symbol: '♀\uFE0Ef', labelKey: 'index.common.gender_hunnfarget' },
-  { value: 'I par', symbol: '♂\uFE0E♀\uFE0E', labelKey: 'index.common.gender_i_par' },
+  {
+    value: 'Hann',
+    symbol: '♂\uFE0E',
+    srGlyph: '♂\uFE0E',
+    html: GENDER_SVG_MALE,
+    labelKey: 'index.common.gender_hann',
+  },
+  {
+    value: 'Hunn',
+    symbol: '♀\uFE0E',
+    srGlyph: '♀\uFE0E',
+    html: GENDER_SVG_FEMALE,
+    labelKey: 'index.common.gender_hunn',
+  },
+  {
+    value: 'Hunnfarget',
+    symbol: '♀\uFE0Ef',
+    srGlyph: '♀\uFE0E',
+    html: `${GENDER_SVG_FEMALE}<span class="felt-gender-f" aria-hidden="true">f</span>`,
+    labelKey: 'index.common.gender_hunnfarget',
+  },
+  {
+    value: 'I par',
+    symbol: '♂\uFE0E♀\uFE0E',
+    srGlyph: '♂\uFE0E♀\uFE0E',
+    html: `${GENDER_SVG_MALE}${GENDER_SVG_FEMALE}`,
+    labelKey: 'index.common.gender_i_par',
+  },
 ];
 const THUMB_KB_MODE_KEY = 'ao_thumb_kb_v1';
 const THUMB_KB_SIZE_KEY = 'ao_thumb_kb_size_v1';
@@ -559,7 +585,47 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         ? enrichSiteWithCachedShape({ ...directRaw, id: directRaw.id ?? placeId }, shapesMap)
         : null;
       const direct = directCandidate ? parseGeoCandidate(directCandidate) : null;
-      if (direct) return { ...direct, isSite: true, name: placeName };
+      if (direct) {
+        if (!direct.isMine) {
+          const privMatch = findPrivateSiteGeoFromCache(placeName, placeId);
+          if (privMatch) {
+            const enriched = {
+              ...direct,
+              isMine: true,
+              isPrivate: true,
+              acc: direct.acc || privMatch.acc,
+              polygon: direct.polygon || privMatch.polygon,
+            };
+            appState.currentPlaceCoords = { ...enriched, _placeName: targetName, _placeId: targetId };
+            return { ...enriched, isSite: true, name: placeName };
+          }
+          const pools = [appState.currentAoSites, appState.lastBboxSites, appState.unfilteredAoSites];
+          for (const pool of pools) {
+            if (!Array.isArray(pool)) continue;
+            for (const rawSite of pool) {
+              if (!rawSite) continue;
+              const idMatch = targetId && rawSite.id != null && String(rawSite.id) === targetId;
+              const nameMatch = targetName && typeof rawSite.name === 'string' && rawSite.name.trim().toLowerCase() === targetName;
+              if (idMatch || nameMatch) {
+                const g = parseGeoCandidate(enrichSiteWithCachedShape(rawSite, shapesMap));
+                if (g && (g.isMine || g.isPrivate || g.isSuper)) {
+                  const merged = {
+                    ...direct,
+                    isMine: direct.isMine || g.isMine,
+                    isPrivate: direct.isPrivate || g.isPrivate,
+                    isSuper: direct.isSuper || g.isSuper,
+                    acc: direct.acc || g.acc,
+                    polygon: direct.polygon || g.polygon,
+                  };
+                  appState.currentPlaceCoords = { ...merged, _placeName: targetName, _placeId: targetId };
+                  return { ...merged, isSite: true, name: placeName };
+                }
+              }
+            }
+          }
+        }
+        return { ...direct, isSite: true, name: placeName };
+      }
 
       // 2. Oppslag i kjente AO-lokaliteter i minnet
       const pools = [appState.currentAoSites, appState.lastBboxSites, appState.unfilteredAoSites];
@@ -1486,7 +1552,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       <button type="button" class="felt-attr-btn is-age-more" id="felt-btn-age"></button>
       <span class="felt-attr-sep" aria-hidden="true"></span>
       ${GENDER_QUICK_PILLS.map(
-        (g) => `<button type="button" class="felt-quick-pill is-gender-pill" data-felt-gender="${escapeHtml(g.value)}" aria-pressed="false">${escapeHtml(g.symbol)}</button>`
+        (g) => `<button type="button" class="felt-quick-pill is-gender-pill" data-felt-gender="${escapeHtml(g.value)}" aria-pressed="false"><span class="felt-sr-glyph" aria-hidden="true">${escapeHtml(g.srGlyph)}</span>${g.html}</button>`
       ).join('')}
     </div>
 

@@ -19,6 +19,7 @@ const {
   ACTIVITY_NYNORSK_MAP, activityDisplayName, activityBokmalName,
   genderDisplayName, genderBokmalName, ageDisplayName, ageBokmalName,
   unitDisplayName, unitBokmalName, discoveryMethodDisplayName, discoveryMethodBokmalName,
+  saveCurrentPlace, loadCurrentPlace,
 } = await import('../../public/js/storage.js');
 
 // Speiler todayStr() i storage.js — medobs lagres med dagens dato.
@@ -323,6 +324,31 @@ describe('lastKnownPosition', () => {
     expect(saveLastKnownPosition(null)).toBe(false);
     expect(saveLastKnownPosition({ lat: NaN, lon: 5.0 })).toBe(false);
     expect(saveLastKnownPosition({ lat: 60.0, lon: 'ugyldig' })).toBe(false);
+  });
+});
+
+describe('saveCurrentPlace / loadCurrentPlace', () => {
+  it('bevarer isMine, isPrivate og isSuper på coords ved lagring og lasting', () => {
+    saveCurrentPlace('Min private lokalitet', 12345, {
+      lat: 59.7912,
+      lon: 5.2045,
+      acc: 50,
+      isMine: true,
+      isPrivate: true,
+      isSuper: false,
+    });
+    const loaded = loadCurrentPlace();
+    expect(loaded).not.toBeNull();
+    expect(loaded.placeName).toBe('Min private lokalitet');
+    expect(loaded.placeId).toBe(12345);
+    expect(loaded.coords).toEqual({
+      lat: 59.7912,
+      lon: 5.2045,
+      acc: 50,
+      isMine: true,
+      isPrivate: true,
+      isSuper: false,
+    });
   });
 });
 

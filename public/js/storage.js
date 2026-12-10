@@ -1232,7 +1232,7 @@ export function clearCurrentPlace() {
 /**
  * Hent sist lagrede "gjeldende lokasjon", eller null hvis ingen finnes eller
  * den er eldre enn CURRENT_PLACE_TTL.
- * @returns {{placeName: string, placeId: string|number|null, coords?: {lat: number, lon: number, acc?: number, polygon?: Array}}|null}
+ * @returns {{placeName: string, placeId: string|number|null, coords?: {lat: number, lon: number, acc?: number, polygon?: Array, isMine?: boolean, isPrivate?: boolean, isSuper?: boolean}}|null}
  */
 export function loadCurrentPlace() {
   if (typeof window === 'undefined' || !window.localStorage) return null;
@@ -1261,6 +1261,9 @@ export function loadCurrentPlace() {
         ...(Array.isArray(parsed.coords.polygon) && parsed.coords.polygon.length >= 3
           ? { polygon: parsed.coords.polygon }
           : {}),
+        ...(typeof parsed.coords.isMine === 'boolean' ? { isMine: parsed.coords.isMine } : {}),
+        ...(typeof parsed.coords.isPrivate === 'boolean' ? { isPrivate: parsed.coords.isPrivate } : {}),
+        ...(typeof parsed.coords.isSuper === 'boolean' ? { isSuper: parsed.coords.isSuper } : {}),
       };
     }
     return res;
