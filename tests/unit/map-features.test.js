@@ -89,6 +89,16 @@ describe('Map features: default OSM, dynamic attribution, zoom 15, and GPS recen
       }
     });
   });
+
+  it('7. sorterer radiuslokaliteter nederst, polygoner i midten og punktlokaliteter øverst via egne kart-panes', () => {
+    expect(mapJs).toContain("const siteRadiusPane = map.createPane('siteRadiusPane')");
+    expect(mapJs).toContain('siteRadiusPane.style.zIndex = 390');
+    expect(mapJs).toContain("const sitePolygonPane = map.createPane('sitePolygonPane')");
+    expect(mapJs).toContain('sitePolygonPane.style.zIndex = 410');
+    expect(mapJs).toContain("pane: 'sitePolygonPane'");
+    expect(mapJs).toContain("pane: 'siteRadiusPane'");
+  });
 });
+
 
 

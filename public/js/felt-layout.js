@@ -411,6 +411,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   let miniMapAllSitesLayer = null;
   let miniMapSiteLayer = null;
   let miniMapUserLayer = null;
+  let hasMiniMapPanes = false;
   let miniMapLastKey = '';
   let miniMapInitStarted = false;
   let cachedOfflineSites = [];
@@ -642,6 +643,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (!miniMapUserLayer || !L) return;
     miniMapUserLayer.clearLayers();
     if (!userPos) return;
+    const userPaneOpts = hasMiniMapPanes ? { pane: 'miniMapUserPane' } : {};
     const acc = parseFloat(userPos.acc ?? userPos.accuracy);
     if (Number.isFinite(acc) && acc > 5 && acc <= 500 && typeof L.circle === 'function') {
       L.circle([userPos.lat, userPos.lon], {
@@ -652,6 +654,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         fillColor: '#3b82f6',
         fillOpacity: 0.12,
         interactive: false,
+        ...userPaneOpts,
       }).addTo(miniMapUserLayer);
     }
     L.circleMarker([userPos.lat, userPos.lon], {
@@ -660,6 +663,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       weight: 2,
       fillColor: '#2563eb',
       fillOpacity: 0.95,
+      interactive: false,
+      ...userPaneOpts,
     }).addTo(miniMapUserLayer);
   }
 
@@ -788,10 +793,32 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     showMiniMapToast(entry.name);
   }
 
+  function polygonAreaApprox(coords) {
+    if (!Array.isArray(coords) || coords.length < 3) return 0;
+    let minLat = Infinity;
+    let maxLat = -Infinity;
+    let minLon = Infinity;
+    let maxLon = -Infinity;
+    for (const pt of coords) {
+      const lat = Array.isArray(pt) ? parseFloat(pt[1]) : NaN;
+      const lon = Array.isArray(pt) ? parseFloat(pt[0]) : NaN;
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+      if (lon < minLon) minLon = lon;
+      if (lon > maxLon) maxLon = lon;
+    }
+    if (!Number.isFinite(minLat) || !Number.isFinite(minLon)) return 0;
+    return Math.max(0, maxLat - minLat) * Math.max(0, maxLon - minLon);
+  }
+
   function renderMiniMapAllSites(L) {
     if (!miniMapAllSitesLayer || !L) return;
     miniMapAllSitesLayer.clearLayers();
     const entries = collectAllKnownMiniMapSites().filter((entry) => !isSiteCurrentlySelected(entry));
+    const radiusPaneOpts = hasMiniMapPanes ? { pane: 'miniMapRadiusPane' } : {};
+    const polygonPaneOpts = hasMiniMapPanes ? { pane: 'miniMapPolygonPane' } : {};
+    const pointPaneOpts = hasMiniMapPanes ? { pane: 'miniMapPointPane' } : {};
 
     const bindSiteInteraction = (layer, entry) => {
       if (!layer) return;
@@ -811,11 +838,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       }
     };
 
-    // 1. Tegn radius-sirkler nederst (som i hovedkartet) så polygoner og punkter over kan trykkes
+    // 1. Tegn radius-sirkler nederst (størst radius først så mindre inni kan trykkes)
     if (typeof L.circle === 'function') {
-      for (const entry of entries) {
+      const radiusEntries = entries
+        .filter(({ geo }) => !(geo.polygon && geo.polygon.length >= 3) && geo.acc > 0)
+        .sort((a, b) => (b.geo.acc || 0) - (a.geo.acc || 0));
+      for (const entry of radiusEntries) {
         const { geo } = entry;
-        if ((geo.polygon && geo.polygon.length >= 3) || !(geo.acc > 0)) continue;
         const color = resolveSiteColor(geo);
         const radiusCircle = L.circle([geo.lat, geo.lon], {
           radius: geo.acc,
@@ -827,16 +856,19 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           fillOpacity: 0.12,
           interactive: true,
           className: 'felt-mini-map-site-radius',
+          ...radiusPaneOpts,
         });
         bindSiteInteraction(radiusCircle, entry);
       }
     }
 
-    // 2. Tegn polygoner over radius-sirkler
+    // 2. Tegn polygoner i midten over radius-sirkler (størst først så mindre inni kan trykkes)
     if (typeof L.polygon === 'function') {
-      for (const entry of entries) {
+      const polyEntries = entries
+        .filter(({ geo }) => geo.polygon && geo.polygon.length >= 3)
+        .sort((a, b) => polygonAreaApprox(b.geo.polygon) - polygonAreaApprox(a.geo.polygon));
+      for (const entry of polyEntries) {
         const { geo } = entry;
-        if (!geo.polygon || geo.polygon.length < 3) continue;
         const latlngs = geo.polygon
           .map((c) => [parseFloat(c[1]), parseFloat(c[0])])
           .filter((pt) => Number.isFinite(pt[0]) && Number.isFinite(pt[1]));
@@ -850,6 +882,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           fillOpacity: 0.14,
           interactive: true,
           className: 'felt-mini-map-site-poly',
+          ...polygonPaneOpts,
         });
         bindSiteInteraction(poly, entry);
       }
@@ -869,6 +902,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           fillOpacity: 0.88,
           interactive: true,
           className: 'felt-mini-map-site-dot',
+          ...pointPaneOpts,
         });
         bindSiteInteraction(dot, entry);
       }
@@ -878,6 +912,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   function applyMiniMapView(L, geo, { forceCenter = false, animate = false } = {}) {
     if (!miniMap || !L || !geo) return;
     const accent = resolveSiteColor(geo);
+    const radiusPaneOpts = hasMiniMapPanes ? { pane: 'miniMapRadiusPane' } : {};
+    const polygonPaneOpts = hasMiniMapPanes ? { pane: 'miniMapPolygonPane' } : {};
+    const pointPaneOpts = hasMiniMapPanes ? { pane: 'miniMapPointPane' } : {};
     const key = [
       geo.isSite ? '1' : '0',
       geo.name || '',
@@ -888,7 +925,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       accent,
     ].join('|');
 
-    // Tegn alle øvrige lokaliteter først slik at valgt lokalitet alltid ligger øverst
+    // Tegn alle øvrige lokaliteter; lagrekkefølge holdes også via dedikerte panes (radius < polygon < punkt)
     renderMiniMapAllSites(L);
 
     if (miniMapSiteLayer) {
@@ -910,6 +947,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           }),
           interactive: false,
           keyboard: false,
+          ...pointPaneOpts,
         }).addTo(miniMapSiteLayer);
       };
 
@@ -929,6 +967,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           fill: false,
           interactive: false,
           className: 'felt-site-polygon-halo',
+          ...polygonPaneOpts,
         });
         if (halo && typeof halo.addTo === 'function') {
           halo.addTo(miniMapSiteLayer);
@@ -942,6 +981,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           fillOpacity: 0.24,
           interactive: false,
           className: 'felt-site-polygon-pulse',
+          ...polygonPaneOpts,
         });
         const addedPoly = poly && typeof poly.addTo === 'function' ? (poly.addTo(miniMapSiteLayer) || poly) : poly;
         if (addedPoly && typeof addedPoly.getBounds === 'function') {
@@ -957,7 +997,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
             dashArray: '5 5',
             fillColor: accent,
             fillOpacity: 0.12,
+            interactive: false,
             className: 'felt-site-shape-pulse',
+            ...radiusPaneOpts,
           }).addTo(miniMapSiteLayer);
         }
         addPulseMarker();
@@ -967,7 +1009,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           weight: 2.5,
           fillColor: accent,
           fillOpacity: 1,
+          interactive: false,
           className: 'felt-site-dot-pulse',
+          ...pointPaneOpts,
         }).addTo(miniMapSiteLayer);
       }
     }
@@ -1037,6 +1081,17 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         });
         miniMapBaseLayers = createBaseMapLayers(L);
         setMiniMapBaseLayer(resolveInitialBaseLayerName(), { persist: false });
+        if (typeof miniMap.createPane === 'function') {
+          const rPane = miniMap.createPane('miniMapRadiusPane');
+          if (rPane) rPane.style.zIndex = 405;
+          const pgPane = miniMap.createPane('miniMapPolygonPane');
+          if (pgPane) pgPane.style.zIndex = 415;
+          const ptPane = miniMap.createPane('miniMapPointPane');
+          if (ptPane) ptPane.style.zIndex = 425;
+          const uPane = miniMap.createPane('miniMapUserPane');
+          if (uPane) uPane.style.zIndex = 435;
+          hasMiniMapPanes = true;
+        }
         miniMapAllSitesLayer = L.layerGroup().addTo(miniMap);
         miniMapSiteLayer = L.layerGroup().addTo(miniMap);
         miniMapUserLayer = L.layerGroup().addTo(miniMap);

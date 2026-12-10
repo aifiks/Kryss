@@ -1,9 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 const searchOfflineSpeciesMock = vi.fn();
+const loadOfflineSpeciesMock = vi.fn(async () => []);
 
 vi.mock('../../public/js/species_offline.js?v=v1.75.5', () => ({
   searchOfflineSpecies: searchOfflineSpeciesMock,
+  loadOfflineSpecies: loadOfflineSpeciesMock,
 }));
 
 const { genererTaleSoketermer, sokArtOgUnderartLokalt, initTale } = await import('../../public/js/tale.js');
@@ -240,3 +242,175 @@ describe('initTale (lokalt Web Speech-søk etter art og underart)', () => {
     expect(left + 280).toBeLessThanOrEqual(360 - 12);
   });
 });
+
+describe('initTale (utføring av talekommandoer)', () => {
+  const store = {};
+
+  beforeEach(() => {
+    for (const k of Object.keys(store)) delete store[k];
+    store.app_language_v1 = 'nn';
+    searchOfflineSpeciesMock.mockReset();
+    vi.stubGlobal('localStorage', {
+      getItem: vi.fn((key) => store[key] ?? null),
+      setItem: vi.fn((key, value) => { store[key] = String(value); }),
+      removeItem: vi.fn((key) => { delete store[key]; }),
+    });
+    document.body.innerHTML = `
+      <div id="tale-boble" class="tale-boble" hidden></div>
+      <div class="input-wrap">
+        <input type="text" id="place" value="Hiskjo" />
+      </div>
+      <div class="input-wrap tale-felt-wrap">
+        <input type="text" id="search" />
+        <button type="button" class="tale-knapp" data-tale-felt="art"></button>
+      </div>
+      <input type="number" id="count" value="1" />
+      <input type="checkbox" id="count-unknown" />
+      <input type="checkbox" id="count-estimated" />
+      <select id="age">
+        <option value="">Ukjend</option>
+        <option value="2K+">2K+</option>
+      </select>
+      <select id="gender">
+        <option value="">Ukjend</option>
+        <option value="Hann">Hann</option>
+      </select>
+      <select id="activity">
+        <option value="">Vel aktivitet</option>
+        <option value="Stasjonær" data-canonical-label="Stasjonær">Stasjonær</option>
+        <option value="Sang/spill, ikke hekking" data-canonical-label="Sang/spill, ikke hekking">Syngjande</option>
+      </select>
+      <div id="results" class="results"></div>
+    `;
+  });
+
+  afterEach(() => {
+    delete window.SpeechRecognition;
+    delete window.webkitSpeechRecognition;
+    vi.unstubAllGlobals();
+  });
+
+  function setupSpeechDom(state, extra = {}) {
+    let recInstance = null;
+    window.SpeechRecognition = class MockSpeechRecognition {
+      constructor() { recInstance = this; }
+      start() { this.onstart?.(); }
+      stop() {}
+    };
+
+    const dom = {
+      input: document.getElementById('search'),
+      placeInput: document.getElementById('place'),
+      resultsEl: document.getElementById('results'),
+      countInput: document.getElementById('count'),
+      countUnknownCheckbox: document.getElementById('count-unknown'),
+      countEstimatedCheckbox: document.getElementById('count-estimated'),
+      ageSelect: document.getElementById('age'),
+      genderSelect: document.getElementById('gender'),
+      activitySelect: document.getElementById('activity'),
+    };
+    const lagreListe = vi.fn();
+    const visListe = vi.fn();
+    const registrerObservasjon = vi.fn();
+    const varsle = vi.fn();
+
+    initTale({
+      state,
+      dom,
+      visResultater: vi.fn(),
+      oppdaterSkjema: vi.fn(),
+      lagreListe,
+      visListe,
+      registrerObservasjon,
+      varsle,
+      ...extra,
+    });
+
+    const say = async (transcript) => {
+      document.querySelector('.tale-knapp[data-tale-felt="art"]').click();
+      recInstance.onresult({
+        results: [Object.assign([{ transcript }], { isFinal: true })],
+      });
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    };
+
+    return { dom, say, lagreListe, visListe, registrerObservasjon, varsle };
+  }
+
+  it('fyller ut antall og alder i skjemaet ved «to gråmåsa 2k+»', async () => {
+    searchOfflineSpeciesMock.mockResolvedValue([
+      { taxonName: 'gråmåke', nynorsk: 'gråmåse', scientificName: 'Larus argentatus' },
+    ]);
+    const state = { currentResults: [], activeIndex: -1, selectedSpecies: null, observations: [] };
+    const { dom, say, registrerObservasjon } = setupSpeechDom(state);
+
+    await say('to gråmåsa 2k+');
+
+    expect(state.selectedSpecies?.taxonName).toBe('gråmåke');
+    expect(dom.countInput.value).toBe('2');
+    expect(dom.ageSelect.value).toBe('2K+');
+    expect(registrerObservasjon).not.toHaveBeenCalled();
+  });
+
+  it('øker antall på eksisterende rad ved «legg te fira gråmåsa» og støtter angre', async () => {
+    const gramo = { taxonName: 'gråmåke', nynorsk: 'gråmåse', scientificName: 'Larus argentatus' };
+    searchOfflineSpeciesMock.mockResolvedValue([gramo]);
+    const obs = { species: gramo, count: 2, placeName: 'Hiskjo', activity: 'Stasjonær' };
+    const state = { currentResults: [], activeIndex: -1, selectedSpecies: null, observations: [obs] };
+    const { say, lagreListe, visListe, varsle } = setupSpeechDom(state);
+
+    await say('legg te fira gråmåsa');
+
+    expect(obs.count).toBe(6);
+    expect(lagreListe).toHaveBeenCalledTimes(1);
+    expect(visListe).toHaveBeenCalledTimes(1);
+    expect(varsle).toHaveBeenCalledTimes(1);
+
+    // Angre tilbakestiller antallet
+    varsle.mock.calls[0][1].onUndo();
+    expect(obs.count).toBe(2);
+    expect(lagreListe).toHaveBeenCalledTimes(2);
+  });
+
+  it('reduserer antall ved «fjern tre kråke» og sletter raden når rest <= 0', async () => {
+    const krake = { taxonName: 'kråke', nynorsk: 'kråke', scientificName: 'Corvus corone' };
+    searchOfflineSpeciesMock.mockResolvedValue([krake]);
+    const obs = { species: krake, count: 5, placeName: 'Hiskjo', activity: 'Stasjonær' };
+    const state = { currentResults: [], activeIndex: -1, selectedSpecies: null, observations: [obs] };
+    const { say, varsle } = setupSpeechDom(state);
+
+    await say('fjern tre kråke');
+    expect(obs.count).toBe(2);
+
+    await say('fjern tre kråke');
+    expect(state.observations.length).toBe(0);
+
+    // Angre gjenoppretter slettet rad
+    varsle.mock.calls[1][1].onUndo();
+    expect(state.observations.length).toBe(1);
+    expect(state.observations[0].count).toBe(2);
+  });
+
+  it('setter estimert antall på rad ved «legg til at antal pilfink er estimert» og lar bruker velge ved flere rader', async () => {
+    const pilfink = { taxonName: 'pilfink', nynorsk: 'pilfink', scientificName: 'Passer montanus' };
+    searchOfflineSpeciesMock.mockResolvedValue([pilfink]);
+    const obs1 = { species: pilfink, count: 4, placeName: 'Hiskjo', activity: 'Stasjonær' };
+    const obs2 = { species: pilfink, count: 8, placeName: 'Hiskjo', activity: 'Trekkende' };
+    const state = { currentResults: [], activeIndex: -1, selectedSpecies: null, observations: [obs1] };
+    const { say, varsle } = setupSpeechDom(state);
+
+    await say('legg til at antal pilfink er estimert');
+    expect(obs1.comment).toBe('Estimert antal');
+    varsle.mock.calls[0][1].onUndo();
+    expect(obs1.comment).toBeUndefined();
+
+    // Med to rader i lista skal tale-boblen vise valgknapper
+    state.observations.push(obs2);
+    await say('legg til at antal pilfink er estimert');
+    const btns = document.querySelectorAll('#tale-boble .tale-kandidat-btn');
+    expect(btns.length).toBe(2);
+    btns[1].click();
+    expect(obs2.comment).toBe('Estimert antal');
+  });
+});
+

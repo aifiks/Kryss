@@ -1294,6 +1294,18 @@ export default {
   'tale.save_failed': '❌ Klarte ikke å lagre',
   'tale.unknown_command': '❌ Ukjent kommando',
   'tale.activity_not_specified': 'ikke oppgitt',
+  'tale.cmd_added_count': '+{delta} {art} (nå {total})',
+  'tale.cmd_added_undone': 'Angret +{delta} {art}',
+  'tale.cmd_removed_count': '−{delta} {art} (nå {total})',
+  'tale.cmd_removed_undone': 'Angret −{delta} {art}',
+  'tale.cmd_deleted_row': 'Slettet {art}',
+  'tale.cmd_estimated_set': '✓ {art} merket som estimert antall',
+  'tale.cmd_estimated_undone': 'Angret estimert antall på {art}',
+  'tale.cmd_row_not_found': 'Fant ingen rad med {art} i lista',
+  'tale.cmd_choose_row_add': 'Legg til {antall} {art} på hvilken rad?',
+  'tale.cmd_choose_row_remove': 'Fjern {antall} {art} fra hvilken rad?',
+  'tale.cmd_choose_row_delete': 'Slett hvilken rad med {art}?',
+  'tale.cmd_choose_row_estimated': 'Merk hvilken rad med {art} som estimert?',
 
   // AO er nede-banner (ao-status.js)
   'ao_status.down_html': '⚠️ <strong>Artsobservasjoner er nede akkurat nå.</strong> Du kan fortsette å registrere her, men må vente med å sende til AO til den er oppe igjen.',

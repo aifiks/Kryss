@@ -23,8 +23,16 @@ import {
   buildAllSpeciesTargets,
   matchSpeciesTranscript,
   matchLocalityTranscript,
+  parseVoiceCommand,
   readLocalSeasonalContext,
 } from './tale-matcher.js?v=v1.75.25';
+import { toLocalISOString } from './utils.js';
+import { isValidPairCount } from './form-state.js?v=v1.60.30';
+import {
+  activityBokmalName,
+  genderBokmalName,
+  speciesDisplayName,
+} from './storage.js?v=v1.75.5';
 
 const MAKS_SEK = 10;
 const HOLD_THRESHOLD_MS = 350;
@@ -341,6 +349,10 @@ function feilmeldingForOpptak(err) {
  * @param {object} ctx.dom                       dom
  * @param {()=>void} [ctx.visResultater]         renderResults(appState, dom)
  * @param {()=>void} [ctx.oppdaterSkjema]        updateSectionStates
+ * @param {()=>void} [ctx.visListe]             doRenderObservations
+ * @param {()=>void} [ctx.lagreListe]           saveState
+ * @param {()=>void} [ctx.registrerObservasjon] commitFromActivity
+ * @param {(msg: string, opts?: object)=>void} [ctx.varsle] showToast
  * @param {(item: object)=>void} [ctx.velgArt]   velg art direkte ved høy treffsikkerhet / hurtigvalg
  * @param {(site: object)=>void} [ctx.velgLokalitet] velg lokalitet direkte
  * @param {()=>Promise<Array<object>>|Array<object>} [ctx.hentLokaliteter] aktive/lagrede lokaliteter for Modus B
@@ -572,14 +584,422 @@ export function initTale(ctx) {
     }
   }
 
+  function hentAktuelleAktivitetValg() {
+    const opts = ctx?.dom?.activitySelect?.options;
+    if (!opts) return [];
+    return Array.from(opts)
+      .filter((o) => o && o.value)
+      .map((o) => ({
+        value: o.value,
+        label: o.textContent?.trim() || o.value,
+        canonical: o.dataset?.canonicalLabel || o.value,
+      }));
+  }
+
+  function settSelectVerdi(selectEl, targetCanonical) {
+    if (!selectEl || !targetCanonical) return false;
+    const targetLower = String(targetCanonical).trim().toLowerCase();
+    const matchOpt = Array.from(selectEl.options || []).find((opt) => {
+      if (!opt) return false;
+      const val = String(opt.value || '').trim().toLowerCase();
+      const can = String(opt.dataset?.canonicalLabel || '').trim().toLowerCase();
+      const txt = String(opt.textContent || '').trim().toLowerCase();
+      return val === targetLower || can === targetLower || txt === targetLower;
+    });
+    if (!matchOpt) return false;
+    selectEl.value = matchOpt.value;
+    selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  }
+
+  function anvendKommandoFelter(cmd) {
+    const { dom } = ctx || {};
+    if (!dom || !cmd) return;
+
+    // Antall settes FØR kjønn fordi syncPairGenderOption nullstiller «I par» hvis antall er oddetall/1
+    if (cmd.unknownCount && dom.countUnknownCheckbox) {
+      dom.countUnknownCheckbox.checked = true;
+      dom.countUnknownCheckbox.dispatchEvent(new Event('change', { bubbles: true }));
+    } else if (cmd.count != null && dom.countInput) {
+      if (dom.countUnknownCheckbox?.checked) {
+        dom.countUnknownCheckbox.checked = false;
+        dom.countUnknownCheckbox.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      delete dom.countInput.dataset.isDefault;
+      dom.countInput.value = String(cmd.count);
+      dom.countInput.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    if (cmd.estimated && dom.countEstimatedCheckbox) {
+      dom.countEstimatedCheckbox.checked = true;
+      dom.countEstimatedCheckbox.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    if (cmd.age && dom.ageSelect) {
+      settSelectVerdi(dom.ageSelect, cmd.age);
+    }
+
+    if (cmd.gender && dom.genderSelect) {
+      settSelectVerdi(dom.genderSelect, cmd.gender);
+    }
+
+    if (cmd.activity && dom.activitySelect) {
+      settSelectVerdi(dom.activitySelect, cmd.activity);
+    }
+
+    if (typeof ctx?.oppdaterSkjema === 'function') {
+      ctx.oppdaterSkjema();
+    }
+  }
+
+  function harAktivLokalitet() {
+    const { state, dom } = ctx || {};
+    return Boolean((dom?.placeInput?.value || state?.currentPlaceName || '').trim());
+  }
+
+  function harEstimertKommentar(comment) {
+    return /\bestimert\s+antal/i.test(String(comment || ''));
+  }
+
+  function leggTilEstimertKommentar(comment) {
+    const clean = String(comment || '').trim();
+    if (harEstimertKommentar(clean)) return clean;
+    return clean ? `${clean}. Estimert antal` : 'Estimert antal';
+  }
+
+  function finnMatchendeObservasjoner(item, cmd = {}) {
+    const { state, dom } = ctx || {};
+    const list = Array.isArray(state?.observations) ? state.observations : [];
+    const targetId = item?.taxonId ?? item?.id ?? null;
+    const targetLatin = String(item?.scientificName || item?.latin || '').trim().toLowerCase();
+    const targetNames = new Set(
+      [item?.taxonName, item?.nameNob, item?.nynorsk, item?.nameNno]
+        .filter(Boolean)
+        .map((s) => String(s).trim().toLowerCase())
+    );
+
+    const sameSpecies = (obs) => {
+      if (!obs || obs.sentTs || !obs.species) return false;
+      const sp = obs.species;
+      const spId = sp.taxonId ?? sp.id ?? null;
+      if (targetId != null && spId != null && String(targetId) === String(spId) && /^\d+$/.test(String(targetId))) {
+        return true;
+      }
+      const spLatin = String(sp.scientificName || sp.latin || '').trim().toLowerCase();
+      if (targetLatin && spLatin && targetLatin === spLatin) return true;
+      const obsNames = [sp.taxonName, sp.nameNob, sp.nynorsk, sp.nameNno]
+        .filter(Boolean)
+        .map((s) => String(s).trim().toLowerCase());
+      return obsNames.some((n) => targetNames.has(n));
+    };
+
+    let candidates = list.filter(sameSpecies);
+    if (!candidates.length) return [];
+
+    // Foretrekk rader på valgt lokalitet hvis brukeren har valgt plass
+    const activePlaceName = (dom?.placeInput?.value || state?.currentPlaceName || '').trim().toLowerCase();
+    const activePlaceId = state?.currentPlaceId != null && state.currentPlaceId !== '' ? String(state.currentPlaceId) : null;
+    if (activePlaceName || activePlaceId) {
+      const atActivePlace = candidates.filter((obs) => {
+        if (activePlaceId && obs.placeId != null && String(obs.placeId) === activePlaceId) return true;
+        return activePlaceName && String(obs.placeName || '').trim().toLowerCase() === activePlaceName;
+      });
+      if (atActivePlace.length > 0) {
+        candidates = atActivePlace;
+      }
+    }
+
+    if (cmd.activity) {
+      const targetAct = activityBokmalName(cmd.activity).toLowerCase();
+      const byAct = candidates.filter((obs) => activityBokmalName(obs.activity || '').toLowerCase() === targetAct);
+      if (byAct.length > 0) candidates = byAct;
+    }
+    if (cmd.age) {
+      const targetAge = String(cmd.age).trim().toLowerCase();
+      const byAge = candidates.filter((obs) => String(obs.age || '').trim().toLowerCase() === targetAge);
+      if (byAge.length > 0) candidates = byAge;
+    }
+    if (cmd.gender) {
+      const targetGender = genderBokmalName(cmd.gender).toLowerCase();
+      const byGender = candidates.filter((obs) => genderBokmalName(obs.gender || '').toLowerCase() === targetGender);
+      if (byGender.length > 0) candidates = byGender;
+    }
+
+    return candidates;
+  }
+
+  function radEtikett(obs) {
+    const spName = obs?.species ? speciesDisplayName(obs.species) : '';
+    const countPart = obs?.count == null ? 'ukjend' : String(obs.count);
+    const parts = [spName, countPart];
+    if (obs?.age) parts.push(obs.age);
+    if (obs?.gender) parts.push(obs.gender);
+    if (obs?.activity) parts.push(obs.activity);
+    return parts.filter(Boolean).join(' · ');
+  }
+
+  function formaterSkjemaOppsummering(artLabel, cmd) {
+    const parts = [artLabel];
+    if (cmd.unknownCount) parts.push('?');
+    else if (cmd.count != null) parts.push(cmd.estimated ? `~${cmd.count}` : String(cmd.count));
+    else if (cmd.estimated) parts.push('~');
+    if (cmd.age) parts.push(cmd.age);
+    if (cmd.gender) parts.push(cmd.gender);
+    if (cmd.activity) parts.push(cmd.activity);
+    return `✓ ${parts.join(' · ')}`;
+  }
+
+  function utforTaleKommando(cmd, artItem, artLabel, runnerUps = [], allowAutoSelect = false) {
+    const { state } = ctx || {};
+    const existingRows = finnMatchendeObservasjoner(artItem, cmd);
+
+    // Spesialtilfelle: «pilfink estimert» når det allerede finnes rad i lista -> oppdater eksisterende rad
+    const treatAsSetEstimated = cmd.action === 'set_estimated' || (
+      cmd.action === 'register' &&
+      cmd.estimated &&
+      cmd.count == null &&
+      !cmd.unknownCount &&
+      !cmd.age &&
+      !cmd.gender &&
+      !cmd.activity &&
+      existingRows.length > 0
+    );
+
+    if (treatAsSetEstimated) {
+      const settEstimertPaRad = (obs) => {
+        const prevComment = obs.comment;
+        const prevTil = obs.tilKlokkeslett;
+        obs.comment = leggTilEstimertKommentar(obs.comment);
+        obs.tilKlokkeslett = toLocalISOString(new Date());
+        ctx?.lagreListe?.();
+        ctx?.visListe?.();
+        visBoble(`✓ ${artLabel} · ~`);
+        ctx?.varsle?.(t('tale.cmd_estimated_set', { art: artLabel }), {
+          raw: true,
+          duration: 5000,
+          onUndo: () => {
+            if (prevComment === undefined) delete obs.comment;
+            else obs.comment = prevComment;
+            if (prevTil === undefined) delete obs.tilKlokkeslett;
+            else obs.tilKlokkeslett = prevTil;
+            ctx?.lagreListe?.();
+            ctx?.visListe?.();
+            ctx?.varsle?.(t('tale.cmd_estimated_undone', { art: artLabel }), { raw: true, duration: 2500 });
+          },
+        });
+      };
+
+      if (existingRows.length === 0) {
+        velgArtKandidat(artItem, artLabel);
+        anvendKommandoFelter({ ...cmd, estimated: true });
+        visBoble(`✓ ${artLabel} · ~`);
+        return;
+      }
+      if (existingRows.length === 1) {
+        settEstimertPaRad(existingRows[0]);
+        return;
+      }
+      visKandidatBoble(
+        t('tale.cmd_choose_row_estimated', { art: artLabel }),
+        existingRows.map((obs) => ({ label: radEtikett(obs), obs })),
+        (kand) => settEstimertPaRad(kand.obs),
+        12000
+      );
+      return;
+    }
+
+    if (cmd.action === 'add') {
+      const delta = cmd.count != null ? cmd.count : 1;
+      const okRad = (obs) => {
+        const prevCount = obs.count;
+        const nextCount = (prevCount == null ? 0 : Number(prevCount)) + delta;
+        if (genderBokmalName(obs.gender || '') === 'I par' && !isValidPairCount(nextCount)) {
+          visBoble(t('obs.pair_even_count_required'), true);
+          return;
+        }
+        const prevComment = obs.comment;
+        const prevTil = obs.tilKlokkeslett;
+        obs.count = nextCount;
+        if (cmd.estimated) {
+          obs.comment = leggTilEstimertKommentar(obs.comment);
+        }
+        obs.tilKlokkeslett = toLocalISOString(new Date());
+        ctx?.lagreListe?.();
+        ctx?.visListe?.();
+        visBoble(`✓ +${delta} ${artLabel} (${nextCount})`);
+        ctx?.varsle?.(t('tale.cmd_added_count', { delta, art: artLabel, total: nextCount }), {
+          raw: true,
+          duration: 5000,
+          onUndo: () => {
+            obs.count = prevCount;
+            if (prevComment === undefined) delete obs.comment;
+            else obs.comment = prevComment;
+            if (prevTil === undefined) delete obs.tilKlokkeslett;
+            else obs.tilKlokkeslett = prevTil;
+            ctx?.lagreListe?.();
+            ctx?.visListe?.();
+            ctx?.varsle?.(t('tale.cmd_added_undone', { delta, art: artLabel }), { raw: true, duration: 2500 });
+          },
+        });
+      };
+
+      if (existingRows.length === 0) {
+        velgArtKandidat(artItem, artLabel);
+        const defaultActivity = cmd.activity || 'Stasjonær';
+        anvendKommandoFelter({ ...cmd, count: delta, activity: defaultActivity });
+        if (harAktivLokalitet() && typeof ctx?.registrerObservasjon === 'function') {
+          if (cmd.gender && genderBokmalName(cmd.gender) === 'I par' && !isValidPairCount(delta)) {
+            visBoble(t('obs.pair_even_count_required'), true);
+            return;
+          }
+          ctx.registrerObservasjon();
+          visBoble(`✓ +${delta} ${artLabel}`);
+        } else {
+          visBoble(
+            harAktivLokalitet() ? formaterSkjemaOppsummering(artLabel, { ...cmd, count: delta }) : t('tale.no_location_selected'),
+            !harAktivLokalitet()
+          );
+        }
+        return;
+      }
+
+      if (existingRows.length === 1) {
+        okRad(existingRows[0]);
+        return;
+      }
+
+      visKandidatBoble(
+        t('tale.cmd_choose_row_add', { art: artLabel }),
+        existingRows.map((obs) => ({ label: radEtikett(obs), obs })),
+        (kand) => okRad(kand.obs),
+        12000
+      );
+      return;
+    }
+
+    if (cmd.action === 'remove') {
+      if (existingRows.length === 0) {
+        visBoble(t('tale.cmd_row_not_found', { art: artLabel }), true);
+        return;
+      }
+
+      const fjernFraRad = (obs) => {
+        const list = Array.isArray(state?.observations) ? state.observations : [];
+        const idx = list.indexOf(obs);
+        if (idx === -1) return;
+
+        const prevCount = obs.count == null ? null : Number(obs.count);
+        const delta = cmd.count != null ? cmd.count : 1;
+        const skalSlettes = (cmd.isDeleteVerb && cmd.count == null) ||
+          prevCount == null ||
+          prevCount <= delta;
+
+        if (skalSlettes) {
+          const snapshot = { ...obs };
+          list.splice(idx, 1);
+          ctx?.lagreListe?.();
+          ctx?.visListe?.();
+          const msg = t('tale.cmd_deleted_row', { art: artLabel });
+          visBoble(`✓ ${msg}`);
+          ctx?.varsle?.(msg, {
+            raw: true,
+            duration: 5000,
+            onUndo: () => {
+              list.splice(Math.min(idx, list.length), 0, snapshot);
+              ctx?.lagreListe?.();
+              ctx?.visListe?.();
+            },
+          });
+          return;
+        }
+
+        const nextCount = prevCount - delta;
+        if (genderBokmalName(obs.gender || '') === 'I par' && !isValidPairCount(nextCount)) {
+          visBoble(t('obs.pair_even_count_required'), true);
+          return;
+        }
+        const prevTil = obs.tilKlokkeslett;
+        obs.count = nextCount;
+        obs.tilKlokkeslett = toLocalISOString(new Date());
+        ctx?.lagreListe?.();
+        ctx?.visListe?.();
+        visBoble(`✓ -${delta} ${artLabel} (${nextCount})`);
+        ctx?.varsle?.(t('tale.cmd_removed_count', { delta, art: artLabel, rest: nextCount }), {
+          raw: true,
+          duration: 5000,
+          onUndo: () => {
+            obs.count = prevCount;
+            if (prevTil === undefined) delete obs.tilKlokkeslett;
+            else obs.tilKlokkeslett = prevTil;
+            ctx?.lagreListe?.();
+            ctx?.visListe?.();
+            ctx?.varsle?.(t('tale.cmd_removed_undone', { delta, art: artLabel }), { raw: true, duration: 2500 });
+          },
+        });
+      };
+
+      if (existingRows.length === 1) {
+        fjernFraRad(existingRows[0]);
+        return;
+      }
+
+      const headerKey = (cmd.isDeleteVerb && cmd.count == null)
+        ? 'tale.cmd_choose_row_delete'
+        : 'tale.cmd_choose_row_remove';
+      visKandidatBoble(
+        t(headerKey, { art: artLabel }),
+        existingRows.map((obs) => ({ label: radEtikett(obs), obs })),
+        (kand) => fjernFraRad(kand.obs),
+        12000
+      );
+      return;
+    }
+
+    // Standard registrering (evt. med antall, alder, kjønn, estimert og/eller aktivitet)
+    velgArtKandidat(artItem, artLabel);
+    anvendKommandoFelter(cmd);
+
+    if (cmd.activity && harAktivLokalitet() && typeof ctx?.registrerObservasjon === 'function') {
+      const cnt = cmd.count != null ? cmd.count : 1;
+      if (cmd.gender && genderBokmalName(cmd.gender) === 'I par' && !isValidPairCount(cnt, { unknownCount: cmd.unknownCount })) {
+        visBoble(t('obs.pair_even_count_required'), true);
+        return;
+      }
+      ctx.registrerObservasjon();
+      visBoble(formaterSkjemaOppsummering(artLabel, cmd));
+      return;
+    }
+
+    if (!cmd.hasCommandModifiers && runnerUps.length > 0) {
+      visKandidatBoble(
+        t('tale.selected_with_alts', {
+          valgt: artLabel,
+          pct: Math.round((artItem.confidence ?? 0)) || '',
+        }).replace(/\(\s*%\)/, '').trim(),
+        runnerUps,
+        (kand) => {
+          velgArtKandidat(kand.item, kand.label);
+          visBoble(`✓ ${kand.label}`, false, 2400);
+        },
+        allowAutoSelect ? 7000 : 12000
+      );
+      return;
+    }
+
+    visBoble(formaterSkjemaOppsummering(artLabel, cmd));
+  }
+
   /**
-   * Behandler transkribert artsresultat (Modus A): velger beste matchende art
-   * fra artslisten når den er i sesong, men krever ett-trykks bekreftelse i kandidatboblen
-   * for uvanlige funn utenfor sesong / nasjonale sjeldenheter.
+   * Behandler transkribert artsresultat (Modus A): tolker eventuelle talekommandoer
+   * (antall, alder, kjønn, aktivitet, legg til, fjern, estimert) og finner arten
+   * i lokal artsbase, med ett-trykks bekreftelse ved uvanlige funn.
    */
   async function anvendWhisperArtResultat(transcript) {
     const lang = hentBrukerSprak();
     const { state, dom } = ctx || {};
+    const cmd = parseVoiceCommand(transcript, { activities: hentAktuelleAktivitetValg() });
+    const speciesQuery = cmd.speciesQuery || transcript;
+
     const month = hentObservasjonsMaaned();
     const seasonalContext = readLocalSeasonalContext({
       month,
@@ -588,7 +1008,7 @@ export function initTale(ctx) {
       areas: state?.currentPlaceAreas,
       observations: state?.observations,
     });
-    const match = await finnBesteArtMedFuzzy(transcript, lang, { month, seasonalContext });
+    const match = await finnBesteArtMedFuzzy(speciesQuery, lang, { month, seasonalContext });
 
     if (!match.transcript) {
       visBoble(t('tale.heard_nothing'), true);
@@ -601,37 +1021,40 @@ export function initTale(ctx) {
           t('tale.did_you_mean', { tekst: match.topMatch.label }),
           match.candidates,
           (kand) => {
-            velgArtKandidat(kand.item, kand.label);
-            visBoble(`✓ ${kand.label}`, false, 2400);
+            utforTaleKommando(cmd, kand.item, kand.label, [], true);
           },
           12000
         );
-        document.dispatchEvent(new CustomEvent('tale:sokt', { detail: match }));
+        document.dispatchEvent(new CustomEvent('tale:sokt', { detail: { ...match, command: cmd } }));
         return;
       }
 
-      velgArtKandidat(match.topMatch.item, match.topMatch.label);
       const runnerUps = match.autoSelect
         ? match.candidates.slice(1).filter((c) => c.score >= 0.58)
         : match.candidates.slice(1);
 
-      if (runnerUps.length > 0) {
-        visKandidatBoble(
-          t('tale.selected_with_alts', {
-            valgt: match.topMatch.label,
-            pct: match.topMatch.confidence,
-          }),
-          runnerUps,
-          (kand) => {
-            velgArtKandidat(kand.item, kand.label);
-            visBoble(`✓ ${kand.label}`, false, 2400);
-          },
-          match.autoSelect ? 7000 : 12000
-        );
+      if (cmd.hasCommandModifiers) {
+        utforTaleKommando(cmd, match.topMatch.item, match.topMatch.label, [], match.autoSelect);
       } else {
-        visBoble(`✓ ${match.topMatch.label} (${match.topMatch.confidence} %)`);
+        velgArtKandidat(match.topMatch.item, match.topMatch.label);
+        if (runnerUps.length > 0) {
+          visKandidatBoble(
+            t('tale.selected_with_alts', {
+              valgt: match.topMatch.label,
+              pct: match.topMatch.confidence,
+            }),
+            runnerUps,
+            (kand) => {
+              velgArtKandidat(kand.item, kand.label);
+              visBoble(`✓ ${kand.label}`, false, 2400);
+            },
+            match.autoSelect ? 7000 : 12000
+          );
+        } else {
+          visBoble(`✓ ${match.topMatch.label} (${match.topMatch.confidence} %)`);
+        }
       }
-      document.dispatchEvent(new CustomEvent('tale:sokt', { detail: match }));
+      document.dispatchEvent(new CustomEvent('tale:sokt', { detail: { ...match, command: cmd } }));
       return;
     }
 
@@ -800,6 +1223,15 @@ export function initTale(ctx) {
       const localities = await hentLokalitetListe();
       await anvendLokalitetResultat(alternativer[0] || '', localities);
       return;
+    }
+
+    const firstRaw = String(alternativer?.[0] || '').trim();
+    if (firstRaw) {
+      const cmd = parseVoiceCommand(firstRaw, { activities: hentAktuelleAktivitetValg() });
+      if (cmd.hasCommandModifiers) {
+        await anvendWhisperArtResultat(firstRaw);
+        return;
+      }
     }
 
     const { state, dom } = ctx || {};

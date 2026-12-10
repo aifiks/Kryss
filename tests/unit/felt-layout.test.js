@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import fs from 'fs';
+import path from 'path';
 
 const store = {};
 vi.stubGlobal('localStorage', {
@@ -1176,7 +1178,119 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(forceUpdateClick).toHaveBeenCalledTimes(1);
     expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(true);
   });
+
+  it('sorterer radius nedst, polygon i midten og punkt øvst på minikartet, og gjer valt radius klikkgjennomtrengelig', async () => {
+    const panes = {};
+    const circleMarkerRecords = [];
+    const circleRecords = [];
+    const polygonRecords = [];
+    const makeLayer = (records, coords, opts) => {
+      const handlers = {};
+      const layer = {
+        coords,
+        opts,
+        addTo: vi.fn(() => layer),
+        bindTooltip: vi.fn(() => layer),
+        getBounds: vi.fn(() => ({ _bounds: coords })),
+        on: vi.fn((ev, fn) => {
+          handlers[ev] = fn;
+          return layer;
+        }),
+        trigger: (ev) => handlers[ev]?.({}),
+      };
+      records.push(layer);
+      return layer;
+    };
+
+    window.L = {
+      map: vi.fn(() => ({
+        createPane: vi.fn((name) => {
+          panes[name] = { style: {} };
+          return panes[name];
+        }),
+        setView: vi.fn(),
+        flyTo: vi.fn(),
+        fitBounds: vi.fn(),
+        invalidateSize: vi.fn(),
+        removeLayer: vi.fn(),
+      })),
+      tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
+      layerGroup: vi.fn(() => ({ addTo: vi.fn(() => ({ clearLayers: vi.fn() })) })),
+      circleMarker: vi.fn((coords, opts) => makeLayer(circleMarkerRecords, coords, opts)),
+      polygon: vi.fn((coords, opts) => makeLayer(polygonRecords, coords, opts)),
+      marker: vi.fn((coords, opts) => makeLayer([], coords, opts)),
+      divIcon: vi.fn((opts) => opts),
+      circle: vi.fn((coords, opts) => makeLayer(circleRecords, coords, opts)),
+    };
+
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildReportDom();
+      const state = {
+        observations: [],
+        selectedSpecies: null,
+        currentPlaceName: 'Valt radius',
+        currentPlaceId: 1,
+        currentPlaceCoords: { lat: 59.80, lon: 5.20, acc: 800 },
+        currentAoSites: [
+          { id: 1, name: 'Valt radius', lat: 59.80, lon: 5.20, raw: { accuracy: 800 } },
+          { id: 2, name: 'Liten radius', lat: 59.801, lon: 5.201, raw: { accuracy: 150 } },
+          { id: 3, name: 'Stor radius', lat: 59.802, lon: 5.202, raw: { accuracy: 500 } },
+          { id: 4, name: 'Lite polygon', lat: 59.803, lon: 5.203, polygon: [[5.20, 59.80], [5.201, 59.80], [5.201, 59.801]] },
+          { id: 5, name: 'Stort polygon', lat: 59.804, lon: 5.204, polygon: [[5.19, 59.79], [5.22, 59.79], [5.22, 59.82]] },
+          { id: 6, name: 'Punktlokalitet', lat: 59.805, lon: 5.205 },
+        ],
+      };
+
+      initFeltLayout(state, dom, { selectLocation: vi.fn() });
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // Z-index rekkefølge: radius < polygon < punkt < bruker
+      expect(panes.miniMapRadiusPane.style.zIndex).toBeLessThan(panes.miniMapPolygonPane.style.zIndex);
+      expect(panes.miniMapPolygonPane.style.zIndex).toBeLessThan(panes.miniMapPointPane.style.zIndex);
+      expect(panes.miniMapPointPane.style.zIndex).toBeLessThan(panes.miniMapUserPane.style.zIndex);
+
+      // Radius-sirkler tegnes størst først i miniMapRadiusPane, og valgt radius har interactive: false
+      const otherRadii = circleRecords.filter((c) => c.opts?.className === 'felt-mini-map-site-radius');
+      expect(otherRadii.map((c) => c.opts.radius)).toEqual([500, 150]);
+      expect(otherRadii.every((c) => c.opts.pane === 'miniMapRadiusPane')).toBe(true);
+
+      const selectedRadius = circleRecords.find((c) => c.opts?.className === 'felt-site-shape-pulse');
+      expect(selectedRadius.opts.pane).toBe('miniMapRadiusPane');
+      expect(selectedRadius.opts.interactive).toBe(false);
+
+      // Polygoner tegnes størst først i miniMapPolygonPane
+      const otherPolys = polygonRecords.filter((p) => p.opts?.className === 'felt-mini-map-site-poly');
+      expect(otherPolys.length).toBe(2);
+      expect(otherPolys[0].coords.length).toBe(3);
+      expect(otherPolys[0].coords[0][0]).toBeCloseTo(59.79, 2); // Stort polygon først
+      expect(otherPolys.every((p) => p.opts.pane === 'miniMapPolygonPane')).toBe(true);
+
+      // Punktmarkører ligger øverst i miniMapPointPane
+      const otherDots = circleMarkerRecords.filter((d) => d.opts?.className === 'felt-mini-map-site-dot');
+      expect(otherDots.every((d) => d.opts.pane === 'miniMapPointPane')).toBe(true);
+    } finally {
+      delete window.L;
+    }
+  });
+
+  it('skjuler kartknapp og Byt-knapp i lokalitetsnamnrada i felt-CSS, har feite kjønnssymbol og vipe-logo i HTML', () => {
+    const css = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');
+    expect(css).toMatch(/body\.layout-tommel\.page-report\s+#loc-pinned\s+\.loc-pinned-map-btn[\s\S]*?display:\s*none\s*!important;/);
+    expect(css).toMatch(/body\.layout-tommel\.page-report\s+#loc-pinned\s+\.loc-change-btn[\s\S]*?display:\s*none\s*!important;/);
+    expect(css).toMatch(/\.felt-quick-pill\.is-gender-pill[\s\S]*?font-weight:\s*900;/);
+    expect(css).toMatch(/\.felt-quick-pill,\s*\.felt-attr-btn\s*\{[^}]*height:\s*38px;/s);
+
+    const indexHtml = fs.readFileSync(path.resolve(__dirname, '../../public/index.html'), 'utf-8');
+    const arterHtml = fs.readFileSync(path.resolve(__dirname, '../../public/arter.html'), 'utf-8');
+    const omHtml = fs.readFileSync(path.resolve(__dirname, '../../public/om.html'), 'utf-8');
+    expect(indexHtml).toContain('src="/img/vipe-logo.png"');
+    expect(arterHtml).toContain('src="/img/vipe-logo.png"');
+    expect(omHtml).toContain('src="/img/vipe-logo.png"');
+  });
 });
+
 
 
 

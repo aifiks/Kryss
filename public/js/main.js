@@ -1671,6 +1671,10 @@ async function init() {
     dom,
     visResultater: () => renderResults(appState, dom),
     oppdaterSkjema: () => updateSectionStates(appState, dom),
+    lagreListe: saveState,
+    visListe: doRenderObservations,
+    registrerObservasjon: commitFromActivity,
+    varsle: showToast,
     velgArt: (item) => {
       if (!item) return;
       appState.currentResults = [item];

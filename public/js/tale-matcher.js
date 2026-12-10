@@ -1027,3 +1027,497 @@ function uniqueNonEmpty(list) {
     }
     return out;
 }
+
+const NUMBER_UNITS = new Map([
+    ['en', 1], ['ei', 1], ['et', 1], ['ett', 1], ['ein', 1], ['eitt', 1],
+    ['to', 2], ['två', 2], ['tvo', 2],
+    ['tre', 3], ['tri', 3],
+    ['fire', 4], ['fira', 4],
+    ['fem', 5],
+    ['seks', 6],
+    ['sju', 7], ['syv', 7],
+    ['åtte', 8], ['otte', 8],
+    ['ni', 9],
+    ['ti', 10],
+    ['elleve', 11], ['elve', 11],
+    ['tolv', 12], ['tølv', 12],
+    ['tretten', 13], ['fjorten', 14], ['femten', 15],
+    ['seksten', 16], ['sytten', 17], ['søtten', 17],
+    ['atten', 18], ['nitten', 19],
+]);
+
+const NUMBER_TENS = new Map([
+    ['tjue', 20], ['tyve', 20],
+    ['tretti', 30], ['tredve', 30],
+    ['førti', 40],
+    ['femti', 50],
+    ['seksti', 60],
+    ['sytti', 70], ['søtti', 70],
+    ['åtti', 80], ['øtti', 80],
+    ['nitti', 90],
+]);
+
+const SINGLE_DIGIT_WORDS = new Map([
+    ['1', 1], ['en', 1], ['ein', 1], ['ei', 1], ['et', 1], ['ett', 1],
+    ['2', 2], ['to', 2], ['två', 2], ['tvo', 2],
+    ['3', 3], ['tre', 3], ['tri', 3],
+    ['4', 4], ['fire', 4], ['fira', 4],
+    ['5', 5], ['fem', 5],
+    ['6', 6], ['seks', 6],
+    ['7', 7], ['sju', 7], ['syv', 7],
+]);
+
+const VALID_K_AGES = new Set([
+    '1K', '1K+',
+    '2K', '2K-', '2K+',
+    '3K', '3K-', '3K+',
+    '4K', '4K-', '4K+',
+    '5K', '5K-', '5K+',
+    '6K', '6K-', '6K+',
+    '7K', '7K-', '7K+',
+]);
+
+const ACTIVITY_VOICE_PATTERNS = [
+    {
+        re: /(?<![a-zæøå0-9])(?:trekk(?:er|ar|ende|ande)?|trakk)(?:\s+(?:mot|i\s+retning))?(?:\s+(nordøst|nordaust|sørøst|søraust|sørvest|nordvest|nord|øst|aust|sør|vest|nø|sø|sv|nv|n|ø|s|v))?(?![a-zæøå0-9])/i,
+        resolve: (m) => {
+            const dirMap = {
+                nord: 'N', n: 'N',
+                nordøst: 'NØ', nordaust: 'NØ', nø: 'NØ',
+                øst: 'Ø', aust: 'Ø', ø: 'Ø',
+                sørøst: 'SØ', søraust: 'SØ', sø: 'SØ',
+                sør: 'S', s: 'S',
+                sørvest: 'SV', sv: 'SV',
+                vest: 'V', v: 'V',
+                nordvest: 'NV', nv: 'NV',
+            };
+            const dir = m[1] ? dirMap[m[1].toLowerCase()] : '';
+            return dir ? `Trekkende mot ${dir}` : 'Trekkende';
+        },
+    },
+    {
+        re: /(?<![a-zæøå0-9])(?:syng(?:er|ende|ande|jande)?|sang|spill(?:er|ende|ande)?)(?![a-zæøå0-9])/i,
+        value: 'Sang/spill, ikke hekking',
+    },
+    {
+        re: /(?<![a-zæøå0-9])(?:overflyg(?:ende|ande)|overflyv(?:ende|ning)|flyg(?:ende|ande)|flygende|flyr|fløy|flaug)(?![a-zæøå0-9])/i,
+        value: 'Overflygende',
+    },
+    {
+        re: /(?<![a-zæøå0-9])(?:næringssøk(?:ende|ande|jande)?|beit(?:ende|ande|er|ar)|matleit(?:ande|ende)|eter|spiser)(?![a-zæøå0-9])/i,
+        value: 'Næringssøkende',
+    },
+    {
+        re: /(?<![a-zæøå0-9])(?:rast(?:ende|ande|er|ar))(?![a-zæøå0-9])/i,
+        value: 'Rastende',
+    },
+    {
+        re: /(?<![a-zæøå0-9])(?:stasjonær(?:e|t)?)(?![a-zæøå0-9])/i,
+        value: 'Stasjonær',
+    },
+    {
+        re: /(?<![a-zæøå0-9])(?:(?:ved|på)\s+)?f[oôø]ring(?:s?plass|a)?(?![a-zæøå0-9])/i,
+        value: 'Ved fôring',
+    },
+    {
+        re: /(?<![a-zæøå0-9])(?:lokkelyd|lokk(?:er|ar|ende|ande)|rop(?:er|ar|ende|ande))(?![a-zæøå0-9])/i,
+        value: 'Lokkelyd, øvrige lyder',
+    },
+    {
+        re: /(?<![a-zæøå0-9])permanent\s+revir(?![a-zæøå0-9])/i,
+        value: 'Permanent revir',
+    },
+    {
+        re: /(?<![a-zæøå0-9])revir(?:\s+ikke\s+hekking)?(?![a-zæøå0-9])/i,
+        value: 'Revir, ikke hekking',
+    },
+    {
+        re: /(?<![a-zæøå0-9])(?:rug(?:ende|ande|er|ar))(?![a-zæøå0-9])/i,
+        value: 'Rugende',
+    },
+    {
+        re: /(?<![a-zæøå0-9])(?:reirbygg(?:ing|ande|jande))(?![a-zæøå0-9])/i,
+        value: 'Reirbygging',
+    },
+    {
+        re: /(?<![a-zæøå0-9])mat\s+til\s+ung(?:er|ar)(?![a-zæøå0-9])/i,
+        value: 'Mat til unger',
+    },
+    {
+        re: /(?<![a-zæøå0-9])(?:ringmerk(?:et|a))(?![a-zæøå0-9])/i,
+        value: 'Ringmerket',
+    },
+    {
+        re: /(?<![a-zæøå0-9])trafikkdrept(?![a-zæøå0-9])/i,
+        value: 'Trafikkdrept',
+    },
+    {
+        re: /(?<![a-zæøå0-9])(?:syk|sjuk)(?![a-zæøå0-9])/i,
+        value: 'Syk',
+    },
+    {
+        re: /(?<![a-zæøå0-9])død(?![a-zæøå0-9])/i,
+        value: 'Død - ukjent dødsårsak',
+    },
+];
+
+function parseCompoundNorwegianNumber(phraseTokens) {
+    if (!phraseTokens.length) return null;
+    if (phraseTokens.length === 1 && /^\d+$/.test(phraseTokens[0])) {
+        const n = parseInt(phraseTokens[0], 10);
+        return n > 0 && n < 1000000 ? n : null;
+    }
+
+    let total = 0;
+    let current = 0;
+    let matched = false;
+
+    for (const rawTok of phraseTokens) {
+        const tok = rawTok.toLowerCase();
+        if (tok === 'og') continue;
+
+        if (NUMBER_UNITS.has(tok)) {
+            current += NUMBER_UNITS.get(tok);
+            matched = true;
+            continue;
+        }
+        if (NUMBER_TENS.has(tok)) {
+            current += NUMBER_TENS.get(tok);
+            matched = true;
+            continue;
+        }
+        if (tok === 'hundre' || tok === 'hundrede') {
+            current = (current || 1) * 100;
+            matched = true;
+            continue;
+        }
+        if (tok === 'tusen') {
+            total += (current || 1) * 1000;
+            current = 0;
+            matched = true;
+            continue;
+        }
+
+        // Sammensatte tallord i ett ord, f.eks. «tjuefem» eller «femogtjue»
+        let parsedCompound = null;
+        for (const [tensWord, tensVal] of NUMBER_TENS.entries()) {
+            if (tok.startsWith(tensWord) && tok.length > tensWord.length) {
+                const rest = tok.slice(tensWord.length);
+                if (NUMBER_UNITS.has(rest) && NUMBER_UNITS.get(rest) <= 9) {
+                    parsedCompound = tensVal + NUMBER_UNITS.get(rest);
+                    break;
+                }
+            }
+            if (tok.endsWith(tensWord) && tok.includes('og')) {
+                const parts = tok.split('og');
+                if (parts.length === 2 && NUMBER_UNITS.has(parts[0]) && parts[1] === tensWord) {
+                    parsedCompound = tensVal + NUMBER_UNITS.get(parts[0]);
+                    break;
+                }
+            }
+        }
+        if (parsedCompound !== null) {
+            current += parsedCompound;
+            matched = true;
+            continue;
+        }
+
+        return null;
+    }
+
+    const result = total + current;
+    return matched && result > 0 && result < 1000000 ? result : null;
+}
+
+function extractCountFromText(text) {
+    const rawTokens = text.split(/\s+/).filter(Boolean);
+    if (!rawTokens.length) return { count: null, remainingText: text };
+
+    const isNumberToken = (tok, nextTok = '') => {
+        const t = tok.toLowerCase();
+        if (/^\d+$/.test(t)) return true;
+        if (NUMBER_UNITS.has(t) || NUMBER_TENS.has(t)) return true;
+        if (t === 'hundre' || t === 'tusen') return true;
+        if (t === 'og' && nextTok && (NUMBER_UNITS.has(nextTok.toLowerCase()) || NUMBER_TENS.has(nextTok.toLowerCase()))) {
+            return true;
+        }
+        return parseCompoundNorwegianNumber([t]) !== null;
+    };
+
+    for (let i = 0; i < rawTokens.length; i += 1) {
+        if (!isNumberToken(rawTokens[i], rawTokens[i + 1])) continue;
+        // «og» må ikke starte en tallsekvens
+        if (rawTokens[i].toLowerCase() === 'og') continue;
+
+        let end = i + 1;
+        while (end < rawTokens.length && isNumberToken(rawTokens[end], rawTokens[end + 1])) {
+            end += 1;
+        }
+        // Ikke avslutt på løs «og»
+        while (end > i + 1 && rawTokens[end - 1].toLowerCase() === 'og') {
+            end -= 1;
+        }
+
+        const slice = rawTokens.slice(i, end);
+        const parsed = parseCompoundNorwegianNumber(slice);
+        if (parsed !== null) {
+            const before = rawTokens.slice(0, i);
+            const after = rawTokens.slice(end);
+            // Fjern «stk»/«stykk» rett etter tallet
+            if (after.length > 0 && /^(?:stk\.?|stykk(?:er|je)?)$/i.test(after[0])) {
+                after.shift();
+            }
+            return {
+                count: parsed,
+                remainingText: [...before, ...after].join(' ').trim(),
+            };
+        }
+    }
+
+    return { count: null, remainingText: text };
+}
+
+/**
+ * Parser en norsk/vestlandsk talekommando lokalt og deterministisk (offline),
+ * slik at brukeren kan si:
+ *   - «to gråmåsa 2k+» -> { action: 'register', count: 2, age: '2K+', speciesQuery: 'gråmåsa' }
+ *   - «legg te fira gråmåsa» -> { action: 'add', count: 4, speciesQuery: 'gråmåsa' }
+ *   - «fjern tre kråke» -> { action: 'remove', count: 3, speciesQuery: 'kråke' }
+ *   - «legg til at antal pilfink er estimert» -> { action: 'set_estimated', estimated: true, speciesQuery: 'pilfink' }
+ *
+ * @param {string} transcript
+ * @param {{ activities?: Array<string|{value?:string, label?:string, canonical?:string}> }} [options]
+ * @returns {{
+ *   raw: string,
+ *   action: 'register' | 'add' | 'remove' | 'set_estimated',
+ *   isDeleteVerb: boolean,
+ *   count: number | null,
+ *   unknownCount: boolean,
+ *   estimated: boolean,
+ *   age: string | null,
+ *   gender: string | null,
+ *   activity: string | null,
+ *   speciesQuery: string,
+ *   hasCommandModifiers: boolean,
+ * }}
+ */
+export function parseVoiceCommand(transcript, options = {}) {
+    const raw = cleanTranscriptText(transcript);
+    let working = raw
+        .toLowerCase()
+        .replace(/[,!?;:"'«»()[\]{}…]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const emptyResult = {
+        raw,
+        action: 'register',
+        isDeleteVerb: false,
+        count: null,
+        unknownCount: false,
+        estimated: false,
+        age: null,
+        gender: null,
+        activity: null,
+        speciesQuery: raw,
+        hasCommandModifiers: false,
+    };
+
+    if (!working) {
+        return { ...emptyResult, speciesQuery: '' };
+    }
+
+    // Fjern eventuelle innledende samtale-fyllord før selve kommandoen
+    let prev;
+    do {
+        prev = working;
+        const stripped = working.replace(/^(?:eg\s+ser|jeg\s+ser|det\s+er|eg\s+høyrer|jeg\s+hører|høyrer|hører|ser)\s+/i, '').trim();
+        if (stripped.length >= 2) {
+            working = stripped;
+        }
+    } while (working !== prev);
+
+    let action = 'register';
+    let isDeleteVerb = false;
+    let estimated = false;
+    let unknownCount = false;
+    let age = null;
+    let gender = null;
+    let activity = null;
+
+    // 1. Oppdag handling (set_estimated / remove / add / register)
+    let m;
+    if ((m = /^(?:legg\s+(?:til|te)|sett)\s+(?:at\s+)?(?:antal(?:l)?(?:et)?\s+)?(.+?)\s+(?:er\s+)?estimert$/i.exec(working))) {
+        action = 'set_estimated';
+        estimated = true;
+        working = m[1].trim();
+    } else if ((m = /^(?:sett|marker)\s+estimert(?:\s+antal(?:l)?)?\s+(?:på|for)\s+(.+)$/i.exec(working))) {
+        action = 'set_estimated';
+        estimated = true;
+        working = m[1].trim();
+    } else if ((m = /^(.+?)\s+er\s+estimert$/i.exec(working))) {
+        action = 'set_estimated';
+        estimated = true;
+        working = m[1].trim();
+    } else if ((m = /^(?:fjern|ta\s+vekk|ta\s+bort|trekk\s+(?:ifrå|ifra|frå|fra)|minus)\s+(.+)$/i.exec(working))) {
+        action = 'remove';
+        working = m[1].trim();
+    } else if ((m = /^(?:slett|stryk)\s+(.+)$/i.exec(working))) {
+        action = 'remove';
+        isDeleteVerb = true;
+        working = m[1].trim();
+    } else if ((m = /^(?:øk|auk)\s+(.+?)\s+med\s+(.+)$/i.exec(working))) {
+        action = 'add';
+        working = `${m[1].trim()} ${m[2].trim()}`.trim();
+    } else if ((m = /^(?:legg\s+(?:til|te)|pluss(?:\s+på)?|meir|mer)\s+(.+)$/i.exec(working))) {
+        action = 'add';
+        working = m[1].trim();
+    } else if ((m = /^(.+?)\s+(?:til|te)$/i.exec(working))) {
+        const inner = m[1].trim();
+        // Bare tolk avsluttende «til/te» som «add» når det faktisk følger med et antall (f.eks. «2 gråmåker til»)
+        const testCount = extractCountFromText(inner);
+        if (testCount.count !== null && testCount.remainingText) {
+            action = 'add';
+            working = inner;
+        }
+    }
+
+    // 2. Trekk ut alder FØR tallord, slik at «to k pluss» / «2k+» blir alder='2K+' og ikke count=2
+    const kAgeRe = /(?<![a-zæøå0-9])(1|2|3|4|5|6|7|en|ein|ei|et|ett|to|två|tvo|tre|tri|fire|fira|fem|seks|sju|syv)\s*k\s*(\+|pluss|plus|\-|minus)?(?![a-zæøå0-9])/i;
+    const kAgeMatch = kAgeRe.exec(working);
+    if (kAgeMatch) {
+        const num = SINGLE_DIGIT_WORDS.get(kAgeMatch[1].toLowerCase());
+        const suffixRaw = (kAgeMatch[2] || '').toLowerCase();
+        const suffix = (suffixRaw === '+' || suffixRaw === 'pluss' || suffixRaw === 'plus')
+            ? '+'
+            : ((suffixRaw === '-' || suffixRaw === 'minus') ? '-' : '');
+        const candidateAge = `${num}K${suffix}`;
+        if (VALID_K_AGES.has(candidateAge)) {
+            age = candidateAge;
+        } else if (VALID_K_AGES.has(`${num}K`)) {
+            age = `${num}K`;
+        }
+        if (age) {
+            working = working.replace(kAgeMatch[0], ' ').replace(/\s+/g, ' ').trim();
+        }
+    }
+    if (!age) {
+        const adultRe = /(?<![a-zæøå0-9])(?:adult|voksen|vaksen|ad\.?)(?![a-zæøå0-9])/i;
+        const pulliRe = /(?<![a-zæøå0-9])(?:pullus|pulli|dununge)(?![a-zæøå0-9])/i;
+        const eggRe = /(?<![a-zæøå0-9])egg(?![a-zæøå0-9])/i;
+        if (adultRe.test(working)) {
+            age = 'Adult';
+            working = working.replace(adultRe, ' ').replace(/\s+/g, ' ').trim();
+        } else if (pulliRe.test(working)) {
+            age = 'Pulli';
+            working = working.replace(pulliRe, ' ').replace(/\s+/g, ' ').trim();
+        } else if (eggRe.test(working)) {
+            age = 'Egg';
+            working = working.replace(eggRe, ' ').replace(/\s+/g, ' ').trim();
+        }
+    }
+
+    // 3. Trekk ut ukjent antall og estimert/ca.
+    const unknownRe = /(?<![a-zæøå0-9])(?:ukjent|ukjend)(?:\s+antal(?:l)?)?(?![a-zæøå0-9])/i;
+    if (unknownRe.test(working)) {
+        unknownCount = true;
+        working = working.replace(unknownRe, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    const estRe = /(?<![a-zæøå0-9])(?:estimert\s+antal(?:l)?|estimert|cirka|ca\.?|omtrent|omkring)(?![a-zæøå0-9])/i;
+    if (estRe.test(working)) {
+        estimated = true;
+        working = working.replace(estRe, ' ').replace(/\s+/g, ' ').trim();
+    } else {
+        const rundtRe = /(?<![a-zæøå0-9])rundt(?=\s+(?:\d+|en|ein|ei|et|ett|to|tre|tri|fire|fira|fem|seks|sju|syv|åtte|ni|ti|tjue|tretti|førti|femti|hundre))/i;
+        if (rundtRe.test(working)) {
+            estimated = true;
+            working = working.replace(rundtRe, ' ').replace(/\s+/g, ' ').trim();
+        }
+    }
+
+    // 4. Trekk ut kjønn
+    const pairRe = /(?<![a-zæøå0-9])(?:i\s+par|par)(?![a-zæøå0-9])/i;
+    const hfRe = /(?<![a-zæøå0-9])(?:hunnfarg(?:et|a)|hunfarg(?:et|a)|hofarg(?:et|a))(?![a-zæøå0-9])/i;
+    const maleRe = /(?<![a-zæøå0-9])(?:hannfugl(?:ar|er)?|hanfugl(?:ar|er)?|hann(?:ar|er)?|han)(?![a-zæøå0-9])/i;
+    const femaleRe = /(?<![a-zæøå0-9])(?:hunnfugl(?:ar|er)?|hunfugl(?:ar|er)?|hunn(?:er)?|hun|hoa?)(?![a-zæøå0-9])/i;
+    if (pairRe.test(working)) {
+        gender = 'I par';
+        working = working.replace(pairRe, ' ').replace(/\s+/g, ' ').trim();
+    } else if (hfRe.test(working)) {
+        gender = 'Hunnfarget';
+        working = working.replace(hfRe, ' ').replace(/\s+/g, ' ').trim();
+    } else if (maleRe.test(working)) {
+        gender = 'Hann';
+        working = working.replace(maleRe, ' ').replace(/\s+/g, ' ').trim();
+    } else if (femaleRe.test(working)) {
+        gender = 'Hunn';
+        working = working.replace(femaleRe, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    // 5. Trekk ut aktivitet (enten fra eksplisitt liste eller kjente norske mønstre)
+    for (const pat of ACTIVITY_VOICE_PATTERNS) {
+        const am = pat.re.exec(working);
+        if (am) {
+            activity = typeof pat.resolve === 'function' ? pat.resolve(am) : pat.value;
+            working = working.replace(am[0], ' ').replace(/\s+/g, ' ').trim();
+            break;
+        }
+    }
+    if (!activity && Array.isArray(options.activities) && options.activities.length > 0) {
+        for (const opt of options.activities) {
+            const label = typeof opt === 'string' ? opt : (opt?.canonical || opt?.label || opt?.value || '');
+            const cleanOpt = String(label || '').trim().toLowerCase();
+            if (!cleanOpt || cleanOpt.length < 4 || cleanOpt.includes(' ')) continue;
+            const esc = cleanOpt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const optRe = new RegExp(`(?<![a-zæøå0-9])${esc}(?![a-zæøå0-9])`, 'i');
+            if (optRe.test(working)) {
+                activity = typeof opt === 'string' ? opt : (opt.canonical || opt.value || opt.label);
+                working = working.replace(optRe, ' ').replace(/\s+/g, ' ').trim();
+                break;
+            }
+        }
+    }
+
+    // 6. Trekk ut antall (tall og norske/vestlandske tallord)
+    let count = null;
+    if (!unknownCount) {
+        const extracted = extractCountFromText(working);
+        if (extracted.count !== null) {
+            count = extracted.count;
+            working = extracted.remainingText;
+        }
+    }
+
+    // 7. Rydd bort eventuelle bindeord fra bindeledd som «at antal ... er» / «med ...»
+    working = working
+        .replace(/(?<![a-zæøå0-9])(?:at|antal(?:l)?(?:et)?|er|som|med|av|på|stk\.?)(?![a-zæøå0-9])/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const speciesQuery = working || raw;
+    const hasCommandModifiers = Boolean(
+        action !== 'register' ||
+        count !== null ||
+        unknownCount ||
+        estimated ||
+        age !== null ||
+        gender !== null ||
+        activity !== null
+    );
+
+    return {
+        raw,
+        action,
+        isDeleteVerb,
+        count,
+        unknownCount,
+        estimated,
+        age,
+        gender,
+        activity,
+        speciesQuery,
+        hasCommandModifiers,
+    };
+}
+

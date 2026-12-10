@@ -489,6 +489,12 @@ const osmLayer = createCachedTileLayer('https://{s}.tile.openstreetmap.org/{z}/{
   crossOrigin: 'anonymous',
 });
 
+const siteRadiusPane = map.createPane('siteRadiusPane');
+siteRadiusPane.style.zIndex = 390;
+
+const sitePolygonPane = map.createPane('sitePolygonPane');
+sitePolygonPane.style.zIndex = 410;
+
 const userLocationPane = map.createPane('userLocationPane');
 userLocationPane.style.zIndex = 650;
 
@@ -1231,6 +1237,7 @@ function renderSites(sitesToRender, { fitToBounds = false } = {}) {
       if (hasPolygon) {
         const leafletCoords = site.raw.polygonCoordinates.map(coord => [coord[1], coord[0]]);
         const polygon = L.polygon(leafletCoords, {
+          pane: 'sitePolygonPane',
           color: polygonColor, weight: 2, opacity: 0.8, fillColor: polygonColor, fillOpacity: 0.15
         }).addTo(siteShapesGroup).bindPopup(popupHtml);
         polygon.on('click', () => { if (visNavn(visning)) selectLocation(siteName, site.id ?? null, isMine); });
@@ -1242,6 +1249,7 @@ function renderSites(sitesToRender, { fitToBounds = false } = {}) {
         const accuracyM = parseFloat(site.raw.accuracy ?? site.raw.Accuracy);
         if (!isNaN(accuracyM) && accuracyM > 0) {
           const radiusCircle = L.circle([lat, lon], {
+            pane: 'siteRadiusPane',
             radius: accuracyM, color: polygonColor, weight: 2, opacity: 0.8, fillColor: polygonColor, fillOpacity: 0.12, dashArray: '5 5'
           }).addTo(siteShapesGroup).bindPopup(popupHtml);
           radiusCircle.on('click', () => { if (visNavn(visning)) selectLocation(siteName, site.id ?? null, isMine); });

@@ -7,6 +7,7 @@ import {
   computeSpeciesPriorAdjustment,
   matchSpeciesTranscript,
   matchLocalityTranscript,
+  parseVoiceCommand,
   AUTO_SELECT_THRESHOLD,
 } from '../../public/js/tale-matcher.js';
 
@@ -282,3 +283,89 @@ describe('matchLocalityTranscript (Modus B)', () => {
     expect(res.topMatch.item.municipality).toBe('Bømlo');
   });
 });
+
+describe('parseVoiceCommand (lokal kommando-parser)', () => {
+  it('tolker antall, art og alder i samme utsagn uten å blande alderskode og antall', () => {
+    const res1 = parseVoiceCommand('to gråmåsa 2k+');
+    expect(res1.action).toBe('register');
+    expect(res1.count).toBe(2);
+    expect(res1.age).toBe('2K+');
+    expect(res1.speciesQuery).toBe('gråmåsa');
+    expect(res1.hasCommandModifiers).toBe(true);
+
+    const res2 = parseVoiceCommand('gråmåse to k pluss');
+    expect(res2.action).toBe('register');
+    expect(res2.age).toBe('2K+');
+    expect(res2.count).toBeNull();
+    expect(res2.speciesQuery).toBe('gråmåse');
+  });
+
+  it('tolker add-, remove- og set_estimated-kommandoer med dialektformer', () => {
+    const addRes = parseVoiceCommand('legg te fira gråmåsa');
+    expect(addRes.action).toBe('add');
+    expect(addRes.count).toBe(4);
+    expect(addRes.speciesQuery).toBe('gråmåsa');
+
+    const incRes = parseVoiceCommand('øk gråmåke med to');
+    expect(incRes.action).toBe('add');
+    expect(incRes.count).toBe(2);
+    expect(incRes.speciesQuery).toBe('gråmåke');
+
+    const tilRes = parseVoiceCommand('2 gråmåker til');
+    expect(tilRes.action).toBe('add');
+    expect(tilRes.count).toBe(2);
+    expect(tilRes.speciesQuery).toBe('gråmåker');
+
+    const remRes = parseVoiceCommand('fjern tre kråke');
+    expect(remRes.action).toBe('remove');
+    expect(remRes.isDeleteVerb).toBe(false);
+    expect(remRes.count).toBe(3);
+    expect(remRes.speciesQuery).toBe('kråke');
+
+    const delRes = parseVoiceCommand('slett kråke');
+    expect(delRes.action).toBe('remove');
+    expect(delRes.isDeleteVerb).toBe(true);
+    expect(delRes.count).toBeNull();
+    expect(delRes.speciesQuery).toBe('kråke');
+
+    const estRes = parseVoiceCommand('legg til at antal pilfink er estimert');
+    expect(estRes.action).toBe('set_estimated');
+    expect(estRes.estimated).toBe(true);
+    expect(estRes.speciesQuery).toBe('pilfink');
+  });
+
+  it('tolker aktivitet og ca./estimert sammen med antall', () => {
+    const actRes = parseVoiceCommand('tre kråke syngjande');
+    expect(actRes.action).toBe('register');
+    expect(actRes.count).toBe(3);
+    expect(actRes.activity).toBe('Sang/spill, ikke hekking');
+    expect(actRes.speciesQuery).toBe('kråke');
+
+    const caRes = parseVoiceCommand('ca fem pilfink');
+    expect(caRes.action).toBe('register');
+    expect(caRes.estimated).toBe(true);
+    expect(caRes.count).toBe(5);
+    expect(caRes.speciesQuery).toBe('pilfink');
+  });
+
+  it('unngår falske positiver inne i sammensatte artsnavn', () => {
+    const treta = parseVoiceCommand('tretåspett');
+    expect(treta.count).toBeNull();
+    expect(treta.speciesQuery).toBe('tretåspett');
+    expect(treta.hasCommandModifiers).toBe(false);
+
+    const skjegg = parseVoiceCommand('skjeggmeis');
+    expect(skjegg.age).toBeNull();
+    expect(skjegg.speciesQuery).toBe('skjeggmeis');
+
+    const sang = parseVoiceCommand('sangsvane');
+    expect(sang.activity).toBeNull();
+    expect(sang.speciesQuery).toBe('sangsvane');
+
+    const higre = parseVoiceCommand('gråhigre');
+    expect(higre.speciesQuery).toBe('gråhigre');
+    expect(normalizeNorwegianSpeech(higre.speciesQuery).compact)
+      .toBe(normalizeNorwegianSpeech('gråhegre').compact);
+  });
+});
+

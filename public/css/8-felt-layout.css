@@ -325,7 +325,7 @@ body.layout-tommel.page-report .felt-site-empty-card {
   position: static !important;
   flex-shrink: 0;
   margin: 0 !important;
-  padding: 8px 10px 8px 12px !important;
+  padding: 8px 12px !important;
   background: var(--felt-surface) !important;
   border: none !important;
   border-bottom: 1px solid var(--felt-border) !important;
@@ -339,6 +339,7 @@ body.layout-tommel.page-report .felt-site-empty-card {
 
 body.layout-tommel.page-report #loc-pinned .loc-pinned-label {
   flex: 1;
+  width: 100%;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -387,7 +388,10 @@ body.layout-tommel.page-report #loc-pinned .loc-pinned-visit {
 }
 
 body.layout-tommel.page-report #loc-pinned .loc-pinned-map-btn,
-body.layout-tommel.page-report #loc-pinned .loc-change-btn,
+body.layout-tommel.page-report #loc-pinned .loc-change-btn {
+  display: none !important;
+}
+
 body.layout-tommel.page-report .felt-site-empty-btn {
   height: 32px !important;
   min-height: 32px !important;
@@ -406,12 +410,6 @@ body.layout-tommel.page-report .felt-site-empty-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-}
-
-body.layout-tommel.page-report #loc-pinned .loc-pinned-map-btn {
-  width: 32px !important;
-  padding: 0 !important;
-  color: var(--felt-ink-secondary) !important;
 }
 
 body.layout-tommel.page-report .felt-site-empty-card {
@@ -1540,14 +1538,14 @@ body.layout-tommel.page-report.theme-light .felt-count-block.is-disabled {
 .felt-attr-btn {
   flex: 1 1 0;
   min-width: 0;
-  height: 32px;
+  height: 38px;
   padding: 0 4px;
   border-radius: 8px;
   border: 1px solid var(--felt-border);
   background: var(--felt-surface);
   color: var(--felt-ink-secondary);
   font-family: var(--felt-sans);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -1562,13 +1560,25 @@ body.layout-tommel.page-report.theme-light .felt-count-block.is-disabled {
 .felt-quick-pill[data-felt-age] {
   font-family: var(--felt-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .felt-quick-pill.is-gender-pill {
-  font-size: 13px;
-  font-family: system-ui, -apple-system, 'Segoe UI Symbol', 'Apple Symbols', sans-serif;
-  letter-spacing: -0.02em;
+  padding: 0 1px;
+  color: var(--felt-ink);
+  font-family: 'Arial Unicode MS', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols', system-ui, -apple-system, sans-serif;
+  font-size: clamp(16.5px, 4.6vw, 19.5px);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.55px currentColor;
+}
+
+.felt-quick-pill.is-gender-pill[data-felt-gender="Hann"],
+.felt-quick-pill.is-gender-pill[data-felt-gender="Hunn"] {
+  font-size: clamp(18.5px, 5.4vw, 22px);
+  letter-spacing: 0;
 }
 
 .felt-attr-btn.is-age-more {
@@ -1579,7 +1589,7 @@ body.layout-tommel.page-report.theme-light .felt-count-block.is-disabled {
 
 .felt-attr-sep {
   width: 1px;
-  height: 18px;
+  height: 22px;
   background: var(--felt-border);
   flex-shrink: 0;
   margin: 0 1px;
@@ -1591,6 +1601,12 @@ body.layout-tommel.page-report.theme-light .felt-count-block.is-disabled {
   background: var(--felt-warm-soft);
   color: var(--felt-warm);
   font-weight: 700;
+}
+
+.felt-quick-pill.is-gender-pill.is-active {
+  font-weight: 900;
+  color: var(--felt-warm);
+  -webkit-text-stroke: 0.65px currentColor;
 }
 
 .felt-quick-pill:disabled,
