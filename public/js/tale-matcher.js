@@ -112,32 +112,74 @@ export function normalizeNorwegianSpeech(rawText, options = {}) {
         }
     } while (text !== prev);
 
-    // Vanlige ortografiske og dialektale ekvivalenser på hele strengen
+    // Globale dialekt- og stammeekvivalenser som gjelder både arter og stedsnavn
     text = text
+        .replace(/higr/g, 'hegr')
+        .replace(/(?:hovud|hoved|håve|huve)/g, 'hode')
         .replace(/kvit/g, 'vit')
         .replace(/hvit/g, 'vit')
         .replace(/fjøre/g, 'fjere')
-        .replace(/fjære/g, 'fjere')
-        .replace(/skj/g, 'sj')
-        .replace(/øy/g, 'ø')
-        .replace(/au/g, 'ø')
-        .replace(/ei/g, 'e')
-        .replace(/æ/g, 'e');
+        .replace(/fjære/g, 'fjere');
 
     if (mode === 'species') {
+        // Norske og vestlandske dialekt- og nynorsk/bokmål-varianter for fuglenavn
+        // Kjøres før generelle diftong-/ortografireduksjoner (skj->sj, au->ø, æ->e) slik at reglene alltid treffer
         text = text
+            // Hele dialekt- og feltnavn for vanlige arter (utvetydige)
+            // Bruker (?<![a-zæøå]) / (?![a-zæøå]) fremfor \b slik at æ, ø og å håndteres som bokstaver
+            .replace(/(?<![a-zæøå])(?:skjur|skjor|sjur|sjor|skat)[aeo]?(?:n|r|ne)?(?![a-zæøå])/g, 'skjære')
+            .replace(/skjor(?=gauk|gjøk)/g, 'skjære')
+            .replace(/(?<![a-zæøå])sysvort[ae]?n?(?![a-zæøå])/g, 'svarttrost')
+            .replace(/(?<![a-zæøå])(?:talgtit+e?n?|talgokse?n?)(?![a-zæøå])/g, 'kjøttmeis')
+            .replace(/(?<![a-zæøå])(?:tiur(?:en|ar|er)?|røy(?:a|en|er)?)(?![a-zæøå])/g, 'storfugl')
+            .replace(/(?<![a-zæøå])(?:orrhane|orrhøne|århane|århøne|årfugl)(?:n|a|r|ne)?(?![a-zæøå])/g, 'orrfugl')
+            .replace(/(?<![a-zæøå])korp(?:en|ar|er)?(?![a-zæøå])/g, 'ravn')
+            .replace(/(?<![a-zæøå])bergugl[ae]?n?(?![a-zæøå])/g, 'hubro')
+            .replace(/(?<![a-zæøå])(?:mek+regauk|mek+ergauk|horsgauk|hårsgauk)(?:en|ar|er)?(?![a-zæøå])/g, 'enkeltbekkasin')
+            .replace(/(?<![a-zæøå])kvernkall(?:en|ar|er)?(?![a-zæøå])/g, 'fossekall')
+            .replace(/(?<![a-zæøå])domherre(?:n|r)?(?![a-zæøå])/g, 'dompap')
+            .replace(/(?<![a-zæøå])(?:grasand|gressand)(?:a|en)?(?![a-zæøå])/g, 'stokkand')
+            .replace(/(?<![a-zæøå])(?:skit+trast|skit+trost)(?:en|a|ar|er)?(?![a-zæøå])/g, 'gråtrost')
+            .replace(/(?<![a-zæøå])fjerepiplerke(?:n|a)?(?![a-zæøå])/g, 'skjærpiplerke')
+            .replace(/(?<![a-zæøå])gjerdesmutt(?:en|ar|er)?(?![a-zæøå])/g, 'gjerdesmett')
+            .replace(/(?<![a-zæøå])(?:kjeld|tjell|kjell)(?:en|a|ar|er)?(?![a-zæøå])/g, 'tjeld')
+            .replace(/(?<![a-zæøå])(?:efugl|erfugl)(?:en|ar|er)?(?![a-zæøå])/g, 'ærfugl')
+            // Produktive artsstammer (nynorsk, bokmål og dialekt)
+            .replace(/(?:hove|høve|haud)/g, 'hode')
+            .replace(/mås(?=[aeio]|(?![a-zæøå]))/g, 'måk')
+            .replace(/vassong/g, 'vannsang')
+            .replace(/vass/g, 'vann')
             .replace(/song/g, 'sang')
             .replace(/sporv/g, 'spurv')
-            .replace(/vinge/g, 'ving')
-            .replace(/veng/g, 'ving')
+            .replace(/vengje|vinge|veng/g, 'ving')
             .replace(/trast/g, 'trost')
-            .replace(/måse/g, 'måke')
-            .replace(/mås(?=\b|\s)/g, 'måk')
-            .replace(/\bskjur\b/g, 'skjere')
-            .replace(/\bskjor\b/g, 'skjere')
-            .replace(/\bstare\b/g, 'ster')
-            .replace(/stær/g, 'ster')
-            .replace(/svaler/g, 'svale');
+            .replace(/gauk/g, 'gjøk')
+            .replace(/stare/g, 'stær')
+            .replace(/dukk/g, 'dykk')
+            .replace(/fluge/g, 'flue')
+            .replace(/segl/g, 'seil')
+            .replace(/symje/g, 'svømme')
+            .replace(/kross/g, 'kors')
+            .replace(/(?<![a-zæøå])band(?=[a-zæøå])/g, 'bånd')
+            .replace(/halsband/g, 'halsbånd')
+            .replace(/ramn/g, 'ravn')
+            .replace(/tjukk/g, 'tykk')
+            .replace(/(?:auge|auga|øie)/g, 'øye')
+            .replace(/skrikje/g, 'skrike')
+            .replace(/(?:kyrkje|kjerk)/g, 'kirke')
+            .replace(/tjuv/g, 'tyv')
+            .replace(/skei/g, 'skje')
+            .replace(/rjup[ae]/g, 'rype')
+            .replace(/spu[ae]/g, 'spove')
+            .replace(/duv[ae]/g, 'due')
+            .replace(/fesk/g, 'fisk')
+            .replace(/brøst/g, 'bryst')
+            .replace(/jarn/g, 'jern')
+            .replace(/bjerke/g, 'bjørke')
+            .replace(/skau/g, 'skog')
+            .replace(/rau(?!d)(?=[bcdfghjklmnpqrstvwxz])/g, 'raud')
+            .replace(/ødn(?=[aeio]?n?(?![a-zæøå]))/g, 'ørn')
+            .replace(/sval(?:er|u)/g, 'svale');
     } else {
         // Vanlige geografiske etterledd i norske og vestlandske stadnamn
         text = text
@@ -163,6 +205,14 @@ export function normalizeNorwegianSpeech(rawText, options = {}) {
             .replace(/øyen(?=\b|\s)/g, 'ø')
             .replace(/øyna(?=\b|\s)/g, 'ø');
     }
+
+    // Generelle ortografiske og diftong-ekvivalenser på hele strengen
+    text = text
+        .replace(/skj/g, 'sj')
+        .replace(/øy/g, 'ø')
+        .replace(/au/g, 'ø')
+        .replace(/ei/g, 'e')
+        .replace(/æ/g, 'e');
 
     // Slå sammen doble konsonanter (f.eks. kjøttmeis -> kjøtmeis, stokkand -> stokand)
     text = text.replace(/([bcdfghjklmnpqrstvwxz])\1+/g, '$1');
@@ -780,7 +830,11 @@ export function matchSpeciesTranscript(transcript, speciesListOrTargets, options
         if (Math.abs(b.rankScore - a.rankScore) > 0.008) {
             return b.rankScore - a.rankScore;
         }
-        // Ved tilnærmet uavgjort: hovedart slår underart, og mer vanlige arter slår sjeldne
+        // Ved tilnærmet uavgjort: eksakt/klart bedre teksttreff slår mindre presise treff (f.eks. storfugl over orrfugl)
+        if (Math.abs(b.textScore - a.textScore) >= 0.03) {
+            return b.textScore - a.textScore;
+        }
+        // Deretter slår hovedart underart, og mer vanlige arter slår sjeldne
         if (a.isSubspecies !== b.isSubspecies) {
             return a.isSubspecies ? 1 : -1;
         }

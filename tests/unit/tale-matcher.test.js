@@ -70,6 +70,74 @@ describe('normalizeNorwegianSpeech', () => {
     expect(normalizeNorwegianSpeech('Sævarhags vika', { mode: 'locality' }).compact)
       .toBe(normalizeNorwegianSpeech('Sævarhagsvika', { mode: 'locality' }).compact);
   });
+
+  it('normaliserer higre=hegre, håve=hode/hovud og sentrale norske/vestlandske dialektvarianter uten feilkollisjoner', () => {
+    // Eksplisitte dialektkrav: higre = hegre, håve = hode/hovud
+    expect(normalizeNorwegianSpeech('gråhigre').compact)
+      .toBe(normalizeNorwegianSpeech('gråhegre').compact);
+    expect(normalizeNorwegianSpeech('silkehigre').compact)
+      .toBe(normalizeNorwegianSpeech('silkehegre').compact);
+    expect(normalizeNorwegianSpeech('raudhåveand').compact)
+      .toBe(normalizeNorwegianSpeech('rødhodeand').compact);
+    expect(normalizeNorwegianSpeech('raudhovudand').compact)
+      .toBe(normalizeNorwegianSpeech('rødhodeand').compact);
+    expect(normalizeNorwegianSpeech('svarthåvesongar').compact)
+      .toBe(normalizeNorwegianSpeech('svarthodesanger').compact);
+    expect(normalizeNorwegianSpeech('gråhåvevipe').compact)
+      .toBe(normalizeNorwegianSpeech('gråhovudvipe').compact);
+
+    // Måse/måsa, skjor/skjur/sjura, gauk/gjøk, dukkar/dykker, flugesnappar, seglar, krossnebb, auge
+    expect(normalizeNorwegianSpeech('gråmåsa').compact)
+      .toBe(normalizeNorwegianSpeech('gråmåke').compact);
+    expect(normalizeNorwegianSpeech('feskemåsa').compact)
+      .toBe(normalizeNorwegianSpeech('fiskemåke').compact);
+    expect(normalizeNorwegianSpeech('skjur').compact)
+      .toBe(normalizeNorwegianSpeech('skjære').compact);
+    expect(normalizeNorwegianSpeech('skjura').compact)
+      .toBe(normalizeNorwegianSpeech('skjære').compact);
+    expect(normalizeNorwegianSpeech('sjura').compact)
+      .toBe(normalizeNorwegianSpeech('skjære').compact);
+    expect(normalizeNorwegianSpeech('skjorgauk').compact)
+      .toBe(normalizeNorwegianSpeech('skjæregjøk').compact);
+    expect(normalizeNorwegianSpeech('dvergdukkar').compact)
+      .toBe(normalizeNorwegianSpeech('dvergdykker').compact);
+    expect(normalizeNorwegianSpeech('gråflugesnappar').compact)
+      .toBe(normalizeNorwegianSpeech('gråfluesnapper').compact);
+    expect(normalizeNorwegianSpeech('tårnseglar').compact)
+      .toBe(normalizeNorwegianSpeech('tårnseiler').compact);
+    expect(normalizeNorwegianSpeech('kvitaugeand').compact)
+      .toBe(normalizeNorwegianSpeech('hvitøyeand').compact);
+    expect(normalizeNorwegianSpeech('grankrossnebb').compact)
+      .toBe(normalizeNorwegianSpeech('grankorsnebb').compact);
+
+    // Dialekt- og feltnavn
+    expect(normalizeNorwegianSpeech('sysvorta').compact)
+      .toBe(normalizeNorwegianSpeech('svarttrost').compact);
+    expect(normalizeNorwegianSpeech('talgtit').compact)
+      .toBe(normalizeNorwegianSpeech('kjøttmeis').compact);
+    expect(normalizeNorwegianSpeech('tiur').compact)
+      .toBe(normalizeNorwegianSpeech('storfugl').compact);
+    expect(normalizeNorwegianSpeech('røy').compact)
+      .toBe(normalizeNorwegianSpeech('storfugl').compact);
+    expect(normalizeNorwegianSpeech('århøne').compact)
+      .toBe(normalizeNorwegianSpeech('orrfugl').compact);
+    expect(normalizeNorwegianSpeech('storspue').compact)
+      .toBe(normalizeNorwegianSpeech('storspove').compact);
+    expect(normalizeNorwegianSpeech('lirjupe').compact)
+      .toBe(normalizeNorwegianSpeech('lirype').compact);
+    expect(normalizeNorwegianSpeech('ringduve').compact)
+      .toBe(normalizeNorwegianSpeech('ringdue').compact);
+    expect(normalizeNorwegianSpeech('havødn').compact)
+      .toBe(normalizeNorwegianSpeech('havørn').compact);
+    expect(normalizeNorwegianSpeech('raustrupe').compact)
+      .toBe(normalizeNorwegianSpeech('rødstrupe').compact);
+
+    // Ingen falske treff på delstrenger (småspove != småkpove, rødnebbterne != rørnebbterne, røyrdrum != storfugl)
+    expect(normalizeNorwegianSpeech('småspove').compact).not.toContain('måk');
+    expect(normalizeNorwegianSpeech('rødnebbterne').compact).not.toContain('ørn');
+    expect(normalizeNorwegianSpeech('røyrdrum').compact)
+      .toBe(normalizeNorwegianSpeech('rørdrum').compact);
+  });
 });
 
 describe('levenshteinDistance', () => {
