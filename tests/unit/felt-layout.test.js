@@ -326,9 +326,9 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(savedSize.heightPx).toBe(232);
     expect(document.querySelector('.section-observasjon').style.getPropertyValue('--felt-kb-h')).toBe('232px');
 
-    // Trykk Neste/Lukk -> velger beste treff og lukker tastaturet så bunnmenyen kommer tilbake
+    // Trykk Neste/Lat att -> velger beste treff og lukker tastaturet så bunnmenyen kommer tilbake
     const enterBtn = kbWrap.querySelector('#felt-kb-enter-btn');
-    expect(enterBtn.textContent).toBe('↵ Neste/Lukk');
+    expect(enterBtn.textContent).toBe('↵ Neste/Lat att');
     enterBtn.click();
     expect(chooseItemMock).toHaveBeenCalledTimes(1);
     expect(kbWrap.hidden).toBe(true);
@@ -1509,7 +1509,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(arterHtml).toContain('500ms');
   });
 
-  it('beholder blå farge (#2563eb) på valgt privat lokalitet etter gjenåpning selv uten isMine på direkte coords', async () => {
+  it('beholder gul farge (#eab308) på valgt privat lokalitet etter gjenåpning selv uten isMine på direkte coords', async () => {
     const circleMarkerMock = vi.fn(() => ({ addTo: vi.fn() }));
     window.L = {
       map: vi.fn(() => ({ setView: vi.fn(), invalidateSize: vi.fn() })),
@@ -1543,11 +1543,11 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       await Promise.resolve();
 
       const mapCard = document.getElementById('felt-mini-map-card');
-      expect(mapCard.dataset.siteColor).toBe('#2563eb');
+      expect(mapCard.dataset.siteColor).toBe('#eab308');
       expect(state.currentPlaceCoords.isMine).toBe(true);
       expect(circleMarkerMock).toHaveBeenLastCalledWith(
         [59.795, 5.205],
-        expect.objectContaining({ fillColor: '#2563eb' })
+        expect.objectContaining({ fillColor: '#eab308' })
       );
     } finally {
       delete window.L;
