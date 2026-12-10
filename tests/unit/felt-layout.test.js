@@ -1082,6 +1082,10 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
         'felt-mini-map-zoom-out',
       ]);
 
+      // GPS-ikonet i minikartet matcher posisjonsikonet i hovedkartet (r="7" + 4 streker)
+      expect(document.querySelector('#felt-mini-map-recenter svg circle')?.getAttribute('r')).toBe('7');
+      expect(document.querySelectorAll('#felt-mini-map-recenter svg line').length).toBe(4);
+
       document.getElementById('felt-mini-map-zoom-in').click();
       document.getElementById('felt-mini-map-zoom-out').click();
       expect(zoomInMock).toHaveBeenCalledTimes(1);
