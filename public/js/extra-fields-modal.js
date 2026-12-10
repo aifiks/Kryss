@@ -16,6 +16,7 @@ if (extraModal && extraOpenBtn && extraCloseBtn) {
     document.getElementById('extra-interesting'),
     document.getElementById('extra-not-refound'),
     document.getElementById('extra-not-found'),
+    document.getElementById('extra-secondhand'),
   ].filter(Boolean);
   const extraPrivateComment = document.getElementById('extra-private-comment');
   const extraComment = document.getElementById('extra-comment');
