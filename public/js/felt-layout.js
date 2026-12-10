@@ -1844,19 +1844,19 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const clientW = ageScrollEl.clientWidth || 0;
     const maxScroll = Math.max(0, (ageScrollEl.scrollWidth || 0) - clientW);
     if (maxScroll <= 0) return 0;
-    const idx4K = pills.findIndex((b) => b.dataset.feltAge === '4K');
-    if (idx4K >= 0) {
-      const btn4K = pills[idx4K];
-      if (btn4K.offsetLeft > 0) {
-        const rightEdge = btn4K.offsetWidth > 0 && clientW > 0
-          ? btn4K.offsetLeft + btn4K.offsetWidth - clientW
-          : btn4K.offsetLeft;
-        const candidate = rightEdge > 0 ? rightEdge : btn4K.offsetLeft;
+    const idx2KMinus = pills.findIndex((b) => b.dataset.feltAge === '2K-');
+    if (idx2KMinus >= 0) {
+      const btn2KMinus = pills[idx2KMinus];
+      if (btn2KMinus.offsetLeft > 0) {
+        const rightEdge = btn2KMinus.offsetWidth > 0 && clientW > 0
+          ? btn2KMinus.offsetLeft + btn2KMinus.offsetWidth - clientW
+          : btn2KMinus.offsetLeft;
+        const candidate = rightEdge > 0 ? rightEdge : btn2KMinus.offsetLeft;
         return Math.min(maxScroll, Math.max(0, candidate));
       }
       if (ageScrollEl.scrollWidth > 0) {
-        const rightApprox = Math.round(((idx4K + 1) / pills.length) * ageScrollEl.scrollWidth - clientW);
-        const approx = rightApprox > 0 ? rightApprox : Math.round((idx4K / pills.length) * ageScrollEl.scrollWidth);
+        const rightApprox = Math.round(((idx2KMinus + 1) / pills.length) * ageScrollEl.scrollWidth - clientW);
+        const approx = rightApprox > 0 ? rightApprox : Math.round((idx2KMinus / pills.length) * ageScrollEl.scrollWidth);
         return Math.min(maxScroll, Math.max(0, approx));
       }
     }
@@ -1913,7 +1913,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         return;
       }
       const durationMs = 1500;
-      const sweepFrom4K = fromStart && sweepStart > 0;
+      const sweepFromIntro = fromStart && sweepStart > 0;
       const split = 0.68;
       const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
       let startTime = null;
@@ -1926,7 +1926,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         if (startTime === null) startTime = current;
         const progress = Math.min(1, Math.max(0, (current - startTime) / durationMs));
         let nextLeft;
-        if (sweepFrom4K) {
+        if (sweepFromIntro) {
           if (progress <= split) {
             const p1 = easeInOut(progress / split);
             nextLeft = sweepStart * (1 - p1);
@@ -3517,58 +3517,6 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           closeSheet();
         });
       });
-
-      // Animasjon: mjuk rulling frå 2K- via Egg til 1K når aldersarket opnar
-      const wrap = body.querySelector('#felt-age-sheet-wrap');
-      const btn2kMinus = body.querySelector('[data-age-val="2K-"]');
-      const btnEgg = body.querySelector('[data-age-val="Egg"]');
-      const btn1k = body.querySelector('[data-age-val="1K"]');
-      const reduceMotion = typeof window !== 'undefined'
-        && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-
-      if (wrap && btn2kMinus && btnEgg && btn1k && !reduceMotion && typeof requestAnimationFrame === 'function') {
-        let cancelled = false;
-        const cancelAnim = () => { cancelled = true; };
-        ['pointerdown', 'touchstart', 'wheel'].forEach((ev) => {
-          wrap.addEventListener(ev, cancelAnim, { once: true, passive: true });
-        });
-
-        const animateScroll = (fromY, toY, durationMs, onDone) => {
-          const start = performance.now();
-          const step = (now) => {
-            if (cancelled) return;
-            const p = Math.min(1, (now - start) / durationMs);
-            const eased = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-            wrap.scrollTop = fromY + (toY - fromY) * eased;
-            if (p < 1) {
-              requestAnimationFrame(step);
-            } else if (onDone) {
-              onDone();
-            }
-          };
-          requestAnimationFrame(step);
-        };
-
-        requestAnimationFrame(() => {
-          if (cancelled) return;
-          const maxScroll = Math.max(0, wrap.scrollHeight - wrap.clientHeight);
-          const wrapRect = wrap.getBoundingClientRect();
-          const offsetTopFor = (el) => {
-            const top = el.getBoundingClientRect().top - wrapRect.top + wrap.scrollTop;
-            return Math.max(0, Math.min(maxScroll, top - 6));
-          };
-          const y2kMinus = offsetTopFor(btn2kMinus);
-          const yEgg = offsetTopFor(btnEgg);
-          const y1k = offsetTopFor(btn1k);
-          wrap.scrollTop = y2kMinus;
-          setTimeout(() => {
-            if (cancelled) return;
-            animateScroll(y2kMinus, yEgg, 380, () => {
-              animateScroll(yEgg, y1k, 360);
-            });
-          }, 120);
-        });
-      }
     });
   }
 

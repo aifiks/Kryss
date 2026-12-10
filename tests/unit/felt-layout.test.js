@@ -504,10 +504,10 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       expect(ageScroll.hasAttribute('data-mer-venstre')).toBe(true);
       expect(ageScroll.hasAttribute('data-mer-hoyre')).toBe(true);
 
-      // Velg ein ny art -> startar frå 4K (360), glir mjukt til Egg (0) og tilbake til 1K til venstre (80) over 1,5 s
+      // Velg ein ny art -> startar frå 2K- (160), glir mjukt til Egg (0) og tilbake til 1K til venstre (80) over 1,5 s
       state.selectedSpecies = { taxonName: 'Gråmåke', nynorsk: 'gråmåse' };
       ctrl.syncAll();
-      expect(ageScroll.scrollLeft).toBe(360);
+      expect(ageScroll.scrollLeft).toBe(160);
 
       vi.advanceTimersByTime(1040);
       expect(ageScroll.scrollLeft).toBeLessThan(15);
@@ -526,7 +526,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       expect(ageScroll.scrollLeft).toBe(80);
 
       // Mobilflyt: tastatur er ope (cockpit er display:none -> bredde 0) når ny art blir valt.
-      // Animasjonen skal ikkje bli slukt i skjul, men køyra 1,5 s frå 4K (360) via Egg (0) til 1K (80) når tastaturet lukkast.
+      // Animasjonen skal ikkje bli slukt i skjul, men køyra 1,5 s frå 2K- (160) via Egg (0) til 1K (80) når tastaturet lukkast.
       ctrl.openThumbKeyboard();
       Object.defineProperty(ageScroll, 'clientWidth', { configurable: true, value: 0 });
       Object.defineProperty(ageScroll, 'scrollWidth', { configurable: true, value: 0 });
@@ -540,7 +540,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       Object.defineProperty(ageScroll, 'scrollWidth', { configurable: true, value: 560 });
       Object.defineProperty(btn1K, 'offsetLeft', { configurable: true, value: 80 });
       ctrl.closeKeyboard();
-      expect(ageScroll.scrollLeft).toBe(360);
+      expect(ageScroll.scrollLeft).toBe(160);
 
       vi.advanceTimersByTime(1040);
       expect(ageScroll.scrollLeft).toBeLessThan(15);
