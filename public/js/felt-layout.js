@@ -522,6 +522,22 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
   }
 
+  function savePrivateShapesCacheEntries(entries) {
+    try {
+      const current = loadPrivateShapesCacheMap() || {};
+      for (const [sid, form] of Object.entries(entries)) {
+        current[sid] = form;
+      }
+      const keys = Object.keys(current);
+      if (keys.length > 500) {
+        keys.slice(0, keys.length - 500).forEach((k) => delete current[k]);
+      }
+      localStorage.setItem('ao_private_shapes_v1', JSON.stringify(current));
+    } catch {
+      // Ignorer lagringsfeil
+    }
+  }
+
   function enrichSiteWithCachedShape(site, shapesMap) {
     if (!site || typeof site !== 'object' || !shapesMap) return site;
     const sid = site.id != null && site.id !== '' ? String(site.id) : '';
@@ -555,7 +571,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           : null;
     const isMine = Boolean(obj.isMine);
     const rawPriv = obj.raw?.isPrivate ?? obj.raw?.IsPrivate ?? obj.isPrivate;
-    const isPrivate = isMine || rawPriv === true || rawPriv === 'true';
+    const isPrivate = rawPriv === true || rawPriv === 'true';
     const rawSuper = obj.isSuper ?? obj.raw?.isSuper ?? obj.raw?.IsSuper;
     const isSuper = rawSuper === true || rawSuper === 'true';
     return {
@@ -583,11 +599,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         const site = enrichSiteWithCachedShape(rawSite, shapesMap);
         if (targetId && site.id != null && String(site.id) === targetId) {
           const g = parseGeoCandidate(site);
-          if (g) return { ...g, isMine: true, isPrivate: true };
+          if (g) return { ...g, isMine: true };
         }
         if (targetName && typeof site.name === 'string' && site.name.trim().toLowerCase() === targetName) {
           const g = parseGeoCandidate(site);
-          if (g) return { ...g, isMine: true, isPrivate: true };
+          if (g) return { ...g, isMine: true };
         }
       }
     } catch {
@@ -623,7 +639,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
             const enriched = {
               ...direct,
               isMine: true,
-              isPrivate: true,
+              isPrivate: Boolean(direct.isPrivate || privMatch.isPrivate),
               acc: direct.acc || privMatch.acc,
               polygon: direct.polygon || privMatch.polygon,
             };
@@ -790,7 +806,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       const shapesMap = loadPrivateShapesCacheMap();
       return list
         .filter((s) => s && typeof s === 'object')
-        .map((s) => enrichSiteWithCachedShape({ ...s, isMine: true, isPrivate: true }, shapesMap));
+        .map((s) => enrichSiteWithCachedShape({ ...s, isMine: true }, shapesMap));
     } catch {
       return [];
     }
@@ -1263,6 +1279,61 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     return out;
   }
 
+  const miniMapShapeFetchedIds = new Set();
+
+  async function fetchMissingPrivateShapesForMiniMap() {
+    if (typeof isOfflineMode === 'function' && isOfflineMode()) return;
+    if (!miniMap || typeof miniMap.getBounds !== 'function' || typeof fetch !== 'function') return;
+    const zoom = typeof miniMap.getZoom === 'function' ? miniMap.getZoom() : 15;
+    if (Number.isFinite(zoom) && zoom < 12) return;
+    const bounds = miniMap.getBounds();
+    if (!bounds || typeof bounds.getNorth !== 'function') return;
+    const north = bounds.getNorth();
+    const south = bounds.getSouth();
+    const east = bounds.getEast();
+    const west = bounds.getWest();
+    if (![north, south, east, west].every(Number.isFinite)) return;
+    if (north - south > 0.5 || east - west > 1.0) return;
+
+    const entries = collectAllKnownMiniMapSites();
+    const missingIds = entries
+      .filter(({ site, geo }) => (geo.isPrivate || geo.isMine) && !(geo.polygon && geo.polygon.length >= 3))
+      .filter(({ geo }) => geo.lat >= south && geo.lat <= north && geo.lon >= west && geo.lon <= east)
+      .map(({ site }) => (site.id != null ? String(site.id) : ''))
+      .filter((sid) => /^\d+$/.test(sid) && !miniMapShapeFetchedIds.has(sid))
+      .slice(0, 200);
+
+    if (!missingIds.length) return;
+    missingIds.forEach((sid) => miniMapShapeFetchedIds.add(sid));
+
+    try {
+      const qs = new URLSearchParams({
+        north: north.toFixed(5),
+        south: south.toFixed(5),
+        east: east.toFixed(5),
+        west: west.toFixed(5),
+        ids: missingIds.join(','),
+      });
+      const resp = await fetch(`/api/private-site-shapes?${qs.toString()}`);
+      if (!resp.ok) {
+        missingIds.forEach((sid) => miniMapShapeFetchedIds.delete(sid));
+        return;
+      }
+      const data = await resp.json();
+      const shapes = (data && data.shapes) || {};
+      const toSave = {};
+      for (const sid of missingIds) {
+        toSave[sid] = shapes[sid] || { polygon: null, radius: null };
+      }
+      savePrivateShapesCacheEntries(toSave);
+      if (miniMap && window.L) {
+        applyMiniMapView(window.L, resolveSelectedSiteGeo(), { forceCenter: false });
+      }
+    } catch {
+      missingIds.forEach((sid) => miniMapShapeFetchedIds.delete(sid));
+    }
+  }
+
   function applyMiniMapFetchedSites(sites, { merge = true } = {}) {
     if (!Array.isArray(sites) || sites.length === 0) return;
     if (merge) {
@@ -1281,6 +1352,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (miniMap && window.L) {
       applyMiniMapView(window.L, resolveSelectedSiteGeo(), { forceCenter: false });
     }
+    fetchMissingPrivateShapesForMiniMap();
     document.dispatchEvent(new CustomEvent('lokalitet:posisjon-oppdatert'));
   }
 
@@ -1293,6 +1365,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           : typeof apiModule.fetchAoSites === 'function'
             ? apiModule.fetchAoSites
             : null;
+      const ensureTokens =
+        typeof apiModule.ensureAoPrivateSites === 'function'
+          ? apiModule.ensureAoPrivateSites
+          : undefined;
       const radius = Math.max(3000, Number(appState.currentAoSizeMeters) || 1000);
       const seq = ++miniMapFetchSeq;
       lastMiniMapFetchedCenter = { lat, lon };
@@ -1311,6 +1387,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       if (typeof fetchLocationsWithNetworkMode === 'function' && fetchOnline) {
         return Promise.resolve(
           fetchLocationsWithNetworkMode(lat, lon, radius, {
+            ensureTokens,
             fetchOnline,
             persistOpportunistic: true,
             onCachedSites(cachedSites) {
@@ -3339,9 +3416,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         if (pinnedNameEl) {
           const isPrivate = Boolean(
             geo?.isPrivate ||
-            geo?.isMine ||
-            appState.currentPlaceCoords?.isPrivate ||
-            appState.currentPlaceCoords?.isMine,
+            appState.currentPlaceCoords?.isPrivate,
           );
           pinnedNameEl.textContent = isPrivate && !/\(Privat\)\s*$/i.test(rawName)
             ? `${rawName} (Privat)`
