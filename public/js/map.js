@@ -693,7 +693,7 @@ if (isObservationsOverviewMode) {
     userLocationPane.style.display = '';
     if (!overviewUserMarker) {
       overviewUserMarker = L.circleMarker([pos.lat, pos.lon], {
-        pane: 'userLocationPane', color: '#ffffff', fillColor: '#3b82f6', fillOpacity: 0.9, radius: 9, weight: 3,
+        pane: 'userLocationPane', color: '#ffffff', fillColor: '#ef4444', fillOpacity: 0.9, radius: 9, weight: 3,
       }).addTo(map);
     } else {
       overviewUserMarker.setLatLng([pos.lat, pos.lon]);
@@ -868,7 +868,7 @@ function updateUserPositionOnMap({ lat, lon, accuracy }) {
 
   if (!userMarker) {
     userMarker = L.circleMarker([lat, lon], {
-      pane: 'userLocationPane', color: '#ffffff', fillColor: '#3b82f6', fillOpacity: 1, radius: 13, weight: 4,
+      pane: 'userLocationPane', color: '#ffffff', fillColor: '#ef4444', fillOpacity: 1, radius: 13, weight: 4,
     }).addTo(map);
   } else {
     userMarker.setLatLng([lat, lon]);
@@ -951,8 +951,79 @@ if (typeof navigator !== 'undefined' && 'geolocation' in navigator && typeof nav
   });
 }
 
+let gpsToggleTarget = 'gps'; // 'gps' | 'site'
+
+function resolveSelectedSiteCoords() {
+  if (
+    data?.selectedSite &&
+    typeof data.selectedSite.lat === 'number' &&
+    typeof data.selectedSite.lon === 'number'
+  ) {
+    return {
+      lat: data.selectedSite.lat,
+      lon: data.selectedSite.lon,
+      name: data.selectedSite.name || '',
+    };
+  }
+  try {
+    const rawPlace = localStorage.getItem('current_place_v1');
+    if (rawPlace) {
+      const parsed = JSON.parse(rawPlace);
+      if (
+        parsed?.coords &&
+        typeof parsed.coords.lat === 'number' &&
+        typeof parsed.coords.lon === 'number'
+      ) {
+        return {
+          lat: parsed.coords.lat,
+          lon: parsed.coords.lon,
+          name: parsed.placeName || '',
+        };
+      }
+      if (parsed?.placeId != null && renderedSiteGeoById.has(String(parsed.placeId))) {
+        const g = renderedSiteGeoById.get(String(parsed.placeId));
+        return { lat: g.lat, lon: g.lon, name: parsed.placeName || '' };
+      }
+      if (parsed?.placeName) {
+        const g = renderedSiteGeoByName.get(String(parsed.placeName).trim().toLowerCase());
+        if (g) return { lat: g.lat, lon: g.lon, name: parsed.placeName };
+      }
+    }
+  } catch {
+    // Ignorer ugyldig localStorage
+  }
+  return null;
+}
+
+function updateGpsToggleButtonUi(siteTarget) {
+  const btn = document.getElementById('gps-recenter-btn');
+  if (!btn) return;
+  const showingSiteNext = gpsToggleTarget === 'site' && Boolean(siteTarget);
+  btn.classList.toggle('is-at-gps', showingSiteNext);
+  const label = showingSiteNext
+    ? (siteTarget.name ? `Tilbake til ${siteTarget.name}` : 'Tilbake til valgt lokalitet')
+    : 'Sentrer på min posisjon (GPS)';
+  btn.title = label;
+  btn.setAttribute('aria-label', label);
+}
+
 function recenterToGps() {
   const btn = document.getElementById('gps-recenter-btn');
+  const selectedSite = resolveSelectedSiteCoords();
+
+  if (gpsToggleTarget === 'site' && selectedSite) {
+    userHasMovedMap = true;
+    const targetZoom = Math.max(map.getZoom(), GEOLOCATION_ZOOM_LEVEL);
+    if (typeof map.flyTo === 'function') {
+      map.flyTo([selectedSite.lat, selectedSite.lon], targetZoom, { duration: 1.0 });
+    } else {
+      map.setView([selectedSite.lat, selectedSite.lon], targetZoom, { animate: true });
+    }
+    gpsToggleTarget = 'gps';
+    updateGpsToggleButtonUi(selectedSite);
+    return;
+  }
+
   if (btn) btn.classList.add('is-locating');
 
   if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
@@ -969,6 +1040,7 @@ function recenterToGps() {
     (pos) => {
       if (btn) btn.classList.remove('is-locating');
       if (!pos || !pos.coords) return;
+      userHasMovedMap = true;
       const { latitude, longitude, accuracy } = pos.coords;
       updateUserPositionOnMap({ lat: latitude, lon: longitude, accuracy });
       const targetZoom = Math.max(map.getZoom(), GEOLOCATION_ZOOM_LEVEL);
@@ -976,6 +1048,11 @@ function recenterToGps() {
         map.flyTo([latitude, longitude], targetZoom, { duration: 1.0 });
       } else {
         map.setView([latitude, longitude], targetZoom, { animate: true });
+      }
+      const siteAfter = resolveSelectedSiteCoords();
+      if (siteAfter) {
+        gpsToggleTarget = 'site';
+        updateGpsToggleButtonUi(siteAfter);
       }
     },
     (err) => {
@@ -1206,15 +1283,16 @@ function renderSites(sitesToRender, { fitToBounds = false } = {}) {
       if (site.id != null) renderedSiteGeoById.set(String(site.id), geoEntry);
       if (site.name) renderedSiteGeoByName.set(String(site.name).trim().toLowerCase(), geoEntry);
 
-      let markerColor, polygonColor;
-      if (isMine) {
-        markerColor = 'blue'; polygonColor = '#2563eb';
-      } else if (isPrivate) {
-        markerColor = 'grey'; polygonColor = '#9ca3af';
-      } else if (site.isSuper) {
-        markerColor = 'orange'; polygonColor = '#f97316';
+      let polygonColor, strokeColor;
+      if (site.isSuper) {
+        polygonColor = '#15803d'; // Superlokalitet: mørkegrøn
+        strokeColor = '#052e16';
+      } else if (isPrivate || isMine) {
+        polygonColor = '#eab308'; // Privat lokalitet: gul
+        strokeColor = '#713f12';
       } else {
-        markerColor = 'green'; polygonColor = '#22c55e';
+        polygonColor = '#22c55e'; // Ålmen fuglelokalitet: grøn
+        strokeColor = '#14532d';
       }
 
       const siteName = site.name || t('map.unknown_site');
@@ -1238,7 +1316,7 @@ function renderSites(sitesToRender, { fitToBounds = false } = {}) {
         const leafletCoords = site.raw.polygonCoordinates.map(coord => [coord[1], coord[0]]);
         const polygon = L.polygon(leafletCoords, {
           pane: 'sitePolygonPane',
-          color: polygonColor, weight: 2, opacity: 0.8, fillColor: polygonColor, fillOpacity: 0.15
+          color: polygonColor, weight: 2, opacity: 0.85, fillColor: polygonColor, fillOpacity: 0.16
         }).addTo(siteShapesGroup).bindPopup(popupHtml);
         polygon.on('click', () => { if (visNavn(visning)) selectLocation(siteName, site.id ?? null, isMine); });
         polygonLayers.push(polygon);
@@ -1250,14 +1328,15 @@ function renderSites(sitesToRender, { fitToBounds = false } = {}) {
         if (!isNaN(accuracyM) && accuracyM > 0) {
           const radiusCircle = L.circle([lat, lon], {
             pane: 'siteRadiusPane',
-            radius: accuracyM, color: polygonColor, weight: 2, opacity: 0.8, fillColor: polygonColor, fillOpacity: 0.12, dashArray: '5 5'
+            radius: accuracyM, color: polygonColor, weight: 2, opacity: 0.85, fillColor: polygonColor, fillOpacity: 0.14, dashArray: '5 5'
           }).addTo(siteShapesGroup).bindPopup(popupHtml);
           radiusCircle.on('click', () => { if (visNavn(visning)) selectLocation(siteName, site.id ?? null, isMine); });
           siteShapeLayers.push(radiusCircle);
         }
       }
 
-      const markerIconUrl = `https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-${markerColor}.png`;
+      const pinSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25 41" width="25" height="41"><path d="M12.5 0C5.6 0 0 5.6 0 12.5c0 9.4 12.5 28.5 12.5 28.5S25 21.9 25 12.5C25 5.6 19.4 0 12.5 0z" fill="${polygonColor}" stroke="${strokeColor}" stroke-width="1.5"/><circle cx="12.5" cy="12.5" r="4.8" fill="#ffffff"/></svg>`;
+      const markerIconUrl = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(pinSvg)}`;
       // Polygon-lokaliteter får ingen synlig nål i «senteret»: polygonet er selve markeringen.
       // En usynlig anker-markør beholdes, slik at navnelappen og samlesirkelen fortsatt virker.
       const marker = L.marker([lat, lon], hasPolygon
@@ -1268,8 +1347,8 @@ function renderSites(sitesToRender, { fitToBounds = false } = {}) {
           }
         : {
             icon: L.icon({
-              iconUrl: markerIconUrl, shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
-              iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34], shadowSize: [41, 41]
+              iconUrl: markerIconUrl,
+              iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34]
             })
           }).addTo(siteLayerGroup);
       if (!hasPolygon) marker.bindPopup(popupHtml);

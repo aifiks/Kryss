@@ -1071,26 +1071,29 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
         expect.objectContaining({ fillColor: '#22c55e', className: 'felt-site-dot-pulse' })
       );
 
-      // Egen privat -> blå (#2563eb)
+      // Egen privat -> gul (#eab308)
       state.currentPlaceName = 'Min privat';
       state.currentPlaceId = 2;
       dom.placeInput.value = 'Min privat';
       document.dispatchEvent(new CustomEvent('lokalitet:valgt'));
-      expect(mapCard.dataset.siteColor).toBe('#2563eb');
+      expect(mapCard.dataset.siteColor).toBe('#eab308');
 
-      // Andres privat -> grå (#9ca3af)
+      // Andres privat -> gul (#eab308)
       state.currentPlaceName = 'Andres privat';
       state.currentPlaceId = 3;
       dom.placeInput.value = 'Andres privat';
       document.dispatchEvent(new CustomEvent('lokalitet:valgt'));
-      expect(mapCard.dataset.siteColor).toBe('#9ca3af');
+      expect(mapCard.dataset.siteColor).toBe('#eab308');
 
-      // Superlokalitet -> oransje (#f97316)
+      // Superlokalitet -> mørkegrøn (#15803d)
       state.currentPlaceName = 'Superlok';
       state.currentPlaceId = 4;
       dom.placeInput.value = 'Superlok';
       document.dispatchEvent(new CustomEvent('lokalitet:valgt'));
-      expect(mapCard.dataset.siteColor).toBe('#f97316');
+      expect(mapCard.dataset.siteColor).toBe('#15803d');
+
+      // Tastatur-lukkeknapp viser «Lat att» på nynorsk
+      expect(document.getElementById('felt-kb-close-btn').textContent).toBe('Lat att');
     } finally {
       delete window.L;
     }

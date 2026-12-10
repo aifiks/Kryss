@@ -2066,7 +2066,11 @@ body.layout-tommel.page-report[data-hand="left"] .felt-kb-size-group {
 }
 
 .felt-kb-mini-btn.is-close-btn {
-  font-size: 14px;
+  width: auto;
+  min-width: 44px;
+  padding: 0 9px;
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 .felt-kb-keys {
@@ -2492,6 +2496,8 @@ body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) #results.re
   flex-direction: column;
   gap: 8px;
   width: 82%;
+  max-height: 210px;
+  overflow-y: auto;
   margin-left: auto;
 }
 

@@ -285,8 +285,12 @@
     }
     .gps-recenter-btn.is-locating {
       animation: pulse-gps-recenter 1.2s infinite ease-in-out;
-      color: #2563eb;
-      border-color: #2563eb;
+      color: #ef4444;
+      border-color: #ef4444;
+    }
+    .gps-recenter-btn.is-at-gps {
+      color: #ef4444;
+      border-color: rgba(239, 68, 68, 0.55);
     }
     @keyframes pulse-gps-recenter {
       0% { transform: scale(1); }
@@ -296,7 +300,7 @@
 
     /* Custom marker styling via Leaflet */
     .user-marker {
-      background-color: #3b82f6;
+      background-color: #ef4444;
       border: 3px solid white;
       border-radius: 50%;
       width: 20px;
@@ -1396,7 +1400,7 @@
        egen HTTP-cache holde fast på en utdatert map.js i opptil 4 timer etter deploy,
        selv om siden lastes på nytt — helt til noe endrer selve URL-en. Samme mønster
        som main.js i index.html. -->
-  <script type="module" src="/js/map.js?v=v1.75.26"></script>
+  <script type="module" src="/js/map.js?v=v1.75.27"></script>
   <script>
     (function() {
       var banner = document.getElementById('map-species-group-banner');

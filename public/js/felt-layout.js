@@ -19,7 +19,7 @@
  *    (med Send inn-boksen rett under lista, i tillegg til egen Send inn-fane).
  */
 
-import { t } from './i18n.js?v=v1.75.19';
+import { t } from './i18n.js?v=v1.75.27';
 import {
   loadActivityPills,
   saveActivityPills,
@@ -187,16 +187,14 @@ function saveActivityRow1Count(count, gid) {
 }
 
 /**
- * Finn samme lokalitetsfarge som i hovedkartet (map.js):
- * - Egen privat lokalitet: blå (#2563eb)
- * - Andres private lokalitet: grå (#9ca3af)
- * - Superlokalitet: oransje (#f97316)
- * - Vanlig offentlig lokalitet: grønn (#22c55e)
+ * Finn samme lokalitetsfarge som på Artsobservasjoner og i hovedkartet (map.js):
+ * - Superlokalitet: mørkegrøn (#15803d)
+ * - Privat lokalitet (egen og andres): gul (#eab308)
+ * - Ålmen fuglelokalitet: grøn (#22c55e)
  */
 export function resolveSiteColor(geo) {
-  if (geo?.isMine) return '#2563eb';
-  if (geo?.isPrivate) return '#9ca3af';
-  if (geo?.isSuper) return '#f97316';
+  if (geo?.isSuper) return '#15803d';
+  if (geo?.isPrivate || geo?.isMine) return '#eab308';
   return '#22c55e';
 }
 
@@ -737,10 +735,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (Number.isFinite(acc) && acc > 5 && acc <= 500 && typeof L.circle === 'function') {
       L.circle([userPos.lat, userPos.lon], {
         radius: acc,
-        color: '#2563eb',
+        color: '#ef4444',
         weight: 1.5,
         opacity: 0.45,
-        fillColor: '#3b82f6',
+        fillColor: '#ef4444',
         fillOpacity: 0.12,
         interactive: false,
         ...userPaneOpts,
@@ -750,7 +748,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       radius: 5.5,
       color: '#ffffff',
       weight: 2,
-      fillColor: '#2563eb',
+      fillColor: '#ef4444',
       fillOpacity: 0.95,
       interactive: false,
       ...userPaneOpts,
@@ -3017,6 +3015,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       osKbBtn.title = sysLbl;
       osKbBtn.setAttribute('aria-label', sysLbl);
     }
+    const kbCloseBtn = thumbKbWrap.querySelector('#felt-kb-close-btn');
+    if (kbCloseBtn) {
+      const closeLbl = t('common.close');
+      kbCloseBtn.textContent = closeLbl;
+      kbCloseBtn.title = closeLbl;
+      kbCloseBtn.setAttribute('aria-label', closeLbl);
+    }
     kbResizeHandle.title = t('felt.kb.resize_title');
   }
 
@@ -3413,11 +3418,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }));
 
     const html = `
-      <div class="felt-age-sheet-wrap">
+      <div class="felt-age-sheet-wrap" id="felt-age-sheet-wrap">
         <div class="felt-chip-grid felt-age-other-grid">
           ${allOptions
             .map(
-              (o) => `<button type="button" class="felt-chip-btn${o.active ? ' is-active' : ''}" data-sel-idx="${o.idx}" ${o.disabled ? 'disabled' : ''}>${escapeHtml(o.label)}</button>`
+              (o) => `<button type="button" class="felt-chip-btn${o.active ? ' is-active' : ''}" data-sel-idx="${o.idx}" data-age-val="${escapeHtml(o.value)}" ${o.disabled ? 'disabled' : ''}>${escapeHtml(o.label)}</button>`
             )
             .join('')}
         </div>
@@ -3431,6 +3436,50 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           closeSheet();
         });
       });
+
+      // Animasjon: mjuk rulling frå 2K- via Egg til 1K når aldersarket opnar
+      const wrap = body.querySelector('#felt-age-sheet-wrap');
+      const btn2kMinus = body.querySelector('[data-age-val="2K-"]');
+      const btnEgg = body.querySelector('[data-age-val="Egg"]');
+      const btn1k = body.querySelector('[data-age-val="1K"]');
+      const reduceMotion = typeof window !== 'undefined'
+        && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+
+      if (wrap && btn2kMinus && btnEgg && btn1k && !reduceMotion && typeof requestAnimationFrame === 'function') {
+        let cancelled = false;
+        const cancelAnim = () => { cancelled = true; };
+        ['pointerdown', 'touchstart', 'wheel'].forEach((ev) => {
+          wrap.addEventListener(ev, cancelAnim, { once: true, passive: true });
+        });
+
+        const offsetTopFor = (el) => Math.max(0, el.offsetTop - wrap.offsetTop - 8);
+        const animateScroll = (fromY, toY, durationMs, onDone) => {
+          const start = performance.now();
+          const step = (now) => {
+            if (cancelled) return;
+            const p = Math.min(1, (now - start) / durationMs);
+            const eased = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+            wrap.scrollTop = fromY + (toY - fromY) * eased;
+            if (p < 1) {
+              requestAnimationFrame(step);
+            } else if (onDone) {
+              onDone();
+            }
+          };
+          requestAnimationFrame(step);
+        };
+
+        requestAnimationFrame(() => {
+          if (cancelled) return;
+          const y2kMinus = offsetTopFor(btn2kMinus);
+          const yEgg = offsetTopFor(btnEgg);
+          const y1k = offsetTopFor(btn1k);
+          wrap.scrollTop = y2kMinus;
+          animateScroll(y2kMinus, yEgg, 360, () => {
+            animateScroll(yEgg, y1k, 360);
+          });
+        });
+      }
     });
   }
 

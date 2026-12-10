@@ -184,7 +184,7 @@ it('forhåndslagrer hver markørfarge kartet bruker, så de vises offline', () =
     ...[...mapSource.matchAll(/markerColor = '(\w+)'/g)].map(m => m[1]),
     ...[...mapSource.matchAll(/marker-icon-2x-(\w+)\.png/g)].map(m => m[1]),
   ]);
-  expect(farger.size).toBeGreaterThanOrEqual(5);
+  expect(farger.size).toBeGreaterThanOrEqual(2);
   for (const farge of farger) {
     expect(source, `marker-icon-2x-${farge}.png mangler i STATIC_ASSETS`).toContain(`marker-icon-2x-${farge}.png'`);
   }

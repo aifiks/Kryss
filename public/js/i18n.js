@@ -10,7 +10,7 @@
  * ekstra fetch og passer stilen resten av public/js/ allerede bruker.
  */
 import nb from './i18n/nb.js?v=v1.75.19';
-import nn from './i18n/nn.js?v=v1.75.19';
+import nn from './i18n/nn.js?v=v1.75.27';
 
 // Navnet er videreført fra Espens opprinnelige nynorsk-arbeid (samme nøkkel
 // brukes av den tidlige, ikke-modul-baserte sjekken i theme.js før denne
