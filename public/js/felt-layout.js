@@ -198,6 +198,12 @@ export function resolveSiteColor(geo) {
   return '#22c55e';
 }
 
+function resolveSiteStrokeColor(geo) {
+  if (geo?.isSuper) return '#052e16';
+  if (geo?.isPrivate || geo?.isMine) return '#a16207';
+  return '#166534';
+}
+
 // Alle 29 norske bokstaver (standard norsk QWERTY-oppsett)
 const THUMB_KB_ROWS = [
   ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', 'å'],
@@ -1050,10 +1056,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           .filter((pt) => Number.isFinite(pt[0]) && Number.isFinite(pt[1]));
         if (latlngs.length < 3) continue;
         const color = resolveSiteColor(geo);
+        const strokeColor = resolveSiteStrokeColor(geo);
         const poly = L.polygon(latlngs, {
-          color,
-          weight: 1.5,
-          opacity: 0.72,
+          color: strokeColor,
+          weight: 2.8,
+          opacity: 0.92,
           fillColor: color,
           fillOpacity: 0.14,
           interactive: true,
@@ -3314,10 +3321,30 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   }
 
   function syncLocationVisibility() {
-    const hasLocation = !!(dom.placeInput && dom.placeInput.value.trim());
+    const rawName = (dom.placeInput && dom.placeInput.value.trim()) || '';
+    const hasLocation = !!rawName;
     emptySiteCard.style.display = hasLocation ? 'none' : 'flex';
     if (locPinned) {
       locPinned.style.display = hasLocation ? 'flex' : 'none';
+      if (hasLocation) {
+        const geo = resolveSelectedSiteGeo();
+        const siteColor = resolveSiteColor(geo);
+        locPinned.style.setProperty('--felt-pinned-site-color', siteColor);
+        const pinnedNameEl = locPinned.querySelector('#loc-pinned-name');
+        if (pinnedNameEl) {
+          const isPrivate = Boolean(
+            geo?.isPrivate ||
+            geo?.isMine ||
+            appState.currentPlaceCoords?.isPrivate ||
+            appState.currentPlaceCoords?.isMine,
+          );
+          pinnedNameEl.textContent = isPrivate && !/\(Privat\)\s*$/i.test(rawName)
+            ? `${rawName} (Privat)`
+            : rawName;
+        }
+      } else {
+        locPinned.style.removeProperty('--felt-pinned-site-color');
+      }
     }
     if (activeSheetKind === 'site' && hasLocation && locSection && locSection.style.display === 'none') {
       closeSheet();

@@ -361,10 +361,10 @@ body.layout-tommel.page-report #loc-pinned .loc-pinned-pin {
 
 body.layout-tommel.page-report #loc-pinned .loc-pinned-label::before {
   content: '';
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 999px;
-  background: var(--felt-warm);
+  background: var(--felt-pinned-site-color, var(--felt-warm));
   flex-shrink: 0;
 }
 

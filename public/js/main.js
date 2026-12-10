@@ -72,7 +72,7 @@ import { initModalTastatur } from './modal-tastatur.js?v=v1.75.5';
 import { initTale } from './tale.js?v=v1.75.25';
 import { initAoStatus } from './ao-status.js?v=v1.75.5';
 import { aktiveEmner } from './push-varsel.js?v=v1.75.5';
-import { initFeltLayout } from './felt-layout.js?v=v1.75.34';
+import { initFeltLayout } from './felt-layout.js?v=v1.75.35';
 
 // ============================================================
 // Applikasjonstilstand (fugl = '8'; andre artsgrupper lever i arter.html)
@@ -721,7 +721,10 @@ function collapseLocation() {
   const locPinned = document.getElementById('loc-pinned');
   const locPinnedName = document.getElementById('loc-pinned-name');
   const sectionLokasjon = document.querySelector('.section-lokasjon');
-  if (locPinnedName) locPinnedName.textContent = name;
+  const isPrivate = Boolean(appState.currentPlaceCoords?.isPrivate || appState.currentPlaceCoords?.isMine);
+  if (locPinnedName) {
+    locPinnedName.textContent = isPrivate && !/\(Privat\)\s*$/i.test(name) ? `${name} (Privat)` : name;
+  }
   if (locPinned) {
     locPinned.style.display = 'flex';
     // Alltid 'is-released' slik at lokasjonslinja aldri henger sticky over toppen
