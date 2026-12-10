@@ -1611,6 +1611,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   let renderedAgeSig = '';
   let ageScrollAnimId = 0;
   let ageScrollRafId = 0;
+  let ageScrollAnimMode = null;
+  let pendingAgeScrollAnim = null;
+  let ageScrollWasHidden = false;
   let lastAgeScrollSpeciesKey = '';
   let userScrolledAge = false;
   let suppressNextAgeScrollAnim = false;
@@ -1619,6 +1622,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const sp = appState.selectedSpecies;
     if (!sp) return '';
     return String(sp.taxonId ?? sp.id ?? sp.taxonName ?? sp.nameNob ?? sp.displayName ?? '__selected__');
+  }
+
+  function isAgeScrollVisible() {
+    return (ageScrollEl.clientWidth || 0) > 0 && (ageScrollEl.scrollWidth || 0) > (ageScrollEl.clientWidth || 0) + 2;
   }
 
   function cancelAgeScrollAnimation() {
@@ -1630,17 +1637,68 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
     ageScrollAnimId = 0;
     ageScrollRafId = 0;
+    ageScrollAnimMode = null;
+  }
+
+  function noteAgeScrollHidden() {
+    ageScrollWasHidden = true;
+    if (ageScrollAnimMode) {
+      const modeToPreserve = ageScrollAnimMode;
+      cancelAgeScrollAnimation();
+      if (!pendingAgeScrollAnim || modeToPreserve === 'intro') {
+        pendingAgeScrollAnim = modeToPreserve;
+      }
+    }
+  }
+
+  function queueAgeScrollAnim(mode) {
+    if (mode === 'intro' || !pendingAgeScrollAnim) {
+      pendingAgeScrollAnim = mode;
+    }
+    if (isAgeScrollVisible()) {
+      onAgeScrollMaybeVisible();
+    } else {
+      ageScrollWasHidden = true;
+    }
+  }
+
+  function onAgeScrollMaybeVisible({ justBecameVisible = false } = {}) {
+    if (!isAgeScrollVisible()) {
+      ageScrollWasHidden = true;
+      return;
+    }
+    const wasHidden = justBecameVisible || ageScrollWasHidden;
+    ageScrollWasHidden = false;
+    if (pendingAgeScrollAnim) {
+      const mode = pendingAgeScrollAnim;
+      pendingAgeScrollAnim = null;
+      positionAgeScrollToDefault({
+        animate: true,
+        fromStart: mode === 'intro',
+        fromLeftEdge: mode === 'intro' && wasHidden,
+      });
+    }
   }
 
   ['touchstart', 'pointerdown', 'wheel', 'mousedown'].forEach((ev) => {
     ageScrollEl.addEventListener(ev, () => {
       userScrolledAge = true;
+      pendingAgeScrollAnim = null;
       cancelAgeScrollAnimation();
     }, { passive: true });
   });
 
   if (typeof ResizeObserver === 'function') {
     new ResizeObserver(() => {
+      if (!isAgeScrollVisible()) {
+        noteAgeScrollHidden();
+        return;
+      }
+      if (pendingAgeScrollAnim) {
+        onAgeScrollMaybeVisible({ justBecameVisible: ageScrollWasHidden });
+        return;
+      }
+      ageScrollWasHidden = false;
       if (!userScrolledAge && !ageScrollAnimId && !ageScrollRafId) {
         positionAgeScrollToDefault({ animate: false });
       }
@@ -1708,7 +1766,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     return 0;
   }
 
-  function positionAgeScrollToDefault({ animate = false, fromStart = true } = {}) {
+  function positionAgeScrollToDefault({ animate = false, fromStart = true, fromLeftEdge = false } = {}) {
     cancelAgeScrollAnimation();
     userScrolledAge = false;
     const target = getDefaultAgeScrollLeft();
@@ -1721,26 +1779,50 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       return;
     }
 
-    const startLeft = ageScrollEl.scrollLeft || 0;
+    if (!isAgeScrollVisible()) {
+      ageScrollWasHidden = true;
+      pendingAgeScrollAnim = fromStart ? 'intro' : 'reset';
+      return;
+    }
+
+    if (fromLeftEdge) {
+      ageScrollEl.scrollLeft = 0;
+      oppdaterRullehint(ageScrollEl);
+    }
+
+    const startLeft = fromLeftEdge ? 0 : (ageScrollEl.scrollLeft || 0);
+    const mode = fromStart ? 'intro' : 'reset';
+    ageScrollAnimMode = mode;
+
     ageScrollRafId = requestAnimationFrame(() => {
       ageScrollRafId = 0;
+      if (!isAgeScrollVisible()) {
+        noteAgeScrollHidden();
+        return;
+      }
       const finalTarget = getDefaultAgeScrollLeft();
       if (finalTarget <= 0 && startLeft <= 0) {
+        ageScrollAnimMode = null;
         ageScrollEl.scrollLeft = 0;
         oppdaterRullehint(ageScrollEl);
         return;
       }
       if (!fromStart && Math.abs(finalTarget - startLeft) <= 1) {
+        ageScrollAnimMode = null;
         ageScrollEl.scrollLeft = finalTarget;
         oppdaterRullehint(ageScrollEl);
         return;
       }
       const durationMs = 1000;
-      const bounceViaLeft = fromStart && startLeft > 2;
+      const bounceViaLeft = fromStart && !fromLeftEdge && startLeft > 2;
       const split = 0.38;
       const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
       let startTime = null;
       const step = (now) => {
+        if (!isAgeScrollVisible()) {
+          noteAgeScrollHidden();
+          return;
+        }
         const current = typeof now === 'number' ? now : Date.now();
         if (startTime === null) startTime = current;
         const progress = Math.min(1, Math.max(0, (current - startTime) / durationMs));
@@ -1748,20 +1830,21 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         if (bounceViaLeft) {
           if (progress <= split) {
             const p1 = easeInOut(progress / split);
-            nextLeft = Math.round(startLeft * (1 - p1));
+            nextLeft = startLeft * (1 - p1);
           } else {
             const p2 = easeInOut((progress - split) / (1 - split));
-            nextLeft = Math.round(finalTarget * p2);
+            nextLeft = finalTarget * p2;
           }
         } else {
-          nextLeft = Math.round(startLeft + (finalTarget - startLeft) * easeInOut(progress));
+          nextLeft = startLeft + (finalTarget - startLeft) * easeInOut(progress);
         }
-        ageScrollEl.scrollLeft = nextLeft;
+        ageScrollEl.scrollLeft = progress >= 1 ? finalTarget : nextLeft;
         oppdaterRullehint(ageScrollEl);
         if (progress < 1) {
           ageScrollAnimId = requestAnimationFrame(step);
         } else {
           ageScrollAnimId = 0;
+          ageScrollAnimMode = null;
           ageScrollEl.scrollLeft = finalTarget;
           oppdaterRullehint(ageScrollEl);
         }
@@ -1938,6 +2021,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     thumbKbOpen = true;
     thumbKbWrap.hidden = false;
     document.body.classList.add('felt-kb-open', 'felt-thumb-kb-open');
+    noteAgeScrollHidden();
     document.documentElement.style.removeProperty('--felt-vvh');
     document.documentElement.style.removeProperty('--felt-vvt');
     syncCaretPosition();
@@ -1950,6 +2034,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   }
 
   function closeKeyboard() {
+    const wasKbOpen =
+      thumbKbOpen ||
+      document.body.classList.contains('felt-kb-open') ||
+      document.body.classList.contains('felt-thumb-kb-open');
     thumbKbOpen = false;
     userWantsOsKb = false;
     thumbKbWrap.hidden = true;
@@ -1958,6 +2046,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     document.documentElement.style.removeProperty('--felt-vvt');
     if (dom.input && document.activeElement === dom.input) {
       dom.input.blur();
+    }
+    if (wasKbOpen) {
+      onAgeScrollMaybeVisible({ justBecameVisible: true });
     }
     if (typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(refreshMiniMapSizeAndCenter);
@@ -1968,13 +2059,16 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     // Eget tommeltastatur styrer felt-kb-open direkte uten å bruke visualViewport-krymping
     if (thumbKbOpen) {
       document.body.classList.add('felt-kb-open', 'felt-thumb-kb-open');
+      noteAgeScrollHidden();
       return;
     }
 
     if (!isCompactMobile() || isThumbKbEnabled()) {
+      const wasOpen = document.body.classList.contains('felt-kb-open');
       document.body.classList.remove('felt-kb-open', 'felt-thumb-kb-open');
       document.documentElement.style.removeProperty('--felt-vvh');
       document.documentElement.style.removeProperty('--felt-vvt');
+      if (wasOpen) onAgeScrollMaybeVisible({ justBecameVisible: true });
       return;
     }
 
@@ -1990,15 +2084,18 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const shrunk = baselineHeight > 0 && vvh < baselineHeight - 110;
     const searchFocused = document.activeElement === dom.input;
     const kbOpen = (shrunk && searchFocused) || (userWantsOsKb && searchFocused);
+    const wasOpen = document.body.classList.contains('felt-kb-open');
 
     document.body.classList.toggle('felt-kb-open', kbOpen);
     document.body.classList.remove('felt-thumb-kb-open');
     if (kbOpen) {
+      noteAgeScrollHidden();
       document.documentElement.style.setProperty('--felt-vvh', `${Math.round(vvh)}px`);
       document.documentElement.style.setProperty('--felt-vvt', `${Math.round(vvt)}px`);
     } else {
       document.documentElement.style.removeProperty('--felt-vvh');
       document.documentElement.style.removeProperty('--felt-vvt');
+      if (wasOpen) onAgeScrollMaybeVisible({ justBecameVisible: true });
     }
   }
 
@@ -2058,6 +2155,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   if (resultsEl) {
     resultsEl.addEventListener('click', (e) => {
       if (e.target.closest('.result-item')) {
+        queueAgeScrollAnim('intro');
         setTimeout(() => {
           closeKeyboard();
           syncAll();
@@ -2074,9 +2172,14 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
     if (key === 'ENTER') {
       // Velg beste treff (#1) dersom det finnes artsforslag, og lukk tastaturet
+      let pickedSpecies = false;
       if (Array.isArray(appState.currentResults) && appState.currentResults.length > 0) {
         const idx = appState.activeIndex >= 0 ? appState.activeIndex : 0;
         chooseItem(idx, appState, dom, callbacks);
+        pickedSpecies = true;
+      }
+      if (pickedSpecies) {
+        queueAgeScrollAnim('intro');
       }
       closeKeyboard();
       syncAll();
@@ -3004,8 +3107,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       if (suppressNextAgeScrollAnim) {
         suppressNextAgeScrollAnim = false;
       } else {
-        positionAgeScrollToDefault({ animate: true, fromStart: true });
+        queueAgeScrollAnim('intro');
       }
+    } else if (pendingAgeScrollAnim && isAgeScrollVisible()) {
+      onAgeScrollMaybeVisible();
     }
 
     const genderVal = dom.genderSelect?.value || '';
@@ -3744,10 +3849,15 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     syncAll();
     if (!dom.ageSelect?.value) {
       const target = getDefaultAgeScrollLeft();
-      if (Math.abs((ageScrollEl.scrollLeft || 0) - target) > 2) {
-        positionAgeScrollToDefault({ animate: true, fromStart: false });
+      if (!isAgeScrollVisible() || Math.abs((ageScrollEl.scrollLeft || 0) - target) > 2) {
+        queueAgeScrollAnim('reset');
       }
     }
+  });
+  document.addEventListener('tale:art-valgt', () => {
+    if (!card.isConnected) return;
+    queueAgeScrollAnim('intro');
+    syncAll();
   });
   document.addEventListener('tale:sokt', () => {
     if (!card.isConnected) return;
@@ -3762,7 +3872,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   syncAll();
   if (typeof requestAnimationFrame === 'function') {
     requestAnimationFrame(() => {
-      if (!ageScrollAnimId && !ageScrollRafId) {
+      if (!ageScrollAnimId && !ageScrollRafId && !pendingAgeScrollAnim) {
         positionAgeScrollToDefault({ animate: false });
       }
     });

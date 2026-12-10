@@ -520,6 +520,30 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       document.dispatchEvent(new CustomEvent('obs:extra-felt-nullstilt'));
       vi.advanceTimersByTime(1100);
       expect(ageScroll.scrollLeft).toBe(80);
+
+      // Mobilflyt: tastatur er ope (cockpit er display:none -> bredde 0) når ny art blir valt.
+      // Animasjonen skal ikkje bli slukt i skjul, men køyra 1 s frå venstre (0 -> 80) når tastaturet lukkast.
+      ctrl.openThumbKeyboard();
+      Object.defineProperty(ageScroll, 'clientWidth', { configurable: true, value: 0 });
+      Object.defineProperty(ageScroll, 'scrollWidth', { configurable: true, value: 0 });
+      Object.defineProperty(btn1K, 'offsetLeft', { configurable: true, value: 0 });
+      state.selectedSpecies = { taxonName: 'Sildemåke', nynorsk: 'sildemåse' };
+      ctrl.syncAll();
+      vi.advanceTimersByTime(200);
+
+      // Tastaturet lukkast -> cockpit blir synleg att
+      Object.defineProperty(ageScroll, 'clientWidth', { configurable: true, value: 160 });
+      Object.defineProperty(ageScroll, 'scrollWidth', { configurable: true, value: 560 });
+      Object.defineProperty(btn1K, 'offsetLeft', { configurable: true, value: 80 });
+      ctrl.closeKeyboard();
+      expect(ageScroll.scrollLeft).toBe(0);
+
+      vi.advanceTimersByTime(520);
+      expect(ageScroll.scrollLeft).toBeGreaterThan(20);
+      expect(ageScroll.scrollLeft).toBeLessThan(60);
+
+      vi.advanceTimersByTime(600);
+      expect(ageScroll.scrollLeft).toBe(80);
     } finally {
       globalThis.requestAnimationFrame = origRaf;
       globalThis.cancelAnimationFrame = origCaf;
