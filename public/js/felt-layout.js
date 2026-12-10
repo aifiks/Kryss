@@ -3452,7 +3452,6 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           wrap.addEventListener(ev, cancelAnim, { once: true, passive: true });
         });
 
-        const offsetTopFor = (el) => Math.max(0, el.offsetTop - wrap.offsetTop - 8);
         const animateScroll = (fromY, toY, durationMs, onDone) => {
           const start = performance.now();
           const step = (now) => {
@@ -3471,6 +3470,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
         requestAnimationFrame(() => {
           if (cancelled) return;
+          const maxScroll = Math.max(0, wrap.scrollHeight - wrap.clientHeight);
+          const offsetTopFor = (el) => Math.max(0, Math.min(maxScroll, el.offsetTop - wrap.offsetTop - 8));
           const y2kMinus = offsetTopFor(btn2kMinus);
           const yEgg = offsetTopFor(btnEgg);
           const y1k = offsetTopFor(btn1k);
