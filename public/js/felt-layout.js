@@ -44,6 +44,8 @@ import {
   savePreferredBaseLayerName,
 } from './map-tiles.js?v=v1.75.5';
 import { getAllOfflineLocations } from './offline-db.js?v=v1.75.5';
+import { initRullehint, oppdaterRullehint } from './pill-rullehint.js?v=v1.75.5';
+import { setupPillsDragToScroll } from './observation-commit.js?v=v1.75.5';
 
 const FELT_DEFAULT_MAP_CENTER = { lat: 59.7963, lon: 5.1995 };
 let leafletLoadPromise = null;
@@ -101,11 +103,30 @@ function ensureLeafletLoaded() {
   return leafletLoadPromise;
 }
 
-const COMMON_AGES = [
+const BIRD_AGE_ORDER = [
+  { value: 'Egg', label: 'Egg' },
+  { value: 'Pulli', label: 'Pulli' },
   { value: '1K', label: '1K' },
   { value: '2K', label: '2K' },
   { value: '2K+', label: '2K+' },
   { value: 'Adult', label: 'ad.' },
+  { value: '2K-', label: '2K-' },
+  { value: '3K-', label: '3K-' },
+  { value: '3K', label: '3K' },
+  { value: '3K+', label: '3K+' },
+  { value: '4K-', label: '4K-' },
+  { value: '4K', label: '4K' },
+  { value: '4K+', label: '4K+' },
+  { value: '5K-', label: '5K-' },
+  { value: '5K', label: '5K' },
+  { value: '5K+', label: '5K+' },
+  { value: '6K-', label: '6K-' },
+  { value: '6K', label: '6K' },
+  { value: '6K+', label: '6K+' },
+  { value: '7K-', label: '7K-' },
+  { value: '7K', label: '7K' },
+  { value: '7K+', label: '7K+' },
+  { value: '1K+', label: '1K+' },
 ];
 const GENDER_SVG_MALE = `<svg class="felt-gender-svg is-male" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9.5" cy="14.5" r="5.5"/><path d="M13.4 10.6L20 4M14.8 4H20V9.2"/></svg>`;
 const GENDER_SVG_FEMALE = `<svg class="felt-gender-svg is-female" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8.8" r="5.5"/><path d="M12 14.3V21.5M8.5 18H15.5"/></svg>`;
@@ -1546,14 +1567,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     </div>
 
     <div class="felt-attr-row" id="felt-attr-row" role="group">
-      ${COMMON_AGES.map(
-        (age) => `<button type="button" class="felt-quick-pill" data-felt-age="${escapeHtml(age.value)}" title="${escapeHtml(age.value)}" aria-label="${escapeHtml(age.value)}" aria-pressed="false">${escapeHtml(age.label)}</button>`
-      ).join('')}
-      <button type="button" class="felt-attr-btn is-age-more" id="felt-btn-age"></button>
+      <div class="felt-age-scroll" id="felt-age-scroll" role="group"></div>
       <span class="felt-attr-sep" aria-hidden="true"></span>
-      ${GENDER_QUICK_PILLS.map(
-        (g) => `<button type="button" class="felt-quick-pill is-gender-pill" data-felt-gender="${escapeHtml(g.value)}" aria-pressed="false"><span class="felt-sr-glyph" aria-hidden="true">${escapeHtml(g.srGlyph)}</span>${g.html}</button>`
-      ).join('')}
+      <div class="felt-gender-group" id="felt-gender-group" role="group">
+        ${GENDER_QUICK_PILLS.map(
+          (g) => `<button type="button" class="felt-quick-pill is-gender-pill" data-felt-gender="${escapeHtml(g.value)}" aria-pressed="false"><span class="felt-sr-glyph" aria-hidden="true">${escapeHtml(g.srGlyph)}</span>${g.html}</button>`
+        ).join('')}
+      </div>
     </div>
 
     <div class="felt-activity-block" id="felt-activity-block">
@@ -1576,6 +1596,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   const countTitle = cockpitGrid.querySelector('#felt-count-title');
   const countStatus = cockpitGrid.querySelector('#felt-count-status');
   const attrRow = cockpitGrid.querySelector('#felt-attr-row');
+  const ageScrollEl = cockpitGrid.querySelector('#felt-age-scroll');
   const activityBlock = cockpitGrid.querySelector('#felt-activity-block');
   const activityTitle = cockpitGrid.querySelector('#felt-activity-title');
   const activityHint = cockpitGrid.querySelector('#felt-activity-hint');
@@ -1583,6 +1604,143 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   const caBtn = cockpitGrid.querySelector('#felt-btn-ca');
   const unknownBtn = cockpitGrid.querySelector('#felt-btn-unknown');
   const moreActBtn = cockpitGrid.querySelector('#felt-act-more');
+
+  setupPillsDragToScroll(ageScrollEl);
+  initRullehint(ageScrollEl);
+
+  let renderedAgeSig = '';
+  let ageScrollAnimId = 0;
+  let ageScrollRafId = 0;
+  let lastAgeScrollSpeciesKey = '';
+
+  function getSelectedSpeciesKey() {
+    const sp = appState.selectedSpecies;
+    if (!sp) return '';
+    return String(sp.taxonId ?? sp.id ?? sp.taxonName ?? sp.nameNob ?? sp.displayName ?? '__selected__');
+  }
+
+  function cancelAgeScrollAnimation() {
+    if (ageScrollAnimId && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(ageScrollAnimId);
+    }
+    if (ageScrollRafId && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(ageScrollRafId);
+    }
+    ageScrollAnimId = 0;
+    ageScrollRafId = 0;
+  }
+
+  ['touchstart', 'pointerdown', 'wheel'].forEach((ev) => {
+    ageScrollEl.addEventListener(ev, cancelAgeScrollAnimation, { passive: true });
+  });
+
+  function buildAgePillConfigs() {
+    const opts = dom.ageSelect
+      ? Array.from(dom.ageSelect.options)
+          .filter((o) => o && String(o.value || '').trim() !== '')
+          .map((o) => ({
+            value: String(o.value),
+            text: (o.textContent || o.value || '').trim(),
+          }))
+      : [];
+    if (opts.length === 0) {
+      return BIRD_AGE_ORDER.map((a) => ({ value: a.value, label: a.label, title: a.value }));
+    }
+    const byValue = new Map(opts.map((o) => [o.value, o]));
+    if (!byValue.has('1K')) {
+      return opts.map((o) => ({ value: o.value, label: o.text, title: o.text }));
+    }
+    const ordered = [];
+    const used = new Set();
+    for (const item of BIRD_AGE_ORDER) {
+      const opt = byValue.get(item.value);
+      if (opt) {
+        ordered.push({ value: item.value, label: item.label, title: item.value });
+        used.add(item.value);
+      }
+    }
+    for (const opt of opts) {
+      if (!used.has(opt.value)) {
+        ordered.push({ value: opt.value, label: opt.text, title: opt.text });
+      }
+    }
+    return ordered;
+  }
+
+  function getDefaultAgeScrollLeft() {
+    const pills = Array.from(ageScrollEl.querySelectorAll('[data-felt-age]'));
+    if (pills.length === 0) return 0;
+    const anchorIdx = pills.findIndex((b) => b.dataset.feltAge === '1K');
+    if (anchorIdx <= 0) return 0;
+    const anchorBtn = pills[anchorIdx];
+    const maxScroll = Math.max(0, (ageScrollEl.scrollWidth || 0) - (ageScrollEl.clientWidth || 0));
+    if (anchorBtn.offsetLeft > 0) {
+      return maxScroll > 0 ? Math.min(anchorBtn.offsetLeft, maxScroll) : anchorBtn.offsetLeft;
+    }
+    if (maxScroll > 0 && ageScrollEl.scrollWidth > 0) {
+      const approx = Math.round((anchorIdx / pills.length) * ageScrollEl.scrollWidth);
+      return Math.min(approx, maxScroll);
+    }
+    return 0;
+  }
+
+  function positionAgeScrollToDefault({ animate = false } = {}) {
+    cancelAgeScrollAnimation();
+    const target = getDefaultAgeScrollLeft();
+    const reducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!animate || reducedMotion || typeof requestAnimationFrame !== 'function') {
+      ageScrollEl.scrollLeft = target;
+      oppdaterRullehint(ageScrollEl);
+      return;
+    }
+
+    ageScrollEl.scrollLeft = 0;
+    oppdaterRullehint(ageScrollEl);
+    ageScrollRafId = requestAnimationFrame(() => {
+      ageScrollRafId = 0;
+      const finalTarget = getDefaultAgeScrollLeft();
+      if (finalTarget <= 0) {
+        ageScrollEl.scrollLeft = 0;
+        oppdaterRullehint(ageScrollEl);
+        return;
+      }
+      const durationMs = 550;
+      const startTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const step = (now) => {
+        const current = typeof now === 'number' ? now : Date.now();
+        const progress = Math.min(1, Math.max(0, (current - startTime) / durationMs));
+        const eased = 1 - Math.pow(1 - progress, 3);
+        ageScrollEl.scrollLeft = Math.round(finalTarget * eased);
+        oppdaterRullehint(ageScrollEl);
+        if (progress < 1) {
+          ageScrollAnimId = requestAnimationFrame(step);
+        } else {
+          ageScrollAnimId = 0;
+          ageScrollEl.scrollLeft = finalTarget;
+          oppdaterRullehint(ageScrollEl);
+        }
+      };
+      ageScrollAnimId = requestAnimationFrame(step);
+    });
+  }
+
+  function syncAgePillButtons() {
+    const configs = buildAgePillConfigs();
+    const sig = configs.map((c) => `${c.value}:${c.label}`).join('|');
+    if (sig !== renderedAgeSig) {
+      renderedAgeSig = sig;
+      ageScrollEl.innerHTML = configs
+        .map(
+          (age) =>
+            `<button type="button" class="felt-quick-pill" data-felt-age="${escapeHtml(age.value)}" title="${escapeHtml(age.title)}" aria-label="${escapeHtml(age.title)}" aria-pressed="false">${escapeHtml(age.label)}</button>`
+        )
+        .join('');
+      ageScrollEl.setAttribute('aria-label', t('felt.detail.age'));
+      positionAgeScrollToDefault({ animate: false });
+    }
+  }
 
   // ------------------------------------------------------------------
   // 4. Eget, justerbart tommeltastatur (nede til høyre / speilet venstre)
@@ -2782,22 +2940,27 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const hasSpecies = !!appState.selectedSpecies;
     const disabled = !hasLocation || !hasSpecies;
 
+    syncAgePillButtons();
+
     const ageVal = dom.ageSelect?.value || '';
-    attrRow.querySelectorAll('[data-felt-age]').forEach((btn) => {
+    ageScrollEl.querySelectorAll('[data-felt-age]').forEach((btn) => {
       const val = btn.dataset.feltAge;
       const active = ageVal === val;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', String(active));
       btn.disabled = disabled;
     });
+    oppdaterRullehint(ageScrollEl);
 
-    const ageBtn = attrRow.querySelector('#felt-btn-age');
-    const isOtherAge = Boolean(ageVal) && !COMMON_AGES.some((a) => a.value === ageVal);
-    ageBtn.textContent = isOtherAge ? ageVal : '▾';
-    ageBtn.title = t('felt.detail.age');
-    ageBtn.setAttribute('aria-label', isOtherAge ? `${t('felt.detail.age')}: ${ageVal}` : t('felt.detail.age'));
-    ageBtn.classList.toggle('has-value', isOtherAge);
-    ageBtn.disabled = disabled;
+    const spKey = getSelectedSpeciesKey();
+    if (!spKey) {
+      lastAgeScrollSpeciesKey = '';
+    } else if (spKey !== lastAgeScrollSpeciesKey) {
+      lastAgeScrollSpeciesKey = spKey;
+      if (!ageVal) {
+        positionAgeScrollToDefault({ animate: true });
+      }
+    }
 
     const genderVal = dom.genderSelect?.value || '';
     attrRow.querySelectorAll('[data-felt-gender]').forEach((btn) => {
@@ -3345,6 +3508,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   attrRow.addEventListener('click', (e) => {
     const agePill = e.target.closest('[data-felt-age]');
     if (agePill && dom.ageSelect) {
+      if (ageScrollEl.dataset.isDragging === 'true') return;
       const val = agePill.dataset.feltAge;
       dom.ageSelect.disabled = false;
       dom.ageSelect.value = dom.ageSelect.value === val ? '' : val;
@@ -3359,10 +3523,6 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       dom.genderSelect.value = dom.genderSelect.value === val ? '' : val;
       dom.genderSelect.dispatchEvent(new Event('change', { bubbles: true }));
       syncAll();
-      return;
-    }
-    if (e.target.closest('#felt-btn-age')) {
-      openAgeSheet();
     }
   });
 
@@ -3515,6 +3675,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   if (dom.obsListEl) mo.observe(dom.obsListEl, { childList: true, subtree: true });
   if (dom.activitySubmitBtn) mo.observe(dom.activitySubmitBtn, { attributes: true, attributeFilter: ['disabled'] });
   if (locSection) mo.observe(locSection, { attributes: true, attributeFilter: ['style'] });
+  if (obsSection) mo.observe(obsSection, { attributes: true, attributeFilter: ['data-registration-state'] });
+  if (dom.ageSelect) mo.observe(dom.ageSelect, { childList: true, attributes: true, attributeFilter: ['disabled'] });
   if (dom.activitySelect) mo.observe(dom.activitySelect, { childList: true, attributes: true });
   const extraBtnReal = document.getElementById('extra-fields-open-btn');
   if (extraBtnReal) mo.observe(extraBtnReal, { attributes: true, attributeFilter: ['class', 'data-extra-count'] });
@@ -3534,6 +3696,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   }
 
   syncAll();
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => {
+      if (!ageScrollAnimId && !ageScrollRafId) {
+        positionAgeScrollToDefault({ animate: false });
+      }
+    });
+  }
 
   if (options && options.autoOpenSearch) {
     activateSearchKeyboard();

@@ -57,11 +57,19 @@ function buildReportDom() {
               <select id="age">
                 <option value="">Ikkje oppgjeve</option>
                 <option value="Adult">Adult</option>
+                <option value="Egg">Egg</option>
+                <option value="Pulli">Pulli</option>
                 <option value="1K">1K</option>
                 <option value="1K+">1K+</option>
                 <option value="2K">2K</option>
                 <option value="2K+">2K+</option>
+                <option value="2K-">2K-</option>
                 <option value="3K">3K</option>
+                <option value="3K+">3K+</option>
+                <option value="3K-">3K-</option>
+                <option value="4K">4K</option>
+                <option value="4K+">4K+</option>
+                <option value="4K-">4K-</option>
               </select>
               <select id="gender">
                 <option value="">Ikkje oppgjeve</option>
@@ -416,22 +424,33 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(store['ao_hand_v1']).toBe('left');
   });
 
-  it('viser 1K, 2K, 2K+ og ad. (Adult) og monokrome kjønnssymboler (inkl. ♀︎f) på samme linje uten Kjønn-knapp', () => {
+  it('viser sidescrollbar aldersrad utan pil (Egg, Pulli til venstre; 1K, 2K, 2K+, ad. som standard; 2K-, 3K-, 3K, 3K+, 4K-, 4K, 4K+ til høgre) og kjønnsikon', () => {
     document.body.classList.add('layout-tommel', 'page-report');
     const dom = buildReportDom();
     const state = { observations: [], selectedSpecies: { taxonName: 'Gråmåke', nynorsk: 'gråmåse' } };
     initFeltLayout(state, dom, {});
 
     expect(document.getElementById('felt-btn-gender')).toBeNull();
+    expect(document.getElementById('felt-btn-age')).toBeNull();
 
-    const agePills = Array.from(document.querySelectorAll('#felt-attr-row [data-felt-age]'));
-    expect(agePills.map((b) => b.textContent)).toEqual(['1K', '2K', '2K+', 'ad.']);
-    expect(agePills.map((b) => b.dataset.feltAge)).toEqual(['1K', '2K', '2K+', 'Adult']);
-    agePills[3].click();
+    const ageScroll = document.getElementById('felt-age-scroll');
+    expect(ageScroll).not.toBeNull();
+    expect(ageScroll.dataset.dragScrollInit).toBe('true');
+    expect(ageScroll.dataset.rullehintInit).toBe('true');
+
+    const agePills = Array.from(ageScroll.querySelectorAll('[data-felt-age]'));
+    expect(agePills.map((b) => b.textContent)).toEqual([
+      'Egg', 'Pulli', '1K', '2K', '2K+', 'ad.', '2K-', '3K-', '3K', '3K+', '4K-', '4K', '4K+', '1K+',
+    ]);
+    expect(agePills.map((b) => b.dataset.feltAge)).toEqual([
+      'Egg', 'Pulli', '1K', '2K', '2K+', 'Adult', '2K-', '3K-', '3K', '3K+', '4K-', '4K', '4K+', '1K+',
+    ]);
+
+    const adultBtn = ageScroll.querySelector('[data-felt-age="Adult"]');
+    adultBtn.click();
     expect(dom.ageSelect.value).toBe('Adult');
-    expect(document.getElementById('felt-btn-age').textContent).toBe('▾');
     // Trykk igjen fjerner valget
-    agePills[3].click();
+    adultBtn.click();
     expect(dom.ageSelect.value).toBe('');
 
     const genderPills = Array.from(document.querySelectorAll('#felt-attr-row [data-felt-gender]'));
@@ -443,11 +462,57 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(dom.genderSelect.value).toBe('Hunnfarget');
     genderPills[2].click();
     expect(dom.genderSelect.value).toBe('');
+  });
 
-    // Alder-arket viser alle aldrer samlet uten «Mest brukt»-seksjonen
-    document.getElementById('felt-btn-age').click();
-    expect(document.getElementById('felt-age-common-row')).toBeNull();
-    expect(document.querySelectorAll('#felt-sheet-body .felt-chip-btn').length).toBe(dom.ageSelect.options.length);
+  it('set diffuse kantovergangar på aldersrada og rullar inn til standardvisning (1K..ad.) når ny art blir valt', () => {
+    vi.useFakeTimers();
+    const origRaf = globalThis.requestAnimationFrame;
+    const origCaf = globalThis.cancelAnimationFrame;
+    let rafId = 0;
+    globalThis.requestAnimationFrame = (fn) => {
+      rafId += 1;
+      const id = rafId;
+      setTimeout(() => fn(performance.now()), 16);
+      return id;
+    };
+    globalThis.cancelAnimationFrame = () => {};
+
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildReportDom();
+      const state = { observations: [], selectedSpecies: null };
+      const ctrl = initFeltLayout(state, dom, {});
+      const ageScroll = document.getElementById('felt-age-scroll');
+
+      // Simuler ekte bredde og offsetLeft på aldersknappane (4 synlege av 14)
+      Object.defineProperty(ageScroll, 'clientWidth', { configurable: true, value: 160 });
+      Object.defineProperty(ageScroll, 'scrollWidth', { configurable: true, value: 560 });
+      const btn1K = ageScroll.querySelector('[data-felt-age="1K"]');
+      Object.defineProperty(btn1K, 'offsetLeft', { configurable: true, value: 80 });
+
+      // Oppdater ved oppstart -> landar rett på 1K..ad. med fade på begge sider
+      ctrl.syncAll();
+      vi.advanceTimersByTime(20);
+      expect(ageScroll.scrollLeft).toBe(80);
+      expect(ageScroll.hasAttribute('data-mer-venstre')).toBe(true);
+      expect(ageScroll.hasAttribute('data-mer-hoyre')).toBe(true);
+
+      // Velg ein ny art -> startar frå venstre ende (0) og rullar til 80 (1K..ad.)
+      state.selectedSpecies = { taxonName: 'Gråmåke', nynorsk: 'gråmåse' };
+      ctrl.syncAll();
+      expect(ageScroll.scrollLeft).toBe(0);
+      expect(ageScroll.hasAttribute('data-mer-venstre')).toBe(false);
+      expect(ageScroll.hasAttribute('data-mer-hoyre')).toBe(true);
+
+      vi.advanceTimersByTime(700);
+      expect(ageScroll.scrollLeft).toBe(80);
+      expect(ageScroll.hasAttribute('data-mer-venstre')).toBe(true);
+      expect(ageScroll.hasAttribute('data-mer-hoyre')).toBe(true);
+    } finally {
+      globalThis.requestAnimationFrame = origRaf;
+      globalThis.cancelAnimationFrame = origCaf;
+      vi.useRealTimers();
+    }
   });
 
   it('viser både Lista di og Send inn under lista i Lista-arket og returnerer seksjoner ryddig', () => {
@@ -1282,8 +1347,9 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(css).toMatch(/body\.layout-tommel\.page-report\s+#loc-pinned\s+\.loc-pinned-map-btn[\s\S]*?display:\s*none\s*!important;/);
     expect(css).toMatch(/body\.layout-tommel\.page-report\s+#loc-pinned\s+\.loc-change-btn[\s\S]*?display:\s*none\s*!important;/);
     expect(css).toMatch(/\.felt-gender-svg[\s\S]*?stroke-width:\s*2\.5;/);
-    expect(css).toMatch(/\.felt-quick-pill\.is-gender-pill\[data-felt-gender="Hann"\]\s+\.felt-gender-svg[\s\S]*?width:\s*24px;/);
-    expect(css).toMatch(/\.felt-quick-pill\.is-gender-pill\[data-felt-gender="Hunnfarget"\]\s+\.felt-gender-f[\s\S]*?font-weight:\s*400;/);
+    expect(css).toMatch(/\.felt-quick-pill\.is-gender-pill\[data-felt-gender="Hann"\]\s+\.felt-gender-svg[\s\S]*?width:\s*21px;/);
+    expect(css).toMatch(/\.felt-quick-pill\.is-gender-pill\[data-felt-gender="Hunnfarget"\]\s+\.felt-gender-f[\s\S]*?font-size:\s*16px;[\s\S]*?font-weight:\s*400;/);
+    expect(css).toMatch(/\.felt-age-scroll\[data-mer-venstre\]\[data-mer-hoyre\][\s\S]*?mask-image:/);
     expect(css).toMatch(/\.felt-quick-pill,\s*\.felt-attr-btn\s*\{[^}]*height:\s*38px;/s);
 
     const compCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/4-components.css'), 'utf-8');

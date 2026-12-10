@@ -1524,7 +1524,7 @@ body.layout-tommel.page-report.theme-light .felt-count-block.is-disabled {
   color: var(--felt-ink-secondary);
 }
 
-/* Alder (1K 2K 2K+ ad. ▾) og Kjønn (♂︎ ♀︎ ♀︎f ♂︎♀︎) på én samlet linje */
+/* Alder (sidescrollbar: Egg Pulli [1K 2K 2K+ ad.] 2K- 3K- 3K 3K+ …) og Kjønn (♂︎ ♀︎ ♀︎f ♂︎♀︎) på én samlet linje */
 .felt-attr-row {
   display: flex;
   flex-wrap: nowrap;
@@ -1532,6 +1532,57 @@ body.layout-tommel.page-report.theme-light .felt-count-block.is-disabled {
   gap: 3px;
   width: 100%;
   min-width: 0;
+}
+
+.felt-age-scroll {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 3px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+  cursor: grab;
+  user-select: none;
+}
+
+.felt-age-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.felt-age-scroll.is-dragging-scroll {
+  cursor: grabbing;
+  scroll-behavior: auto;
+}
+
+/* Diffus overgang i kantane når det finst fleire aldersstadium å scrolla til */
+.felt-age-scroll[data-mer-hoyre] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
+}
+
+.felt-age-scroll[data-mer-venstre] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 22px), transparent);
+}
+
+.felt-age-scroll[data-mer-venstre][data-mer-hoyre] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 22px, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 22px, #000 calc(100% - 22px), transparent);
+}
+
+.felt-gender-group {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 3px;
 }
 
 .felt-quick-pill,
@@ -1558,9 +1609,12 @@ body.layout-tommel.page-report.theme-light .felt-count-block.is-disabled {
 }
 
 .felt-quick-pill[data-felt-age] {
+  flex: 1 0 calc((100% - 9px) / 4);
   font-family: var(--felt-mono);
   font-variant-numeric: tabular-nums;
   font-size: 12px;
+  letter-spacing: -0.02em;
+  padding: 0 2px;
 }
 
 .felt-quick-pill.is-gender-pill {
@@ -1595,35 +1649,29 @@ body.layout-tommel.page-report.theme-light .felt-count-block.is-disabled {
 
 .felt-quick-pill.is-gender-pill[data-felt-gender="Hann"] .felt-gender-svg,
 .felt-quick-pill.is-gender-pill[data-felt-gender="Hunn"] .felt-gender-svg {
-  width: 24px;
-  height: 24px;
+  width: 21px;
+  height: 21px;
 }
 
 .felt-quick-pill.is-gender-pill[data-felt-gender="Hunnfarget"] .felt-gender-svg {
-  width: 21px;
-  height: 21px;
-  margin-right: -2px;
+  width: 19px;
+  height: 19px;
+  margin-right: -1px;
 }
 
 .felt-quick-pill.is-gender-pill[data-felt-gender="Hunnfarget"] .felt-gender-f {
   font-family: var(--felt-sans);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 400;
   line-height: 1;
   letter-spacing: 0;
-  margin-top: 2px;
+  margin-top: 1px;
 }
 
 .felt-quick-pill.is-gender-pill[data-felt-gender="I par"] .felt-gender-svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   stroke-width: 2.4;
-}
-
-.felt-attr-btn.is-age-more {
-  flex: 0 0 auto;
-  min-width: 26px;
-  padding: 0 6px;
 }
 
 .felt-attr-sep {
