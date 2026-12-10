@@ -10,10 +10,12 @@ vi.stubGlobal('localStorage', {
 });
 
 const loadActivitiesMock = vi.fn();
+const fetchAoSitesMock = vi.fn().mockResolvedValue([]);
 const chooseItemMock = vi.fn();
 
 vi.mock('../../public/js/api.js?v=v1.75.5', () => ({
   loadActivities: loadActivitiesMock,
+  fetchAoSites: fetchAoSitesMock,
 }));
 vi.mock('../../public/js/species-search.js?v=v1.75.5', () => ({
   chooseItem: chooseItemMock,

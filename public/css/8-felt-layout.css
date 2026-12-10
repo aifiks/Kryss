@@ -2496,7 +2496,7 @@ body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) #results.re
   flex-direction: column;
   gap: 8px;
   width: 82%;
-  max-height: 210px;
+  max-height: 142px;
   overflow-y: auto;
   margin-left: auto;
 }

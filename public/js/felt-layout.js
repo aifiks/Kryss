@@ -32,7 +32,7 @@ import {
   loadLastKnownPosition,
   saveLastKnownPosition,
 } from './storage.js?v=v1.75.5';
-import { loadActivities } from './api.js?v=v1.75.5';
+import { loadActivities, fetchAoSites } from './api.js?v=v1.75.5';
 import { chooseItem } from './species-search.js?v=v1.75.5';
 import {
   MAP_BASELAYER_ORDER,
@@ -43,7 +43,7 @@ import {
   resolveInitialBaseLayerName,
   savePreferredBaseLayerName,
 } from './map-tiles.js?v=v1.75.5';
-import { getAllOfflineLocations } from './offline-db.js?v=v1.75.5';
+import { getAllOfflineLocations, isOfflineMode } from './offline-db.js?v=v1.75.15';
 import { initRullehint, oppdaterRullehint } from './pill-rullehint.js?v=v1.75.5';
 import { setupPillsDragToScroll } from './observation-commit.js?v=v1.75.5';
 
@@ -1136,6 +1136,83 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       .catch(() => {});
   }
 
+  let miniMapStartupSitesRequested = false;
+
+  function fetchAndApplyMiniMapSites(lat, lon) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return Promise.resolve([]);
+    try {
+      if (typeof isOfflineMode === 'function' && isOfflineMode()) return Promise.resolve([]);
+      if (typeof fetchAoSites !== 'function') return Promise.resolve([]);
+      const radius = Math.max(1000, Number(appState.currentAoSizeMeters) || 1000);
+      return Promise.resolve(fetchAoSites(lat, lon, radius))
+        .then((sites) => {
+          if (!Array.isArray(sites) || sites.length === 0) return [];
+          const hasSites = (appState.currentAoSites && appState.currentAoSites.length > 0)
+            || (appState.lastBboxSites && appState.lastBboxSites.length > 0);
+          if (!hasSites) {
+            appState.unfilteredAoSites = sites;
+            appState.lastBboxSites = sites;
+            appState.currentAoSites = sites;
+            if (miniMap && window.L) {
+              applyMiniMapView(window.L, resolveSelectedSiteGeo(), { forceCenter: false });
+            }
+            document.dispatchEvent(new CustomEvent('lokalitet:posisjon-oppdatert'));
+          }
+          return sites;
+        })
+        .catch(() => []);
+    } catch {
+      return Promise.resolve([]);
+    }
+  }
+
+  function preloadMiniMapSitesOnStartup() {
+    if (miniMapStartupSitesRequested) return;
+    miniMapStartupSitesRequested = true;
+    if (typeof isOfflineMode === 'function' && isOfflineMode()) return;
+    const alreadyHasSites = (appState.currentAoSites && appState.currentAoSites.length > 0)
+      || (appState.lastBboxSites && appState.lastBboxSites.length > 0);
+    if (alreadyHasSites) return;
+
+    const currentGps = parseGeoCandidate(appState.currentPosition);
+    const lastKnown = parseGeoCandidate(loadLastKnownPosition());
+    const initialPos = currentGps || lastKnown;
+    if (initialPos) {
+      fetchAndApplyMiniMapSites(initialPos.lat, initialPos.lon);
+    }
+
+    if (!currentGps && typeof navigator !== 'undefined' && navigator.geolocation && typeof navigator.geolocation.getCurrentPosition === 'function') {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          if (!pos || !pos.coords) return;
+          const fresh = {
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude,
+            accuracy: pos.coords.accuracy,
+            isFallback: false,
+          };
+          appState.currentPosition = fresh;
+          saveLastKnownPosition(fresh);
+          if (miniMap && window.L) {
+            const shouldCenterOnGps = !appState.currentPlaceName && !((dom.placeInput && dom.placeInput.value) || '').trim();
+            applyMiniMapView(window.L, resolveSelectedSiteGeo(), { forceCenter: shouldCenterOnGps, animate: false });
+          }
+          fetchAndApplyMiniMapSites(fresh.lat, fresh.lon);
+        },
+        () => {
+          if (!initialPos) {
+            const fallbackGeo = resolveSelectedSiteGeo();
+            fetchAndApplyMiniMapSites(fallbackGeo.lat, fallbackGeo.lon);
+          }
+        },
+        { enableHighAccuracy: false, maximumAge: 60000, timeout: 6000 },
+      );
+    } else if (!initialPos) {
+      const fallbackGeo = resolveSelectedSiteGeo();
+      fetchAndApplyMiniMapSites(fallbackGeo.lat, fallbackGeo.lon);
+    }
+  }
+
   function syncMiniMap({ forceCenter = false } = {}) {
     const geo = resolveSelectedSiteGeo();
     miniMapCard.dataset.centerLat = geo.lat.toFixed(5);
@@ -1185,6 +1262,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       }
       applyMiniMapView(L, resolveSelectedSiteGeo(), { forceCenter: true });
       loadOfflineSitesForMiniMap();
+      preloadMiniMapSitesOnStartup();
       if (typeof miniMap.invalidateSize === 'function') {
         miniMap.invalidateSize({ animate: false });
       }
@@ -1281,6 +1359,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         };
         saveLastKnownPosition(appState.currentPosition);
         focusOnGps(fresh, 'Min posisjon');
+        if (!appState.currentAoSites || appState.currentAoSites.length === 0) {
+          fetchAndApplyMiniMapSites(fresh.lat, fresh.lon);
+        }
       },
       () => {
         miniMapRecenterBtn.classList.remove('is-locating');
@@ -3471,14 +3552,21 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         requestAnimationFrame(() => {
           if (cancelled) return;
           const maxScroll = Math.max(0, wrap.scrollHeight - wrap.clientHeight);
-          const offsetTopFor = (el) => Math.max(0, Math.min(maxScroll, el.offsetTop - wrap.offsetTop - 8));
+          const wrapRect = wrap.getBoundingClientRect();
+          const offsetTopFor = (el) => {
+            const top = el.getBoundingClientRect().top - wrapRect.top + wrap.scrollTop;
+            return Math.max(0, Math.min(maxScroll, top - 6));
+          };
           const y2kMinus = offsetTopFor(btn2kMinus);
           const yEgg = offsetTopFor(btnEgg);
           const y1k = offsetTopFor(btn1k);
           wrap.scrollTop = y2kMinus;
-          animateScroll(y2kMinus, yEgg, 360, () => {
-            animateScroll(yEgg, y1k, 360);
-          });
+          setTimeout(() => {
+            if (cancelled) return;
+            animateScroll(y2kMinus, yEgg, 380, () => {
+              animateScroll(yEgg, y1k, 360);
+            });
+          }, 120);
         });
       }
     });
