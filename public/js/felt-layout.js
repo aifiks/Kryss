@@ -110,6 +110,7 @@ const BIRD_AGE_ORDER = [
   { value: '2K', label: '2K' },
   { value: '2K+', label: '2K+' },
   { value: 'Adult', label: 'ad.' },
+  { value: '1K+', label: '1K+' },
   { value: '2K-', label: '2K-' },
   { value: '3K-', label: '3K-' },
   { value: '3K', label: '3K' },
@@ -126,7 +127,6 @@ const BIRD_AGE_ORDER = [
   { value: '7K-', label: '7K-' },
   { value: '7K', label: '7K' },
   { value: '7K+', label: '7K+' },
-  { value: '1K+', label: '1K+' },
 ];
 const GENDER_SVG_MALE = `<svg class="felt-gender-svg is-male" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9.5" cy="14.5" r="5.5"/><path d="M13.4 10.6L20 4M14.8 4H20V9.2"/></svg>`;
 const GENDER_SVG_FEMALE = `<svg class="felt-gender-svg is-female" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8.8" r="5.5"/><path d="M12 14.3V21.5M8.5 18H15.5"/></svg>`;
@@ -1612,6 +1612,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   let ageScrollAnimId = 0;
   let ageScrollRafId = 0;
   let lastAgeScrollSpeciesKey = '';
+  let userScrolledAge = false;
+  let suppressNextAgeScrollAnim = false;
 
   function getSelectedSpeciesKey() {
     const sp = appState.selectedSpecies;
@@ -1630,9 +1632,20 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     ageScrollRafId = 0;
   }
 
-  ['touchstart', 'pointerdown', 'wheel'].forEach((ev) => {
-    ageScrollEl.addEventListener(ev, cancelAgeScrollAnimation, { passive: true });
+  ['touchstart', 'pointerdown', 'wheel', 'mousedown'].forEach((ev) => {
+    ageScrollEl.addEventListener(ev, () => {
+      userScrolledAge = true;
+      cancelAgeScrollAnimation();
+    }, { passive: true });
   });
+
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(() => {
+      if (!userScrolledAge && !ageScrollAnimId && !ageScrollRafId) {
+        positionAgeScrollToDefault({ animate: false });
+      }
+    }).observe(ageScrollEl);
+  }
 
   function buildAgePillConfigs() {
     const opts = dom.ageSelect
@@ -1673,9 +1686,20 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const anchorIdx = pills.findIndex((b) => b.dataset.feltAge === '1K');
     if (anchorIdx <= 0) return 0;
     const anchorBtn = pills[anchorIdx];
-    const maxScroll = Math.max(0, (ageScrollEl.scrollWidth || 0) - (ageScrollEl.clientWidth || 0));
-    if (anchorBtn.offsetLeft > 0) {
-      return maxScroll > 0 ? Math.min(anchorBtn.offsetLeft, maxScroll) : anchorBtn.offsetLeft;
+    const adBtn = pills.find((b) => b.dataset.feltAge === 'Adult');
+    const clientW = ageScrollEl.clientWidth || 0;
+    const maxScroll = Math.max(0, (ageScrollEl.scrollWidth || 0) - clientW);
+    const left1K = anchorBtn.offsetLeft;
+    if (left1K > 0) {
+      let target = left1K;
+      if (adBtn && adBtn.offsetWidth > 0 && clientW > 0) {
+        const rightAd = adBtn.offsetLeft + adBtn.offsetWidth;
+        const span = rightAd - left1K;
+        if (span > 0 && Math.abs(span - clientW) <= 6) {
+          target = Math.round(left1K + (span - clientW) / 2);
+        }
+      }
+      return maxScroll > 0 ? Math.min(Math.max(0, target), maxScroll) : Math.max(0, target);
     }
     if (maxScroll > 0 && ageScrollEl.scrollWidth > 0) {
       const approx = Math.round((anchorIdx / pills.length) * ageScrollEl.scrollWidth);
@@ -1684,8 +1708,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     return 0;
   }
 
-  function positionAgeScrollToDefault({ animate = false } = {}) {
+  function positionAgeScrollToDefault({ animate = false, fromStart = true } = {}) {
     cancelAgeScrollAnimation();
+    userScrolledAge = false;
     const target = getDefaultAgeScrollLeft();
     const reducedMotion =
       typeof window.matchMedia === 'function' &&
@@ -1696,23 +1721,42 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       return;
     }
 
-    ageScrollEl.scrollLeft = 0;
-    oppdaterRullehint(ageScrollEl);
+    const startLeft = ageScrollEl.scrollLeft || 0;
     ageScrollRafId = requestAnimationFrame(() => {
       ageScrollRafId = 0;
       const finalTarget = getDefaultAgeScrollLeft();
-      if (finalTarget <= 0) {
+      if (finalTarget <= 0 && startLeft <= 0) {
         ageScrollEl.scrollLeft = 0;
         oppdaterRullehint(ageScrollEl);
         return;
       }
-      const durationMs = 550;
-      const startTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (!fromStart && Math.abs(finalTarget - startLeft) <= 1) {
+        ageScrollEl.scrollLeft = finalTarget;
+        oppdaterRullehint(ageScrollEl);
+        return;
+      }
+      const durationMs = 1000;
+      const bounceViaLeft = fromStart && startLeft > 2;
+      const split = 0.38;
+      const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+      let startTime = null;
       const step = (now) => {
         const current = typeof now === 'number' ? now : Date.now();
+        if (startTime === null) startTime = current;
         const progress = Math.min(1, Math.max(0, (current - startTime) / durationMs));
-        const eased = 1 - Math.pow(1 - progress, 3);
-        ageScrollEl.scrollLeft = Math.round(finalTarget * eased);
+        let nextLeft;
+        if (bounceViaLeft) {
+          if (progress <= split) {
+            const p1 = easeInOut(progress / split);
+            nextLeft = Math.round(startLeft * (1 - p1));
+          } else {
+            const p2 = easeInOut((progress - split) / (1 - split));
+            nextLeft = Math.round(finalTarget * p2);
+          }
+        } else {
+          nextLeft = Math.round(startLeft + (finalTarget - startLeft) * easeInOut(progress));
+        }
+        ageScrollEl.scrollLeft = nextLeft;
         oppdaterRullehint(ageScrollEl);
         if (progress < 1) {
           ageScrollAnimId = requestAnimationFrame(step);
@@ -2957,8 +3001,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       lastAgeScrollSpeciesKey = '';
     } else if (spKey !== lastAgeScrollSpeciesKey) {
       lastAgeScrollSpeciesKey = spKey;
-      if (!ageVal) {
-        positionAgeScrollToDefault({ animate: true });
+      if (suppressNextAgeScrollAnim) {
+        suppressNextAgeScrollAnim = false;
+      } else {
+        positionAgeScrollToDefault({ animate: true, fromStart: true });
       }
     }
 
@@ -3683,10 +3729,28 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   const extraModalReal = document.getElementById('extra-fields-modal');
   if (extraModalReal) mo.observe(extraModalReal, { attributes: true, attributeFilter: ['style'] });
 
-  document.addEventListener('i18n:language-changed', syncAll);
-  document.addEventListener('obs:utkast-gjenopprettet', syncAll);
-  document.addEventListener('obs:extra-felt-nullstilt', syncAll);
+  document.addEventListener('i18n:language-changed', () => {
+    if (!card.isConnected) return;
+    syncAll();
+  });
+  document.addEventListener('obs:utkast-gjenopprettet', () => {
+    if (!card.isConnected) return;
+    suppressNextAgeScrollAnim = true;
+    syncAll();
+    suppressNextAgeScrollAnim = false;
+  });
+  document.addEventListener('obs:extra-felt-nullstilt', () => {
+    if (!card.isConnected) return;
+    syncAll();
+    if (!dom.ageSelect?.value) {
+      const target = getDefaultAgeScrollLeft();
+      if (Math.abs((ageScrollEl.scrollLeft || 0) - target) > 2) {
+        positionAgeScrollToDefault({ animate: true, fromStart: false });
+      }
+    }
+  });
   document.addEventListener('tale:sokt', () => {
+    if (!card.isConnected) return;
     syncAll();
     syncCaretPosition();
   });

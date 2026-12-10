@@ -424,7 +424,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(store['ao_hand_v1']).toBe('left');
   });
 
-  it('viser sidescrollbar aldersrad utan pil (Egg, Pulli til venstre; 1K, 2K, 2K+, ad. som standard; 2K-, 3K-, 3K, 3K+, 4K-, 4K, 4K+ til høgre) og kjønnsikon', () => {
+  it('viser sidescrollbar aldersrad utan pil (Egg, Pulli til venstre; 1K, 2K, 2K+, ad. som standard; 1K+, 2K-, 3K-, 3K, 3K+, 4K-, 4K, 4K+ til høgre) og kjønnsikon', () => {
     document.body.classList.add('layout-tommel', 'page-report');
     const dom = buildReportDom();
     const state = { observations: [], selectedSpecies: { taxonName: 'Gråmåke', nynorsk: 'gråmåse' } };
@@ -440,10 +440,10 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
 
     const agePills = Array.from(ageScroll.querySelectorAll('[data-felt-age]'));
     expect(agePills.map((b) => b.textContent)).toEqual([
-      'Egg', 'Pulli', '1K', '2K', '2K+', 'ad.', '2K-', '3K-', '3K', '3K+', '4K-', '4K', '4K+', '1K+',
+      'Egg', 'Pulli', '1K', '2K', '2K+', 'ad.', '1K+', '2K-', '3K-', '3K', '3K+', '4K-', '4K', '4K+',
     ]);
     expect(agePills.map((b) => b.dataset.feltAge)).toEqual([
-      'Egg', 'Pulli', '1K', '2K', '2K+', 'Adult', '2K-', '3K-', '3K', '3K+', '4K-', '4K', '4K+', '1K+',
+      'Egg', 'Pulli', '1K', '2K', '2K+', 'Adult', '1K+', '2K-', '3K-', '3K', '3K+', '4K-', '4K', '4K+',
     ]);
 
     const adultBtn = ageScroll.querySelector('[data-felt-age="Adult"]');
@@ -464,7 +464,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(dom.genderSelect.value).toBe('');
   });
 
-  it('set diffuse kantovergangar på aldersrada og rullar inn til standardvisning (1K..ad.) når ny art blir valt', () => {
+  it('set diffuse kantovergangar på aldersrada og rullar tilbake til 1K..ad. ved ny art og etter registrering', () => {
     vi.useFakeTimers();
     const origRaf = globalThis.requestAnimationFrame;
     const origCaf = globalThis.cancelAnimationFrame;
@@ -488,7 +488,10 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       Object.defineProperty(ageScroll, 'clientWidth', { configurable: true, value: 160 });
       Object.defineProperty(ageScroll, 'scrollWidth', { configurable: true, value: 560 });
       const btn1K = ageScroll.querySelector('[data-felt-age="1K"]');
+      const btnAdult = ageScroll.querySelector('[data-felt-age="Adult"]');
       Object.defineProperty(btn1K, 'offsetLeft', { configurable: true, value: 80 });
+      Object.defineProperty(btnAdult, 'offsetLeft', { configurable: true, value: 202 });
+      Object.defineProperty(btnAdult, 'offsetWidth', { configurable: true, value: 38 });
 
       // Oppdater ved oppstart -> landar rett på 1K..ad. med fade på begge sider
       ctrl.syncAll();
@@ -497,17 +500,26 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       expect(ageScroll.hasAttribute('data-mer-venstre')).toBe(true);
       expect(ageScroll.hasAttribute('data-mer-hoyre')).toBe(true);
 
-      // Velg ein ny art -> startar frå venstre ende (0) og rullar til 80 (1K..ad.)
+      // Velg ein ny art -> ikkje brått hopp til 0; glir mjukt via 0 og tilbake til 80 (1K..ad.) over 1 s
       state.selectedSpecies = { taxonName: 'Gråmåke', nynorsk: 'gråmåse' };
       ctrl.syncAll();
-      expect(ageScroll.scrollLeft).toBe(0);
-      expect(ageScroll.hasAttribute('data-mer-venstre')).toBe(false);
+      expect(ageScroll.scrollLeft).toBe(80);
+
+      vi.advanceTimersByTime(410);
+      expect(ageScroll.scrollLeft).toBeLessThan(15);
       expect(ageScroll.hasAttribute('data-mer-hoyre')).toBe(true);
 
       vi.advanceTimersByTime(700);
       expect(ageScroll.scrollLeft).toBe(80);
       expect(ageScroll.hasAttribute('data-mer-venstre')).toBe(true);
       expect(ageScroll.hasAttribute('data-mer-hoyre')).toBe(true);
+
+      // Rull bort til 3K og registrer ein observasjon -> skal rulla mjukt tilbake til 1K..ad. over 1 s
+      ageScroll.scrollLeft = 240;
+      dom.ageSelect.value = '';
+      document.dispatchEvent(new CustomEvent('obs:extra-felt-nullstilt'));
+      vi.advanceTimersByTime(1100);
+      expect(ageScroll.scrollLeft).toBe(80);
     } finally {
       globalThis.requestAnimationFrame = origRaf;
       globalThis.cancelAnimationFrame = origCaf;

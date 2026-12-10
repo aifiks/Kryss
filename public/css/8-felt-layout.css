@@ -1524,7 +1524,7 @@ body.layout-tommel.page-report.theme-light .felt-count-block.is-disabled {
   color: var(--felt-ink-secondary);
 }
 
-/* Alder (sidescrollbar: Egg Pulli [1K 2K 2K+ ad.] 2K- 3K- 3K 3K+ …) og Kjønn (♂︎ ♀︎ ♀︎f ♂︎♀︎) på én samlet linje */
+/* Alder (sidescrollbar: Egg Pulli [1K 2K 2K+ ad.] 1K+ 2K- 3K- 3K 3K+ …) og Kjønn (♂︎ ♀︎ ♀︎f ♂︎♀︎) på én samlet linje */
 .felt-attr-row {
   display: flex;
   flex-wrap: nowrap;
@@ -1536,7 +1536,7 @@ body.layout-tommel.page-report.theme-light .felt-count-block.is-disabled {
 
 .felt-age-scroll {
   position: relative;
-  flex: 1 1 0;
+  flex: 1.24 1 0;
   min-width: 0;
   display: flex;
   flex-wrap: nowrap;
@@ -1562,18 +1562,18 @@ body.layout-tommel.page-report.theme-light .felt-count-block.is-disabled {
 
 /* Diffus overgang i kantane når det finst fleire aldersstadium å scrolla til */
 .felt-age-scroll[data-mer-hoyre] {
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), rgba(0, 0, 0, 0.55) calc(100% - 14px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), rgba(0, 0, 0, 0.55) calc(100% - 14px), transparent);
 }
 
 .felt-age-scroll[data-mer-venstre] {
-  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 22px), transparent);
-  mask-image: linear-gradient(to left, #000 calc(100% - 22px), transparent);
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 16px), transparent);
 }
 
 .felt-age-scroll[data-mer-venstre][data-mer-hoyre] {
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 22px, #000 calc(100% - 22px), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 22px, #000 calc(100% - 22px), transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 32px), rgba(0, 0, 0, 0.55) calc(100% - 14px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 32px), rgba(0, 0, 0, 0.55) calc(100% - 14px), transparent);
 }
 
 .felt-gender-group {
@@ -1619,7 +1619,7 @@ body.layout-tommel.page-report.theme-light .felt-count-block.is-disabled {
 
 .felt-quick-pill.is-gender-pill {
   position: relative;
-  padding: 0 2px;
+  padding: 0 1px;
   gap: 1px;
   color: var(--felt-ink);
   font-family: var(--felt-sans);
@@ -1669,8 +1669,8 @@ body.layout-tommel.page-report.theme-light .felt-count-block.is-disabled {
 }
 
 .felt-quick-pill.is-gender-pill[data-felt-gender="I par"] .felt-gender-svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   stroke-width: 2.4;
 }
 
@@ -1679,7 +1679,7 @@ body.layout-tommel.page-report.theme-light .felt-count-block.is-disabled {
   height: 22px;
   background: var(--felt-border);
   flex-shrink: 0;
-  margin: 0 1px;
+  margin: 0;
 }
 
 .felt-quick-pill.is-active,
