@@ -1008,11 +1008,15 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       return layer;
     };
 
+    const zoomInMock = vi.fn();
+    const zoomOutMock = vi.fn();
     window.L = {
       map: vi.fn(() => ({
         setView: vi.fn(),
         flyTo: vi.fn(),
         fitBounds: vi.fn(),
+        zoomIn: zoomInMock,
+        zoomOut: zoomOutMock,
         invalidateSize: vi.fn(),
         removeLayer: vi.fn(),
       })),
@@ -1066,7 +1070,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       // Ingen «Vel →»-knapp på tomt lokalitetskort
       expect(document.getElementById('felt-site-empty-btn')).toBeNull();
 
-      // Kontrollknappane står i rekkjefølgja GPS (øvst), kartlag (midten), utvid (nedst)
+      // Kontrollknappane står i rekkjefølgja GPS (øvst), kartlag, utvid, zoom inn (+) og zoom ut (−)
       const controlIds = Array.from(document.querySelectorAll('.felt-mini-map-controls .felt-mini-map-btn')).map(
         (b) => b.id
       );
@@ -1074,7 +1078,14 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
         'felt-mini-map-recenter',
         'felt-mini-map-layer',
         'felt-mini-map-expand',
+        'felt-mini-map-zoom-in',
+        'felt-mini-map-zoom-out',
       ]);
+
+      document.getElementById('felt-mini-map-zoom-in').click();
+      document.getElementById('felt-mini-map-zoom-out').click();
+      expect(zoomInMock).toHaveBeenCalledTimes(1);
+      expect(zoomOutMock).toHaveBeenCalledTimes(1);
 
       // Når polygonlokalitet er valt: heile polygonet pulserer (halo + pulse), og INGEN senterprikk/sonar
       expect(polygonRecords.some((p) => p.opts?.className === 'felt-site-polygon-pulse')).toBe(true);

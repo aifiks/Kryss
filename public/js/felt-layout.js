@@ -364,6 +364,14 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       <button type="button" class="felt-mini-map-btn" id="felt-mini-map-expand" aria-label="Opne fullskjermkart" title="Opne fullskjermkart">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
       </button>
+      <div class="felt-mini-map-zoom-group" role="group" aria-label="Zoom">
+        <button type="button" class="felt-mini-map-btn felt-mini-map-zoom-btn" id="felt-mini-map-zoom-in" aria-label="Zoom inn" title="Zoom inn">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <button type="button" class="felt-mini-map-btn felt-mini-map-zoom-btn" id="felt-mini-map-zoom-out" aria-label="Zoom ut" title="Zoom ut">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+        </button>
+      </div>
     </div>
     <div class="felt-mini-map-toast" id="felt-mini-map-toast" role="status" aria-live="polite" hidden></div>
     <div class="felt-mini-map-attr" id="felt-mini-map-attr">
@@ -374,6 +382,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   const miniMapLayerBtn = miniMapCard.querySelector('#felt-mini-map-layer');
   const miniMapRecenterBtn = miniMapCard.querySelector('#felt-mini-map-recenter');
   const miniMapExpandBtn = miniMapCard.querySelector('#felt-mini-map-expand');
+  const miniMapZoomInBtn = miniMapCard.querySelector('#felt-mini-map-zoom-in');
+  const miniMapZoomOutBtn = miniMapCard.querySelector('#felt-mini-map-zoom-out');
   const miniMapToast = miniMapCard.querySelector('#felt-mini-map-toast');
   const miniMapAttr = miniMapCard.querySelector('#felt-mini-map-attr');
 
@@ -1155,6 +1165,26 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const realMapBtn = document.getElementById('loc-map-btn');
     if (pinnedMapBtn) pinnedMapBtn.click();
     else if (realMapBtn) realMapBtn.click();
+  });
+
+  miniMapZoomInBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!miniMap) return;
+    if (typeof miniMap.zoomIn === 'function') {
+      miniMap.zoomIn();
+    } else if (typeof miniMap.getZoom === 'function' && typeof miniMap.setZoom === 'function') {
+      miniMap.setZoom(miniMap.getZoom() + 1);
+    }
+  });
+
+  miniMapZoomOutBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!miniMap) return;
+    if (typeof miniMap.zoomOut === 'function') {
+      miniMap.zoomOut();
+    } else if (typeof miniMap.getZoom === 'function' && typeof miniMap.setZoom === 'function') {
+      miniMap.setZoom(miniMap.getZoom() - 1);
+    }
   });
 
   const syncMiniMapWithNetworkOrPref = ({ forceRedraw = false } = {}) => {
