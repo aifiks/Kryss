@@ -1303,7 +1303,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       expect(otherSiteMarkers.length).toBe(1);
       expect(otherSiteMarkers[0].coords).toEqual([59.81, 5.22]);
 
-      // Klikk på radius-sirkelen til Nabolokalitet direkte i minikartet -> byter lokalitet utan å tvinga opp tastaturet
+      // Klikk på radius-sirkelen til Nabolokalitet direkte i minikartet -> byter lokalitet og opnar tastaturet direkte
       otherSiteCircles[0].trigger('click');
       expect(selectLocation).toHaveBeenCalledWith(
         'Nabolokalitet',
@@ -1312,7 +1312,8 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
         expect.objectContaining({ id: 20, name: 'Nabolokalitet' })
       );
       expect(document.getElementById('felt-mini-map-toast').textContent).toBe('Nabolokalitet');
-      expect(document.body.classList.contains('felt-thumb-kb-open')).toBe(false);
+      document.dispatchEvent(new CustomEvent('lokalitet:valgt'));
+      expect(document.body.classList.contains('felt-thumb-kb-open')).toBe(true);
     } finally {
       delete window.L;
     }

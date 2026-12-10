@@ -859,7 +859,6 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
   function selectSiteFromMiniMap(entry) {
     if (!entry || !entry.name) return;
-    suppressNextAutoKbOnSiteSelect = true;
     const siteId = entry.site.id ?? null;
     const isMine = Boolean(entry.geo.isMine);
     if (callbacks && typeof callbacks.selectLocation === 'function') {
