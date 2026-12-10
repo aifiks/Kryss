@@ -1145,6 +1145,12 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
   text-wrap: nowrap;
 }
 
+.felt-side-rail .felt-rail-btn.is-extra {
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 6px 6px 7px;
+}
+
 .felt-extra-title {
   display: inline-flex;
   align-items: center;
@@ -1154,21 +1160,55 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
   font-weight: 600;
   line-height: 1.1;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .felt-extra-sub {
-  font-size: 9.5px;
-  font-weight: 500;
-  line-height: 1.1;
+  flex: 1;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  place-items: center;
+  align-content: center;
+  gap: 4px 6px;
+  padding: 1px 4px 0;
   color: var(--felt-ink-secondary);
-  opacity: 0.75;
-  white-space: nowrap;
-  letter-spacing: -0.02em;
+  opacity: 0.78;
+  box-sizing: border-box;
+}
+
+.felt-extra-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
+.felt-extra-icon svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+.felt-side-rail:has(#felt-btn-unknown:not([hidden])) .felt-rail-btn.is-extra {
+  padding: 5px 5px 6px;
+  gap: 3px;
+}
+
+.felt-side-rail:has(#felt-btn-unknown:not([hidden])) .felt-extra-sub {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 0 2px;
+}
+
+.felt-side-rail:has(#felt-btn-unknown:not([hidden])) .felt-extra-icon svg {
+  width: 14px;
+  height: 14px;
 }
 
 .felt-rail-btn.has-value .felt-extra-sub {
   color: inherit;
-  opacity: 0.85;
+  opacity: 0.92;
 }
 
 .felt-extra-badge {

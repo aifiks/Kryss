@@ -10,6 +10,7 @@
  */
 
 import { t } from './i18n.js?v=v1.75.5';
+import { speciesDisplayName } from './storage.js';
 
 const NAME_KEY = 'shareDisplayName_v1';
 const SHARES_KEY = 'myShares_v1';
@@ -266,7 +267,7 @@ export function openShareDialog(observations, existing = null) {
   const lagretNavn = localStorage.getItem(NAME_KEY) || '';
 
   const rader = delbare.map((obs, i) => {
-    const navn = (obs.species && obs.species.taxonName) || '';
+    const navn = (obs.species && (speciesDisplayName(obs.species) || obs.species.taxonName)) || '';
     const tid = (obs.timestamp || '').slice(11, 16);
     const sted = obs.placeName || '';
     const fotoHtml = obs.photo ? `

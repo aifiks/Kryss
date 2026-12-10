@@ -159,9 +159,11 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(document.querySelector('#loc-pinned-map-btn svg')).not.toBeNull();
     expect(document.querySelector('#art-antall-row .search-icon svg')).not.toBeNull();
 
-    // Detaljar ▾ (nynorsk standardspråk) med undertittel og aktiv indikator, samt kort «Meny» på bunnlinja som ligger direkte i body
+    // Detaljar ▾ (nynorsk standardspråk) øverst med 4 symboler (fotoapparat, snakkeboble, øye med strek, checkbox) under og aktiv indikator, samt kort «Meny» på bunnlinja som ligger direkte i body
     expect(document.getElementById('felt-extra-title').textContent).toBe('Detaljar ▾');
-    expect(document.getElementById('felt-extra-sub').textContent).toBe('Foto · Notat · Skjul');
+    const extraIcons = Array.from(document.querySelectorAll('#felt-extra-sub .felt-extra-icon'));
+    expect(extraIcons.map((el) => el.dataset.extraIcon)).toEqual(['photo', 'comment', 'hide', 'checks']);
+    expect(extraIcons.every((el) => el.querySelector('svg') !== null)).toBe(true);
     expect(document.getElementById('felt-extra-badge').hidden).toBe(true);
     const nav = document.getElementById('felt-bottom-nav');
     expect(nav.parentElement).toBe(document.body);

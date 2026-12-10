@@ -422,7 +422,7 @@
 
         <div id="em-skjema" hidden>
           <div class="em-rad em-art-boks">
-            <label for="em-art">Art</label>
+            <label for="em-art" data-i18n="index.em.species_label">Art</label>
             <div class="em-art-valgt" id="em-art-valgt">
               <span id="em-art-navn"></span>
               <button type="button" class="btn-liten" id="em-art-bytt" data-i18n="sendt.change_species">Bytt art</button>
@@ -441,7 +441,7 @@
           </div>
 
           <div class="em-rad">
-            <label for="em-aktivitet">Aktivitet</label>
+            <label for="em-aktivitet" data-i18n="felt.activity.heading">Aktivitet</label>
             <select id="em-aktivitet"></select>
           </div>
 
@@ -588,7 +588,7 @@
       import { lagBildeEditor } from '/js/bilde-editor.js?v=v1.75.5';
       import { loggInnMedLagretLegitimasjon, loadActivities } from '/js/api.js?v=v1.75.5';
       import { sokArter } from '/js/species-search.js?v=v1.75.5';
-      import { initSendtHandlinger } from '/js/sendt-handlinger.js?v=v1.75.5';
+      import { initSendtHandlinger, visSentArtNavn, berikFunnMedArtsnavn } from '/js/sendt-handlinger.js?v=v1.75.5';
       import { initCoObserverPicker } from '/js/coobserver-picker.js';
 
       const MND = ['januar', 'februar', 'mars', 'april', 'mai', 'juni',
@@ -610,7 +610,7 @@
         const klokke = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
         const idag = new Date();
         const sammeDag = d.toDateString() === idag.toDateString();
-        if (sammeDag) return `I dag kl. ${klokke}`;
+        if (sammeDag) return `${tr('sendt.today')} kl. ${klokke}`;
         return `${d.getDate()}. ${MND[d.getMonth()]} kl. ${klokke}`;
       }
 
@@ -669,7 +669,7 @@
       // hverandres markup.
       function rapportorHtml(funn) {
         return funn.isReporter || !funn.reporter ? ''
-          : `<span class="rapportert-av">Rapportert av ${tekst(funn.reporter)}</span>`;
+          : `<span class="rapportert-av">${tekst(tr('sendt.reported_by', { name: funn.reporter }))}</span>`;
       }
 
       // Rollemerke: om DU står som rapportør avgjør om «Endre» finnes nedenfor
@@ -678,7 +678,7 @@
       // lista, i stedet for noe man må legge merke til er fraværende.
       function rolleHtml(funn) {
         if (funn.isReporter !== true && funn.canRemoveSelf !== true) {
-          return `<span class="funn-rolle" title="Rollen din kunne ikke bekreftes">Ukjent rolle</span>`;
+          return `<span class="funn-rolle" title="${attr(tr('sendt.role_unknown_title'))}">${tekst(tr('sendt.role_unknown'))}</span>`;
         }
         return funn.isReporter === true
           ? `<span class="funn-rolle egen" title="${attr(tr('sendt.role_own_title'))}">${tr('sendt.role_own')}</span>`
@@ -751,7 +751,7 @@
             <div class="funn-hode">
               <div class="funn-linje1">
                 <span class="funn-art"><span class="antall">${tekst(funn.quantity)}</span>
-                  ${tekst(funn.taxonName)}</span>
+                  ${tekst(visSentArtNavn(funn))}</span>
                 ${rolleHtml(funn)}
               </div>
               <span class="funn-meta">${[tekst(detaljer), rapportor].filter(Boolean).join(' · ')}</span>
@@ -855,6 +855,9 @@
           return;
         }
 
+        await berikFunnMedArtsnavn(funnCache);
+        if (minSeq !== hentSeq) return;
+
         avkortetMelding = data.truncated
           ? `<p class="seksjon-info">${tekst(tr('sendt.truncated_notice', { shown: funnCache.length, total: data.total }))}</p>`
           : '';
@@ -897,7 +900,7 @@
         const utenBilde = funnCache.filter((f) => !f.hasImage).length;
         const synlige = bareUtenBilde ? funnCache.filter((f) => !f.hasImage) : funnCache;
 
-        const sammendrag = `<div class="liste-topp"><p class="sammendrag">${funnCache.length} funn
+        const sammendrag = `<div class="liste-topp"><p class="sammendrag">${tekst(tr('sendt.sighting_count', { n: funnCache.length }))}
           ${utenBilde ? `· <strong>${utenBilde}</strong> ${tr('sendt.without_image')}` : tr('sendt.all_have_image')}</p>`;
         const foldKnapper = synlige.length
           ? `<div class="fold-knapper"><button class="tekstknapp" data-fold="aapne">${tr('sendt.show_all')}</button>
@@ -934,7 +937,7 @@
             <div class="dato-gruppe">
               <h3 class="dato-overskrift">
                 <span>${tekst(datoOverskrift(dato))}</span>
-                <span class="dato-antall">${antall} funn</span>
+                <span class="dato-antall">${tekst(tr('sendt.sighting_count', { n: antall }))}</span>
               </h3>
               ${seksjoner}
             </div>`);
@@ -977,7 +980,7 @@
         const el = aoListeEl.querySelector('.sammendrag');
         if (!el) return;
         const utenBilde = funnCache.filter((f) => !f.hasImage).length;
-        el.innerHTML = `${funnCache.length} funn ${utenBilde
+        el.innerHTML = `${tekst(tr('sendt.sighting_count', { n: funnCache.length }))} ${utenBilde
           ? `· <strong>${utenBilde}</strong> ${tr('sendt.without_image')}` : tr('sendt.all_have_image')}`;
         for (const sted of aoListeEl.querySelectorAll('.sted-gruppe')) {
           const ids = new Set([...sted.querySelectorAll('.funn')].map((rad) => rad.id));
@@ -1093,7 +1096,7 @@
 
       function apneModal(funn) {
         modal.dataset.funn = funn.sightingId;
-        bmFunn.textContent = `${funn.quantity} ${funn.taxonName} · ${funn.siteName} · ${formatDato(funn.date)}`;
+        bmFunn.textContent = `${funn.quantity} ${visSentArtNavn(funn)} · ${funn.siteName} · ${formatDato(funn.date)}`;
         velger.resetToUntouched();
         visSteg('velg');
         settModalStatus('');
@@ -1230,10 +1233,13 @@
 
       function visValgtArt() {
         const ny = emOkt && emOkt.nyArt;
+        const opprinneligNavn = emOkt
+          ? (emOkt.opprinneligFunn ? visSentArtNavn(emOkt.opprinneligFunn) : emOkt.opprinneligArtNavn)
+          : '';
         emArtNavn.innerHTML = ny
-          ? `<span class="em-art-ny">${tekst(ny.visningsnavn || ny.navn)}</span>
-             <span class="vit">${tekst(tr('sendt.em_was_species', { species: emOkt.opprinneligArtNavn }))}</span>`
-          : tekst(emOkt ? emOkt.opprinneligArtNavn : '');
+          ? `<span class="em-art-ny">${tekst(visSentArtNavn(ny))}</span>
+             <span class="vit">${tekst(tr('sendt.em_was_species', { species: opprinneligNavn }))}</span>`
+          : tekst(opprinneligNavn);
         emArtValgt.hidden = false;
         emArt.hidden = true;
         emArtTreff.hidden = true;
@@ -1299,6 +1305,10 @@
         emOkt.nyArt = {
           id: treff.taxonId,
           navn: treff.taxonName,
+          taxonName: treff.taxonName,
+          nynorsk: treff.nynorsk || treff.nameNno || null,
+          nameNno: treff.nameNno || treff.nynorsk || null,
+          nameNob: treff.nameNob || treff.taxonName,
           visningsnavn: speciesDisplayName(treff) || treff.taxonName,
         };
         visValgtArt();
@@ -1457,7 +1467,7 @@
 
       async function emApne(funn) {
         emModal.dataset.funn = funn.sightingId;
-        emFunn.textContent = `${funn.quantity} ${funn.taxonName} · ${funn.siteName} · ${formatDato(funn.date)}`;
+        emFunn.textContent = `${funn.quantity} ${visSentArtNavn(funn)} · ${funn.siteName} · ${formatDato(funn.date)}`;
         emLaster.hidden = false;
         emSkjema.hidden = true;
         emKvittering.hidden = true;
@@ -1511,7 +1521,7 @@
         emOkt = {
           id: funn.sightingId, funn: f0,
           opprinneligAntall: f0.quantity, opprinneligAktivitetNavn: f0.activity_navn,
-          opprinneligArt: f0.taxon_id, opprinneligArtNavn: funn.taxonName,
+          opprinneligArt: f0.taxon_id, opprinneligArtNavn: visSentArtNavn(funn), opprinneligFunn: funn,
           opprinneligAlder: f0.age_navn || '', opprinneligKjonn: f0.gender_navn || '',
           opprinneligKommentar: f0.comment || '',
           opprinneligMedobs: aliasNokkel(res.coobservers || []),
@@ -1626,7 +1636,7 @@
         const kommentar = normKommentar(emKommentar.value);
         if (kommentar !== normKommentar(emOkt.opprinneligKommentar)) endringer.comment = kommentar;
         if (emMedobsSok.value.trim()) {
-          emSettStatus('Velg et treff i AO-søket eller trykk «Legg til» før du lagrer.', 'feil');
+          emSettStatus(tr('sendt.em_medobs_pending_input'), 'feil');
           emMedobsSok.focus();
           return;
         }
@@ -1634,7 +1644,7 @@
         if (aliasNokkel(medobs) !== emOkt.opprinneligMedobs) {
           // Navn alene kan tilhøre flere AO-kontoer. Bare alias sendes.
           if (medobs.some((p) => typeof p !== 'object' || !p.alias?.trim())) {
-            emSettStatus('Alle medobservatører må ha et AO-alias. Finn dem via AO-søket.', 'feil');
+            emSettStatus(tr('sendt.em_medobs_missing_alias'), 'feil');
             return;
           }
           endringer.coobservers = { mode: 'replace', aliases: medobs.map((p) => p.alias.trim()) };
@@ -1684,7 +1694,7 @@
         // å lese «3 gråspurv» rett over «bekrefter: 5 individer».
         const oppdatert = funnCache.find((f) => String(f.sightingId) === String(emOkt.id));
         if (oppdatert) {
-          emFunn.textContent = `${oppdatert.quantity} ${oppdatert.taxonName} · `
+          emFunn.textContent = `${oppdatert.quantity} ${visSentArtNavn(oppdatert)} · `
             + `${oppdatert.siteName} · ${formatDato(oppdatert.date)}`;
         }
 
@@ -1700,12 +1710,16 @@
 
         if (res.bekreftet === true) {
           const deler = [];
-          if (endringer.taxon_id && emOkt.nyArt) deler.push(emOkt.nyArt.visningsnavn || emOkt.nyArt.navn);
+          if (endringer.taxon_id && emOkt.nyArt) deler.push(visSentArtNavn(emOkt.nyArt));
           if (ao.Quantity) deler.push(tr('sendt.em_individuals', { n: ao.Quantity }));
-          if (ao.ActivityName) deler.push(String(ao.ActivityName).toLowerCase());
+          if (ao.ActivityName) deler.push(activityDisplayName(ao.ActivityName).toLowerCase());
           if (endringer.coobservers) {
             const n = endringer.coobservers.aliases.length;
-            deler.push(n ? `${n} medobservatør${n === 1 ? '' : 'er'}` : 'ingen medobservatører');
+            deler.push(n === 0
+              ? tr('sendt.em_medobs_none')
+              : n === 1
+                ? tr('sendt.em_medobs_one')
+                : tr('sendt.em_medobs_many', { n }));
           }
           emBekreftet.className = 'em-bekreftet';
           emBekreftet.textContent = tr('sendt.em_confirmed', { details: deler.join(', ') });
@@ -1736,6 +1750,9 @@
         if (endringer.taxon_id && emOkt && emOkt.nyArt) {
           funn.taxonName = emOkt.nyArt.navn;
           funn.taxonId = emOkt.nyArt.id;
+          funn.nynorsk = emOkt.nyArt.nynorsk || null;
+          funn.nameNno = emOkt.nyArt.nameNno || emOkt.nyArt.nynorsk || null;
+          funn.nameNob = emOkt.nyArt.nameNob || emOkt.nyArt.navn;
         }
 
         const rad = document.getElementById(`funn-${sightingId}`);
@@ -1745,11 +1762,11 @@
         const artEl = rad.querySelector('.funn-art');
         if (artEl) {
           artEl.innerHTML = `<span class="antall">${tekst(funn.quantity)}</span> `
-            + tekst(funn.taxonName);
+            + tekst(visSentArtNavn(funn));
         }
         const metaEl = rad.querySelector('.funn-meta');
         if (metaEl) {
-          const detaljer = [funn.time, funn.activity].filter(Boolean).join(' · ');
+          const detaljer = [funn.time, activityDisplayName(funn.activity)].filter(Boolean).join(' · ');
           metaEl.innerHTML = [tekst(detaljer), rapportorHtml(funn)].filter(Boolean).join(' · ');
         }
       }
@@ -1791,7 +1808,7 @@
         const id = String(funn.sightingId);
         if (!funn.canRemoveSelf || fjernerFunn.has(id)) return;
         if (!confirm(tr('sendt.remove_confirm', {
-          count: funn.quantity, species: funn.taxonName,
+          count: funn.quantity, species: visSentArtNavn(funn),
           site: funn.siteName, date: formatDato(funn.date),
         }))) return;
 
@@ -1823,7 +1840,7 @@
         fjernedeFunn.add(id);
         funnCache = funnCache.filter((f) => String(f.sightingId) !== id);
         tegnListe();
-        document.getElementById('ao-status').textContent = tr('sendt.removed_me', { species: funn.taxonName });
+        document.getElementById('ao-status').textContent = tr('sendt.removed_me', { species: visSentArtNavn(funn) });
         const sted = [...aoListeEl.querySelectorAll('.sted-gruppe')].find((el) => el.dataset.sted === stedNoekkel);
         (sted?.querySelector('summary') || aoListeEl.querySelector('[data-fold]') || oppdaterEl).focus();
       }
@@ -1918,7 +1935,7 @@
           const svar = await r.json();
 
           if (!svar.ok) {
-            settModalStatus(`Bildet ble ikke lagt til: ${svar.error || 'ukjent årsak'}`, 'feil');
+            settModalStatus(tr('sendt.bm_add_failed', { reason: svar.error || tr('sendt.bm_unknown_reason') }), 'feil');
             bmSend.disabled = false;
             return;
           }
@@ -1948,7 +1965,7 @@
             : tr('sendt.bm_added_short'),
             antall ? antall >= MAKS_BILDER : false);
         } catch (e) {
-          settModalStatus(`Kunne ikke laste opp bildet: ${e.message}`, 'feil');
+          settModalStatus(tr('sendt.bm_upload_failed', { msg: e.message }), 'feil');
           bmSend.disabled = false;
         }
       });
@@ -1981,7 +1998,7 @@
         const seksjoner = steder.map(sted => {
           const iGruppe = obs.filter(o => (o.placeName || '') === sted);
           const rader = iGruppe.map(o => {
-            const navn = (o.species && o.species.taxonName) || '';
+            const navn = visSentArtNavn(o.species);
             const tid = (o.timestamp || '').slice(11, 16);
             const detaljer = [activityDisplayName(o.activity), unitDisplayName(o.unit), ageDisplayName(o.age), genderDisplayName(o.gender), discoveryMethodDisplayName(o.discoveryMethod)].filter(Boolean).join(' · ');
             return `<li><span class="antall">${tekst(o.count || '')}</span> ${tekst(navn)}
@@ -2024,6 +2041,12 @@
       }
       tegnLokalListe();
       document.addEventListener('i18n:language-changed', tegnLokalListe);
+      const lokaleArter = batches.flatMap((b) => (b.obs || []).map((o) => o.species).filter(Boolean));
+      if (lokaleArter.length) {
+        berikFunnMedArtsnavn(lokaleArter).then((endret) => {
+          if (endret) tegnLokalListe();
+        });
+      }
 
       if (batches.length) {
         listeEl.addEventListener('click', (e) => {

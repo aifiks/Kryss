@@ -1,7 +1,71 @@
 import { loadActivities, loggInnMedLagretLegitimasjon } from './api.js?v=v1.75.5';
-import { activityBokmalName, activityDisplayName } from './storage.js';
+import { activityBokmalName, activityDisplayName, speciesDisplayName } from './storage.js';
+import { getSpeciesMeta, getNynorskByLatin } from './species_offline.js?v=v1.75.5';
 import { initCoObserverPicker } from './coobserver-picker.js';
 import { t } from './i18n.js?v=v1.75.5';
+
+/**
+ * Visningsnavn for art på et AO-funn eller lagret observasjonsart.
+ * Beholder kanonisk `taxonName` urørt og bruker `speciesDisplayName()`
+ * slik at aktivt appspråk (nynorsk/bokmål) styrer visningen.
+ * @param {{taxonName?: string, nynorsk?: string|null, nameNno?: string|null, nameNob?: string|null, norwegian?: string|null}|null|undefined} funnEllerArt
+ * @param {string|boolean} [userLanguage]
+ * @returns {string}
+ */
+export function visSentArtNavn(funnEllerArt, userLanguage = undefined) {
+  if (!funnEllerArt) return '';
+  return speciesDisplayName(funnEllerArt, userLanguage) || funnEllerArt.taxonName || '';
+}
+
+/**
+ * Beriker AO-funn (som kun har bokmål `taxonName` og eventuelt `scientificName`
+ * fra Artsobservasjoner) med nynorsk visningsnavn fra lokal artsliste, slik
+ * at «Tidligere sendt» kan vise nynorsk uten å endre kanonisk `taxonName`.
+ *
+ * Slår opp første treff først slik at `/data/norske_arter.json` bare hentes og
+ * indekseres én gang, og feiler stille hvis lokal artsliste er utilgjengelig.
+ * @param {Array<object>} liste
+ * @param {{lookupMeta?: Function, lookupNynorskByLatin?: Function}} [deps]
+ * @returns {Promise<boolean>} true hvis minst ett element fikk nytt nynorsknavn
+ */
+export async function berikFunnMedArtsnavn(liste, deps = {}) {
+  if (!Array.isArray(liste) || !liste.length) return false;
+  const lookupMeta = deps.lookupMeta || getSpeciesMeta;
+  const lookupNynorskByLatin = deps.lookupNynorskByLatin || getNynorskByLatin;
+
+  const trengerBerikelse = liste.filter(
+    (item) => item && typeof item === 'object' && !item.nynorsk && !item.nameNno && (item.scientificName || item.taxonName),
+  );
+  if (!trengerBerikelse.length) return false;
+
+  const berikEtt = async (item) => {
+    try {
+      const meta = await lookupMeta(item.scientificName, item.taxonName);
+      let nynorsk = (meta && (meta.nameNno || meta.nynorsk)) || null;
+      if (!nynorsk && item.scientificName) {
+        nynorsk = await lookupNynorskByLatin(item.scientificName);
+      }
+      if (!item.nameNob && ((meta && meta.nameNob) || item.taxonName)) {
+        item.nameNob = item.taxonName || meta.nameNob;
+      }
+      if (nynorsk) {
+        item.nynorsk = nynorsk;
+        item.nameNno = nynorsk;
+        return true;
+      }
+    } catch {
+      // Stille degradering: visningsnavn faller tilbake til `taxonName`.
+    }
+    return false;
+  };
+
+  let endret = await berikEtt(trengerBerikelse[0]);
+  if (trengerBerikelse.length > 1) {
+    const resten = await Promise.all(trengerBerikelse.slice(1).map(berikEtt));
+    if (resten.some(Boolean)) endret = true;
+  }
+  return endret;
+}
 
 // Ett handlingsvindu for et sted/dag eller sletting av ett eget funn.
 // Utvalget fryses ved åpning, og kall sendes sekvensielt uten automatisk retry.
@@ -34,11 +98,11 @@ export function initSendtHandlinger({ hentTokens, onEndring, onFjernet, erOpptat
     </div>
     <div id="gm-medobs-felt" hidden>
       <div class="em-rad">
-        <label for="gm-medobs-modus">Hvordan?</label>
+        <label for="gm-medobs-modus">${t('sendt_actions.medobs_mode_label')}</label>
         <select id="gm-medobs-modus">
-          <option value="add">Legg til de valgte</option>
-          <option value="remove">Fjern de valgte</option>
-          <option value="replace">Erstatt alle med de valgte</option>
+          <option value="add">${t('sendt_actions.medobs_mode_add')}</option>
+          <option value="remove">${t('sendt_actions.medobs_mode_remove')}</option>
+          <option value="replace">${t('sendt_actions.medobs_mode_replace')}</option>
         </select>
       </div>
       <p id="gm-medobs-info" class="seksjon-info"></p>
@@ -102,16 +166,16 @@ export function initSendtHandlinger({ hentTokens, onEndring, onFjernet, erOpptat
     if (handling === 'medobs') {
       const valgte = medobsVelger.getSelected().length;
       const modus = el('medobs-modus').value;
-      const personer = `${valgte} medobservatør${valgte === 1 ? '' : 'er'}`;
-      el('medobs-info').textContent = {
-        add: 'De valgte legges til på alle dine egne funn her. De som alt står på funnene, beholdes.',
-        remove: 'De valgte fjernes fra alle dine egne funn her. Andre medobservatører beholdes.',
-        replace: 'Listen erstatter dagens medobservatører på alle dine egne funn her.',
-      }[modus] + ' Du beholdes som observatør.';
+      const personer = valgte === 1
+        ? t('sendt_actions.medobs_person_one')
+        : t('sendt_actions.medobs_person_many', { n: valgte });
+      el('medobs-info').textContent = t(`sendt_actions.medobs_info_${modus}`);
       el('utfor').textContent = {
-        add: `Legg til ${personer} på ${antall} funn`,
-        remove: `Fjern ${personer} fra ${antall} funn`,
-        replace: valgte ? `Sett ${personer} på ${antall} funn` : `Fjern alle medobservatører fra ${antall} funn`,
+        add: t('sendt_actions.btn_medobs_add', { people: personer, n: antall }),
+        remove: t('sendt_actions.btn_medobs_remove', { people: personer, n: antall }),
+        replace: valgte
+          ? t('sendt_actions.btn_medobs_replace', { people: personer, n: antall })
+          : t('sendt_actions.btn_medobs_clear_all', { n: antall }),
       }[modus];
     }
     // Medobs-knappen skal ikke bare virke deaktivert — den skal være borte
@@ -159,13 +223,13 @@ export function initSendtHandlinger({ hentTokens, onEndring, onFjernet, erOpptat
     medobsKlar = false;
     medobsHenter = false;
     retur = utloeser;
-    el('tittel').textContent = enkelt ? t('sendt_actions.delete_title', { species: utvalg[0].taxonName }) : info.tittel;
+    el('tittel').textContent = enkelt ? t('sendt_actions.delete_title', { species: visSentArtNavn(utvalg[0]) }) : info.tittel;
     const egne = utvalg.filter((f) => f.isReporter === true).length;
     const med = utvalg.filter((f) => f.canRemoveSelf === true).length;
     const ukjent = utvalg.length - egne - med;
     el('utvalg').textContent = t('sendt_actions.selection_summary', { total: utvalg.length, own: egne, with: med })
       + (ukjent ? t('sendt_actions.selection_unknown', { n: ukjent }) : '');
-    el('omfang').textContent = enkelt ? `${info.tittel} · ${utvalg[0].quantity} ${utvalg[0].taxonName}`
+    el('omfang').textContent = enkelt ? `${info.tittel} · ${utvalg[0].quantity} ${visSentArtNavn(utvalg[0])}`
       : t('sendt_actions.scope_all')
         + (info.avkortet ? t('sendt_actions.scope_truncated') : '');
     el('valg').hidden = enkelt;
@@ -275,10 +339,13 @@ export function initSendtHandlinger({ hentTokens, onEndring, onFjernet, erOpptat
       const modus = el('medobs-modus').value;
       endringer = { coobservers: { mode: modus, aliases: valgte.map((person) => person.alias.trim()) } };
       const liste = valgte.length ? valgte.map((person) => `${person.name} (${person.alias})`).join('\n')
-        : 'Ingen medobservatører. Dagens medobservatører fjernes, og du beholdes.';
-      const sporsmal = { add: 'Legg til disse som medobservatører', remove: 'Fjern disse som medobservatører',
-        replace: 'Erstatt medobservatørene' }[modus];
-      if (!confirm(`${sporsmal} på ${funn.length} egne funn?\n${el('tittel').textContent}\n\n${liste}\n\nDu beholdes som observatør.`)) return;
+        : t('sendt_actions.medobs_none_clear');
+      const confirmKey = {
+        add: 'sendt_actions.medobs_confirm_add',
+        remove: 'sendt_actions.medobs_confirm_remove',
+        replace: 'sendt_actions.medobs_confirm',
+      }[modus];
+      if (!confirm(t(confirmKey, { n: funn.length, title: el('tittel').textContent, list: liste }))) return;
     } else if (handling === 'aktivitet') {
       if (!harAktiviteter) return;
       endringer = { activity_id: el('aktivitet').value,
@@ -291,7 +358,8 @@ export function initSendtHandlinger({ hentTokens, onEndring, onFjernet, erOpptat
     let bekreftede = 0;
     let stoppet = false;
     for (const [i, f] of funn.entries()) {
-      el('status').textContent = t('sendt_actions.processing', { i: i + 1, total: funn.length, species: f.taxonName });
+      const artNavn = visSentArtNavn(f);
+      el('status').textContent = t('sendt_actions.processing', { i: i + 1, total: funn.length, species: artNavn });
       el('status').className = 'modal-status jobber';
       let svar;
       try {
@@ -310,13 +378,13 @@ export function initSendtHandlinger({ hentTokens, onEndring, onFjernet, erOpptat
       const rad = document.createElement('li');
       if (bekreftet) {
         bekreftede++;
-        rad.textContent = t('sendt_actions.row_confirmed', { qty: f.quantity, species: f.taxonName });
+        rad.textContent = t('sendt_actions.row_confirmed', { qty: f.quantity, species: artNavn });
         if (['fjern', 'slett'].includes(handling)) onFjernet(f.sightingId);
         else onEndring(f.sightingId, endringer, svar.ao);
       } else {
         stoppet = true;
         if (svar.uncertain || svar.ok === true) uavklarte.add(String(f.sightingId));
-        rad.textContent = `⚠ ${f.quantity} ${f.taxonName}: ${svar.error
+        rad.textContent = `⚠ ${f.quantity} ${artNavn}: ${svar.error
           || (svar.avvik || []).join('; ') || t('sendt_actions.row_unconfirmed')}`;
       }
       el('resultater').append(rad);

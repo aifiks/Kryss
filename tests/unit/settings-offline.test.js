@@ -36,4 +36,11 @@ describe('Offline mode protection for force-update-btn in footer', () => {
     expect(forceUpdateJs).toContain('RYDDING_MAKS_MS');
     expect(forceUpdateJs).toContain('Promise.race');
   });
+
+  it('viser Venstre hånd til venstre og Høyre hånd til høyre i tommelgrep-valget', () => {
+    const leftIdx = settingsHtml.indexOf('data-hand-value="left"');
+    const rightIdx = settingsHtml.indexOf('data-hand-value="right"');
+    expect(leftIdx).toBeGreaterThan(-1);
+    expect(rightIdx).toBeGreaterThan(leftIdx);
+  });
 });
