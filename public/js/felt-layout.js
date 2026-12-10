@@ -1435,13 +1435,25 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         setMiniMapBaseLayer(resolveInitialBaseLayerName(), { persist: false });
         if (typeof miniMap.createPane === 'function') {
           const rPane = miniMap.createPane('miniMapRadiusPane');
-          if (rPane) rPane.style.zIndex = 405;
+          if (rPane) {
+            rPane.style.zIndex = 405;
+            rPane.style.pointerEvents = 'none';
+          }
           const pgPane = miniMap.createPane('miniMapPolygonPane');
-          if (pgPane) pgPane.style.zIndex = 415;
+          if (pgPane) {
+            pgPane.style.zIndex = 415;
+            pgPane.style.pointerEvents = 'none';
+          }
           const ptPane = miniMap.createPane('miniMapPointPane');
-          if (ptPane) ptPane.style.zIndex = 425;
+          if (ptPane) {
+            ptPane.style.zIndex = 425;
+            ptPane.style.pointerEvents = 'none';
+          }
           const uPane = miniMap.createPane('miniMapUserPane');
-          if (uPane) uPane.style.zIndex = 435;
+          if (uPane) {
+            uPane.style.zIndex = 435;
+            uPane.style.pointerEvents = 'none';
+          }
           hasMiniMapPanes = true;
         }
         miniMapAllSitesLayer = L.layerGroup().addTo(miniMap);

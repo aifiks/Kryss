@@ -605,6 +605,20 @@ body.layout-tommel.page-report .felt-mini-map-site-radius {
   cursor: pointer;
 }
 
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-miniMapRadiusPane-pane,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-miniMapPolygonPane-pane,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-miniMapPointPane-pane,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-miniMapUserPane-pane,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-miniMapUserPane-pane svg {
+  pointer-events: none !important;
+}
+
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-interactive,
+body.layout-tommel.page-report .felt-mini-map-canvas .felt-mini-cluster {
+  pointer-events: auto;
+  cursor: pointer !important;
+}
+
 body.layout-tommel.page-report .felt-mini-cluster-icon {
   background: transparent !important;
   border: none !important;
