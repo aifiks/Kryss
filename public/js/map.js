@@ -868,7 +868,7 @@ function updateUserPositionOnMap({ lat, lon, accuracy }) {
 
   if (!userMarker) {
     userMarker = L.circleMarker([lat, lon], {
-      pane: 'userLocationPane', color: '#ffffff', fillColor: '#ef4444', fillOpacity: 1, radius: 13, weight: 4,
+      pane: 'userLocationPane', color: '#ffffff', fillColor: '#2563eb', fillOpacity: 1, radius: 13, weight: 4,
     }).addTo(map);
   } else {
     userMarker.setLatLng([lat, lon]);
