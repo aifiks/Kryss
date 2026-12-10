@@ -981,13 +981,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     // 0. Tegn klyngebobler for tettliggende lokaliteter (zoom < 16)
     for (const cluster of clusters) {
       const count = cluster.members.length;
-      const sizeClass = count >= 100 ? 'is-large' : count >= 10 ? 'is-medium' : '';
+      const sizeClass = count >= 100 ? 'is-large' : count >= 10 ? 'is-medium' : 'is-small';
       const marker = L.marker([cluster.lat, cluster.lon], {
         icon: L.divIcon({
-          className: 'felt-mini-cluster-icon',
+          className: `felt-mini-cluster-icon ${sizeClass}`,
           html: `<div class="felt-mini-cluster ${sizeClass}"><span>${count}</span></div>`,
-          iconSize: [34, 34],
-          iconAnchor: [17, 17],
+          iconSize: [40, 40],
+          iconAnchor: [20, 20],
         }),
         ...pointPaneOpts,
       });
