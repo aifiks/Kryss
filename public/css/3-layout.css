@@ -69,140 +69,137 @@ header {
   pointer-events: none;
 }
 
-/* Mobil: én rad, med de sjeldnere valgene samlet i en meny. */
-@media (max-width: 599px) {
-  .app-header {
-    gap: var(--space-xs);
-  }
+/* Mobil-eksklusiv topprad: én rad, med de sjeldnere valgene samlet i ⋯-menyen. */
+.app-header {
+  gap: var(--space-xs);
+}
 
-  .app-header .title {
-    gap: var(--space-xs);
-    font-size: 0.95rem;
-    white-space: nowrap;
-    /* Uten dette krymper flex barna til de «passer», og overflyten
-       tilpassHeader() måler på ville aldri oppstått — raden ville i stedet
-       blitt stygg av seg selv. */
-    flex-shrink: 0;
-  }
+.app-header .title {
+  gap: var(--space-xs);
+  font-size: 0.95rem;
+  white-space: nowrap;
+  /* Uten dette krymper flex barna til de «passer», og overflyten
+     tilpassHeader() måler på ville aldri oppstått — raden ville i stedet
+     blitt stygg av seg selv. */
+  flex-shrink: 0;
+}
 
-  .app-header .header-actions {
-    flex-shrink: 0;
-  }
+.app-header .header-actions {
+  flex-shrink: 0;
+}
 
-  .app-header .mode-pill {
-    margin-left: 0;
-    min-width: 44px;
-    min-height: 38px;
-    padding: 3px 6px;
-    justify-content: center;
-    font-size: 0.75rem !important;
-  }
+.app-header .mode-pill {
+  margin-left: 0;
+  min-width: 44px;
+  min-height: 38px;
+  padding: 3px 6px;
+  justify-content: center;
+  font-size: 0.75rem !important;
+}
 
-  .app-header .after-mode #mode-pill-text {
-    display: none;
-  }
+.app-header .after-mode #mode-pill-text {
+  display: none;
+}
 
-  .app-header .after-mode .mode-pill-short {
-    display: inline;
-  }
+.app-header .after-mode .mode-pill-short {
+  display: inline;
+}
 
-  /* Nettverkspillen er en trykkflate på linje med de andre og skal være like
-     lett å treffe i felt — også i full form, der den ellers blir 30 px høy og
-     står midtstilt i en 44 px rad. */
-  .app-header #offline-mode-toggle {
-    min-height: 38px;
-  }
+/* Nettverkspillen er en trykkflate på linje med de andre og skal være like
+   lett å treffe i felt — også i full form, der den ellers blir 30 px høy og
+   står midtstilt i en 44 px rad. */
+.app-header #offline-mode-toggle {
+  min-height: 38px;
+}
 
-  .header-actions {
-    margin-left: auto;
-    gap: var(--space-xs);
-  }
+.header-actions {
+  margin-left: auto;
+  gap: var(--space-xs);
+}
 
-  .header-actions > a:not(.ao-status-dot):not(.header-mail-link):not(#varsler-header-btn) {
-    display: none !important; /* De eksisterende ikonlenkene har inline display. */
-  }
+.header-actions > a:not(.ao-status-dot):not(.header-mail-link):not(#varsler-header-btn) {
+  display: none !important; /* De eksisterende ikonlenkene har inline display. */
+}
 
-  /* Kontolenka er 20 px høy i uinnlogget tilstand («Logg inn») og blir da
-     stående midt i raden med en trykkflate godt under 44 px. Vi utvider bare
-     flaten — selve merket (den grønne initialsirkelen når man ER innlogget)
-     beholder utseendet sitt. */
-  .app-header #ao-status-dot {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 38px;
-    min-height: 38px;
-  }
+/* Kontolenka er 20 px høy i uinnlogget tilstand («Logg inn») og blir da
+   stående midt i raden med en trykkflate godt under 44 px. Vi utvider bare
+   flaten — selve merket (den grønne initialsirkelen når man ER innlogget)
+   beholder utseendet sitt. */
+.app-header #ao-status-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  min-height: 38px;
+}
 
-  /* Meldings-hintet er unntatt fra skjulingen over (synlig i felt er hele
-     poenget, se index.html), men trenger samme utvidede trykkflate som
-     kontolenka når det faktisk vises. */
-  .app-header .header-mail-link {
-    min-width: 44px;
-    min-height: 44px;
-    justify-content: center;
-  }
+/* Meldings-hintet er unntatt fra skjulingen over (synlig i felt er hele
+   poenget, se index.html), men trenger samme utvidede trykkflate som
+   kontolenka når det faktisk vises. */
+.app-header .header-mail-link {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+}
 
-  /* Toppraden trappes ned i trinn av tilpassHeader() i header-plass.js, som
-     måler faktisk overflyt. Et fast breakpoint måtte gjettet på en bredde, og
-     gjettet feil: på 430 px med god plass ble både appnavnet og nettverksordet
-     borte helt unødvendig. Rekkefølgen er en prioritering — nettverksmodusen
-     er driftsinfo man må kunne lese i felt, appnavnet er bare identitet, og
-     logoen bærer den alene. Derfor ofres appnavnet i to steg FØR ordet
-     Online/Hybrid/Offline røres. Logoen står i alle trinn. */
+/* Toppraden trappes ned i trinn av tilpassHeader() i header-plass.js, som
+   måler faktisk overflyt. Et fast breakpoint måtte gjettet på en bredde, og
+   gjettet feil: på 430 px med god plass ble både appnavnet og nettverksordet
+   borte helt unødvendig. Rekkefølgen er en prioritering — nettverksmodusen
+   er driftsinfo man må kunne lese i felt, appnavnet er bare identitet, og
+   logoen bærer den alene. Derfor ofres appnavnet i to steg FØR ordet
+   Online/Hybrid/Offline røres. Logoen står i alle trinn. */
 
-  /* Trinn 1: kortformen. ::before, ikke textContent — teksten eies av
-     markupen, og en JS som skrev over den ville tapt mot neste oppdatering. */
-  .app-header[data-komprimering='1'] #app-title {
-    font-size: 0;
-  }
+/* Trinn 1: kortformen. ::before, ikke textContent — teksten eies av
+   markupen, og en JS som skrev over den ville tapt mot neste oppdatering. */
+.app-header[data-komprimering='1'] #app-title {
+  font-size: 0;
+}
 
-  .app-header[data-komprimering='1'] #app-title::before {
-    content: 'K';
-    font-size: 0.95rem;
-  }
+.app-header[data-komprimering='1'] #app-title::before {
+  content: 'K';
+  font-size: 0.95rem;
+}
 
-  /* Trinn 2–4: appnavnet vekk. */
-  .app-header[data-komprimering='2'] #app-title,
-  .app-header[data-komprimering='3'] #app-title,
-  .app-header[data-komprimering='4'] #app-title {
-    display: none;
-  }
+/* Trinn 2–4: appnavnet vekk. */
+.app-header[data-komprimering='2'] #app-title,
+.app-header[data-komprimering='3'] #app-title,
+.app-header[data-komprimering='4'] #app-title {
+  display: none;
+}
 
-  /* Trinn 3 og 4: varselbjella flytter fra raden og inn i ⋯-menyen, før
-     nettverksordet røres. Menypunktet er ellers skjult på mobil, siden
-     bjella da står i raden. */
-  .app-header .header-menu-links > a.varsler-meny-lenke {
-    display: none;
-  }
+/* Trinn 3 og 4: varselbjella flytter fra raden og inn i ⋯-menyen, før
+   nettverksordet røres. Menypunktet er ellers skjult, siden
+   bjella da står i raden. */
+.app-header .header-menu-links > a.varsler-meny-lenke {
+  display: none;
+}
 
-  .app-header[data-komprimering='3'] #varsler-header-btn,
-  .app-header[data-komprimering='4'] #varsler-header-btn {
-    display: none !important; /* Ikonlenka har inline display. */
-  }
+.app-header[data-komprimering='3'] #varsler-header-btn,
+.app-header[data-komprimering='4'] #varsler-header-btn {
+  display: none !important; /* Ikonlenka har inline display. */
+}
 
-  .app-header[data-komprimering='3'] .header-menu-links > a.varsler-meny-lenke,
-  .app-header[data-komprimering='4'] .header-menu-links > a.varsler-meny-lenke {
-    display: flex;
-  }
+.app-header[data-komprimering='3'] .header-menu-links > a.varsler-meny-lenke,
+.app-header[data-komprimering='4'] .header-menu-links > a.varsler-meny-lenke {
+  display: flex;
+}
 
-  /* Trinn 4, siste utvei: nettverksordet vekk, vektorikonet alene i modusfargen. */
-  .app-header[data-komprimering='4'] #offline-mode-toggle {
-    min-width: 44px;
-    padding: 0;
-    justify-content: center;
-    gap: 0;
-  }
+/* Trinn 4, siste utvei: nettverksordet vekk, vektorikonet alene i modusfargen. */
+.app-header[data-komprimering='4'] #offline-mode-toggle {
+  min-width: 44px;
+  padding: 0;
+  justify-content: center;
+  gap: 0;
+}
 
-  .app-header[data-komprimering='4'] #offline-mode-toggle #offline-mode-toggle-text {
-    display: none;
-  }
+.app-header[data-komprimering='4'] #offline-mode-toggle #offline-mode-toggle-text {
+  display: none;
+}
 
-  .app-header[data-komprimering='4'] #offline-mode-toggle::before {
-    width: 17px;
-    height: 17px;
-  }
-
+.app-header[data-komprimering='4'] #offline-mode-toggle::before {
+  width: 17px;
+  height: 17px;
 }
 
 .header-menu {
@@ -282,18 +279,7 @@ header {
 }
 
 .header-menu-links > a:not([hidden]) {
-  display: none;
-}
-
-/* Sjeldne valg uten eget ikon i raden (Fellestur) står i menyen også på PC. */
-.header-menu-links > a.alltid-i-meny:not([hidden]) {
   display: flex;
-}
-
-@media (max-width: 599px) {
-  .header-menu-links > a:not([hidden]) {
-    display: flex;
-  }
 }
 
 /* === Artsgruppe-toggle i header (🦉 Fugl ↔ 🦌 Pattedyr) === */

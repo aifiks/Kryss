@@ -500,29 +500,29 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       expect(ageScroll.hasAttribute('data-mer-venstre')).toBe(true);
       expect(ageScroll.hasAttribute('data-mer-hoyre')).toBe(true);
 
-      // Velg ein ny art -> ikkje brått hopp til 0; glir mjukt via 0 og tilbake til 80 (1K..ad.) over 1 s
+      // Velg ein ny art -> startar frå 7K+ (400), glir mjukt til Egg (0) og tilbake til 1K til venstre (80) over 1,5 s
       state.selectedSpecies = { taxonName: 'Gråmåke', nynorsk: 'gråmåse' };
       ctrl.syncAll();
-      expect(ageScroll.scrollLeft).toBe(80);
+      expect(ageScroll.scrollLeft).toBe(400);
 
-      vi.advanceTimersByTime(410);
+      vi.advanceTimersByTime(1100);
       expect(ageScroll.scrollLeft).toBeLessThan(15);
       expect(ageScroll.hasAttribute('data-mer-hoyre')).toBe(true);
 
-      vi.advanceTimersByTime(700);
+      vi.advanceTimersByTime(500);
       expect(ageScroll.scrollLeft).toBe(80);
       expect(ageScroll.hasAttribute('data-mer-venstre')).toBe(true);
       expect(ageScroll.hasAttribute('data-mer-hoyre')).toBe(true);
 
-      // Rull bort til 3K og registrer ein observasjon -> skal rulla mjukt tilbake til 1K..ad. over 1 s
+      // Rull bort til 3K og registrer ein observasjon -> skal rulla mjukt tilbake til 1K..ad. over 1,5 s
       ageScroll.scrollLeft = 240;
       dom.ageSelect.value = '';
       document.dispatchEvent(new CustomEvent('obs:extra-felt-nullstilt'));
-      vi.advanceTimersByTime(1100);
+      vi.advanceTimersByTime(1600);
       expect(ageScroll.scrollLeft).toBe(80);
 
       // Mobilflyt: tastatur er ope (cockpit er display:none -> bredde 0) når ny art blir valt.
-      // Animasjonen skal ikkje bli slukt i skjul, men køyra 1 s frå venstre (0 -> 80) når tastaturet lukkast.
+      // Animasjonen skal ikkje bli slukt i skjul, men køyra 1,5 s frå 7K+ (400) via Egg (0) til 1K (80) når tastaturet lukkast.
       ctrl.openThumbKeyboard();
       Object.defineProperty(ageScroll, 'clientWidth', { configurable: true, value: 0 });
       Object.defineProperty(ageScroll, 'scrollWidth', { configurable: true, value: 0 });
@@ -536,13 +536,12 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       Object.defineProperty(ageScroll, 'scrollWidth', { configurable: true, value: 560 });
       Object.defineProperty(btn1K, 'offsetLeft', { configurable: true, value: 80 });
       ctrl.closeKeyboard();
-      expect(ageScroll.scrollLeft).toBe(0);
+      expect(ageScroll.scrollLeft).toBe(400);
 
-      vi.advanceTimersByTime(520);
-      expect(ageScroll.scrollLeft).toBeGreaterThan(20);
-      expect(ageScroll.scrollLeft).toBeLessThan(60);
+      vi.advanceTimersByTime(1100);
+      expect(ageScroll.scrollLeft).toBeLessThan(15);
 
-      vi.advanceTimersByTime(600);
+      vi.advanceTimersByTime(500);
       expect(ageScroll.scrollLeft).toBe(80);
     } finally {
       globalThis.requestAnimationFrame = origRaf;
@@ -551,7 +550,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     }
   });
 
-  it('viser både Lista di og Send inn under lista i Lista-arket og returnerer seksjoner ryddig', () => {
+  it('viser både Lista di og Send inn under lista i Lista-arket, plasserer Ferdig sticky nederst og støtter dra-ned og trykk utenfor for å lukke', () => {
     document.body.classList.add('layout-tommel', 'page-report');
     const dom = buildReportDom();
     const expandLocation = vi.fn();
@@ -564,10 +563,18 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     const origLocParent = locSection.parentElement;
     const origListParent = listSection.parentElement;
     const origSendParent = sendSection.parentElement;
+    const sheetBackdrop = document.getElementById('felt-sheet-backdrop');
+    const sheetEl = sheetBackdrop.querySelector('.felt-sheet');
+    const sheetHeader = sheetBackdrop.querySelector('.felt-sheet-header');
+    const sheetHandle = sheetBackdrop.querySelector('.felt-sheet-handle');
     const sheetBody = document.getElementById('felt-sheet-body');
+    const sheetFooter = document.getElementById('felt-sheet-footer');
+    const sheetClose = document.getElementById('felt-sheet-close');
 
     document.getElementById('loc-change-btn').click();
     expect(locSection.parentElement).toBe(sheetBody);
+    expect(sheetClose.parentElement).toBe(sheetHeader);
+    expect(sheetFooter.hidden).toBe(true);
     expect(expandLocation).toHaveBeenCalledTimes(1);
 
     document.querySelector('[data-felt-nav="list"]').click();
@@ -575,10 +582,41 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(listSection.parentElement).toBe(sheetBody);
     expect(sendSection.parentElement).toBe(sheetBody);
     expect(locPinned.parentElement).not.toBe(sheetBody);
+    expect(sheetEl.classList.contains('is-list')).toBe(true);
+    expect(sheetClose.parentElement).toBe(sheetFooter);
+    expect(sheetFooter.hidden).toBe(false);
 
-    document.getElementById('felt-sheet-close').click();
+    sheetClose.click();
+    expect(sheetBackdrop.hidden).toBe(true);
+    expect(sheetClose.parentElement).toBe(sheetHeader);
+    expect(sheetFooter.hidden).toBe(true);
     expect(listSection.parentElement).toBe(origListParent);
     expect(sendSection.parentElement).toBe(origSendParent);
+
+    // Trykk utenfor kortet (på bakgrunnen) lukker arket
+    document.querySelector('[data-felt-nav="list"]').click();
+    expect(sheetBackdrop.hidden).toBe(false);
+    sheetBackdrop.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(sheetBackdrop.hidden).toBe(true);
+
+    // Dra ned på arket (håndtak / topp) lukker arket og nullstiller transform
+    document.querySelector('[data-felt-nav="list"]').click();
+    expect(sheetBackdrop.hidden).toBe(false);
+    const makePointer = (type, clientY) => {
+      const ev = new Event(type, { bubbles: true, cancelable: true });
+      ev.clientX = 120;
+      ev.clientY = clientY;
+      ev.button = 0;
+      ev.pointerId = 1;
+      ev.pointerType = 'mouse';
+      return ev;
+    };
+    sheetHandle.dispatchEvent(makePointer('pointerdown', 100));
+    window.dispatchEvent(makePointer('pointermove', 200));
+    expect(sheetEl.style.transform).toBe('translateY(100px)');
+    window.dispatchEvent(makePointer('pointerup', 200));
+    expect(sheetBackdrop.hidden).toBe(true);
+    expect(sheetEl.style.transform).toBe('');
   });
 
   it('skjuler tastatur-tilstand ryddig ved trykk på skjul-tastatur-knappen', () => {
@@ -1175,17 +1213,20 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       // Ingen «Vel →»-knapp på tomt lokalitetskort
       expect(document.getElementById('felt-site-empty-btn')).toBeNull();
 
-      // Kontrollknappane står i rekkjefølgja GPS (øvst), kartlag, utvid, zoom inn (+) og zoom ut (−)
+      // Kontrollknappane står med kartlag og utvid øvst, deretter GPS til venstre for zoom (+/−)
       const controlIds = Array.from(document.querySelectorAll('.felt-mini-map-controls .felt-mini-map-btn')).map(
         (b) => b.id
       );
       expect(controlIds).toEqual([
-        'felt-mini-map-recenter',
         'felt-mini-map-layer',
         'felt-mini-map-expand',
+        'felt-mini-map-recenter',
         'felt-mini-map-zoom-in',
         'felt-mini-map-zoom-out',
       ]);
+      const zoomRow = document.querySelector('.felt-mini-map-zoom-row');
+      expect(zoomRow?.children[0]?.id).toBe('felt-mini-map-recenter');
+      expect(zoomRow?.children[1]?.classList.contains('felt-mini-map-zoom-group')).toBe(true);
 
       // GPS-ikonet i minikartet matcher posisjonsikonet i hovedkartet (r="7" + 4 streker)
       expect(document.querySelector('#felt-mini-map-recenter svg circle')?.getAttribute('r')).toBe('7');
@@ -1403,13 +1444,13 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(omHtml).toContain('src="/img/vipe-logo.png"');
     expect(indexHtml).toContain('href="/icon-512.png"');
     expect(indexHtml).toContain('kryss-splash-preload');
-    expect(indexHtml).toContain('396px');
-    expect(indexHtml).toContain('2000');
+    expect(indexHtml).toContain('600px');
+    expect(indexHtml).toContain('1500');
     expect(indexHtml).toContain('display-mode: standalone');
     expect(arterHtml).toContain('href="/icon-512.png"');
     expect(arterHtml).toContain('kryss-splash-preload');
-    expect(arterHtml).toContain('396px');
-    expect(arterHtml).toContain('2000');
+    expect(arterHtml).toContain('600px');
+    expect(arterHtml).toContain('1500');
   });
 
   it('beholder blå farge (#2563eb) på valgt privat lokalitet etter gjenåpning selv uten isMine på direkte coords', async () => {
@@ -1455,6 +1496,25 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     } finally {
       delete window.L;
     }
+  });
+
+  it('holder registreringssiden smal (maks 460 px) for mobilbruk i én kolonne uten oppdeling i flere kolonner', () => {
+    const feltCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');
+    const pageCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/7-page-specific.css'), 'utf-8');
+    const indexHtml = fs.readFileSync(path.resolve(__dirname, '../../public/index.html'), 'utf-8');
+    const arterHtml = fs.readFileSync(path.resolve(__dirname, '../../public/arter.html'), 'utf-8');
+
+    expect(feltCss).toMatch(/body\.layout-tommel\.page-report\s+\.shell\.shell-main\s*\{[\s\S]*?max-width:\s*460px\s*!important;/);
+    expect(feltCss).toMatch(/\.felt-bottom-nav\s*\{[\s\S]*?max-width:\s*460px;/);
+    expect(feltCss).toMatch(/\.felt-sheet\s*\{[\s\S]*?max-width:\s*460px;/);
+    expect(feltCss).not.toMatch(/@media\s*\(min-width:\s*900px\)/);
+
+    expect(pageCss).toMatch(/\.shell\.shell-main\s*\{[\s\S]*?max-width:\s*460px;/);
+    expect(pageCss).not.toMatch(/@media\s*\(min-width:\s*880px\)/);
+    expect(pageCss).not.toMatch(/grid-template-columns:\s*minmax\(var\(--min-input-col\)/);
+
+    expect(indexHtml).not.toContain('plasserSendInn');
+    expect(arterHtml).not.toContain('plasserSendInn');
   });
 });
 

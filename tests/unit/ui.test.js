@@ -44,6 +44,20 @@ describe('toast med angre', () => {
     expect(document.getElementById('registered-toast').style.opacity).toBe('1');
     expect(document.querySelector('#registered-toast button').disabled).toBe(false);
   });
+
+  it('plasserer toast med Angre rett over søkefeltet i tommelmodus', () => {
+    document.body.className = 'layout-tommel page-report';
+    const row = document.createElement('div');
+    row.id = 'art-antall-row';
+    row.getBoundingClientRect = () => ({ top: 420, bottom: 472, left: 0, right: 390, width: 390, height: 52 });
+    document.body.appendChild(row);
+
+    showToast('Registrert', { raw: true, duration: 2500, onUndo: vi.fn() });
+    const toast = document.getElementById('registered-toast');
+    expect(toast.style.top).toBe('412px');
+    expect(toast.style.transform).toContain('translate(-50%, -100%)');
+    document.body.className = '';
+  });
 });
 
 describe('splash / toast varighet ved modusendring', () => {

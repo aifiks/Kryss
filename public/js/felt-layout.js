@@ -402,22 +402,24 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   miniMapCard.innerHTML = `
     <div class="felt-mini-map-canvas" id="felt-mini-map"></div>
     <div class="felt-mini-map-controls">
-      <button type="button" class="felt-mini-map-btn" id="felt-mini-map-recenter" aria-label="Sentrer på min posisjon (GPS)" title="Sentrer på min posisjon (GPS)">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><line x1="12" y1="1" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="23"/><line x1="1" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="23" y2="12"/></svg>
-      </button>
       <button type="button" class="felt-mini-map-btn" id="felt-mini-map-layer" aria-label="Bytt kartlag" title="Bytt kartlag">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
       </button>
       <button type="button" class="felt-mini-map-btn" id="felt-mini-map-expand" aria-label="Opne fullskjermkart" title="Opne fullskjermkart">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
       </button>
-      <div class="felt-mini-map-zoom-group" role="group" aria-label="Zoom">
-        <button type="button" class="felt-mini-map-btn felt-mini-map-zoom-btn" id="felt-mini-map-zoom-in" aria-label="Zoom inn" title="Zoom inn">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      <div class="felt-mini-map-zoom-row">
+        <button type="button" class="felt-mini-map-btn" id="felt-mini-map-recenter" aria-label="Sentrer på min posisjon (GPS)" title="Sentrer på min posisjon (GPS)">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><line x1="12" y1="1" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="23"/><line x1="1" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="23" y2="12"/></svg>
         </button>
-        <button type="button" class="felt-mini-map-btn felt-mini-map-zoom-btn" id="felt-mini-map-zoom-out" aria-label="Zoom ut" title="Zoom ut">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
-        </button>
+        <div class="felt-mini-map-zoom-group" role="group" aria-label="Zoom">
+          <button type="button" class="felt-mini-map-btn felt-mini-map-zoom-btn" id="felt-mini-map-zoom-in" aria-label="Zoom inn" title="Zoom inn">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+          <button type="button" class="felt-mini-map-btn felt-mini-map-zoom-btn" id="felt-mini-map-zoom-out" aria-label="Zoom ut" title="Zoom ut">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+          </button>
+        </div>
       </div>
     </div>
     <div class="felt-mini-map-toast" id="felt-mini-map-toast" role="status" aria-live="polite" hidden></div>
@@ -1744,20 +1746,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const anchorIdx = pills.findIndex((b) => b.dataset.feltAge === '1K');
     if (anchorIdx <= 0) return 0;
     const anchorBtn = pills[anchorIdx];
-    const adBtn = pills.find((b) => b.dataset.feltAge === 'Adult');
     const clientW = ageScrollEl.clientWidth || 0;
     const maxScroll = Math.max(0, (ageScrollEl.scrollWidth || 0) - clientW);
     const left1K = anchorBtn.offsetLeft;
     if (left1K > 0) {
-      let target = left1K;
-      if (adBtn && adBtn.offsetWidth > 0 && clientW > 0) {
-        const rightAd = adBtn.offsetLeft + adBtn.offsetWidth;
-        const span = rightAd - left1K;
-        if (span > 0 && Math.abs(span - clientW) <= 6) {
-          target = Math.round(left1K + (span - clientW) / 2);
-        }
-      }
-      return maxScroll > 0 ? Math.min(Math.max(0, target), maxScroll) : Math.max(0, target);
+      return maxScroll > 0 ? Math.min(Math.max(0, left1K), maxScroll) : Math.max(0, left1K);
     }
     if (maxScroll > 0 && ageScrollEl.scrollWidth > 0) {
       const approx = Math.round((anchorIdx / pills.length) * ageScrollEl.scrollWidth);
@@ -1766,7 +1759,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     return 0;
   }
 
-  function positionAgeScrollToDefault({ animate = false, fromStart = true, fromLeftEdge = false } = {}) {
+  function positionAgeScrollToDefault({ animate = false, fromStart = true } = {}) {
     cancelAgeScrollAnimation();
     userScrolledAge = false;
     const target = getDefaultAgeScrollLeft();
@@ -1785,12 +1778,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       return;
     }
 
-    if (fromLeftEdge) {
-      ageScrollEl.scrollLeft = 0;
+    const initialMaxScroll = Math.max(0, (ageScrollEl.scrollWidth || 0) - (ageScrollEl.clientWidth || 0));
+    if (fromStart && initialMaxScroll > 0) {
+      ageScrollEl.scrollLeft = initialMaxScroll;
       oppdaterRullehint(ageScrollEl);
     }
 
-    const startLeft = fromLeftEdge ? 0 : (ageScrollEl.scrollLeft || 0);
+    const startLeft = fromStart && initialMaxScroll > 0 ? initialMaxScroll : (ageScrollEl.scrollLeft || 0);
     const mode = fromStart ? 'intro' : 'reset';
     ageScrollAnimMode = mode;
 
@@ -1801,7 +1795,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         return;
       }
       const finalTarget = getDefaultAgeScrollLeft();
-      if (finalTarget <= 0 && startLeft <= 0) {
+      const maxScroll = Math.max(0, (ageScrollEl.scrollWidth || 0) - (ageScrollEl.clientWidth || 0));
+      if (finalTarget <= 0 && startLeft <= 0 && maxScroll <= 0) {
         ageScrollAnimMode = null;
         ageScrollEl.scrollLeft = 0;
         oppdaterRullehint(ageScrollEl);
@@ -1813,9 +1808,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         oppdaterRullehint(ageScrollEl);
         return;
       }
-      const durationMs = 1000;
-      const bounceViaLeft = fromStart && !fromLeftEdge && startLeft > 2;
-      const split = 0.38;
+      const durationMs = 1500;
+      const sweepFromRight = fromStart && maxScroll > 0;
+      const split = 0.72;
       const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
       let startTime = null;
       const step = (now) => {
@@ -1827,10 +1822,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         if (startTime === null) startTime = current;
         const progress = Math.min(1, Math.max(0, (current - startTime) / durationMs));
         let nextLeft;
-        if (bounceViaLeft) {
+        if (sweepFromRight) {
           if (progress <= split) {
             const p1 = easeInOut(progress / split);
-            nextLeft = startLeft * (1 - p1);
+            nextLeft = maxScroll * (1 - p1);
           } else {
             const p2 = easeInOut((progress - split) / (1 - split));
             nextLeft = finalTarget * p2;
@@ -1991,21 +1986,28 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         <button type="button" class="felt-sheet-close" id="felt-sheet-close"></button>
       </div>
       <div id="felt-sheet-body" class="felt-sheet-body"></div>
+      <div id="felt-sheet-footer" class="felt-sheet-footer" hidden></div>
     </div>
   `;
   document.body.appendChild(sheetBackdrop);
 
   const sheetEl = sheetBackdrop.querySelector('.felt-sheet');
+  const sheetHandle = sheetBackdrop.querySelector('.felt-sheet-handle');
+  const sheetHeader = sheetBackdrop.querySelector('.felt-sheet-header');
   const sheetTitle = sheetBackdrop.querySelector('#felt-sheet-title');
   const sheetClose = sheetBackdrop.querySelector('#felt-sheet-close');
   const sheetBody = sheetBackdrop.querySelector('#felt-sheet-body');
+  const sheetFooter = sheetBackdrop.querySelector('#felt-sheet-footer');
   const navListBadge = bottomNav.querySelector('#felt-nav-list-badge');
 
   // ------------------------------------------------------------------
   // 6. Tastatur-tilstand (eget tommeltastatur + systemtastatur)
   // ------------------------------------------------------------------
   function isCompactMobile() {
-    return typeof window !== 'undefined' && window.innerWidth < 900;
+    if (typeof window === 'undefined') return false;
+    const hasCoarsePointer =
+      typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+    return window.innerWidth < 900 || hasCoarsePointer;
   }
 
   function openThumbKeyboard() {
@@ -2278,7 +2280,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const startY = e.clientY;
     const startW = kbSize.widthPct;
     const startH = kbSize.heightPx;
-    const vw = Math.max(320, window.innerWidth || 390);
+    const vw = Math.max(320, thumbKbWrap.clientWidth || Math.min(460, window.innerWidth || 390));
     const isLeft = getCurrentHand() === 'left';
 
     kbResizeHandle.setPointerCapture?.(e.pointerId);
@@ -2321,7 +2323,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (clearWrap && clearHomeParent && clearWrap.parentElement !== clearHomeParent) {
       clearHomeParent.insertBefore(clearWrap, clearHomeNext);
     }
-    sheetEl.classList.remove('is-tall');
+    sheetEl.classList.remove('is-tall', 'is-list');
+    if (sheetHeader && sheetClose.parentElement !== sheetHeader) {
+      sheetHeader.appendChild(sheetClose);
+    }
+    if (sheetFooter) sheetFooter.hidden = true;
   }
 
   function setActiveTab(name) {
@@ -2332,6 +2338,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
   function closeSheet() {
     restoreMountedSections();
+    sheetEl.style.transform = '';
+    sheetEl.style.transition = '';
     sheetBody.innerHTML = '';
     sheetBackdrop.hidden = true;
     activeSheetKind = null;
@@ -2382,10 +2390,14 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     restoreMountedSections();
     activeSheetKind = 'list';
     setActiveTab('list');
-    sheetEl.classList.add('is-tall');
+    sheetEl.classList.add('is-tall', 'is-list');
     const n = (appState.observations || []).length;
     sheetTitle.textContent = t('felt.sheet.list_title', { n });
     sheetClose.textContent = t('felt.sheet.done');
+    if (sheetFooter) {
+      sheetFooter.appendChild(sheetClose);
+      sheetFooter.hidden = false;
+    }
     sheetBody.innerHTML = '';
     if (listSection) sheetBody.appendChild(listSection);
     if (sendSection) sheetBody.appendChild(sendSection);
@@ -3761,10 +3773,126 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
   });
 
-  // Lukk bunn-ark
+  // Lukk bunn-ark (Ferdig-knapp, trykk utenfor kortet, dra ned på kortet eller Escape)
   sheetClose.addEventListener('click', closeSheet);
+  let sheetBackdropDownOutside = false;
+  let sheetDrag = null;
+
+  function canDragSheetFrom(target) {
+    if (!target) return false;
+    if ((sheetHandle && sheetHandle.contains(target)) || (sheetHeader && sheetHeader.contains(target))) {
+      return !target.closest('button, a, input, select, textarea');
+    }
+    if (target.closest && target.closest('input, textarea, select, [contenteditable="true"]')) {
+      return false;
+    }
+    return sheetBody.scrollTop <= 0;
+  }
+
+  function startSheetDrag(source, clientX, clientY, target, pointerId = null) {
+    if (sheetBackdrop.hidden || !canDragSheetFrom(target)) return false;
+    const fromTopHandle = Boolean(
+      (sheetHandle && sheetHandle.contains(target)) || (sheetHeader && sheetHeader.contains(target))
+    );
+    sheetDrag = {
+      source,
+      pointerId,
+      startX: clientX,
+      startY: clientY,
+      startTime: Date.now(),
+      dy: 0,
+      active: false,
+      fromTopHandle,
+    };
+    return true;
+  }
+
+  function moveSheetDrag(clientX, clientY, ev) {
+    if (!sheetDrag) return;
+    const dx = clientX - sheetDrag.startX;
+    const dy = clientY - sheetDrag.startY;
+    if (!sheetDrag.active) {
+      if (dy < 0 && !sheetDrag.fromTopHandle) {
+        sheetDrag = null;
+        return;
+      }
+      if (dy > 8 && dy > Math.abs(dx)) {
+        sheetDrag.active = true;
+      } else {
+        return;
+      }
+    }
+    if (ev && ev.cancelable) ev.preventDefault();
+    sheetDrag.dy = Math.max(0, dy);
+    sheetEl.style.transition = 'none';
+    sheetEl.style.transform = `translateY(${Math.round(sheetDrag.dy)}px)`;
+  }
+
+  function endSheetDrag(cancelled = false) {
+    if (!sheetDrag) return;
+    const current = sheetDrag;
+    sheetDrag = null;
+    if (!current.active) return;
+    if (cancelled) {
+      sheetEl.style.transition = 'transform 180ms ease';
+      sheetEl.style.transform = '';
+      return;
+    }
+    const elapsed = Math.max(1, Date.now() - current.startTime);
+    const velocity = current.dy / elapsed;
+    if (current.dy >= 72 || (velocity > 0.45 && current.dy >= 28)) {
+      closeSheet();
+    } else {
+      sheetEl.style.transition = 'transform 180ms ease';
+      sheetEl.style.transform = '';
+    }
+  }
+
+  sheetEl.addEventListener('touchstart', (e) => {
+    if (!e.touches || e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    startSheetDrag('touch', touch.clientX, touch.clientY, e.target);
+  }, { passive: true });
+  sheetEl.addEventListener('touchmove', (e) => {
+    if (!sheetDrag || sheetDrag.source !== 'touch' || !e.touches || e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    moveSheetDrag(touch.clientX, touch.clientY, e);
+  }, { passive: false });
+  sheetEl.addEventListener('touchend', () => {
+    if (sheetDrag && sheetDrag.source === 'touch') endSheetDrag(false);
+  });
+  sheetEl.addEventListener('touchcancel', () => {
+    if (sheetDrag && sheetDrag.source === 'touch') endSheetDrag(true);
+  });
+
+  sheetEl.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') return;
+    if (typeof e.button === 'number' && e.button !== 0) return;
+    startSheetDrag('pointer', e.clientX, e.clientY, e.target, e.pointerId);
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!sheetDrag || sheetDrag.source !== 'pointer') return;
+    if (sheetDrag.pointerId != null && e.pointerId != null && e.pointerId !== sheetDrag.pointerId) return;
+    moveSheetDrag(e.clientX, e.clientY, e);
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (!sheetDrag || sheetDrag.source !== 'pointer') return;
+    if (sheetDrag.pointerId != null && e.pointerId != null && e.pointerId !== sheetDrag.pointerId) return;
+    endSheetDrag(false);
+  });
+  window.addEventListener('pointercancel', (e) => {
+    if (!sheetDrag || sheetDrag.source !== 'pointer') return;
+    if (sheetDrag.pointerId != null && e.pointerId != null && e.pointerId !== sheetDrag.pointerId) return;
+    endSheetDrag(true);
+  });
+
+  sheetBackdrop.addEventListener('pointerdown', (e) => {
+    sheetBackdropDownOutside = !sheetEl.contains(e.target);
+  });
   sheetBackdrop.addEventListener('click', (e) => {
-    if (e.target === sheetBackdrop) closeSheet();
+    const clickedOutside = !sheetEl.contains(e.target) || sheetBackdropDownOutside;
+    sheetBackdropDownOutside = false;
+    if (clickedOutside) closeSheet();
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {

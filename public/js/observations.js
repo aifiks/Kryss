@@ -352,10 +352,12 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
         countWrap.style.display = 'flex';
         countWrap.style.alignItems = 'center';
 
-        // Detekter om vi har presis peker (mus/trackpad) vs touch
+        // Detekter om vi har presis peker (mus/trackpad) vs touch og faktisk beholderbredde
         const hasFineMouse = window.matchMedia('(pointer: fine) and (hover: hover)').matches;
-        const isLargeScreen = (hasFineMouse && window.innerWidth >= 600) || (window.innerWidth >= 768 && window.innerHeight >= 500);
-        const isNarrow = !hasFineMouse && window.innerWidth <= 420;
+        const hostWidth = obsListEl.closest?.('.felt-sheet, .shell-main')?.clientWidth || 0;
+        const effectiveWidth = hostWidth > 0 ? hostWidth : window.innerWidth;
+        const isLargeScreen = (hasFineMouse && effectiveWidth >= 600) || (effectiveWidth >= 768 && window.innerHeight >= 500);
+        const isNarrow = !hasFineMouse && effectiveWidth <= 420;
 
         // Kompakte, rektangulære knapper gir bedre tabellrytme enn store sirkler.
         const btnWidth = hasFineMouse ? '28px' : isNarrow ? '34px' : '40px';

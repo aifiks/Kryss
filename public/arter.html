@@ -32,13 +32,13 @@
           el.id = 'kryss-launch-splash';
           el.className = 'kryss-launch-splash';
           el.setAttribute('aria-hidden', 'true');
-          el.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#ffffff;display:flex;align-items:center;justify-content:center;padding:0;margin:0;opacity:1;transition:opacity 240ms ease;';
+          el.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#ffffff;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0;margin:0;opacity:1;transition:opacity 240ms ease;';
           var preload = document.getElementById('kryss-splash-preload');
           var img = document.createElement('img');
           img.decoding = 'sync';
           img.src = (preload && preload.getAttribute('href')) || '/icon-512.png';
           img.alt = 'Kryss';
-          img.style.cssText = 'width:min(98vw,396px);height:min(98vw,396px);object-fit:contain;display:block;';
+          img.style.cssText = 'width:min(148vw,132dvh,600px);height:min(148vw,132dvh,600px);max-width:none;max-height:none;flex-shrink:0;object-fit:contain;display:block;';
           el.appendChild(img);
           document.body.appendChild(el);
           setTimeout(function () {
@@ -47,7 +47,7 @@
             setTimeout(function () {
               if (el.parentNode) el.parentNode.removeChild(el);
             }, 260);
-          }, 2000);
+          }, 1500);
         } catch (e) {}
       })();
     </script>
@@ -389,65 +389,6 @@
         </div><!-- /tablet-layout -->
       </div>
     </div>
-
-    <script>
-      (() => {
-        const bredVisning = matchMedia(
-          '(min-width: 880px) and (min-height: 500px), (min-width: 880px) and (any-pointer: fine)'
-        );
-        const registrering = document.querySelector('.tablet-input-column');
-        const lokasjon = registrering.querySelector('.section-lokasjon');
-        const observasjon = registrering.querySelector('.section-observasjon');
-        const sendInn = document.querySelector('.section-handlinger');
-        const liste = sendInn.previousElementSibling;
-
-        function registreringHoyde() {
-          const topp = registrering.getBoundingClientRect().top;
-          const bunn = observasjon.getBoundingClientRect().bottom;
-          return Math.max(0, bunn - topp);
-        }
-
-        function plasserSendInn() {
-          const listeHoyde = liste.getBoundingClientRect().height;
-          const regHoyde = registreringHoyde();
-          const underRegistrering =
-            bredVisning.matches && regHoyde > 0 && listeHoyde >= regHoyde - 1;
-
-          if (underRegistrering && sendInn.parentElement === registrering) return;
-          if (!underRegistrering && sendInn.previousElementSibling === liste) return;
-
-          const fokus = document.activeElement;
-          if (underRegistrering) registrering.append(sendInn);
-          else liste.after(sendInn);
-          if (sendInn.contains(fokus)) fokus.focus();
-        }
-
-        let planlagt = false;
-        function planleggPlassering() {
-          if (planlagt) return;
-          planlagt = true;
-          requestAnimationFrame(() => {
-            planlagt = false;
-            plasserSendInn();
-          });
-        }
-
-        plasserSendInn();
-        if (bredVisning.addEventListener) bredVisning.addEventListener('change', plasserSendInn);
-        else bredVisning.addListener(plasserSendInn);
-        window.addEventListener('resize', planleggPlassering);
-
-        if (typeof ResizeObserver === 'function') {
-          const ro = new ResizeObserver(planleggPlassering);
-          ro.observe(liste);
-          if (lokasjon) ro.observe(lokasjon);
-          if (observasjon) ro.observe(observasjon);
-        } else {
-          const mo = new MutationObserver(planleggPlassering);
-          mo.observe(liste, { childList: true, subtree: true });
-        }
-      })();
-    </script>
     <script type="module" src="/js/arter.js?v=v1.75.5"></script>
     <footer class="footer-credit">Versjon <span id="version">v1.75.5</span>  |  <button type="button" id="force-update-btn" data-i18n="settings.update.btn" style="background:none;border:none;padding:0;font:inherit;font-size:inherit !important;line-height:inherit;color:var(--accent);cursor:pointer;">🔄 Hent nyeste versjon</button>  |  <a href="/om.html" style="color:var(--accent);text-decoration:none;">Om</a>  |  <a href="/changelog.html" style="color:var(--accent);text-decoration:none;">Endringslogg</a>  |  <a href="/feedback.html" data-i18n="index.feedback_link" style="color:var(--accent);text-decoration:none;">Gi tilbakemelding</a>  |  <a href="/vilkar.html" style="color:var(--accent);text-decoration:none;">Vilkår</a>  |  © 2026 Espen Bore Hollund</footer>
     <script type="module" src="/js/force-update.js?v=v1.75.5"></script>

@@ -82,10 +82,11 @@
           margin: 0 auto;
         }
 
-        /* Hovedsiden utnytter hele skjermbredden på nettbrett, laptop og desktop. */
+        /* Registreringssida er smal og kun for mobilbruk (én kolonne). */
         .shell.shell-main {
-          max-width: 100%;
-          padding: 0 8px;
+          max-width: 460px;
+          padding: 0 6px;
+          margin: 0 auto;
         }
       }
 
@@ -967,20 +968,18 @@ body.theme-light #search:disabled::placeholder {
         justify-content: center;
       }
 
-      /* Tydelig skille før observasjonslisten på mobil */
-      @media (max-width: 767px) {
-        .tablet-list-column .section-liste {
-          margin-top: 16px;
-        }
+      /* Tydelig skille før observasjonslisten i én-kolonne mobilvisning */
+      .tablet-list-column .section-liste {
+        margin-top: 16px;
+      }
 
-        .tablet-list-column .section-title {
-          font-size: 0.8rem;
-          font-weight: 600;
-          text-transform: uppercase;
-          letter-spacing: 0.1em;
-          color: var(--text);
-          margin-bottom: 8px;
-        }
+      .tablet-list-column .section-title {
+        font-size: 0.8rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--text);
+        margin-bottom: 8px;
       }
 
       .section-title {
@@ -995,17 +994,11 @@ body.theme-light #search:disabled::placeholder {
         height: 28px;
         width: auto;
         opacity: 0.85;
-        display: none;
+        display: inline-block;
       }
 
       .obs-title-owl-right {
         transform: scaleX(-1);
-      }
-
-      @media (max-width: 767px) {
-        .obs-title-owl {
-          display: inline-block;
-        }
       }
 
       .section-main {
@@ -1165,14 +1158,12 @@ body.theme-light #search:disabled::placeholder {
         text-align: left;
       }
 
-      @media (max-width: 480px) {
-        .datetime-grid {
-          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        }
+      .datetime-grid {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      }
 
-        .datetime-date-field {
-          grid-column: 1 / -1;
-        }
+      .datetime-date-field {
+        grid-column: 1 / -1;
       }
 
       .row-inline {
@@ -1566,15 +1557,13 @@ body.theme-light #search:disabled::placeholder {
         box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.20);
       }
 
-      @media (max-width: 480px) {
-        .obs-group-title {
-          padding: 9px 8px 8px 10px !important;
-        }
+      .obs-group-title {
+        padding: 9px 8px 8px 10px !important;
+      }
 
-        .obs-group-actions {
-          grid-column: 2;
-          grid-row: 1;
-        }
+      .obs-group-actions {
+        grid-column: 2;
+        grid-row: 1;
       }
 
       .obs-table {
@@ -1614,13 +1603,11 @@ body.theme-light #search:disabled::placeholder {
       .obs-table td.obs-cell-count,
       .obs-table td.action-td { width: 1%; white-space: nowrap; }
 
-      @media (max-width: 480px) {
-        .obs-table th, .obs-table td { padding: 4px 6px; }
-        .obs-table td:last-child { padding-right: 4px; }
+      .obs-table th, .obs-table td { padding: 4px 6px; }
+      .obs-table td:last-child { padding-right: 4px; }
 
-        /* Kompakte action-knapper på smal skjerm */
-        .edit-obs-btn, .delete-obs-btn { padding: 1px 2px; }
-      }
+      /* Kompakte action-knapper på smal mobilvisning */
+      .edit-obs-btn, .delete-obs-btn { padding: 1px 2px; }
 
       /* Primærlinje i obs-lista: art (fet) – aktivitet (dempet), bred bruk av rada */
       .obs-primary {
@@ -2128,163 +2115,12 @@ body.theme-light #search:disabled::placeholder {
         border-color: rgba(148, 163, 184, 0.25);
       }
 
-      @media (max-width: 480px) {
-        .section-main {
-          padding: 12px;
-        }
-
-        .section-optional {
-          padding: 10px;
-        }
+      .section-main {
+        padding: 12px;
       }
 
-      /* ===== To-kolonner layout (desktop, laptop, iPad) =====
-         Minimumskrav: --min-input-col (360 px) for ① Lokasjon / ② Registrer art
-         slik at den bredeste linjen (Dato og tid) får plass uten avkutting, og
-         --min-list-col (450 px med mus / 470 px med berøring) for ③ Lista di
-         slik at ±10-knappene (« og »), ±1, tall, ✏️ og 🗑️ alltid er synlige ved
-         siden av artsnavnet. Samlet krever det 880 px bredde inkl. marger og
-         rullefelt — først når vinduet er smalere enn dette faller ③ og ④ ned
-         under registreringsboksen. (min-height: 500px) holder mobil i landskap
-         på én kolonne, mens (any-pointer: fine) alltid tillater to kolonner på
-         laptop/desktop med mus eller styreflate. */
-      @media (min-width: 880px) and (min-height: 500px),
-             (min-width: 880px) and (any-pointer: fine) {
-        .shell.shell-main {
-          max-width: 100%;
-          padding: 0 8px;
-        }
-
-        .card {
-          margin: 0;
-          padding: 8px;
-        }
-
-        .tablet-layout {
-          display: grid;
-          grid-template-columns: minmax(var(--min-input-col), 2fr) minmax(var(--min-list-col), 3fr);
-          gap: 12px;
-          align-items: start;
-          width: 100%;
-        }
-
-        .tablet-input-column {
-          display: flex;
-          flex-direction: column;
-          gap: 6px;
-          min-width: var(--min-input-col);
-          width: 100%;
-          max-width: 100%;
-        }
-
-        .tablet-input-column .section-handlinger {
-          margin-top: 4px;
-        }
-
-        .tablet-list-column .section-handlinger {
-          margin-top: 10px;
-        }
-
-        .tablet-list-column {
-          position: sticky;
-          top: 8px;
-          max-height: calc(100vh - 60px);
-          min-width: var(--min-list-col);
-          width: 100%;
-          max-width: 100%;
-          overflow-y: auto;
-          overflow-x: hidden;
-          /* Fast plass til rullefeltet, så bredden (og radbrytingen i lista)
-             ikke endrer seg når det dukker opp — se plasserSendInn() i index.html. */
-          scrollbar-gutter: stable;
-        }
-
-        .datetime-grid {
-          grid-template-columns: minmax(136px, 1.35fr) minmax(94px, 1fr) minmax(94px, 1fr);
-        }
-
-        .datetime-field input {
-          padding: 7px 8px;
-        }
-
-        .tablet-list-column .section-liste {
-          margin-top: 0;
-          padding-top: 0;
-        }
-
-        /* Kompakt padding på tablet */
-        .section-main {
-          padding: 10px;
-          margin-bottom: 0;
-        }
-
-        .section-optional {
-          padding: 8px;
-        }
-
-        .section-title {
-          margin-bottom: 2px;
-        }
-
-        .tablet-list-column .section-title {
-          display: none;
-        }
-
-        .row {
-          margin-top: 6px;
-        }
-
-        /* Kompakte aktivitetspiller på tablet - én rad */
-        .activity-pills {
-          gap: 8px;
-          margin-top: 4px;
-          flex-wrap: nowrap;
-          overflow-x: auto;
-          overflow-y: hidden;
-          -webkit-overflow-scrolling: touch;
-        }
-
-        .activity-pill {
-          padding: 6px 10px;
-          margin: 0;
-          min-height: 36px;
-          min-width: unset;
-          font-size: 0.8em;
-          flex-shrink: 0;
-        }
-
-        header {
-          margin-bottom: 4px;
-        }
-
-        .obs-table th,
-        .obs-table td {
-          padding: 4px 8px;
-          font-size: 0.9rem;
-        }
-
-        .obs-group-title {
-          padding: 12px 8px 8px 8px;
-          margin-bottom: 0;
-        }
-
-        /* Bedre plass for observasjonslisten */
-        .obs-list {
-          max-height: none;
-          margin-top: 0;
-        }
-
-        /* Bredere input-felt */
-        input[type="number"] {
-          width: 130px;
-        }
-
-        /* Gjør observasjonstabellen lettere å lese */
-        .obs-table {
-          width: 100%;
-          margin-left: 0;
-        }
-
+      .section-optional {
+        padding: 10px;
       }
 
 /* ============================================================================

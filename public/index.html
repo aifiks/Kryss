@@ -68,13 +68,13 @@
           el.id = 'kryss-launch-splash';
           el.className = 'kryss-launch-splash';
           el.setAttribute('aria-hidden', 'true');
-          el.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#ffffff;display:flex;align-items:center;justify-content:center;padding:0;margin:0;opacity:1;transition:opacity 240ms ease;';
+          el.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#ffffff;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0;margin:0;opacity:1;transition:opacity 240ms ease;';
           var preload = document.getElementById('kryss-splash-preload');
           var img = document.createElement('img');
           img.decoding = 'sync';
           img.src = (preload && preload.getAttribute('href')) || '/icon-512.png';
           img.alt = 'Kryss';
-          img.style.cssText = 'width:min(98vw,396px);height:min(98vw,396px);object-fit:contain;display:block;';
+          img.style.cssText = 'width:min(148vw,132dvh,600px);height:min(148vw,132dvh,600px);max-width:none;max-height:none;flex-shrink:0;object-fit:contain;display:block;';
           el.appendChild(img);
           document.body.appendChild(el);
           setTimeout(function () {
@@ -83,7 +83,7 @@
             setTimeout(function () {
               if (el.parentNode) el.parentNode.removeChild(el);
             }, 260);
-          }, 2000);
+          }, 1500);
         } catch (e) {}
       })();
     </script>
@@ -653,77 +653,6 @@
       </div>
 
     </div>
-
-    <script>
-      (() => {
-        const bredVisning = matchMedia(
-          '(min-width: 880px) and (min-height: 500px), (min-width: 880px) and (any-pointer: fine)'
-        );
-        const registrering = document.querySelector('.tablet-input-column');
-        const lokasjon = registrering.querySelector('.section-lokasjon');
-        const observasjon = registrering.querySelector('.section-observasjon');
-        const sendInn = document.querySelector('.section-handlinger');
-        const liste = sendInn.previousElementSibling;
-        const HYSTERESE_PX = 48;
-
-        function registreringHoyde() {
-          // Høyden til ① Lokasjon (hvis synlig) + ② Registrer art, uten ④ Send inn.
-          const topp = registrering.getBoundingClientRect().top;
-          const bunn = observasjon.getBoundingClientRect().bottom;
-          return Math.max(0, bunn - topp);
-        }
-
-        function plasserSendInn() {
-          if (document.body.classList.contains('layout-tommel')) return;
-          const listeHoyde = liste.getBoundingClientRect().height;
-          const regHoyde = registreringHoyde();
-          // I to-kolonnevisning flyttes ④ Send inn under registreringskolonnen når
-          // ③ Lista di er like høy som eller høyere enn registreringsdelen.
-          // Ellers (og i én-kolonnevisning) står ④ Send inn rett under ③ Lista di.
-          // Hysterese: står ④ allerede til venstre, flyttes den først tilbake når
-          // lista er tydelig kortere. Uten margin kan et rullefelt som kommer og
-          // går (og dermed radbryting i lista) få ④ til å hoppe fram og tilbake.
-          const liggerTilVenstre = sendInn.parentElement === registrering;
-          const terskel = liggerTilVenstre ? regHoyde - HYSTERESE_PX : regHoyde - 1;
-          const underRegistrering =
-            bredVisning.matches && regHoyde > 0 && listeHoyde >= terskel;
-
-          if (underRegistrering && sendInn.parentElement === registrering) return;
-          if (!underRegistrering && sendInn.previousElementSibling === liste) return;
-
-          const fokus = document.activeElement;
-          if (underRegistrering) registrering.append(sendInn);
-          else liste.after(sendInn);
-          if (sendInn.contains(fokus)) fokus.focus();
-        }
-
-        let planlagt = false;
-        function planleggPlassering() {
-          if (planlagt) return;
-          planlagt = true;
-          requestAnimationFrame(() => {
-            planlagt = false;
-            plasserSendInn();
-          });
-        }
-
-        // Flytt samme seksjon, slik at knappene og tilstanden følger med.
-        plasserSendInn();
-        if (bredVisning.addEventListener) bredVisning.addEventListener('change', plasserSendInn);
-        else bredVisning.addListener(plasserSendInn);
-        window.addEventListener('resize', planleggPlassering);
-
-        if (typeof ResizeObserver === 'function') {
-          const ro = new ResizeObserver(planleggPlassering);
-          ro.observe(liste);
-          if (lokasjon) ro.observe(lokasjon);
-          if (observasjon) ro.observe(observasjon);
-        } else {
-          const mo = new MutationObserver(planleggPlassering);
-          mo.observe(liste, { childList: true, subtree: true });
-        }
-      })();
-    </script>
     <script type="module" src="/js/main.js?v=v1.75.26"></script>
     <script type="module">
       // Registrer Service Worker for offline-støtte.

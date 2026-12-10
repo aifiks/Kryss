@@ -107,6 +107,9 @@ export function showToast(msg, options = {}) {
   if (borderColor) toast.style.borderColor = borderColor;
   toast.appendChild(textSpan);
 
+  const isTommel = Boolean(document.body && document.body.classList.contains('layout-tommel'));
+  const baseTranslate = isTommel ? 'translate(-50%, -100%)' : 'translate(-50%, -50%)';
+
   // Legg til undo-knapp hvis onUndo er gitt
   let undoBtn = null;
   if (onUndo) {
@@ -145,23 +148,32 @@ export function showToast(msg, options = {}) {
       undoBtn.style.pointerEvents = 'none';
       toast.style.opacity = '0';
       toast.style.visibility = 'hidden';
-      toast.style.transform = 'translate(-50%, -50%) scale(0.95)';
+      toast.style.transform = `${baseTranslate} scale(0.95)`;
       // Callbacken kan selv vise en ny toast, f.eks. ved lagringsfeil.
       onUndo();
     });
     toast.appendChild(undoBtn);
   }
 
-  const isTommel = Boolean(document.body && document.body.classList.contains('layout-tommel'));
-  const baseTranslate = isTommel ? 'translate(-50%, 0)' : 'translate(-50%, -50%)';
-
-  // I tommelmodus: legg splash for registrert art rett under lokalitetslinja øverst.
+  // I tommelmodus: plasser toast med Angre rett over søkefeltet.
   // Ellers: plasser toasten midt i synlig viewport (over skjermtastatur).
   if (isTommel) {
-    const locBar = document.getElementById('loc-pinned') || document.querySelector('.felt-site-empty-card');
-    const locRect = locBar && typeof locBar.getBoundingClientRect === 'function' ? locBar.getBoundingClientRect() : null;
-    const topPx = locRect && locRect.bottom > 0 ? Math.round(locRect.bottom + 10) : 116;
-    toast.style.top = topPx + 'px';
+    const searchRow =
+      document.getElementById('art-antall-row') ||
+      document.getElementById('search') ||
+      document.querySelector('.felt-search-field');
+    const searchRect =
+      searchRow && typeof searchRow.getBoundingClientRect === 'function'
+        ? searchRow.getBoundingClientRect()
+        : null;
+    if (searchRect && searchRect.top > 0) {
+      toast.style.top = `${Math.max(12, Math.round(searchRect.top - 8))}px`;
+    } else if (window.visualViewport) {
+      const vv = window.visualViewport;
+      toast.style.top = `${Math.round(vv.offsetTop + vv.height * 0.45)}px`;
+    } else {
+      toast.style.top = '45%';
+    }
   } else if (window.visualViewport) {
     const vv = window.visualViewport;
     const topPx = vv.offsetTop + vv.height / 2;
