@@ -892,12 +892,14 @@ function setupEventListeners() {
         unitWrap: dom.unitWrap,
         discoveryMethodWrap: dom.discoveryMethodWrap,
         extraRow: dom.extraGroupFieldsRow,
+      }, {
+        activity: prevAct,
+        age: prevAge,
+        gender: prevGender,
+        unit: prevUnit,
+        discoveryMethod: prevMethod,
+        allowDefaultSelected: false,
       });
-      if (dom.activitySelect && prevAct) dom.activitySelect.value = prevAct;
-      if (dom.ageSelect && prevAge) dom.ageSelect.value = prevAge;
-      if (dom.genderSelect && prevGender) dom.genderSelect.value = prevGender;
-      if (dom.unitSelect && prevUnit) dom.unitSelect.value = prevUnit;
-      if (dom.discoveryMethodSelect && prevMethod) dom.discoveryMethodSelect.value = prevMethod;
     }
     renderActivityPills(dom, commitFromActivity, appState.selectedSpeciesGroup, chosen?.defaultPills || null);
     oppdaterPrivatLokalitetVarsel();

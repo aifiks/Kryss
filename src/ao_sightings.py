@@ -143,9 +143,12 @@ _HEADERS = {
 
 
 def _cookies(login_token, auth_cookie):
+    # IKKE logintoken: sendt sammen med en utløpt .ASPXAUTHNO bruker AO opp tokenets
+    # ene stille fornyelse på dette kallet, og vi kaster svaret (korreksjon 5 i
+    # docs/ao-token-autentisering.md). En død sesjon gir i stedet needsLogin, og
+    # server.py fornyer én gang via _full_relogin. `login_token` beholdes i signaturen.
     return {
         'AcceptCookies': '1',
-        'logintoken': login_token,
         '.ASPXAUTHNO': auth_cookie,
     }
 
@@ -274,6 +277,13 @@ def _override(fields, endringer, required=()):
 # side inneholder LogOff, uinnlogget ikke.
 def _looks_logged_in(html):
     return 'LogOff' in html
+
+
+def _er_uinnlogget_side(resp):
+    """Sant når AO sendte til /LogOn eller svarte med innloggingssiden uten LogOff."""
+    url = str(getattr(resp, 'url', '') or '')
+    text = str(getattr(resp, 'text', '') or '')
+    return '/LogOn' in url or ('/LogOn' in text and not _looks_logged_in(text))
 
 
 _ALIAS_RE = re.compile(
@@ -423,7 +433,7 @@ def _create_stored_search(client, days):
     # Innlogging sjekkes FØRST. Er sesjonen utløpt, kan den anonyme siden mangle
     # skjemaet helt — og da ville en «fant ikke skjemaet»-retur stjålet needsLogin-
     # signalet, og brukeren fått «du har ingen funn» i stedet for «logg inn igjen».
-    if not _looks_logged_in(resp.text):
+    if '/LogOn' in str(resp.url) or not _looks_logged_in(resp.text):
         logger.warning('[AO-FUNN] Fikk den uinnloggede søkesiden fra AO — sesjonen er utløpt')
         raise AoSessionExpired()
 
@@ -457,6 +467,10 @@ def _create_stored_search(client, days):
     if post.status_code != 200:
         logger.warning(f'[AO-FUNN] Søket svarte HTTP {post.status_code}')
         return None, None
+
+    if _er_uinnlogget_side(post):
+        logger.warning('[AO-FUNN] Søket svarte med innloggingsside — sesjonen er utløpt')
+        raise AoSessionExpired()
 
     stored = re.search(r'storedSearchCriterias=(\d+)', str(post.url), re.IGNORECASE)
     if not stored:
@@ -502,21 +516,99 @@ def _fetch_grid_page(client, stored_id, total_pages, page, size):
     return rows, payload.get('total')
 
 
+def _fetch_my_sightings_once(login_token, auth_cookie, days, limit):
+    """Kjør ett komplett søk + grid-henting. Returnerer None ved forbigående feil."""
+    # VIKTIG: cookies på CLIENT-nivå. httpx bygger Cookie-headeren på nytt fra
+    # klientens egen jar ved redirect, og dropper det som bare lå på requesten —
+    # søket svarer med en 302, så per-request-cookies ville gitt oss en
+    # uinnlogget resultatside uten TotalPageCount. Samme felle er allerede
+    # dokumentert i `ao_import_httpx.fetch_csrf_tokens`.
+    with httpx.Client(cookies=_cookies(login_token, auth_cookie)) as client:
+        stored_id, total_pages = _create_stored_search(client, days)
+        if not stored_id:
+            return None
+
+        funn = []
+        total = None
+        sett = 0
+        page = 1
+        side_storrelse = min(limit, _PAGE_SIZE)
+
+        while len(funn) < limit:
+            rows, total_fra_ao = _fetch_grid_page(
+                client, stored_id, total_pages, page, side_storrelse)
+            if rows is None:
+                # Første side feilet: vi har ingenting. Senere side feilet: behold
+                # det vi har, og si fra at lista er ufullstendig.
+                if page == 1:
+                    return None
+                return {'sightings': funn, 'total': total, 'truncated': True}
+
+            if total_fra_ao is not None:
+                total = total_fra_ao
+
+            try:
+                total_pages_int = int(total_pages)
+            except (TypeError, ValueError):
+                total_pages_int = 0
+
+            # AO oppgav sider/treff, men første grid-side kom tom tilbake — typisk
+            # forbigående feil på første kall. Behandle som forbigående feil slik at
+            # et nytt forsøk heller kjøres enn å påstå «0 funn».
+            if page == 1 and len(rows) == 0 and (
+                total_pages_int > 0 or (isinstance(total, int) and total > 0)
+            ):
+                logger.warning(
+                    f'[AO-FUNN] AO oppga total_pages={total_pages} / total={total}, '
+                    'men side 1 ga 0 rader')
+                return None
+
+            sett += len(rows)
+
+            gyldige = [r for r in rows if isinstance(r, dict) and r.get('SightingId')]
+            alias = _current_user_alias(gyldige)
+            egne = _only_mine(gyldige)
+            # Uten disse tallene er «brukeren ser for få funn» umulig å feilsøke:
+            # en kort liste kan like godt komme av at AO ga få rader som av at
+            # vårt eget etterfilter kastet dem. Logg begge, og aliaset vi fant.
+            if len(egne) != len(gyldige) or page == 1:
+                datoer = {}
+                for r in gyldige:
+                    d = _strip_html(r.get('UniversalDate')) or '?'
+                    datoer[d] = datoer.get(d, 0) + 1
+                logger.info(
+                    f'[AO-FUNN] dager={days} side={page} AO-rader={len(rows)} '
+                    f'total={total} alias={alias!r} '
+                    f'beholdt={len(egne)}/{len(gyldige)} datoer={datoer}')
+            # En rad uten brukbar numerisk ID kan vi verken lenke til eller laste
+            # opp bilde på — da er den bare støy i lista.
+            funn.extend(n for n in (normalize_row(r, alias) for r in egne) if n['sightingId'])
+
+            # Færre rader enn vi ba om betyr at vi har nådd slutten. AO kan også
+            # kutte `size` selv, og da er dette eneste pålitelige stoppsignalet.
+            if len(rows) < side_storrelse:
+                break
+            page += 1
+
+        avkortet = len(funn) > limit or (total is not None and sett < total)
+        return {'sightings': funn[:limit], 'total': total, 'truncated': bool(avkortet)}
+
+
 def fetch_my_sightings(login_token, auth_cookie, days=DEFAULT_DAYS, limit=DEFAULT_LIMIT):
     """
     Hent brukerens egne publiserte funn fra de siste `days` dagene.
 
     Returnerer `{'sightings': [...], 'total': N|None, 'truncated': bool}`, eventuelt
-    med `needsLogin: True`. Ved enhver feil returneres en tom liste — prosjektets
-    ekstern-API-konvensjon: en degradert respons er alltid bedre enn en feil som
-    velter kallerens flyt.
+    med `needsLogin: True` eller `error: True`. Ved feil returneres en tom liste —
+    prosjektets ekstern-API-konvensjon: en degradert respons er alltid bedre enn en
+    feil som velter kallerens flyt.
 
     `total` er AOs eget treffantall, og `truncated` sier om vi stoppet før alt var
     hentet. Uten det ville en aktiv uke stille blitt kuttet ved `limit` uten at
     brukeren hadde noen måte å se at det manglet funn.
 
-    `needsLogin` skiller «sesjonen er utløpt» fra «du har ingen funn». De to ser
-    ellers helt like ut for brukeren, og bare den ene kan hun gjøre noe med.
+    `needsLogin` skiller «sesjonen er utløpt» fra «du har ingen funn», mens
+    `error` skiller forbigående AO-feil fra reelt tomt resultat.
     """
     if not login_token or not auth_cookie:
         return {'sightings': [], 'total': 0, 'truncated': False, 'needsLogin': True}
@@ -524,72 +616,24 @@ def fetch_my_sightings(login_token, auth_cookie, days=DEFAULT_DAYS, limit=DEFAUL
     try:
         days = max(1, min(int(days or DEFAULT_DAYS), MAX_DAYS))
         limit = max(1, min(int(limit or DEFAULT_LIMIT), MAX_ROWS))
-
-        # VIKTIG: cookies på CLIENT-nivå. httpx bygger Cookie-headeren på nytt fra
-        # klientens egen jar ved redirect, og dropper det som bare lå på requesten —
-        # søket svarer med en 302, så per-request-cookies ville gitt oss en
-        # uinnlogget resultatside uten TotalPageCount. Samme felle er allerede
-        # dokumentert i `ao_import_httpx.fetch_csrf_tokens`.
-        with httpx.Client(cookies=_cookies(login_token, auth_cookie)) as client:
-            stored_id, total_pages = _create_stored_search(client, days)
-            if not stored_id:
-                return {'sightings': [], 'total': 0, 'truncated': False}
-
-            funn = []
-            total = None
-            sett = 0
-            page = 1
-            side_storrelse = min(limit, _PAGE_SIZE)
-
-            while len(funn) < limit:
-                rows, total_fra_ao = _fetch_grid_page(
-                    client, stored_id, total_pages, page, side_storrelse)
-                if rows is None:
-                    # Første side feilet: vi har ingenting. Senere side feilet: behold
-                    # det vi har, og si fra at lista er ufullstendig.
-                    if page == 1:
-                        return {'sightings': [], 'total': 0, 'truncated': False}
-                    return {'sightings': funn, 'total': total, 'truncated': True}
-
-                if total_fra_ao is not None:
-                    total = total_fra_ao
-                sett += len(rows)
-
-                gyldige = [r for r in rows if isinstance(r, dict) and r.get('SightingId')]
-                alias = _current_user_alias(gyldige)
-                egne = _only_mine(gyldige)
-                # Uten disse tallene er «brukeren ser for få funn» umulig å feilsøke:
-                # en kort liste kan like godt komme av at AO ga få rader som av at
-                # vårt eget etterfilter kastet dem. Logg begge, og aliaset vi fant.
-                if len(egne) != len(gyldige) or page == 1:
-                    datoer = {}
-                    for r in gyldige:
-                        d = _strip_html(r.get('UniversalDate')) or '?'
-                        datoer[d] = datoer.get(d, 0) + 1
-                    logger.info(
-                        f'[AO-FUNN] dager={days} side={page} AO-rader={len(rows)} '
-                        f'total={total} alias={alias!r} '
-                        f'beholdt={len(egne)}/{len(gyldige)} datoer={datoer}')
-                # En rad uten brukbar numerisk ID kan vi verken lenke til eller laste
-                # opp bilde på — da er den bare støy i lista.
-                funn.extend(n for n in (normalize_row(r, alias) for r in egne) if n['sightingId'])
-
-                # Færre rader enn vi ba om betyr at vi har nådd slutten. AO kan også
-                # kutte `size` selv, og da er dette eneste pålitelige stoppsignalet.
-                if len(rows) < side_storrelse:
-                    break
-                page += 1
-
-            avkortet = len(funn) > limit or (total is not None and sett < total)
-            return {'sightings': funn[:limit], 'total': total, 'truncated': bool(avkortet)}
-
-    except AoSessionExpired:
-        # Ikke en feil å skjule: brukeren kan gjøre noe med den, og uten beskjed
-        # ville en utløpt sesjon bare sett ut som «du har ingen funn».
-        return {'sightings': [], 'total': 0, 'truncated': False, 'needsLogin': True}
-    except Exception as e:
-        logger.warning(f'[AO-FUNN] Kunne ikke hente egne funn fra AO: {e}')
+    except Exception:
         return {'sightings': [], 'total': 0, 'truncated': False}
+
+    for forsok in range(2):
+        try:
+            resultat = _fetch_my_sightings_once(login_token, auth_cookie, days, limit)
+            if resultat is not None:
+                return resultat
+            if forsok == 0:
+                logger.info('[AO-FUNN] Første forsøk mot AO ga ufullstendig svar, prøver på nytt')
+        except AoSessionExpired:
+            # Ikke en feil å skjule: brukeren kan gjøre noe med den, og uten beskjed
+            # ville en utløpt sesjon bare sett ut som «du har ingen funn».
+            return {'sightings': [], 'total': 0, 'truncated': False, 'needsLogin': True}
+        except Exception as e:
+            logger.warning(f'[AO-FUNN] Kunne ikke hente egne funn fra AO (forsøk {forsok + 1}): {e}')
+
+    return {'sightings': [], 'total': 0, 'truncated': False, 'error': True}
 
 
 def fetch_raw_row(login_token, auth_cookie, sighting_id, days=MAX_DAYS):

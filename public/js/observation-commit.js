@@ -101,7 +101,8 @@ function getActivePills(speciesGroup = '8', fallbackPills = null) {
 function lesUtkast(dom) {
   const felter = [
     dom.input, dom.placeInput, dom.countInput, dom.activitySelect, dom.ageSelect,
-    dom.genderSelect, dom.countEstimatedCheckbox, dom.countUnknownCheckbox,
+    dom.genderSelect, dom.unitSelect, dom.discoveryMethodSelect,
+    dom.countEstimatedCheckbox, dom.countUnknownCheckbox,
     dom.extraUncertain, dom.extraNotSpontaneous, dom.extraInteresting,
     dom.extraNotRefound, dom.extraNotFound, dom.extraSecondhand,
     dom.extraPrivateComment, dom.extraComment, dom.extraHideUntil, dom.extraPhotoValue,
@@ -336,11 +337,15 @@ export function commitObservation(state, dom, callbacks) {
   }
   if (dom.unitSelect) {
     dom.unitSelect.disabled = false;
-    dom.unitSelect.value = '';
+    const defaultUnit = dom.unitSelect.dataset?.defaultValue || '';
+    const hasUnitOpt = Array.from(dom.unitSelect.options || []).some((o) => o.value === defaultUnit);
+    dom.unitSelect.value = hasUnitOpt ? defaultUnit : '';
   }
   if (dom.discoveryMethodSelect) {
     dom.discoveryMethodSelect.disabled = false;
-    dom.discoveryMethodSelect.value = '';
+    const defaultMethod = dom.discoveryMethodSelect.dataset?.defaultValue || '';
+    const hasMethodOpt = Array.from(dom.discoveryMethodSelect.options || []).some((o) => o.value === defaultMethod);
+    dom.discoveryMethodSelect.value = hasMethodOpt ? defaultMethod : '';
   }
   if (dom.countEstimatedCheckbox) dom.countEstimatedCheckbox.checked = false;
 

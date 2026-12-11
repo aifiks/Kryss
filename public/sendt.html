@@ -586,7 +586,7 @@
       // «Versjonering» i CLAUDE.md (v1.53.15).
       import { initPhotoPicker } from '/js/photo-picker.js?v=v1.75.5';
       import { lagBildeEditor } from '/js/bilde-editor.js?v=v1.75.5';
-      import { loggInnMedLagretLegitimasjon, loadActivities } from '/js/api.js?v=v1.75.5';
+      import { loggInnMedLagretLegitimasjon, loadActivities, oppdaterAoTokensFraRespons } from '/js/api.js?v=v1.75.5';
       import { sokArter } from '/js/species-search.js?v=v1.75.5';
       import { initSendtHandlinger, visSentArtNavn, berikFunnMedArtsnavn } from '/js/sendt-handlinger.js?v=v1.75.5';
       import { initCoObserverPicker } from '/js/coobserver-picker.js';
@@ -774,7 +774,7 @@
         huskAapneSteder();
         document.getElementById('ao-status').textContent = '';
         const t = hentTokens();
-        if (!t.loginToken || !t.authCookie) {
+        if (!t.loginToken) {
           // Lagret innlogging uten AO2-tokens = innlogget via AO3 (reserven når AO er nede).
           // AO3 gir oss ikke lista eller redigeringen; vi viser vei dit i stedet for å bygge den.
           const harInnlogging = localStorage.getItem('ao_username') && localStorage.getItem('ao_password');
@@ -798,11 +798,13 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               loginToken: tokens.loginToken,
-              authCookie: tokens.authCookie,
+              authCookie: tokens.authCookie || '',
               days: Number(dagerEl.value) || 14,
             }),
           });
-          return r.json();
+          const svar = await r.json();
+          oppdaterAoTokensFraRespons(svar);
+          return svar;
         }
 
         let data;
@@ -814,6 +816,12 @@
           // var en blindgate — og å måtte innom kartet for å få en fungerende
           // sesjon er ingen forklaring et menneske skal trenge å kjenne til.
           if (data.needsLogin && await loggInnMedLagretLegitimasjon('needs-login')) {
+            data = await hent(hentTokens());
+          }
+          // Forbigående AO-glipp på første lasting: prøv én gang til stille før
+          // vi gir feilmelding, i stedet for å påstå 0 funn.
+          if (!data.needsLogin && data.error) {
+            await new Promise((resolve) => setTimeout(resolve, 250));
             data = await hent(hentTokens());
           }
         } catch (e) {
@@ -836,6 +844,13 @@
           // altså når det ikke finnes lagret passord, eller AO avviste det.
           aoListeEl.innerHTML = `<div class="beskjed">
             ${tr('sendt.login_expired')}
+          </div>`;
+          return;
+        }
+
+        if (data.error) {
+          aoListeEl.innerHTML = `<div class="beskjed">
+            ${tekst(tr('sendt.server_error'))}
           </div>`;
           return;
         }
@@ -1975,15 +1990,14 @@
       document.getElementById('ao-bare-uten-bilde').addEventListener('change', tegnListe);
       dagerEl.addEventListener('change', lastAoFunn);
       oppdaterEl.addEventListener('click', lastAoFunn);
-      lastAoFunn();
+      // Kjører kø-sjekken etter at lastAoFunn er ferdig slik at AO-økten ikke får
+      // samtidige kall og eventuelle fornyede tokens fra lastAoFunn er lagret først.
+      lastAoFunn().finally(() => { sjekkKo(); });
       // AO-lista er allerede hentet og ligger i funnCache - en ny AO-tur for
       // bare et språkbytte ville vært unødvendig tregt (5-12 sek, se over).
       document.addEventListener('i18n:language-changed', () => {
         if (funnCache.length) tegnListe();
       });
-      // Kjører parallelt med funn-lista: et etterlatt upublisert funn er noe
-      // brukeren bør se med én gang, ikke etter 5-12 sekunders henting.
-      sjekkKo();
 
       // ===================================================================
       // Lokal sendt-logg (uendret oppførsel)

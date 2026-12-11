@@ -220,7 +220,8 @@
   "units": [
     {
       "value": "9",
-      "label": "Individer"
+      "label": "Individer",
+      "selected": true
     },
     {
       "value": "14",
@@ -238,7 +239,8 @@
   "discoveryMethods": [
     {
       "value": "1",
-      "label": "Observasjon"
+      "label": "Observasjon",
+      "selected": true
     },
     {
       "value": "32",

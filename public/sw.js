@@ -144,6 +144,7 @@ const STATIC_ASSETS = [
 ];
 
 let currentNetworkMode = null;
+let forceClearing = false;
 
 function normalizeSwMode(mode) {
 const str = typeof mode === 'string' ? mode.trim().toLowerCase() : '';
@@ -244,6 +245,27 @@ self.addEventListener('message', (event) => {
 const data = event && event.data;
 if (data && data.type === 'SET_NETWORK_MODE') {
 currentNetworkMode = normalizeSwMode(data.mode);
+return;
+}
+if (data && data.type === 'FORCE_CLEAR_CACHES') {
+forceClearing = true;
+const clearPromise = caches.keys().then((keys) => Promise.all(
+keys
+.filter((key) =>
+key !== MAP_TILE_CACHE_NAME &&
+key !== TRANSFORMERS_CACHE_NAME &&
+key !== WHISPER_RUNTIME_CACHE_NAME,
+)
+.map((key) => caches.delete(key)),
+)).catch(() => {});
+if (typeof event.waitUntil === 'function') {
+event.waitUntil(clearPromise);
+}
+if (event.ports && event.ports[0]) {
+clearPromise
+.then(() => event.ports[0].postMessage({ ok: true }))
+.catch(() => event.ports[0].postMessage({ ok: false }));
+}
 }
 });
 
@@ -467,6 +489,7 @@ return null;
 
 async function handleAppShellFetch(request) {
 const cache = await openCacheSafe(CACHE_NAME);
+const isReloadRequest = request && request.cache === 'reload';
 
 // Bruk bare eksakt cachetreff for versjonerte appfiler i produksjon. En ny ?v= skal
 // hentes fra nettet selv om en eldre eller uversjonert kopi ligger i cachen.
@@ -478,7 +501,7 @@ const isDevHost =
   url.hostname === '127.0.0.1' ||
   url.hostname.startsWith('ais-dev-') ||
   url.hostname.startsWith('ais-pre-');
-if (cache && !isDevHost && request.mode !== 'navigate' && /^\?v=v\d+\.\d+\.\d+$/.test(url.search) &&
+if (!isReloadRequest && cache && !isDevHost && request.mode !== 'navigate' && /^\?v=v\d+\.\d+\.\d+$/.test(url.search) &&
     (/^\/js\/.+\.js$/.test(url.pathname) || url.pathname === '/style.css')) {
 const cached = await cache.match(request).catch(() => null);
 if (cached) return cached;
@@ -505,8 +528,8 @@ return new Response('', { status: 504, statusText: 'Offline Mode (Strict Cache O
 }
 
 try {
-const netResponse = await fetch(request, { cache: 'no-cache' });
-if (cache && netResponse && netResponse.ok) {
+const netResponse = await fetch(request, { cache: isReloadRequest ? 'reload' : 'no-cache' });
+if (cache && !isReloadRequest && !forceClearing && netResponse && netResponse.ok) {
 try {
 await cache.put(
 request,

@@ -1960,6 +1960,37 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
     expect(feltCss).toContain('body.layout-tommel.page-report .section-observasjon > #group-extra-fields-row');
     expect(feltCss).toMatch(/body\.layout-tommel\.page-report\s+\.header-actions\s*>\s*\.species-group-toggle\s*\{/);
   });
+
+  it('viser Individ og Observasjon som standard på Enhet- og Metode-knappene i tommelmodus når standardverdier er satt', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildMammalReportDom();
+    dom.unitSelect.innerHTML = '<option value="">Ikkje oppgjeve</option><option value="Individer">Individ</option><option value="Bol/hi">Bol/hi</option>';
+    dom.unitSelect.value = 'Individer';
+    dom.unitSelect.dataset.defaultValue = 'Individer';
+    dom.discoveryMethodSelect.innerHTML = '<option value="">Ikkje oppgjeve</option><option value="Observasjon">Observasjon</option><option value="Viltkamera">Viltkamera</option>';
+    dom.discoveryMethodSelect.value = 'Observasjon';
+    dom.discoveryMethodSelect.dataset.defaultValue = 'Observasjon';
+
+    initFeltLayout({
+      observations: [],
+      selectedSpecies: { taxonName: 'Elg', speciesGroupId: '11' },
+      speciesGroupId: '11',
+    }, dom, { getSpeciesGroup: () => '11' });
+
+    const unitBtn = document.getElementById('felt-btn-unit');
+    const methodBtn = document.getElementById('felt-btn-method');
+    expect(unitBtn.classList.contains('has-value')).toBe(true);
+    expect(unitBtn.textContent).toContain('Individ');
+    expect(methodBtn.classList.contains('has-value')).toBe(true);
+    expect(methodBtn.textContent).toContain('Observasjon');
+
+    // Simuler nullstilling tilbake til standard etter commit
+    dom.unitSelect.value = dom.unitSelect.dataset.defaultValue;
+    dom.discoveryMethodSelect.value = dom.discoveryMethodSelect.dataset.defaultValue;
+    document.dispatchEvent(new CustomEvent('obs:extra-felt-nullstilt'));
+    expect(unitBtn.textContent).toContain('Individ');
+    expect(methodBtn.textContent).toContain('Observasjon');
+  });
 });
 
 

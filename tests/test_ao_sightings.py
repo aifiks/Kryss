@@ -340,7 +340,8 @@ def test_cookies_settes_pa_klienten_ikke_pa_hver_request(monkeypatch):
     monkeypatch.setattr('httpx.Client', fake_client)
     fetch_my_sightings('LOGIN', 'AUTH')
 
-    assert sett['cookies']['logintoken'] == 'LOGIN'
+    # Aldri logintoken sammen med kanskje utløpt cookie (korreksjon 5)
+    assert 'logintoken' not in sett['cookies']
     assert sett['cookies']['.ASPXAUTHNO'] == 'AUTH'
 
 
@@ -674,3 +675,102 @@ def test_sokebodyen_er_nullstilt_ende_til_ende(monkeypatch):
     assert 'Taxons=4173' not in body
     assert 'LastNumberOfDays=2' in body
     assert 'MyObservedSightings=true' in body
+
+
+def test_post_redirect_til_logon_gir_needslogin(monkeypatch):
+    """Redirect til /LogOn etter søke-POST skal gi needsLogin, ikke tom liste."""
+    client = _mock_client({
+        'get': [_resp(200, SKJEMA)],
+        'post': [_resp(200, '<html>Logg inn</html>',
+                       url='https://www.artsobservasjoner.no/LogOn')],
+    })
+    monkeypatch.setattr('httpx.Client', lambda **kw: client)
+
+    res = fetch_my_sightings('UTLOPT', 'UTLOPT')
+
+    assert res['sightings'] == []
+    assert res['needsLogin'] is True
+
+
+def test_forbigaaende_tom_side1_proves_pa_nytt_og_lykkes(monkeypatch):
+    """Hvis første forsøk får TotalPageCount > 0 men tom side 1, prøv én gang til."""
+    forsok1 = _mock_client({
+        'get': [_resp(200, SKJEMA)],
+        'post': [
+            _resp(200, RESULTATSIDE, url=RESULTAT_URL),
+            _resp(200, payload={'data': [], 'total': 1}),
+        ],
+    })
+    forsok2 = _mock_client(_oppsett_som_virker())
+    klienter = [forsok1, forsok2]
+    monkeypatch.setattr('httpx.Client', lambda **kw: klienter.pop(0))
+
+    res = fetch_my_sightings('LOGIN', 'AUTH')
+
+    assert len(res['sightings']) == 1
+    assert not res.get('error')
+
+
+def test_vedvarende_ao_feil_setter_error_flagg(monkeypatch):
+    """Ved vedvarende feil skal error=True skilles fra reelt 0 funn."""
+    klienter = [
+        _mock_client({'get': [_resp(503, 'nede')], 'post': []}),
+        _mock_client({'get': [_resp(503, 'nede')], 'post': []}),
+    ]
+    monkeypatch.setattr('httpx.Client', lambda **kw: klienter.pop(0))
+
+    res = fetch_my_sightings('LOGIN', 'AUTH')
+
+    assert res['sightings'] == []
+    assert res['error'] is True
+
+
+def test_endepunkt_fornyer_utlopt_cookie_automatisk(monkeypatch):
+    """Utløpt cookie på /api/ao-my-sightings skal fornyes med _med_ao_fornyelse."""
+    brukte = []
+
+    def fake_fetch(lt, ac, days=None):
+        brukte.append(ac)
+        if ac == 'GAMMEL':
+            return {'sightings': [], 'total': 0, 'truncated': False, 'needsLogin': True}
+        return {'sightings': [{'sightingId': 42}], 'total': 1, 'truncated': False}
+
+    monkeypatch.setattr('server.fetch_my_sightings', fake_fetch)
+    monkeypatch.setattr('src.api_handlers._full_relogin',
+                        lambda uid, lt, client_ip=None: ('NY_COOKIE', 'NY_TOKEN'))
+    port = 8777
+    server = start_server(port)
+    try:
+        r = requests.post(f'http://localhost:{port}/api/ao-my-sightings',
+                          json={'loginToken': '123:ABC', 'authCookie': 'GAMMEL'}, timeout=5)
+        assert r.status_code == 200
+        body = r.json()
+        assert brukte == ['GAMMEL', 'NY_COOKIE']
+        assert body['sightings'] == [{'sightingId': 42}]
+        assert body['refreshedAuthCookie'] == 'NY_COOKIE'
+        assert body['refreshedLoginToken'] == 'NY_TOKEN'
+    finally:
+        server.shutdown()
+
+
+def test_post_count_sender_aldri_logintoken_cookie(monkeypatch):
+    """Kø-tellingen må aldri sende logintoken sammen med en potensielt utløpt cookie."""
+    from src.ao_import_httpx import number_of_sightings_submitted
+
+    sett = {}
+    resp = _resp(200, payload={'Count': 0})
+    client = Mock()
+    client.__enter__ = Mock(return_value=client)
+    client.__exit__ = Mock(return_value=None)
+
+    def fake_post(url, **kw):
+        sett.update(kw)
+        return resp
+
+    client.post = fake_post
+    monkeypatch.setattr('src.ao_import_httpx.httpx.Client', lambda: client)
+
+    assert number_of_sightings_submitted('HEMMELIG', 'COOKIE') == 0
+    assert 'logintoken' not in sett['cookies']
+    assert sett['cookies']['.ASPXAUTHNO'] == 'COOKIE'
+

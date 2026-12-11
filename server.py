@@ -1461,7 +1461,7 @@ class Handler(SimpleHTTPRequestHandler):
             login_token = data.get('loginToken')
             auth_cookie = data.get('authCookie')
 
-            if not login_token or not auth_cookie:
+            if not login_token:
                 self._send_json({'sightings': [], 'total': 0, 'truncated': False,
                                  'needsLogin': True}, status=200)
                 return
@@ -1473,12 +1473,18 @@ class Handler(SimpleHTTPRequestHandler):
             except (TypeError, ValueError):
                 days = 14
 
-            result = fetch_my_sightings(login_token, auth_cookie, days=days)
-            logger.info(f'[AO-FUNN] Hentet {len(result["sightings"])} egne funn fra AO')
-            self._send_json(result, status=200)
+            result, cookie, token = self._med_ao_fornyelse(
+                login_token, auth_cookie,
+                lambda ac: fetch_my_sightings(login_token, ac, days=days))
+            if result is None:
+                result = {'sightings': [], 'total': 0, 'truncated': False, 'error': True}
+            elif result.get('needsLogin'):
+                result = {'sightings': [], 'total': 0, 'truncated': False, 'needsLogin': True}
+            logger.info(f'[AO-FUNN] Hentet {len(result.get("sightings", []))} egne funn fra AO')
+            self._send_json(self._legg_til_fornyelse(result, cookie, token), status=200)
         except Exception as e:
             logger.error(f'[AO-FUNN] Kunne ikke hente egne funn: {e}')
-            self._send_json({'sightings': [], 'total': 0, 'truncated': False}, status=200)
+            self._send_json({'sightings': [], 'total': 0, 'truncated': False, 'error': True}, status=200)
 
     def _handle_ao_remove_me_post(self):
         """Fjern gjeldende bruker som medobservatør, aldri rapportøren."""

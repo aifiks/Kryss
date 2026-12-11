@@ -57,6 +57,8 @@ def test_pattedyr_lister_json_struktur():
         assert isinstance(data[nokkel], list) and len(data[nokkel]) > 0
         assert all('value' in r and 'label' in r for r in data[nokkel])
     assert any(a['value'] == '23' and a.get('selected') for a in data['activities'])
+    assert any(u['value'] == '9' and u.get('selected') for u in data['units'])
+    assert any(m['value'] == '1' and m.get('selected') for m in data['discoveryMethods'])
 
 
 def test_observations_to_csv_pattedyr_kolonner():
@@ -162,6 +164,8 @@ def test_artsgrupper_index_og_gruppe_11_json():
     assert data['speciesGroupId'] == 11
     assert len(data['activities']) > 0
     assert len(data['units']) > 0
+    assert any(u['value'] == '9' and u.get('selected') for u in data['units'])
+    assert any(m['value'] == '1' and m.get('selected') for m in data['discoveryMethods'])
 
 
 def test_species_groups_register_skalerer_til_flere_grupper():

@@ -43,4 +43,11 @@ describe('Offline mode protection for force-update-btn in footer', () => {
     expect(leftIdx).toBeGreaterThan(-1);
     expect(rightIdx).toBeGreaterThan(leftIdx);
   });
+
+  it('varsler SW med FORCE_CLEAR_CACHES og tvinger revalidering med cache: reload', () => {
+    expect(forceUpdateJs).toContain('FORCE_CLEAR_CACHES');
+    expect(forceUpdateJs).toContain("cache: 'reload'");
+    expect(forceUpdateJs).toContain('reloadTargets');
+  });
 });
+

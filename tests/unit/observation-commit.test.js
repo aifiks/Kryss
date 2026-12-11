@@ -611,3 +611,85 @@ describe('rundTilFemMinutter', async () => {
     expect(fmt(d)).toBe('00:00:00');
   });
 });
+
+describe('fyllArtsgruppeSkjema og commitObservation — standard Enhet og Metode', () => {
+  it('forhåndsvelger Individer og Observasjon og tilbakestiller til standardverdi etter registrering', async () => {
+    const { fyllArtsgruppeSkjema } = await import('../../public/js/gruppe-skjema.js');
+    const state = nyState();
+    state.selectedSpecies = { taxonName: 'Elg', taxonId: 48103, speciesGroupId: '11' };
+    const dom = nyDom();
+    dom.unitSelect = lagSelect('unit', 'Ikkje oppgjeve', '');
+    dom.discoveryMethodSelect = lagSelect('discovery-method', 'Ikkje oppgjeve', '');
+
+    fyllArtsgruppeSkjema(
+      {
+        speciesGroupId: 11,
+        activities: [{ value: '23', label: 'Stasjonær', selected: true }],
+        stages: [{ value: '58', label: 'Voksen' }],
+        genders: [{ value: '1', label: 'Hann' }],
+        units: [
+          { value: '9', label: 'Individer', selected: true },
+          { value: '5', label: 'Bol/hi' },
+        ],
+        discoveryMethods: [
+          { value: '1', label: 'Observasjon', selected: true },
+          { value: '2', label: 'Viltkamera' },
+        ],
+      },
+      {
+        activitySelect: dom.activitySelect,
+        ageSelect: dom.ageSelect,
+        genderSelect: dom.genderSelect,
+        unitSelect: dom.unitSelect,
+        discoveryMethodSelect: dom.discoveryMethodSelect,
+      }
+    );
+
+    expect(dom.unitSelect.value).toBe('Individer');
+    expect(dom.discoveryMethodSelect.value).toBe('Observasjon');
+
+    // Brukeren endrer til Bol/hi + Viltkamera for én enkelt observasjon
+    dom.unitSelect.value = 'Bol/hi';
+    dom.discoveryMethodSelect.value = 'Viltkamera';
+    commitObservation(state, dom, nyeCallbacks());
+
+    expect(state.observations[0].unit).toBe('Bol/hi');
+    expect(state.observations[0].discoveryMethod).toBe('Viltkamera');
+    // Etter registrering skal feltene tilbake til standardvalget, ikke bli stående på "" eller gammelt valg
+    expect(dom.unitSelect.value).toBe('Individer');
+    expect(dom.discoveryMethodSelect.value).toBe('Observasjon');
+
+    // Angre gjenoppretter det brukeren hadde før registrering
+    document.querySelector('#registered-toast button').click();
+    expect(dom.unitSelect.value).toBe('Bol/hi');
+    expect(dom.discoveryMethodSelect.value).toBe('Viltkamera');
+  });
+
+  it('beholder eksplisitt tomt valg (Ikke oppgitt) ved språkbytte når allowDefaultSelected er false', async () => {
+    const { fyllArtsgruppeSkjema } = await import('../../public/js/gruppe-skjema.js');
+    const unitSelect = lagSelect('unit-lang', 'Ikkje oppgjeve', '');
+    const discoveryMethodSelect = lagSelect('method-lang', 'Ikkje oppgjeve', '');
+    const activitySelect = lagSelect('act-lang', 'Stasjonær', 'Stasjonær');
+
+    fyllArtsgruppeSkjema(
+      {
+        speciesGroupId: 11,
+        activities: [{ value: '23', label: 'Stasjonær', selected: true }],
+        stages: [],
+        genders: [],
+        units: [{ value: '9', label: 'Individer', selected: true }],
+        discoveryMethods: [{ value: '1', label: 'Observasjon', selected: true }],
+      },
+      {
+        activitySelect,
+        unitSelect,
+        discoveryMethodSelect,
+      },
+      { activity: 'Stasjonær', unit: '', discoveryMethod: '', allowDefaultSelected: false }
+    );
+
+    expect(unitSelect.value).toBe('');
+    expect(discoveryMethodSelect.value).toBe('');
+  });
+});
+

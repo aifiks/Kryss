@@ -251,14 +251,91 @@ export function initForceUpdate(forceUpdateBtn = document.getElementById('force-
     // kan getRegistrations()/unregister()/caches henge uten å svare. Tidsavbrudd sikrer
     // at vi alltid går videre til fersk omlasting.
     const RYDDING_MAKS_MS = 5000;
+    const swRegs = [];
+    const reloadTargets = new Set([
+      '/',
+      location.pathname || '/',
+      `${location.pathname || '/'}${location.search || ''}`,
+      '/sw.js',
+      '/style.css',
+      '/css/8-felt-layout.css',
+    ]);
+
+    try {
+      const origin = location.origin;
+      const leggTilUrl = (raw) => {
+        if (!raw) return;
+        try {
+          const u = new URL(raw, origin);
+          if (u.origin !== origin) return;
+          if (u.pathname.startsWith('/api/') || u.pathname === '/health') return;
+          reloadTargets.add(`${u.pathname}${u.search}`);
+        } catch (_) {}
+      };
+      if (typeof document.querySelectorAll === 'function') {
+        document.querySelectorAll('script[src], link[rel="stylesheet"][href]').forEach((el) => {
+          leggTilUrl(el.getAttribute('src') || el.getAttribute('href'));
+        });
+      }
+      if (typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function') {
+        for (const entry of performance.getEntriesByType('resource')) {
+          leggTilUrl(entry && entry.name);
+        }
+      }
+    } catch (_) {
+      // Ignorer
+    }
+
+    const varsleSwTomCache = async (regs) => {
+      if (!('serviceWorker' in navigator)) return;
+      const workers = new Set();
+      if (navigator.serviceWorker.controller) workers.add(navigator.serviceWorker.controller);
+      for (const r of regs) {
+        if (r?.active) workers.add(r.active);
+        if (r?.waiting) workers.add(r.waiting);
+        if (r?.installing) workers.add(r.installing);
+      }
+      const sends = Array.from(workers).map((w) => new Promise((resolve) => {
+        try {
+          if (typeof MessageChannel === 'function') {
+            const ch = new MessageChannel();
+            const timer = setTimeout(resolve, 400);
+            ch.port1.onmessage = () => { clearTimeout(timer); resolve(); };
+            w.postMessage({ type: 'FORCE_CLEAR_CACHES' }, [ch.port2]);
+          } else {
+            w.postMessage({ type: 'FORCE_CLEAR_CACHES' });
+            resolve();
+          }
+        } catch (_) {
+          resolve();
+        }
+      }));
+      await Promise.allSettled(sends);
+    };
+
     try {
       const ryddeTasks = [clearAppCachesPreservingMapTiles().catch(() => {})];
       if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistrations === 'function') {
         ryddeTasks.push(
           navigator.serviceWorker.getRegistrations()
-            .then((regs) => Promise.allSettled(regs.map((r) => r.unregister())))
+            .then(async (regs) => {
+              swRegs.push(...regs);
+              for (const r of regs) {
+                for (const w of [r?.active, r?.waiting, r?.installing]) {
+                  if (w?.scriptURL) {
+                    try {
+                      const u = new URL(w.scriptURL, location.origin);
+                      if (u.origin === location.origin) reloadTargets.add(`${u.pathname}${u.search}`);
+                    } catch (_) {}
+                  }
+                }
+              }
+              await varsleSwTomCache(regs);
+            })
             .catch(() => {}),
         );
+      } else if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+        ryddeTasks.push(varsleSwTømCache([]));
       }
       await Promise.race([
         Promise.allSettled(ryddeTasks),
@@ -268,15 +345,33 @@ export function initForceUpdate(forceUpdateBtn = document.getElementById('force-
       // Fortsett uansett — cache-bustet reload henter fersk versjon selv om oppryddingen delvis feilet
     }
 
-    // Tving HTTP-cachen i nettleseren til å revalidere HTML-siden før omlasting
+    // Tving HTTP-cachen i nettleseren til å revalidere HTML, CSS, JS-moduler og SW før omlasting
     try {
       const revalCtrl = typeof AbortController === 'function' ? new AbortController() : null;
-      const revalTimer = revalCtrl ? setTimeout(() => revalCtrl.abort(), 2500) : null;
-      const targets = Array.from(new Set(['/', location.pathname || '/']));
-      await Promise.allSettled(
-        targets.map((p) => fetch(p, { cache: 'reload', signal: revalCtrl?.signal }).catch(() => {})),
-      );
+      const revalTimer = revalCtrl ? setTimeout(() => revalCtrl.abort(), 4000) : null;
+      const targets = Array.from(reloadTargets);
+      for (let i = 0; i < targets.length; i += 8) {
+        const batch = targets.slice(i, i + 8);
+        await Promise.allSettled(
+          batch.map((p) => fetch(p, { cache: 'reload', signal: revalCtrl?.signal }).catch(() => {})),
+        );
+      }
       if (revalTimer) clearTimeout(revalTimer);
+    } catch (_) {
+      // Ignorer
+    }
+
+    // Avregistrer SW-er og tøm app-cacher én gang til etter revalidering,
+    // slik at verken gammel SW eller mellomlagrede responser blir med inn i neste sidelast.
+    try {
+      const etterTasks = [
+        clearAppCachesPreservingMapTiles().catch(() => {}),
+        ...swRegs.map((r) => (typeof r?.unregister === 'function' ? r.unregister().catch(() => {}) : Promise.resolve())),
+      ];
+      await Promise.race([
+        Promise.allSettled(etterTasks),
+        new Promise((resolve) => setTimeout(resolve, 1500)),
+      ]);
     } catch (_) {
       // Ignorer
     }

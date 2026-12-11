@@ -202,3 +202,42 @@ it('forhåndslagrer hver modul map.js importerer, ellers dør kartet offline', (
     expect(source, `/js/${modul} mangler i STATIC_ASSETS`).toContain(`'/js/${modul}'`);
   }
 });
+
+it('omgår versjonert cache og skriver ikke tilbake når request.cache er reload', async () => {
+  await syncNetworkModeToServiceWorker('online');
+  const fetchMock = vi.fn(async () => new Response('helt fersk'));
+  const { context } = worker(fetchMock);
+  const cache = await cachesMock.open(vm.runInContext('CACHE_NAME', context));
+  const cachedReq = new Request('https://example.test/js/main.js?v=v1.75.5');
+  await cache.put(cachedReq, new Response('gammel i cache'));
+
+  const reloadReq = new Request('https://example.test/js/main.js?v=v1.75.5', { cache: 'reload' });
+  const resp = await context.handleAppShellFetch(reloadReq);
+  expect(await resp.text()).toBe('helt fersk');
+  expect(fetchMock).toHaveBeenCalledWith(reloadReq, { cache: 'reload' });
+  // Skal ikke ha overskrevet eller beholdt den gamle kopien ved reload — neste vanlige henting uten cache-slett ville ellers sett gammel
+  expect(await (await cache.match(cachedReq)).text()).toBe('gammel i cache');
+});
+
+it('sletter app-cacher ved FORCE_CLEAR_CACHES men beholder kartfliser', async () => {
+  const { handlers, context } = worker(vi.fn(async () => new Response('ok')));
+  const appCache = await cachesMock.open(vm.runInContext('CACHE_NAME', context));
+  await appCache.put('/index.html', new Response('gammel html'));
+  const tileCache = await cachesMock.open(vm.runInContext('MAP_TILE_CACHE_NAME', context));
+  await tileCache.put('https://tiles.test/1/1/1.png', new Response('flis'));
+
+  let ferdig;
+  const replyPort = { postMessage: vi.fn() };
+  handlers.message({
+    data: { type: 'FORCE_CLEAR_CACHES' },
+    ports: [replyPort],
+    waitUntil: (p) => { ferdig = p; },
+  });
+  await ferdig;
+
+  const keys = await cachesMock.keys();
+  expect(keys).not.toContain(vm.runInContext('CACHE_NAME', context));
+  expect(keys).toContain(vm.runInContext('MAP_TILE_CACHE_NAME', context));
+  expect(replyPort.postMessage).toHaveBeenCalledWith({ ok: true });
+});
+

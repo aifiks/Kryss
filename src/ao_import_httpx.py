@@ -137,10 +137,14 @@ def _post_count(url, login_token, auth_cookie, *, forbereder_import=False):
 
     Returnerer None hvis endepunktet er utilgjengelig eller svaret ikke kan tolkes.
     """
+    if not auth_cookie:
+        return None
+    # Aldri logintoken sammen med kanskje utløpt cookie (korreksjon 5 i
+    # docs/ao-token-autentisering.md).
     cookies = {
-        'logintoken': login_token,
         '.ASPXAUTHNO': auth_cookie,
         'AcceptCookies': '1',
+        'logintoken_ssl': '1',
     }
     headers = {
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:147.0) Gecko/20100101 Firefox/147.0',

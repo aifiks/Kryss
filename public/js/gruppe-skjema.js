@@ -26,7 +26,7 @@ function settSynlighet(el, synlig, displayMode = '') {
   el.style.display = synlig ? displayMode : 'none';
 }
 
-function fyllEnkelSelect(selectEl, rader, displayFn, prevValue, bokmalFn) {
+function fyllEnkelSelect(selectEl, rader, displayFn, prevValue, bokmalFn, allowDefaultSelected = true) {
   if (!selectEl) return;
   selectEl.innerHTML = '';
 
@@ -36,9 +36,13 @@ function fyllEnkelSelect(selectEl, rader, displayFn, prevValue, bokmalFn) {
   selectEl.appendChild(noneOpt);
 
   const liste = Array.isArray(rader) ? rader : [];
+  let defaultLabel = '';
   liste.forEach((rad) => {
     const label = (rad && rad.label ? String(rad.label) : '').trim();
     if (!label) return;
+    if (!defaultLabel && rad.selected) {
+      defaultLabel = label;
+    }
     const opt = document.createElement('option');
     // Kanonisk bokmål i value — AO-import (CSV og AO3) slår opp på norsk etikettnavn
     opt.value = label;
@@ -46,6 +50,10 @@ function fyllEnkelSelect(selectEl, rader, displayFn, prevValue, bokmalFn) {
     opt.textContent = displayFn(label);
     selectEl.appendChild(opt);
   });
+
+  if (selectEl.dataset) {
+    selectEl.dataset.defaultValue = defaultLabel;
+  }
 
   if (prevValue) {
     const targetNb = bokmalFn ? bokmalFn(String(prevValue).trim()) : String(prevValue).trim();
@@ -57,6 +65,8 @@ function fyllEnkelSelect(selectEl, rader, displayFn, prevValue, bokmalFn) {
     } else {
       selectEl.selectedIndex = 0;
     }
+  } else if (prevValue !== '' && allowDefaultSelected && defaultLabel) {
+    selectEl.value = defaultLabel;
   } else {
     selectEl.selectedIndex = 0;
   }
@@ -106,12 +116,12 @@ export function fyllArtsgruppeSkjema(lister, els, opts = {}) {
 
   // Alder / stadium
   const stages = Array.isArray(data.stages) ? data.stages : [];
-  fyllEnkelSelect(els.ageSelect, stages, ageDisplayName, opts.age, ageBokmalName);
+  fyllEnkelSelect(els.ageSelect, stages, ageDisplayName, opts.age, ageBokmalName, allowDefaultSelected);
   settSynlighet(els.ageWrap, stages.length > 0);
 
   // Kjønn
   const genders = Array.isArray(data.genders) ? data.genders : [];
-  fyllEnkelSelect(els.genderSelect, genders, genderDisplayName, opts.gender, genderBokmalName);
+  fyllEnkelSelect(els.genderSelect, genders, genderDisplayName, opts.gender, genderBokmalName, allowDefaultSelected);
   settSynlighet(els.genderWrap, genders.length > 0);
 
   if (els.ageGenderRow) {
@@ -120,7 +130,7 @@ export function fyllArtsgruppeSkjema(lister, els, opts = {}) {
 
   // Enhet
   const units = Array.isArray(data.units) ? data.units : [];
-  fyllEnkelSelect(els.unitSelect, units, unitDisplayName, opts.unit, unitBokmalName);
+  fyllEnkelSelect(els.unitSelect, units, unitDisplayName, opts.unit, unitBokmalName, allowDefaultSelected);
   settSynlighet(els.unitWrap, units.length > 0);
 
   // Funnmåte / metode
@@ -130,7 +140,8 @@ export function fyllArtsgruppeSkjema(lister, els, opts = {}) {
     methods,
     discoveryMethodDisplayName,
     opts.discoveryMethod,
-    discoveryMethodBokmalName
+    discoveryMethodBokmalName,
+    allowDefaultSelected
   );
   settSynlighet(els.discoveryMethodWrap, methods.length > 0);
 
