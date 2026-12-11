@@ -26,7 +26,7 @@
       body {
         margin: 0;
         min-height: 100vh;
-        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, 'Helvetica Neue', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji';
         background: radial-gradient(circle at top, #1f2937 0, #020617 55%);
         color: var(--text);
         padding: 16px;
@@ -350,15 +350,26 @@
         font-weight: 600;
       }
       .mode-felt {
-        background: rgba(74, 222, 128, 0.15);
+        background: rgba(22, 163, 74, 0.14);
         color: #4ade80;
-        border: 1px solid rgba(74, 222, 128, 0.4);
+        border: 1px solid #16a34a;
+      }
+      body.theme-light .mode-felt {
+        color: #16a34a;
       }
       .mode-etter {
-        background: rgba(252, 165, 165, 0.12);
-        color: #fca5a5;
-        border: 1px solid rgba(252, 165, 165, 0.4);
+        background: rgba(180, 83, 9, 0.14);
+        color: #facc15;
+        border: 1px solid #b45309;
       }
+      body.theme-light .mode-etter {
+        background: rgba(180, 83, 9, 0.10);
+        color: #b45309;
+      }
+      .mode-felt-txt { color: #4ade80; }
+      body.theme-light .mode-felt-txt { color: #16a34a; }
+      .mode-etter-txt { color: #facc15; }
+      body.theme-light .mode-etter-txt { color: #b45309; }
 
       @media (max-width: 480px) {
         body {
@@ -461,7 +472,7 @@
           </div>
           <div class="qs-step">
             <div class="qs-num">2</div>
-            <div><strong>Søk art med tommeltastatur eller mikrofon</strong><span>Trykk i artsfeltet så åpnes det innebygde norske tommeltastaturet (med <code>ua.</code> for underarter), eller trykk på <strong>🎤</strong> helt til høyre i søkefeltet for talesøk (virker offline).</span></div>
+            <div><strong>Søk art med tommeltastatur eller mikrofon</strong><span>Trykk i artsfeltet så åpnes det innebygde norske tommeltastaturet (med <code>ua.</code> for underarter), eller trykk på <strong><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></strong> helt til høyre i søkefeltet for talesøk (virker offline).</span></div>
           </div>
           <div class="qs-step">
             <div class="qs-num">3</div>
@@ -489,7 +500,7 @@
           <div class="icon-item"><span class="ic">H/V</span><div><strong>Tommelgrep</strong><span>Øverst: hurtigbytte mellom høyre- og venstrehåndsmodus</span></div></div>
           <div class="icon-item"><span class="ic">🌙</span><div><strong>Tema &amp; språk</strong><span>Øverst: flagg for bokmål/nynorsk og måne/sol for mørkt/lyst tema</span></div></div>
           <div class="icon-item"><span class="ic">🦉</span><div><strong>Artsgruppe</strong><span>Øverst til høyre: bytt mellom Fugl og Pattedyr</span></div></div>
-          <div class="icon-item"><span class="ic">🎤</span><div><strong>Talesøk</strong><span>I søkefeltet: snakk inn artsnavn (lokal taleattkjenning, virker offline)</span></div></div>
+          <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></span><div><strong>Talesøk</strong><span>I søkefeltet: snakk inn artsnavn (lokal taleattkjenning, virker offline)</span></div></div>
           <div class="icon-item"><span class="ic">ua.</span><div><strong>Underarter</strong><span>I søkefeltet: vis også underarter i artssøket</span></div></div>
           <div class="icon-item"><span class="ic">📷</span><div><strong>Detaljar</strong><span>Boks til venstre: bilde, kommentar, skjul til dato og flere felt</span></div></div>
           <div class="icon-item"><span class="ic">👥</span><div><strong>Medobs</strong><span>Velg eller legg til medobservatører før eller etter registrering</span></div></div>
@@ -529,14 +540,14 @@
           <span class="mode-pill mode-etter">Etterreg</span>
         </div>
         <ul>
-          <li><strong style="color:#4ade80">Felt (grønn)</strong> – for registrering i felt. Tidspunkt settes automatisk til «nå».</li>
-          <li><strong style="color:#fca5a5">Etterreg (rød)</strong> – for å registrere fra tidligere tidspunkter. Du velger dato og eventuelt fra/til-klokkeslett.</li>
+          <li><strong class="mode-felt-txt">Felt (grønn)</strong> – for registrering i felt. Tidspunkt settes automatisk til «nå».</li>
+          <li><strong class="mode-etter-txt">Etterreg (gul)</strong> – for å registrere fra tidligere tidspunkter. Du velger dato og eventuelt fra/til-klokkeslett.</li>
         </ul>
         <p>I etterregistreringsmodus kan du søke etter stedsnavn med autocomplete direkte fra AO.</p>
 
         <h3>Tommeltastatur og talesøk</h3>
         <p>Når du trykker i artsfeltet, åpnes det innebygde norske tommeltastaturet nederst (med Æ, Ø, Å og automatisk artsforslag). Du kan når som helst bytte til vanlig systemtastatur med tastaturknappen, eller slå av tommeltastaturet i innstillingene.</p>
-        <p>Trykker du på <strong>🎤</strong> helt til høyre i søkefeltet, kan du snakke inn artsnavn – gjenkjenningen kjører lokalt på enheten og virker også uten mobildekning.</p>
+        <p>Trykker du på <strong><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></strong> helt til høyre i søkefeltet, kan du snakke inn artsnavn – gjenkjenningen kjører lokalt på enheten og virker også uten mobildekning.</p>
 
         <h3>Alder og kjønn</h3>
         <p>Horisontalt rullbare alderspiller (<code>1K</code>, <code>2K</code>, <code>2K+</code>, <code>ad.</code> osv.) og hurtigpiller for kjønn (<code>♂</code>, <code>♀</code>, <code>♀f</code>, <code>♂♀</code>) vises rett over aktivitetsknappene. Disse er valgfrie og inkluderes i eksporten.</p>
@@ -858,7 +869,7 @@
           <a href="#kart">🗺️ Kart &amp; lokalitetar</a>
           <a href="#registrere">✓ Registrering</a>
           <a href="#sende">📤 Senda til AO</a>
-          <a href="#tidligere-sendt">✏️ Tidlegare sendt</a>
+          <a href="#tidligere-sendt">✏️ Tidlegare sende</a>
           <a href="#dele">🔗 Del med vener</a>
           <a href="#fellestur">👥 Fellestur</a>
           <a href="#profil">👤 Profil</a>
@@ -876,7 +887,7 @@
           </div>
           <div class="qs-step">
             <div class="qs-num">2</div>
-            <div><strong>Søk art med tommeltastatur eller mikrofon</strong><span>Trykk i artsfeltet så opnar det innebygde norske tommeltastaturet (med <code>ua.</code> for underartar), eller trykk på <strong>🎤</strong> heilt til høgre i søkjefeltet for talesøk (verkar offline).</span></div>
+            <div><strong>Søk art med tommeltastatur eller mikrofon</strong><span>Trykk i artsfeltet så opnar det innebygde norske tommeltastaturet (med <code>ua.</code> for underartar), eller trykk på <strong><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></strong> heilt til høgre i søkjefeltet for talesøk (verkar offline).</span></div>
           </div>
           <div class="qs-step">
             <div class="qs-num">3</div>
@@ -904,7 +915,7 @@
           <div class="icon-item"><span class="ic">H/V</span><div><strong>Tommelgrep</strong><span>Øvst: snøggbyte mellom høgre- og venstrehandsmodus</span></div></div>
           <div class="icon-item"><span class="ic">🌙</span><div><strong>Tema &amp; språk</strong><span>Øvst: flagg for bokmål/nynorsk og måne/sol for mørkt/lyst tema</span></div></div>
           <div class="icon-item"><span class="ic">🦉</span><div><strong>Artsgruppe</strong><span>Øvst til høgre: byt mellom Fugl og Pattedyr</span></div></div>
-          <div class="icon-item"><span class="ic">🎤</span><div><strong>Talesøk</strong><span>I søkjefeltet: snakk inn artsnamn (lokal taleattkjenning, verkar offline)</span></div></div>
+          <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></span><div><strong>Talesøk</strong><span>I søkjefeltet: snakk inn artsnamn (lokal taleattkjenning, verkar offline)</span></div></div>
           <div class="icon-item"><span class="ic">ua.</span><div><strong>Underartar</strong><span>I søkjefeltet: vis òg underartar i artssøket</span></div></div>
           <div class="icon-item"><span class="ic">📷</span><div><strong>Detaljar</strong><span>Boks til venstre: bilete, kommentar, skjul til dato og fleire felt</span></div></div>
           <div class="icon-item"><span class="ic">👥</span><div><strong>Medobs</strong><span>Vel eller legg til medobservatørar før eller etter registrering</span></div></div>
@@ -944,14 +955,14 @@
           <span class="mode-pill mode-etter">Etterreg</span>
         </div>
         <ul>
-          <li><strong style="color:#4ade80">Felt (grøn)</strong> – for registrering i felt. Tidspunkt vert automatisk sett til «no».</li>
-          <li><strong style="color:#fca5a5">Etterreg (raud)</strong> – for å registrera frå tidlegare tidspunkt. Du vel dato og eventuelt frå/til-klokkeslett.</li>
+          <li><strong class="mode-felt-txt">Felt (grøn)</strong> – for registrering i felt. Tidspunkt vert automatisk sett til «no».</li>
+          <li><strong class="mode-etter-txt">Etterreg (gul)</strong> – for å registrera frå tidlegare tidspunkt. Du vel dato og eventuelt frå/til-klokkeslett.</li>
         </ul>
         <p>I etterregistreringsmodus kan du søkja etter stadnamn med autofullføring direkte frå AO.</p>
 
         <h3>Tommeltastatur og talesøk</h3>
         <p>Når du trykkjer i artsfeltet, opnar det innebygde norske tommeltastaturet nedst (med Æ, Ø, Å og automatisk artsforslag). Du kan når som helst byta til vanleg systemtastatur med tastaturknappen, eller slå av tommeltastaturet i innstillingane.</p>
-        <p>Trykkjer du på <strong>🎤</strong> heilt til høgre i søkjefeltet, kan du snakka inn artsnamn – attkjenninga køyrer lokalt på eininga og verkar òg utan mobildekning.</p>
+        <p>Trykkjer du på <strong><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></strong> heilt til høgre i søkjefeltet, kan du snakka inn artsnamn – attkjenninga køyrer lokalt på eininga og verkar òg utan mobildekning.</p>
 
         <h3>Alder og kjønn</h3>
         <p>Horisontalt rullbare alderspillar (<code>1K</code>, <code>2K</code>, <code>2K+</code>, <code>ad.</code> osb.) og snøggpillar for kjønn (<code>♂</code>, <code>♀</code>, <code>♀f</code>, <code>♂♀</code>) vert viste rett over aktivitetsknappane. Desse er valfrie og vert inkluderte i eksporten.</p>
@@ -1045,8 +1056,8 @@
           <strong>Tips:</strong> Marker dei vanlege lokalitetane dine som <strong>favorittar</strong> i AO. Då foreslår AO oftare «din» variant automatisk.
         </div>
 
-        <h2 id="tidligere-sendt">✏️ Tidlegare sendt – retta funn og leggja til bilete</h2>
-        <p><strong>«Tidlegare sendt»</strong> har to delar. Øvst ligg <strong>«Mine funn på Artsobservasjoner»</strong>, som vert henta rett frå AO. Ho er difor lik på alle einingane dine: registrerer du med mobilen i felt, finn du dei same funna att på PC-en heime. Ho tek òg med funn du har registrert utanom appen, og overlever at du byter telefon.</p>
+        <h2 id="tidligere-sendt">✏️ Tidlegare sende – retta funn og leggja til bilete</h2>
+        <p><strong>«Tidlegare sende»</strong> har to delar. Øvst ligg <strong>«Mine funn på Artsobservasjoner»</strong>, som vert henta rett frå AO. Ho er difor lik på alle einingane dine: registrerer du med mobilen i felt, finn du dei same funna att på PC-en heime. Ho tek òg med funn du har registrert utanom appen, og overlever at du byter telefon.</p>
         <p>Lista viser <strong>alt du er med på</strong> – både det du har rapportert sjølv, og det andre har rapportert med deg som observatør, til dømes frå ein fellestur. Under lokaliteten står det kven som rapporterte, når det ikkje var deg.</p>
         <p>Nedst ligg <strong>«Sendt frå denne eininga»</strong> – den lokale kvitteringa for det du har publisert dei siste sju dagane. Ho verkar utan nett og utan innlogging, og det er herifrå du deler funn eller kopierer dei tilbake til arbeidslista.</p>
         <p>Frå lista kan du <strong>leggja til bilete</strong> på funn som manglar det, og <strong>retta tal, aktivitet eller art</strong> på funn du sjølv har rapportert.</p>
@@ -1091,7 +1102,7 @@
         </div>
 
         <h4>«Du har funn som ikkje er publiserte»</h4>
-        <p>Skulle noko likevel verta liggjande – straumen gjekk, telefonen døydde – får du eit raudt varsel øvst på «Tidlegare sendt» neste gong du opnar sida, med lenkje til å publisera hjå Artsobservasjoner.</p>
+        <p>Skulle noko likevel verta liggjande – straumen gjekk, telefonen døydde – får du eit raudt varsel øvst på «Tidlegare sende» neste gong du opnar sida, med lenkje til å publisera hjå Artsobservasjoner.</p>
         <p>Varselet fangar òg funn som ligg til godkjenning etter at du har trykt på rediger i Artsobservasjoner sine eigne sider, så det kan dukka opp sjølv om du aldri har brukt «Endre» i appen.</p>
         <div class="tip">
           <strong>Kvifor tek det nokre sekund?</strong> Appen hentar heile redigeringsskjemaet frå Artsobservasjoner – det er stort – og sender det tilbake med endringa di. Det er den einaste måten å vera sikker på at ingen av dei andre felta på funnet ditt vert rørte.
@@ -1108,7 +1119,7 @@
         <p>Har ein observasjon bilete (lagt til under <a href="#registrere" style="color:var(--accent);text-decoration:none;">Rediger</a>), kan du velja å ta det med i delinga – ei eiga, lita avkryssing («Del bilete») dukkar opp per observasjon som har bilete, haka av som standard. Biletet vert automatisk komprimert til rundt 50 KB – nok til å visa fram funnet, ikkje meint for artsbestemming.</p>
 
         <h3>Mine delingar</h3>
-        <p>Lenkja <strong>«🔗 Mine delingar»</strong> ved sida av «Tidlegare sendt» viser alle delingane du har laga frå denne eininga, med status (aktiv/utgått).</p>
+        <p>Lenkja <strong>«🔗 Mine delingar»</strong> ved sida av «Tidlegare sende» viser alle delingane du har laga frå denne eininga, med status (aktiv/utgått).</p>
         <ul>
           <li><strong>🔄 Oppdater</strong> – skriv over innhaldet i ei eksisterande deling utan å endra lenkja. Nyttig på lange feltøkter (t.d. ein heil dag på Herdla) der du etterregistrerer utover dagen, og vil at vener som alt har lenkja, skal sjå ferske funn ved å lasta sida på nytt.</li>
           <li><strong>🗑️ Trekk tilbake</strong> – deaktiverer lenkja straks.</li>
