@@ -83,6 +83,9 @@ import { fyllArtsgruppeSkjema, artsgruppeVisningsnavn } from './gruppe-skjema.js
 import { initArtsgruppeVelger, urlForArtsgruppe } from './species-group-nav.js?v=v1.75.5';
 import { initTale } from './tale.js?v=v1.75.5';
 import { initFeltLayout } from './felt-layout.js?v=v1.75.38';
+import { hentAktivFellestur, forlatFellestur } from './fellestur-client.js';
+import { lastSpeil } from './fellestur-sync.js';
+import { lukkInnhentetListe } from './arbeidsliste-lokal.js';
 
 // ============================================================
 // Tilstand
@@ -1240,7 +1243,49 @@ async function init() {
     },
   });
 
+  setupFellesturBanner();
   logPageView();
+}
+
+function updateFellesturBanner() {
+  const banner = document.getElementById('fellestur-banner');
+  const fellestur = hentAktivFellestur();
+  if (banner) {
+    banner.style.display = fellestur ? 'flex' : 'none';
+    if (fellestur) {
+      const navnEl = document.getElementById('fellestur-banner-navn');
+      if (navnEl) navnEl.textContent = fellestur.navn || fellestur.kode;
+    }
+    banner.style.background = 'var(--accent-soft)';
+    banner.style.borderColor = 'var(--accent)';
+  }
+}
+
+function setupFellesturBanner() {
+  const forlatBtn = document.getElementById('fellestur-forlat-btn');
+  if (forlatBtn) {
+    forlatBtn.addEventListener('click', () => {
+      const kopier = confirm('Vil du kopiere fellestur-lista inn i din egen lokale liste før du forlater?');
+      if (kopier) {
+        const turObs = lastSpeil();
+        forlatFellestur();
+        lukkInnhentetListe();
+        const privatListe = loadObservations();
+        turObs.forEach((obs) => {
+          const { obsId, ...uten } = obs;
+          privatListe.push(uten);
+        });
+        saveObservations(privatListe);
+      } else {
+        forlatFellestur();
+      }
+      const loaded = loadObservations();
+      appState.observations.splice(0, appState.observations.length, ...loaded);
+      doRenderObservations();
+      updateFellesturBanner();
+    });
+  }
+  updateFellesturBanner();
 }
 
 document.addEventListener('DOMContentLoaded', init);

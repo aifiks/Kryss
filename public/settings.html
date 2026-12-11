@@ -351,18 +351,7 @@
         <div id="whisper-error-box" class="whisper-error" role="alert"></div>
       </section>
 
-      <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 10px;">
-        <span class="settings-label" data-i18n="settings.layout.label">Layout på rapporteringssiden</span>
-        <div class="theme-seg" id="layout-seg" role="radiogroup" aria-label="Layout på rapporteringssiden" data-i18n-attr="aria-label:settings.layout.label">
-          <button type="button" class="theme-seg-btn" data-layout-value="standard" role="radio" aria-checked="false" data-i18n="settings.layout.standard">Standard</button>
-          <button type="button" class="theme-seg-btn" data-layout-value="tommel" role="radio" aria-checked="false" data-i18n="settings.layout.tommel">Tommel (felt)</button>
-        </div>
-      </div>
-      <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:14px;" data-i18n="settings.layout.desc">
-        Tommel (felt) snur rapporteringssiden for enhånds bruk: liste og lokalitet øverst, artssøk, antall-knapper, aktivitet og bunnmeny innenfor tommelrekkevidde nederst.
-      </div>
-
-      <div class="settings-row" id="hand-setting-row" style="flex-direction: column; align-items: flex-start; gap: 10px; display: none;">
+      <div class="settings-row" id="hand-setting-row" style="flex-direction: column; align-items: flex-start; gap: 10px; display: flex;">
         <span class="settings-label" data-i18n="settings.hand.label">Tommelgrep (for Tommel-layout)</span>
         <div class="theme-seg" id="hand-seg" role="radiogroup" aria-label="Tommelgrep" data-i18n-attr="aria-label:settings.hand.label">
           <button type="button" class="theme-seg-btn" data-hand-value="left" role="radio" aria-checked="false" data-i18n="settings.hand.left">Venstre hånd</button>
@@ -1142,43 +1131,21 @@
         return { info: l ? '#2563eb' : '#93c5fd', success: l ? '#16a34a' : '#86efac', error: l ? '#dc2626' : '#fca5a5' }[type];
       }
 
-      // Layout på rapporteringssiden (standard / tommel) + tommelgrep (right / left) + tommeltastatur
-      const LAYOUTS = ['standard', 'tommel'];
-      const layoutSeg = document.getElementById('layout-seg');
-      const layoutBtns = layoutSeg ? layoutSeg.querySelectorAll('.theme-seg-btn') : [];
-      const handRow = document.getElementById('hand-setting-row');
+      // Tommelgrep (right / left) + tommeltastatur
       const handSeg = document.getElementById('hand-seg');
       const handBtns = handSeg ? handSeg.querySelectorAll('.theme-seg-btn') : [];
       const thumbKbWrap = document.getElementById('thumb-kb-setting-wrap');
       const thumbKbCb = document.getElementById('thumb-kb-toggle');
 
-      function currentLayout() {
-        const val = localStorage.getItem('ao_layout_v1');
-        return LAYOUTS.includes(val) ? val : 'tommel';
-      }
       function currentHand() {
         const val = localStorage.getItem('ao_hand_v1');
         return val === 'left' ? 'left' : 'right';
-      }
-      function applyLayoutSetting(val) {
-        layoutBtns.forEach(btn => {
-          btn.setAttribute('aria-checked', btn.dataset.layoutValue === val ? 'true' : 'false');
-        });
-        if (handRow) handRow.style.display = val === 'tommel' ? 'flex' : 'none';
-        if (thumbKbWrap) thumbKbWrap.style.display = val === 'tommel' ? 'block' : 'none';
       }
       function applyHandSetting(val) {
         handBtns.forEach(btn => {
           btn.setAttribute('aria-checked', btn.dataset.handValue === val ? 'true' : 'false');
         });
       }
-      layoutBtns.forEach(btn => {
-        btn.addEventListener('click', () => {
-          const val = btn.dataset.layoutValue;
-          localStorage.setItem('ao_layout_v1', val);
-          applyLayoutSetting(val);
-        });
-      });
       handBtns.forEach(btn => {
         btn.addEventListener('click', () => {
           const val = btn.dataset.handValue;
@@ -1186,13 +1153,13 @@
           applyHandSetting(val);
         });
       });
+      if (thumbKbWrap) thumbKbWrap.style.display = 'block';
       if (thumbKbCb) {
         thumbKbCb.checked = localStorage.getItem('ao_thumb_kb_v2') !== 'off';
         thumbKbCb.addEventListener('change', () => {
           localStorage.setItem('ao_thumb_kb_v2', thumbKbCb.checked ? 'on' : 'off');
         });
       }
-      applyLayoutSetting(currentLayout());
       applyHandSetting(currentHand());
 
       // Offline arts-søk

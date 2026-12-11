@@ -47,6 +47,7 @@ import {
 import { getAllOfflineLocations, isOfflineMode, fetchLocationsWithNetworkMode } from './offline-db.js?v=v1.75.15';
 import { initRullehint, oppdaterRullehint } from './pill-rullehint.js?v=v1.75.5';
 import { setupPillsDragToScroll } from './observation-commit.js?v=v1.75.5';
+import { showOfflineNotAvailableDialog } from './ui.js?v=v1.75.13';
 
 const FELT_DEFAULT_MAP_CENTER = { lat: 59.7963, lon: 5.1995 };
 let leafletLoadPromise = null;
@@ -2488,6 +2489,20 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   `;
   document.body.appendChild(bottomNav);
 
+  const fellesturNavTab = bottomNav.querySelector('[data-felt-nav="fellestur"]');
+  if (fellesturNavTab) {
+    fellesturNavTab.addEventListener('click', (e) => {
+      if (typeof isOfflineMode === 'function' && isOfflineMode()) {
+        e.preventDefault();
+        e.stopPropagation();
+        showOfflineNotAvailableDialog(
+          t('main.offline_dialog.title'),
+          t('main.offline_dialog.body', { navn: t('main.nav.fellestur') }),
+        );
+      }
+    });
+  }
+
   const sheetBackdrop = document.createElement('div');
   sheetBackdrop.className = 'felt-sheet-backdrop';
   sheetBackdrop.id = 'felt-sheet-backdrop';
@@ -3468,6 +3483,17 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     bottomNav.querySelector('[data-felt-nav-label="list"]').textContent = t('felt.nav.list');
     bottomNav.querySelector('[data-felt-nav-label="send_short"]').textContent = t('felt.nav.send_short');
     bottomNav.querySelector('[data-felt-nav-label="fellestur"]').textContent = t('main.nav.fellestur');
+    if (fellesturNavTab) {
+      const offline = typeof isOfflineMode === 'function' && isOfflineMode();
+      const navn = t('main.nav.fellestur');
+      fellesturNavTab.classList.toggle('is-offline-disabled', offline);
+      fellesturNavTab.setAttribute('aria-disabled', offline ? 'true' : 'false');
+      if (offline) {
+        fellesturNavTab.title = t('main.nav.unavailable_offline_title', { navn });
+      } else {
+        fellesturNavTab.removeAttribute('title');
+      }
+    }
     bottomNav.querySelector('[data-felt-nav-label="menu"]').textContent = t('felt.nav.menu');
 
     const hand = getCurrentHand();
@@ -4125,7 +4151,15 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const menuIcon = (svgInner) =>
       `<span class="felt-option-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${svgInner}</svg></span>`;
 
+    const overforBtn = document.getElementById('arbeidsliste-overfor');
+    const hentBtn = document.getElementById('arbeidsliste-hent');
+    const lokalBtn = document.getElementById('arbeidsliste-lokal');
+    const offline = typeof isOfflineMode === 'function' && isOfflineMode();
+    const aoNavn = t('main.nav.artsobservasjoner');
+
     const icons = {
+      transfer: menuIcon('<path d="M17 17h2a4 4 0 0 0 .7-7.9A5.5 5.5 0 0 0 9 7.2 4 4 0 0 0 5.4 15"/><path d="M12 12v9"/><path d="m9 15 3-3 3 3"/>'),
+      help: menuIcon('<circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>'),
       about: menuIcon('<circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'),
       alerts: menuIcon('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'),
       account: menuIcon('<circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>'),
@@ -4133,11 +4167,36 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       settings: menuIcon('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>'),
     };
 
-    // Sortert frå nedst til øvst: 1. Innstillingar, 2. Artsobservasjoner, 3. AO-konto, 4. Varsel, 5. Om
+    const transferItemsHtml = [
+      overforBtn && !overforBtn.hidden
+        ? `<button type="button" class="felt-option-btn" id="felt-m-transfer-overfor">
+             <span class="felt-option-main">${icons.transfer}<span>${escapeHtml(overforBtn.textContent?.trim() || t('index.arbeidsliste.overfor'))}</span></span>
+             <span class="felt-option-sub">→</span>
+           </button>`
+        : '',
+      hentBtn && !hentBtn.hidden
+        ? `<button type="button" class="felt-option-btn" id="felt-m-transfer-hent">
+             <span class="felt-option-main">${icons.transfer}<span>${escapeHtml(hentBtn.textContent?.trim() || t('index.arbeidsliste.hent'))}</span></span>
+             <span class="felt-option-sub">→</span>
+           </button>`
+        : '',
+      lokalBtn && !lokalBtn.hidden
+        ? `<button type="button" class="felt-option-btn" id="felt-m-transfer-lokal">
+             <span class="felt-option-main">${icons.transfer}<span>${escapeHtml(lokalBtn.textContent?.trim() || t('index.arbeidsliste.lokal'))}</span></span>
+             <span class="felt-option-sub">→</span>
+           </button>`
+        : '',
+    ].join('');
+
+    // Sortert frå nedst til øvst: 1. Innstillingar, 2. Artsobservasjoner, 3. AO-konto, 4. Varsel, 5. Om (+ Hjelp og overføring)
     const html = `
       <div class="felt-option-list">
         <a href="/om.html" class="felt-option-btn">
           <span class="felt-option-main">${icons.about}<span>${escapeHtml(t('felt.menu.about'))}</span></span>
+          <span class="felt-option-sub">→</span>
+        </a>
+        <a href="/help.html" id="felt-m-help" class="felt-option-btn">
+          <span class="felt-option-main">${icons.help}<span>${escapeHtml(t('index.help_link'))}</span></span>
           <span class="felt-option-sub">→</span>
         </a>
         <a href="/varsler.html" class="felt-option-btn">
@@ -4148,10 +4207,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           <span class="felt-option-main">${icons.account}<span>${escapeHtml(t('felt.menu.account'))}</span></span>
           <span class="felt-option-sub">${escapeHtml(aoStatusText)} →</span>
         </a>
-        <a href="/artsobservasjoner.html" class="felt-option-btn">
-          <span class="felt-option-main">${icons.ao}<span>${escapeHtml(t('main.nav.artsobservasjoner'))}</span></span>
+        <a href="/artsobservasjoner.html" id="felt-m-ao" class="felt-option-btn${offline ? ' is-offline-disabled' : ''}" aria-disabled="${offline ? 'true' : 'false'}"${offline ? ` title="${escapeHtml(t('main.nav.unavailable_offline_title', { navn: aoNavn }))}"` : ''}>
+          <span class="felt-option-main">${icons.ao}<span>${escapeHtml(aoNavn)}</span></span>
           <span class="felt-option-sub">→</span>
         </a>
+        ${transferItemsHtml}
         <a href="/settings.html" class="felt-option-btn">
           <span class="felt-option-main">${icons.settings}<span>${escapeHtml(t('settings.title'))}</span></span>
           <span class="felt-option-sub">→</span>
@@ -4159,7 +4219,30 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       </div>
     `;
 
-    openCustomSheet('menu', t('felt.sheet.menu_title'), html);
+    openCustomSheet('menu', t('felt.sheet.menu_title'), html, (body) => {
+      body.querySelector('#felt-m-ao')?.addEventListener('click', (e) => {
+        if (typeof isOfflineMode === 'function' && isOfflineMode()) {
+          e.preventDefault();
+          e.stopPropagation();
+          showOfflineNotAvailableDialog(
+            t('main.offline_dialog.title'),
+            t('main.offline_dialog.body', { navn: t('main.nav.artsobservasjoner') }),
+          );
+        }
+      });
+      body.querySelector('#felt-m-transfer-overfor')?.addEventListener('click', () => {
+        closeSheet();
+        overforBtn?.click();
+      });
+      body.querySelector('#felt-m-transfer-hent')?.addEventListener('click', () => {
+        closeSheet();
+        hentBtn?.click();
+      });
+      body.querySelector('#felt-m-transfer-lokal')?.addEventListener('click', () => {
+        closeSheet();
+        lokalBtn?.click();
+      });
+    });
   }
 
   function toggleQuickTheme() {

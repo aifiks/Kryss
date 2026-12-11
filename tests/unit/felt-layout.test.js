@@ -1371,10 +1371,11 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(sheetBody.querySelector('a[href="/vilkar.html"]')).toBeNull();
     expect(sheetBody.querySelector('a[href="/changelog.html"]')).toBeNull();
 
-    // Sortert frå botnen til toppen: 1. Innstillingar, 2. Artsobservasjoner, 3. AO-konto, 4. Varsel, 5. Om
+    // Sortert frå botnen til toppen: 1. Innstillingar, 2. Artsobservasjoner, 3. AO-konto, 4. Varsel, 5. Hjelp, 6. Om
     const menuItems = Array.from(sheetBody.querySelectorAll('.felt-option-btn'));
     expect(menuItems.map((el) => el.getAttribute('href'))).toEqual([
       '/om.html',
+      '/help.html',
       '/varsler.html',
       '/profil.html',
       '/artsobservasjoner.html',
