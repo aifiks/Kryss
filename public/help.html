@@ -259,8 +259,8 @@
         border-radius: 50%;
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), inset 0 0 0 1.5px rgba(255, 255, 255, 0.55);
       }
+      .dot-darkgreen { background: #166534; }
       .dot-green  { background: #22c55e; }
-      .dot-orange { background: #f97316; }
       .dot-gray   { background: #94a3b8; }
       .dot-yellow { background: #eab308; }
       .dot-red    { background: #ef4444; }
@@ -340,19 +340,42 @@
       /* Modus-pills (visuell demo) */
       .mode-demo {
         display: flex;
-        gap: 8px;
-        margin: 10px 0;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin: 10px 0 12px;
+      }
+      .mode-capsule {
+        display: inline-flex;
+        align-items: center;
+      }
+      .mode-pill,
+      .net-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 29px;
+        padding: 0 9px;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1;
+        box-sizing: border-box;
       }
       .mode-pill {
-        padding: 5px 14px;
-        border-radius: 999px;
-        font-size: 0.82rem;
-        font-weight: 600;
+        border-radius: 9px 0 0 9px;
+        border: 1px solid transparent;
+        border-right: none;
+      }
+      .net-pill {
+        border-radius: 0 9px 9px 0;
+        border: 1px solid #46463e;
+      }
+      body.theme-light .net-pill {
+        border-color: #b4afa1;
       }
       .mode-felt {
         background: rgba(22, 163, 74, 0.14);
         color: #4ade80;
-        border: 1px solid #16a34a;
+        border-color: #16a34a;
       }
       body.theme-light .mode-felt {
         color: #16a34a;
@@ -360,12 +383,27 @@
       .mode-etter {
         background: rgba(180, 83, 9, 0.14);
         color: #facc15;
-        border: 1px solid #b45309;
+        border-color: #b45309;
       }
       body.theme-light .mode-etter {
         background: rgba(180, 83, 9, 0.10);
         color: #b45309;
       }
+      .net-online {
+        background: rgba(22, 163, 74, 0.10);
+        color: #4ade80;
+      }
+      body.theme-light .net-online { color: #16a34a; }
+      .net-hybrid {
+        background: rgba(59, 130, 246, 0.12);
+        color: #60a5fa;
+      }
+      body.theme-light .net-hybrid { color: #2563eb; }
+      .net-offline {
+        background: rgba(148, 163, 184, 0.14);
+        color: #cbd5e1;
+      }
+      body.theme-light .net-offline { color: #475569; }
       .mode-felt-txt { color: #4ade80; }
       body.theme-light .mode-felt-txt { color: #16a34a; }
       .mode-etter-txt { color: #facc15; }
@@ -508,19 +546,16 @@
         </div>
 
         <h2 id="kart">🗺️ Kart &amp; lokasjoner</h2>
-        <p>Trykk 🗺️ ved lokasjonsfeltet for å se alle lokaliteter rundt deg på et kart. Fargen på markøren forteller hva slags lokalitet det er:</p>
+        <p>Minikartet øverst viser nærliggende lokaliteter direkte – og med fullskjermknappen får du større oversikt. Fargen på markøren eller området forteller hva slags lokalitet det er:</p>
         <div class="legend">
-          <div class="legend-row"><span class="dot dot-green"></span><span><strong>Grønn</strong> <span class="lbl">– offentlige lokaliteter fra Artsobservasjoner</span></span></div>
-          <div class="legend-row"><span class="dot dot-orange"></span><span><strong>Oransje</strong> <span class="lbl">– superlokaliteter som samler flere underlokaliteter</span></span></div>
-          <div class="legend-row"><span class="dot dot-gray"></span><span><strong>Grå</strong> <span class="lbl">– private lokaliteter opprettet av andre. Kan brukes fritt</span></span></div>
-          <div class="legend-row"><span class="dot dot-yellow"></span><span><strong>Gul ★</strong> <span class="lbl">– dine egne lokaliteter</span></span></div>
-          <div class="legend-row"><span class="dot dot-red"></span><span><strong>Rød nål</strong> <span class="lbl">– en ny lokasjon du er i ferd med å opprette (blir gul når den er lagret)</span></span></div>
+          <div class="legend-row"><span class="dot dot-darkgreen"></span><span><strong>Mørkegrønn</strong> <span class="lbl">– superlokaliteter som samler flere underlokaliteter</span></span></div>
+          <div class="legend-row"><span class="dot dot-green"></span><span><strong>Grønn</strong> <span class="lbl">– offentlige fuglelokaliteter fra Artsobservasjoner</span></span></div>
+          <div class="legend-row"><span class="dot dot-yellow"></span><span><strong>Gul</strong> <span class="lbl">– private lokaliteter</span></span></div>
+          <div class="legend-row"><span class="dot dot-red"></span><span><strong>Rød nål</strong> <span class="lbl">– ny lokasjon under oppretting (blir gul når den er lagret)</span></span></div>
         </div>
-        <p><strong>Polygoner</strong> (fargede omriss) er områdelokaliteter, f.eks. innsjøer. Trykk på en markør for å velge lokaliteten.</p>
+        <p><strong>Polygoner</strong> (fargede omriss) er områdelokaliteter, f.eks. innsjøer. Trykk på et punkt eller område for å velge lokaliteten. Din egen GPS-posisjon vises som en blå prikk.</p>
 
-        <p><strong>Tett med lokaliteter? Rydd kartet:</strong> Noen steder ligger lokalitetene så tett at markørene dekker hele kartet, og det er umulig å se hvor man er. Knappen oppe til høyre har tre trinn: første trykk skjuler navnene, andre trykk skjuler alle lokalitetene så du ser kartet og får zoomet inn, tredje trykk henter dem tilbake. «Skjul alt» huskes ikke til neste gang – kartet åpner alltid med lokalitetene synlige.</p>
-
-        <p><strong>Kartlag:</strong> Nederst til venstre på kartet kan du bytte mellom OpenStreetMap, Kartverket Topo og Kartverket Gråtone – nyttig hvis du vil se terreng og høydekoter i felt.</p>
+        <p><strong>Kartlag og kontroller:</strong> Nede til høyre på minikartet (speiles i venstrehåndsmodus) kan du bytte mellom OpenStreetMap, Kartverket Topo og Kartverket Gråtone, åpne fullskjermkart, hoppe mellom GPS-posisjon og valgt lokalitet, samt zoome (+/−).</p>
 
         <p><strong>Panorer for å se andre steder:</strong> Dra kartet dit du vil, så hentes lokalitetene for det nye området automatisk – med samme søkeradius som du allerede har valgt.</p>
 
@@ -529,19 +564,21 @@
         </div>
 
         <h3>Opprett ny lokasjon</h3>
-        <p>Mangler det en lokalitet? Trykk <strong>➕</strong> ved lokasjonsfeltet (krever at du er innlogget i AO via innstillingene). Du kan også opprette lokasjon direkte fra kartsiden med en draggbar markør for presis plassering. Standard nøyaktighet er 50 m; du kan velge 25–500 m eller punktobservasjon.</p>
+        <p>Mangler det en lokalitet? Trykk på lokalitetsnavnet oppe til venstre på kartet og velg <strong>➕ Ny lokalitet</strong> (krever at du er innlogget i AO under ☰ Meny → AO-konto). Du kan også opprette lokasjon direkte fra fullskjermkartet. Standard nøyaktighet er 50 m; du kan velge 25–500 m eller punktobservasjon.</p>
 
         <h2 id="registrere">✓ Registrere observasjoner</h2>
 
-        <h3>Feltmodus vs. etterregistrering</h3>
-        <p>Bytt modus ved å trykke på pillen i headeren:</p>
+        <h3>Feltmodus, etterregistrering og nettverk</h3>
+        <p>Bytt modus eller nettverksmodus i den todelte kapselen øverst:</p>
         <div class="mode-demo">
-          <span class="mode-pill mode-felt">Felt</span>
-          <span class="mode-pill mode-etter">Etterreg</span>
+          <span class="mode-capsule"><span class="mode-pill mode-felt">Felt ⇄</span><span class="net-pill net-online">Online</span></span>
+          <span class="mode-capsule"><span class="mode-pill mode-etter">Etterreg. ⇄</span><span class="net-pill net-hybrid">Hybrid</span></span>
+          <span class="mode-capsule"><span class="mode-pill mode-felt">Felt ⇄</span><span class="net-pill net-offline">Offline</span></span>
         </div>
         <ul>
           <li><strong class="mode-felt-txt">Felt (grønn)</strong> – for registrering i felt. Tidspunkt settes automatisk til «nå».</li>
-          <li><strong class="mode-etter-txt">Etterreg (gul)</strong> – for å registrere fra tidligere tidspunkter. Du velger dato og eventuelt fra/til-klokkeslett.</li>
+          <li><strong class="mode-etter-txt">Etterreg. (gul)</strong> – for å registrere fra tidligere tidspunkter. Du velger dato og eventuelt fra/til-klokkeslett.</li>
+          <li><strong>Online / Hybrid / Offline</strong> – styrer om appen henter arter og steder fra nett, bruker lokal buffer i tillegg (Hybrid), eller jobber helt uten nett (Offline).</li>
         </ul>
         <p>I etterregistreringsmodus kan du søke etter stedsnavn med autocomplete direkte fra AO.</p>
 
@@ -627,7 +664,7 @@
         <h2 id="sende">📤 Sende til Artsobservasjoner</h2>
 
         <h3>Direkte publisering (enklest)</h3>
-        <p>Logg inn med AO-brukeren din i innstillingene (⚙️), så kan du publisere observasjonene med én knapp – uten å kopiere CSV manuelt. Appen håndterer innlogging og verifisering automatisk.</p>
+        <p>Logg inn med AO-brukeren din under <strong>☰ Meny → AO-konto</strong>, så kan du publisere observasjonene med én knapp – uten å kopiere CSV manuelt. Appen håndterer innlogging og verifisering automatisk.</p>
 
         <h3>Manuell CSV-import</h3>
         <p>Hvis du ikke bruker direkte publisering, kan du kopiere CSV-en og lime inn i AO:</p>
@@ -724,9 +761,9 @@
         </div>
         <p>Er dere flere fuglefolk på samme tur, kan dere dele på registreringsarbeidet i stedet for at hver enkelt fører sin egen liste.</p>
         <ol>
-          <li>Trykk <strong><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-4px;"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg> Fellestur</strong> i ⋯-menyen øverst til høyre på hovedsiden og velg <strong>«🆕 Start ny fellestur»</strong> – eller <strong>«🔑 Bli med (har kode)»</strong> hvis noen andre allerede har startet en. Gjør dette <em>før</em> dere begynner å registrere: funn du legger inn på forhånd blir liggende i din egen liste og havner ikke i den delte loggen.</li>
+          <li>Trykk <strong><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-4px;"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg> Fellestur</strong> i bunnmenyen og velg <strong>«🆕 Start ny fellestur»</strong> – eller <strong>«🔑 Bli med (har kode)»</strong> hvis noen andre allerede har startet en. Gjør dette <em>før</em> dere begynner å registrere: funn du legger inn på forhånd blir liggende i din egen liste og havner ikke i den delte loggen.</li>
           <li>Del den 5-sifrede koden (eller lenken «🔗 Kopier delbar lenke») med resten av gruppa.</li>
-          <li>Så lenge fellesturen er aktiv, registrerer alle på <strong>hovedsiden akkurat som vanlig</strong> – art, sted, antall, aktivitet. Et blått bånd øverst viser at dere er på fellestur, og på denne siden vil du se at «④ Send inn»-knappene er sperret – innsending gjøres samlet til slutt, av én person (se under), ikke løpende av hver enkelt.</li>
+          <li>Så lenge fellesturen er aktiv, registrerer alle på <strong>hovedsiden akkurat som vanlig</strong> – art, sted, antall, aktivitet. Et blått bånd øverst viser at dere er på fellestur, og innsending under <strong>Liste / Send</strong> er sperret – innsending gjøres samlet til slutt, av én person (se under), ikke løpende av hver enkelt.</li>
           <li>Det som registreres havner i en <strong>delt logg</strong>: alle deltakerne ser hverandres funn dukke opp i løpet av noen sekunder, kan rette tall og slette feilregistreringer.</li>
         </ol>
         <p>Ingen kontoer for å delta – koden er hemmelig, ikke privat, akkurat som en delingslenke. Alle med koden kan se og redigere loggen. Er du innlogget på AO på enheten, brukes ditt ekte AO-brukernavn som «ditt navn» i loggen; uten innlogging kan du skrive et fritt navn og fortsatt bidra med funn.</p>
@@ -741,13 +778,13 @@
         <p>Det finnes ingen «avslutt for alle»-knapp – hver deltaker forlater individuelt, på sin egen enhet. Men
           når det er ferdig registrert, skal <strong>kun én person</strong> i gruppa gjøre selve innsendingen:</p>
         <ul>
-          <li><strong>«📤 Send inn listen og avslutt fellestur»</strong> (godt synlig-knapp på fellestur-siden) – dette er den vanlige veien når turen er ferdig. Krever at du er innlogget på AO (👤 Profil), siden det er starten på selve innsendingen. Henter hele den delte loggen inn i din private arbeidsliste, klar til å sende til AO fra hovedsiden, og forlater turen på denne enheten. De andre i gruppa får et tydelig rødt varsel om at du har gjort dette, slik at ikke flere sender det samme på nytt.</li>
+          <li><strong>«📤 Send inn listen og avslutt fellestur»</strong> (godt synlig-knapp på fellestur-siden) – dette er den vanlige veien når turen er ferdig. Krever at du er innlogget på AO (<strong>☰ Meny → AO-konto</strong>), siden det er starten på selve innsendingen. Henter hele den delte loggen inn i din private arbeidsliste, klar til å sende til AO fra hovedsiden, og forlater turen på denne enheten. De andre i gruppa får et tydelig rødt varsel om at du har gjort dette, slik at ikke flere sender det samme på nytt.</li>
           <li><strong>«Forlat uten å sende inn»</strong> (fellestur-siden) / <strong>«Forlat»</strong> (banneret på hovedsiden) – for å bare forlate på denne enheten uten å ta ansvar for innsendingen. Spør om du vil kopiere lista inn lokalt først.</li>
         </ul>
         <p>Å forlate gjelder kun din egen enhet – den delte loggen består og er fortsatt tilgjengelig med koden for de andre helt til noen sender inn (eller til den utløper). Fellesturen utløper uansett automatisk etter <strong>48 timer</strong>.</p>
 
-        <h2 id="profil">👤 Profil</h2>
-        <p>Åpne profilen med initialene dine (eller «Logg inn» hvis du ikke er innlogget) øverst til høyre.</p>
+        <h2 id="profil">👤 Profil (AO-konto)</h2>
+        <p>Åpne profilen via <strong>☰ Meny → AO-konto</strong> i bunnmenyen.</p>
         <p>Logg inn med AO-brukeren din for å publisere direkte. Brukernavn og passord lagres <strong>aldri på serveren</strong> – bare lokalt på din enhet, og du velger selv om passordet skal huskes. Trykk <strong>«Fjern innlogging»</strong> for å slette lagret brukernavn, passord og den aktive AO-sesjonen fra denne enheten (nyttig ved feilsøking, personvern eller kontobytte). Knappen vises bare når du er innlogget.</p>
 
         <h2 id="innstillinger">⚙️ Innstillinger</h2>
@@ -828,7 +865,7 @@
         <p>Skriv minst 2–3 tegn. Hvis fortsatt tomt, kan det være et midlertidig problem med Artsobservasjoner-APIet.</p>
 
         <h3>Stedsnavn foreslås ikke</h3>
-        <p>Forslagene kommer fra Artsobservasjoner. Hvis ingen vises, finnes kanskje ingen registrerte lokaliteter i nærheten. Du kan opprette en ny lokasjon med ➕-knappen.</p>
+        <p>Forslagene kommer fra Artsobservasjoner. Hvis ingen vises, finnes kanskje ingen registrerte lokaliteter i nærheten. Du kan opprette en ny lokasjon ved å trykke på lokalitetsnavnet oppe til venstre på kartet og velge <strong>➕ Ny lokalitet</strong>.</p>
 
         <h2>Om appen</h2>
         <p>Kryss drives av <strong>Espen Bore Hollund</strong>. Appen bygger på fri kildekode fra <a href="https://github.com/kjetil-salo/enkel-ao" rel="noopener" style="color: var(--accent); text-decoration: none;">Kjetil Salomonsen</a>.</p>
@@ -923,19 +960,16 @@
         </div>
 
         <h2 id="kart">🗺️ Kart &amp; lokalitetar</h2>
-        <p>Trykk 🗺️ ved lokalitetsfeltet for å sjå alle lokalitetar rundt deg på eit kart. Fargen på markøren fortel kva slags lokalitet det er:</p>
+        <p>Minikartet øvst viser nærliggjande lokalitetar direkte – og med fullskjermknappen får du større oversikt. Fargen på markøren eller området fortel kva slags lokalitet det er:</p>
         <div class="legend">
-          <div class="legend-row"><span class="dot dot-green"></span><span><strong>Grøn</strong> <span class="lbl">– ålmenne lokalitetar frå Artsobservasjoner</span></span></div>
-          <div class="legend-row"><span class="dot dot-orange"></span><span><strong>Oransje</strong> <span class="lbl">– superlokalitetar som samlar fleire underlokalitetar</span></span></div>
-          <div class="legend-row"><span class="dot dot-gray"></span><span><strong>Grå</strong> <span class="lbl">– private lokalitetar oppretta av andre. Kan brukast fritt.</span></span></div>
-          <div class="legend-row"><span class="dot dot-yellow"></span><span><strong>Gul ★</strong> <span class="lbl">– dine eigne lokalitetar</span></span></div>
-          <div class="legend-row"><span class="dot dot-red"></span><span><strong>Raud nål</strong> <span class="lbl">– ein ny lokalitet du er i ferd med å oppretta (vert gul når han er lagra)</span></span></div>
+          <div class="legend-row"><span class="dot dot-darkgreen"></span><span><strong>Mørkegrøn</strong> <span class="lbl">– superlokalitetar som samlar fleire underlokalitetar</span></span></div>
+          <div class="legend-row"><span class="dot dot-green"></span><span><strong>Grøn</strong> <span class="lbl">– ålmenne fuglelokalitetar frå Artsobservasjoner</span></span></div>
+          <div class="legend-row"><span class="dot dot-yellow"></span><span><strong>Gul</strong> <span class="lbl">– private lokalitetar</span></span></div>
+          <div class="legend-row"><span class="dot dot-red"></span><span><strong>Raud nål</strong> <span class="lbl">– ny lokalitet under oppretting (vert gul når han er lagra)</span></span></div>
         </div>
-        <p><strong>Polygon</strong> (farga omriss) er områdelokalitetar, t.d. innsjøar. Trykk inne i polygonen for å velja lokaliteten.</p>
+        <p><strong>Polygon</strong> (farga omriss) er områdelokalitetar, t.d. innsjøar. Trykk på eit punkt eller område for å velja lokaliteten. Di eiga GPS-plassering vert vist som ein blå prikk.</p>
 
-        <p><strong>Tett med lokalitetar? Rydd kartet:</strong> Nokre stader ligg lokalitetane så tett at markørane dekkjer heile kartet, og det er uråd å sjå kvar ein er. Knappen oppe til høgre har tre trinn: fyrste trykk skjuler namna, andre trykk skjuler alle lokalitetane så du ser kartet og får zooma inn, tredje trykk hentar dei tilbake. «Skjul alt» vert ikkje hugsa til neste gong – kartet opnar alltid med lokalitetane synlege.</p>
-
-        <p><strong>Kartlag:</strong> Nedst til venstre på kartet kan du byta mellom OpenStreetMap, Kartverket Topo og Kartverket Gråtone – nyttig om du vil sjå terreng og høgdekoter i felt.</p>
+        <p><strong>Kartlag og kontrollar:</strong> Nede til høgre på minikartet (speglast i venstrehandsmodus) kan du byta mellom OpenStreetMap, Kartverket Topo og Kartverket Gråtone, opna fullskjermkart, hoppa mellom GPS-posisjon og vald lokalitet, samt zooma (+/−).</p>
 
         <p><strong>Panorer for å sjå andre stader:</strong> Dra kartet dit du vil, så vert lokalitetane for det nye området automatisk henta – med same søkjeradius som du alt har valt.</p>
 
@@ -944,19 +978,21 @@
         </div>
 
         <h3>Opprett ny lokalitet</h3>
-        <p>Manglar det ein lokalitet? Trykk <strong>➕</strong> ved lokalitetsfeltet (krev at du er innlogga i AO via innstillingane). Du kan òg oppretta lokalitet direkte frå kartsida med ein dragbar markør for presis plassering. Standard nøyaktigheit er 50 m; du kan velja 25–500 m eller punktobservasjon.</p>
+        <p>Manglar det ein lokalitet? Trykk på lokalitetsnamnet oppe til venstre på kartet og vel <strong>➕ Ny lokalitet</strong> (krev at du er innlogga i AO under ☰ Meny → AO-konto). Du kan òg oppretta lokalitet direkte frå fullskjermkartet. Standard nøyaktigheit er 50 m; du kan velja 25–500 m eller punktobservasjon.</p>
 
         <h2 id="registrere">✓ Registrera observasjonar</h2>
 
-        <h3>Feltmodus vs. etterregistrering</h3>
-        <p>Byt modus ved å trykkja på knappen øvst:</p>
+        <h3>Feltmodus, etterregistrering og nettverk</h3>
+        <p>Byt modus eller nettverksmodus i den todelte kapselen øvst:</p>
         <div class="mode-demo">
-          <span class="mode-pill mode-felt">Felt</span>
-          <span class="mode-pill mode-etter">Etterreg</span>
+          <span class="mode-capsule"><span class="mode-pill mode-felt">Felt ⇄</span><span class="net-pill net-online">Online</span></span>
+          <span class="mode-capsule"><span class="mode-pill mode-etter">Etterreg. ⇄</span><span class="net-pill net-hybrid">Hybrid</span></span>
+          <span class="mode-capsule"><span class="mode-pill mode-felt">Felt ⇄</span><span class="net-pill net-offline">Offline</span></span>
         </div>
         <ul>
           <li><strong class="mode-felt-txt">Felt (grøn)</strong> – for registrering i felt. Tidspunkt vert automatisk sett til «no».</li>
-          <li><strong class="mode-etter-txt">Etterreg (gul)</strong> – for å registrera frå tidlegare tidspunkt. Du vel dato og eventuelt frå/til-klokkeslett.</li>
+          <li><strong class="mode-etter-txt">Etterreg. (gul)</strong> – for å registrera frå tidlegare tidspunkt. Du vel dato og eventuelt frå/til-klokkeslett.</li>
+          <li><strong>Online / Hybrid / Offline</strong> – styrer om appen hentar artar og stader frå nett, brukar lokal mellomlagring i tillegg (Hybrid), eller jobbar heilt utan nett (Offline).</li>
         </ul>
         <p>I etterregistreringsmodus kan du søkja etter stadnamn med autofullføring direkte frå AO.</p>
 
@@ -1042,7 +1078,7 @@
         <h2 id="sende">📤 Senda til Artsobservasjoner</h2>
 
         <h3>Direkte publisering (enklast)</h3>
-        <p>Logg inn med AO-brukaren din i innstillingane (⚙️), så kan du publisera observasjonane med éin knapp – utan å kopiera CSV manuelt. Appen handterer innlogging og verifisering automatisk.</p>
+        <p>Logg inn med AO-brukaren din under <strong>☰ Meny → AO-konto</strong>, så kan du publisera observasjonane med éin knapp – utan å kopiera CSV manuelt. Appen handterer innlogging og verifisering automatisk.</p>
 
         <h3>Manuell CSV-import</h3>
         <p>Om du ikkje brukar direkte publisering, kan du kopiera CSV-en og lima inn i AO:</p>
@@ -1130,13 +1166,13 @@
 
         <h2 id="fellestur">👥 Fellestur</h2>
         <div class="note">
-          <strong>Prøv han gjerne!</strong> Fellestur er testa ut i praktisk bruk, og eg vil gjerne at fleire tek han i bruk. Han er framleis ung, så meld gjerne frå om noko oppfører seg rart – lenkje til tilbakemelding finn du under <a href="#innstillinger" style="color:var(--accent);text-decoration:none;">Innstillingar</a> og heilt nedst på rapporteringssida.
+          <strong>Prøv han gjerne!</strong> Fellestur er testa ut i praktisk bruk, og eg vil gjerne at fleire tek han i bruk. Han er framleis ung, så meld gjerne frå om noko oppfører seg rart – lenkje til tilbakemelding finn du under <strong>☰ Meny → Innstillingar</strong>.
         </div>
         <p>Er de fleire fuglefolk på same tur, kan de dela på registreringsarbeidet i staden for at kvar einskild fører si eiga liste.</p>
         <ol>
-          <li>Trykk <strong><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-4px;"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg></strong> øvst til høgre på hovudsida (ved sida av 📖 og ⚙️) og vel <strong>«🆕 Start ny fellestur»</strong> – eller <strong>«🔑 Bli med (har kode)»</strong> om nokon andre alt har starta ein. Gjer dette <em>før</em> de byrjar å registrera: funn du legg inn på førehand, vert liggjande i di eiga liste og hamnar ikkje i den delte loggen.</li>
+          <li>Trykk <strong><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-4px;"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg> Fellestur</strong> i botnmenyen og vel <strong>«🆕 Start ny fellestur»</strong> – eller <strong>«🔑 Bli med (har kode)»</strong> om nokon andre alt har starta ein. Gjer dette <em>før</em> de byrjar å registrera: funn du legg inn på førehand, vert liggjande i di eiga liste og hamnar ikkje i den delte loggen.</li>
           <li>Del den 5-sifra koden (eller lenkja «🔗 Kopier delbar lenkje») med resten av gruppa.</li>
-          <li>Så lenge fellesturen er aktiv, registrerer alle på <strong>hovudsida akkurat som vanleg</strong> – art, stad, tal, aktivitet. Eit blått band øvst viser at de er på fellestur, og på denne sida vil du sjå at «④ Send inn»-knappane er sperra – innsending vert gjord samla til slutt, av éin person (sjå under), ikkje fortløpande av kvar einskild.</li>
+          <li>Så lenge fellesturen er aktiv, registrerer alle på <strong>hovudsida akkurat som vanleg</strong> – art, stad, tal, aktivitet. Eit blått band øvst viser at de er på fellestur, og innsending under <strong>Liste / Send</strong> er sperra – innsending vert gjord samla til slutt, av éin person (sjå under), ikkje fortløpande av kvar einskild.</li>
           <li>Det som vert registrert, hamnar i ein <strong>delt logg</strong>: alle deltakarane ser funna til kvarandre dukka opp i løpet av nokre sekund, kan retta tal og sletta feilregistreringar.</li>
         </ol>
         <p>Ingen kontoar for å delta – koden er hemmeleg, ikkje privat, akkurat som ei delingslenkje. Alle med koden kan sjå og redigera loggen. Er du innlogga på AO på eininga, vert ditt ekte AO-brukarnamn brukt som «ditt namn» i loggen; utan innlogging kan du skriva eit fritt namn og framleis bidra med funn.</p>
@@ -1151,13 +1187,13 @@
         <p>Det finst ingen «avslutt for alle»-knapp – kvar deltakar forlèt individuelt, på si eiga eining. Men
           når det er ferdig registrert, skal <strong>berre éin person</strong> i gruppa gjera sjølve innsendinga:</p>
         <ul>
-          <li><strong>«📤 Send inn lista og avslutt fellestur»</strong> (godt synleg knapp på fellestur-sida) – dette er den vanlege vegen når turen er ferdig. Krev at du er innlogga på AO (👤 Profil), sidan det er starten på sjølve innsendinga. Hentar heile den delte loggen inn i di private arbeidsliste, klar til å senda til AO frå hovudsida, og forlèt turen på denne eininga. Dei andre i gruppa får eit tydeleg raudt varsel om at du har gjort dette, slik at ikkje fleire sender det same på nytt.</li>
+          <li><strong>«📤 Send inn lista og avslutt fellestur»</strong> (godt synleg knapp på fellestur-sida) – dette er den vanlege vegen når turen er ferdig. Krev at du er innlogga på AO (<strong>☰ Meny → AO-konto</strong>), sidan det er starten på sjølve innsendinga. Hentar heile den delte loggen inn i di private arbeidsliste, klar til å senda til AO frå hovudsida, og forlèt turen på denne eininga. Dei andre i gruppa får eit tydeleg raudt varsel om at du har gjort dette, slik at ikkje fleire sender det same på nytt.</li>
           <li><strong>«Forlat utan å senda inn»</strong> (fellestur-sida) / <strong>«Forlat»</strong> (banneret på hovudsida) – for berre å forlata på denne eininga utan å ta ansvar for innsendinga. Spør om du vil kopiera lista inn lokalt fyrst.</li>
         </ul>
         <p>Å forlata gjeld berre di eiga eining – den delte loggen står ved lag og er framleis tilgjengeleg med koden for dei andre heilt til nokon sender inn (eller til han går ut). Fellesturen går uansett automatisk ut etter <strong>48 timar</strong>.</p>
 
-        <h2 id="profil">👤 Profil</h2>
-        <p>Opna profilen med initialane dine (eller «Logg inn» om du ikkje er innlogga) øvst til høgre.</p>
+        <h2 id="profil">👤 Profil (AO-konto)</h2>
+        <p>Opna profilen via <strong>☰ Meny → AO-konto</strong> i botnmenyen.</p>
         <p>Logg inn med AO-brukaren din for å publisera direkte. Brukarnamn og passord vert <strong>aldri lagra på serveren</strong> – berre lokalt på di eining, og du vel sjølv om passordet skal hugsast. Trykk <strong>«Fjern innlogging»</strong> for å sletta lagra brukarnamn, passord og den aktive AO-sesjonen frå denne eininga (nyttig ved feilsøking, personvern eller kontobyte). Knappen vert berre vist når du er innlogga.</p>
 
         <h2 id="innstillinger">⚙️ Innstillingar</h2>
@@ -1238,7 +1274,7 @@
         <p>Skriv minst 2–3 teikn. Om det framleis er tomt, kan det vera eit mellombels problem med Artsobservasjoner-API-et.</p>
 
         <h3>Stadnamn vert ikkje føreslege</h3>
-        <p>Forslaga kjem frå Artsobservasjoner. Om ingen vert viste, finst det kanskje ingen registrerte lokalitetar i nærleiken. Du kan oppretta ein ny lokalitet med ➕-knappen.</p>
+        <p>Forslaga kjem frå Artsobservasjoner. Om ingen vert viste, finst det kanskje ingen registrerte lokalitetar i nærleiken. Du kan oppretta ein ny lokalitet ved å trykkja på lokalitetsnamnet oppe til venstre på kartet og velja <strong>➕ Ny lokalitet</strong>.</p>
 
         <h2>Om appen</h2>
         <p>Kryss vert driven av <strong>Espen Bore Hollund</strong>. Appen byggjer på fri kjeldekode frå <a href="https://github.com/kjetil-salo/enkel-ao" rel="noopener" style="color: var(--accent); text-decoration: none;">Kjetil Salomonsen</a>.</p>
