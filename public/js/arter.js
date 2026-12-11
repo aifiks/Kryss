@@ -39,7 +39,7 @@ import {
   showOfflineNotAvailableDialog,
   MODE_SPLASH_DURATION_MS,
 } from './ui.js?v=v1.75.5';
-import { t, applyTranslations } from './i18n.js?v=v1.75.5';
+import { t, applyTranslations, getLanguage, setLanguage } from './i18n.js?v=v1.75.5';
 import {
   DEFAULT_MAP_CENTER,
   setAoSiteSuggestions,
@@ -1129,6 +1129,31 @@ async function init() {
     sendingPagar: aoSendingPagar,
   });
 
+  const langMenuBtn = document.getElementById('lang-menu-btn');
+  if (langMenuBtn) {
+    const syncLangMenuBtn = () => {
+      const lang = getLanguage();
+      const flagEl = document.getElementById('lang-menu-flag');
+      const lblEl = document.getElementById('lang-menu-label');
+      if (flagEl) {
+        flagEl.innerHTML =
+          lang === 'nb'
+            ? '<img src="/assets/aistudio/image_8a59cc59.png" width="18" height="16" alt="" style="display:block;border-radius:2px;object-fit:contain;">'
+            : '<svg viewBox="0 0 22 16" width="18" height="14" style="display:block;border-radius:2px;" aria-hidden="true"><rect width="22" height="16" rx="2" fill="#ba0c2f"/><rect x="6" width="4" height="16" fill="#ffffff"/><rect y="6" width="22" height="4" fill="#ffffff"/><rect x="7" width="2" height="16" fill="#00205b"/><rect y="7" width="22" height="2" fill="#00205b"/></svg>';
+      }
+      if (lblEl) {
+        lblEl.textContent = t(lang === 'nb' ? 'settings.language.nb' : 'settings.language.nn');
+      }
+      const aria = t(lang === 'nb' ? 'felt.lang.aria_nb' : 'felt.lang.aria_nn');
+      langMenuBtn.setAttribute('aria-label', aria);
+      langMenuBtn.title = aria;
+    };
+    syncLangMenuBtn();
+    document.addEventListener('i18n:language-changed', syncLangMenuBtn);
+    langMenuBtn.addEventListener('click', () => {
+      setLanguage(getLanguage() === 'nn' ? 'nb' : 'nn');
+    });
+  }
   const layoutModeNavBtn = document.getElementById('layout-mode-nav-btn');
   if (layoutModeNavBtn) {
     const syncLayoutMenuBtn = () => {

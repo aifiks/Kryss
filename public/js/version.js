@@ -1,5 +1,6 @@
 /**
- * Versjonsnummer for appen
- * Oppdateres ved hver ny git tag
+ * Versjonsnummer for appen (Semantic Versioning: MAJOR.MINOR.PATCH).
+ * Holdes synkronisert med package.json og CHANGELOG.md ved hver endring.
  */
-export const VERSION = 'v1.75.41';
+export const VERSION = '0.1.1';
+export const APP_VERSION = VERSION;

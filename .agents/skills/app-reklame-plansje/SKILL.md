@@ -1,178 +1,126 @@
 ---
 name: app-reklame-plansje
-description: Lag Facebook/Instagram-reklameplansjer, karuseller og annonsetekster for Kjetils egne apper, spesielt Enkel-AO. Bruk når brukeren ber om reklamebilde, annonsebilde, Facebook-annonse, plansje, karusell-annonse, markedsføringsbilde, egenreklame eller reklamecopy for appen, inkludert Enkel-AO-reklame for bildeopplasting og deling før AO-publisering. Bygger på etablert mønster med ekte skjermbilder komponert inn i SVG/PNG-plansjer, korte norske budskap og personlig/lavmælt tone.
+description: Lag Facebook/Instagram-reklameplansjar, karusellar og annonsetekstar for Kryss (ao.ifix.no) og andre eigne appar. Bruk når brukaren ber om reklamebilete, annonsebilete, Facebook-annonse, plansje, karusell-annonse, marknadsføringsbilete, eigenreklame eller reklamecopy for Kryss. Byggjer på etablert mønster med ekte skjermbilete komponert inn i SVG/PNG-plansjar, korte nynorske bodskap (a-infinitiv) og personleg/lavmælt tone.
 ---
 
-# App-reklameplansje
+# App-reklameplansje – Kryss (`ao.ifix.no`)
 
-Lag reklamebilder og annonsetekst for Kjetils apper i samme gjenkjennbare stil
-som tidligere er brukt for MinListe, Enkel-AO og Dagens Funn.
+Lag reklamebilete og annonsetekst for **Kryss** (og andre sjølvhosta appar som *Olme Fuglar* og *Dekkontroll*) i ein gjenkjenneleg, rein og feltvennleg stil.
+
+## Språk og stil
+- All annonsetekst, plansjetekst, dokumentasjon og kommunikasjon skal førast på **nynorsk med a-infinitiv** og pronomenet **«me»** (eller «eg» når det er ein personleg innleggstekst frå Espen).
 
 ## Grunnprinsipp
 
-Bruk alltid ekte skjermbilder fra den faktiske appen. Ikke finn opp UI-mockups
-eller tegn falske skjermer. Ta skjermbilder av kjørende app i mobil viewport
-eller bruk skjermbilder fra Kjetils egen telefon. Sjekk visuelt at kart, bilder
-og annet asynkront innhold faktisk er lastet.
+Bruk alltid ekte skjermbilete frå den faktiske appen. Ikkje finn opp UI-mockups eller teikn falske skjermar. Ta skjermbilete av køyrande app i mobil viewport (`ao.ifix.no`) eller bruk skjermbilete frå Espen sin eigen telefon. Sjekk visuelt at kart, ikon, lokalitetsfargar og anna asynkront innhald faktisk er lasta.
 
-Hold tonen personlig, konkret og lavmælt. Dette skal høres ut som Kjetil som
-viser noe nyttig han har laget, ikke en markedsavdeling. Unngå å snakke ned
-Artsobservasjoner.no; presenter Enkel-AO som et praktisk hjelpemiddel oppå AO.
+Hald tonen personleg, konkret og lavmælt. Dette skal høyrast ut som ein fuglekikkar og utviklar som viser fram noko praktisk han har laga til feltbruk, ikkje ei marknadsavdeling. Unngå å snakka ned Artsobservasjoner.no; presenter **Kryss** som eit raskt, offline-first feltverktøy oppå AO.
 
-## Enkel-AO: nåværende hovedvinkel
+## Kryss: hovudvinkel og nøkkelfunksjonar
 
-Enkel-AO skal fortsatt selges med den originale grunnteksten først:
+**Kryss** (vidareutvikla frå *enkel-ao*) skal seljast med eit tydeleg hovudbodskap først:
 
-**Enklere vei inn i Artsobservasjoner**
+**Raskare veg inn i Artsobservasjoner — sjølv utan dekning**
 
-**Enkel-AO erstatter ikke AO. Det er bare et enklere lag oppå, laget for rask
-registrering og riktig lokalitet.**
+**Kryss erstattar ikkje AO. Det er ein lynrask feltapp laga for einhands tommelbruk, offline-registrering og rett lokalitet.**
 
-Denne teksten er sterk og skal beholdes som toppbudskap på hovedplansjer. Nye
-features skal legges inn under dette, ikke erstatte det.
+Denne grunntanken skal vera toppbodskap på hovudplansjar. Nye funksjonar byggjer under dette.
 
-Enkel-AO er ikke lenger bare "GPS inn, riktig lokalitet ut". Den nye
-feature-vinkelen er:
+### Kjerneargument for Kryss i felt:
+- **Einhands tommelbruk:** Innebygd tommeltastatur (for både høgre og venstre hand) og direkte registrering ved trykk på aktivitetskode — ingen systemtastatur som hoppar opp.
+- **100 % offline-first:** Registrer observasjonar, last ned kartområde på førehand og bruk lokal taleattkjenning utan mobildekning i fjellet eller ved sjøen.
+- **Taleattkjenning i felt:** Les inn art og antal med stemma (køyrer lokalt på mobilen utan sky og utan dekning).
+- **Fleire artsgrupper:** Logg både fugl og andre artsgrupper i same enkle flyt, og eksporter eller send rett til Artsobservasjoner.no når du er tilbake i dekning.
+- **Rett lokalitet utan gjetting:** GPS og tydeleg fargekoda kart viser skilnaden på felleslokalitetar, private lokalitetar og eigen GPS-posisjon.
+- **Bilete og deling undervegs:** Legg ved bilete på observasjonen og del ei foreløpig turførebels-lenkje med fuglevener før alt er publisert i AO.
 
-**Registrer observasjoner i felt, legg ved bilder, og del en statusoppdatering
-med venner før observasjonene publiseres til Artsobservasjoner.**
+Gode, korte reklamepoeng:
+- «Einhands tommelbruk i felt» + «Innebygd tastatur og registrering med eitt trykk.»
+- «Fungerer heilt utan dekning» + «Offline kart, lokal lagring og taleattkjenning rett på mobilen.»
+- «Snakk inn observasjonane» + «Rask stemmeregistrering når hendene er kalde eller på kikkerten.»
+- «Rett lokalitet med eitt blikk» + «Fargekoda kart skil felleslokalitet, privat lokalitet og GPS.»
+- «Del funn med vener undervegs» + «Send ei statuslenkje frå turen før alt er publisert i AO.»
 
-Dette er spesielt nyttig på lange feltdager, for eksempel flere timer på Herdla:
-brukeren kan bygge opp en lokal observasjonsliste underveis, legge ved bilder
-og sende en foreløpig oppdatering til fuglevenner uten at alt må være ferdig
-publisert i AO først.
+## Etablerte filer og referansar
 
-Fortsett å bruke GPS/lokalitet som viktig støttepunkt:
-- GPS foreslår aktuelle AO-lokaliteter.
-- Kart og lokalitetsliste reduserer gjetting på stedsnavn.
-- Feltmodus og etterregistrering dekker ulike arbeidsmåter.
-- Observasjoner lagres lokalt til brukeren selv eksporterer eller publiserer.
-
-Nye reklamepoenger som bør vurderes først:
-- "GPS finner lokalitetene for deg" + "Se aktuelle steder på kart eller som enkel liste."
-- "Bilder rett inn på observasjonen" + "I redigervinduet kan du ta bilde, laste opp eller lime inn."
-- "Del funn med venner" + "Lag en lenke til dagens status før alt er sendt inn til AO."
-- "Herdla i mange timer?" + "Hold fuglevennene oppdatert mens turen fortsatt pågår."
-
-## Enkel-AO: august 2026-plansje med bilder og deling
-
-Ferdig godkjent arbeidsfil fra denne runden:
-- `docs/facebook-reklame-assets/enkel-ao-plansje-deling-bilder-2026.svg`
-- `docs/facebook-reklame-assets/enkel-ao-plansje-deling-bilder-2026.png`
-
-Bruk denne som nærmeste mal for neste Enkel-AO-reklame.
-
-Lærdom:
-- Behold original topptekst: "Enklere vei inn i Artsobservasjoner" + forklaring om at appen er et enklere lag oppå AO.
-- Ikke la "deling" ta over hele budskapet. Deling er en kul feature, men hovedsiden/observasjonssiden er viktigst.
-- Det største skjermbildet skal vise hovedsiden med observasjonsliste og send inn-del. Delingsdialogen kan være en liten støttefeature.
-- Bruk lyse appskjermbilder når appen nå presenteres i lys versjon.
-- Ikke prøv å presse inn autocomplete, kart, bilder og deling som likeverdige screenshots på samme flate. Bruk tekstkort for GPS/kart/liste, og vis de nye feature-skjermbildene.
-- Den gamle plansjen med mange små skjermbilder er god for generell introduksjon. Den nye med større hovedside er bedre for en oppdateringspost.
-- Hvis målgruppen ikke kjenner appen, vurder karusell: ny oppdateringsplansje først, gammel introduksjonsplansje etterpå.
-- Plasser "Bygger på Artsobservasjoner.no" diskret, sentrert over CTA-en. Ikke la kildeangivelsen henge ute ved et skjermbilde.
-- Beskjær små screenshots hvis de viser scrollbar eller rare browserkanter. I SVG kan `<image>` gjøres litt større og forskyves innenfor samme `clipPath`.
-- Når Kjetil skal navigere i browseren selv, ikke lås viewport til mobilstørrelse. Åpne/claim fanen synlig uten viewport override, la Kjetil resize/navigere, og ta screenshot uten å endre størrelsen først.
-
-## Etablerte filer og referanser
-
-For Enkel-AO finnes tidligere reklameutkast og assets her:
-- `docs/facebook-reklame-enkel-ao-utkast-2026-06-30.md`
+Tidlegare reklameutkast og assets (frå `enkel-ao`-grunnlaget) ligg i:
 - `docs/facebook-reklame-assets/`
 - `docs/facebook-reklame-assets/screens/`
 
-Legg nye reklamefiler i `docs/facebook-reklame-assets/`. Bruk `screens/` for
-rå skjermbilder. Reklamefiler skal ikke ligge i noe som deployes/serveres.
+Legg nye reklamefiler for Kryss i `docs/facebook-reklame-assets/` (t.d. `kryss-plansje-2026.svg` / `.png`). Bruk `screens/` for rå skjermbilete. Reklamefiler skal ikkje liggja i `public/` eller bli deploya til produksjon.
 
 ## Arbeidsflyt
 
-1. Avklar hvor reklamen skal postes og om det skal være én plansje eller en
-   karusell. Hvis posten skal i AO-relaterte fora, bruk ekstra ydmyk tone.
-2. Skaff ekte mobilskjermbilder av funksjonene som støtter budskapet best.
-   For den nye Enkel-AO-vinkelen er gode kandidater:
-   - observasjonsliste med flere arter fra samme tur
-   - bildeopplasting/visning på en observasjon
-   - delingsflyt eller delt forhåndsstatus
-   - kart/lokalitetsvalg som sekundært bilde
-3. Bygg SVG-plansje/karusell med eksisterende stil fra
-   `docs/facebook-reklame-assets/`.
+1. Avklar kor reklamen skal postast (t.d. lokal BirdLife-gruppe, fuglefora eller eigen profil) og om det skal vera éi plansje eller ein karusell. Dersom posten skal i AO-relaterte fora, bruk ekstra audmjuk tone.
+2. Skaff ekte mobilskjermbilete av funksjonane som støttar bodskapen best:
+   - hovudskjermen i feltmodus med tommeltastatur, aktivitetsknappar og fargekoda kart
+   - observasjonsliste med fleire artar/artsgrupper frå same tur
+   - taleattkjenning eller offline-kart i bruk
+   - delingsflyt eller bilete på observasjon
+3. Bygg SVG-plansje/karusell med rein, moderne feltstil.
 4. Rendre til PNG med `rsvg-convert -o utfil.png infil.svg`.
-5. Skriv annonsetekst i en `-tekst.md`-fil ved siden av PNG/SVG.
-6. Vis PNG-en til brukeren for visuell godkjenning før du sier deg ferdig.
+5. Skriv annonsetekst på nynorsk (a-infinitiv) i ei `-tekst.md`-fil ved sida av PNG/SVG.
+6. Vis PNG-en til brukaren for visuell godkjenning før oppgåva blir avslutta.
 
 ## Visuell stil
 
-Format: 1080x1350 for Facebook-portrett, eller flere 1080x1350-bilder for
-karusell.
+Format: `1080x1350` for Facebook/Instagram-portrett, eller fleire `1080x1350`-bilete for karusell.
 
-Enkel-AO-palett:
-- Bakgrunn: `#0f1b38 -> #15336b -> #0c5a58`
-- Aksent/CTA: `#facc15`
-- Panel: `#f8fbff -> #eef5ff`
+Kryss-palett (varm, moderne natur- og feltprofil):
+- Bakgrunn: Djup skoggrøn til mørk skifer (`#143326 -> #1b4332 -> #1e293b`) eller lys varm stein (`#f6f7f5 -> #eaece8`)
+- Aksent/CTA: Varm rav/gull (`#facc15` på mørk bakgrunn) eller djup skoggrøn (`#1b5e20` på lys bakgrunn)
+- Panel: Mjuk varm kvit (`#ffffff` / `#f8faf8`) utan harde 1px svarte rammer
 
-Bruk én tydelig hovedoverskrift, korte poenger og ekte appskjerm. Ikke spre
-samme budskap over mange bokser. Hver tekstflate skal si noe nytt.
+Bruk éi tydeleg hovudoverskrift, korte poeng og ekte appskjerm. Ikkje spre same bodskap over mange boksar; kvar tekstflate skal seia noko nytt.
 
-Skjermbilde-rammer:
-- Bruk synlig, slank aksentramme, omtrent 4-5 px.
-- Ikke lag fysisk telefonbezel med notch/knapper.
-- Match rammens sideforhold til skjermbildets faktiske pikselforhold.
+Skjermbilete-rammer:
+- Bruk synleg, slank og avrunda aksentramme (ca. 4–5 px, `rx="24"`).
+- Ikkje lag fysisk telefonbezel med notch/knappar.
+- Match sideforholdet til ramma med det faktiske pikselforholdet til skjermbiletet.
 - Bruk `preserveAspectRatio="xMidYMin meet"` på `<image>`.
-- Bunnjuster flere skjermbilder mot hverandre.
+- Botnjuster fleire skjermbilete mot kvarandre.
+- Beskjer små screenshots dersom dei viser scrollbar eller nettlesarkantar ved å justera `<image>` inni `clipPath`.
 
 For karusell:
-- Bilde 1: originalt hovedløfte, "Enklere vei inn i Artsobservasjoner", med stor hovedside.
-- Bilde 2: bildeopplasting/redigervindu.
-- Bilde 3: deling av funn før innsending til AO.
+- Bilete 1: Hovudløftet — «Raskare veg inn i Artsobservasjoner — òg utan dekning», med stor hovudskjerm.
+- Bilete 2: Tommelergonomi og taleattkjenning i felt.
+- Bilete 3: Offline kart, lokalitetsfargar og deling av turførebels status før innsending til AO.
 
 ## Tekststil
 
-Skriv norsk med æ/ø/å. Hold plansjetekst ekstremt kort. Skriv mer forklaring i
-Facebook-postteksten, ikke på bildet.
+Skriv tydeleg nynorsk med a-infinitiv. Hald plansjetekst ekstremt kort (maks 5–8 ord per punkt). Skriv sjølve forklaringa i innleggsteksten, ikkje på biletet.
 
-Gode hovedlinjer for ny Enkel-AO-reklame:
-- "Enklere vei inn i Artsobservasjoner"
-- "GPS finner lokalitetene for deg"
-- "Bilder rett inn på observasjonen"
-- "Del funn med venner"
-
-Kort Facebook-post bør ha 3-5 linjer, gjerne i jeg-stemme:
+Eksempel på kort Facebook-post (3–5 linjer i eg-stemme):
 
 ```text
-Jeg har lagt inn en ny ting i Enkel-AO:
-Nå kan du samle observasjoner med bilder underveis, og dele en foreløpig
-status med venner før du sender alt inn til Artsobservasjoner.
+Eg har laga ein eigen feltapp for Artsobservasjoner – Kryss (ao.ifix.no):
+Bygd for einhands tommelbruk ute i felt, med innebygd tastatur, offline kart og lokal taleattkjenning som verkar sjølv utan mobildekning.
 
-Veldig kjekt på lange feltdager, for eksempel når du blir gående på Herdla i
-flere timer og vil sende en oppdatering mens dagen fortsatt pågår.
+Veldig kjekt på lengre turar der du vil logga fortløpande med éi hand – og senda alt samla til AO etterpå.
 ```
 
-Ta med tillitsspråk når AO-innlogging nevnes:
-- Innlogging er valgfri.
-- Appen fungerer også uten innlogging.
-- Innloggingsdata lagres ikke på serveren.
+Ta med tillitsspråk når AO-innlogging blir nemnd:
+- Innlogging er valfri.
+- Appen fungerer heilt utan innlogging (med CSV-eksport til AO).
+- Innloggingsdata blir ikkje lagra på serveren.
 
-PWA-fotlinje kan brukes når det passer:
+PWA-fotlinje kan brukast når det passar:
 
-> Enkel-AO er en PWA-app. Den ligger ikke i noen appbutikk, men kan legges på
-> hjemskjermen og oppfører seg som en app. Den fungerer også på PC.
+> Kryss er ein PWA-nettapp (ao.ifix.no). Du treng ikkje appbutikk — legg han berre til på heimeskjermen på mobilen, så fungerer han som ein vanleg app, også utan nett.
 
-## Kilde og kontekst
+## Kjelde og kontekst
 
-Hvis en plansje viser data hentet eller speilet fra Artsobservasjoner.no, legg
-inn diskret kildeangivelse, for eksempel "Bygger på Artsobservasjoner.no".
+Dersom ei plansje viser lokalitets- eller artsdata henta frå Artsobservasjoner.no, legg inn diskret kjeldeangiving, til dømes «Byggjer på data frå Artsobservasjoner.no», sentrert over CTA-knappen.
 
-Hvis annonsen sammenligner med AO, gjør det i tekst med respektfull framing:
-"Artsobservasjoner er fantastisk, men mobilflyten i felt kan bli tung. Enkel-AO
-gjør registreringen raskere når du står ute."
+Dersom annonsa samanliknar med AO, gjer det med respektfull framing:
+«Artsobservasjoner.no er gull verdt, men mobilflyten ute i felt kan vera tung. Kryss gjer sjølve feltregistreringa raskare når du står ute med kikkerten.»
 
 ## Sjekkliste
 
-- Skjermbilder er ekte og visuelt kontrollert.
-- Bildeopplasting/deling vises hvis det er hovedbudskapet.
-- Tekst og bilde handler ikke bare om gammel GPS/lokalitet-vinkel.
-- Sideforhold og rammer gir ingen synlig zoom eller kutt.
-- Flere skjermbilder er bunnjustert.
-- PNG er rendret og vist til brukeren.
-- Annonsetekst ligger ved siden av plansjen.
-- Tone er tilpasset stedet posten skal deles.
+- Skjermbilete er ekte frå `ao.ifix.no` og visuelt kontrollerte.
+- Tekst på plansje og i innlegg er på nynorsk med a-infinitiv.
+- Sideforhold og rammer gir ingen synleg zoom eller kutt.
+- Fleire skjermbilete er botnjusterte.
+- PNG er rendra og vist til brukaren for godkjenning.
+- Annonsetekst ligg i eiga `-tekst.md`-fil ved sida av plansja.
+- Tone er tilpassa staden posten skal delast.

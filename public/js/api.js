@@ -785,8 +785,9 @@ const FALLBACK_SPECIES_GROUPS_INDEX = {
       icon: '🦌',
       enabled: true,
       requiresPrivateSite: true,
-      hasOfflineSpecies: false,
+      hasOfflineSpecies: true,
       csvTemplate: 'standard',
+      speciesFile: '/data/artsgrupper/arter_11.json',
       listsFile: '/data/artsgrupper/gruppe_11.json',
       voiceSeedNames: [
         'elg', 'rådyr', 'hjort', 'rødrev', 'ekorn', 'hare', 'grevling', 'gaupe',

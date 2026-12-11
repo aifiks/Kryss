@@ -25,8 +25,9 @@
       "icon": "🦌",
       "enabled": true,
       "requiresPrivateSite": true,
-      "hasOfflineSpecies": false,
+      "hasOfflineSpecies": true,
       "csvTemplate": "standard",
+      "speciesFile": "/data/artsgrupper/arter_11.json",
       "listsFile": "/data/artsgrupper/gruppe_11.json",
       "defaultPills": [
         { "label": "Stasjonær", "value": "23" },

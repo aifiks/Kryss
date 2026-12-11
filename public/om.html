@@ -89,6 +89,56 @@
         padding: 4px 16px;
         margin: 12px 0;
       }
+      .app-info-kort {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 14px 16px;
+        margin: 16px 0 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .app-info-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .version-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 11px;
+        border-radius: 8px;
+        border: 1px solid rgba(59, 130, 246, 0.35);
+        background: rgba(59, 130, 246, 0.12);
+        color: var(--text);
+        text-decoration: none;
+        font-size: 0.92rem;
+        font-weight: 600;
+      }
+      .version-link:hover {
+        border-color: var(--accent);
+      }
+      .version-sub {
+        color: var(--accent);
+        font-weight: 500;
+        font-size: 0.85em;
+      }
+      .update-btn {
+        align-self: flex-start;
+        padding: 10px 14px;
+        border-radius: 9px;
+        border: 1px solid rgba(59, 130, 246, 0.4);
+        background: rgba(59, 130, 246, 0.14);
+        color: var(--text);
+        font: inherit;
+        font-size: 0.92rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
       ul { padding-left: 20px; }
       footer { color: var(--muted); font-size: 0.85rem; margin-top: 40px; }
     </style>
@@ -108,6 +158,18 @@
         funna til Artsobservasjoner når det passar deg.
       </p>
       <a class="cta" href="/">Opna Kryss</a>
+
+      <section class="app-info-kort" aria-label="App-informasjon">
+        <div class="app-info-row">
+          <a href="/changelog.html" id="om-version-link" class="version-link" title="Sjå endringslogg" data-i18n-attr="title:om.version_title">
+            <span data-i18n="om.version_label">Versjon</span>
+            <span id="version"></span>
+            <span class="version-sub">· <span data-i18n="om.changelog_hint">Endringslogg</span> ↗</span>
+          </a>
+          <a href="/vilkar.html" data-i18n="om.terms_link">Vilkår og personvern</a>
+        </div>
+        <button type="button" id="force-update-btn" class="update-btn" data-i18n="settings.update.btn">🔄 Hent nyaste versjon</button>
+      </section>
 
       <h2>Kvifor ein eigen app for Artsobservasjoner?</h2>
       <p>
@@ -174,5 +236,15 @@
 
       <footer>Appen er ikkje knytt til Artsdatabanken. © 2026 Espen Bore Hollund</footer>
     </main>
+    <script type="module">
+      import { VERSION } from '/js/version.js';
+      import { applyTranslations } from '/js/i18n.js?v=v1.75.5';
+      import { initForceUpdate } from '/js/force-update.js';
+
+      const versionEl = document.getElementById('version');
+      if (versionEl) versionEl.textContent = VERSION;
+      applyTranslations();
+      initForceUpdate(document.getElementById('force-update-btn'));
+    </script>
   </body>
 </html>

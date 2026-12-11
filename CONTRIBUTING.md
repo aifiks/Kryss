@@ -1,98 +1,82 @@
-# Bidrag til Fugleobservasjoner
+# Bidrag til Kryss (`ao.ifix.no`)
 
 Takk for at du vurderer å bidra til dette prosjektet!
 
 ## Om prosjektet
 
-Dette er et **personlig prosjekt** utviklet primært for egen bruk og delt for transparens. Prosjektet er åpen kildekode under MIT-lisens, men det er viktig å ha realistiske forventninger.
+**Kryss** (`ao.ifix.no`, vidareutvikla frå `enkel-ao`) er eit **personleg prosjekt** utvikla primært for eigen bruk i felt og delt for transparens. Prosjektet er open kjeldekode under MIT-lisens, men det er viktig å ha realistiske forventningar.
 
-## Hvordan bidra
+## Korleis bidra
 
-### 🐛 Rapporter bugs
-- Åpne en GitHub Issue med beskrivelse av problemet
-- Inkluder gjerne:
-  - Hvilken nettleser du bruker
-  - Hva du forventet skulle skje
-  - Hva som faktisk skjedde
-  - Skjermbilder hvis relevant
+### 🐛 Rapporter feil
+- Opna ei GitHub Issue med skildring av problemet
+- Ta gjerne med:
+  - Kva nettlesar og operativsystem du bruker (t.d. Chrome på Android eller Safari på iOS)
+  - Kva du forventa skulle skje
+  - Kva som faktisk skjedde
+  - Skjermbilete dersom relevant
 
-### 💡 Foreslå funksjoner
-- Åpne en GitHub Issue med "Feature Request" i tittelen
-- Beskriv hva du ønsker og hvorfor det ville være nyttig
-- Vær gjerne detaljert!
+### 💡 Føreslå funksjonar
+- Opna ei GitHub Issue med «Feature Request» i tittelen
+- Skildra kva du ønskjer og kvifor det ville vore nyttig ute i felt
+- Ver gjerne detaljert!
 
 ### 🔧 Pull Requests
-- Pull requests mottas gjerne, men uten garanti for når de blir gjennomgått
-- Før du investerer mye tid i en stor endring, åpne gjerne en issue først for å diskutere
+- Pull requests blir tekne godt imot, men utan garanti for når dei blir gjennomgåtte
+- Før du investerer mykje tid i ei stor endring, opna gjerne ei issue først for å diskutera
 - Sørg for at koden din:
-  - Følger eksisterende kodestil
-  - Fungerer på mobil (mobile-first design)
-  - Ikke bryter eksisterende funksjonalitet
+  - Følgjer eksisterande kodestil (nynorsk med a-infinitiv)
+  - Fungerer einhands med tommel på mobil og støttar offline-first
+  - Ikkje bryt eksisterande funksjonalitet
 
-## Forventninger
+## Forventningar
 
-⚠️ **Viktig å vite:**
-- Dette er et hobbyprosjekt jeg vedlikeholder i min fritid
-- Det er **ingen garanti** for svar på issues eller review av PRs
-- Jeg kan velge å ikke implementere foreslåtte funksjoner
-- Prosjektet utvikles først og fremst etter mine egne behov
+⚠️ **Viktig å vita:**
+- Dette er eit hobbyprosjekt eg vedlikeheld på fritida mi
+- Det er **ingen garanti** for svar på issues eller gjennomgang av PR-ar
+- Eg kan velja å ikkje implementera føreslegne funksjonar
+- Prosjektet blir utvikla først og fremst etter mine eigne behov i felt
 
-Men jeg setter pris på all tilbakemelding! Selv om jeg ikke alltid rekker å svare eller implementere alt, leser jeg det som kommer inn.
+Men eg set stor pris på all tilbakemelding! Sjølv om eg ikkje alltid rekk å svara eller implementera alt, les eg det som kjem inn.
 
 ## Teknisk
 
-- **Backend:** Python 3.12, `http.server.ThreadingHTTPServer` — ingen web-rammeverk.
-  Noen få eksterne pakker (`httpx`, `supabase`, `python-dotenv`, `user-agents`),
-  se `requirements.txt`
-- **Frontend:** Vanilla JavaScript (ES6-moduler), HTML, CSS — ingen rammeverk,
-  ingen byggesteg
-- **Design:** Mobile-first — appen brukes på telefon ute i felt
-- **API:** Proxyer Artsobservasjoner.no og OpenStreetMap Nominatim
-- **Drift:** Docker på en Raspberry Pi
+- **Backend:** Python 3.12, `http.server.ThreadingHTTPServer` — ingen web-rammeverk. Nokre få eksterne pakkar (`httpx`, `supabase`, `python-dotenv`, `user-agents`), sjå `requirements.txt`
+- **Frontend:** Vanilla JavaScript (ES6-modular), HTML, CSS — ingen rammeverk, ingen byggjesteg
+- **Design og ergonomi:** Offline-first PWA laga for einhands tommelbruk i felt (inkl. innebygd tommeltastatur, offline kartcaching og lokal taleattkjenning via `nb-whisper-base-ONNX`)
+- **API:** Proxyer Artsobservasjoner.no, Artsdatabanken, Kartverket og OpenStreetMap Nominatim
+- **Drift:** Docker på Synology DS923+ NAS bak Cloudflare (`ao.ifix.no`)
 
 ---
 
 # For deg som skal bidra med kode
 
-Denne delen er for deg som er invitert inn, eller som vil jobbe mer enn en
-enkelt liten PR.
+Denne delen er for deg som er invitert inn, eller som vil jobba med meir enn ein liten PR.
 
-## Bruker du Claude Code? Start her
+## Bruker du Claude Code eller Antigravity? Start her
 
-Dette er den raskeste veien inn, og du trenger ikke kjenne kodebasen fra før.
+Dette er den raskaste vegen inn, og du treng ikkje kjenna kodebasen frå før.
 
-Repoet er satt opp for det: `CLAUDE.md` i rota beskriver hele arkitekturen,
-og tre skills i `.claude/` dekker konvensjoner, arkitekturvurderinger og
-teststrategi. Alt dette leses automatisk når du starter Claude Code i
-prosjektmappa — du trenger ikke gjøre noe for å aktivere det.
+Repoet er sett opp for AI-assistert utvikling: `CLAUDE.md` i rota skildrar heile arkitekturen, og ferdige skills i `.agents/skills/` og `.claude/` dekkjer konvensjonar, arkitekturvurderingar, nye artsgrupper og teststrategi.
 
 ```bash
-npm install -g @anthropic-ai/claude-code   # eller se claude.com/claude-code
-cd enkel-ao
+npm install -g @anthropic-ai/claude-code   # eller sjå [claude.com/claude-code](https://claude.com/claude-code)
+cd kryss
 claude
 ```
 
-Et fornuftig første oppdrag er bokstavelig talt å be om hjelp til å få appen
-til å kjøre: *«Få denne appen til å kjøre lokalt og si fra når den svarer.»*
-Den kan også ta git-biten for deg — branch, commit og pull request — hvis det
-er den delen som er fremmed.
+Eit fornuftig første oppdrag er å be om hjelp til å få appen til å køyra: *«Få denne appen til å køyra lokalt og sei frå når han svarer.»*
 
-To ting er verdt å si eksplisitt til den:
+To ting er verde å seia eksplisitt til agenten:
 
-- **Produksjonsutrulling krever godkjenning fra eieren.** Agenten kan rulle ut til staging.
-- **Be om små, avgrensede endringer.** Store omskrivinger i `observations.js`,
-  `server.py` eller AO-importen er risikable selv for den som kjenner koden
+- **Produksjonsutrulling på NAS-en krev godkjenning frå eigaren.**
+- **Be om små, avgrensa endringar.** Store omskrivingar i `observations.js`, `server.py` eller AO-importen er risikable sjølv for den som kjenner koden.
 
-Du er fortsatt ansvarlig for det du sender inn: les gjennom endringen, og kjør
-testene før du åpner PR. Begge ting står beskrevet under.
+Du er framleis ansvarleg for det du sender inn: les gjennom endringa, og køyr testane før du opnar PR. Begge delar står skildra under.
 
-## Bruker du et annet AI-verktøy?
+## Bruker du eit anna AI-verktøy?
 
-Codex, Cursor, Gemini, Copilot og de fleste andre leser `AGENTS.md` i rota.
-Den peker videre hit og til `CLAUDE.md`, og samler i tillegg de tingene som
-erfaringsmessig går galt når en agent jobber i repoet — særlig
-verktøyartefakter som sniker seg inn i commits, og kall mot eksterne API-er
-som skalerer med antall brukere. Les den før du setter verktøyet i gang.
+Gemini CLI, Codex, Cursor, Copilot og dei fleste andre les `AGENTS.md` i rota. Ho peikar vidare hit og til `CLAUDE.md`, og samlar i tillegg dei tinga som erfaringsmessig går gale når ein agent jobbar i repoet — særleg verktøyartefaktar som snik seg inn i commits, og kall mot eksterne API som skalerer med antal brukarar. Les ho før du set verktøyet i gang.
 
 ## Oppsett
 
@@ -101,88 +85,61 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 npm install                 # kun testverktøy (vitest, Playwright)
 
-# DB_PATH bør settes lokalt — se under
+# DB_PATH bør setjast lokalt — sjå under
 DB_PATH=./stats.db python3 server.py     # http://localhost:3000
 ```
 
-**Sett `DB_PATH`.** Standardverdien er `/data/stats.db`, som er et
-docker-volum i drift og ikke finnes på en vanlig Mac eller Linux-maskin.
-Uten den starter serveren helt fint og kjerneflyten virker, men alt som
-lagrer serverside er dødt: **fellestur, deling av funn, tilbakemeldings-
-skjemaet og statistikk**. Du ser det som `[WARNING] ... Read-only file
-system: '/data'` i oppstartsloggen. `stats.db` er allerede i `.gitignore`.
+**Set `DB_PATH`.** Standardverdien er `/data/stats.db`, som er eit Docker-volum i drift og ikkje finst på ein vanleg Mac eller Linux-maskin. Utan den startar serveren heilt fint og kjerneflyten verkar, men alt som lagrar serverside er dødt: **fellestur, deling av funn, tilbakemeldingsskjemaet og statistikk**. Du ser det som `[WARNING] ... Read-only file system: '/data'` i oppstartsloggen. `stats.db` er allereie i `.gitignore`.
 
-**Appen kjører fint uten noe som helst oppsett utover dette.** Disse er alle
-valgfrie, og mangler de, degraderer appen pent i stedet for å feile:
+**Appen køyrer fint utan noko som helst oppsett utover dette.** Desse er alle valfrie, og manglar dei, degraderer appen pent i staden for å feila:
 
-| Mangler | Konsekvens lokalt |
+| Manglar | Konsekvens lokalt |
 |---|---|
-| `DB_PATH` | Se over — bør settes. Uten den virker ikke fellestur, deling, tilbakemelding eller statistikk |
-| `LOCATION_DB_PATH` | Stedssøk uten AO-innlogging gir ingen treff. DB-en er ~78 MB og ligger ikke i repoet |
-| `SUPABASE_URL` / `_KEY` | Ingen analytics-logging. Alt annet virker |
-| AO-innlogging | Artssøk og kart virker; direktesending til AO gjør ikke |
-| SMTP-variabler | Tilbakemeldingsskjemaet lagrer, men varsler ingen |
+| `DB_PATH` | Sjå over — bør setjast. Utan den verkar ikkje fellestur, deling, tilbakemelding eller statistikk |
+| `LOCATION_DB_PATH` | Stadssøk utan AO-innlogging gir ingen treff. DB-en er ~78 MB og ligg ikkje i repoet |
+| `SUPABASE_URL` / `_KEY` | Ingen analytics-logging. Alt anna verkar |
+| AO-innlogging | Artssøk og kart verkar; direktesending til AO gjer ikkje |
+| SMTP-variablar | Tilbakemeldingsskjemaet lagrar, men varslar ingen |
 
-Ser noe tomt ut lokalt, er det altså oftest dette — ikke en bug du har innført.
+Ser noko tomt ut lokalt, er det altså oftast dette — ikkje ein feil du har innført.
 
-## Tester
+## Testar
 
-Tre suiter. Kjør de to første før hver PR:
+Tre suitar. Køyr dei to første før kvar PR:
 
 ```bash
 python3 -m pytest --maxfail=3        # backend
-npm test                            # vitest — MÅ kjøres fra repo-roten
-cd tests/e2e_playwright && npm test  # E2E, krever server på :3000
+npm test                            # vitest — MÅ køyrast frå repo-rota
+cd tests/e2e_playwright && npm test  # E2E, krev server på :3000
 ```
 
-⚠️ `npm test` betyr **vitest** fra repo-roten og **Playwright** inne i
-`tests/e2e_playwright/`. Lett å blande.
+⚠️ `npm test` tyder **vitest** frå repo-rota og **Playwright** inne i `tests/e2e_playwright/`. Lett å blanda.
 
-⚠️ Playwright-suiten har en god del kjente, pre-eksisterende feil og ingen
-«alt grønt»-tilstand. Kjør den før endringen din også, og sammenlign — ellers
-jakter du på feil du ikke har innført.
+⚠️ Playwright-suiten har ein del kjende, pre-eksisterande avvik. Køyr han før endringa di òg, og samanlikn — elles jaktar du på feil du ikkje har innført.
 
-## Konvensjoner
+## Konvensjonar
 
-- **Norsk bokmål** i kode-kommentarer, commit-meldinger, dokumentasjon og all
-  UI-tekst. Dette er en norsk app for norske fuglekikkere
-- **Ingen `Co-Authored-By`** i commit-meldinger
-- Hold diffen så liten som oppgaven tillater
-- Eksterne API-feil skal gi **degradert svar** (status 200, tom liste) — aldri
-  en 500. AO og Nominatim feiler jevnlig, og appen skal overleve det
+- **Nynorsk (med a-infinitiv) og pronomenet «me»** i kodekommentarar, commit-meldingar, dokumentasjon, `CHANGELOG.md` og nynorsk UI-tekst (`nn.js`). (Unntak: kanoniske arts- og feltverdiar som må sendast som bokmål mot Artsobservasjonar.no)
+- **Ingen `Co-Authored-By`** i commit-meldingar
+- Hald diffen så liten som oppgåva tillèt
+- Eksterne API-feil skal gi **degradert svar** (status 200, tom liste eller lokal kø) — aldri ein 500. AO og Nominatim feilar jamleg, og appen skal overleva det utan dekning
 - SQL alltid parameterisert (`?`) — aldri f-strings
-- Input `font-size` minimum 16px, ellers zoomer iOS inn ved fokus
-- Farger fra `public/css/1-tokens.css` — aldri hardkodet hex
-- Touch-targets minst 44px
+- Input `font-size` minimum 16px, elles zoomar iOS inn ved fokus
+- Fargar frå `public/css/1-tokens.css` — aldri hardkoda hex
+- Touch-targets minst 44px og plassert i nedre tommelsone
 
 ## Arbeidsflyt
 
-1. Jobb på en egen branch — ikke commit direkte på `main`
-2. Kjør pytest + vitest
-3. Åpne PR med kort beskrivelse: hva er endret, og hvordan er det testet
-4. **Ikke bump versjonsnummer i PR-en.** Versjon ligger på fire steder
-   (`version.js`, tre inline-konstanter i `index.html`, `CACHE_NAME` i `sw.js`,
-   `changelog.html`), og parallelle PR-er ville kollidert i alle. Eieren bumper
-   ved release — nevn det bare i PR-en hvis du har endret frontend, så det ikke
-   glemmes
-5. Bruk `deploy-staging-pi.sh` for å verifisere endringen på staging. Utrulling
-   til produksjon krever eksplisitt godkjenning fra eieren.
+1. Jobb på ei eiga branch — ikkje commit direkte på `main`
+2. Køyr `pytest` + `vitest`
+3. Opna PR med kort skildring: kva er endra, kvifor, og korleis det er testa
+4. **Oppdater versjon og endringslogg ved kvar kodeendring.** Følg Semantic Versioning (`0.1.0`+): auk `MINOR` ved ny funksjonalitet/artsgrupper og `PATCH` ved feilrettingar/UI-justeringar (aldri `MAJOR` automatisk). Synkroniser `package.json`, `public/js/version.js`, HTML/SW-referansar (`CACHE_NAME` i `public/sw.js`), og legg ny oppføring på **nynorsk (a-infinitiv)** øvst i `CHANGELOG.md` og `public/changelog.html`.
+5. Verifiser lokalt/på staging før deploy til produksjon på Synology NAS (`ao.ifix.no`), som krev eksplisitt godkjenning frå eigaren.
 
-## Et par feller som har bitt før
+## Eit par feller som har bite før
 
-- **Service Worker-cache:** frontend-endringer når ikke installerte PWA-er før
-  `CACHE_NAME` i `public/sw.js` bumpes. Nye JS-filer og bilder må i tillegg
-  legges i `STATIC_ASSETS`
-- **Cloudflare cacher JS i fire timer:** legger du til en ny navngitt eksport i
-  en modul andre importerer, kan brukere få en gammel kopi og en `SyntaxError`
-  som dreper hele siden. Importen må da versjoneres med `?v=`. Dette har brutt
-  staging mer enn én gang
-- **AO-direkteimporten er skjør** — den snakker med et skjema vi ikke eier.
-  Endringer der er høy risiko; spør før du går inn i den
-
-
-## Spørsmål?
-
-Send en e-post til [k@vikebo.com](mailto:k@vikebo.com)
+- **Service Worker-cache:** frontend-endringar når ikkje installerte PWA-ar før `CACHE_NAME` i `public/sw.js` bumpast. Nye JS-filer og små datafiler (`< 100 KB`) må i tillegg leggjast i `STATIC_ASSETS`
+- **Cloudflare cacher JS i fire timar:** legg du til ein ny namngitt eksport i ein modul andre importerer, kan brukarar få ein gammal kopi og ein `SyntaxError` som drep heile sida. Importen må då versjonerast med `?v=`
+- **AO-direkteimporten er skjør** — han snakkar med eit skjema me ikkje eig. Endringar der er høg risiko; spør før du går inn i han
 
 Takk! 🐦

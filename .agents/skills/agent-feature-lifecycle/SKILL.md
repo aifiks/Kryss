@@ -1,15 +1,20 @@
 ---
 name: feature-lifecycle
-description: Orkestrerer hele feature-livssyklusen for enkel-ao — analyse, faset implementering, code-review, test og deploy til Pi. Bruk for nye features som krever flere steg.
+description: Orkestrerer heile feature-livssyklusen for Kryss (ao.ifix.no) — analyse, fasa implementering, code-review, test og deploy til Synology NAS. Bruk for nye features som krev fleire steg.
 user-invocable: true
-argument-hint: "[feature-beskrivelse]"
+argument-hint: "[feature-skildring]"
 ---
 
-# Feature-livssyklus – enkel-ao
+# Feature-livssyklus – Kryss (`ao.ifix.no`)
 
-Orkestrerer hele livssyklusen for en ny feature — fra analyse via faset implementering til deployet kode. Koordinerer code-review og test i riktig rekkefølge og sikrer at ingenting hoppes over.
+Orkestrerer heile livssyklusen for ein ny feature — frå analyse via fasa implementering til deploya kode. Koordinerer code-review og test i rett rekkjefølgje og sikrar at ingenting blir hoppa over.
 
-Prosjektet er **enkel-ao** — Python 3.12 ThreadingHTTPServer backend, vanilla JS ES6-moduler, Docker på Raspberry Pi. Hobby-app for fugleobservasjoner. Vær konservativ med endringer i kjerneflyten (registrering, AO-sending).
+Prosjektet er **Kryss** (forka frå `enkel-ao`) — Python 3.12 ThreadingHTTPServer backend, vanilla JS ES6-modular, Docker på Synology DS923+ NAS bak Cloudflare (`ao.ifix.no`). Offline-first PWA for einhands tommelregistrering av alle artsgrupper i felt, inkludert offline kartcaching og lokal taleattkjenning (`nb-whisper-base-ONNX`). Ver konservativ med endringar i kjerneflyten (registrering, offline-kø, AO-sending).
+
+---
+
+## Språk og stil
+- All kommunikasjon, analyse, planlegging, kodekommentarar, loggmeldingar og endringslogg skal førast på **nynorsk med a-infinitiv** og pronomenet **«me»**.
 
 ---
 
@@ -17,138 +22,127 @@ Prosjektet er **enkel-ao** — Python 3.12 ThreadingHTTPServer backend, vanilla 
 
 ### Steg 0: Kontekst-sjekk
 
-Før implementering starter — spør brukeren:
+Før implementering startar — spør brukaren:
 
-> «Vil du at jeg starter i en ny, tom konversasjon for å unngå kontekstproblemer underveis?»
+> «Vil du at eg startar i ein ny, tom samtale for å unngå kontekstproblem undervegs?»
 
-Gjør dette alltid hvis featuren involverer flere faser eller store filer (server.py, observations.js, api_handlers.py). Lang kontekst kan føre til at tidligere lest kode ikke er tilgjengelig.
+Gjer dette alltid dersom featuren involverer fleire fasar eller store filer (`server.py`, `observations.js`, `api_handlers.py`). Lang kontekst kan føra til at tidlegare lesen kode ikkje er tilgjengeleg.
 
 ### Steg 1: Analyse
 
-Gjøres i konversasjonen — ikke opprett dokumenter med mindre featuren er kompleks.
+Gjerast i samtalen — ikkje opprett dokument med mindre featuren er kompleks.
 
-1. Les relevant eksisterende kode før du foreslår noe
-2. Utred problemet med minst 2 tilnærminger
-3. Vurder mot prosjektets prinsipper:
-   - Enkel, pragmatisk løsning — ikke over-engineer
-   - Brukes primært på mobil i felt — touch og GPS er kritisk
-   - Eksterne API-feil skal gi degradert respons (status 200, tom liste) — aldri 500
-   - Frontend-endringer krever SW-bump (`public/js/version.js`)
-4. Anbefal én løsning med begrunnelse
-5. **Bruker MÅ godkjenne retningen** før implementering starter
+1. Les relevant eksisterande kode før du føreslår noko
+2. Utrei problemet med minst 2 tilnærmingar
+3. Vurder mot prinsippa til prosjektet:
+  - Enkel, pragmatisk løysing — ikkje over-engineer
+  - Brukast primært med éi hand/tommel på mobil i felt — touch, tommelergonomi, offline-støtte og GPS er kritisk
+  - Eksterne API-feil skal gi degradert respons (status 200, tom liste eller lokal kø) — aldri 500
+  - Frontend-endringar krev SW-bump (`public/js/version.js` og `CACHE_NAME` i `public/sw.js`)
+4. Tilrå éi løysing med grunngjeving
+5. **Brukaren MÅ godkjenna retninga** før implementering startar
 
-### Steg 2: Faset plan
+### Steg 2: Fasa plan
 
-Lag en faset plan i konversasjonen:
+Lag ein fasa plan i samtalen:
 
-- Del opp i logiske faser (F1, F2, F3...)
-- Hver fase har klare akseptansekriterier
+- Del opp i logiske fasar (F1, F2, F3...)
+- Kvar fase har klare akseptansekriterium
 - Typisk faseinndeling:
-  - **Backend-endringer** (server.py-ruter, src/-moduler)
-  - **Frontend-endringer** (HTML/CSS/JS, SW-bump ved behov)
+  - **Backend-endringar** (`server.py`-ruter, `src/`-modular)
+  - **Frontend-endringar** (HTML/CSS/JS, offline-lagring, SW-bump ved behov)
   - **Integrasjon og edge cases**
-- Marker om SW cache-bump er nødvendig (frontend-endringer = alltid bump)
-- Marker om endringer krever staging-test før Pi-deploy
+- Marker om SW cache-bump er nødvendig (frontend-endringar = alltid bump)
+- Marker om endringar krev mobil-/staging-test før deploy til NAS
 
-**Bruker MÅ godkjenne planen** før implementering starter.
+**Brukaren MÅ godkjenna planen** før implementering startar.
 
-### Steg 2.5: UX-sjekk (betinget)
+### Steg 2.5: UX-sjekk (betinga)
 
-Kun hvis featuren berører noe brukeren ser:
+Berre dersom featuren rører ved noko brukaren ser:
 
-- Input `font-size` minimum 16px (iOS zoom-prevention)
+- Input `font-size` minimum 16px (iOS/Safari zoom-prevention)
 - Touch-targets ≥ 44px
+- Tommelergonomi: viktige knappar, modalar og stadfestingar («Angre», «Ferdig») ligg i nedre tommelsone og støttar høgre-/venstregrep
 - Ny UI fungerer på mobil (320px+)
-- CSS-tokens fra `public/css/1-tokens.css` — aldri hardkodede hex
-- Nettverksfeil håndteres gracefully (degradert respons, ikke krasj)
-- Spinner/feedback ved asynkrone operasjoner
+- CSS-tokens frå `public/css/1-tokens.css` — aldri hardkoda hex (hald på AO-fargekodane for felleslokalitet vs. privat lokalitet vs. GPS-posisjon)
+- Nettverksfeil handterast gracefully (degradert respons/offline-kø, ikkje krasj)
+- Spinner/feedback ved asynkrone operasjonar
 
 ### Steg 3: Implementering per fase
 
-For HVER fase, gjenta dette mønsteret:
+For KVAR fase, gjenta dette mønsteret:
 
 **3a. Implementer**
-- Implementer kun det fasen beskriver — ikke mer
-- Nye ruter i server.py: legg til i `do_GET`/`do_POST`-blokken
+- Implementer berre det fasen skildrar — ikkje meir
+- Nye ruter i `server.py`: legg til i `do_GET`/`do_POST`-blokka
 - Eksterne API-feil: alltid `except Exception` med graceful fallback
-- SQL i location_db.py: alltid parameterisert — aldri f-strings
-- Verifiser akseptansekriteriene
+- SQL i `location_db.py`: alltid parameterisert — aldri f-strings
+- Verifiser akseptansekriteriuma
 
 **3b. Code review**
-- Spawn `/code-review`-skillen med de endrede filene
+- Spawn `/code-review`-skillen med dei endra filene
 - Resultat: GODKJENT / BETINGET GODKJENT / AVVIST
 - Ved BETINGET/AVVIST: fiks og send til ny review
-- Ikke gå videre til neste fase før GODKJENT
+- Ikkje gå vidare til neste fase før GODKJENT
 
 **3c. Test**
-- Spawn `test`-agenten med feature-navn eller endrede filer som argument
-- Velger riktig nivå (pytest / Playwright) basert på hva som ble endret
-- Rapporterer funn — fikser dem ikke
-- Ved FEILET: fiks og kjør ny test-agent
+- Spawn `test`-agenten med feature-namn eller endra filer som argument
+- Vel rett nivå (pytest / Playwright) basert på kva som vart endra
+- Rapporterer funn — fiksar dei ikkje
+- Ved FEILET: fiks og køyr ny test-agent
 
 **3d. Oppsummering**
-- Kort notis om hva som ble gjort og eventuelle avvik
+- Kort notis om kva som vart gjort og eventuelle avvik
 - Marker fasen som fullført
 
-**Gjenta 3a-3d for hver fase.**
+**Gjenta 3a–3d for kvar fase.**
 
 ### Steg 4: Integrasjon
 
-1. Verifiser at alle faser fungerer sammen
-2. Sjekk for regresjoner i tilgrensende funksjonalitet
-3. Hvis frontend-endringer: bekreft at VERSION er bumped i `public/js/version.js`
-4. Hvis `public/changelog.html` endres: bekreft at teksten handler om nye muligheter, merkbare arbeidsflytendringer eller feil brukeren faktisk merker. Tekniske vedlikeholdsendringer som cache/SW-bump, intern refaktor, testoppsett og deploy-teknikk skal normalt ikke inn i synlig endringslogg.
-5. Full testkjøring: `python3 -m pytest --maxfail=3`
+1. Verifiser at alle fasar fungerer saman (inkludert offline-modus og fleire artsgrupper)
+2. Sjekk for regresjonar i tilgrensande funksjonalitet
+3. Vurder om endringa er `MINOR` (ny funksjonalitet/artsgruppe) eller `PATCH` (feilretting/UI-justering) — aldri auk `MAJOR` (`0`) automatisk. Oppdater versjonsnummeret synkronisert i `package.json`, `public/js/version.js` og HTML/SW-referansar (`CACHE_NAME` i `public/sw.js`).
+4. Legg inn ny oppføring øvst i `CHANGELOG.md` og synkroniser `public/changelog.html` på **nynorsk (med a-infinitiv)** med datoformat `ÅÅÅÅ-MM-DD`, gruppert under `### Lagt til`, `### Endra` og `### Retta` med korte, feltvennlege skildringar.
+5. Full testkøyring: `python3 -m pytest --maxfail=3` og `npm test`
 
 ### Steg 5: Deploy
 
-1. **Staging (Fly.io) først** hvis endringen berører:
-   - Service Worker eller PWA-manifest
-   - AO-innloggingsflyt eller direkteimport
-   - Kjerneregistreringsflyt
-   ```bash
-   ./update-app.sh staging
-   ```
-2. **Direkte til Pi** er OK for:
-   - Rene backend-endringer uten frontend
-   - Bugfikser i src/-moduler
-   - Nye API-endepunkter som ikke brytes frontend
-   ```bash
-   ./update-ao-pi.sh
-   ```
-3. **Prod på Fly.io** (kjører tester automatisk):
-   ```bash
-   ./update-app.sh production
-   ```
+1. **Lokal / staging-test først** dersom endringa rører ved:
+  - Service Worker, offline-cache eller PWA-manifest
+  - AO-innloggingsflyt eller direkteimport
+  - Kjerneregistreringsflyt eller ONNX-taleattkjenning
+2. **Deploy til Docker på Synology NAS (`ao.ifix.no`)** via Git- og Docker-oppdateringsskriptet på NAS-en når testane er grøne og brukaren har godkjent.
+3. **Verifiser i produksjon:** Sjekk at ny SW-versjon lastast inn reint på mobil og at Cloudflare-cache ikkje serverer gammal HTML/JS.
 
 ### Steg 6: Commit
 
-Norske commit-meldinger. Temabaserte commits:
+Nynorske commit-meldingar (med a-infinitiv). Temabaserte commits:
 1. Backend-implementering
-2. Frontend-implementering (hvis separat)
-3. Tester (hvis mange nye)
+2. Frontend-implementering (dersom separat)
+3. Versjonering, endringslogg og testar
 
-**Aldri Co-Authored-By i commits.**
+**Aldri `Co-Authored-By` i commits.**
 
 ---
 
 ## Kvalitetsporter
 
-| Port | Hvem | Hva |
+| Port | Kven | Kva |
 |------|------|-----|
-| Etter analyse | Bruker | Riktig forstått? Anbefaling fornuftig? |
-| Etter plan | Bruker | Faser OK? Noe mangler? |
-| Etter 3b per fase | code-review skill | Kode-kvalitet, sikkerhet, konvensjoner |
-| Etter 3c per fase | test-agent | Funksjonalitet, grenseverdier, regresjon |
-| Etter steg 5 | Bruker | Staging OK? Klart for Pi? |
+| Etter analyse | Brukar | Rett forstått? Tilråding fornuftig? |
+| Etter plan | Brukar | Fasar OK? Noko manglar? |
+| Etter 3b per fase | `code-review` skill | Kodekvalitet, tryggleik, konvensjonar |
+| Etter 3c per fase | `test`-agent | Funksjonalitet, offline-flyt, grenseverdiar, regresjon |
+| Etter steg 4 | Brukar | Testar og endringslogg OK? Klart for deploy til NAS? |
 
 ---
 
 ## Anti-patterns
 
-1. **Implementere før analyse**: Les koden først — ikke gjett
-2. **Hoppe over code-review**: Hver fase MÅ gjennom `/code-review`
-3. **Droppe SW-bump**: Frontend-endringer uten bump → brukere sitter på gammel kode
-4. **Returnere 500 på ekstern API-feil**: AO og Nominatim kan feile — alltid degrader gracefully
-5. **Over-engineering**: Hobby-prosjekt — enkle løsninger vinner
-6. **Implementere utover plan**: Lever det som ble planlagt, ikke mer
+1. **Implementera før analyse**: Les koden først — ikkje gjett
+2. **Hoppa over code-review**: Kvar fase MÅ gjennom `/code-review`
+3. **Droppa SW-bump**: Frontend-endringar utan bump → brukarar sit på gammal kode
+4. **Returnera 500 på ekstern API-feil**: AO og Nominatim kan feila — alltid degrader gracefully og kø lokalt
+5. **Over-engineering**: Hobby-prosjekt — enkle, driftssikre løysingar vinn
+6. **Implementera utover plan**: Lever det som vart planlagt, ikkje meir

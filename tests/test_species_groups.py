@@ -160,6 +160,15 @@ def test_artsgrupper_index_og_gruppe_11_json():
     assert grupper['8']['requiresPrivateSite'] is False
     assert '11' in grupper and grupper['11']['enabled'] is True
     assert grupper['11']['requiresPrivateSite'] is True
+    assert grupper['11']['hasOfflineSpecies'] is True
+    assert grupper['11']['speciesFile'] == '/data/artsgrupper/arter_11.json'
+
+    arter_11 = rot / 'arter_11.json'
+    assert arter_11.exists()
+    arter_liste = json.loads(arter_11.read_text(encoding='utf-8'))
+    assert len(arter_liste) > 50
+    assert any(a.get('norwegian') == 'elg' and a.get('nynorsk') == 'elg' for a in arter_liste)
+    assert any(a.get('norwegian') == 'rødrev' and a.get('nynorsk') == 'raudrev' for a in arter_liste)
 
     gruppe_11 = rot / 'gruppe_11.json'
     assert gruppe_11.exists()

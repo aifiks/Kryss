@@ -1,17 +1,17 @@
-# Ignorer miljøvariabler og lokale hemmeligheter
+# Ignorer miljøvariablar og lokale løyndomar
 .env
 /deploy.env
 
-# Fellestur-føderasjon: eget inbound-secret og peer-config.
-# Prod/staging lagrer disse på /data (docker-volum) uansett, ikke i
-# repo-mappen — men ekskludert her også i tilfelle noen kjører lokalt
-# uten env-override og filene havner i repo-roten.
+# Fellestur-føderasjon: eige inbound-secret og peer-config.
+# Prod/staging lagrar desse på /data (Docker-volum) uansett, ikkje i
+# repo-mappa — men ekskludert her òg i tilfelle nokon køyrer lokalt
+# utan env-override og filene hamnar i repo-rota.
 .fellestur_peer_secret
 fellestur_peer_secret.txt
 fellestur_peer_providers.json
 
-# Lokale SQLite-databaser (DB_PATH / LOCATION_DB_PATH ved lokal utvikling).
-# I drift ligger disse på docker-volumet /data, aldri i repo-mappen.
+# Lokale SQLite-databasar (DB_PATH / LOCATION_DB_PATH ved lokal utvikling).
+# I drift ligg desse på Docker-volumet /data (Synology NAS), aldri i repo-mappa.
 *.db
 *.db-journal
 *.db-wal
@@ -24,14 +24,15 @@ __pycache__/
 .coverage
 .pytest_cache/
 .DS_Store
-# .claude/ er lokal som hovedregel (sesjoner, settings.local.json,
-# prod-/deploy-skills). Unntaket er de tre som beskriver selve APPEN og
-# som bidragsytere trenger — de deles i repoet.
-# NB: unntakene må gjøres nivå for nivå; git traverserer ikke inn i en
-# katalog som er ignorert i sin helhet, så `.claude/` kan ikke stå alene.
-# NB2: har du `.claude/` i din egen globale gitignore, overstyrer den disse
-# unntakene for NYE filer — de tre ble derfor lagt til med `git add -f` én
-# gang. Sporede filer påvirkes ikke av gitignore, så de oppdateres normalt.
+
+# .claude/ er lokal som hovudregel (økter, settings.local.json,
+# prod-/deploy-skills). Unntaket er dei tre som skildrar sjølve APPEN og
+# som bidragsytarar treng — dei blir delte i repoet.
+# NB: unntaka må gjerast nivå for nivå; git traverserer ikkje inn i ein
+# katalog som er ignorert i sin heilskap, så `.claude/` kan ikkje stå åleine.
+# NB2: har du `.claude/` i din eigen globale gitignore, overstyrer ho desse
+# unntaka for NYE filer — dei tre vart difor lagde til med `git add -f` éin
+# gong. Spora filer blir ikkje påverka av gitignore, så dei blir oppdaterte normalt.
 .claude/*
 !.claude/agents/
 !.claude/skills/
@@ -44,10 +45,11 @@ __pycache__/
 .codex/
 .codex-tmp/
 
-# Arbeidsmapper fra andre AI-verktoy (Google AI Studio, Cursor, Copilot-agenter).
-# Planer og mellomnotater fra et verktoy er ikke en del av appen og skal ikke
-# folge med i en PR - se AGENTS.md.
+# Arbeidsmapper frå andre AI-verktøy (Google AI Studio, Antigravity, Cursor, Copilot-agentar).
+# Planar og mellomnotat frå eit verktøy er ikkje ein del av appen og skal ikkje
+# følgja med i ein commit/PR — sjå AGENTS.md.
 .aistudio/
+.antigravity/
 .cursor/
 .gemini/
 
@@ -61,6 +63,6 @@ tests/e2e_playwright/*debug*.js
 tests/e2e_playwright/screenshot-staging*.js
 tests/e2e_playwright/samsung-*.js
 
-# Playwright-testartefakter (regenereres ved hver kjøring)
+# Playwright-testartefaktar (regenererast ved kvar køyring)
 tests/e2e_playwright/test-results/
 tests/e2e_playwright/playwright-report/

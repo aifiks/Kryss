@@ -1,112 +1,126 @@
-# Instruksjoner for AI-agenter
+# Instruksjonar for AI-agentar – Kryss (`ao.ifix.no`)
 
-Denne fila er inngangen for AI-kodeverktøy som leser `AGENTS.md` fra rota —
-Codex, Cursor, Gemini CLI, Jules, Copilot-agenter, Aider og andre.
-Claude Code leser `CLAUDE.md` direkte.
+Denne fila er inngangen for AI-kodeverktøy som les `AGENTS.md` frå rota —
+Antigravity, Gemini CLI, Codex, Cursor, Jules, Copilot-agentar, Aider og andre.
+Claude Code les `CLAUDE.md` direkte.
 
-## Les disse to først
+## Les desse to først
 
-1. **`CLAUDE.md`** — autoritativ beskrivelse av arkitekturen: ruting i
-   `server.py`, hver backend-modul i `src/`, hver frontend-modul i
-   `public/js/`, miljøvariabler og versjoneringsrutinen. Den er detaljert med
-   vilje, og mye av den er kjøpt dyrt gjennom feil i produksjon. Les den før
-   du endrer kode, uansett hvor liten endringen ser ut.
-2. **`CONTRIBUTING.md`** — lokalt oppsett, de tre testsuitene, konvensjoner og
-   arbeidsflyt for pull requests.
+1. **`CLAUDE.md`** — autoritativ skildring av arkitekturen i **Kryss** (forka frå
+   `enkel-ao`): ruting i `server.py`, kvar backend-modul i `src/`, kvar
+   frontend-modul i `public/js/`, offline-first/SW-caching, lokal
+   taleattkjenning (`nb-whisper-base-ONNX`), miljøvariablar og
+   versjoneringsrutinen. Les ho før du endrar kode, uansett kor liten endringa
+   ser ut.
+2. **`CONTRIBUTING.md`** — lokalt oppsett, dei tre testsuitane, konvensjonar og
+   arbeidsflyt.
 
-Det som står der, gjelder også for deg. Denne fila gjentar bare det som
-erfaringsmessig går galt når en agent jobber i repoet.
+Det som står der, gjeld òg for deg. Denne fila gjentek berre det som
+erfaringsmessig går gale når ein agent jobbar i repoet.
 
-I tillegg ligger det ferdige arbeidsbeskrivelser i `.agents/skills/` —
-produkteiervurdering, arkitektur, utvikling, teststrategi og
-feature-livssyklus. Leser verktøyet ditt skills derfra, bruker det dem
-automatisk. Gjør det ikke det, er de verdt å lese som ren dokumentasjon av
-hvordan arbeidet er ment å gå.
+I tillegg ligg det ferdige arbeidsskildringar i `.agents/skills/` —
+produkteigarvurdering, løysingsarkitekt, utvikling, teststrategi,
+feature-livssyklus, ny artsgruppe og app-reklameplansje. Les verktøyet ditt
+skills derfrå, bruker det dei automatisk. Gjer det ikkje det, er dei verde å
+lesa som rein dokumentasjon av korleis arbeidet er meint å gå.
 
-**Denne fila skal ikke bli nok en kopi av `CLAUDE.md`.** Både `AGENTS.md` og
-`.github/copilot-instructions.md` var tidligere fulle duplikater av den, og
-begge rakk å bli år utdaterte — de beskrev endepunkter og en frontend som
-ikke lenger fantes. Skal noe arkitekturstoff endres, endres det i `CLAUDE.md`,
-og her står bare en peker.
+**Denne fila skal ikkje bli nok ein kopi av `CLAUDE.md`.** Skal noko
+arkitekturstoff endrast, endrast det i `CLAUDE.md`, og her står berre ein
+peikar.
 
-## Harde regler
+## Harde reglar
 
-- **Norsk bokmål** i kode-kommentarer, commit-meldinger, dokumentasjon og all
-  UI-tekst. Aldri nynorsk i koden — appen *viser* nynorske artsnavn som en
-  funksjon, men er selv skrevet på bokmål.
-- **Ingen `Co-Authored-By`** i commit-meldinger.
-- **Hold diffen så liten som oppgaven tillater.** Én PR løser én ting. Rør
-  ikke filer oppgaven ikke handler om.
-- **Utrulling til staging er alltid tillatt.** Bruk `deploy-staging-pi.sh` for
-  Pi-staging. Utrulling til produksjon krever eksplisitt godkjenning fra eieren.
-- **Ikke bump versjonsnummer i en PR.** Versjonen ligger på fire steder og
-  kolliderer i parallelle PR-er. Eieren bumper ved release — nevn bare i
-  PR-beskrivelsen at du har endret frontend.
+- **Nynorsk (med a-infinitiv) og pronomenet «me»** i kodekommentarar,
+  commit-meldingar, dokumentasjon, `CHANGELOG.md`, `public/changelog.html` og
+  nynorsk UI-tekst (`nn.js`). (Unntak: kanoniske arts- og feltverdiar som må
+  sendast som bokmål mot Artsobservasjoner.no).
+- **Ingen `Co-Authored-By`** i commit-meldingar.
+- **Hald diffen så liten som oppgåva tillèt.** Éi oppgåve løyser éin ting. Ikkje
+  rør filer oppgåva ikkje handlar om.
+- **Offline-first og tommelergonomi:** Kryss blir brukt einhands med tommel på
+  mobil i felt (ofte utan mobildekning). Nye funksjonar må ikkje bryta
+  offline-flyt, lokal kartcache, lokal taleattkjenning eller
+  tommelplassering.
+- **Lokal / staging-test før deploy til NAS:** Appen køyrer i Docker på
+  Synology DS923+ NAS bak Cloudflare (`ao.ifix.no`). Deploy til produksjon på
+  NAS-en krev eksplisitt godkjenning frå eigaren.
+- **Automatisk versjonering og endringslogg ved kvar kodeendring.** Følg
+  Semantic Versioning (`MAJOR.MINOR.PATCH`, start på `0.1.0`) — sjå `GEMINI.md`
+  og `.agent/rules/versjonering-og-endringslogg.md`. Å auka `MAJOR` (`0`) skal
+  ALDRI skje automatisk. Ved kvar endring: vurder `MINOR` (ny artsgruppe eller
+  større feltverktøy) vs. `PATCH` (feilretting, farge-/UI-justering eller
+  artslisteoppdatering), oppdater `package.json`, `public/js/version.js` og
+  synkroniserte HTML/SW-referansar (`CACHE_NAME` i `public/sw.js`), og legg
+  inn ny oppføring på nynorsk (a-infinitiv) øvst i `CHANGELOG.md` og
+  `public/changelog.html`.
 
-## Dette skal aldri følge med i en commit
+## Dette skal aldri følgja med i ein commit
 
-Verktøyet ditt lager arbeidsfiler. De hører hjemme hos deg, ikke i appen:
+Verktøyet ditt lagar arbeidsfiler. Dei høyrer heime hjå deg, ikkje i appen:
 
 - `.pytest_cache/`, `__pycache__/`, `.coverage`, `node_modules/`
-- `.aistudio/`, `.cursor/`, `.gemini/`, `.codex/` — planer, mellomnotater og
-  «brain»-artefakter fra et AI-verktøy
+- `.aistudio/`, `.cursor/`, `.gemini/`, `.codex/`, `.antigravity/` — planar,
+  mellomnotat og «brain»-artefaktar frå eit AI-verktøy
 - `tests/e2e_playwright/test-results/`, `playwright-report/`
 
 Alt dette står i `.gitignore`. Bruker du `git add -A`, får du likevel med deg
-ting som allerede er sporet, eller som en global gitignore skjuler for deg —
-**se gjennom `git status` og `git diff --cached` før du commiter.**
+ting som allereie er spora, eller som ein global gitignore skjuler for deg —
+**sjå gjennom `git status` og `git diff --cached` før du commitar.**
 
-## Ikke rør disse
+## Ikkje rør desse
 
-- **`.claude/`** — de tre sporede filene (`agents/test.md`,
+- **`.claude/`** — dei tre spora filene (`agents/test.md`,
   `skills/agent-software-developer/`, `skills/agent-solution-architect/`)
-  er en delt del av repoet og beskriver appens egne konvensjoner. Resten av
-  `.claude/` er lokal og ignorert. Har ditt verktøy ryddet bort de sporede
-  filene lokalt, skal den slettingen **ikke** commites. Fikk du dem likevel
+  er ein del av repoet og skildrar konvensjonane til appen. Resten av
+  `.claude/` er lokal og ignorert. Har verktøyet ditt rydda bort dei spora
+  filene lokalt, skal den slettinga **ikkje** commitast. Fekk du dei likevel
   med:
 
   ```bash
-  git checkout main -- .claude/          # hent dem tilbake i en PR
+  git checkout main -- .claude/          # hent dei tilbake
   git update-index --skip-worktree .claude/agents/test.md \
       .claude/skills/agent-software-developer/SKILL.md \
       .claude/skills/agent-solution-architect/SKILL.md
   ```
 
-  Den siste kommandoen gjør at git slutter å se lokale endringer i filene, så
-  de ikke sniker seg inn i en senere commit. (`.gitignore` hjelper ikke her —
-  den gjelder bare filer som ikke allerede er sporet.)
+  Den siste kommandoen gjer at git sluttar å sjå lokale endringar i filene, så
+  dei ikkje snik seg inn i ein seinare commit. (`.gitignore` hjelper ikkje her —
+  den gjeld berre filer som ikkje allereie er spora.)
 
-- **Filrettigheter på skript.** `*.sh` i rota skal være kjørbare (`100755`).
-  Noen verktøy og filoverføringer nullstiller dette til `100644`, og da feiler
-  `./update-ao-pi.sh` med «permission denied» hos eieren. Sjekk med
-  `git diff --summary` at det ikke står `mode change` i diffen din.
+- **Filrettar på skript.** `*.sh` i rota skal vera køyrbare (`100755`).
+  Nokre verktøy og filoverføringar nullstiller dette til `100644`, og då feilar
+  oppdateringsskripta på NAS-en med «permission denied». Sjekk med
+  `git diff --summary` at det ikkje står `mode change` i diffen din.
 
-## Eksterne API-er — vær forsiktig
+## Eksterne API-ar — ver forsiktig
 
-Appen snakker med Artsobservasjoner.no, Artsdatabanken og OpenStreetMap
-Nominatim. Dette er gratis tjenester vi er gjester hos.
+Appen snakkar med Artsobservasjoner.no, Artsdatabanken og OpenStreetMap
+Nominatim. Dette er gratistenester me er gjester hjå.
 
-- **Aldri lastetesting** mot de ekte tjenestene. Bruk `docker-compose`-mocken.
-- **Ikke legg inn kall som skalerer med antall brukere.** Et kall per
-  brukerøkt mot et eksternt API er ikke en liten detalj — det er trafikken
-  vår ganget med brukermassen. Data som er like for alle brukere skal hentes
-  én gang av en cron-jobb eller et verktøy i `tools/`, ikke av hver klient.
-  `tools/import_ao_locations.py` er mønsteret.
-- **Eksterne feil skal gi degradert svar** — status 200 med tom liste, aldri
-  en 500. AO og Nominatim feiler jevnlig, og appen skal overleve det.
-- **Ikke skriv til filer i `public/data/` under kjøring.** De er en del av
-  docker-imaget og forsvinner ved neste rebuild.
+- **Aldri lasttesting** mot dei ekte tenestene. Bruk lokal mock eller testdata.
+- **Ikkje legg inn kall som skalerer med antal brukarar.** Eit kall per
+  brukarøkt mot eit eksternt API er ikkje ein liten detalj — det er trafikken
+  vår gonga med brukarmassen. Data som er like for alle brukarar skal hentast
+  éin gong av ein cron-jobb eller eit verktøy i `tools/` (t.d.
+  `tools/sync_species_group_lists.py` eller `tools/import_ao_locations.py`),
+  ikkje av kvar klient.
+- **Eksterne feil skal gi degradert svar** — status 200 med tom liste eller
+  lokal kø, aldri ein 500. AO og Nominatim feilar jamleg, og appen skal
+  overleva det utan dekning.
+- **Ikkje skriv til filer i `public/data/` under køyring.** Dei er ein del av
+  Docker-imaget og forsvinn ved neste rebuild.
 
-## Før du åpner PR
+## Før du avsluttar / opnar PR
 
 ```bash
 python3 -m pytest --maxfail=3   # backend
-npm test                        # vitest — MÅ kjøres fra repo-roten
+npm test                        # vitest — MÅ køyrast frå repo-rota
 ```
 
-`npm test` betyr vitest fra rota og Playwright inne i
-`tests/e2e_playwright/`. Playwright-suiten har kjente, pre-eksisterende feil
-og ingen «alt grønt»-tilstand — kjør den før endringen din også, og
-sammenlign, ellers jakter du på feil du ikke har innført.
+`npm test` tyder vitest frå rota og Playwright inne i
+`tests/e2e_playwright/`. Sjekk tilstanden på Playwright-suiten før endringa di
+òg, slik at du skil eventuelle eksisterande avvik frå nye regresjonar.
 
-Beskriv i PR-en: **hva** er endret, **hvorfor**, og **hvordan er det testet.**
+Skildra tydeleg: **kva** er endra, **kvifor**, **korleis det er testa**, og
+stadfest at versjonsnummer og `CHANGELOG.md` / `public/changelog.html` er
+oppdaterte.

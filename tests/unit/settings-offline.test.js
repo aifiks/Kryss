@@ -49,5 +49,12 @@ describe('Offline mode protection for force-update-btn in footer', () => {
     expect(forceUpdateJs).toContain("cache: 'reload'");
     expect(forceUpdateJs).toContain('reloadTargets');
   });
-});
 
+  it('har fjernet Tema-velgeren og lagt til Tommeltastatur-bryter i Innstillinger', () => {
+    expect(settingsHtml).not.toContain('id="theme-seg"');
+    expect(settingsHtml).not.toContain('data-theme-value=');
+    expect(settingsHtml).toContain('id="thumb-kb-toggle"');
+    expect(settingsHtml).toContain('ao_thumb_kb_v2');
+    expect(settingsHtml).toContain('settings.thumb_kb.label');
+  });
+});

@@ -189,11 +189,16 @@ body.layout-tommel.page-report .app-header {
 body.layout-tommel.page-report .app-header .title {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 0;
   min-width: 0;
 }
 
+body.layout-tommel.page-report .app-header .app-logo-badge {
+  margin-right: 6px;
+}
+
 body.layout-tommel.page-report #app-title {
+  margin-right: 8px;
   font-size: 16px !important;
   font-weight: 700 !important;
   letter-spacing: -0.02em;
@@ -201,15 +206,62 @@ body.layout-tommel.page-report #app-title {
   white-space: nowrap;
 }
 
-/* Kun størrelse/form – fargene fra 4-components.css beholdes i mørk og lys modus */
-body.layout-tommel.page-report .mode-pill,
-body.layout-tommel.page-report .offline-toggle-pill {
-  height: 28px !important;
-  padding: 0 8px !important;
-  border-radius: 7px !important;
-  font-size: 11.5px !important;
+/* Samlet todelt kapsel [ Felt ⇄ | Hybrid ] – fargene fra 4-components.css beholdes i mørk og lys modus */
+body.layout-tommel.page-report .app-header .mode-pill,
+body.layout-tommel.page-report .app-header #offline-mode-toggle {
+  min-width: 0 !important;
+  min-height: 29px !important;
+  height: 29px !important;
+  padding: 0 9px !important;
+  margin: 0 !important;
+  font-size: 12px !important;
   font-weight: 600 !important;
+  line-height: 1 !important;
   box-shadow: none !important;
+}
+
+body.layout-tommel.page-report .app-header .mode-pill {
+  border-radius: 9px 0 0 9px !important;
+  border-right: none !important;
+  gap: 5px;
+}
+
+body.layout-tommel.page-report .app-header #offline-mode-toggle {
+  border-radius: 0 9px 9px 0 !important;
+  border-left-width: 1px !important;
+  border-left-color: var(--felt-border-strong) !important;
+  gap: 0;
+}
+
+body.layout-tommel.page-report .app-header:not([data-komprimering='4']) #offline-mode-toggle::before {
+  display: none;
+}
+
+body.layout-tommel.page-report .app-header[data-komprimering='4'] #offline-mode-toggle {
+  padding: 0 8px !important;
+}
+
+body.layout-tommel.page-report .app-header .mode-pill:hover,
+body.layout-tommel.page-report .app-header #offline-mode-toggle:hover {
+  transform: none !important;
+  opacity: 0.92;
+}
+
+.felt-lang-flag {
+  display: block;
+  width: 22px;
+  height: 18px;
+  object-fit: contain;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.felt-option-ao-img {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  object-fit: contain;
 }
 
 body.layout-tommel.page-report .header-actions {
@@ -1640,9 +1692,18 @@ body.layout-tommel.page-report.theme-light .felt-count-block.is-disabled {
   min-width: 0;
 }
 
+.felt-age-col {
+  flex: 1.24 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
 .felt-age-scroll {
   position: relative;
-  flex: 1.24 1 0;
+  flex: 0 0 auto;
+  width: 100%;
   min-width: 0;
   display: flex;
   flex-wrap: nowrap;
@@ -1659,6 +1720,27 @@ body.layout-tommel.page-report.theme-light .felt-count-block.is-disabled {
 
 .felt-age-scroll::-webkit-scrollbar {
   display: none;
+}
+
+.felt-age-scroll-track {
+  position: relative;
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--felt-border);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.felt-age-scroll-thumb {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 30%;
+  border-radius: 999px;
+  background: var(--felt-ink-muted);
+  opacity: 0.72;
 }
 
 .felt-age-scroll.is-dragging-scroll {
@@ -1696,7 +1778,9 @@ body.layout-tommel.page-report.theme-light .felt-count-block.is-disabled {
 }
 
 .felt-gender-group[hidden],
+.felt-age-col[hidden],
 .felt-age-scroll[hidden],
+.felt-age-scroll-track[hidden],
 .felt-attr-sep[hidden],
 .felt-attr-row[hidden],
 .felt-quick-pill[hidden],

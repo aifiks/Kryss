@@ -19,7 +19,7 @@
  *    (med Send inn-boksen rett under lista, i tillegg til egen Send inn-fane).
  */
 
-import { t } from './i18n.js?v=v1.75.27';
+import { t, getLanguage, setLanguage } from './i18n.js?v=v1.75.27';
 import {
   loadActivityPills,
   saveActivityPills,
@@ -1805,19 +1805,17 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   }
 
   // ------------------------------------------------------------------
-  // 2. Toppknapper (H/V tommelgrep, lys/mørk modus og bytt til vanlig modus)
+  // 2. Toppknapper (H/V tommelgrep, språkflagg, lys/mørk modus)
   // ------------------------------------------------------------------
   const handBtn = document.createElement('button');
   handBtn.type = 'button';
   handBtn.className = 'felt-top-btn';
   handBtn.id = 'felt-hand-btn';
 
-  const layoutBtn = document.createElement('button');
-  layoutBtn.type = 'button';
-  layoutBtn.className = 'felt-top-btn';
-  layoutBtn.id = 'felt-layout-btn';
-  layoutBtn.innerHTML =
-    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>';
+  const langBtn = document.createElement('button');
+  langBtn.type = 'button';
+  langBtn.className = 'felt-top-btn';
+  langBtn.id = 'felt-lang-btn';
 
   const themeBtn = document.createElement('button');
   themeBtn.type = 'button';
@@ -1828,7 +1826,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
   if (headerActions) {
     headerActions.prepend(themeBtn);
-    headerActions.prepend(layoutBtn);
+    headerActions.prepend(langBtn);
     headerActions.prepend(handBtn);
   }
 
@@ -2004,7 +2002,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     </div>
 
     <div class="felt-attr-row" id="felt-attr-row" role="group">
-      <div class="felt-age-scroll" id="felt-age-scroll" role="group"></div>
+      <div class="felt-age-col" id="felt-age-col">
+        <div class="felt-age-scroll" id="felt-age-scroll" role="group"></div>
+        <div class="felt-age-scroll-track" id="felt-age-scroll-track" aria-hidden="true" hidden>
+          <div class="felt-age-scroll-thumb" id="felt-age-scroll-thumb"></div>
+        </div>
+      </div>
       <span class="felt-attr-sep" id="felt-attr-sep" aria-hidden="true"></span>
       <div class="felt-gender-group" id="felt-gender-group" role="group">
         ${GENDER_QUICK_PILLS.map(
@@ -2039,7 +2042,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   const countStatus = cockpitGrid.querySelector('#felt-count-status');
   const attrRow = cockpitGrid.querySelector('#felt-attr-row');
   const attrSep = cockpitGrid.querySelector('#felt-attr-sep');
+  const ageColEl = cockpitGrid.querySelector('#felt-age-col');
   const ageScrollEl = cockpitGrid.querySelector('#felt-age-scroll');
+  const ageScrollTrack = cockpitGrid.querySelector('#felt-age-scroll-track');
+  const ageScrollThumb = cockpitGrid.querySelector('#felt-age-scroll-thumb');
   const genderGroupEl = cockpitGrid.querySelector('#felt-gender-group');
   const groupExtraRow = cockpitGrid.querySelector('#felt-group-extra-row');
   const unitBtn = cockpitGrid.querySelector('#felt-btn-unit');
@@ -2056,6 +2062,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   initRullehint(ageScrollEl);
 
   let renderedAgeSig = '';
+  let isBirdAgeTrack = true;
   let ageScrollAnimId = 0;
   let ageScrollRafId = 0;
   let ageScrollAnimMode = null;
@@ -2064,6 +2071,24 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   let lastAgeScrollSpeciesKey = '';
   let userScrolledAge = false;
   let suppressNextAgeScrollAnim = false;
+
+  function syncAgeScrollIndicator() {
+    if (!ageScrollTrack || !ageScrollThumb) return;
+    const clientW = ageScrollEl.clientWidth || 0;
+    const scrollW = ageScrollEl.scrollWidth || 0;
+    const show = isBirdAgeTrack && !ageScrollEl.hidden && clientW > 0 && scrollW > clientW + 2;
+    ageScrollTrack.hidden = !show;
+    if (!show) return;
+    const maxScroll = Math.max(1, scrollW - clientW);
+    const ratio = Math.max(0.18, Math.min(1, clientW / scrollW));
+    const widthPct = ratio * 100;
+    const progress = Math.max(0, Math.min(1, (ageScrollEl.scrollLeft || 0) / maxScroll));
+    const leftPct = progress * (100 - widthPct);
+    ageScrollThumb.style.width = `${widthPct.toFixed(2)}%`;
+    ageScrollThumb.style.left = `${leftPct.toFixed(2)}%`;
+  }
+
+  ageScrollEl.addEventListener('scroll', syncAgeScrollIndicator, { passive: true });
 
   function getSelectedSpeciesKey() {
     const sp = appState.selectedSpecies;
@@ -2139,16 +2164,19 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     new ResizeObserver(() => {
       if (!isAgeScrollVisible()) {
         noteAgeScrollHidden();
+        syncAgeScrollIndicator();
         return;
       }
       if (pendingAgeScrollAnim) {
         onAgeScrollMaybeVisible({ justBecameVisible: ageScrollWasHidden });
+        syncAgeScrollIndicator();
         return;
       }
       ageScrollWasHidden = false;
       if (!userScrolledAge && !ageScrollAnimId && !ageScrollRafId) {
         positionAgeScrollToDefault({ animate: false });
       }
+      syncAgeScrollIndicator();
     }).observe(ageScrollEl);
   }
 
@@ -2242,12 +2270,14 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (!animate || reducedMotion || typeof requestAnimationFrame !== 'function') {
       ageScrollEl.scrollLeft = target;
       oppdaterRullehint(ageScrollEl);
+      syncAgeScrollIndicator();
       return;
     }
 
     if (!isAgeScrollVisible()) {
       ageScrollWasHidden = true;
       pendingAgeScrollAnim = fromStart ? 'intro' : 'reset';
+      syncAgeScrollIndicator();
       return;
     }
 
@@ -2255,6 +2285,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (fromStart && initialStart > 0) {
       ageScrollEl.scrollLeft = initialStart;
       oppdaterRullehint(ageScrollEl);
+      syncAgeScrollIndicator();
     }
 
     const startLeft = initialStart;
@@ -2265,6 +2296,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       ageScrollRafId = 0;
       if (!isAgeScrollVisible()) {
         noteAgeScrollHidden();
+        syncAgeScrollIndicator();
         return;
       }
       const finalTarget = getDefaultAgeScrollLeft();
@@ -2273,12 +2305,14 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         ageScrollAnimMode = null;
         ageScrollEl.scrollLeft = 0;
         oppdaterRullehint(ageScrollEl);
+        syncAgeScrollIndicator();
         return;
       }
       if (!fromStart && Math.abs(finalTarget - startLeft) <= 1) {
         ageScrollAnimMode = null;
         ageScrollEl.scrollLeft = finalTarget;
         oppdaterRullehint(ageScrollEl);
+        syncAgeScrollIndicator();
         return;
       }
       const durationMs = 1500;
@@ -2289,6 +2323,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       const step = (now) => {
         if (!isAgeScrollVisible()) {
           noteAgeScrollHidden();
+          syncAgeScrollIndicator();
           return;
         }
         const current = typeof now === 'number' ? now : Date.now();
@@ -2308,6 +2343,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         }
         ageScrollEl.scrollLeft = progress >= 1 ? finalTarget : nextLeft;
         oppdaterRullehint(ageScrollEl);
+        syncAgeScrollIndicator();
         if (progress < 1) {
           ageScrollAnimId = requestAnimationFrame(step);
         } else {
@@ -2315,6 +2351,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           ageScrollAnimMode = null;
           ageScrollEl.scrollLeft = finalTarget;
           oppdaterRullehint(ageScrollEl);
+          syncAgeScrollIndicator();
         }
       };
       ageScrollAnimId = requestAnimationFrame(step);
@@ -2324,6 +2361,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   function syncAgePillButtons() {
     const configs = buildAgePillConfigs();
     const isWordAges = configs.length > 0 && !configs.some((c) => c.value === '1K');
+    isBirdAgeTrack = !isWordAges;
     ageScrollEl.classList.toggle('is-word-ages', isWordAges);
     const sig = configs.map((c) => `${c.value}:${c.label}`).join('|');
     if (sig !== renderedAgeSig) {
@@ -2337,6 +2375,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       ageScrollEl.setAttribute('aria-label', t('felt.detail.age'));
       positionAgeScrollToDefault({ animate: false });
     }
+    syncAgeScrollIndicator();
   }
 
   // ------------------------------------------------------------------
@@ -3442,9 +3481,18 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     themeBtn.innerHTML = isDark
       ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>'
       : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
-    const stdLbl = t('main.nav.layout_standard');
-    layoutBtn.title = stdLbl;
-    layoutBtn.setAttribute('aria-label', stdLbl);
+
+    const lang = getLanguage();
+    const isNb = lang === 'nb';
+    if (langBtn.dataset.lang !== lang) {
+      langBtn.dataset.lang = lang;
+      langBtn.innerHTML = isNb
+        ? '<img class="felt-lang-flag felt-lang-flag-nb" src="/assets/aistudio/image_8a59cc59.png" width="22" height="19" alt="" aria-hidden="true">'
+        : '<svg class="felt-lang-flag felt-lang-flag-nn" viewBox="0 0 22 16" width="22" height="16" aria-hidden="true"><rect width="22" height="16" rx="2" fill="#ba0c2f"/><rect x="6" width="4" height="16" fill="#ffffff"/><rect y="6" width="22" height="4" fill="#ffffff"/><rect x="7" width="2" height="16" fill="#00205b"/><rect y="7" width="22" height="2" fill="#00205b"/></svg>';
+    }
+    const langLbl = t(isNb ? 'felt.lang.aria_nb' : 'felt.lang.aria_nn');
+    langBtn.title = langLbl;
+    langBtn.setAttribute('aria-label', langLbl);
 
     const locChangeBtn = document.getElementById('loc-change-btn');
     if (locChangeBtn) locChangeBtn.textContent = t('felt.site.change');
@@ -3630,6 +3678,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const ageVal = dom.ageSelect?.value || '';
     const ageButtons = ageScrollEl.querySelectorAll('[data-felt-age]');
     const hasAges = ageButtons.length > 0;
+    if (ageColEl) ageColEl.hidden = !hasAges;
     ageScrollEl.hidden = !hasAges;
     ageButtons.forEach((btn) => {
       const val = btn.dataset.feltAge;
@@ -3639,6 +3688,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       btn.disabled = disabled;
     });
     oppdaterRullehint(ageScrollEl);
+    syncAgeScrollIndicator();
 
     const spKey = getSelectedSpeciesKey();
     if (!spKey) {
@@ -4071,49 +4121,29 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
     setActiveTab('menu');
     const aoStatusText = document.getElementById('ao-status-dot')?.textContent?.trim() || '';
-    const hand = getCurrentHand();
-    const isDark = !document.body.classList.contains('theme-light');
-    const useThumb = isThumbKbEnabled();
 
     const menuIcon = (svgInner) =>
       `<span class="felt-option-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${svgInner}</svg></span>`;
 
     const icons = {
-      hand: menuIcon('<path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>'),
-      keyboard: menuIcon('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h.01M12 13h.01M16 13h.01M7 16h10"/>'),
-      theme: isDark
-        ? menuIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>')
-        : menuIcon('<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>'),
-      group: menuIcon('<path d="M16 7h.01"/><path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20"/><path d="m20 7 2 .5-2 .5"/><path d="M10 18v3"/><path d="M14 17.75V21"/><path d="M7 18a6 6 0 0 0 3.84-10.61"/>'),
-      account: menuIcon('<circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>'),
-      ao: menuIcon('<circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'),
-      alerts: menuIcon('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'),
-      settings: menuIcon('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>'),
-      layout: menuIcon('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/>'),
       about: menuIcon('<circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'),
-      terms: menuIcon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/>'),
-      changelog: menuIcon('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>'),
-      update: menuIcon('<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>'),
+      alerts: menuIcon('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'),
+      account: menuIcon('<circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>'),
+      ao: '<span class="felt-option-icon" aria-hidden="true"><img src="/img/ao-favicon.png" width="18" height="18" alt="" class="felt-option-ao-img"></span>',
+      settings: menuIcon('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>'),
     };
 
+    // Sortert frå nedst til øvst: 1. Innstillingar, 2. Artsobservasjoner, 3. AO-konto, 4. Varsel, 5. Om
     const html = `
       <div class="felt-option-list">
-        <button type="button" class="felt-option-btn" id="felt-m-hand">
-          <span class="felt-option-main">${icons.hand}<span>${escapeHtml(t('felt.menu.hand'))}</span></span>
-          <span class="felt-option-sub">${escapeHtml(hand === 'left' ? t('felt.menu.hand_left') : t('felt.menu.hand_right'))} ⇄</span>
-        </button>
-        <button type="button" class="felt-option-btn" id="felt-m-kb">
-          <span class="felt-option-main">${icons.keyboard}<span>${escapeHtml(t('felt.menu.keyboard'))}</span></span>
-          <span class="felt-option-sub">${escapeHtml(useThumb ? t('felt.kb.use_thumb') : t('felt.kb.use_system'))} ⇄</span>
-        </button>
-        <button type="button" class="felt-option-btn" id="felt-m-theme">
-          <span class="felt-option-main">${icons.theme}<span>${escapeHtml(t('felt.menu.theme'))}</span></span>
-          <span class="felt-option-sub">${escapeHtml(isDark ? t('settings.theme.dark') : t('settings.theme.light'))} ⇄</span>
-        </button>
-        <button type="button" class="felt-option-btn" id="felt-m-group">
-          <span class="felt-option-main">${icons.group}<span>${escapeHtml(t('felt.menu.species_group'))}</span></span>
-          <span class="felt-option-sub">${escapeHtml(document.getElementById('species-group-icon')?.textContent || '🦉')} →</span>
-        </button>
+        <a href="/om.html" class="felt-option-btn">
+          <span class="felt-option-main">${icons.about}<span>${escapeHtml(t('felt.menu.about'))}</span></span>
+          <span class="felt-option-sub">→</span>
+        </a>
+        <a href="/varsler.html" class="felt-option-btn">
+          <span class="felt-option-main">${icons.alerts}<span>${escapeHtml(t('index.varsler_link'))}</span></span>
+          <span class="felt-option-sub">→</span>
+        </a>
         <a href="/profil.html" class="felt-option-btn">
           <span class="felt-option-main">${icons.account}<span>${escapeHtml(t('felt.menu.account'))}</span></span>
           <span class="felt-option-sub">${escapeHtml(aoStatusText)} →</span>
@@ -4122,68 +4152,14 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           <span class="felt-option-main">${icons.ao}<span>${escapeHtml(t('main.nav.artsobservasjoner'))}</span></span>
           <span class="felt-option-sub">→</span>
         </a>
-        <a href="/varsler.html" class="felt-option-btn">
-          <span class="felt-option-main">${icons.alerts}<span>${escapeHtml(t('index.varsler_link'))}</span></span>
-          <span class="felt-option-sub">→</span>
-        </a>
         <a href="/settings.html" class="felt-option-btn">
           <span class="felt-option-main">${icons.settings}<span>${escapeHtml(t('settings.title'))}</span></span>
           <span class="felt-option-sub">→</span>
         </a>
-        <button type="button" class="felt-option-btn" id="felt-m-standard">
-          <span class="felt-option-main">${icons.layout}<span>${escapeHtml(t('felt.menu.standard_layout'))}</span></span>
-          <span class="felt-option-sub">→</span>
-        </button>
-        <a href="/om.html" class="felt-option-btn">
-          <span class="felt-option-main">${icons.about}<span>${escapeHtml(t('felt.menu.about'))}</span></span>
-          <span class="felt-option-sub">→</span>
-        </a>
-        <a href="/vilkar.html" class="felt-option-btn">
-          <span class="felt-option-main">${icons.terms}<span>${escapeHtml(t('felt.menu.terms'))}</span></span>
-          <span class="felt-option-sub">→</span>
-        </a>
-        <a href="/changelog.html" class="felt-option-btn">
-          <span class="felt-option-main">${icons.changelog}<span>${escapeHtml(t('felt.menu.changelog'))}</span></span>
-          <span class="felt-option-sub">→</span>
-        </a>
-        <button type="button" class="felt-option-btn" id="felt-m-update">
-          <span class="felt-option-main">${icons.update}<span>${escapeHtml(t('felt.menu.update'))}</span></span>
-          <span class="felt-option-sub">→</span>
-        </button>
       </div>
     `;
 
-    openCustomSheet('menu', t('felt.sheet.menu_title'), html, (body) => {
-      body.querySelector('#felt-m-hand').addEventListener('click', () => {
-        setCurrentHand(getCurrentHand() === 'right' ? 'left' : 'right');
-        syncAll();
-        activeSheetKind = null;
-        openMenuSheet();
-      });
-      body.querySelector('#felt-m-kb').addEventListener('click', () => {
-        setThumbKbEnabled(!isThumbKbEnabled());
-        applyInputMode();
-        activeSheetKind = null;
-        openMenuSheet();
-      });
-      body.querySelector('#felt-m-theme').addEventListener('click', () => {
-        toggleQuickTheme();
-        activeSheetKind = null;
-        openMenuSheet();
-      });
-      body.querySelector('#felt-m-group').addEventListener('click', () => {
-        closeSheet();
-        document.getElementById('species-group-trigger')?.click();
-      });
-      body.querySelector('#felt-m-standard').addEventListener('click', () => {
-        try { localStorage.setItem('ao_layout_v1', 'standard'); } catch { /* ignorer */ }
-        window.location.reload();
-      });
-      body.querySelector('#felt-m-update').addEventListener('click', () => {
-        closeSheet();
-        document.getElementById('force-update-btn')?.click();
-      });
-    });
+    openCustomSheet('menu', t('felt.sheet.menu_title'), html);
   }
 
   function toggleQuickTheme() {
@@ -4207,13 +4183,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     syncAll();
   });
 
-  themeBtn.addEventListener('click', toggleQuickTheme);
-  layoutBtn.addEventListener('click', () => {
-    try { localStorage.setItem('ao_layout_v1', 'standard'); } catch { /* ignorer */ }
-    if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
-      window.location.reload();
-    }
+  langBtn.addEventListener('click', () => {
+    const nextLang = getLanguage() === 'nn' ? 'nb' : 'nn';
+    setLanguage(nextLang);
+    syncAll();
   });
+
+  themeBtn.addEventListener('click', toggleQuickTheme);
 
   emptySiteCard.addEventListener('click', openSiteSheet);
   emptySiteCard.addEventListener('keydown', (e) => {
@@ -4622,6 +4598,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
   document.addEventListener('i18n:language-changed', () => {
     if (!card.isConnected) return;
+    if (appState.selectedSpecies && dom.input) {
+      dom.input.value = speciesDisplayName(appState.selectedSpecies);
+    }
     syncAll();
   });
   document.addEventListener('obs:utkast-gjenopprettet', () => {

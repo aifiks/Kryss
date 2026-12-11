@@ -37,8 +37,9 @@ _FALLBACK_GRUPPER = (
         'icon': '🦌',
         'enabled': True,
         'requiresPrivateSite': True,
-        'hasOfflineSpecies': False,
+        'hasOfflineSpecies': True,
         'csvTemplate': 'standard',
+        'speciesFile': '/data/artsgrupper/arter_11.json',
     },
 )
 

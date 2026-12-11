@@ -563,6 +563,65 @@ describe('enrichAoSpeciesResults', () => {
     expect(enriched[0].scientificName).toBe('Alces alces');
     expect(enriched[0].antallFunn).toBeUndefined();
   });
+
+  it('støtter feilstaving, nynorsk og frekvensrangering i pattedyr (speciesGroup 11) via arter_11.json uten å blande inn fugl', async () => {
+    const fs = await import('fs');
+    const path = await import('path');
+    const arter11 = JSON.parse(
+      fs.readFileSync(path.resolve(__dirname, '../../public/data/artsgrupper/arter_11.json'), 'utf-8')
+    );
+    const indexJson = JSON.parse(
+      fs.readFileSync(path.resolve(__dirname, '../../public/data/artsgrupper/index.json'), 'utf-8')
+    );
+
+    fetchMock.mockImplementation(async (url) => {
+      if (String(url).includes('/data/artsgrupper/arter_11.json')) {
+        return { ok: true, json: async () => arter11 };
+      }
+      if (String(url).includes('/data/artsgrupper/index.json')) {
+        return { ok: true, json: async () => indexJson };
+      }
+      if (String(url).includes('/data/norske_arter.json')) {
+        return { ok: true, json: async () => testSpecies };
+      }
+      return { ok: true, json: async () => [] };
+    });
+
+    const { searchOfflineGroupSpecies } = await import('../../public/js/species_offline.js');
+    const { sokArter } = await import('../../public/js/species-search.js');
+
+    const typocases = [
+      ['ekg', 'elg'],
+      ['rpdyr', 'rådyr'],
+      ['rødrrv', 'rødrev'],
+      ['raudrve', 'rødrev'],
+      ['grevlnig', 'grevling'],
+      ['ekron', 'ekorn'],
+      ['pigsvin', 'piggsvin'],
+      ['bevre', 'bever'],
+      ['hjrot', 'hjort'],
+      ['miskus', 'moskusfe'],
+    ];
+
+    for (const [feilStaving, forventetBokmal] of typocases) {
+      const direkte = await searchOfflineGroupSpecies('11', feilStaving, false, 'nn');
+      expect(direkte.length, `Forventet treff på "${feilStaving}"`).toBeGreaterThan(0);
+      expect(direkte[0].taxonName).toBe(forventetBokmal);
+      expect(String(direkte[0].speciesGroupId)).toBe('11');
+
+      const sok = await sokArter(feilStaving, { speciesGroup: '11', userLanguage: 'nn' });
+      expect(sok.source).toBe('offline');
+      expect(sok.results[0].taxonName).toBe(forventetBokmal);
+      expect(String(sok.results[0].speciesGroupId)).toBe('11');
+    }
+
+    // Fuglenavn skal ikke returnere treff i pattedyrmodus (verken direkte eller via fuglebasen)
+    const fuglDirekte = await searchOfflineGroupSpecies('11', 'kjøttmeis', false, 'nb');
+    expect(fuglDirekte).toEqual([]);
+    const fuglSok = await sokArter('kjøttmeis', { speciesGroup: '11', forceOffline: true, userLanguage: 'nb' });
+    expect(fuglSok.results).toEqual([]);
+    expect(fuglSok.source).toBe('offline_empty');
+    expect(fuglSok.hasOfflineList).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalledWith('/data/norske_arter.json');
+  });
 });
-
-

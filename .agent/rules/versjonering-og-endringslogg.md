@@ -1,0 +1,43 @@
+---
+trigger: always_on
+---
+
+# Versjonering og endringslogg (Kryss)
+
+Følg alltid Semantic Versioning (`MAJOR.MINOR.PATCH`), med start på `0.1.0`. Kvar gong kode blir endra, skal versjonsnummeret og endringsloggen oppdaterast automatisk etter desse reglane:
+
+### 1. Reglar for versjonsnummer (`MAJOR.MINOR.PATCH`)
+- **MAJOR (`0` → `1`):** Skal ALDRI aukast automatisk. Behald `0` heilt til brukaren eksplisitt gir beskjed om at appen er klar for `1.0.0`.
+- **MINOR (`0.X.0`):** Auk med `+1` (og nullstill `PATCH` til `0`) når det blir lagt til ny funksjonalitet eller nye artsgrupper (t.d. pattedyr, sommerfuglar, plantar, nye eksportverktøy eller større UI-modular).
+- **PATCH (`0.1.X`):** Auk med `+1` ved feilrettingar, justering av eksisterande UI/fargar/layout, oppdatering av artslister/namn eller ytelsesforbetringar utan ny funksjonalitet.
+
+### 2. Kor versjonen skal oppdaterast
+Sørg for at versjonsnummeret alltid er synkronisert på alle relevante stader i prosjektet ved kvar endring:
+- `package.json` (`"version"`)
+- `public/js/version.js` (`VERSION` og `APP_VERSION`, som visast i «Om»-sida, hjelp og footer)
+- Inline `VERSION` og versjonerte ressursreferansar (`?v=X.Y.Z`) i `public/index.html`, `public/arter.html`, `public/map.html`, `public/js/offline-db.js` (`SERVICE_WORKER_URL`) og `public/style.css`
+- `CACHE_NAME` i `public/sw.js` (auk `enkel-ao-vNN` ved frontend-endringar slik at installerte PWA-ar hentar ny kode)
+- Øvst i `CHANGELOG.md` og `public/changelog.html`
+
+### 3. Reglar for `CHANGELOG.md` (og `public/changelog.html`)
+- Skriv alle endringar på **nynorsk** (med a-infinitiv).
+- Bruk datoformat `ÅÅÅÅ-MM-DD`.
+- Grupper endringane under `### Lagt til`, `### Endra` og `### Retta`.
+- Hald skildringane korte, konkrete og forståelege for sluttbrukarar i felt.
+
+**Eksempel på format i `CHANGELOG.md`:**
+```markdown
+## [0.2.0] - 2026-12-11
+### Lagt til
+- Støtte for pattedyr som eiga artsgruppe.
+### Endra
+- Oppdatert fargepalett og luft mellom knappar for betre tommelbruk i felt.
+### Retta
+- Fiksa visning av lokalitetsfarge når GPS-posisjon er aktiv.
+```
+
+### 4. Obligatorisk sjekk før svar
+Ikkje rekn ei kodeendring som ferdig før du har:
+1. Vurdert om endringa er `MINOR` eller `PATCH`.
+2. Oppdatert versjonsnummeret i koden og `package.json` (samt `CACHE_NAME` i `public/sw.js` ved frontend-endring).
+3. Lagt inn ei ny oppføring øvst i `CHANGELOG.md` og synkronisert `public/changelog.html`.

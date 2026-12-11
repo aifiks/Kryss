@@ -356,6 +356,7 @@ export async function sokArtForGruppe(alternativer, speciesGroup, userLanguage =
   const samlet = [];
   const settId = new Set();
   let lastSource = 'ao';
+  let lastHasOfflineList = false;
   let bestQuery = sporsmaal[0];
 
   for (const term of sporsmaal) {
@@ -365,6 +366,7 @@ export async function sokArtForGruppe(alternativer, speciesGroup, userLanguage =
       userLanguage: lang,
     });
     if (res?.source) lastSource = res.source;
+    if (res?.hasOfflineList !== undefined) lastHasOfflineList = Boolean(res.hasOfflineList);
     const rawItems = Array.isArray(res?.results) ? res.results : [];
     const gyldige = rawItems.filter(
       (item) => item && !item.erGruppe && stemmerMedArtsgruppe(item, gruppe) && (includeSubtaxa || !erUnderartItem(item))
@@ -431,7 +433,8 @@ export async function sokArtForGruppe(alternativer, speciesGroup, userLanguage =
     query: bestQuery,
     treff: ordnet,
     vistTekst: raaListe[0],
-    source: samlet.length > 0 ? 'ao' : lastSource,
+    source: samlet.length > 0 ? (lastSource === 'offline' ? 'offline' : 'ao') : lastSource,
+    hasOfflineList: lastHasOfflineList,
     match,
   };
 }
@@ -1238,8 +1241,9 @@ export function initTale(ctx) {
       });
       match = res.match;
       if (!match?.topMatch && (res.source === 'offline_empty' || res.source === 'non_bird_error')) {
+        const offlineKey = res.hasOfflineList ? 'species.no_offline_hits' : 'species.offline_birds_only';
         visBoble(
-          t(res.source === 'offline_empty' ? 'species.offline_birds_only' : 'species.non_bird_offline_err'),
+          t(res.source === 'offline_empty' ? offlineKey : 'species.non_bird_offline_err'),
           true
         );
         return;
@@ -1540,8 +1544,9 @@ export function initTale(ctx) {
         }
         if (typeof ctx?.visResultater === 'function') ctx.visResultater();
         if (typeof ctx?.oppdaterSkjema === 'function') ctx.oppdaterSkjema();
+        const offlineKey = res.hasOfflineList ? 'species.no_offline_hits' : 'species.offline_birds_only';
         visBoble(
-          t(res.source === 'offline_empty' ? 'species.offline_birds_only' : 'species.non_bird_offline_err'),
+          t(res.source === 'offline_empty' ? offlineKey : 'species.non_bird_offline_err'),
           true
         );
         return;

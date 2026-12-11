@@ -32,12 +32,40 @@ export {
 let offlineSpecies = null;
 let latinToNynorskIndex = null;
 let speciesMetaIndex = null;
+const offlineGroupSpeciesCache = new Map();
 
 export async function loadOfflineSpecies() {
   if (offlineSpecies) return offlineSpecies;
   const resp = await fetch('/data/norske_arter.json');
   offlineSpecies = await resp.json();
   return offlineSpecies;
+}
+
+/**
+ * Last lokal artsliste for en ikke-fugl artsgruppe (f.eks. pattedyr '11').
+ * Returnerer tom liste trygt hvis filen mangler eller feiler.
+ * @param {string|number} speciesGroup
+ * @param {string} [speciesFile]
+ * @returns {Promise<Array<object>>}
+ */
+export async function loadOfflineGroupSpecies(speciesGroup, speciesFile = undefined) {
+  const gid = String(speciesGroup || '').trim();
+  if (!gid || gid === '8') return [];
+  const fileUrl = speciesFile || `/data/artsgrupper/arter_${gid}.json`;
+  const cacheKey = `${gid}:${fileUrl}`;
+  if (offlineGroupSpeciesCache.has(cacheKey)) {
+    return offlineGroupSpeciesCache.get(cacheKey);
+  }
+  try {
+    const resp = await fetch(fileUrl);
+    if (!resp || resp.ok === false || typeof resp.json !== 'function') return [];
+    const data = await resp.json();
+    if (!Array.isArray(data) || data.length === 0) return [];
+    offlineGroupSpeciesCache.set(cacheKey, data);
+    return data;
+  } catch {
+    return [];
+  }
 }
 
 function getDefaultUserLanguage(explicitLanguage) {
@@ -162,10 +190,9 @@ const MAX_ARTSTREFF = 15;
 const MAX_UBESTEMTE = 2;
 const MAX_FAMILIAR = 1;
 
-export async function searchOfflineSpecies(term, includeSubtaxa = false, userLanguage = undefined) {
-  const list = await loadOfflineSpecies();
+function searchCandidateList(list, term, includeSubtaxa = false, userLanguage = undefined, speciesGroupId = undefined) {
   const q = (term || '').trim().toLowerCase();
-  if (q.length < 1) return [];
+  if (q.length < 1 || !Array.isArray(list) || list.length === 0) return [];
 
   const activeLang = getDefaultUserLanguage(userLanguage);
   const candidates = [];
@@ -173,6 +200,9 @@ export async function searchOfflineSpecies(term, includeSubtaxa = false, userLan
   for (const art of list) {
     const mainEntry = buildCandidateEntry(art, '', false, null);
     if (!mainEntry) continue;
+    if (speciesGroupId) {
+      mainEntry.speciesGroupId = String(speciesGroupId);
+    }
 
     candidates.push(mainEntry);
 
@@ -181,6 +211,9 @@ export async function searchOfflineSpecies(term, includeSubtaxa = false, userLan
         const subEntry = buildCandidateEntry(sub, art.norwegian || art.nameNob, true, art);
         if (subEntry) {
           subEntry.parentId = sub.parentId ?? mainEntry.id ?? mainEntry.taxonId;
+          if (speciesGroupId) {
+            subEntry.speciesGroupId = String(speciesGroupId);
+          }
           candidates.push(subEntry);
         }
       }
@@ -200,6 +233,36 @@ export async function searchOfflineSpecies(term, includeSubtaxa = false, userLan
   const ubestemte = grupper.filter((x) => x.gruppeType === 'ubestemt').slice(0, MAX_UBESTEMTE);
   const familiar = grupper.filter((x) => x.gruppeType !== 'ubestemt').slice(0, MAX_FAMILIAR);
   return [...artstreff, ...ubestemte, ...familiar];
+}
+
+export async function searchOfflineSpecies(term, includeSubtaxa = false, userLanguage = undefined) {
+  const list = await loadOfflineSpecies();
+  return searchCandidateList(list, term, includeSubtaxa, userLanguage);
+}
+
+/**
+ * Søk i lokal artsliste for en gitt artsgruppe (f.eks. pattedyr '11') med full
+ * støtte for feilstaving, frekvensrangering og nynorsk.
+ * Bruker aldri fuglebasen (norske_arter.json).
+ * @param {string|number} speciesGroup
+ * @param {string} term
+ * @param {boolean} [includeSubtaxa=false]
+ * @param {string|boolean} [userLanguage]
+ * @param {{ speciesFile?: string }} [options]
+ */
+export async function searchOfflineGroupSpecies(
+  speciesGroup,
+  term,
+  includeSubtaxa = false,
+  userLanguage = undefined,
+  options = {}
+) {
+  const gid = String(speciesGroup || '').trim();
+  if (!gid || gid === '8') return [];
+  const q = (term || '').trim();
+  if (q.length < 1) return [];
+  const list = await loadOfflineGroupSpecies(gid, options.speciesFile);
+  return searchCandidateList(list, q, includeSubtaxa, userLanguage, gid);
 }
 
 async function buildLatinToNynorskIndex() {

@@ -2,7 +2,7 @@
  * Service Worker for Enkel-AO (PWA app-shell og kartflis-cache).
  */
 
-const CACHE_NAME = 'enkel-ao-v328';
+const CACHE_NAME = 'enkel-ao-v330';
 const MAP_TILE_CACHE_NAME = 'enkel-ao-kartverket-tiles-v1';
 const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
 const WHISPER_RUNTIME_CACHE_NAME = 'kryss-whisper-runtime-v1';
@@ -27,6 +27,7 @@ const STATIC_ASSETS = [
 '/varsler.html',
 '/feedback.html',
 '/changelog.html',
+'/om.html',
 '/style.css',
 '/manifest.json',
 '/favicon.png',
@@ -65,6 +66,7 @@ const STATIC_ASSETS = [
 '/img/ao-favicon.png',
 '/img/vipe-logo.png',
 '/img/kryss-splash.png',
+'/assets/aistudio/image_8a59cc59.png',
 '/js/api.js',
 '/js/i18n.js',
 '/js/i18n/nb.js',
@@ -129,6 +131,7 @@ const STATIC_ASSETS = [
 '/data/pattedyr_lister.json',
 '/data/artsgrupper/index.json',
 '/data/artsgrupper/gruppe_11.json',
+'/data/artsgrupper/arter_11.json',
 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
 'https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css',
@@ -501,7 +504,7 @@ const isDevHost =
   url.hostname === '127.0.0.1' ||
   url.hostname.startsWith('ais-dev-') ||
   url.hostname.startsWith('ais-pre-');
-if (!isReloadRequest && cache && !isDevHost && request.mode !== 'navigate' && /^\?v=v\d+\.\d+\.\d+$/.test(url.search) &&
+if (!isReloadRequest && cache && !isDevHost && request.mode !== 'navigate' && /^\?v=v?\d+\.\d+\.\d+$/.test(url.search) &&
     (/^\/js\/.+\.js$/.test(url.pathname) || url.pathname === '/style.css')) {
 const cached = await cache.match(request).catch(() => null);
 if (cached) return cached;

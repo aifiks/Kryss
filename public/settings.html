@@ -352,23 +352,6 @@
       </section>
 
       <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 10px;">
-        <span class="settings-label" data-i18n="settings.language.label">Språk</span>
-        <div class="theme-seg" id="lang-seg" role="radiogroup" aria-label="Språk"></div>
-      </div>
-
-      <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 10px;">
-        <span class="settings-label" data-i18n="settings.theme.label">Tema</span>
-        <div class="theme-seg" id="theme-seg" role="radiogroup" aria-label="Tema" data-i18n-attr="aria-label:settings.theme.label">
-          <button type="button" class="theme-seg-btn" data-theme-value="dark" role="radio" aria-checked="false" data-i18n="settings.theme.dark">🌙 Mørkt</button>
-          <button type="button" class="theme-seg-btn" data-theme-value="light" role="radio" aria-checked="false" data-i18n="settings.theme.light">☀️ Lyst</button>
-          <button type="button" class="theme-seg-btn" data-theme-value="clean" role="radio" aria-checked="false" data-i18n="settings.theme.clean">⬜ Clean</button>
-        </div>
-      </div>
-      <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:18px;" data-i18n="settings.theme.desc">
-        Lyst er standard. Clean er et rent, monokromt tema uten fargeaksenter – enklest å lese i sterkt sollys.
-      </div>
-
-      <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 10px;">
         <span class="settings-label" data-i18n="settings.layout.label">Layout på rapporteringssiden</span>
         <div class="theme-seg" id="layout-seg" role="radiogroup" aria-label="Layout på rapporteringssiden" data-i18n-attr="aria-label:settings.layout.label">
           <button type="button" class="theme-seg-btn" data-layout-value="standard" role="radio" aria-checked="false" data-i18n="settings.layout.standard">Standard</button>
@@ -384,6 +367,19 @@
         <div class="theme-seg" id="hand-seg" role="radiogroup" aria-label="Tommelgrep" data-i18n-attr="aria-label:settings.hand.label">
           <button type="button" class="theme-seg-btn" data-hand-value="left" role="radio" aria-checked="false" data-i18n="settings.hand.left">Venstre hånd</button>
           <button type="button" class="theme-seg-btn" data-hand-value="right" role="radio" aria-checked="false" data-i18n="settings.hand.right">Høyre hånd</button>
+        </div>
+      </div>
+
+      <div id="thumb-kb-setting-wrap" style="display: none;">
+        <div class="settings-row">
+          <span class="settings-label" data-i18n="settings.thumb_kb.label">Tommeltastatur</span>
+          <label class="switch">
+            <input type="checkbox" id="thumb-kb-toggle" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:18px;" data-i18n="settings.thumb_kb.desc">
+          Viser appens eget tommeltastatur ved artssøk i Tommel-layout. Slå av for å bruke telefonens eget tastatur.
         </div>
       </div>
 
@@ -579,7 +575,7 @@
         clearAllOfflineData,
         clearAppCachesPreservingMapTiles,
       } from './js/offline-db.js?v=v1.75.5';
-      import { t, getLanguage, setLanguage, getAvailableLanguages, applyTranslations } from './js/i18n.js?v=v1.75.5';
+      import { t, applyTranslations, getLanguage } from './js/i18n.js?v=v1.75.5';
       import { initWhisperSettingsUI } from './js/whisper-settings-ui.js';
       initWhisperSettingsUI();
 
@@ -596,30 +592,7 @@
         }
       }
 
-      // --- Språk ---
-      const langSeg = document.getElementById('lang-seg');
-      function renderLangSeg() {
-        const current = getLanguage();
-        langSeg.innerHTML = '';
-        getAvailableLanguages().forEach(({ code, label }) => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'theme-seg-btn';
-          btn.dataset.langValue = code;
-          btn.setAttribute('role', 'radio');
-          btn.setAttribute('aria-checked', code === current ? 'true' : 'false');
-          btn.textContent = label;
-          btn.addEventListener('click', () => {
-            setLanguage(code); // kjører selv applyTranslations() for data-i18n-markup
-            renderLangSeg();
-            updatePillsGroupLabels();
-            document.title = t('settings.page_title');
-          });
-          langSeg.appendChild(btn);
-        });
-      }
       applyTranslations();
-      renderLangSeg();
       document.title = t('settings.page_title');
 
       // --- Lagring / Offline-data ---
@@ -1143,6 +1116,7 @@
       initActivityPillsConfig();
       document.addEventListener('i18n:language-changed', () => {
         relabelActivityPillOptions(document.getElementById('activity-pills-config'));
+        updatePillsGroupLabels();
         refreshOfflineStorageStats();
       });
     </script>
@@ -1168,38 +1142,15 @@
         return { info: l ? '#2563eb' : '#93c5fd', success: l ? '#16a34a' : '#86efac', error: l ? '#dc2626' : '#fca5a5' }[type];
       }
 
-      // Tema (segmentert velger: mørkt / lyst / clean)
-      const THEMES = ['dark', 'light', 'clean'];
-      const themeSeg = document.getElementById('theme-seg');
-      const themeBtns = themeSeg.querySelectorAll('.theme-seg-btn');
-      function currentTheme() {
-        const t = localStorage.getItem('ao_theme');
-        return THEMES.includes(t) ? t : 'light'; // default lyst
-      }
-      function applyTheme(t) {
-        document.body.classList.remove('theme-light', 'theme-clean');
-        if (t === 'light') document.body.classList.add('theme-light');
-        else if (t === 'clean') document.body.classList.add('theme-light', 'theme-clean');
-        themeBtns.forEach(btn => {
-          btn.setAttribute('aria-checked', btn.dataset.themeValue === t ? 'true' : 'false');
-        });
-      }
-      themeBtns.forEach(btn => {
-        btn.addEventListener('click', () => {
-          const t = btn.dataset.themeValue;
-          localStorage.setItem('ao_theme', t);
-          applyTheme(t);
-        });
-      });
-      applyTheme(currentTheme());
-
-      // Layout på rapporteringssiden (standard / tommel) + tommelgrep (right / left)
+      // Layout på rapporteringssiden (standard / tommel) + tommelgrep (right / left) + tommeltastatur
       const LAYOUTS = ['standard', 'tommel'];
       const layoutSeg = document.getElementById('layout-seg');
       const layoutBtns = layoutSeg ? layoutSeg.querySelectorAll('.theme-seg-btn') : [];
       const handRow = document.getElementById('hand-setting-row');
       const handSeg = document.getElementById('hand-seg');
       const handBtns = handSeg ? handSeg.querySelectorAll('.theme-seg-btn') : [];
+      const thumbKbWrap = document.getElementById('thumb-kb-setting-wrap');
+      const thumbKbCb = document.getElementById('thumb-kb-toggle');
 
       function currentLayout() {
         const val = localStorage.getItem('ao_layout_v1');
@@ -1214,6 +1165,7 @@
           btn.setAttribute('aria-checked', btn.dataset.layoutValue === val ? 'true' : 'false');
         });
         if (handRow) handRow.style.display = val === 'tommel' ? 'flex' : 'none';
+        if (thumbKbWrap) thumbKbWrap.style.display = val === 'tommel' ? 'block' : 'none';
       }
       function applyHandSetting(val) {
         handBtns.forEach(btn => {
@@ -1234,6 +1186,12 @@
           applyHandSetting(val);
         });
       });
+      if (thumbKbCb) {
+        thumbKbCb.checked = localStorage.getItem('ao_thumb_kb_v2') !== 'off';
+        thumbKbCb.addEventListener('change', () => {
+          localStorage.setItem('ao_thumb_kb_v2', thumbKbCb.checked ? 'on' : 'off');
+        });
+      }
       applyLayoutSetting(currentLayout());
       applyHandSetting(currentHand());
 

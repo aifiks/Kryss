@@ -2,7 +2,8 @@
  * Artssøk-modul for søk, resultatvisning og artsvalg
  */
 
-import { searchSpecies as fetchAoSpecies } from './api.js';
+import { searchSpecies as fetchAoSpecies, loadSpeciesGroupsIndex } from './api.js';
+import * as speciesOffline from './species_offline.js?v=v1.75.5';
 import {
   searchOfflineSpecies,
   getNynorskByLatin,
@@ -14,6 +15,21 @@ import { speciesDisplayName, loadNynorskArtsnavn } from './storage.js?v=v1.75.5'
 import { t } from './i18n.js?v=v1.75.5';
 
 export { searchSpecies };
+
+async function resolveOfflineSpeciesFile(speciesGroup) {
+  const gid = String(speciesGroup || '8').trim() || '8';
+  if (gid === '8') return '/data/norske_arter.json';
+  try {
+    const index = await loadSpeciesGroupsIndex();
+    const meta = (index?.groups || []).find((g) => String(g?.id) === gid);
+    if (meta?.hasOfflineSpecies && meta?.speciesFile) {
+      return meta.speciesFile;
+    }
+  } catch {
+    // Ingen lokal artsfil registrert for denne gruppen
+  }
+  return null;
+}
 
 export function updateSubtaxaCheckboxState() {
   const subtaxaCheckbox = document.getElementById('include-subtaxa');
@@ -317,6 +333,8 @@ export async function sokArter(term, options = {}) {
   const userLanguage = options.userLanguage || (loadNynorskArtsnavn() ? 'nn' : 'nb');
   const speciesGroup = String(options.speciesGroup || '8');
   const erFugl = speciesGroup === '8';
+  const speciesFile = erFugl ? '/data/norske_arter.json' : await resolveOfflineSpeciesFile(speciesGroup);
+  const hasOfflineList = Boolean(speciesFile);
   const offlineFilter = typeof options.offlineFilter === 'function' ? options.offlineFilter : null;
 
   const filterOffline = (rawList) => {
@@ -327,17 +345,24 @@ export async function sokArter(term, options = {}) {
   if (erFugl) {
     const lokale = filterOffline(await searchOfflineSpecies(q, includeSubtaxa, userLanguage));
     if (lokale.length) {
-      return { results: lokale, source: 'offline' };
+      return { results: lokale, source: 'offline', hasOfflineList: true };
+    }
+  } else if (speciesFile && typeof speciesOffline.searchOfflineGroupSpecies === 'function') {
+    const lokale = filterOffline(
+      await speciesOffline.searchOfflineGroupSpecies(speciesGroup, q, includeSubtaxa, userLanguage, { speciesFile })
+    );
+    if (lokale.length) {
+      return { results: lokale, source: 'offline', hasOfflineList: true };
     }
   }
 
   if (forceOffline) {
-    return { results: [], source: 'offline_empty' };
+    return { results: [], source: 'offline_empty', hasOfflineList };
   }
 
   // Eksternt AO-søk krever fortsatt minst 2 tegn for å unngå unødvendig trafikk
   if (q.length < 2) {
-    return { results: [], source: 'short' };
+    return { results: [], source: 'short', hasOfflineList };
   }
 
   if (typeof options.onAoStart === 'function') {
@@ -378,13 +403,19 @@ export async function sokArter(term, options = {}) {
 
     const enriched = await enrichAoSpeciesResults(data, { speciesGroup });
     const ranked = searchSpecies(q, enriched, userLanguage);
-    return { results: ranked, source: 'ao' };
+    return { results: ranked, source: 'ao', hasOfflineList };
   } catch (err) {
-    if (!erFugl) {
-      return { results: [], source: 'non_bird_error', error: err };
+    if (erFugl) {
+      const offline = filterOffline(await searchOfflineSpecies(q, includeSubtaxa, userLanguage));
+      return { results: offline, source: 'offline_fallback', hasOfflineList: true, error: err };
     }
-    const offline = filterOffline(await searchOfflineSpecies(q, includeSubtaxa, userLanguage));
-    return { results: offline, source: 'offline_fallback', error: err };
+    if (speciesFile && typeof speciesOffline.searchOfflineGroupSpecies === 'function') {
+      const offline = filterOffline(
+        await speciesOffline.searchOfflineGroupSpecies(speciesGroup, q, includeSubtaxa, userLanguage, { speciesFile })
+      );
+      return { results: offline, source: 'offline_fallback', hasOfflineList: true, error: err };
+    }
+    return { results: [], source: 'non_bird_error', hasOfflineList: false, error: err };
   }
 }
 
@@ -434,7 +465,7 @@ export async function fetchResults(term, state, dom, callbacks) {
 
   if (res.source === 'offline_empty') {
     dom.emptyMsgEl.style.display = 'block';
-    dom.emptyMsgEl.textContent = erFugl ? t('species.no_offline_hits') : t('species.offline_birds_only');
+    dom.emptyMsgEl.textContent = (res.hasOfflineList ?? erFugl) ? t('species.no_offline_hits') : t('species.offline_birds_only');
     callbacks.updateStatus('idle', t('species.ready'));
     return;
   }

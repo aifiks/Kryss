@@ -680,16 +680,16 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(document.body.classList.contains('felt-thumb-kb-open')).toBe(true);
   });
 
-  it('aktiverer tommeltastatur automatisk etter valg av lokalitet, har modusskifteknapp i header og ristende dra-og-slepp', () => {
+  it('aktiverer tommeltastatur automatisk etter valg av lokalitet, har språkknapp i header og ristende dra-og-slepp', () => {
     vi.useFakeTimers();
     try {
       document.body.classList.add('layout-tommel', 'page-report');
       const dom = buildReportDom();
       initFeltLayout({ observations: [], selectedSpecies: null }, dom, {});
 
-      // Modusskifteknapp i topplinja
-      const layoutBtn = document.getElementById('felt-layout-btn');
-      expect(layoutBtn).not.toBeNull();
+      // Modusskifteknapp for standard modus er fjerna frå topplinja; språkknapp finst
+      expect(document.getElementById('felt-layout-btn')).toBeNull();
+      expect(document.getElementById('felt-lang-btn')).not.toBeNull();
       expect(document.querySelector('.felt-search-caret')).not.toBeNull();
 
       // Velg lokalitet -> lukker lokalitetsarket og åpner tommeltastaturet automatisk
@@ -1359,27 +1359,34 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     nav.querySelector('[data-felt-nav="menu"]').click();
     const sheetBody = document.getElementById('felt-sheet-body');
 
-    // Nettverksmodus og Registreringsmodus er fjerna
+    // Nettverksmodus, Registreringsmodus, Artsgruppe, Tema, Tommelgrep, Tommeltastatur, Vilkår, Endringslogg og Hent nyaste versjon er fjerna frå menyen
     expect(sheetBody.querySelector('#felt-m-mode')).toBeNull();
     expect(sheetBody.querySelector('#felt-m-net')).toBeNull();
+    expect(sheetBody.querySelector('#felt-m-hand')).toBeNull();
+    expect(sheetBody.querySelector('#felt-m-kb')).toBeNull();
+    expect(sheetBody.querySelector('#felt-m-theme')).toBeNull();
+    expect(sheetBody.querySelector('#felt-m-group')).toBeNull();
+    expect(sheetBody.querySelector('#felt-m-standard')).toBeNull();
+    expect(sheetBody.querySelector('#felt-m-update')).toBeNull();
+    expect(sheetBody.querySelector('a[href="/vilkar.html"]')).toBeNull();
+    expect(sheetBody.querySelector('a[href="/changelog.html"]')).toBeNull();
 
-    // Om, Vilkår, Endringslogg og Hent nyaste versjon er lagde til
-    expect(sheetBody.querySelector('a[href="/om.html"]')).not.toBeNull();
-    expect(sheetBody.querySelector('a[href="/vilkar.html"]')).not.toBeNull();
-    expect(sheetBody.querySelector('a[href="/changelog.html"]')).not.toBeNull();
-    const updateBtn = sheetBody.querySelector('#felt-m-update');
-    expect(updateBtn).not.toBeNull();
-    expect(updateBtn.textContent).toContain('Hent nyaste versjon');
-
-    // Alle menyval har SVG-ikon
+    // Sortert frå botnen til toppen: 1. Innstillingar, 2. Artsobservasjoner, 3. AO-konto, 4. Varsel, 5. Om
     const menuItems = Array.from(sheetBody.querySelectorAll('.felt-option-btn'));
-    expect(menuItems.length).toBeGreaterThan(8);
-    expect(menuItems.every((item) => item.querySelector('.felt-option-icon svg') !== null)).toBe(true);
+    expect(menuItems.map((el) => el.getAttribute('href'))).toEqual([
+      '/om.html',
+      '/varsler.html',
+      '/profil.html',
+      '/artsobservasjoner.html',
+      '/settings.html',
+    ]);
+    expect(menuItems.every((item) => item.querySelector('.felt-option-icon svg, .felt-option-icon img') !== null)).toBe(true);
 
-    // Trykk på Hent nyaste versjon -> lukkar arket og triggar #force-update-btn
-    updateBtn.click();
-    expect(forceUpdateClick).toHaveBeenCalledTimes(1);
-    expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(true);
+    // Artsobservasjoner brukar same logo som vanleg modus
+    const aoLink = sheetBody.querySelector('a[href="/artsobservasjoner.html"]');
+    const aoImg = aoLink.querySelector('img.felt-option-ao-img');
+    expect(aoImg).not.toBeNull();
+    expect(aoImg.getAttribute('src')).toBe('/img/ao-favicon.png');
   });
 
   it('sorterer radius nedst, polygon i midten og punkt øvst på minikartet, og gjer valt radius klikkgjennomtrengelig', async () => {
@@ -2033,7 +2040,94 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
     expect(dom.discoveryMethodSelect.value).toBe('Viltkamera');
     expect(methodBtn.textContent).toContain('Viltkamera');
   });
+
+  it('veksler språk med norsk flagg for nynorsk og dansk/norsk flagg for bokmål i toppmenyen, og språkvalget er fjernet fra settings.html', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildReportDom();
+    initFeltLayout({ observations: [], selectedSpecies: null }, dom, {});
+
+    const langBtn = document.getElementById('felt-lang-btn');
+    expect(langBtn).not.toBeNull();
+    expect(langBtn.querySelector('svg.felt-lang-flag')).not.toBeNull();
+    expect(langBtn.querySelector('img')).toBeNull();
+
+    // Klikk bytter til bokmål med dansk/norsk flagg-bilde
+    langBtn.click();
+    const nbImg = langBtn.querySelector('img.felt-lang-flag');
+    expect(nbImg).not.toBeNull();
+    expect(nbImg.getAttribute('src')).toBe('/assets/aistudio/image_8a59cc59.png');
+
+    // Klikk igjen bytter tilbake til nynorsk
+    langBtn.click();
+    expect(langBtn.querySelector('svg.felt-lang-flag')).not.toBeNull();
+    expect(langBtn.querySelector('img')).toBeNull();
+
+    const settingsHtml = fs.readFileSync(path.resolve(__dirname, '../../public/settings.html'), 'utf-8');
+    expect(settingsHtml).not.toContain('id="lang-seg"');
+  });
+
+  it('viser tynn scrolleindikator under aldersfeltet for fugl og skjuler den for pattedyr', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildReportDom();
+    let gid = '8';
+    const appState = {
+      observations: [],
+      selectedSpecies: { taxonName: 'Kjøttmeis', speciesGroupId: '8' },
+      speciesGroupId: '8',
+    };
+    initFeltLayout(appState, dom, { getSpeciesGroup: () => gid });
+
+    const ageCol = document.getElementById('felt-age-col');
+    const ageScroll = document.getElementById('felt-age-scroll');
+    const track = document.getElementById('felt-age-scroll-track');
+    const thumb = document.getElementById('felt-age-scroll-thumb');
+
+    expect(ageCol).not.toBeNull();
+    expect(ageScroll.parentElement).toBe(ageCol);
+    expect(track.parentElement).toBe(ageCol);
+
+    // Simuler horisontal overflow for fugl
+    Object.defineProperty(ageScroll, 'clientWidth', { value: 180, configurable: true });
+    Object.defineProperty(ageScroll, 'scrollWidth', { value: 360, configurable: true });
+    Object.defineProperty(ageScroll, 'scrollLeft', { value: 90, writable: true, configurable: true });
+
+    ageScroll.dispatchEvent(new Event('scroll'));
+    expect(track.hidden).toBe(false);
+    expect(parseFloat(thumb.style.width)).toBe(50);
+    expect(parseFloat(thumb.style.left)).toBe(25);
+
+    // Pattedyr (ord-alder via buildMammalReportDom) -> indikatoren skjules sjølv om scrollWidth > clientWidth
+    const mammalDom = buildMammalReportDom();
+    initFeltLayout(
+      { observations: [], selectedSpecies: { taxonName: 'Elg', speciesGroupId: '11' }, speciesGroupId: '11' },
+      mammalDom,
+      { getSpeciesGroup: () => '11' }
+    );
+    const mammalScroll = document.getElementById('felt-age-scroll');
+    const mammalTrack = document.getElementById('felt-age-scroll-track');
+    Object.defineProperty(mammalScroll, 'clientWidth', { value: 180, configurable: true });
+    Object.defineProperty(mammalScroll, 'scrollWidth', { value: 360, configurable: true });
+    mammalScroll.dispatchEvent(new Event('scroll'));
+    expect(mammalTrack.hidden).toBe(true);
+  });
+
+  it('kobler Felt- og Hybrid-knappene sammen i én todelt kapsel og legger Vilkår, Versjon/Endringslogg og Hent nyaste versjon på om.html', () => {
+    const feltCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');
+    expect(feltCss).toContain('body.layout-tommel.page-report .app-header .mode-pill');
+    expect(feltCss).toContain('border-radius: 9px 0 0 9px !important;');
+    expect(feltCss).toContain('border-radius: 0 9px 9px 0 !important;');
+
+    const omHtml = fs.readFileSync(path.resolve(__dirname, '../../public/om.html'), 'utf-8');
+    expect(omHtml).toContain('id="om-version-link"');
+    expect(omHtml).toContain('href="/changelog.html"');
+    expect(omHtml).toContain('id="version"');
+    expect(omHtml).toContain('href="/vilkar.html"');
+    expect(omHtml).toContain('id="force-update-btn"');
+    expect(omHtml).toContain('/js/version.js');
+    expect(omHtml).toContain('/js/force-update.js');
+  });
 });
+
 
 
 
