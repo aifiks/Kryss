@@ -29,6 +29,7 @@ import {
   loadAllowUnknownCount,
   loadMedobs,
   loadCurrentPlace,
+  loadCurrentPrivatePlace,
   loadLastKnownPosition,
   saveLastKnownPosition,
 } from './storage.js?v=v1.75.5';
@@ -616,6 +617,19 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     return null;
   }
 
+  function getActiveSpeciesGroupId() {
+    return String(
+      document.getElementById('species-group-select')?.value ||
+      (typeof callbacks?.getSpeciesGroup === 'function' ? callbacks.getSpeciesGroup() : '') ||
+      appState.selectedSpeciesGroup ||
+      '8'
+    );
+  }
+
+  function isPrivateOnlySpeciesGroup() {
+    return getActiveSpeciesGroupId() !== '8';
+  }
+
   function resolveSelectedSiteGeo() {
     const placeName = ((dom.placeInput && dom.placeInput.value) || appState.currentPlaceName || '').trim();
     const placeId = appState.currentPlaceId ?? null;
@@ -695,8 +709,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         }
       }
 
-      // 3. Lagret gjeldende lokalitet fra localStorage
-      const savedPlace = loadCurrentPlace();
+      // 3. Lagret gjeldende lokalitet fra localStorage (privat nøkkel for ikke-fugl)
+      const savedPlace = isPrivateOnlySpeciesGroup() ? loadCurrentPrivatePlace() : loadCurrentPlace();
       if (
         savedPlace &&
         savedPlace.coords &&
@@ -823,15 +837,18 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   }
 
   function collectAllKnownMiniMapSites() {
-    const showOthersPrivate = shouldShowOthersPrivateOnMiniMap();
+    const privateOnly = isPrivateOnlySpeciesGroup();
+    const showOthersPrivate = !privateOnly && shouldShowOthersPrivateOnMiniMap();
     const shapesMap = loadPrivateShapesCacheMap();
-    const pools = [
-      appState.currentAoSites,
-      appState.lastBboxSites,
-      appState.unfilteredAoSites,
-      loadCachedPrivateSitesList(),
-      cachedOfflineSites,
-    ];
+    const pools = privateOnly
+      ? [appState.currentAoSites, loadCachedPrivateSitesList()]
+      : [
+          appState.currentAoSites,
+          appState.lastBboxSites,
+          appState.unfilteredAoSites,
+          loadCachedPrivateSitesList(),
+          cachedOfflineSites,
+        ];
     const dedup = new Map();
 
     for (const pool of pools) {
@@ -841,6 +858,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         const site = enrichSiteWithCachedShape(rawSite, shapesMap);
         const geo = parseGeoCandidate(site);
         if (!geo) continue;
+        if (privateOnly && !geo.isMine) continue;
         if (geo.isPrivate && !geo.isMine && !showOthersPrivate) continue;
         const name = typeof site.name === 'string' ? site.name.trim() : '';
         if (!name) continue;
@@ -1245,6 +1263,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   }
 
   function loadOfflineSitesForMiniMap() {
+    // Ikke-fugl-grupper (f.eks. pattedyr) bruker kun egne private lokaliteter
+    if (isPrivateOnlySpeciesGroup()) return;
     if (typeof getAllOfflineLocations !== 'function') return;
     getAllOfflineLocations()
       .then((sites) => {
@@ -1360,7 +1380,35 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     document.dispatchEvent(new CustomEvent('lokalitet:posisjon-oppdatert'));
   }
 
+  function refreshPrivateSitesForMiniMap() {
+    if (typeof isOfflineMode === 'function' && isOfflineMode()) {
+      if (miniMap && window.L) {
+        applyMiniMapView(window.L, resolveSelectedSiteGeo(), { forceCenter: false });
+      }
+      return Promise.resolve([]);
+    }
+    const ensurePrivate = typeof apiModule.ensureAoPrivateSites === 'function'
+      ? apiModule.ensureAoPrivateSites
+      : null;
+    if (!ensurePrivate) {
+      fetchMissingPrivateShapesForMiniMap();
+      return Promise.resolve([]);
+    }
+    return Promise.resolve(ensurePrivate())
+      .then(() => {
+        if (miniMap && window.L) {
+          applyMiniMapView(window.L, resolveSelectedSiteGeo(), { forceCenter: false });
+        }
+        fetchMissingPrivateShapesForMiniMap();
+        return loadCachedPrivateSitesList();
+      })
+      .catch(() => []);
+  }
+
   function fetchAndApplyMiniMapSites(lat, lon, { merge = true } = {}) {
+    if (isPrivateOnlySpeciesGroup()) {
+      return refreshPrivateSitesForMiniMap();
+    }
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return Promise.resolve([]);
     try {
       const fetchOnline =
@@ -1428,6 +1476,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     miniMapMoveEndTimer = setTimeout(() => {
       miniMapMoveEndTimer = null;
       if (!miniMap || typeof miniMap.getCenter !== 'function') return;
+      if (isPrivateOnlySpeciesGroup()) {
+        fetchMissingPrivateShapesForMiniMap();
+        return;
+      }
       const c = miniMap.getCenter();
       if (!c || !Number.isFinite(c.lat) || !Number.isFinite(c.lng)) return;
       const radius = Math.max(3000, Number(appState.currentAoSizeMeters) || 1000);
@@ -1443,6 +1495,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   function preloadMiniMapSitesOnStartup() {
     if (miniMapStartupSitesRequested) return;
     miniMapStartupSitesRequested = true;
+    if (isPrivateOnlySpeciesGroup()) {
+      refreshPrivateSitesForMiniMap();
+      return;
+    }
     if (typeof isOfflineMode === 'function' && isOfflineMode()) return;
     const alreadyHasSites = (appState.currentAoSites && appState.currentAoSites.length > 0)
       || (appState.lastBboxSites && appState.lastBboxSites.length > 0);
@@ -1949,12 +2005,17 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
     <div class="felt-attr-row" id="felt-attr-row" role="group">
       <div class="felt-age-scroll" id="felt-age-scroll" role="group"></div>
-      <span class="felt-attr-sep" aria-hidden="true"></span>
+      <span class="felt-attr-sep" id="felt-attr-sep" aria-hidden="true"></span>
       <div class="felt-gender-group" id="felt-gender-group" role="group">
         ${GENDER_QUICK_PILLS.map(
           (g) => `<button type="button" class="felt-quick-pill is-gender-pill" data-felt-gender="${escapeHtml(g.value)}" aria-pressed="false"><span class="felt-sr-glyph" aria-hidden="true">${escapeHtml(g.srGlyph)}</span>${g.html}</button>`
         ).join('')}
       </div>
+    </div>
+
+    <div class="felt-group-extra-row" id="felt-group-extra-row" role="group" hidden>
+      <button type="button" class="felt-attr-btn felt-group-extra-btn" id="felt-btn-unit" hidden></button>
+      <button type="button" class="felt-attr-btn felt-group-extra-btn" id="felt-btn-method" hidden></button>
     </div>
 
     <div class="felt-activity-block" id="felt-activity-block">
@@ -1977,7 +2038,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   const countTitle = cockpitGrid.querySelector('#felt-count-title');
   const countStatus = cockpitGrid.querySelector('#felt-count-status');
   const attrRow = cockpitGrid.querySelector('#felt-attr-row');
+  const attrSep = cockpitGrid.querySelector('#felt-attr-sep');
   const ageScrollEl = cockpitGrid.querySelector('#felt-age-scroll');
+  const genderGroupEl = cockpitGrid.querySelector('#felt-gender-group');
+  const groupExtraRow = cockpitGrid.querySelector('#felt-group-extra-row');
+  const unitBtn = cockpitGrid.querySelector('#felt-btn-unit');
+  const methodBtn = cockpitGrid.querySelector('#felt-btn-method');
   const activityBlock = cockpitGrid.querySelector('#felt-activity-block');
   const activityTitle = cockpitGrid.querySelector('#felt-activity-title');
   const activityHint = cockpitGrid.querySelector('#felt-activity-hint');
@@ -2096,6 +2162,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           }))
       : [];
     if (opts.length === 0) {
+      if (isPrivateOnlySpeciesGroup()) return [];
       return BIRD_AGE_ORDER.map((a) => ({ value: a.value, label: a.label, title: a.value }));
     }
     const byValue = new Map(opts.map((o) => [o.value, o]));
@@ -2141,6 +2208,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   function getIntroAgeStartScrollLeft() {
     const pills = Array.from(ageScrollEl.querySelectorAll('[data-felt-age]'));
     if (pills.length === 0) return 0;
+    // Kun fugl (kalenderår 1K/2K- osv.) bruker to-fase rullehint fra 2K- via Egg til 1K
+    if (!pills.some((b) => b.dataset.feltAge === '1K')) return 0;
     const clientW = ageScrollEl.clientWidth || 0;
     const maxScroll = Math.max(0, (ageScrollEl.scrollWidth || 0) - clientW);
     if (maxScroll <= 0) return 0;
@@ -2254,6 +2323,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
   function syncAgePillButtons() {
     const configs = buildAgePillConfigs();
+    const isWordAges = configs.length > 0 && !configs.some((c) => c.value === '1K');
+    ageScrollEl.classList.toggle('is-word-ages', isWordAges);
     const sig = configs.map((c) => `${c.value}:${c.label}`).join('|');
     if (sig !== renderedAgeSig) {
       renderedAgeSig = sig;
@@ -2840,10 +2911,6 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   // ------------------------------------------------------------------
   // 9. Registrer direkte via aktivitetspill + dra-og-slepp-sortering
   // ------------------------------------------------------------------
-  function getActiveSpeciesGroupId() {
-    return String(document.getElementById('species-group-select')?.value || appState.selectedSpeciesGroup || '8');
-  }
-
   function reorderActivityPills(fromIndex, toIndex) {
     if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return false;
     const gid = getActiveSpeciesGroupId();
@@ -3382,7 +3449,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const locChangeBtn = document.getElementById('loc-change-btn');
     if (locChangeBtn) locChangeBtn.textContent = t('felt.site.change');
 
-    emptySiteCard.querySelector('#felt-site-empty-text').textContent = t('felt.site.none');
+    emptySiteCard.querySelector('#felt-site-empty-text').textContent = isPrivateOnlySpeciesGroup()
+      ? t('felt.site.none_private')
+      : t('felt.site.none');
     kbHideBtn.title = t('felt.kb.hide');
     kbHideBtn.setAttribute('aria-label', t('felt.kb.hide'));
 
@@ -3414,11 +3483,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       locPinned.style.display = hasLocation ? 'flex' : 'none';
       if (hasLocation) {
         const geo = resolveSelectedSiteGeo();
-        const siteColor = resolveSiteColor(geo);
+        const privateOnly = isPrivateOnlySpeciesGroup();
+        const siteColor = privateOnly ? '#eab308' : resolveSiteColor(geo);
         locPinned.style.setProperty('--felt-pinned-site-color', siteColor);
         const pinnedNameEl = locPinned.querySelector('#loc-pinned-name');
         if (pinnedNameEl) {
           const isPrivate = Boolean(
+            privateOnly ||
             geo?.isPrivate ||
             appState.currentPlaceCoords?.isPrivate,
           );
@@ -3557,7 +3628,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     syncAgePillButtons();
 
     const ageVal = dom.ageSelect?.value || '';
-    ageScrollEl.querySelectorAll('[data-felt-age]').forEach((btn) => {
+    const ageButtons = ageScrollEl.querySelectorAll('[data-felt-age]');
+    const hasAges = ageButtons.length > 0;
+    ageScrollEl.hidden = !hasAges;
+    ageButtons.forEach((btn) => {
       const val = btn.dataset.feltAge;
       const active = ageVal === val;
       btn.classList.toggle('is-active', active);
@@ -3581,6 +3655,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
 
     const genderVal = dom.genderSelect?.value || '';
+    const genderOptions = dom.genderSelect
+      ? Array.from(dom.genderSelect.options).filter((o) => o && String(o.value || '').trim() !== '')
+      : [];
+    const hasPopulatedGenders = genderOptions.length > 0;
+    let visibleGenderCount = 0;
     attrRow.querySelectorAll('[data-felt-gender]').forEach((btn) => {
       const val = btn.dataset.feltGender;
       const cfg = GENDER_QUICK_PILLS.find((g) => g.value === val);
@@ -3588,13 +3667,69 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       const opt = dom.genderSelect
         ? Array.from(dom.genderSelect.options).find((o) => o.value === val)
         : null;
-      const active = genderVal === val;
+      const shouldHide = hasPopulatedGenders ? !opt : isPrivateOnlySpeciesGroup();
+      btn.hidden = shouldHide;
+      if (!shouldHide) visibleGenderCount += 1;
+      const active = !shouldHide && genderVal === val;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', String(active));
       btn.title = label;
       btn.setAttribute('aria-label', label);
       btn.disabled = disabled || Boolean(opt && opt.disabled);
     });
+    if (genderGroupEl) {
+      genderGroupEl.hidden = visibleGenderCount === 0;
+      genderGroupEl.dataset.genderCount = String(visibleGenderCount);
+    }
+    if (attrSep) {
+      attrSep.hidden = !(hasAges && visibleGenderCount > 0);
+    }
+    attrRow.hidden = !hasAges && visibleGenderCount === 0;
+
+    // Artsgruppespesifikke ekstra-felt (f.eks. Enhet og Metode for pattedyr)
+    const unitOptions = dom.unitSelect
+      ? Array.from(dom.unitSelect.options).filter((o) => o && String(o.value || '').trim() !== '')
+      : [];
+    const methodOptions = dom.discoveryMethodSelect
+      ? Array.from(dom.discoveryMethodSelect.options).filter((o) => o && String(o.value || '').trim() !== '')
+      : [];
+    const showUnit = unitOptions.length > 0;
+    const showMethod = methodOptions.length > 0;
+    if (groupExtraRow) {
+      groupExtraRow.hidden = !showUnit && !showMethod;
+    }
+    if (unitBtn) {
+      unitBtn.hidden = !showUnit;
+      if (showUnit) {
+        const unitVal = dom.unitSelect?.value || '';
+        const selectedOpt = dom.unitSelect?.options?.[dom.unitSelect.selectedIndex];
+        const selectedText = unitVal && selectedOpt ? (selectedOpt.textContent || '').trim() : '';
+        const unitLabel = t('index.field.unit');
+        unitBtn.innerHTML = selectedText
+          ? `<span class="felt-ge-lbl">${escapeHtml(unitLabel)}:</span><span class="felt-ge-val">${escapeHtml(selectedText)}</span>`
+          : `<span class="felt-ge-lbl">${escapeHtml(unitLabel)}</span><span class="felt-ge-caret" aria-hidden="true">▾</span>`;
+        unitBtn.classList.toggle('has-value', Boolean(unitVal));
+        unitBtn.title = selectedText ? `${unitLabel}: ${selectedText}` : unitLabel;
+        unitBtn.setAttribute('aria-label', unitBtn.title);
+        unitBtn.disabled = disabled || Boolean(dom.unitSelect?.disabled);
+      }
+    }
+    if (methodBtn) {
+      methodBtn.hidden = !showMethod;
+      if (showMethod) {
+        const methodVal = dom.discoveryMethodSelect?.value || '';
+        const selectedOpt = dom.discoveryMethodSelect?.options?.[dom.discoveryMethodSelect.selectedIndex];
+        const selectedText = methodVal && selectedOpt ? (selectedOpt.textContent || '').trim() : '';
+        const methodLabel = t('index.field.method');
+        methodBtn.innerHTML = selectedText
+          ? `<span class="felt-ge-lbl">${escapeHtml(methodLabel)}:</span><span class="felt-ge-val">${escapeHtml(selectedText)}</span>`
+          : `<span class="felt-ge-lbl">${escapeHtml(methodLabel)}</span><span class="felt-ge-caret" aria-hidden="true">▾</span>`;
+        methodBtn.classList.toggle('has-value', Boolean(methodVal));
+        methodBtn.title = selectedText ? `${methodLabel}: ${selectedText}` : methodLabel;
+        methodBtn.setAttribute('aria-label', methodBtn.title);
+        methodBtn.disabled = disabled || Boolean(dom.discoveryMethodSelect?.disabled);
+      }
+    }
 
     // Underart-knapp («ua.») i søkefeltet + sidefelt (Flere felt, Ukjent, Medobs og Flere)
     const subtaxaCb = document.getElementById('include-subtaxa');
@@ -3743,10 +3878,17 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const sel = dom.activitySelect;
     if (!sel) return;
 
-    // Dersom #activity av en eller annen grunn ikke er fylt ennå, last full liste fra /data/activities.json
+    // Dersom #activity av en eller annen grunn ikke er fylt ennå, last full liste for aktiv artsgruppe
     if (sel.options.length <= 1) {
       try {
-        const list = await apiModule.loadActivities();
+        const gid = getActiveSpeciesGroupId();
+        let list = [];
+        if (gid !== '8' && typeof apiModule.loadSpeciesGroupLists === 'function') {
+          const groupLists = await apiModule.loadSpeciesGroupLists(gid);
+          list = Array.isArray(groupLists?.activities) ? groupLists.activities : [];
+        } else if (typeof apiModule.loadActivities === 'function') {
+          list = await apiModule.loadActivities();
+        }
         if (Array.isArray(list) && list.length > 0) {
           sel.innerHTML = '';
           const noneOpt = document.createElement('option');
@@ -3871,6 +4013,55 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         });
       });
     });
+  }
+
+  function openSelectListSheet(kind, title, selectEl, listId, { tall = false } = {}) {
+    if (!selectEl) return;
+    const options = Array.from(selectEl.options).map((opt, idx) => ({
+      idx,
+      label: opt.textContent?.trim() || '',
+      active: idx === selectEl.selectedIndex,
+      disabled: opt.disabled,
+    }));
+
+    const html = `
+      <div class="felt-option-list" id="${escapeHtml(listId)}">
+        ${options
+          .map(
+            (o) => `
+              <button type="button" class="felt-option-btn${o.active ? ' is-active' : ''}" data-sel-idx="${o.idx}" ${o.disabled ? 'disabled' : ''}>
+                <span>${escapeHtml(o.label)}</span>
+                <span class="felt-option-sub">${o.active ? '✓' : ''}</span>
+              </button>
+            `
+          )
+          .join('')}
+      </div>
+    `;
+    openCustomSheet(
+      kind,
+      title,
+      html,
+      (body) => {
+        body.querySelectorAll('[data-sel-idx]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            selectEl.disabled = false;
+            selectEl.selectedIndex = Number(btn.dataset.selIdx);
+            selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+            closeSheet();
+          });
+        });
+      },
+      { tall }
+    );
+  }
+
+  function openUnitSheet() {
+    openSelectListSheet('unit', t('index.field.unit'), dom.unitSelect, 'felt-unit-list', { tall: false });
+  }
+
+  function openDiscoveryMethodSheet() {
+    openSelectListSheet('discovery-method', t('index.field.method'), dom.discoveryMethodSelect, 'felt-method-list', { tall: true });
   }
 
   function openMenuSheet() {
@@ -4144,6 +4335,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
   });
 
+  if (unitBtn) {
+    unitBtn.addEventListener('click', openUnitSheet);
+  }
+  if (methodBtn) {
+    methodBtn.addEventListener('click', openDiscoveryMethodSheet);
+  }
+
   // Når «Hent lokalitetar» finner posisjon og fyller ut forslagslista, utvid
   // lokalitetsarket og rull innholdet opp så oppdagede lokaliteter vises godt.
   const aoSitesDropdown = document.getElementById('ao-sites-dropdown');
@@ -4399,6 +4597,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     dom.activitySelect,
     dom.ageSelect,
     dom.genderSelect,
+    dom.unitSelect,
+    dom.discoveryMethodSelect,
     dom.placeInput,
   ].forEach((el) => {
     if (!el) return;
@@ -4411,6 +4611,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   if (locSection) mo.observe(locSection, { attributes: true, attributeFilter: ['style'] });
   if (obsSection) mo.observe(obsSection, { attributes: true, attributeFilter: ['data-registration-state'] });
   if (dom.ageSelect) mo.observe(dom.ageSelect, { childList: true, attributes: true, attributeFilter: ['disabled'] });
+  if (dom.genderSelect) mo.observe(dom.genderSelect, { childList: true, attributes: true, attributeFilter: ['disabled'] });
+  if (dom.unitSelect) mo.observe(dom.unitSelect, { childList: true, attributes: true, attributeFilter: ['disabled'] });
+  if (dom.discoveryMethodSelect) mo.observe(dom.discoveryMethodSelect, { childList: true, attributes: true, attributeFilter: ['disabled'] });
   if (dom.activitySelect) mo.observe(dom.activitySelect, { childList: true, attributes: true });
   const extraBtnReal = document.getElementById('extra-fields-open-btn');
   if (extraBtnReal) mo.observe(extraBtnReal, { attributes: true, attributeFilter: ['class', 'data-extra-count'] });
@@ -4474,6 +4677,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     openActivitiesSheet,
     openAgeSheet,
     openGenderSheet,
+    openUnitSheet,
+    openDiscoveryMethodSheet,
     openThumbKeyboard,
     closeKeyboard,
     closeSheet,

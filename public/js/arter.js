@@ -82,6 +82,7 @@ import { checkRarity } from './rarity.js';
 import { fyllArtsgruppeSkjema, artsgruppeVisningsnavn } from './gruppe-skjema.js?v=v1.75.5';
 import { initArtsgruppeVelger, urlForArtsgruppe } from './species-group-nav.js?v=v1.75.5';
 import { initTale } from './tale.js?v=v1.75.5';
+import { initFeltLayout } from './felt-layout.js?v=v1.75.38';
 
 // ============================================================
 // Tilstand
@@ -89,6 +90,7 @@ import { initTale } from './tale.js?v=v1.75.5';
 const appState = {
   selectedSpeciesGroup: '11',
   groupMeta: null,
+  groupLists: null,
   searchPlaceholder: '',
   currentResults: [],
   activeIndex: -1,
@@ -97,6 +99,7 @@ const appState = {
   currentPosition: null,
   currentPlaceName: '',
   currentPlaceId: null,
+  currentPlaceCoords: null,
   currentPlaceIsMine: false,
   currentAoSites: [],
   currentAoSizeMeters: 1000,
@@ -250,13 +253,70 @@ function avsluttEtterregistrering() {
   }
 }
 
-function settValgtPrivatLokalitet(name, siteId = null, isMine = true) {
+function extractPrivateSiteCoords(siteObj) {
+  if (!siteObj || typeof siteObj !== 'object') return null;
+  const lat = parseFloat(siteObj.lat ?? siteObj.latitude ?? siteObj.y);
+  const lon = parseFloat(siteObj.lon ?? siteObj.lng ?? siteObj.longitude ?? siteObj.x);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  const acc = parseFloat(
+    siteObj.raw?.accuracy ?? siteObj.raw?.Accuracy ?? siteObj.raw?.radius ?? siteObj.acc ?? siteObj.accuracy ?? siteObj.radius
+  );
+  const polygon =
+    siteObj.raw?.isPolygon && Array.isArray(siteObj.raw.polygonCoordinates) && siteObj.raw.polygonCoordinates.length >= 3
+      ? siteObj.raw.polygonCoordinates
+      : Array.isArray(siteObj.polygon) && siteObj.polygon.length >= 3
+        ? siteObj.polygon
+        : null;
+  return {
+    lat,
+    lon,
+    ...(Number.isFinite(acc) && acc > 0 ? { acc } : {}),
+    ...(polygon ? { polygon } : {}),
+    isMine: true,
+    isPrivate: true,
+  };
+}
+
+function findPrivateSiteCoordsInState(name, siteId = null) {
+  const targetId = siteId != null && siteId !== '' ? String(siteId) : null;
+  const targetName = (name || '').trim().toLowerCase();
+  const pools = [appState.currentAoSites, getCachedPrivateSites()];
+  for (const pool of pools) {
+    if (!Array.isArray(pool)) continue;
+    for (const s of pool) {
+      if (!s || typeof s !== 'object') continue;
+      const sid = s.id != null && s.id !== '' ? String(s.id) : null;
+      const matches = targetId && sid
+        ? sid === targetId
+        : Boolean(targetName && typeof s.name === 'string' && s.name.trim().toLowerCase() === targetName);
+      if (matches) {
+        const coords = extractPrivateSiteCoords(s);
+        if (coords) return coords;
+      }
+    }
+  }
+  return null;
+}
+
+function varsleLokalitetValgt() {
+  document.dispatchEvent(new CustomEvent('lokalitet:valgt'));
+}
+
+function varsleLokalitetPosisjonOppdatert() {
+  document.dispatchEvent(new CustomEvent('lokalitet:posisjon-oppdatert'));
+}
+
+function settValgtPrivatLokalitet(name, siteId = null, isMine = true, siteObj = null) {
   avsluttEtterregistrering();
+  const coords = extractPrivateSiteCoords(siteObj) || findPrivateSiteCoordsInState(name, siteId);
   appState.currentPlaceName = name;
   appState.currentPlaceId = siteId;
+  appState.currentPlaceCoords = coords
+    ? { ...coords, _placeName: (name || '').trim().toLowerCase(), _placeId: siteId != null ? String(siteId) : null }
+    : null;
   appState.currentPlaceIsMine = Boolean(isMine) || erIdEgenPrivat(siteId);
   if (appState.currentPlaceIsMine) {
-    saveCurrentPrivatePlace(name, siteId);
+    saveCurrentPrivatePlace(name, siteId, coords);
   }
   if (dom.placeInput) {
     dom.placeInput.value = name;
@@ -267,6 +327,7 @@ function settValgtPrivatLokalitet(name, siteId = null, isMine = true) {
   if (appState.currentPlaceIsMine) {
     collapseLocation();
     pulseSearchFieldAndFocus(appState, dom);
+    varsleLokalitetValgt();
   }
 }
 
@@ -279,6 +340,7 @@ function oppdaterPrivatLokalitetsDropdown() {
       dom.aoSitesDropdown.style.display = 'none';
     }
     appState.currentAoSites = [];
+    varsleLokalitetPosisjonOppdatert();
     return;
   }
   appState.currentAoSites = setAoSiteSuggestions(
@@ -287,11 +349,22 @@ function oppdaterPrivatLokalitetsDropdown() {
     visDropdown ? dom.aoSitesDropdown : null,
     dom.aoSitesEl,
     dom.placeInput,
-    (name, id, isMine) => settValgtPrivatLokalitet(name, id, isMine !== false),
+    (name, id, isMine, siteObj) => settValgtPrivatLokalitet(name, id, isMine !== false, siteObj),
     50000,
     'avstand',
     true
   );
+  if (appState.currentPlaceName && !appState.currentPlaceCoords) {
+    const coords = findPrivateSiteCoordsInState(appState.currentPlaceName, appState.currentPlaceId);
+    if (coords) {
+      appState.currentPlaceCoords = {
+        ...coords,
+        _placeName: appState.currentPlaceName.trim().toLowerCase(),
+        _placeId: appState.currentPlaceId != null ? String(appState.currentPlaceId) : null,
+      };
+    }
+  }
+  varsleLokalitetPosisjonOppdatert();
 }
 
 function hentGpsOgOppdaterPrivate() {
@@ -432,6 +505,9 @@ function getCallbacks() {
     lesLagretListe: lesArbeidslisteForOverforing,
     updateSectionStates: () => updateSectionStates(appState, dom),
     checkRarity: () => checkRarity(appState, dom),
+    expandLocation: () => expandLocation(),
+    selectLocation: (name, siteId, isMine, siteObj) => settValgtPrivatLokalitet(name, siteId, isMine !== false, siteObj),
+    doCommit: () => commitFromActivity(),
   };
 }
 
@@ -768,10 +844,66 @@ function setupEventListeners() {
   });
 
   window.addEventListener('pageshow', (e) => {
+    try {
+      const wantTommel = localStorage.getItem('ao_layout_v1') !== 'standard';
+      if (wantTommel !== document.body.classList.contains('layout-tommel')) {
+        window.location.reload();
+        return;
+      }
+      const hand = localStorage.getItem('ao_hand_v1') === 'left' ? 'left' : 'right';
+      document.body.dataset.hand = hand;
+    } catch (_) {}
     if (e.persisted) {
       hentOgFjernVentendeKartvalg();
       hentOgFjernVentendeEditKartvalg();
     }
+    applyTranslations(document);
+    oppdaterAoStatus();
+    updateNetworkModeUI();
+  });
+
+  document.addEventListener('i18n:language-changed', () => {
+    const nn = isNynorsk();
+    const chosen = appState.groupMeta;
+    if (chosen) {
+      const gruppeNavn = artsgruppeVisningsnavn(chosen, nn);
+      appState.searchPlaceholder = t('species_group.search_placeholder_generic', { name: gruppeNavn.toLowerCase() });
+      document.title = `Kryss – ${gruppeNavn}`;
+      const obsLegend = document.getElementById('obs-section-legend');
+      if (obsLegend) {
+        obsLegend.textContent = t('species_group.register_legend', { icon: chosen.icon || '🌿', name: gruppeNavn.toLowerCase() });
+      }
+    }
+    if (appState.groupLists) {
+      const prevAct = dom.activitySelect?.value || '';
+      const prevAge = dom.ageSelect?.value || '';
+      const prevGender = dom.genderSelect?.value || '';
+      const prevUnit = dom.unitSelect?.value || '';
+      const prevMethod = dom.discoveryMethodSelect?.value || '';
+      fyllArtsgruppeSkjema(appState.groupLists, {
+        activitySelect: dom.activitySelect,
+        ageSelect: dom.ageSelect,
+        genderSelect: dom.genderSelect,
+        unitSelect: dom.unitSelect,
+        discoveryMethodSelect: dom.discoveryMethodSelect,
+        ageWrap: dom.ageWrap,
+        genderWrap: dom.genderWrap,
+        ageGenderRow: dom.ageGenderRow,
+        unitWrap: dom.unitWrap,
+        discoveryMethodWrap: dom.discoveryMethodWrap,
+        extraRow: dom.extraGroupFieldsRow,
+      });
+      if (dom.activitySelect && prevAct) dom.activitySelect.value = prevAct;
+      if (dom.ageSelect && prevAge) dom.ageSelect.value = prevAge;
+      if (dom.genderSelect && prevGender) dom.genderSelect.value = prevGender;
+      if (dom.unitSelect && prevUnit) dom.unitSelect.value = prevUnit;
+      if (dom.discoveryMethodSelect && prevMethod) dom.discoveryMethodSelect.value = prevMethod;
+    }
+    renderActivityPills(dom, commitFromActivity, appState.selectedSpeciesGroup, chosen?.defaultPills || null);
+    oppdaterPrivatLokalitetVarsel();
+    updateModeUI();
+    updateNetworkModeUI();
+    updateSectionStates(appState, dom);
   });
 
   document.addEventListener('obs:bruk-lokalitet', (e) => {
@@ -786,11 +918,15 @@ function setupEventListeners() {
       });
       return;
     }
+    const coords = findPrivateSiteCoordsInState(placeName, placeId);
     appState.currentPlaceName = placeName;
     appState.currentPlaceId = placeId;
+    appState.currentPlaceCoords = coords
+      ? { ...coords, _placeName: placeName.toLowerCase(), _placeId: placeId != null ? String(placeId) : null }
+      : null;
     appState.currentPlaceIsMine = true;
     appState.etterregVisitKey = (e.detail && e.detail.visitKey) || null;
-    saveCurrentPrivatePlace(placeName, placeId);
+    saveCurrentPrivatePlace(placeName, placeId, coords);
     if (dom.placeInput) {
       dom.placeInput.value = placeName;
       dom.placeInput.dataset.autofilled = 'true';
@@ -798,6 +934,7 @@ function setupEventListeners() {
     oppdaterPrivatLokalitetVarsel();
     collapseLocation();
     updateSectionStates(appState, dom);
+    varsleLokalitetValgt();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     pulseSearchFieldAndFocus(appState, dom);
   });
@@ -860,6 +997,7 @@ async function init() {
 
   // Fyll datadrevet skjema for valgt artsgruppe
   const lister = await loadSpeciesGroupLists(appState.selectedSpeciesGroup);
+  appState.groupLists = lister;
   fyllArtsgruppeSkjema(lister, {
     activitySelect: dom.activitySelect,
     ageSelect: dom.ageSelect,
@@ -894,6 +1032,7 @@ async function init() {
   const selectedLocation = localStorage.getItem('selectedLocation');
   let gruppeKartvalg = null;
   let editKartvalg = null;
+  let autoOpenSearch = false;
   if (selectedLocation) {
     const selectedLocationId = localStorage.getItem('selectedLocationId');
     const selectedLocationIsMine = localStorage.getItem('selectedLocationIsMine');
@@ -903,10 +1042,15 @@ async function init() {
     } else if (ventendeGruppe && visitExists(appState.observations, ventendeGruppe.visitKey)) {
       gruppeKartvalg = { ...ventendeGruppe, sted: { navn: selectedLocation, id: parsedId } };
     } else if (selectedLocationIsMine === '1' || erIdEgenPrivat(parsedId)) {
+      const coords = findPrivateSiteCoordsInState(selectedLocation, parsedId);
       appState.currentPlaceName = selectedLocation;
       appState.currentPlaceId = parsedId;
+      appState.currentPlaceCoords = coords
+        ? { ...coords, _placeName: selectedLocation.trim().toLowerCase(), _placeId: parsedId != null ? String(parsedId) : null }
+        : null;
       appState.currentPlaceIsMine = true;
-      saveCurrentPrivatePlace(selectedLocation, parsedId);
+      autoOpenSearch = true;
+      saveCurrentPrivatePlace(selectedLocation, parsedId, coords);
       if (dom.placeInput) {
         dom.placeInput.value = selectedLocation;
         dom.placeInput.dataset.autofilled = 'true';
@@ -921,8 +1065,12 @@ async function init() {
   if (!selectedLocation || gruppeKartvalg || editKartvalg) {
     const lagretPrivat = loadCurrentPrivatePlace();
     if (lagretPrivat) {
+      const coords = lagretPrivat.coords || findPrivateSiteCoordsInState(lagretPrivat.placeName, lagretPrivat.placeId);
       appState.currentPlaceName = lagretPrivat.placeName;
       appState.currentPlaceId = lagretPrivat.placeId;
+      appState.currentPlaceCoords = coords
+        ? { ...coords, isMine: true, isPrivate: true, _placeName: lagretPrivat.placeName.trim().toLowerCase(), _placeId: lagretPrivat.placeId != null ? String(lagretPrivat.placeId) : null }
+        : null;
       appState.currentPlaceIsMine = true;
       if (dom.placeInput) {
         dom.placeInput.value = lagretPrivat.placeName;
@@ -979,12 +1127,38 @@ async function init() {
     sendingPagar: aoSendingPagar,
   });
 
+  const layoutModeNavBtn = document.getElementById('layout-mode-nav-btn');
+  if (layoutModeNavBtn) {
+    const syncLayoutMenuBtn = () => {
+      const erTommel = localStorage.getItem('ao_layout_v1') !== 'standard';
+      const lbl = document.getElementById('layout-mode-nav-label');
+      if (lbl) {
+        lbl.textContent = t(erTommel ? 'main.nav.layout_standard' : 'main.nav.layout_tommel');
+      }
+    };
+    syncLayoutMenuBtn();
+    document.addEventListener('i18n:language-changed', syncLayoutMenuBtn);
+    layoutModeNavBtn.addEventListener('click', () => {
+      const erTommel = localStorage.getItem('ao_layout_v1') !== 'standard';
+      try {
+        localStorage.setItem('ao_layout_v1', erTommel ? 'standard' : 'tommel');
+      } catch {
+        // Ignorer ved full lagring
+      }
+      window.location.reload();
+    });
+  }
+
   doRenderObservations();
   updateSectionStates(appState, dom);
   oppdaterAoKoHint(dom);
 
   // Hent egne private lokaliteter og GPS i bakgrunnen
   oppdaterPrivatLokalitetsDropdown();
+
+  // Aktiver tommelmodus (no-op dersom ao_layout_v1 === 'standard')
+  initFeltLayout(appState, dom, getCallbacks(), { autoOpenSearch });
+
   if (!isOfflineMode()) {
     ensureAoPrivateSites()
       .then((ok) => {

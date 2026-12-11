@@ -326,6 +326,7 @@ export default {
   'felt.nav.send_short': 'Send',
   'felt.nav.menu': 'Meny',
   'felt.site.none': 'Ingen lokalitet vald',
+  'felt.site.none_private': 'Ingen privat lokalitet vald',
   'felt.site.pick': 'Vel →',
   'felt.site.change': 'Byt →',
   'felt.count.label': 'Antal',

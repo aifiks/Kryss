@@ -327,6 +327,7 @@ export default {
   'felt.nav.send_short': 'Send',
   'felt.nav.menu': 'Meny',
   'felt.site.none': 'Ingen lokalitet valgt',
+  'felt.site.none_private': 'Ingen privat lokalitet valgt',
   'felt.site.pick': 'Velg →',
   'felt.site.change': 'Bytt →',
   'felt.count.label': 'Antall',

@@ -222,7 +222,6 @@ body.layout-tommel.page-report .header-actions {
 /* Skjul sjeldne topp-lenker på mobil – alle finnes i bunnmenyen «Meny» */
 body.layout-tommel.page-report .header-actions > a[href="/help.html"],
 body.layout-tommel.page-report .header-actions > a[href="/varsler.html"],
-body.layout-tommel.page-report .header-actions > .species-group-toggle,
 body.layout-tommel.page-report .header-actions > .header-menu,
 body.layout-tommel.page-report #ao-status-dot {
   display: none !important;
@@ -230,12 +229,13 @@ body.layout-tommel.page-report #ao-status-dot {
 
 /* Rene, luftige ikonknapper uten boks/ramme i toppmenyen */
 body.layout-tommel.page-report .header-actions > a[href="/settings.html"],
+body.layout-tommel.page-report .header-actions > .species-group-toggle,
 body.layout-tommel.page-report .felt-top-btn {
   width: 34px !important;
   height: 34px !important;
   padding: 0 !important;
   border-radius: 9px !important;
-  border: none !important;
+  border: 1px solid transparent !important;
   background: transparent !important;
   box-shadow: none !important;
   color: var(--felt-ink-secondary) !important;
@@ -246,16 +246,42 @@ body.layout-tommel.page-report .felt-top-btn {
   justify-content: center;
   cursor: pointer;
   text-decoration: none !important;
-  transition: background 120ms ease, color 120ms ease, transform 100ms ease;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease, transform 100ms ease;
+}
+
+body.layout-tommel.page-report .header-actions > .species-group-toggle {
+  font-size: 17px !important;
+  line-height: 1 !important;
+}
+
+body.layout-tommel.page-report .header-actions > .species-group-toggle.is-non-bird {
+  background: var(--felt-warm-soft) !important;
+  border-color: var(--felt-warm-border) !important;
+}
+
+@media (max-width: 390px) {
+  body.layout-tommel.page-report .app-header {
+    padding: 5px 8px !important;
+    gap: 5px;
+  }
+
+  body.layout-tommel.page-report .header-actions > a[href="/settings.html"],
+  body.layout-tommel.page-report .header-actions > .species-group-toggle,
+  body.layout-tommel.page-report .felt-top-btn {
+    width: 30px !important;
+    height: 30px !important;
+  }
 }
 
 body.layout-tommel.page-report .header-actions > a[href="/settings.html"]:hover,
+body.layout-tommel.page-report .header-actions > .species-group-toggle:hover,
 body.layout-tommel.page-report .felt-top-btn:hover {
   background: var(--felt-subtle) !important;
   color: var(--felt-ink) !important;
 }
 
 body.layout-tommel.page-report .header-actions > a[href="/settings.html"]:active,
+body.layout-tommel.page-report .header-actions > .species-group-toggle:active,
 body.layout-tommel.page-report .felt-top-btn:active {
   background: var(--felt-border) !important;
   color: var(--felt-ink) !important;
@@ -896,6 +922,7 @@ body.layout-tommel.page-report #art-antall-row > div:last-child,
 body.layout-tommel.page-report #art-antall-row label[for="search"],
 body.layout-tommel.page-report #art-antall-row + div,
 body.layout-tommel.page-report .section-observasjon > .row:has(#age),
+body.layout-tommel.page-report .section-observasjon > #group-extra-fields-row,
 body.layout-tommel.page-report .section-observasjon > .row:has(#activity-pills),
 body.layout-tommel.page-report .section-observasjon > .row:has(#medobs-open-btn) {
   display: none !important;
@@ -1664,6 +1691,20 @@ body.layout-tommel.page-report.theme-light .felt-count-block.is-disabled {
   gap: 3px;
 }
 
+.felt-gender-group[data-gender-count="3"] {
+  flex: 0.72 1 0;
+}
+
+.felt-gender-group[hidden],
+.felt-age-scroll[hidden],
+.felt-attr-sep[hidden],
+.felt-attr-row[hidden],
+.felt-quick-pill[hidden],
+.felt-group-extra-row[hidden],
+.felt-group-extra-btn[hidden] {
+  display: none !important;
+}
+
 .felt-quick-pill,
 .felt-attr-btn {
   flex: 1 1 0;
@@ -1694,6 +1735,52 @@ body.layout-tommel.page-report.theme-light .felt-count-block.is-disabled {
   font-size: 12px;
   letter-spacing: -0.02em;
   padding: 0 2px;
+}
+
+/* Ord-baserte stadier (f.eks. pattedyr: Årsunge, Fjorårsunge, Voksen) */
+.felt-age-scroll.is-word-ages [data-felt-age] {
+  flex: 1 0 auto;
+  font-family: var(--felt-sans);
+  font-size: 11.5px;
+  letter-spacing: -0.01em;
+  padding: 0 7px;
+}
+
+/* Artsgruppespesifikke ekstra-felt (Enhet + Metode for pattedyr) */
+.felt-group-extra-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.felt-group-extra-btn {
+  height: 34px;
+  padding: 0 9px;
+  gap: 4px;
+  font-size: 11.5px;
+  justify-content: center;
+}
+
+.felt-group-extra-btn .felt-ge-lbl {
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.felt-group-extra-btn .felt-ge-val {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.felt-group-extra-btn .felt-ge-caret {
+  font-size: 10px;
+  opacity: 0.65;
+  flex-shrink: 0;
 }
 
 .felt-quick-pill.is-gender-pill {

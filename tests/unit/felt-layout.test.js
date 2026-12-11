@@ -10,18 +10,27 @@ vi.stubGlobal('localStorage', {
 });
 
 const loadActivitiesMock = vi.fn();
+const loadSpeciesGroupListsMock = vi.fn().mockResolvedValue({ activities: [] });
 const fetchAoSitesMock = vi.fn().mockResolvedValue([]);
+const ensureAoPrivateSitesMock = vi.fn().mockResolvedValue([]);
 const chooseItemMock = vi.fn();
 
 vi.mock('../../public/js/api.js?v=v1.75.5', () => ({
   loadActivities: loadActivitiesMock,
+  loadSpeciesGroupLists: loadSpeciesGroupListsMock,
   fetchAoSites: fetchAoSitesMock,
+  ensureAoPrivateSites: ensureAoPrivateSitesMock,
 }));
 vi.mock('../../public/js/species-search.js?v=v1.75.5', () => ({
   chooseItem: chooseItemMock,
 }));
 
-const { saveActivityPills, loadActivityPills } = await import('../../public/js/storage.js');
+const {
+  saveActivityPills,
+  loadActivityPills,
+  saveCurrentPrivatePlace,
+  loadCurrentPrivatePlace,
+} = await import('../../public/js/storage.js');
 const { initFeltLayout, splitPillsIntoBalancedRows } = await import('../../public/js/felt-layout.js');
 
 function buildReportDom() {
@@ -1571,6 +1580,385 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
 
     expect(indexHtml).not.toContain('plasserSendInn');
     expect(arterHtml).not.toContain('plasserSendInn');
+  });
+});
+
+function buildMammalReportDom() {
+  document.body.innerHTML = `
+    <div class="shell shell-main">
+      <div class="card">
+        <div class="header-actions">
+          <a href="/" class="species-group-toggle is-non-bird" aria-label="Bytt til fugl">🦌</a>
+        </div>
+        <div class="tablet-layout">
+          <div class="tablet-input-column">
+            <fieldset class="section-lokasjon">
+              <input id="place" type="text" value="Skogteigen min" />
+            </fieldset>
+            <div id="loc-pinned">
+              <button type="button" id="loc-pinned-label">
+                <span id="loc-pinned-name">Skogteigen min</span>
+              </button>
+              <button type="button" id="loc-pinned-map-btn">🗺️</button>
+              <button type="button" id="loc-change-btn">Bytt</button>
+            </div>
+            <fieldset class="section-observasjon">
+              <div id="art-antall-row">
+                <div>
+                  <div class="input-wrap">
+                    <span class="search-icon">🔍</span>
+                    <input id="search" type="text" value="" />
+                    <button type="button" class="tale-knapp"></button>
+                  </div>
+                </div>
+                <div>
+                  <input id="count" type="number" value="1" />
+                </div>
+              </div>
+              <div id="results" class="results"></div>
+              <input id="count-estimated" type="checkbox" />
+              <input id="count-unknown" type="checkbox" />
+              <input id="include-subtaxa" type="checkbox" />
+              <select id="age">
+                <option value="">Ikkje oppgjeve</option>
+                <option value="Årsunge">Årsunge</option>
+                <option value="Fjorårsunge">Fjorårsunge</option>
+                <option value="Voksen">Vaksen</option>
+              </select>
+              <select id="gender">
+                <option value="">Ikkje oppgjeve</option>
+                <option value="Hann">Hann</option>
+                <option value="Hunn">Hunn</option>
+                <option value="I par">I par</option>
+              </select>
+              <div id="group-extra-fields-row">
+                <select id="unit">
+                  <option value="">Individer</option>
+                  <option value="3">Spor</option>
+                  <option value="4">Ekskrementer</option>
+                  <option value="5">Bol/hi</option>
+                </select>
+                <select id="discovery-method">
+                  <option value="">Ikkje oppgjeve</option>
+                  <option value="1">Sett direkte</option>
+                  <option value="2">Viltkamera</option>
+                  <option value="3">Trafikkdrept</option>
+                </select>
+              </div>
+              <select id="activity" disabled>
+                <option value="">Ikkje oppgjeve</option>
+                <option value="30" data-canonical-label="Svømmende">Svømmende</option>
+                <option value="31" data-canonical-label="Hvilende">Hvilende</option>
+                <option value="32" data-canonical-label="Næringssøkende">Næringssøkende</option>
+                <option value="33" data-canonical-label="Forbipasserende">Forbipasserende</option>
+                <option value="34" data-canonical-label="Stasjonær">Stasjonær</option>
+              </select>
+              <button type="button" id="activity-submit" disabled></button>
+              <button type="button" id="extra-fields-open-btn"></button>
+              <button type="button" id="medobs-open-btn"></button>
+            </fieldset>
+          </div>
+          <div class="tablet-list-column">
+            <fieldset class="section-liste">
+              <legend>③ Lista di</legend>
+              <div id="obs-list"></div>
+            </fieldset>
+            <fieldset class="section-handlinger">
+              <button type="button" id="ao-direct-btn">Send</button>
+            </fieldset>
+            <div class="clear-wrap">
+              <button type="button" id="clear-btn">Tøm</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  return {
+    placeInput: document.getElementById('place'),
+    input: document.getElementById('search'),
+    countInput: document.getElementById('count'),
+    countEstimatedCheckbox: document.getElementById('count-estimated'),
+    countUnknownCheckbox: document.getElementById('count-unknown'),
+    ageSelect: document.getElementById('age'),
+    genderSelect: document.getElementById('gender'),
+    unitSelect: document.getElementById('unit'),
+    discoveryMethodSelect: document.getElementById('discovery-method'),
+    activitySelect: document.getElementById('activity'),
+    activitySubmitBtn: document.getElementById('activity-submit'),
+    obsListEl: document.getElementById('obs-list'),
+  };
+}
+
+describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
+  beforeEach(() => {
+    for (const k of Object.keys(store)) delete store[k];
+    document.body.className = '';
+    delete document.body.dataset.hand;
+    document.body.innerHTML = '';
+    vi.clearAllMocks();
+    fetchAoSitesMock.mockResolvedValue([]);
+    ensureAoPrivateSitesMock.mockResolvedValue([]);
+    loadSpeciesGroupListsMock.mockResolvedValue({ activities: [] });
+  });
+
+  it('viser pattedyralder (Årsunge, Fjorårsunge, Vaksen) uten fugle-koder og skjuler Hunnfarget blant kjønnspiller', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildMammalReportDom();
+    const state = {
+      observations: [],
+      selectedSpecies: { taxonName: 'Elg', nynorsk: 'elg', speciesGroupId: '11' },
+      speciesGroupId: '11',
+      currentPlaceName: 'Skogteigen min',
+      currentPlaceId: 501,
+    };
+
+    initFeltLayout(state, dom, { getSpeciesGroup: () => '11' });
+
+    const ageScroll = document.getElementById('felt-age-scroll');
+    expect(ageScroll.classList.contains('is-word-ages')).toBe(true);
+    const ageValues = Array.from(ageScroll.querySelectorAll('[data-felt-age]')).map((b) => b.dataset.feltAge);
+    expect(ageValues).toEqual(['Årsunge', 'Fjorårsunge', 'Voksen']);
+    expect(ageValues).not.toContain('1K');
+
+    // Klikk på Årsunge velger verdien i #age og klikk igjen tømmer den
+    const aarsungeBtn = ageScroll.querySelector('[data-felt-age="Årsunge"]');
+    aarsungeBtn.click();
+    expect(dom.ageSelect.value).toBe('Årsunge');
+    expect(aarsungeBtn.classList.contains('is-active')).toBe(true);
+    aarsungeBtn.click();
+    expect(dom.ageSelect.value).toBe('');
+
+    // Kjønnspiller: kun Hann, Hunn og I par synlige (Hunnfarget skjult), data-gender-count="3"
+    const genderGroup = document.getElementById('felt-gender-group');
+    expect(genderGroup.dataset.genderCount).toBe('3');
+    const visibleGenders = Array.from(genderGroup.querySelectorAll('[data-felt-gender]'))
+      .filter((b) => !b.hidden)
+      .map((b) => b.dataset.feltGender);
+    expect(visibleGenders).toEqual(['Hann', 'Hunn', 'I par']);
+    expect(genderGroup.querySelector('[data-felt-gender="Hunnfarget"]').hidden).toBe(true);
+  });
+
+  it('viser Enhet og Metode for pattedyr, lar bruker velge i bunnark og skjuler raden for fugl', () => {
+    // 1. Fugl: raden skal være skjult
+    document.body.classList.add('layout-tommel', 'page-report');
+    const birdDom = buildReportDom();
+    initFeltLayout({ observations: [], selectedSpecies: null }, birdDom, {});
+    expect(document.getElementById('felt-group-extra-row').hidden).toBe(true);
+
+    // 2. Pattedyr: raden vises med Enhet og Metode
+    document.body.innerHTML = '';
+    const dom = buildMammalReportDom();
+    const state = {
+      observations: [],
+      selectedSpecies: { taxonName: 'Rådyr', nynorsk: 'rådyr', speciesGroupId: '11' },
+      speciesGroupId: '11',
+      currentPlaceName: 'Skogteigen min',
+      currentPlaceId: 501,
+    };
+
+    initFeltLayout(state, dom, { getSpeciesGroup: () => '11' });
+
+    const extraRow = document.getElementById('felt-group-extra-row');
+    const unitBtn = document.getElementById('felt-btn-unit');
+    const methodBtn = document.getElementById('felt-btn-method');
+    expect(extraRow.hidden).toBe(false);
+    expect(unitBtn.hidden).toBe(false);
+    expect(methodBtn.hidden).toBe(false);
+    expect(unitBtn.classList.contains('has-value')).toBe(false);
+    expect(methodBtn.classList.contains('has-value')).toBe(false);
+
+    // Åpne Enhet-ark og velg Bol/hi (value="5")
+    unitBtn.click();
+    const unitOptions = Array.from(document.querySelectorAll('#felt-sheet-body .felt-option-btn'));
+    const bolBtn = unitOptions.find((b) => b.textContent.includes('Bol/hi'));
+    expect(bolBtn).toBeTruthy();
+    bolBtn.click();
+    expect(dom.unitSelect.value).toBe('5');
+    expect(unitBtn.classList.contains('has-value')).toBe(true);
+    expect(unitBtn.textContent).toContain('Bol/hi');
+
+    // Åpne Metode-ark og velg Viltkamera (value="2")
+    methodBtn.click();
+    const methodOptions = Array.from(document.querySelectorAll('#felt-sheet-body .felt-option-btn'));
+    const kameraBtn = methodOptions.find((b) => b.textContent.includes('Viltkamera'));
+    expect(kameraBtn).toBeTruthy();
+    kameraBtn.click();
+    expect(dom.discoveryMethodSelect.value).toBe('2');
+    expect(methodBtn.classList.contains('has-value')).toBe(true);
+    expect(methodBtn.textContent).toContain('Viltkamera');
+
+    // Nullstilling etter registrering rydder has-value
+    dom.unitSelect.value = '';
+    dom.discoveryMethodSelect.value = '';
+    document.dispatchEvent(new CustomEvent('obs:extra-felt-nullstilt'));
+    expect(unitBtn.classList.contains('has-value')).toBe(false);
+    expect(methodBtn.classList.contains('has-value')).toBe(false);
+  });
+
+  it('bruker pattedyr-aktivitetspiller, lagrer med doCommit og henter fra loadSpeciesGroupLists ved tomt valg', async () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildMammalReportDom();
+    dom.activitySelect.disabled = false;
+    const doCommit = vi.fn();
+    const state = {
+      observations: [],
+      selectedSpecies: { taxonName: 'Rødrev', nynorsk: 'raudrev', speciesGroupId: '11' },
+      speciesGroupId: '11',
+      currentPlaceName: 'Skogteigen min',
+      currentPlaceId: 501,
+    };
+
+    const api = initFeltLayout(state, dom, {
+      getSpeciesGroup: () => '11',
+      doCommit,
+    });
+
+    const pills = Array.from(document.querySelectorAll('#felt-activity-grid .felt-act-btn'));
+    expect(pills.length).toBeGreaterThan(0);
+    const mammalDefaults = loadActivityPills('11');
+    expect(pills.map((p) => p.dataset.feltActNb)).toEqual(mammalDefaults.map((p) => p.label));
+
+    // Klikk på aktivitetspille velger i #activity og kaller doCommit
+    const targetPill = pills.find((p) => p.dataset.feltActNb === 'Hvilende');
+    expect(targetPill).toBeTruthy();
+    targetPill.click();
+    expect(dom.activitySelect.value).toBe('31');
+    expect(doCommit).toHaveBeenCalledTimes(1);
+
+    // Når #activity er tom, bruker Flere-arket loadSpeciesGroupLists('11') og ikke fugle-loadActivities
+    dom.activitySelect.innerHTML = '<option value="">Ikkje oppgjeve</option>';
+    loadSpeciesGroupListsMock.mockResolvedValueOnce({
+      activities: [
+        { value: '80', label: 'Drektig hunn' },
+        { value: '85', label: 'Hunn med unge(r)' },
+      ],
+    });
+    api.openActivitiesSheet();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(loadSpeciesGroupListsMock).toHaveBeenCalledWith('11');
+    expect(loadActivitiesMock).not.toHaveBeenCalled();
+    expect(document.getElementById('felt-sheet-body').textContent).toContain('Drektig ho');
+  });
+
+  it('viser kun egne private lokaliteter på minikartet, bruker gul farge, henter aldri offentlige AO-lokaliteter og lagrer private koordinater', async () => {
+    // 1. storage.js lagrer og henter koordinater for privat lokalitet
+    saveCurrentPrivatePlace('Skogteigen min', 501, { lat: 59.85, lon: 5.31, acc: 100 });
+    const restoredPrivate = loadCurrentPrivatePlace();
+    expect(restoredPrivate).toMatchObject({
+      placeName: 'Skogteigen min',
+      placeId: 501,
+      coords: { lat: 59.85, lon: 5.31, acc: 100, isMine: true, isPrivate: true },
+    });
+
+    const activeLayersByGroup = [];
+    const makeLayer = (coords, opts) => {
+      const layer = {
+        coords,
+        opts,
+        addTo: vi.fn((group) => {
+          if (group && Array.isArray(group._layers)) group._layers.push(layer);
+          return layer;
+        }),
+        bindTooltip: vi.fn(() => layer),
+        on: vi.fn(() => layer),
+      };
+      return layer;
+    };
+    window.L = {
+      map: vi.fn(() => ({
+        setView: vi.fn(),
+        flyTo: vi.fn(),
+        fitBounds: vi.fn(),
+        invalidateSize: vi.fn(),
+        removeLayer: vi.fn(),
+        on: vi.fn(),
+      })),
+      tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
+      layerGroup: vi.fn(() => {
+        const grp = {
+          _layers: [],
+          clearLayers: vi.fn(() => { grp._layers.length = 0; }),
+          addTo: vi.fn(() => grp),
+        };
+        activeLayersByGroup.push(grp);
+        return grp;
+      }),
+      circleMarker: vi.fn((coords, opts) => makeLayer(coords, opts)),
+      polygon: vi.fn(() => ({ addTo: vi.fn(() => ({ getBounds: vi.fn() })), bindTooltip: vi.fn(), on: vi.fn() })),
+      marker: vi.fn(() => ({ addTo: vi.fn() })),
+      divIcon: vi.fn((opts) => opts),
+      circle: vi.fn(() => ({ addTo: vi.fn(), bindTooltip: vi.fn(), on: vi.fn() })),
+    };
+
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildMammalReportDom();
+      dom.placeInput.value = '';
+      const state = {
+        observations: [],
+        selectedSpecies: null,
+        speciesGroupId: '11',
+        currentPlaceName: '',
+        currentPlaceId: null,
+        currentAoSites: [
+          { id: 501, name: 'Skogteigen min', lat: 59.85, lon: 5.31, isMine: true, isPrivate: true },
+          { id: 502, name: 'Hytta mi', lat: 59.86, lon: 5.32, isMine: true, isPrivate: true },
+          { id: 503, name: 'Offentlig fuglelokalitet', lat: 59.87, lon: 5.33, isMine: false, isPrivate: false },
+          { id: 504, name: 'Andres private', lat: 59.88, lon: 5.34, isMine: false, isPrivate: true },
+        ],
+      };
+
+      initFeltLayout(state, dom, { getSpeciesGroup: () => '11', selectLocation: vi.fn() });
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // Tom tilstand viser melding om privat lokalitet
+      expect(document.getElementById('felt-site-empty-text').textContent).toContain('privat lokalitet');
+      // Skal aldri hente offentlige AO-lokaliteter for pattedyr
+      expect(fetchAoSitesMock).not.toHaveBeenCalled();
+
+      // Velg egen privat lokalitet -> gul farge (#eab308) + (Privat)-tekst
+      state.currentPlaceName = 'Skogteigen min';
+      state.currentPlaceId = 501;
+      state.currentPlaceCoords = { lat: 59.85, lon: 5.31, isMine: true, isPrivate: true };
+      dom.placeInput.value = 'Skogteigen min';
+      document.dispatchEvent(new CustomEvent('lokalitet:valgt'));
+
+      const mapCard = document.getElementById('felt-mini-map-card');
+      expect(mapCard.dataset.siteColor).toBe('#eab308');
+      expect(document.getElementById('loc-pinned-name').textContent).toContain('(Privat)');
+
+      // Kun andre egne private lokaliteter (Hytta mi) tegnes — aldri offentlige eller andres private
+      const allActiveLayers = activeLayersByGroup.flatMap((g) => g._layers);
+      const otherDots = allActiveLayers.filter((c) => c.opts?.className === 'felt-mini-map-site-dot');
+      expect(otherDots.length).toBe(1);
+      expect(otherDots[0].coords).toEqual([59.86, 5.32]);
+    } finally {
+      delete window.L;
+    }
+  });
+
+  it('har komplett kobling mellom arter.html, arter.js og 8-felt-layout.css for tommelmodus', () => {
+    const arterHtml = fs.readFileSync(path.resolve(__dirname, '../../public/arter.html'), 'utf-8');
+    const arterJs = fs.readFileSync(path.resolve(__dirname, '../../public/js/arter.js'), 'utf-8');
+    const feltCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');
+
+    expect(arterHtml).toMatch(/<body[^>]*class="[^"]*page-report[^"]*"/);
+    expect(arterHtml).toContain('id="layout-mode-nav-btn"');
+    expect(arterHtml).toContain('id="gender-pair-hint"');
+
+    expect(arterJs).toContain('initFeltLayout');
+    expect(arterJs).toContain("new CustomEvent('lokalitet:valgt')");
+    expect(arterJs).toContain('doCommit:');
+    expect(arterJs).toContain('selectLocation:');
+
+    expect(feltCss).toContain('.felt-group-extra-row');
+    expect(feltCss).toContain('.felt-age-scroll.is-word-ages');
+    expect(feltCss).toContain('body.layout-tommel.page-report .section-observasjon > #group-extra-fields-row');
+    expect(feltCss).toMatch(/body\.layout-tommel\.page-report\s+\.header-actions\s*>\s*\.species-group-toggle\s*\{/);
   });
 });
 
