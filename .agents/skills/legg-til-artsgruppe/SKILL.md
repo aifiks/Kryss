@@ -37,8 +37,8 @@ Sjekk den genererte filen `public/data/artsgrupper/gruppe_<ID>.json`:
 - `activities` — aktiviteter (med `value`, `label`, `category`; ID `'23'` markeres `selected: true` hvis den finnes)
 - `stages` — alder/stadium (f.eks. `Imago`, `Larve`, `Blomstrende`)
 - `genders` — kjønn (tom liste for f.eks. karplanter/sopp → feltet skjules automatisk av `gruppe-skjema.js`)
-- `units` — enhet (f.eks. `Individer`, `Kolonier`, `Tuer`)
-- `discoveryMethods` — funnmåte/metode (f.eks. `Håv`, `Lysfelle`, `Hørt`)
+- `units` — enhet (f.eks. `Individer`, `Kolonier`, `Tuer`; `selected: true` gir kun forhåndsvalg — feltet skal aldri låses for brukeren)
+- `discoveryMethods` — funnmåte/metode (f.eks. `Håv`, `Lysfelle`, `Hørt`; `selected: true` gir kun forhåndsvalg — feltet skal aldri låses for brukeren)
 
 ---
 
@@ -60,12 +60,19 @@ Legg til en ny oppføring i `groups`-listen i `public/data/artsgrupper/index.jso
   "defaultPills": [
     { "label": "<Standard aktivitet 1>", "value": "<AO-verdi>" },
     { "label": "<Standard aktivitet 2>", "value": "<AO-verdi>" }
+  ],
+  "voiceSeedNames": [
+    "<representativ art 1>", "<representativ art 2>", "..."
   ]
 }
 ```
 
 **Viktig:**
 - `requiresPrivateSite` må være `true` for alle andre artsgrupper enn fugl (`8`) — Artsobservasjoner tillater ikke offentlige fuglelokaliteter for andre grupper.
+- **Artssøk og talesøk skal strengt følge aktiv artsgruppe (`speciesGroupId`):**
+  - Både vanlig søk (`species-search.js`), talesøk (`tale.js`, `whisper-manager.js`) og backend (`/api/species`, `/api/tale-kommando`) må kun tillate arter som tilhører den artsgruppen appen er innstilt på.
+  - Når `speciesGroupId != "8"` må koden **aldri** søke i, prompte med eller falle tilbake på fuglebasen (`norske_arter.json` / `species_offline.js`).
+  - Legg inn 15–40 representative norske artsnavn for den nye gruppen i `"voiceSeedNames"` i `public/data/artsgrupper/index.json` (valgfri, men anbefalt), slik at NB-Whisper får riktig domenekontekst uten fuglenavn.
 - Når det er 3 eller flere aktiverte grupper i `index.json`, bytter `public/js/species-group-nav.js` automatisk toppmeny-knappen fra 1-trykks veksling til en kompakt nedtrekksmeny med alle aktiverte grupper.
 - `public/settings.html` viser automatisk egen hurtigpille-fane for den nye artsgruppen.
 - Backend (`src/species_groups.py`, `src/api_handlers.py`, `src/ao_import.py`, `src/ao_import_httpx.py`) godtar automatisk den nye ID-en uten kodeendring.
@@ -95,8 +102,9 @@ Legg til en ny oppføring i `groups`-listen i `public/data/artsgrupper/index.jso
    npm test   # hvis npm/vitest er tilgjengelig i miljøet
    ```
 2. **UI-kontroll:**
-   - Åpne `/arter.html?gruppe=<ID>` og sjekk at kun felt med ikke-tomme lister vises.
-   - Søk opp en art i gruppen, velg en egen privat lokalitet, og registrer et funn.
+   - Åpne `/arter.html?gruppe=<ID>` og sjekk at kun felt med ikke-tomme lister vises, og at eventuelle forhåndsvalgte standardverdier (`units`/`discoveryMethods`) kan endres fritt uten å være låst.
+   - Søk opp en art i gruppen (både med tekstsøk og talesøk), velg en egen privat lokalitet, og registrer et funn.
+   - Verifiser at søk og talesøk i `/arter.html?gruppe=<ID>` **aldri** returnerer fugler eller slår opp i `norske_arter.json`, og kun godtar arter med riktig `speciesGroupId`.
    - Bekreft at funnet dukker opp i den delte ③-lista både på `/arter.html?gruppe=<ID>` og på `/` (fuglesiden), og kan redigeres med ✎.
    - Bekreft at fuglelokaliteten på `/` (`current_place_v1`) er urørt etter å ha valgt privat lokalitet på `/arter.html`.
 3. **Verifiser AO2-CSV-kolonner og AO3-import (KRITISK):**

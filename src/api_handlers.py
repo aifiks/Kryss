@@ -658,6 +658,9 @@ def handle_species_search(search_term, dont_include_sub='true', ao_base_url='htt
         for item in items:
             try:
                 data = json.loads(item)
+                item_group = data.get('speciesgroupid')
+                if item_group is not None and str(item_group).strip() != '' and str(item_group).strip() != gruppe_id:
+                    continue
                 taxon_name_raw = data.get('taxonname')
                 taxon_name = unescape(taxon_name_raw) if taxon_name_raw else None
                 scientific_raw = data.get('scientificname')
@@ -667,7 +670,7 @@ def handle_species_search(search_term, dont_include_sub='true', ao_base_url='htt
                     'taxonId': data.get('taxonid'),
                     'taxonName': taxon_name,
                     'scientificNameHtml': scientific_html,
-                    'speciesGroupId': data.get('speciesgroupid'),
+                    'speciesGroupId': item_group,
                     'protectionLevelId': data.get('protectionlevelid'),
                     'leaf': (data.get('leaf') == 'true'),
                 })

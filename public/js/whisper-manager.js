@@ -76,14 +76,14 @@ export const CURATED_BIRD_SEED_NAMES = [
 ];
 
 /**
- * Bygger initial_prompt for Modus A (fuglearter og underarter).
+ * Bygger initial_prompt for Modus A (arter og underarter).
  * Begrenset til maks 50 navn for å holde seg trygt innenfor Whisper sin 224-token-grense.
- * Når observasjonsmåned (1–12) oppgis, filtreres og prioriteres fonetisk krevende arter
- * som er i sesong nå (pluss eventuelle lokalt observerte arter).
+ * For fugl ('8') brukes sesongbasert/kuratert fugleliste; for alle andre artsgrupper
+ * brukes kun artsgruppens egne navn (aldri fuglenavn).
  *
- * @param {string[] | { month?: number, extraNames?: string[], localSpeciesNames?: string[], maxNames?: number }} [extraNames]
+ * @param {string[] | { month?: number, extraNames?: string[], localSpeciesNames?: string[], maxNames?: number, speciesGroup?: string, groupName?: string }} [extraNames]
  * @param {number} [maxNames=50]
- * @param {{ month?: number, localSpeciesNames?: string[] }} [options]
+ * @param {{ month?: number, localSpeciesNames?: string[], speciesGroup?: string, groupName?: string }} [options]
  * @returns {string}
  */
 export function buildSpeciesInitialPrompt(extraNames = [], maxNames = 50, options = {}) {
@@ -92,8 +92,31 @@ export function buildSpeciesInitialPrompt(extraNames = [], maxNames = 50, option
   const resolvedMax = isOptionsObj ? (extraNames.maxNames ?? 50) : maxNames;
   const resolvedMonth = isOptionsObj ? extraNames.month : options?.month;
   const localSpeciesNames = isOptionsObj ? (extraNames.localSpeciesNames || []) : (options?.localSpeciesNames || []);
+  const speciesGroup = String((isOptionsObj ? extraNames.speciesGroup : options?.speciesGroup) || '8').trim() || '8';
+  const groupName = String((isOptionsObj ? extraNames.groupName : options?.groupName) || '').trim();
 
   const cap = Math.max(1, Math.min(55, Number(resolvedMax) || 50));
+
+  if (speciesGroup !== '8') {
+    const seen = new Set();
+    const names = [];
+    for (const raw of [...localSpeciesNames, ...resolvedExtra]) {
+      const clean = String(raw || '').trim();
+      if (!clean) continue;
+      const key = clean.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      names.push(clean);
+      if (names.length >= cap) break;
+    }
+    const lowerGroup = groupName.toLowerCase();
+    const prefix = !lowerGroup
+      ? 'Norske artsnamn'
+      : lowerGroup === 'pattedyr'
+        ? 'Norske pattedyrnamn'
+        : `Norske artsnamn (${lowerGroup})`;
+    return names.length > 0 ? `${prefix}: ${names.join(', ')}.` : `${prefix}.`;
+  }
 
   if (Number.isInteger(Number(resolvedMonth)) && Number(resolvedMonth) >= 1 && Number(resolvedMonth) <= 12) {
     const seasonalNames = buildSeasonalSpeciesSeedNames({
@@ -128,12 +151,17 @@ export function buildSpeciesInitialPrompt(extraNames = [], maxNames = 50, option
  *
  * @param {Array<string|{ name?: string }>} localities
  * @param {number} [maxNames=50]
+ * @param {{ speciesGroup?: string }} [options]
  * @returns {string}
  */
-export function buildLocalityInitialPrompt(localities = [], maxNames = 50) {
+export function buildLocalityInitialPrompt(localities = [], maxNames = 50, options = {}) {
   const seen = new Set();
   const names = [];
   const cap = Math.max(1, Math.min(55, Number(maxNames) || 50));
+  const speciesGroup = String(options?.speciesGroup || '8').trim() || '8';
+  const locPrefix = speciesGroup === '8'
+    ? 'Norske stadnamn og fuglelokalitetar'
+    : 'Norske stadnamn og lokalitetar';
 
   for (const entry of Array.isArray(localities) ? localities : []) {
     const raw = typeof entry === 'string' ? entry : entry?.name;
@@ -147,9 +175,9 @@ export function buildLocalityInitialPrompt(localities = [], maxNames = 50) {
   }
 
   if (names.length === 0) {
-    return 'Norske stadnamn og fuglelokalitetar.';
+    return `${locPrefix}.`;
   }
-  return `Norske stadnamn og fuglelokalitetar: ${names.join(', ')}.`;
+  return `${locPrefix}: ${names.join(', ')}.`;
 }
 
 /**
@@ -563,6 +591,10 @@ export async function deleteWhisperModel(options = {}) {
  *   mode?: 'species'|'locality',
  *   initialPrompt?: string,
  *   speciesSeedNames?: string[],
+ *   localSpeciesNames?: string[],
+ *   speciesGroup?: string,
+ *   groupName?: string,
+ *   month?: number,
  *   localities?: Array<string|{ name?: string }>,
  *   language?: string,
  *   task?: string,
@@ -577,13 +609,16 @@ export async function transcribeAudioWithWhisper(audioFloat32Array, options = {}
 
   const mode = options.mode === 'locality' ? 'locality' : 'species';
   const activeMonth = options.month ?? (new Date().getMonth() + 1);
+  const speciesGroup = String(options.speciesGroup || '8').trim() || '8';
   const initialPrompt = typeof options.initialPrompt === 'string' && options.initialPrompt.trim()
     ? options.initialPrompt.trim()
     : mode === 'locality'
-      ? buildLocalityInitialPrompt(options.localities || [])
+      ? buildLocalityInitialPrompt(options.localities || [], 50, { speciesGroup })
       : buildSpeciesInitialPrompt(options.speciesSeedNames || [], 50, {
           month: activeMonth,
           localSpeciesNames: options.localSpeciesNames || [],
+          speciesGroup,
+          groupName: options.groupName || '',
         });
 
   // Kopier bufferen dersom den er delt, slik at overføring (transferable) aldri gjør kallet utrygt

@@ -2195,11 +2195,13 @@ class Handler(SimpleHTTPRequestHandler):
                 self._send_json({'ok': False, 'error': 'Tomt eller for langt opptak'}, status=400)
                 return
             aktiviteter = [str(a)[:60] for a in (data.get('aktiviteter') or [])][:80]
+            from src.api_handlers import _normaliser_artsgruppe
+            species_group = _normaliser_artsgruppe(data.get('speciesGroup') or '8')
         except (ValueError, binascii.Error, TypeError):
             self._send_json({'ok': False, 'error': 'Ugyldig forespørsel'}, status=400)
             return
         try:
-            svar = tale.tolk(lyd, mime, aktiviteter, nokkel)
+            svar = tale.tolk(lyd, mime, aktiviteter, nokkel, species_group=species_group)
         except RuntimeError as e:
             logger.warning(f"Talekommando feilet: {e}")
             self._send_json({'ok': False, 'error': 'Talegjenkjenningen svarte ikke'})

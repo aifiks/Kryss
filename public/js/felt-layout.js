@@ -3711,7 +3711,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         unitBtn.classList.toggle('has-value', Boolean(unitVal));
         unitBtn.title = selectedText ? `${unitLabel}: ${selectedText}` : unitLabel;
         unitBtn.setAttribute('aria-label', unitBtn.title);
-        unitBtn.disabled = disabled || Boolean(dom.unitSelect?.disabled);
+        unitBtn.disabled = Boolean(dom.unitSelect?.disabled);
       }
     }
     if (methodBtn) {
@@ -3727,7 +3727,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         methodBtn.classList.toggle('has-value', Boolean(methodVal));
         methodBtn.title = selectedText ? `${methodLabel}: ${selectedText}` : methodLabel;
         methodBtn.setAttribute('aria-label', methodBtn.title);
-        methodBtn.disabled = disabled || Boolean(dom.discoveryMethodSelect?.disabled);
+        methodBtn.disabled = Boolean(dom.discoveryMethodSelect?.disabled);
       }
     }
 

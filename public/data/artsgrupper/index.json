@@ -34,6 +34,12 @@
         { "label": "Spor", "value": "61" },
         { "label": "Ekskrementer", "value": "62" },
         { "label": "Død", "value": "74" }
+      ],
+      "voiceSeedNames": [
+        "elg", "rådyr", "hjort", "rødrev", "ekorn", "hare", "grevling", "gaupe",
+        "ulv", "jerv", "brunbjørn", "oter", "bever", "piggsvin", "flaggermus",
+        "steinkobbe", "havert", "nise", "mink", "røyskatt", "mår", "snømus",
+        "lemen", "markmus", "skogmus", "spissmus", "rein", "moskus", "villsvin", "ilder"
       ]
     }
   ]

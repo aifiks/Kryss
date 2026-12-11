@@ -49,4 +49,25 @@ describe('progressiv registrering', () => {
     updateSectionStates(state, dom);
     expect(dom.ageSelect.disabled).toBe(true);
   });
+
+  it('låser aldri unitSelect eller discoveryMethodSelect før art eller lokalitet er valgt', () => {
+    const dom = skjema();
+    dom.unitSelect = document.createElement('select');
+    dom.unitSelect.innerHTML = '<option value="">Ikkje oppgjeve</option><option value="Individer" selected>Individ</option><option value="Bol/hi">Bol/hi</option>';
+    dom.discoveryMethodSelect = document.createElement('select');
+    dom.discoveryMethodSelect.innerHTML = '<option value="">Ikkje oppgjeve</option><option value="Observasjon" selected>Observasjon</option><option value="Viltkamera">Viltkamera</option>';
+
+    const state = { observations: [], selectedSpecies: null };
+    dom.placeInput.value = '';
+    updateSectionStates(state, dom);
+    expect(dom.unitSelect.disabled).toBe(false);
+    expect(dom.discoveryMethodSelect.disabled).toBe(false);
+    expect(dom.unitSelect.value).toBe('Individer');
+    expect(dom.discoveryMethodSelect.value).toBe('Observasjon');
+
+    dom.placeInput.value = 'Skogteigen';
+    updateSectionStates(state, dom);
+    expect(dom.unitSelect.disabled).toBe(false);
+    expect(dom.discoveryMethodSelect.disabled).toBe(false);
+  });
 });

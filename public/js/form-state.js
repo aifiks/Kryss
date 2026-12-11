@@ -82,8 +82,8 @@ export function updateSectionStates(state, dom) {
       state.selectedSpecies = null;
       dom.ageSelect.disabled = true;
       dom.genderSelect.disabled = true;
-      if (dom.unitSelect) dom.unitSelect.disabled = true;
-      if (dom.discoveryMethodSelect) dom.discoveryMethodSelect.disabled = true;
+      if (dom.unitSelect) dom.unitSelect.disabled = false;
+      if (dom.discoveryMethodSelect) dom.discoveryMethodSelect.disabled = false;
     }
   }
   const hasCount = hasLocation && !!state.selectedSpecies && countOk;
@@ -112,8 +112,10 @@ export function updateSectionStates(state, dom) {
   }
   dom.ageSelect.disabled = !hasLocation || !state.selectedSpecies;
   dom.genderSelect.disabled = !hasLocation || !state.selectedSpecies;
-  if (dom.unitSelect) dom.unitSelect.disabled = !hasLocation || !state.selectedSpecies;
-  if (dom.discoveryMethodSelect) dom.discoveryMethodSelect.disabled = !hasLocation || !state.selectedSpecies;
+  // Enhet og metode er forhåndsvalgt for artsgruppen (f.eks. Individer / Observasjon)
+  // og skal ikke låses når art eller lokalitet mangler.
+  if (dom.unitSelect) dom.unitSelect.disabled = false;
+  if (dom.discoveryMethodSelect) dom.discoveryMethodSelect.disabled = false;
 
   if (!hasLocation || !state.selectedSpecies) {
     if (dom.genderPairHint) {

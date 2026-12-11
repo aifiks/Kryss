@@ -550,6 +550,19 @@ describe('enrichAoSpeciesResults', () => {
     const bokmalForUb = await findBokmalByNynorskTerm('ub- gul-/austgulerle');
     expect(bokmalForUb).toContain('ub- gul-/østgulerle');
   });
+
+  it('filtrerer bort feil speciesGroupId og hopper over fuglebasen når speciesGroup er pattedyr (11)', async () => {
+    const { enrichAoSpeciesResults } = await import('../../public/js/species-search.js');
+    const payload = [
+      { taxonId: '48103', taxonName: 'elg', scientificNameHtml: '<i>Alces alces</i>', speciesGroupId: '11' },
+      { taxonId: '99999', taxonName: 'kjøttmeis', scientificNameHtml: '<i>Parus major</i>', speciesGroupId: '8' },
+    ];
+    const enriched = await enrichAoSpeciesResults(payload, { speciesGroup: '11' });
+    expect(enriched.length).toBe(1);
+    expect(enriched[0].taxonName).toBe('elg');
+    expect(enriched[0].scientificName).toBe('Alces alces');
+    expect(enriched[0].antallFunn).toBeUndefined();
+  });
 });
 
 

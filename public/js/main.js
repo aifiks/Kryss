@@ -1690,6 +1690,7 @@ async function init() {
   initTale({
     state: appState,
     dom,
+    getSpeciesGroup: () => '8',
     visResultater: () => renderResults(appState, dom),
     oppdaterSkjema: () => updateSectionStates(appState, dom),
     lagreListe: saveState,

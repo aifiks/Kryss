@@ -414,3 +414,131 @@ describe('initTale (utføring av talekommandoer)', () => {
   });
 });
 
+describe('initTale (artsgruppe-avgrenset talesøk for pattedyr og fremtidige grupper)', () => {
+  const store = {};
+
+  beforeEach(() => {
+    for (const k of Object.keys(store)) delete store[k];
+    store.app_language_v1 = 'nn';
+    searchOfflineSpeciesMock.mockReset();
+    loadOfflineSpeciesMock.mockReset();
+    loadOfflineSpeciesMock.mockResolvedValue([]);
+    vi.stubGlobal('localStorage', {
+      getItem: vi.fn((key) => store[key] ?? null),
+      setItem: vi.fn((key, value) => { store[key] = String(value); }),
+      removeItem: vi.fn((key) => { delete store[key]; }),
+    });
+    document.body.innerHTML = `
+      <div id="tale-boble" class="tale-boble" hidden></div>
+      <div class="input-wrap"><input type="text" id="place" value="Skogteigen min" /></div>
+      <div class="input-wrap tale-felt-wrap">
+        <input type="text" id="search" />
+        <button type="button" class="tale-knapp" data-tale-felt="art"></button>
+      </div>
+      <input type="number" id="count" value="1" />
+      <select id="age"><option value="">Ikkje oppgjeve</option></select>
+      <select id="gender"><option value="">Ikkje oppgjeve</option></select>
+      <select id="activity"><option value="23" data-canonical-label="Stasjonær">Stasjonær</option></select>
+      <div id="results" class="results"></div>
+    `;
+  });
+
+  afterEach(() => {
+    delete window.SpeechRecognition;
+    delete window.webkitSpeechRecognition;
+    vi.unstubAllGlobals();
+  });
+
+  it('søker kun i pattedyr (' + "'11'" + ') og aldri i fuglebasen når appen er i pattedyrmodus', async () => {
+    let recInstance = null;
+    window.SpeechRecognition = class MockSpeechRecognition {
+      constructor() { recInstance = this; }
+      start() { this.onstart?.(); }
+      stop() {}
+    };
+
+    const sokGruppeArter = vi.fn(async (term, opts) => {
+      expect(opts.speciesGroup).toBe('11');
+      if (term === 'kjøttmeis') {
+        // Selv om en mock returnerer en fugl med speciesGroupId '8', skal den filtreres bort
+        return {
+          source: 'ao',
+          results: [{ taxonId: 99, taxonName: 'kjøttmeis', speciesGroupId: '8' }],
+        };
+      }
+      if (term === 'rødrev') {
+        return {
+          source: 'ao',
+          results: [{ taxonId: 48200, taxonName: 'rødrev', speciesGroupId: '11', scientificName: 'Vulpes vulpes' }],
+        };
+      }
+      return { source: 'ao', results: [] };
+    });
+
+    const state = {
+      selectedSpeciesGroup: '11',
+      currentResults: [],
+      activeIndex: -1,
+      selectedSpecies: null,
+      observations: [],
+    };
+    const dom = {
+      input: document.getElementById('search'),
+      placeInput: document.getElementById('place'),
+      resultsEl: document.getElementById('results'),
+      countInput: document.getElementById('count'),
+      ageSelect: document.getElementById('age'),
+      genderSelect: document.getElementById('gender'),
+      activitySelect: document.getElementById('activity'),
+    };
+    const velgArt = vi.fn((item) => { state.selectedSpecies = item; });
+
+    initTale({
+      state,
+      dom,
+      getSpeciesGroup: () => state.selectedSpeciesGroup,
+      sokGruppeArter,
+      velgArt,
+      visResultater: vi.fn(),
+      oppdaterSkjema: vi.fn(),
+    });
+
+    const say = async (transcript) => {
+      document.querySelector('.tale-knapp[data-tale-felt="art"]').click();
+      recInstance.onresult({ results: [Object.assign([{ transcript }], { isFinal: true })] });
+      await new Promise((r) => setTimeout(r, 15));
+    };
+
+    // 1. Fuglenavn skal aldri gi treff eller slå opp i fuglebasen
+    await say('kjøttmeis');
+    expect(searchOfflineSpeciesMock).not.toHaveBeenCalled();
+    expect(loadOfflineSpeciesMock).not.toHaveBeenCalled();
+    expect(state.currentResults).toEqual([]);
+    expect(state.selectedSpecies).toBeNull();
+
+    // 2. Pattedyr på nynorsk/dialekt («to raudrev») oversettes til AO-søk med speciesGroup '11' og velger rødrev
+    await say('to raudrev');
+    expect(searchOfflineSpeciesMock).not.toHaveBeenCalled();
+    expect(loadOfflineSpeciesMock).not.toHaveBeenCalled();
+    expect(velgArt).toHaveBeenCalledTimes(1);
+    expect(state.selectedSpecies?.taxonName).toBe('rødrev');
+    expect(String(state.selectedSpecies?.speciesGroupId)).toBe('11');
+    expect(dom.countInput.value).toBe('2');
+
+    // 3. Fremtidig artsgruppe (f.eks. '14' Sommerfugler) følger automatisk aktiv gruppe uten spesialkode
+    state.selectedSpeciesGroup = '14';
+    state.selectedSpecies = null;
+    sokGruppeArter.mockImplementationOnce(async (term, opts) => {
+      expect(opts.speciesGroup).toBe('14');
+      return {
+        source: 'ao',
+        results: [{ taxonId: 61000, taxonName: 'neslesommerfugl', speciesGroupId: '14' }],
+      };
+    });
+    await say('neslesommerfugl');
+    expect(searchOfflineSpeciesMock).not.toHaveBeenCalled();
+    expect(state.currentResults.map((x) => x.taxonName)).toEqual(['neslesommerfugl']);
+  });
+});
+
+

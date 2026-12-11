@@ -1991,6 +1991,48 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
     expect(unitBtn.textContent).toContain('Individ');
     expect(methodBtn.textContent).toContain('Observasjon');
   });
+
+  it('lar bruker endre Enhet og Metode i tommelmodus også før art er valgt (aldri låst til Individ/Observasjon)', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildMammalReportDom();
+    dom.unitSelect.innerHTML = '<option value="">Ikkje oppgjeve</option><option value="Individer">Individ</option><option value="Bol/hi">Bol/hi</option>';
+    dom.unitSelect.value = 'Individer';
+    dom.unitSelect.dataset.defaultValue = 'Individer';
+    dom.discoveryMethodSelect.innerHTML = '<option value="">Ikkje oppgjeve</option><option value="Observasjon">Observasjon</option><option value="Viltkamera">Viltkamera</option>';
+    dom.discoveryMethodSelect.value = 'Observasjon';
+    dom.discoveryMethodSelect.dataset.defaultValue = 'Observasjon';
+
+    initFeltLayout({
+      observations: [],
+      selectedSpecies: null,
+      speciesGroupId: '11',
+      currentPlaceName: 'Skogteigen min',
+      currentPlaceId: 501,
+    }, dom, { getSpeciesGroup: () => '11' });
+
+    const unitBtn = document.getElementById('felt-btn-unit');
+    const methodBtn = document.getElementById('felt-btn-method');
+    expect(unitBtn.disabled).toBe(false);
+    expect(methodBtn.disabled).toBe(false);
+    expect(unitBtn.textContent).toContain('Individ');
+    expect(methodBtn.textContent).toContain('Observasjon');
+
+    unitBtn.click();
+    const bolBtn = Array.from(document.querySelectorAll('#felt-sheet-body .felt-option-btn'))
+      .find((b) => b.textContent.includes('Bol/hi'));
+    expect(bolBtn).toBeTruthy();
+    bolBtn.click();
+    expect(dom.unitSelect.value).toBe('Bol/hi');
+    expect(unitBtn.textContent).toContain('Bol/hi');
+
+    methodBtn.click();
+    const kameraBtn = Array.from(document.querySelectorAll('#felt-sheet-body .felt-option-btn'))
+      .find((b) => b.textContent.includes('Viltkamera'));
+    expect(kameraBtn).toBeTruthy();
+    kameraBtn.click();
+    expect(dom.discoveryMethodSelect.value).toBe('Viltkamera');
+    expect(methodBtn.textContent).toContain('Viltkamera');
+  });
 });
 
 

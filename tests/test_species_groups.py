@@ -21,7 +21,10 @@ def test_normaliser_artsgruppe():
 
 def test_handle_species_search_sender_artsgruppe():
     mock_resp = MagicMock()
-    mock_resp.text = '<span class="itemjson">{"taxonid": "48103", "taxonname": "elg", "speciesgroupid": "11"}</span>'
+    mock_resp.text = (
+        '<span class="itemjson">{"taxonid": "48103", "taxonname": "elg", "speciesgroupid": "11"}</span>'
+        '<span class="itemjson">{"taxonid": "4547", "taxonname": "kjøttmeis", "speciesgroupid": "8"}</span>'
+    )
     mock_resp.raise_for_status = MagicMock()
 
     mock_client = MagicMock()

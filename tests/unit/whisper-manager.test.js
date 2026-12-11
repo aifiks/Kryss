@@ -70,6 +70,37 @@ describe('whisper-manager kontekstprompter og formatering', () => {
     expect(junPrompt).not.toContain('praktærfugl');
   });
 
+  it('bruker aldri fuglenavn i NB-Whisper-prompt når artsgruppe ikke er fugl (f.eks. pattedyr eller fremtidige grupper)', () => {
+    const mammalPrompt = buildSpeciesInitialPrompt({
+      speciesGroup: '11',
+      groupName: 'Pattedyr',
+      month: 6,
+      extraNames: ['elg', 'rådyr', 'rødrev'],
+      localSpeciesNames: ['grevling'],
+    });
+    expect(mammalPrompt).toContain('Norske pattedyrnamn:');
+    expect(mammalPrompt).toContain('grevling, elg, rådyr, rødrev');
+    expect(mammalPrompt).not.toContain('fuglenamn');
+    expect(mammalPrompt).not.toContain('kjøttmeis');
+    expect(mammalPrompt).not.toContain('lauvsongar');
+
+    const butterflyPrompt = buildSpeciesInitialPrompt({
+      speciesGroup: '14',
+      groupName: 'Sommerfuglar',
+      extraNames: ['neslesommerfugl', 'sitronsommerfugl'],
+    });
+    expect(butterflyPrompt).toContain('Norske artsnamn (sommerfuglar): neslesommerfugl, sitronsommerfugl.');
+    expect(butterflyPrompt).not.toContain('fuglenamn');
+    expect(butterflyPrompt).not.toContain('kjøttmeis');
+
+    const emptyFuturePrompt = buildSpeciesInitialPrompt({
+      speciesGroup: '4',
+      groupName: 'Amfibier og krypdyr',
+    });
+    expect(emptyFuturePrompt).toBe('Norske artsnamn (amfibier og krypdyr).');
+    expect(emptyFuturePrompt).not.toContain('kjøttmeis');
+  });
+
   it('formaterer byte til MB lesbart', () => {
     expect(formatBytesToMB(80 * 1024 * 1024)).toBe('80,0 MB');
     expect(formatBytesToMB(0)).toBe('0,0 MB');

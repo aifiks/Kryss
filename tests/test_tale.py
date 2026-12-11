@@ -73,3 +73,18 @@ def test_ingen_modell_svarer(monkeypatch):
 def test_artslista_er_lastet():
     navn = tale.artsnavn()
     assert 'gråmåke' in navn and len(navn) > 300
+
+
+def test_tolker_kommando_for_pattedyr_uten_fuglenavn(monkeypatch):
+    innhold = {'hort': 'to elg stasjonær', 'kommandoer': [
+        {'type': 'art', 'art': 'elg', 'antall': 2, 'aktivitet': 'Stasjonær'},
+    ]}
+    Klient, kall = _klient([_Svar(200, _gemini(json.dumps(innhold)))])
+    monkeypatch.setattr(httpx, 'Client', Klient)
+    svar = tale.tolk(b'lyd', 'audio/webm', ['Stasjonær'], 'nokkel', species_group='11')
+    assert svar['kommandoer'] == innhold['kommandoer']
+    instruks = kall[0][1]['systemInstruction']['parts'][0]['text']
+    assert 'pattedyr' in instruks.lower()
+    assert 'elg' in instruks
+    assert 'gråmåke' not in instruks
+    assert 'kjøttmeis' not in instruks

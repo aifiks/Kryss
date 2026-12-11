@@ -1187,8 +1187,14 @@ async function init() {
   initTale({
     state: appState,
     dom,
+    getSpeciesGroup: () => appState.selectedSpeciesGroup,
+    speciesGroupMeta: () => appState.groupMeta,
     visResultater: () => renderResults(appState, dom),
     oppdaterSkjema: () => updateSectionStates(appState, dom),
+    lagreListe: saveState,
+    visListe: doRenderObservations,
+    registrerObservasjon: commitFromActivity,
+    varsle: showToast,
     velgArt: (item) => {
       if (!item) return;
       appState.currentResults = [item];

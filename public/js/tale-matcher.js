@@ -559,7 +559,10 @@ export function buildAllSpeciesTargets(speciesList, lang = 'nn') {
 
         const nbName = sp.norwegian || sp.taxonName || sp.nameNob || '';
         const nnName = sp.nynorsk || sp.nameNno || nbName;
-        const latinName = sp.latin || sp.scientificName || sp.latinName || '';
+        const rawSciHtml = typeof sp.scientificNameHtml === 'string'
+            ? sp.scientificNameHtml.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
+            : '';
+        const latinName = sp.latin || sp.scientificName || sp.latinName || rawSciHtml || '';
         const displayLabel = lang === 'nn' ? nnName : nbName;
         const variants = uniqueNonEmpty([nbName, nnName]);
 
@@ -569,10 +572,14 @@ export function buildAllSpeciesTargets(speciesList, lang = 'nn') {
             nameNob: nbName,
             nameNno: sp.nynorsk || sp.nameNno || null,
             scientificName: latinName,
-            source: 'offline',
+            source: sp.source || 'offline',
             isSub: Boolean(sp.isSub),
             id: sp.id ?? sp.taxonId ?? (latinName || nbName),
             ...(sp.taxonId !== undefined ? { taxonId: sp.taxonId } : {}),
+            ...(sp.speciesGroupId !== undefined ? { speciesGroupId: sp.speciesGroupId } : {}),
+            ...(sp.protectionLevelId !== undefined ? { protectionLevelId: sp.protectionLevelId } : {}),
+            ...(sp.scientificNameHtml !== undefined ? { scientificNameHtml: sp.scientificNameHtml } : {}),
+            ...(sp.leaf !== undefined ? { leaf: sp.leaf } : {}),
             ...(typeof sp.antallFunn === 'number' ? { antallFunn: sp.antallFunn } : {}),
         };
 

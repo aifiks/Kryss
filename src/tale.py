@@ -29,7 +29,14 @@ TILLATTE_MIME = ('audio/webm', 'audio/mp4', 'audio/ogg', 'audio/mpeg', 'audio/wa
 _artsnavn: list[str] | None = None
 
 
-def artsnavn() -> list[str]:
+def artsnavn(species_group: str = '8') -> list[str]:
+    gruppe = str(species_group or '8').strip() or '8'
+    if gruppe != '8':
+        from src.species_groups import hent_artsgruppe
+        meta = hent_artsgruppe(gruppe) or {}
+        seeds = meta.get('voiceSeedNames') or []
+        return [str(s).strip() for s in seeds if str(s).strip()]
+
     global _artsnavn
     if _artsnavn is None:
         try:
@@ -93,6 +100,42 @@ Forstår du ikke det som ble sagt, gi tom liste og legg det du hørte i "hort".
 Legg alltid ordrett transkripsjon i "hort".
 """
 
+INSTRUKS_GRUPPE = """\
+Du tolker korte, talte kommandoer på norsk bokmål til en app for å registrere
+observasjoner i artsgruppen {gruppe_navn} i felt. Ignorer fuglenavn. Svar KUN med JSON etter skjemaet.
+
+Kommandoer:
+1. Lokasjon: «ny lokasjon X», «lokasjon X», «bytt til X», «jeg er på X».
+   → {{"type": "lokasjon", "navn": "X"}}  (stedsnavnet slik det ble sagt, med stor forbokstav)
+   «sett lokasjon nærmeste», «nærmeste lokasjon», «lokasjon her»:
+   → {{"type": "lokasjon", "naermeste": true}}  (appen finner nærmeste lokalitet fra GPS)
+2. Art: «to {eksempel1} stasjonær», «en {eksempel2}», «tre {eksempel3}».
+   → {{"type": "art", "art": "<artsnavn>", "antall": <heltall eller null>, "aktivitet": "<aktivitet eller null>"}}
+   Tallord blir heltall («en/ett/én» = 1). Uten tall: antall = null.
+3. Legg til flere av en art som allerede er registrert: «legg til 2 {eksempel1}»,
+   «2 {eksempel1} til», «pluss tre {eksempel2}», «øk {eksempel1} med 2».
+   → {{"type": "leggtil", "art": "<artsnavn>", "antall": <heltall>, "aktivitet": "<aktivitet eller null>"}}
+   Uten tall («legg til en {eksempel1}») er antall 1. Sies en aktivitet, ta den med — den avgjør hvilken rad som skal økes.
+
+Artsnavn sies ofte i flertall eller bøyd form.
+Gjør dem alltid om til grunnavnet i entall for artsgruppen {gruppe_navn}.
+
+VIKTIG: Én art er ALLTID ett element, uansett antall. «to {eksempel1}» er ETT element med
+antall 2 — aldri to elementer. Aktivitet som sies etter arten hører til den arten.
+
+En setning kan inneholde flere kommandoer, i rekkefølgen de ble sagt
+(«ny lokasjon nordnes, to {eksempel1}, en {eksempel2}»). Gi da flere elementer.
+
+Godkjente artsnavn og eksempler for artsgruppen {gruppe_navn} (tillat kun arter i denne artsgruppen):
+{arter}
+
+Aktivitet skal være en av disse, eller null hvis ingen ble sagt:
+{aktiviteter}
+
+Forstår du ikke det som ble sagt, gi tom liste og legg det du hørte i "hort".
+Legg alltid ordrett transkripsjon i "hort".
+"""
+
 SKJEMA = {
     'type': 'OBJECT',
     'properties': {
@@ -118,12 +161,33 @@ SKJEMA = {
 }
 
 
-def tolk(lyd: bytes, mime: str, aktiviteter: list[str], nokkel: str, timeout: float = 25.0) -> dict:
+def tolk(lyd: bytes, mime: str, aktiviteter: list[str], nokkel: str, timeout: float = 25.0,
+         species_group: str = '8') -> dict:
     """Lyd → {'hort', 'kommandoer', 'modell'}. Kaster RuntimeError når ingen modell svarer."""
-    instruks = INSTRUKS.format(
-        arter=', '.join(artsnavn()),
-        aktiviteter=', '.join(aktiviteter) or '(ingen)',
-    )
+    gruppe = str(species_group or '8').strip() or '8'
+    arter = artsnavn(gruppe)
+    if gruppe == '8':
+        arter_tekst = ', '.join(arter)
+        instruks = INSTRUKS.format(
+            arter=arter_tekst,
+            aktiviteter=', '.join(aktiviteter) or '(ingen)',
+        )
+    else:
+        from src.species_groups import hent_artsgruppe
+        meta = hent_artsgruppe(gruppe) or {}
+        gruppe_navn = str(meta.get('nameNb') or f'artsgruppe {gruppe}').lower()
+        eksempel1 = arter[0] if len(arter) > 0 else 'art'
+        eksempel2 = arter[1] if len(arter) > 1 else eksempel1
+        eksempel3 = arter[2] if len(arter) > 2 else eksempel1
+        arter_tekst = ', '.join(arter) or f'(kun arter i artsgruppen {gruppe_navn} — bruk uttalt norsk artsnavn i entall)'
+        instruks = INSTRUKS_GRUPPE.format(
+            gruppe_navn=gruppe_navn,
+            eksempel1=eksempel1,
+            eksempel2=eksempel2,
+            eksempel3=eksempel3,
+            arter=arter_tekst,
+            aktiviteter=', '.join(aktiviteter) or '(ingen)',
+        )
     kropp = {
         'systemInstruction': {'parts': [{'text': instruks}]},
         'contents': [{'role': 'user', 'parts': [

@@ -164,16 +164,28 @@ export function chooseItem(index, state, dom, callbacks) {
 /**
  * Berik rå søkeresultat frå Artsobservasjonar med nynorsknamn, antallFunn og
  * relasjonskobling (parentId / isSub) for underartar.
+ * For andre artsgrupper enn fugl ('8') hoppes oppslag i fuglebasen (norske_arter.json) over,
+ * og eventuelle treff med annen speciesGroupId filtreres bort.
  *
  * @param {Array<object>} data
+ * @param {{ speciesGroup?: string }} [options]
  * @returns {Promise<Array<object>>}
  */
-export async function enrichAoSpeciesResults(data) {
+export async function enrichAoSpeciesResults(data, options = {}) {
   if (!Array.isArray(data) || data.length === 0) return [];
+  const gruppe = String(options.speciesGroup || '8').trim() || '8';
+  const erFugl = gruppe === '8';
+
+  const scopedData = data.filter((item) => {
+    if (!item) return false;
+    if (item.speciesGroupId == null || String(item.speciesGroupId).trim() === '') return true;
+    return String(item.speciesGroupId).trim() === gruppe;
+  });
+  if (scopedData.length === 0) return [];
 
   // Indekser hovudartar i AO-svaret på vitskapleg binom (t.d. "turdus iliacus" -> "4547")
   const aoParentIdByBinomial = new Map();
-  for (const item of data) {
+  for (const item of scopedData) {
     const rawText = item.scientificNameHtml || item.scientificName || item.latin || '';
     const isHybrid = /\s+x\s+/i.test(rawText) || /\s+x\s+/i.test(item.taxonName || '');
     if (isHybrid) continue;
@@ -195,7 +207,7 @@ export async function enrichAoSpeciesResults(data) {
   }
 
   return Promise.all(
-    data.map(async (item) => {
+    scopedData.map(async (item) => {
       const rawSci = item.scientificNameHtml || item.scientificName || item.latin || '';
       const latin = rawSci
         .replace(/<[^>]+>/g, '')
@@ -209,7 +221,8 @@ export async function enrichAoSpeciesResults(data) {
         .split(/\s+/)
         .filter(Boolean);
 
-      const meta = await getSpeciesMeta(latin, item.taxonName);
+      // norske_arter.json inneholder kun fugl — aldri bruk den til metadata/nynorsk for andre artsgrupper.
+      const meta = erFugl ? await getSpeciesMeta(latin, item.taxonName) : {};
       const isSub =
         !isHybrid &&
         Boolean(
@@ -220,11 +233,14 @@ export async function enrichAoSpeciesResults(data) {
             cleanLatinWords.length >= 3
         );
 
-      const nynorsk = meta.nameNno || meta.nynorsk || (latin ? await getNynorskByLatin(latin) : null);
+      const nynorsk = erFugl
+        ? (meta.nameNno || meta.nynorsk || (latin ? await getNynorskByLatin(latin) : null))
+        : (item.nynorsk || item.nameNno || null);
       const enrichedItem = {
         ...item,
         id: item.id ?? item.taxonId ?? meta.id,
         taxonId: item.taxonId ?? item.id ?? meta.taxonId,
+        ...(latin && !item.scientificName ? { scientificName: latin } : {}),
         isSub,
         nynorsk,
         nameNno: nynorsk,
@@ -360,7 +376,7 @@ export async function sokArter(term, options = {}) {
       }
     }
 
-    const enriched = await enrichAoSpeciesResults(data);
+    const enriched = await enrichAoSpeciesResults(data, { speciesGroup });
     const ranked = searchSpecies(q, enriched, userLanguage);
     return { results: ranked, source: 'ao' };
   } catch (err) {

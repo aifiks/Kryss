@@ -788,6 +788,12 @@ const FALLBACK_SPECIES_GROUPS_INDEX = {
       hasOfflineSpecies: false,
       csvTemplate: 'standard',
       listsFile: '/data/artsgrupper/gruppe_11.json',
+      voiceSeedNames: [
+        'elg', 'rådyr', 'hjort', 'rødrev', 'ekorn', 'hare', 'grevling', 'gaupe',
+        'ulv', 'jerv', 'brunbjørn', 'oter', 'bever', 'piggsvin', 'flaggermus',
+        'steinkobbe', 'havert', 'nise', 'mink', 'røyskatt', 'mår', 'snømus',
+        'lemen', 'markmus', 'skogmus', 'spissmus', 'rein', 'moskus', 'villsvin', 'ilder',
+      ],
     },
   ],
 };
