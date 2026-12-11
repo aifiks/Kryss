@@ -147,6 +147,26 @@ body.layout-tommel.page-report .shell.shell-main > .card {
   }
 }
 
+body.layout-tommel.page-report .ao-nede-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  z-index: 120;
+  box-sizing: border-box;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+}
+
+@media (min-width: 461px) {
+  body.layout-tommel.page-report .ao-nede-banner {
+    border-left: 1px solid #f59e0b;
+    border-right: 1px solid #f59e0b;
+  }
+}
+
 /* ==========================================================================
    Topplinje – bevarer fargene på Felt/Etterreg og Online/Hybrid/Offline!
    ========================================================================== */
