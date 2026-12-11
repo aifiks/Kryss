@@ -250,7 +250,7 @@ export function initForceUpdate(forceUpdateBtn = document.getElementById('force-
     // I enkelte nettlesere (bl.a. Firefox med aktiv/ventende SW eller låst Cache Storage)
     // kan getRegistrations()/unregister()/caches henge uten å svare. Tidsavbrudd sikrer
     // at vi alltid går videre til fersk omlasting.
-    const RYDDING_MAKS_MS = 2500;
+    const RYDDING_MAKS_MS = 5000;
     try {
       const ryddeTasks = [clearAppCachesPreservingMapTiles().catch(() => {})];
       if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistrations === 'function') {
@@ -268,14 +268,27 @@ export function initForceUpdate(forceUpdateBtn = document.getElementById('force-
       // Fortsett uansett — cache-bustet reload henter fersk versjon selv om oppryddingen delvis feilet
     }
 
+    // Tving HTTP-cachen i nettleseren til å revalidere HTML-siden før omlasting
+    try {
+      const revalCtrl = typeof AbortController === 'function' ? new AbortController() : null;
+      const revalTimer = revalCtrl ? setTimeout(() => revalCtrl.abort(), 2500) : null;
+      const targets = Array.from(new Set(['/', location.pathname || '/']));
+      await Promise.allSettled(
+        targets.map((p) => fetch(p, { cache: 'reload', signal: revalCtrl?.signal }).catch(() => {})),
+      );
+      if (revalTimer) clearTimeout(revalTimer);
+    } catch (_) {
+      // Ignorer
+    }
+
     setUpdateProgressText(t('settings.update.reloading'));
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await new Promise((resolve) => setTimeout(resolve, 300));
 
     updateStallTimer = setTimeout(showUpdateStalled, 8000);
 
     const url = new URL(location.href);
     url.searchParams.set('_fresh', Date.now());
-    location.href = url.toString();
+    location.replace(url.toString());
   }
 
   window.addEventListener('online', updateForceUpdateBtnState);
