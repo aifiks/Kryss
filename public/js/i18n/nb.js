@@ -230,8 +230,6 @@ export default {
   'main.network.online_aria': 'Nettverksmodus: Online. Trykk for å bytte til Hybrid.',
   'main.network.online_title': 'Nettverksmodus: Online (henter alltid ferskeste data). Trykk for å bytte til Hybrid.',
   'main.nav.fellestur': 'Fellestur',
-  'main.nav.layout_tommel': 'Tommelmodus',
-  'main.nav.layout_standard': 'Vanlig modus',
   'main.nav.artsobservasjoner': 'Artsobservasjoner',
   'main.nav.sendt': 'Tidligere sendt',
   'main.nav.delinger': 'Mine delinger',
@@ -313,10 +311,6 @@ export default {
   'settings.theme.light': '☀️ Lyst',
   'settings.theme.clean': '⬜ Clean',
   'settings.theme.desc': 'Lyst er standard. Clean er et rent, monokromt tema uten fargeaksenter – enklest å lese i sterkt sollys.',
-  'settings.layout.label': 'Layout på rapporteringssiden',
-  'settings.layout.standard': 'Standard',
-  'settings.layout.tommel': 'Tommel (felt)',
-  'settings.layout.desc': 'Tommel (felt) snur rapporteringssiden for enhånds bruk: liste og lokalitet øverst, artssøk, antall-knapper, aktivitet og bunnmeny innenfor tommelrekkevidde nederst.',
   'settings.hand.label': 'Tommelgrep (for Tommel-layout)',
   'settings.hand.right': 'Høyre hånd',
   'settings.hand.left': 'Venstre hånd',
@@ -387,7 +381,6 @@ export default {
   'felt.menu.species_group': 'Artsgruppe',
   'felt.menu.account': 'AO-konto',
   'felt.menu.theme': 'Tema',
-  'felt.menu.standard_layout': 'Bytt til standard layout',
   'felt.menu.about': 'Om',
   'felt.menu.terms': 'Vilkår',
   'felt.menu.changelog': 'Endringslogg',
@@ -1167,13 +1160,6 @@ export default {
   'varsler.saved': '✅ Lagret. Du får beskjed når det skjer noe.',
   'varsler.disabled': 'Varsler er slått av på denne enheten.',
   'settings.notifications_link': '🔔 Varsler — få beskjed på telefonen når det kommer nyheter',
-
-  // Førstegangs-hint (first-run-hint.js)
-  'first_run.aria': 'Slik kommer du i gang',
-  'first_run.title': '👋 Start her',
-  'first_run.body': 'Kryss hjelper deg å registrere fugleobservasjoner i felt og sende dem til Artsobservasjoner. Velg lokasjon først — trykk «Hent lokasjoner». Deretter kan du søke etter art.',
-  'first_run.more_link': '📖 Les mer om hvordan appen fungerer',
-  'first_run.ok_btn': 'Skjønner',
 
   // Tilbakemelding (feedback.html)
   'feedback.title': 'Gi tilbakemelding',

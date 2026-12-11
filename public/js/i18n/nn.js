@@ -229,8 +229,6 @@ export default {
   'main.network.online_aria': 'Nettverksmodus: Online. Trykk for å byta til Hybrid.',
   'main.network.online_title': 'Nettverksmodus: Online (hentar alltid ferskaste data). Trykk for å byta til Hybrid.',
   'main.nav.fellestur': 'Fellestur',
-  'main.nav.layout_tommel': 'Tommelmodus',
-  'main.nav.layout_standard': 'Vanleg modus',
   'main.nav.artsobservasjoner': 'Artsobservasjoner',
   'main.nav.sendt': 'Tidlegare sende',
   'main.nav.delinger': 'Mine delingar',
@@ -312,10 +310,6 @@ export default {
   'settings.theme.light': '☀️ Lyst',
   'settings.theme.clean': '⬜ Reint',
   'settings.theme.desc': 'Lyst er standard. Reint er eit monokromt tema utan fargeaksentar – enklast å lesa i sterkt sollys.',
-  'settings.layout.label': 'Layout på rapporteringssida',
-  'settings.layout.standard': 'Standard',
-  'settings.layout.tommel': 'Tommel (felt)',
-  'settings.layout.desc': 'Tommel (felt) snur rapporteringssida for einhands bruk: liste og lokalitet øvst, artssøk, talknappar, aktivitet og bunnmeny innanfor tommelrekkjevidde nedst.',
   'settings.hand.label': 'Tommelgrep (for Tommel-layout)',
   'settings.hand.right': 'Høgre hand',
   'settings.hand.left': 'Venstre hand',
@@ -386,7 +380,6 @@ export default {
   'felt.menu.species_group': 'Artsgruppe',
   'felt.menu.account': 'AO-konto',
   'felt.menu.theme': 'Tema',
-  'felt.menu.standard_layout': 'Byt til standard layout',
   'felt.menu.about': 'Om',
   'felt.menu.terms': 'Vilkår',
   'felt.menu.changelog': 'Endringslogg',
@@ -1166,13 +1159,6 @@ export default {
   'varsler.saved': '✅ Lagra. Du får beskjed når det skjer noko.',
   'varsler.disabled': 'Varsel er slått av på denne eininga.',
   'settings.notifications_link': '🔔 Varsel — få beskjed på telefonen når det kjem nyhende',
-
-  // Fyrstegongs-hint (first-run-hint.js)
-  'first_run.aria': 'Slik kjem du i gang',
-  'first_run.title': '👋 Start her',
-  'first_run.body': 'Kryss hjelper deg å registrera fugleobservasjonar i felt og senda dei til Artsobservasjoner. Vel lokasjon fyrst — trykk «Hent lokasjonar». Deretter kan du søkja etter art.',
-  'first_run.more_link': '📖 Les meir om korleis appen fungerer',
-  'first_run.ok_btn': 'Skjønar',
 
   // Tilbakemelding (feedback.html)
   'feedback.title': 'Gje tilbakemelding',

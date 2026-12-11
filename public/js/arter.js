@@ -848,11 +848,6 @@ function setupEventListeners() {
 
   window.addEventListener('pageshow', (e) => {
     try {
-      const wantTommel = localStorage.getItem('ao_layout_v1') !== 'standard';
-      if (wantTommel !== document.body.classList.contains('layout-tommel')) {
-        window.location.reload();
-        return;
-      }
       const hand = localStorage.getItem('ao_hand_v1') === 'left' ? 'left' : 'right';
       document.body.dataset.hand = hand;
     } catch (_) {}
@@ -1157,27 +1152,6 @@ async function init() {
       setLanguage(getLanguage() === 'nn' ? 'nb' : 'nn');
     });
   }
-  const layoutModeNavBtn = document.getElementById('layout-mode-nav-btn');
-  if (layoutModeNavBtn) {
-    const syncLayoutMenuBtn = () => {
-      const erTommel = localStorage.getItem('ao_layout_v1') !== 'standard';
-      const lbl = document.getElementById('layout-mode-nav-label');
-      if (lbl) {
-        lbl.textContent = t(erTommel ? 'main.nav.layout_standard' : 'main.nav.layout_tommel');
-      }
-    };
-    syncLayoutMenuBtn();
-    document.addEventListener('i18n:language-changed', syncLayoutMenuBtn);
-    layoutModeNavBtn.addEventListener('click', () => {
-      const erTommel = localStorage.getItem('ao_layout_v1') !== 'standard';
-      try {
-        localStorage.setItem('ao_layout_v1', erTommel ? 'standard' : 'tommel');
-      } catch {
-        // Ignorer ved full lagring
-      }
-      window.location.reload();
-    });
-  }
 
   doRenderObservations();
   updateSectionStates(appState, dom);
@@ -1186,7 +1160,7 @@ async function init() {
   // Hent egne private lokaliteter og GPS i bakgrunnen
   oppdaterPrivatLokalitetsDropdown();
 
-  // Aktiver tommelmodus (no-op dersom ao_layout_v1 === 'standard')
+  // Aktiver tommelmodus (einaste layout)
   initFeltLayout(appState, dom, getCallbacks(), { autoOpenSearch });
 
   if (!isOfflineMode()) {

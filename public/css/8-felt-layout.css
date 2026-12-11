@@ -1,8 +1,8 @@
 /**
- * Tommelførst feltlayout (valgfritt i Innstillinger: ao_layout_v1 = 'tommel')
+ * Tommelførst feltlayout (einaste layout på rapporteringssida)
  *
- * Scopet strengt til body.layout-tommel.page-report slik at standard-layouten
- * og alle undersider forblir helt urørt.
+ * Scopet strengt til body.layout-tommel.page-report. Undersidene får det same
+ * designspråket via 9-felt-sider.css (body.felt-side).
  *
  * Ergonomi:
  *  - Fast navigasjonslinje forankret nederst (position: fixed) til enhver tid,

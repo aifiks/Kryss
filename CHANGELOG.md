@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.2.0] - 2026-12-11
+### Lagt til
+- Felles designspråk frå tommelmodus (`9-felt-sider.css`) på alle undersider (menyar, hjelp, endringslogg, fellestur, innstillingar m.m.), med fast tommelvenleg Attende-knapp nedst.
+### Fjerna
+- «Vanleg rapportering» og byte mellom standard- og tommel-layout, samt overflødige filer (`first-run-hint.js`).
+
 ## [0.1.1] - 2026-12-11
 ### Retta
 - Fiksa feil på innstillingssida der språkval for artsgruppe-knappane mangla import av `getLanguage`, og oppdaterte knappane automatisk ved språkbyte.

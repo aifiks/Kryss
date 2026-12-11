@@ -1,5 +1,5 @@
 /**
- * Kontroller for tommelførst feltlayout (aktiveres når ao_layout_v1 === 'tommel').
+ * Kontroller for tommelførst feltlayout (einaste layout på rapporteringssida).
  *
  * Bygger på den EKTE DOM-en, appState og alle modulene i main.js:
  *  - Ingen duplisert lagring, validering, sjeldenhetssjekk eller AO-sending.

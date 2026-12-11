@@ -1,0 +1,332 @@
+/**
+ * Felles designspråk frå tommelmodus for alle undersider
+ * (menyar, hjelp, endringslogg, fellestur, innstillingar, profil osv.).
+ *
+ * Aktiverast av body.felt-side, som theme.js set på alle sider unnateke
+ * rapporteringssida (page-report, styrt av 8-felt-layout.css) og kartet
+ * (page-map, som har eigne tommelplasserte kontrollar).
+ *
+ * Grep:
+ *  - Same palett (--felt-*) som tommelmodus, i både mørk og lys/clean.
+ *  - Dei gamle tokenane (--bg, --card-bg, --accent, --color-* …) blir peika
+ *    om til felt-paletten, så inline-stilane på kvar side følgjer med utan
+ *    at kvar side må skrivast om.
+ *  - Flate kort (ingen glas/gradient/skugge), 12 px radius og tynne kantar.
+ *  - Smal einkolonne (maks 460 px) som rapporteringssida.
+ *  - Fast Attende-knapp nedst innanfor tommelrekkjevidde (lagt inn av
+ *    theme.js), spegla for venstre hand.
+ *
+ * !important er brukt med vilje: fleire sider har inline style på body og
+ * element som elles ville vunne.
+ */
+
+body.felt-side {
+  --felt-canvas: #111110;
+  --felt-surface: #1a1a18;
+  --felt-subtle: #242420;
+  --felt-border: #2d2d28;
+  --felt-border-strong: #46463e;
+  --felt-ink: #f4f3ef;
+  --felt-ink-secondary: #c4c1b7;
+  --felt-ink-muted: #939085;
+  --felt-cta: #f4f3ef;
+  --felt-cta-ink: #121210;
+  --felt-warm: #f97316;
+  --felt-warm-soft: rgba(249, 115, 22, 0.16);
+  --felt-warm-border: rgba(249, 115, 22, 0.44);
+  --felt-positive: #10b981;
+  --felt-danger: #f87171;
+  --felt-search-bg: #242420;
+  --felt-search-border: #5e5d53;
+  --felt-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, 'Helvetica Neue', Arial, sans-serif;
+  --felt-nav-h: 58px;
+
+  /* Gamle sidetokenar → felt-palett */
+  --bg: var(--felt-canvas);
+  --card-bg: var(--felt-surface);
+  --border: var(--felt-border);
+  --text: var(--felt-ink);
+  --muted: var(--felt-ink-muted);
+  --accent: var(--felt-warm);
+  --accent-soft: var(--felt-warm-soft);
+  --color-bg: var(--felt-canvas);
+  --color-card-bg: var(--felt-surface);
+  --color-border: var(--felt-border);
+  --color-text: var(--felt-ink);
+  --color-muted: var(--felt-ink-muted);
+  --color-accent: var(--felt-warm);
+  --color-accent-soft: var(--felt-warm-soft);
+  --color-input-bg: var(--felt-search-bg);
+  --color-card-gradient-from: var(--felt-surface);
+  --color-card-gradient-to: var(--felt-surface);
+  --border-color: var(--felt-border);
+  --border-color-medium: var(--felt-border-strong);
+  --border-color-strong: var(--felt-border-strong);
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+
+  font-family: var(--felt-sans) !important;
+  background: var(--felt-canvas) !important;
+  color: var(--felt-ink) !important;
+  min-height: 100dvh;
+  padding-bottom: calc(var(--felt-nav-h) + 24px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+body.felt-side.theme-light {
+  --felt-canvas: #f3f2ed;
+  --felt-surface: #ffffff;
+  --felt-subtle: #eceae3;
+  --felt-border: #d9d6cc;
+  --felt-border-strong: #b4afa1;
+  --felt-ink: #141412;
+  --felt-ink-secondary: #2c2a25;
+  --felt-ink-muted: #4a473f;
+  --felt-cta: #161614;
+  --felt-cta-ink: #ffffff;
+  --felt-warm: #c2410c;
+  --felt-warm-soft: rgba(194, 65, 12, 0.10);
+  --felt-warm-border: rgba(194, 65, 12, 0.38);
+  --felt-positive: #047857;
+  --felt-danger: #b91c1c;
+  --felt-search-bg: #ffffff;
+  --felt-search-border: #8d887a;
+}
+
+body.felt-side.theme-clean {
+  --felt-warm: #111111;
+  --felt-warm-soft: rgba(0, 0, 0, 0.06);
+  --felt-warm-border: rgba(0, 0, 0, 0.3);
+}
+
+body.felt-side button,
+body.felt-side input,
+body.felt-side select,
+body.felt-side textarea {
+  font-family: var(--felt-sans);
+}
+
+/* --------------------------------------------------------------------------
+   Skall og kort
+   -------------------------------------------------------------------------- */
+
+body.felt-side .shell,
+body.felt-side > .container,
+body.felt-side main {
+  max-width: 460px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+body.felt-side .card,
+body.felt-side .kort,
+body.felt-side .boks,
+body.felt-side .settings-card,
+body.felt-side .fb-card,
+body.felt-side .install-card,
+body.felt-side .app-info-kort,
+body.felt-side .version {
+  background: var(--felt-surface) !important;
+  border: 1px solid var(--felt-border) !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: var(--felt-ink) !important;
+}
+
+/* Kort inni kort skal ikkje få dobbel ramme */
+body.felt-side .card .version,
+body.felt-side .card .kort {
+  background: var(--felt-subtle) !important;
+}
+
+body.felt-side header {
+  background: transparent !important;
+  box-shadow: none !important;
+  border-color: var(--felt-border) !important;
+  backdrop-filter: none !important;
+}
+
+body.felt-side h1,
+body.felt-side .title {
+  font-size: 1.2rem !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.01em;
+  color: var(--felt-ink) !important;
+  background: none !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+
+body.felt-side h2,
+body.felt-side h3,
+body.felt-side .section-title,
+body.felt-side .settings-label {
+  color: var(--felt-ink) !important;
+}
+
+body.felt-side .muted,
+body.felt-side .ingress,
+body.felt-side .version-date,
+body.felt-side .fb-hint,
+body.felt-side .footer-credit {
+  color: var(--felt-ink-muted) !important;
+}
+
+body.felt-side a {
+  color: var(--felt-warm);
+}
+
+/* --------------------------------------------------------------------------
+   Rader (same uttrykk som felt-option-list i tommelmenyen)
+   -------------------------------------------------------------------------- */
+
+body.felt-side .settings-row {
+  background: var(--felt-surface);
+  border: 1px solid var(--felt-border);
+  border-radius: 12px;
+  padding: 12px 14px !important;
+  margin-bottom: 10px;
+}
+
+/* Segmentveljarar (tema, tommelgrep, språk) */
+body.felt-side .theme-seg {
+  background: var(--felt-subtle) !important;
+  border: 1px solid var(--felt-border) !important;
+  border-radius: 10px !important;
+  padding: 3px !important;
+}
+
+body.felt-side .theme-seg-btn {
+  min-height: 40px;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: var(--felt-ink-secondary) !important;
+  border: none !important;
+  font-weight: 500;
+}
+
+body.felt-side .theme-seg-btn[aria-checked='true'] {
+  background: var(--felt-warm-soft) !important;
+  color: var(--felt-warm) !important;
+  font-weight: 700;
+}
+
+/* --------------------------------------------------------------------------
+   Knappar og felt
+   -------------------------------------------------------------------------- */
+
+body.felt-side .btn,
+body.felt-side .btn-liten,
+body.felt-side .btn-ghost,
+body.felt-side .valg-btn,
+body.felt-side .update-btn,
+body.felt-side .avbryt {
+  min-height: 44px;
+  border-radius: 10px !important;
+  border: 1px solid var(--felt-border-strong) !important;
+  background: var(--felt-surface) !important;
+  color: var(--felt-ink) !important;
+  font-weight: 600;
+  box-shadow: none !important;
+}
+
+body.felt-side .btn.primar,
+body.felt-side .btn-liten.primar,
+body.felt-side .btn-primary,
+body.felt-side .fb-submit,
+body.felt-side .bekreft,
+body.felt-side .cta {
+  min-height: 46px;
+  border-radius: 10px !important;
+  border: none !important;
+  background: var(--felt-cta) !important;
+  color: var(--felt-cta-ink) !important;
+  font-weight: 700;
+  box-shadow: none !important;
+}
+
+body.felt-side input[type='text'],
+body.felt-side input[type='number'],
+body.felt-side input[type='email'],
+body.felt-side input[type='password'],
+body.felt-side input[type='search'],
+body.felt-side input:not([type]),
+body.felt-side select,
+body.felt-side textarea {
+  background: var(--felt-search-bg) !important;
+  border: 1px solid var(--felt-search-border) !important;
+  border-radius: 10px !important;
+  color: var(--felt-ink) !important;
+  font-size: 16px !important; /* hindrar autozoom på iOS */
+}
+
+body.felt-side input:focus,
+body.felt-side select:focus,
+body.felt-side textarea:focus {
+  outline: 2px solid var(--felt-warm-border);
+  outline-offset: 1px;
+}
+
+/* Brytarar */
+body.felt-side .switch input:checked + .slider {
+  background: var(--felt-warm) !important;
+}
+
+/* --------------------------------------------------------------------------
+   Navigasjon: dei gamle Attende-lenkjene øvst blir dempa, og den faste
+   tommelknappen nedst tek over.
+   -------------------------------------------------------------------------- */
+
+body.felt-side .back-link,
+body.felt-side .fb-back,
+body.felt-side a[data-i18n$='back_link'] {
+  color: var(--felt-ink-muted) !important;
+  background: none !important;
+}
+
+body.felt-side .felt-side-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 900;
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  max-width: 460px;
+  margin: 0 auto;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+body.felt-side[data-hand='left'] .felt-side-nav {
+  justify-content: flex-start;
+}
+
+body.felt-side .felt-side-back {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: var(--felt-cta) !important;
+  color: var(--felt-cta-ink) !important;
+  font-family: var(--felt-sans);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+}
+
+body.felt-side .felt-side-back:active {
+  transform: scale(0.97);
+}
+
+@media print {
+  body.felt-side .felt-side-nav {
+    display: none;
+  }
+}

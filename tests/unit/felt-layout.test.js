@@ -1955,7 +1955,7 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
     const feltCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');
 
     expect(arterHtml).toMatch(/<body[^>]*class="[^"]*page-report[^"]*"/);
-    expect(arterHtml).toContain('id="layout-mode-nav-btn"');
+    expect(arterHtml).not.toContain('id="layout-mode-nav-btn"');
     expect(arterHtml).toContain('id="gender-pair-hint"');
 
     expect(arterJs).toContain('initFeltLayout');

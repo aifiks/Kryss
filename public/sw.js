@@ -2,7 +2,7 @@
  * Service Worker for Enkel-AO (PWA app-shell og kartflis-cache).
  */
 
-const CACHE_NAME = 'enkel-ao-v331';
+const CACHE_NAME = 'enkel-ao-v332';
 const MAP_TILE_CACHE_NAME = 'enkel-ao-kartverket-tiles-v1';
 const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
 const WHISPER_RUNTIME_CACHE_NAME = 'kryss-whisper-runtime-v1';
@@ -42,6 +42,7 @@ const STATIC_ASSETS = [
 '/css/6-animations.css',
 '/css/7-page-specific.css',
 '/css/8-felt-layout.css',
+'/css/9-felt-sider.css',
 '/js/theme.js',
 '/js/main.js',
 '/js/felt-layout.js',
@@ -90,7 +91,6 @@ const STATIC_ASSETS = [
 '/js/visits.js',
 '/js/news-splash.js',
 '/js/push-varsel.js',
-'/js/first-run-hint.js',
 '/js/species_offline.js',
 '/js/species-matcher.js',
 '/js/version.js',

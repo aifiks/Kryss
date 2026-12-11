@@ -29,13 +29,19 @@
   }
   // 'dark' = ingen klasse (basetokens gjelder)
 
-  // Layout-valg: 'tommel' (default, tommelførst feltlayout) eller 'standard'
+  // Tommelmodus er einaste layout (vanleg rapportering er fjerna).
+  // Undersider (alt anna enn rapporteringssida og kartet) får klassa
+  // felt-side, som 9-felt-sider.css brukar for felles designspråk.
+  b.classList.add('layout-tommel');
+  if (!b.classList.contains('page-report') && !b.classList.contains('page-map')) {
+    b.classList.add('felt-side');
+  }
   try {
-    var layout = localStorage.getItem('ao_layout_v1');
     var hand = localStorage.getItem('ao_hand_v1');
     if (hand !== 'left' && hand !== 'right') hand = 'right';
-    b.classList.toggle('layout-tommel', layout !== 'standard');
     b.dataset.hand = hand;
+    // Rydd bort det gamle layoutvalet
+    localStorage.removeItem('ao_layout_v1');
   } catch (e) {}
 
   // Settes som klassisk <script>, ikke type="module" (se filkommentaren over
@@ -61,5 +67,27 @@
   window.__isNynorsk = checkIsNynorsk;
   if (document.documentElement) {
     document.documentElement.lang = checkIsNynorsk() ? 'nn' : 'nb';
+  }
+
+  // Undersider: fast Attende-knapp nedst, innanfor tommelrekkjevidde
+  // (same plassering som botnlinja på rapporteringssida, spegla for venstre hand).
+  function leggTilFeltSideNav() {
+    if (!b.classList.contains('felt-side') || document.querySelector('.felt-side-nav')) return;
+    var kjelde = document.querySelector('a.back-link, a.fb-back, a[data-i18n$="back_link"]');
+    var mal = (kjelde && kjelde.getAttribute('href')) || '/';
+    var nav = document.createElement('nav');
+    nav.className = 'felt-side-nav';
+    nav.setAttribute('aria-label', 'Navigasjon');
+    var a = document.createElement('a');
+    a.className = 'felt-side-back';
+    a.href = mal;
+    a.textContent = checkIsNynorsk() ? '← Attende' : '← Tilbake';
+    nav.appendChild(a);
+    b.appendChild(nav);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', leggTilFeltSideNav);
+  } else {
+    leggTilFeltSideNav();
   }
 })();
