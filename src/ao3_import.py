@@ -99,7 +99,7 @@ def _private_lokaliteter(klient):
 def logg_inn_pa_ao3(epost, passord, *, med_lokaliteter=False):
     """Bekreft legitimasjonen, og hent eventuelt egne private lokaliteter i samme sesjon."""
     try:
-        with httpx.Client(timeout=12, headers={'User-Agent': 'Enkel-AO (rapportering)'}) as klient:
+        with httpx.Client(timeout=12, headers={'User-Agent': 'Kryss (rapportering)'}) as klient:
             _logg_inn(klient, epost, passord)
             resultat = {'success': True, 'via': 'ao3'}
             if med_lokaliteter:
@@ -213,7 +213,7 @@ def send_via_ao3(epost, passord, observasjoner):
     innsending_startet = False
     try:
         klargjort = [_prepare(funn) for funn in observasjoner]
-        with httpx.Client(timeout=12, headers={'User-Agent': 'Enkel-AO (rapportering)'}) as klient:
+        with httpx.Client(timeout=12, headers={'User-Agent': 'Kryss (rapportering)'}) as klient:
             identitet = _logg_inn(klient, epost, passord)
             observatør = int(identitet['user_id'])
             if observatør <= 0:

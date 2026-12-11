@@ -21,7 +21,7 @@ import {
 } from './offline-area.js?v=v1.75.5';
 import { haversine } from './utils.js';
 
-export const OFFLINE_DB_NAME = 'enkel_ao_offline_db';
+export const OFFLINE_DB_NAME = 'kryss_offline_db';
 export const OFFLINE_DB_VERSION = 1;
 export const OFFLINE_AREAS_STORE = 'areas';
 export const OFFLINE_LOCATIONS_STORE = 'locations';
@@ -34,7 +34,7 @@ export const DEFAULT_NETWORK_MODE = 'hybrid';
 // En avvikende URL får nettleseren til å bytte ut workeren ved sidebytte, og da mister
 // den modusen sin fra minnet. Versjonert URL omgår Cloudflares edge-cache av /sw.js,
 // og versjonen oppdateres sammen med de andre treffene ved release.
-export const SERVICE_WORKER_URL = '/sw.js?v=0.2.0';
+export const SERVICE_WORKER_URL = '/sw.js?v=0.2.1';
 
 // Trykk på et push-varsel mens appen er åpen: service workeren ber vinduet bytte
 // side når WindowClient.navigate() ikke virker (appvinduet på iPhone). Bare egne sider.
@@ -51,8 +51,8 @@ if (typeof navigator !== 'undefined' && navigator.serviceWorker
     }
   });
 }
-export const NETWORK_MODE_CACHE_URL = 'https://enkel-ao.local/__network_mode__';
-export const MAP_TILE_CACHE_NAME = 'enkel-ao-kartverket-tiles-v1';
+export const NETWORK_MODE_CACHE_URL = 'https://kryss.local/__network_mode__';
+export const MAP_TILE_CACHE_NAME = 'kryss-kartverket-tiles-v1';
 export const OPPORTUNISTIC_AREA_ID = 'opportunistic';
 
 /**

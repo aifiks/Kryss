@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.2.1] - 2026-12-11
+### Endra
+- Fjerna attverande referansar til det gamle appnamnet i kode, cache, backup-filer og dokumentasjon (med kredittering behalden).
+
 ## [0.2.0] - 2026-12-11
 ### Lagt til
 - Felles designspråk frå tommelmodus (`9-felt-sider.css`) på alle undersider (menyar, hjelp, endringslogg, fellestur, innstillingar m.m.), med fast tommelvenleg Attende-knapp nedst.

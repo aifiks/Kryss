@@ -1,5 +1,5 @@
 /**
- * Manuelt styrt nyhetsplash for Enkel-AO.
+ * Manuelt styrt nyhetsplash for Kryss.
  *
  * Slik publiseres en nyhet:
  * 1. Sett enabled: true.

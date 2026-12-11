@@ -1232,7 +1232,7 @@
 
       function lastNedBackup(payload) {
         const backup = {
-          app: 'enkel-ao',
+          app: 'kryss',
           type: 'observations-backup',
           exportedAt: new Date().toISOString(),
           data: payload,
@@ -1243,7 +1243,7 @@
         const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
         const a = document.createElement('a');
         a.href = url;
-        a.download = `enkel-ao-backup-${stamp}.json`;
+        a.download = `kryss-backup-${stamp}.json`;
         document.body.appendChild(a);
         a.click();
         a.remove();

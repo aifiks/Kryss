@@ -1,5 +1,5 @@
 /**
- * Kjerne-i18n for Enkel-AO. Erstatter den boolske isNynorsk()/
+ * Kjerne-i18n for Kryss. Erstatter den boolske isNynorsk()/
  * window.__isNynorsk()-modellen (se docs/i18n-arkitektur-analyse.md) med en
  * språkkode og en nøkkel→streng-oppslagstabell, slik at et tredje språk
  * (engelsk) er å legge til en ordbok og en linje i SUPPORTED_LANGUAGES -

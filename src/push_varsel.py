@@ -7,9 +7,9 @@ et uoppfordret «vil du ha varsler?» er det raskeste måten å få et nei for a
 **Ingen automatisk utsending.** Serveren tar bare imot og lagrer abonnementer.
 Selve sendingen startes manuelt fra kommandolinja, inne i containeren:
 
-    docker compose -f docker-compose.pi.yml exec enkel-ao \\
+    docker compose exec kryss \\
         python3 -m src.push_varsel status
-    docker compose -f docker-compose.pi.yml exec enkel-ao \\
+    docker compose exec kryss \\
         python3 -m src.push_varsel send --tittel "…" --tekst "…" [--kun <bit av endepunkt>] --send
 
 **Varseltyper (emner).** Hvert abonnement har en liste over hva brukeren vil ha
@@ -316,7 +316,7 @@ def _kort(endepunkt):
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog='python3 -m src.push_varsel',
-                                description='Push-varsler for nyheter i Enkel-AO')
+                                description='Push-varsler for nyheter i Kryss')
     under = p.add_subparsers(dest='kommando', required=True)
 
     under.add_parser('status', help='Vis antall abonnenter')

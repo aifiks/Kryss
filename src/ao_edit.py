@@ -918,7 +918,7 @@ def aapne_for_redigering(client, sighting_id, funn):
             if v and v != '0' and t
         ],
         # Alder (Stage) og kjønn (Gender) trenger ingen options-liste herfra:
-        # Enkel-AO bruker ALLEREDE det faste, navnebaserte vokabularet AO selv
+        # Kryss bruker ALLEREDE det faste, navnebaserte vokabularet AO selv
         # forstår for disse to feltene (samme tekster som index.html sine
         # #age/#gender-selects for NYE observasjoner). Nåværende verdi hentes
         # fra `funn['age_navn']`/`funn['gender_navn']` (returnert i `funn`,

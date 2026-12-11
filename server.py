@@ -111,7 +111,7 @@ def _er_arbeidsliste_api(path):
     return path == _ARBEIDSLISTE_API or path.startswith(_ARBEIDSLISTE_API + '/')
 
 # Miljømerking av snarveien på hjemskjermen. Staging og prod serverer identiske
-# filer, så uten dette får begge navnet «Enkel-AO» og samme ikon — umulig å se
+# filer, så uten dette får begge navnet «Kryss» og samme ikon — umulig å se
 # hvilken app man faktisk registrerer funn i. Tom verdi = produksjon, og da
 # serveres manifest.json og index.html helt statisk som før (null ekstra arbeid
 # i den varme stien).
@@ -352,7 +352,7 @@ def _ao2_reserveinfo(status, fase):
     return {'code': 'ao2_unavailable_before_import', 'error': 'Artsobservasjoner svarer ikke akkurat nå.'}
 
 
-class EnkelAOServer(ThreadingHTTPServer):
+class KryssServer(ThreadingHTTPServer):
     """Gi innkommende forbindelser plass når appfiler hentes parallelt."""
 
     request_queue_size = 128
@@ -2913,7 +2913,7 @@ def run(port=3000):
     """Start HTTP-serveren."""
     os.chdir(BASE_DIR)
     server_address = ('', port)
-    httpd = EnkelAOServer(server_address, Handler)
+    httpd = KryssServer(server_address, Handler)
     # Generer admin-stien allerede nå, ikke første gang noen treffer den.
     # Driftssiden leser fila for å bygge lenker, og den skal ikke måtte vente
     # på at noen tilfeldigvis poker en URL etter en deploy.

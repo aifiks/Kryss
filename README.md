@@ -1,17 +1,12 @@
 
 
-# Enkel AO (Artsobservasjoner.no)
+# Kryss (Artsobservasjoner.no)
 
-En lynrask, superenkel webapp for å registrere fugleobservasjoner direkte til Artsobservasjoner.no – alt fokus på minst mulig klikk og tastetrykk. Alt lagres kun i nettleseren din og eksporteres enkelt til AO-importskjemaet.
+Ein lynrask feltapp for å registrera observasjonar direkte til Artsobservasjoner.no – bygd for einhands tommelbruk i felt og offline taleattkjenning.
 
-**Live:**
-- https://ao.efugl.no – hovedadresse, stabil produksjon (kjører på Raspberry Pi, raskere)
-- https://aos.efugl.no – staging (Pi), test av siste endringer før prod (kan være ustabil)
-- https://enkel-ao.fly.dev – ren reserve/backup, brukes kun om Pi-en går ned (samme kode, Fly.io)
+**Live:** https://ao.ifix.no
 
-> `ao.efugl.no` er hovedadressen — oppdater bokmerke/hjemskjerm-ikon. Fly.io (`enkel-ao.fly.dev`)
-> er fra og med 2026-09-15 KUN en reserve om Pi-en går ned — all reell testing skjer på
-> Pi-staging (`aos.efugl.no`) fordi deploy dit går mye raskere enn til Fly.
+> Byggjer på fri kjeldekode frå [Enkel-AO](https://github.com/kjetil-salo/enkel-ao) av Kjetil Salomonsen.
 
 ## Hovedfunksjoner
 - 📍 Automatisk lokalitetsfinner (AO-integrasjon)

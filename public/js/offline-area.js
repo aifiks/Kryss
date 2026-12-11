@@ -56,7 +56,7 @@ export const MIN_TILE_ZOOM = 10;
 export const MAX_TILE_ZOOM = 16;
 export const OFFLINE_ZOOM_LEVELS = [12, 15]; // Kun disse zoom-nivåene lastes ned for offline bruk
 export const MAX_TILE_BATCH_SIZE = 10;
-export const MAP_TILE_CACHE_NAME = 'enkel-ao-kartverket-tiles-v1';
+export const MAP_TILE_CACHE_NAME = 'kryss-kartverket-tiles-v1';
 export const KARTVERKET_TOPO_URL_TEMPLATE =
   'https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/{z}/{y}/{x}.png';
 

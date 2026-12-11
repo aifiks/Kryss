@@ -222,7 +222,7 @@ def fetch_artsdatabanken_names(term: str, timeout: float = 10.0) -> dict | None:
 
     params = {'term': q, 'taxonGroups': TAXON_GROUP_BIRDS, 'take': 8}
     url = f'{ARTSKART_TAXON_API}?{urlencode(params)}'
-    headers = {'User-Agent': 'Enkel-AO/1.0 (artsnavn-synkronisering)'}
+    headers = {'User-Agent': 'Kryss/1.0 (artsnavn-synkronisering)'}
 
     try:
         with httpx.Client(timeout=timeout) as client:

@@ -1,12 +1,12 @@
 /**
- * Service Worker for Enkel-AO (PWA app-shell og kartflis-cache).
+ * Service Worker for Kryss (PWA app-shell og kartflis-cache).
  */
 
-const CACHE_NAME = 'enkel-ao-v332';
-const MAP_TILE_CACHE_NAME = 'enkel-ao-kartverket-tiles-v1';
+const CACHE_NAME = 'kryss-v333';
+const MAP_TILE_CACHE_NAME = 'kryss-kartverket-tiles-v1';
 const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
 const WHISPER_RUNTIME_CACHE_NAME = 'kryss-whisper-runtime-v1';
-const NETWORK_MODE_CACHE_URL = 'https://enkel-ao.local/__network_mode__';
+const NETWORK_MODE_CACHE_URL = 'https://kryss.local/__network_mode__';
 
 const STATIC_ASSETS = [
 '/',

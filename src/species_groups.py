@@ -1,5 +1,5 @@
 """
-Sentralt register for artsgrupper i Enkel-AO.
+Sentralt register for artsgrupper i Kryss.
 
 Leser konfigurasjon fra public/data/artsgrupper/index.json én gang ved oppstart
 (med trygg fallback til fugl '8' og pattedyr '11' hvis filen mangler).

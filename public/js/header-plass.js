@@ -17,8 +17,8 @@
 
 /** Trinnene, fra mest generøse til mest komprimerte. */
 export const TRINN = [
-  0, // Alt: logo + «Enkel-AO» + modus + nettverksord + konto + meny
-  1, // «EAO» i stedet for «Enkel-AO»
+  0, // Alt: logo + «Kryss» + modus + nettverksord + konto + meny
+  1, // Kompakt visning i stedet for full tittel
   2, // Uten appnavn (logoen står)
   3, // I tillegg flytter varselbjella inn i ⋯-menyen
   4, // I tillegg uten nettverksord — bare symbolet

@@ -6,7 +6,7 @@ AO sender ingen varsler selv. Vakten spør derfor AOs telle-kall
 (`/Notification/NewNotifications`) jevnlig på vegne av hver bruker som har slått
 det på, og sender et push når tallet øker.
 
-**Grunnregel: vanlig bruk av Enkel-AO skal ikke merke noe til vakten.**
+**Grunnregel: vanlig bruk av Kryss skal ikke merke noe til vakten.**
 - Vakten har sin EGEN AO-sesjon per bruker, laget ved en egen innlogging i det
   brukeren slår funksjonen på. Den deler verken cookie, logintoken eller cache
   med appen, og passordet lagres ikke. Målt 25.11.2026: en ekstra
