@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.3.5] - 2026-12-12
+### Endra
+- Forsterka pulseringa på valde punkt- og radiuslokalitetar i minikartet (særleg gule private lokalitetar) med tydelegare sonar-ringar, kontrastkant, pustande senterprikk og eigen ytre glød rundt radiussirkelen.
+
 ## [0.3.4] - 2026-12-12
 ### Endra
 - Midtstilt lokalitetsnamnet øvst i minikartet inni eit avrunda rektangel med vanleg skrift utan omriss.

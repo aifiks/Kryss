@@ -1162,13 +1162,15 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     let boundsToFit = null;
 
     if (geo.isSite && miniMapSiteLayer) {
+      const strokeColor = resolveSiteStrokeColor(geo);
+      const yellow = isYellowSite(geo);
       const addPulseMarker = () => {
         if (typeof L.marker !== 'function' || typeof L.divIcon !== 'function') return;
-        const size = 48;
+        const size = 64;
         L.marker([geo.lat, geo.lon], {
           icon: L.divIcon({
             className: 'felt-site-pulse-icon',
-            html: `<span class="felt-site-pulse-ring" style="--felt-site-color:${accent}"></span>`,
+            html: `<span class="felt-site-pulse-ring${yellow ? ' is-yellow' : ''}" style="--felt-site-color:${accent};--felt-site-stroke:${strokeColor}"></span>`,
             iconSize: [size, size],
             iconAnchor: [size / 2, size / 2],
           }),
@@ -1201,11 +1203,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         }
 
         const poly = L.polygon(latlngs, {
-          color: resolveSiteStrokeColor(geo),
+          color: strokeColor,
           weight: 3,
           opacity: 0.96,
           fillColor: accent,
-          fillOpacity: isYellowSite(geo) ? 0.42 : 0.24,
+          fillOpacity: yellow ? 0.42 : 0.24,
           interactive: false,
           className: 'felt-site-polygon-pulse',
           ...polygonPaneOpts,
@@ -1215,15 +1217,30 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           boundsToFit = addedPoly.getBounds();
         }
       } else {
-        if (geo.acc && geo.acc > 0) {
+        if (geo.acc && geo.acc > 0 && typeof L.circle === 'function') {
+          // Ytre pulserande glød rundt radiussirkelen for tydeleg synlegheit i felt
+          const radiusHalo = L.circle([geo.lat, geo.lon], {
+            radius: geo.acc,
+            color: yellow ? '#ca8a04' : accent,
+            weight: yellow ? 10 : 8,
+            opacity: yellow ? 0.52 : 0.36,
+            fill: false,
+            interactive: false,
+            className: 'felt-site-radius-halo',
+            ...radiusPaneOpts,
+          });
+          if (radiusHalo && typeof radiusHalo.addTo === 'function') {
+            radiusHalo.addTo(miniMapSiteLayer);
+          }
+
           L.circle([geo.lat, geo.lon], {
             radius: geo.acc,
-            color: resolveSiteStrokeColor(geo),
-            weight: 2,
-            opacity: 0.85,
+            color: strokeColor,
+            weight: yellow ? 3 : 2.5,
+            opacity: 0.92,
             dashArray: '5 5',
             fillColor: accent,
-            fillOpacity: isYellowSite(geo) ? 0.28 : 0.12,
+            fillOpacity: yellow ? 0.34 : 0.18,
             interactive: false,
             className: 'felt-site-shape-pulse',
             ...radiusPaneOpts,
@@ -1231,9 +1248,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         }
         addPulseMarker();
         L.circleMarker([geo.lat, geo.lon], {
-          radius: 7,
-          color: '#ffffff',
-          weight: 2.5,
+          radius: 7.5,
+          color: yellow ? strokeColor : '#ffffff',
+          weight: yellow ? 2.5 : 2.5,
           fillColor: accent,
           fillOpacity: 1,
           interactive: false,

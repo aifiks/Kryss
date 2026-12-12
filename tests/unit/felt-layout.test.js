@@ -1082,12 +1082,23 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
         expect.objectContaining({ fillColor: '#22c55e', className: 'felt-site-dot-pulse' })
       );
 
-      // Egen privat -> gul (#eab308)
+      // Egen privat -> gul (#eab308) med tydeleg is-yellow pulsering og mørk kontrastkant
       state.currentPlaceName = 'Min privat';
       state.currentPlaceId = 2;
       dom.placeInput.value = 'Min privat';
       document.dispatchEvent(new CustomEvent('lokalitet:valgt'));
       expect(mapCard.dataset.siteColor).toBe('#eab308');
+      expect(divIconMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          className: 'felt-site-pulse-icon',
+          iconSize: [64, 64],
+          html: expect.stringContaining('felt-site-pulse-ring is-yellow'),
+        })
+      );
+      expect(circleMarkerMock).toHaveBeenLastCalledWith(
+        [59.80, 5.21],
+        expect.objectContaining({ fillColor: '#eab308', color: '#854d0e', className: 'felt-site-dot-pulse' })
+      );
 
       // Andres privat -> gul (#eab308)
       state.currentPlaceName = 'Andres privat';
@@ -1467,6 +1478,11 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       expect(otherRadii.map((c) => c.opts.radius)).toEqual([500, 150]);
       expect(otherRadii.every((c) => c.opts.pane === 'miniMapRadiusPane')).toBe(true);
 
+      const selectedRadiusHalo = circleRecords.find((c) => c.opts?.className === 'felt-site-radius-halo');
+      expect(selectedRadiusHalo).toBeDefined();
+      expect(selectedRadiusHalo.opts.pane).toBe('miniMapRadiusPane');
+      expect(selectedRadiusHalo.opts.interactive).toBe(false);
+
       const selectedRadius = circleRecords.find((c) => c.opts?.className === 'felt-site-shape-pulse');
       expect(selectedRadius.opts.pane).toBe('miniMapRadiusPane');
       expect(selectedRadius.opts.interactive).toBe(false);
@@ -1490,6 +1506,12 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     const css = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');
     expect(css).toMatch(/body\.layout-tommel\.page-report\s+#loc-pinned\.loc-pinned,[\s\S]*?left:\s*50%;[\s\S]*?transform:\s*translateX\(-50%\);[\s\S]*?border-radius:\s*10px\s*!important;/);
     expect(css).toMatch(/body\.layout-tommel\.page-report\s+#loc-pinned\s+\.loc-pinned-name\s*\{[^}]*font-weight:\s*400\s*!important;[^}]*text-shadow:\s*none;/s);
+    expect(css).toContain('.felt-site-pulse-ring.is-yellow::before');
+    expect(css).toContain('.felt-site-dot-pulse');
+    expect(css).toContain('.felt-site-radius-halo');
+    expect(css).toContain('felt-site-sonar-yellow');
+    expect(css).toContain('felt-site-shape-breathe-yellow');
+    expect(css).toContain('felt-site-radius-halo-pulse-yellow');
     expect(css).toMatch(/body\.layout-tommel\.page-report\s+#loc-pinned\s+\.loc-pinned-map-btn[\s\S]*?display:\s*none\s*!important;/);
     expect(css).toMatch(/body\.layout-tommel\.page-report\s+#loc-pinned\s+\.loc-change-btn[\s\S]*?display:\s*none\s*!important;/);
     expect(css).toMatch(/\.felt-gender-svg[\s\S]*?stroke-width:\s*2\.5;/);

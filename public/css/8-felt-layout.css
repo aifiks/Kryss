@@ -802,6 +802,7 @@ body.layout-tommel.page-report .felt-site-pulse-ring {
   width: 100%;
   height: 100%;
   --felt-site-color: #22c55e;
+  --felt-site-stroke: #14532d;
 }
 
 body.layout-tommel.page-report .felt-site-pulse-ring::before,
@@ -811,17 +812,52 @@ body.layout-tommel.page-report .felt-site-pulse-ring::after {
   inset: 0;
   border-radius: 999px;
   background: var(--felt-site-color);
+  border: 2.5px solid var(--felt-site-stroke);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.65), 0 0 8px rgba(0, 0, 0, 0.28);
+  box-sizing: border-box;
   opacity: 0;
-  transform: scale(0.32);
-  animation: felt-site-sonar 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  transform: scale(0.24);
+  animation: felt-site-sonar 2s cubic-bezier(0.2, 0.85, 0.35, 1) infinite;
 }
 
 body.layout-tommel.page-report .felt-site-pulse-ring::after {
-  animation-delay: 1.4s;
+  animation-delay: 1s;
+}
+
+body.layout-tommel.page-report .felt-site-pulse-ring.is-yellow::before,
+body.layout-tommel.page-report .felt-site-pulse-ring.is-yellow::after {
+  background: rgba(250, 204, 21, 0.68);
+  border: 3px solid #92400e;
+  box-shadow:
+    0 0 0 1.5px rgba(254, 249, 195, 0.92),
+    0 0 12px rgba(180, 83, 9, 0.65);
+  animation-name: felt-site-sonar-yellow;
+}
+
+body.layout-tommel.page-report .felt-site-dot-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: felt-site-dot-breathe 2s ease-in-out infinite;
+}
+
+body.layout-tommel.page-report .felt-mini-map-card[data-site-color="#eab308"] .felt-site-dot-pulse {
+  animation-name: felt-site-dot-breathe-yellow;
 }
 
 body.layout-tommel.page-report .felt-site-shape-pulse {
-  animation: felt-site-shape-breathe 2.8s ease-in-out infinite;
+  animation: felt-site-shape-breathe 2s ease-in-out infinite;
+}
+
+body.layout-tommel.page-report .felt-mini-map-card[data-site-color="#eab308"] .felt-site-shape-pulse {
+  animation-name: felt-site-shape-breathe-yellow;
+}
+
+body.layout-tommel.page-report .felt-site-radius-halo {
+  animation: felt-site-radius-halo-pulse 2s ease-in-out infinite;
+}
+
+body.layout-tommel.page-report .felt-mini-map-card[data-site-color="#eab308"] .felt-site-radius-halo {
+  animation-name: felt-site-radius-halo-pulse-yellow;
 }
 
 body.layout-tommel.page-report .felt-site-polygon-pulse {
@@ -834,11 +870,11 @@ body.layout-tommel.page-report .felt-site-polygon-halo {
 
 @keyframes felt-site-sonar {
   0% {
-    transform: scale(0.32);
-    opacity: 0.46;
+    transform: scale(0.24);
+    opacity: 0.85;
   }
-  70% {
-    opacity: 0.12;
+  55% {
+    opacity: 0.42;
   }
   100% {
     transform: scale(1);
@@ -846,14 +882,87 @@ body.layout-tommel.page-report .felt-site-polygon-halo {
   }
 }
 
-@keyframes felt-site-shape-breathe {
+@keyframes felt-site-sonar-yellow {
+  0% {
+    transform: scale(0.24);
+    opacity: 0.96;
+  }
+  55% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+@keyframes felt-site-dot-breathe {
   0%, 100% {
-    fill-opacity: 0.14;
-    stroke-opacity: 0.82;
+    transform: scale(1);
+    filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.35));
   }
   50% {
-    fill-opacity: 0.28;
+    transform: scale(1.18);
+    filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.5));
+  }
+}
+
+@keyframes felt-site-dot-breathe-yellow {
+  0%, 100% {
+    transform: scale(1);
+    filter: drop-shadow(0 0 3px rgba(146, 64, 14, 0.78));
+  }
+  50% {
+    transform: scale(1.22);
+    filter: drop-shadow(0 0 9px rgba(234, 179, 8, 0.98));
+  }
+}
+
+@keyframes felt-site-shape-breathe {
+  0%, 100% {
+    fill-opacity: 0.1;
+    stroke-opacity: 0.74;
+    stroke-width: 2px;
+  }
+  50% {
+    fill-opacity: 0.36;
     stroke-opacity: 1;
+    stroke-width: 3.6px;
+  }
+}
+
+@keyframes felt-site-shape-breathe-yellow {
+  0%, 100% {
+    fill-opacity: 0.18;
+    stroke-opacity: 0.84;
+    stroke-width: 2.4px;
+  }
+  50% {
+    fill-opacity: 0.52;
+    stroke-opacity: 1;
+    stroke-width: 4.2px;
+  }
+}
+
+@keyframes felt-site-radius-halo-pulse {
+  0%, 100% {
+    stroke-opacity: 0.08;
+    stroke-width: 4px;
+  }
+  50% {
+    stroke-opacity: 0.52;
+    stroke-width: 12px;
+  }
+}
+
+@keyframes felt-site-radius-halo-pulse-yellow {
+  0%, 100% {
+    stroke-opacity: 0.16;
+    stroke-width: 5px;
+  }
+  50% {
+    stroke-opacity: 0.72;
+    stroke-width: 14px;
   }
 }
 
@@ -884,7 +993,9 @@ body.layout-tommel.page-report .felt-site-polygon-halo {
 @media (prefers-reduced-motion: reduce) {
   body.layout-tommel.page-report .felt-site-pulse-ring::before,
   body.layout-tommel.page-report .felt-site-pulse-ring::after,
+  body.layout-tommel.page-report .felt-site-dot-pulse,
   body.layout-tommel.page-report .felt-site-shape-pulse,
+  body.layout-tommel.page-report .felt-site-radius-halo,
   body.layout-tommel.page-report .felt-site-polygon-pulse,
   body.layout-tommel.page-report .felt-site-polygon-halo {
     animation: none;
