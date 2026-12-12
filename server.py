@@ -11,15 +11,30 @@ try:
 except ImportError:
     pass
 
+import ipaddress
 import json
 import logging
+import math
 import os
+import re
 import sqlite3
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, quote
 
 import httpx
+
+_HOST_RE = re.compile(r'^[A-Za-z0-9.-]+(?::\d{1,5})?$')
+_TRUSTED_PROXY_NETS = (
+    ipaddress.ip_network('127.0.0.0/8'),
+    ipaddress.ip_network('10.0.0.0/8'),
+    ipaddress.ip_network('172.16.0.0/12'),
+    ipaddress.ip_network('192.168.0.0/16'),
+    ipaddress.ip_network('169.254.0.0/16'),
+    ipaddress.ip_network('::1/128'),
+    ipaddress.ip_network('fc00::/7'),
+    ipaddress.ip_network('fe80::/10'),
+)
 
 # Konfigurerbart log-nivå via miljøvariabel (DEBUG, INFO, WARNING, ERROR)
 LOG_LEVEL = os.environ.get('LOG_LEVEL', 'INFO').upper()
@@ -292,6 +307,31 @@ _TRYGGINGSHEADERE = (
      "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"),
     ('Strict-Transport-Security', 'max-age=15552000'),
 )
+_CSP_FRAME_ANCESTORS_RE = re.compile(r"frame-ancestors\s+[^\r\n;]+")
+
+
+def _bygg_tryggingsheadere():
+    """Returner tryggingsheadere for gjeldande køyre-miljø.
+
+    I AI Studio si førehandsvising (der både ``APPLET_ID`` og
+    ``CSP_HEADER_VALUE`` er sette av rammemiljøet) opnar me ``frame-ancestors``
+    til dei godkjende førehandsvisingsvertane slik at appen kan visast i
+    iframen. I produksjon og lokal drift elles er ``X-Frame-Options: DENY`` og
+    ``frame-ancestors 'none'`` alltid på.
+    """
+    csp_env = os.environ.get('CSP_HEADER_VALUE', '').strip()
+    if os.environ.get('APPLET_ID') and csp_env:
+        treff = _CSP_FRAME_ANCESTORS_RE.search(csp_env)
+        if treff:
+            frame_ancestors = treff.group(0).strip()
+            return (
+                ('X-Content-Type-Options', 'nosniff'),
+                ('Referrer-Policy', 'strict-origin-when-cross-origin'),
+                ('Content-Security-Policy',
+                 f"{frame_ancestors}; base-uri 'self'; object-src 'none'; form-action 'self'"),
+                ('Strict-Transport-Security', 'max-age=15552000'),
+            )
+    return _TRYGGINGSHEADERE
 _siste_rate_opprydding = [0.0]
 _RATE_OPPRYDDING_INTERVALL_SEC = 3600
 
@@ -814,24 +854,42 @@ class Handler(SimpleHTTPRequestHandler):
         """True hvis IP-en ikke har oversteget throttlegrensen for tilbakemeldinger."""
         return _rate_ok(_feedback_hits, ip, FEEDBACK_MAX_PER_WINDOW, FEEDBACK_WINDOW_SEC)
 
-    def _client_ip(self):
-        """Klientens IP, slik proxyen foran oss så den.
+    @staticmethod
+    def _parse_ip(verdi):
+        """Returner normalisert IP-streng dersom `verdi` er ei gyldig IPv4/IPv6-adresse."""
+        kandidat = str(verdi or '').strip()
+        if not kandidat:
+            return None
+        try:
+            return str(ipaddress.ip_address(kandidat))
+        except ValueError:
+            return None
 
-        Bak Cloudflare er `CF-Connecting-IP` fasiten. Uten den brukes SISTE ledd i
-        `X-Forwarded-For`: det er det proxyen la til. Første ledd er det klienten
-        selv skrev i headeren — med det kunne hvem som helst velge sin egen IP,
-        komme rundt kvotene på tilbakemelding og deling, og legge HTML inn i
-        IP-lista på statistikksiden.
+    def _client_ip(self):
+        """Klientens IP, berre frå proxy-headere når tilkoplinga kjem via privat/lokal proxy.
+
+        Bak Cloudflare Tunnel eller lokal reverse proxy (loopback/privat nett)
+        er `CF-Connecting-IP` eller siste ledd i `X-Forwarded-For` fasiten. Ved
+        direkte tilkopling frå offentleg IP blir desse headerane ignorerte, slik
+        at ingen kan forfalska IP for å omgå rate-limit eller forureina loggar.
         """
-        cf = (self.headers.get('CF-Connecting-IP') or '').strip()
-        if cf:
-            return cf
-        xff = self.headers.get('X-Forwarded-For')
-        if xff:
-            siste = xff.split(',')[-1].strip()
-            if siste:
-                return siste
-        return self.client_address[0]
+        peer = (self.client_address[0] or '').strip()
+        try:
+            peer_obj = ipaddress.ip_address(peer)
+            tiltrudd_proxy = any(peer_obj in nett for nett in _TRUSTED_PROXY_NETS)
+        except ValueError:
+            tiltrudd_proxy = False
+
+        if tiltrudd_proxy:
+            cf = self._parse_ip(self.headers.get('CF-Connecting-IP'))
+            if cf:
+                return cf
+            xff = self.headers.get('X-Forwarded-For')
+            if xff:
+                siste = self._parse_ip(xff.split(',')[-1])
+                if siste:
+                    return siste
+        return peer
 
     def _handle_share_post(self):
         """Lag en delbar lenke av observasjonene brukeren har valgt."""
@@ -921,7 +979,7 @@ class Handler(SimpleHTTPRequestHandler):
         import hashlib
         import time
 
-        if not (username or '').strip():
+        if not isinstance(username, str) or not username.strip():
             return 400, None, None
         login_token = str(data.get('loginToken') or self.headers.get('X-AO-Login-Token') or '').strip()
         auth_cookie = str(data.get('authCookie') or self.headers.get('X-AO-Auth-Cookie') or '').strip()
@@ -975,6 +1033,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             data = self._read_json_body()
             username = data.get('username', '')
+            if not isinstance(username, str) or not username.strip():
+                self._send_json({'list': [], 'error': 'Mangler brukernavn'}, status=400)
+                return
             status_kode, ny_cookie, nytt_token = self._verifiser_medobs_sesjon(data, username)
             if status_kode != 200:
                 svar = {'list': [], 'error': 'Krever gyldig AO-innlogging' if status_kode == 401 else 'Ingen tilgang'}
@@ -997,7 +1058,7 @@ class Handler(SimpleHTTPRequestHandler):
             data = self._read_json_body()
             username = data.get('username', '')
             raw_list = data.get('list', [])
-            if not username or not isinstance(raw_list, list):
+            if not isinstance(username, str) or not username.strip() or not isinstance(raw_list, list):
                 self._send_json({'ok': False, 'error': 'Mangler brukernavn eller ugyldig liste'}, status=400)
                 return
             status_kode, ny_cookie, nytt_token = self._verifiser_medobs_sesjon(data, username)
@@ -1221,12 +1282,12 @@ class Handler(SimpleHTTPRequestHandler):
         slug = parsed.path[len('/d/'):].strip('/')
         share = share_store.get_share(slug)
         if not share:
-            self._send_html_response(generate_share_missing_page(), status=404)
+            self._send_html_response(generate_share_missing_page(), status=404, no_store=True)
             return
 
-        host = self.headers.get('Host', '')
-        base_url = f'https://{host}' if host else ''
-        self._send_html_response(generate_share_page(share, base_url=base_url))
+        raw_host = (self.headers.get('Host') or '').strip()
+        base_url = f'https://{raw_host}' if raw_host and _HOST_RE.match(raw_host) else ''
+        self._send_html_response(generate_share_page(share, base_url=base_url), no_store=True)
 
     def _handle_feedback_post(self):
         """Ta imot en brukertilbakemelding (feil/ønske) fra anonym bruker."""
@@ -2407,7 +2468,11 @@ class Handler(SimpleHTTPRequestHandler):
 
             lat = float(lat)
             lon = float(lon)
+            if not (math.isfinite(lat) and math.isfinite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180):
+                raise ValueError('Ugyldige koordinater')
             accuracy = int(accuracy)
+            if accuracy < 1 or accuracy > 100000:
+                raise ValueError('Ugyldig nøyaktighet')
 
             logger.info(f'[AO-CREATE-SITE] Oppretter "{name}" ved {lat}, {lon} (±{accuracy}m)')
 
@@ -2563,7 +2628,7 @@ class Handler(SimpleHTTPRequestHandler):
                 source="In-memory (denne økt)",
                 total_unique_devices=unique_devices,
             )
-        self._send_html_response(html)
+        self._send_html_response(html, no_store=True)
 
     def _handle_feedback_page(self, parsed, hemmelighet):
         """Admin-visning av innmeldte tilbakemeldinger. Tilgang alt avgjort."""
@@ -2572,7 +2637,7 @@ class Handler(SimpleHTTPRequestHandler):
         items = feedback_store.list_feedback(status=status_filter)
         counts = feedback_store.count_by_status()
         html = generate_feedback_admin_page(items, counts, hemmelighet, status_filter)
-        self._send_html_response(html)
+        self._send_html_response(html, no_store=True)
 
     def _read_ao_auth_headers(self):
         """Les AO-auth fra request-headers (sendt fra frontend).
@@ -2788,7 +2853,8 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json([])
             return
 
-        ao_url = f'https://www.artsobservasjoner.no/Api/Areas/politicalboundary/{search}/'
+        encoded_search = quote(search, safe='')
+        ao_url = f'https://www.artsobservasjoner.no/Api/Areas/politicalboundary/{encoded_search}/'
         try:
             with httpx.Client() as client:
                 response = client.get(
@@ -3002,7 +3068,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def end_headers(self):
         """Legg til Cache-Control headers for å unngå aggressive mobilcache."""
-        for namn, verdi in _TRYGGINGSHEADERE:
+        for namn, verdi in _bygg_tryggingsheadere():
             self.send_header(namn, verdi)
         # Staging skal aldri havne i søkemotorer og konkurrere med prod
         if APP_NAME_SUFFIX:
@@ -3048,12 +3114,17 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(payload)
     
-    def _send_html_response(self, html, status=200):
+    def _send_html_response(self, html, status=200, no_store=False):
         """Send HTML-respons til klient."""
         payload = html.encode('utf-8')
         self.send_response(status)
         self.send_header('Content-Type', 'text/html; charset=utf-8')
         self.send_header('Content-Length', str(len(payload)))
+        if no_store:
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Pragma', 'no-cache')
+            self.send_header('X-Robots-Tag', 'noindex, nofollow')
+            self._cache_header_set = True
         self.end_headers()
         self.wfile.write(payload)
     

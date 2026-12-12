@@ -398,7 +398,7 @@
         background: #ffffff !important; color: #1a1a1a !important; border-color: #cbd5e1 !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.3.15" />
+    <link rel="stylesheet" href="/style.css?v=0.3.17" />
   </head>
   <body>
     <script src="/js/theme.js"></script>
@@ -536,12 +536,18 @@
         if (!selectedArea) return;
         const tag = document.createElement('div');
         tag.className = 'area-selected';
-        tag.innerHTML = `<span>${selectedArea.name}</span><span class="area-remove">&times;</span>`;
-        tag.querySelector('.area-remove').addEventListener('click', () => {
+        const nameSpan = document.createElement('span');
+        nameSpan.textContent = selectedArea.name || '';
+        const removeSpan = document.createElement('span');
+        removeSpan.className = 'area-remove';
+        removeSpan.textContent = '×';
+        removeSpan.addEventListener('click', () => {
           selectedArea = null;
           localStorage.removeItem('ao_area');
           areaSelectedContainer.innerHTML = '';
         });
+        tag.appendChild(nameSpan);
+        tag.appendChild(removeSpan);
         areaSelectedContainer.appendChild(tag);
       }
 

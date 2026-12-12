@@ -686,14 +686,9 @@ def handle_species_search(search_term, dont_include_sub='true', ao_base_url='htt
 
 def handle_reverse_geocoding(lat, lon, nominatim_base_url):
     """Håndter reverse geokoding via Nominatim."""
-    # Valider koordinater
-    try:
-        float(lat)
-        float(lon)
-    except ValueError:
-        raise ValueError('Ugyldig lat/lon')
+    lat_f, lon_f = _gyldig_koordinat(lat, lon)
 
-    nominatim_url = f'{nominatim_base_url}?format=jsonv2&lat={lat}&lon={lon}&zoom=14&addressdetails=1'
+    nominatim_url = f'{nominatim_base_url}?format=jsonv2&lat={lat_f}&lon={lon_f}&zoom=14&addressdetails=1'
 
     try:
         with httpx.Client() as client:
@@ -1323,13 +1318,17 @@ def handle_ao_sites_search(lat=None, lon=None, size_m=600.0, ao_mobile_base_url=
             s_val = float(south)
             e_val = float(east)
             w_val = float(west)
+            if not all(math.isfinite(v) for v in (n_val, s_val, e_val, w_val)):
+                raise ValueError
+            if not (-90 <= s_val <= 90 and -90 <= n_val <= 90 and -180 <= w_val <= 180 and -180 <= e_val <= 180):
+                raise ValueError
             explicit_bbox = {
                 'min_x': min(w_val, e_val),
                 'max_x': max(w_val, e_val),
                 'min_y': min(s_val, n_val),
                 'max_y': max(s_val, n_val),
             }
-        except ValueError:
+        except (ValueError, TypeError):
             raise ValueError('Ugyldig bounding box (north/south/east/west)')
 
     try:
@@ -1339,6 +1338,8 @@ def handle_ao_sites_search(lat=None, lon=None, size_m=600.0, ao_mobile_base_url=
         else:
             lat = float(lat)
             lon = float(lon)
+        if not (math.isfinite(lat) and math.isfinite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180):
+            raise ValueError
 
         if explicit_bbox:
             lat_span_m = (explicit_bbox['max_y'] - explicit_bbox['min_y']) * 111_320.0
@@ -1346,6 +1347,8 @@ def handle_ao_sites_search(lat=None, lon=None, size_m=600.0, ao_mobile_base_url=
             size_m = max(lat_span_m, lon_span_m) / 2.0
         else:
             size_m = float(size_m) if size_m else 600.0
+        if not math.isfinite(size_m) or size_m < 0:
+            raise ValueError
     except (ValueError, TypeError):
         raise ValueError('Ugyldig lat/lon/size')
 

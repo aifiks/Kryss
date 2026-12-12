@@ -25,6 +25,11 @@ def _js_streng(verdi) -> str:
     return _json.dumps(str(verdi)).replace('</', '<\\/')
 
 
+def _js_json(verdi) -> str:
+    """Trygg JSON-serialisering av lister/objekt inne i eit `<script>`-element."""
+    return _json.dumps(verdi).replace('</', '<\\/')
+
+
 def generate_stats_page(recent_ips, per_ua, total, per_device=None, per_os=None, per_browser=None, total_unique_ips=0, source="Supabase", total_unique_devices=0, exports=None, trend_30d=None, trend_7d=None, unique_devices_per_day=None, unique_users_per_week=None, exports_per_day=None):
     """Generer statistikk-side med data fra enten Supabase eller in-memory."""
     per_device = per_device or {}
@@ -116,10 +121,10 @@ def generate_stats_page(recent_ips, per_ua, total, per_device=None, per_os=None,
             new Chart(ctx, {{
                 type: 'bar',
                 data: {{
-                    labels: {u_labels},
+                    labels: {_js_json(u_labels)},
                     datasets: [{{
                         label: 'Unike enheter',
-                        data: {u_values},
+                        data: {_js_json(u_values)},
                         backgroundColor: 'rgba(34, 197, 94, 0.6)',
                         borderColor: 'rgba(34, 197, 94, 1)',
                         borderWidth: 1
@@ -160,12 +165,12 @@ def generate_stats_page(recent_ips, per_ua, total, per_device=None, per_os=None,
             new Chart(ctx, {{
                 type: 'bar',
                 data: {{
-                    labels: {w_labels},
+                    labels: {_js_json(w_labels)},
                     datasets: [{{
                         label: 'Unike brukere',
-                        data: {w_values},
-                        backgroundColor: {w_colors},
-                        borderColor: {w_borders},
+                        data: {_js_json(w_values)},
+                        backgroundColor: {_js_json(w_colors)},
+                        borderColor: {_js_json(w_borders)},
                         borderWidth: 1
                     }}]
                 }},
@@ -195,10 +200,10 @@ def generate_stats_page(recent_ips, per_ua, total, per_device=None, per_os=None,
             new Chart(ctx, {{
                 type: 'bar',
                 data: {{
-                    labels: {labels},
+                    labels: {_js_json(labels)},
                     datasets: [{{
                         label: 'Sidevisninger',
-                        data: {values},
+                        data: {_js_json(values)},
                         backgroundColor: 'rgba(59, 130, 246, 0.6)',
                         borderColor: 'rgba(59, 130, 246, 1)',
                         borderWidth: 1
@@ -235,18 +240,18 @@ def generate_stats_page(recent_ips, per_ua, total, per_device=None, per_os=None,
             new Chart(ctx, {{
                 type: 'bar',
                 data: {{
-                    labels: {e_labels},
+                    labels: {_js_json(e_labels)},
                     datasets: [
                         {{
                             label: 'Via Excel-import',
-                            data: {e_kopier},
+                            data: {_js_json(e_kopier)},
                             backgroundColor: 'rgba(249, 115, 22, 0.6)',
                             borderColor: 'rgba(249, 115, 22, 1)',
                             borderWidth: 1
                         }},
                         {{
                             label: 'Direkte fra appen',
-                            data: {e_direkte},
+                            data: {_js_json(e_direkte)},
                             backgroundColor: 'rgba(59, 130, 246, 0.6)',
                             borderColor: 'rgba(59, 130, 246, 1)',
                             borderWidth: 1
@@ -278,7 +283,7 @@ def generate_stats_page(recent_ips, per_ua, total, per_device=None, per_os=None,
     return f"""
 <html>
 <head>
-    <title>Brukerstatistikk ({source})</title>
+    <title>Brukerstatistikk ({_html.escape(str(source))})</title>
     <meta name='viewport' content='width=device-width, initial-scale=1'>
     <style>
         body {{ font-family: system-ui, sans-serif; background: #f8f9fa; color: #222; margin: 0; padding: 0; }}
@@ -327,7 +332,7 @@ def generate_stats_page(recent_ips, per_ua, total, per_device=None, per_os=None,
         </table>
 
         {device_section}
-        <div class="source">Datakilde: {source}</div>
+        <div class="source">Datakilde: {_html.escape(str(source))}</div>
     </div>
 </body>
 </html>
@@ -340,7 +345,7 @@ def generate_error_page(error_msg):
 <html>
 <body>
     <h2>Feil ved henting av statistikk fra Supabase:</h2>
-    <pre>{error_msg}</pre>
+    <pre>{_html.escape(str(error_msg))}</pre>
 </body>
 </html>
 """
@@ -371,10 +376,10 @@ def generate_feedback_admin_page(items, counts, hemmelighet, status_filter=''):
         n = total if not value else counts.get(value, 0)
         active = (status_filter == value)
         style = 'font-weight:700;text-decoration:underline;' if active else ''
-        q = f'?s={_html.escape(hemmelighet)}'
+        q = f'?s={_html.escape(quote(str(hemmelighet), safe=""), quote=True)}'
         if value:
-            q += f'&status={value}'
-        return f'<a href="{q}" style="margin-right:14px;color:#2563eb;{style}">{label} ({n})</a>'
+            q += f'&status={_html.escape(quote(str(value), safe=""), quote=True)}'
+        return f'<a href="{q}" style="margin-right:14px;color:#2563eb;{style}">{_html.escape(str(label))} ({n})</a>'
 
     filters = _filter_link('', 'Alle') + ''.join(
         _filter_link(s, _FEEDBACK_STATUS_LABEL[s]) for s in ('ny', 'under_arbeid', 'løst', 'avvist')
@@ -382,12 +387,16 @@ def generate_feedback_admin_page(items, counts, hemmelighet, status_filter=''):
 
     rows = []
     for it in items:
-        case_no = _html.escape(str(it.get('case_no') or ''))
+        raw_case_no = str(it.get('case_no') or '')
+        case_no = _html.escape(raw_case_no, quote=True)
         fb_type = it.get('type') or 'annet'
         type_label = _FEEDBACK_TYPE_LABEL.get(fb_type, _html.escape(fb_type))
         message = _html.escape(str(it.get('message') or '')).replace('\n', '<br>')
-        email = _html.escape(str(it.get('email') or ''))
-        email_cell = f'<a href="mailto:{email}?subject=Sak%20{case_no}">{email}</a>' if email else '<span style="color:#999">—</span>'
+        raw_email = str(it.get('email') or '').strip()
+        email = _html.escape(raw_email)
+        mail_href = _html.escape(quote(raw_email, safe='@.+_-'), quote=True)
+        case_q = _html.escape(quote(raw_case_no, safe=''), quote=True)
+        email_cell = f'<a href="mailto:{mail_href}?subject=Sak%20{case_q}">{email}</a>' if email else '<span style="color:#999">—</span>'
         ts = _html.escape(str(it.get('ts') or ''))
         version = _html.escape(str(it.get('app_version') or ''))
         device = _html.escape(' / '.join(x for x in (
@@ -400,7 +409,7 @@ def generate_feedback_admin_page(items, counts, hemmelighet, status_filter=''):
             for s in ('ny', 'under_arbeid', 'løst', 'avvist')
         )
         status_select = (
-            f'<select onchange="setStatus(\'{case_no}\', this.value)" '
+            f'<select class="status-select" data-case-no="{case_no}" '
             f'style="padding:4px;border-radius:6px;border:1px solid #ccc;color:{color};font-weight:600;">{options}</select>'
         )
 
@@ -461,6 +470,10 @@ def generate_feedback_admin_page(items, counts, hemmelighet, status_filter=''):
                 if (!r.ok) alert('Kunne ikke oppdatere status');
             }} catch (e) {{ alert('Feil: ' + e.message); }}
         }}
+        document.addEventListener('change', (e) => {{
+            const sel = e.target.closest('.status-select');
+            if (sel) setStatus(sel.dataset.caseNo || '', sel.value);
+        }});
     </script>
 </body>
 </html>
@@ -562,7 +575,7 @@ def generate_share_page(share, base_url=''):
         if len(steder) > 1:
             beskrivelse += f' +{len(steder) - 1} sted{"er" if len(steder) > 2 else ""}'
 
-    og_image = f'{base_url}/img/og-image.png' if base_url else '/img/og-image.png'
+    og_image = _html.escape(f'{base_url}/img/og-image.png' if base_url else '/img/og-image.png', quote=True)
 
     return f"""<!doctype html>
 <html lang="nb">

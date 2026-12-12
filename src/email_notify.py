@@ -25,10 +25,31 @@ aldri påvirke svaret til brukeren.
 """
 import logging
 import os
+import re
 
 logger = logging.getLogger('fugleobs')
 
 _TYPE_LABEL = {'feil': 'Feil', 'ønske': 'Ønske', 'annet': 'Annet'}
+_REPLY_TO_RE = re.compile(
+    r'^[^\s<>()@,;:\\"\[\]\x00-\x1f\x7f]+@[^\s<>()@,;:\\"\[\]\x00-\x1f\x7f]+\.[^\s<>()@,;:\\"\[\]\x00-\x1f\x7f]{2,}$'
+)
+
+
+def _enkeltlinje(verdi):
+    """Fjern kontrollteikn og linjeskift frå tekst som skal stå på éi linje."""
+    return re.sub(r'[\r\n\x00-\x1f\x7f]+', ' ', str(verdi or '')).strip()
+
+
+def _clean_reply_to(email):
+    """Returner trygg Reply-To-adresse, eller None om adressa er ugyldig/farleg."""
+    kandidat = str(email or '').strip()
+    if not kandidat or len(kandidat) > 254:
+        return None
+    if any(ch in kandidat for ch in ('\r', '\n', '\x00')):
+        return None
+    if not _REPLY_TO_RE.match(kandidat):
+        return None
+    return kandidat
 
 
 DEFAULT_NOTIFY_TO = 'ao@ifix.no'
@@ -43,14 +64,14 @@ def is_configured() -> bool:
 
 
 def _build_body(case_no, fb_type, message, email, app_version, device):
-    reporter = email or '(ikke oppgitt)'
+    reporter = _enkeltlinje(email) or '(ikke oppgitt)'
     return (
         f"Ny tilbakemelding i Kryss.\n\n"
-        f"Saksnummer: {case_no}\n"
-        f"Type:       {_TYPE_LABEL.get(fb_type, fb_type)}\n"
+        f"Saksnummer: {_enkeltlinje(case_no)}\n"
+        f"Type:       {_TYPE_LABEL.get(fb_type, _enkeltlinje(fb_type))}\n"
         f"Fra:        {reporter}\n"
-        f"Versjon:    {app_version or '-'}\n"
-        f"Enhet:      {device or '-'}\n\n"
+        f"Versjon:    {_enkeltlinje(app_version) or '-'}\n"
+        f"Enhet:      {_enkeltlinje(device) or '-'}\n\n"
         f"Melding:\n{message}\n\n"
         f"— Svar på denne e-posten for å svare melderen direkte "
         f"(hvis e-post ble oppgitt).\n"
@@ -127,9 +148,9 @@ def send_feedback_notification(case_no, fb_type, message, email='',
         return False  # eksplisitt deaktivert med tom FEEDBACK_NOTIFY_TO
 
     sender = os.environ.get('FEEDBACK_NOTIFY_FROM', to)
-    subject = f"[Kryss] Ny tilbakemelding {case_no} ({_TYPE_LABEL.get(fb_type, fb_type)})"
+    subject = f"[Kryss] Ny tilbakemelding {_enkeltlinje(case_no)} ({_TYPE_LABEL.get(fb_type, _enkeltlinje(fb_type))})"
     body = _build_body(case_no, fb_type, message, email, app_version, device)
-    reply_to = email or None
+    reply_to = _clean_reply_to(email)
 
     smtp_ready = os.environ.get('SMTP_HOST') and os.environ.get('SMTP_USER') and os.environ.get('SMTP_PASS')
     resend_key = os.environ.get('RESEND_API_KEY')

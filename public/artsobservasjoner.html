@@ -125,6 +125,10 @@
         return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
       }
 
+      function _safeHttpsUrl(url) {
+        return typeof url === 'string' && /^https:\/\//i.test(url.trim()) ? url.trim() : '';
+      }
+
       const innlogget = hasActiveAoLogin();
       document.getElementById('ao-not-logged-in').style.display = innlogget ? 'none' : 'block';
       document.getElementById('ao-content').style.display = innlogget ? 'block' : 'none';
@@ -169,8 +173,10 @@
         }
         const sortert = [...sites].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'nb'));
         const rader = sortert.map((site) => {
-          const kart = (site.lat != null && site.lon != null)
-            ? `<a href="https://www.openstreetmap.org/?mlat=${site.lat}&mlon=${site.lon}#map=15/${site.lat}/${site.lon}" target="_blank" rel="noopener" title="${_esc(t('ao_page.sites_map_link_title', { name: site.name }))}" style="text-decoration:none;">${t('ao_page.sites_map_link')}</a>`
+          const lat = Number(site.lat);
+          const lon = Number(site.lon);
+          const kart = (site.lat != null && site.lon != null && Number.isFinite(lat) && Number.isFinite(lon))
+            ? `<a href="https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=15/${lat}/${lon}" target="_blank" rel="noopener" title="${_esc(t('ao_page.sites_map_link_title', { name: site.name }))}" style="text-decoration:none;">${t('ao_page.sites_map_link')}</a>`
             : '';
           return `<div class="ao-sites-list-item"><span>${_esc(site.name)}</span>${kart}</div>`;
         }).join('');
@@ -245,10 +251,11 @@
           const dato = rad.dato ? `<span style="color:var(--muted,#aaa);font-size:0.9em;"> (${_esc(rad.dato)})</span>` : '';
           const header = `${ulestMerke}${avsender}${_esc(rad.tittel || '')}${dato}`;
           const visSisteBtn = rad.samtaleId
-            ? `<button type="button" class="ao-vis-siste-btn" data-samtale-id="${rad.samtaleId}" style="padding:4px 9px;border-radius:6px;border:1px solid rgba(148,163,184,0.3);background:transparent;color:var(--text,#e5e7eb);font-size:0.82em;cursor:pointer;">${t('settings.ao_messages.preview_show_latest_btn')}</button>`
+            ? `<button type="button" class="ao-vis-siste-btn" data-samtale-id="${_esc(rad.samtaleId)}" style="padding:4px 9px;border-radius:6px;border:1px solid rgba(148,163,184,0.3);background:transparent;color:var(--text,#e5e7eb);font-size:0.82em;cursor:pointer;">${t('settings.ao_messages.preview_show_latest_btn')}</button>`
             : '';
-          const aapneLenke = rad.href
-            ? `<a href="${_esc(rad.href)}" target="_blank" rel="noopener" style="color:#60a5fa;font-size:0.82em;text-decoration:none;">${t('settings.ao_messages.preview_open_in_ao')}</a>`
+          const safeHref = _safeHttpsUrl(rad.href);
+          const aapneLenke = safeHref
+            ? `<a href="${_esc(safeHref)}" target="_blank" rel="noopener" style="color:#60a5fa;font-size:0.82em;text-decoration:none;">${t('settings.ao_messages.preview_open_in_ao')}</a>`
             : '';
           return `<div class="ao-forhandsvisning-rad" style="${itemStyle}">`
             + `<div>${header}</div>`

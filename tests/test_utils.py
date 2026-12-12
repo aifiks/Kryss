@@ -110,6 +110,8 @@ def test_parse_user_agent_android():
 
 def test_cors_preflight(monkeypatch):
     """Test at OPTIONS ikkje sender wildcard-* og berre godtek kvitlista opphav."""
+    monkeypatch.delenv('APPLET_ID', raising=False)
+    monkeypatch.delenv('CSP_HEADER_VALUE', raising=False)
     import server as server_mod
     from server import Handler
 

@@ -173,7 +173,7 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.3.15" />
+    <link rel="stylesheet" href="/style.css?v=0.3.17" />
   </head>
   <body>
     <script src="/js/theme.js"></script>
@@ -183,6 +183,30 @@
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.3.17</span>
+            <span class="version-date">2026-12-12</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Tilpassa <code>Content-Security-Policy</code> og <code>X-Frame-Options</code> i førehandsvisinga i AI Studio slik at appen kan visast i ramma der, medan produksjon framleis stengjer innramming heilt.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.3.16</span>
+            <span class="version-date">2026-12-12</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Sikra delingsdialogen, fellesturloggen, områdevalet, AO-innboksen og «Tidlegare sendt»-lista mot injeksjon av HTML/skript og ugyldige eksternlenkjer.</li>
+            <li>Stengt for at Service Worker og proxyar/nettlesarar mellomlagrar administrative sider og utløpsstyrte delingslenkjer.</li>
+            <li>Lagt til strengare validering av <code>Host</code>-header, proxy-IP-ar, e-postvarsel (<code>Reply-To</code>), stisøk, koordinatgrenser og tilbakemeldingar/admin-malane på serveren.</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">

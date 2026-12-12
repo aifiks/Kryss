@@ -15,6 +15,19 @@ import { speciesDisplayName } from './storage.js';
 const NAME_KEY = 'shareDisplayName_v1';
 const SHARES_KEY = 'myShares_v1';
 
+function escHtml(v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function erTryggBildeDataUrl(v) {
+  return typeof v === 'string' && /^data:image\/[a-z0-9.+-]+;base64,/i.test(v.trim());
+}
+
 /** Observasjonsdato («2026-07-27») eller tom streng. */
 function obsDato(obs) {
   return (obs.timestamp || '').slice(0, 10);
@@ -199,7 +212,7 @@ function visResultat(box, overlay, url, record, erOppdatering, bilderFalt) {
   box.innerHTML = `
     <h3 style="margin:0 0 12px 0;font-size:1.05em;">${erOppdatering ? t('share.result_updated_title') : t('share.result_ready_title')}</h3>
     ${bilderVarsel}
-    <input id="share-url" readonly value="${url}"
+    <input id="share-url" readonly value="${escHtml(url)}"
       style="width:100%;padding:10px;border-radius:8px;border:1px solid var(--border,rgba(148,163,184,0.25));background:var(--card-bg);color:var(--text);font-size:16px;box-sizing:border-box;" />
     <p style="margin:10px 0 16px 0;font-size:0.8em;color:var(--muted);line-height:1.4;">
       ${t('share.result_expiry_hint')}
@@ -270,9 +283,9 @@ export function openShareDialog(observations, existing = null) {
     const navn = (obs.species && (speciesDisplayName(obs.species) || obs.species.taxonName)) || '';
     const tid = (obs.timestamp || '').slice(11, 16);
     const sted = obs.placeName || '';
-    const fotoHtml = obs.photo ? `
+    const fotoHtml = erTryggBildeDataUrl(obs.photo) ? `
         <label style="display:flex;align-items:center;gap:6px;margin:4px 0 0 30px;font-size:0.78em;color:var(--muted);cursor:pointer;">
-          <img src="${obs.photo}" style="width:32px;height:32px;object-fit:cover;border-radius:6px;flex-shrink:0;" alt="" />
+          <img src="${escHtml(obs.photo)}" style="width:32px;height:32px;object-fit:cover;border-radius:6px;flex-shrink:0;" alt="" />
           <input type="checkbox" data-photo-idx="${i}" checked style="margin:0;" /> ${t('share.share_photo_label')}
         </label>` : '';
     return `
@@ -280,9 +293,9 @@ export function openShareDialog(observations, existing = null) {
         <label style="display:flex;gap:10px;align-items:flex-start;margin:0;cursor:pointer;">
           <input type="checkbox" data-idx="${i}" ${forvalgt.has(obs) ? 'checked' : ''} style="margin-top:3px;flex-shrink:0;" />
           <span style="flex:1;font-size:0.9em;">
-            <b>${obs.count || ''} ${navn}</b>
-            <span style="color:var(--muted);"> ${tid}</span>
-            <br><span style="color:var(--muted);font-size:0.9em;">${sted}</span>
+            <b>${escHtml(obs.count || '')} ${escHtml(navn)}</b>
+            <span style="color:var(--muted);"> ${escHtml(tid)}</span>
+            <br><span style="color:var(--muted);font-size:0.9em;">${escHtml(sted)}</span>
           </span>
         </label>
         ${fotoHtml}
@@ -298,11 +311,11 @@ export function openShareDialog(observations, existing = null) {
     <h3 style="margin:0 0 4px 0;font-size:1.05em;">${erOppdatering ? t('share.dialog_update_title') : t('share.dialog_create_title')}</h3>
     <p style="margin:0 0 14px 0;font-size:0.8em;color:var(--muted);line-height:1.35;">
       ${erOppdatering ? t('share.dialog_update_note') : ''}
-      ${dato ? t('share.dialog_preselected', { date: dato }) : ''}${t('share.dialog_check_hint')}
+      ${dato ? escHtml(t('share.dialog_preselected', { date: dato })) : ''}${t('share.dialog_check_hint')}
       ${skjulte ? `<br>${skjulteTekst}` : ''}
     </p>
     <label style="font-size:0.8em;color:var(--muted);display:block;margin-bottom:4px;">${t('share.shown_as_label')}</label>
-    <input id="share-name" placeholder="${t('share.shown_as_placeholder')}" maxlength="40" value="${lagretNavn.replace(/"/g, '&quot;')}"
+    <input id="share-name" placeholder="${escHtml(t('share.shown_as_placeholder'))}" maxlength="40" value="${escHtml(lagretNavn)}"
       style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--border,rgba(148,163,184,0.25));background:var(--card-bg);color:var(--text);font-size:16px;box-sizing:border-box;margin-bottom:12px;" />
     <div id="share-list" style="max-height:38vh;overflow-y:auto;margin-bottom:14px;">${rader}</div>
     <p style="margin:0 0 14px 0;font-size:0.75em;color:var(--muted);line-height:1.35;">

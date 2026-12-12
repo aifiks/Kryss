@@ -9,6 +9,7 @@ lokaliteter tegnes med polygon og nøyaktighetssirkel på lik linje med fuglekar
 """
 
 import logging
+import math
 
 import httpx
 
@@ -35,11 +36,19 @@ def former_fra_rader(rader, ider):
         if r.get('isPolygon') and isinstance(koordinater, list) and len(koordinater) >= 3:
             try:
                 # Behold [lon, lat] slik map.js (renderSites) forventer i site.raw.polygonCoordinates
-                polygon = [[round(float(p[0]), 6), round(float(p[1]), 6)] for p in koordinater]
+                punkter = []
+                for p in koordinater:
+                    px, py = float(p[0]), float(p[1])
+                    if not (math.isfinite(px) and math.isfinite(py)):
+                        raise ValueError('Ugyldig polygonpunkt')
+                    punkter.append([round(px, 6), round(py, 6)])
+                polygon = punkter
             except (TypeError, ValueError, IndexError):
                 polygon = None
         try:
             radius = float(r.get('accuracy')) if r.get('accuracy') is not None else None
+            if radius is not None and not math.isfinite(radius):
+                radius = None
         except (TypeError, ValueError):
             radius = None
         ut[sid] = {'polygon': polygon, 'radius': radius if radius and radius > 0 else None}
@@ -74,12 +83,14 @@ def hent_private_site_former(nord, sor, ost, vest, ider, ao_base_url):
         nord, sor, ost, vest = (float(v) for v in (nord, sor, ost, vest))
     except (TypeError, ValueError):
         return {}
+    if not all(math.isfinite(v) for v in (nord, sor, ost, vest)):
+        return {}
     ider = {int(i) for i in ider if str(i).strip().isdigit()}
     if (
         not ider
         or len(ider) > _MAKS_IDER
-        or nord <= sor
-        or ost <= vest
+        or not (-90 <= sor < nord <= 90)
+        or not (-180 <= vest < ost <= 180)
         or nord - sor > _MAKS_BOKS_GRADER
         or ost - vest > _MAKS_BOKS_GRADER * 2
     ):

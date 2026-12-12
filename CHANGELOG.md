@@ -1,5 +1,15 @@
 # Endringslogg – Kryss
 
+## [0.3.17] - 2026-12-12
+### Retta
+- Tilpassa `Content-Security-Policy` og `X-Frame-Options` i førehandsvisinga i AI Studio slik at appen kan visast i ramma der, medan produksjon framleis stengjer innramming heilt.
+
+## [0.3.16] - 2026-12-12
+### Retta
+- Sikra delingsdialogen, fellesturloggen, områdevalet, AO-innboksen og «Tidlegare sendt»-lista mot injeksjon av HTML/skript og ugyldige eksternlenkjer.
+- Stengt for at Service Worker og proxyar/nettlesarar mellomlagrar administrative sider og utløpsstyrte delingslenkjer.
+- Lagt til strengare validering av `Host`-header, proxy-IP-ar, e-postvarsel (`Reply-To`), stisøk, koordinatgrenser og tilbakemeldingar/admin-malane på serveren.
+
 ## [0.3.15] - 2026-12-12
 ### Endra
 - Fjerna klartekstlagring av AO-passord (`ao_password`) i `localStorage`, og slettar eventuelle gamle passord ved oppstart. Direkte sending brukar lagra sesjonstokens (`ao_tokens`).

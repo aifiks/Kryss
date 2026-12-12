@@ -35,10 +35,13 @@ oppføringer) — `DELETE WHERE expires_ts < now`. Levetiden er kort
 import json
 import logging
 import os
+import re
 import secrets
 import sqlite3
 import threading
 import time
+
+_OBS_ID_RE = re.compile(r'^[A-Za-z0-9._:-]{1,64}$')
 
 logger = logging.getLogger('fugleobs')
 
@@ -429,7 +432,7 @@ def apply_sync(kode: str, upserts=None, deletes=None, registrert_av: str = '', o
                     if not isinstance(item, dict):
                         continue
                     obs_id = item.get('id')
-                    if not isinstance(obs_id, str) or not (1 <= len(obs_id) <= MAX_OBS_ID_LEN):
+                    if not isinstance(obs_id, str) or not (1 <= len(obs_id) <= MAX_OBS_ID_LEN) or not _OBS_ID_RE.match(obs_id):
                         continue
 
                     rein_obs = sanitize_observasjon(item.get('obs'))
@@ -460,7 +463,7 @@ def apply_sync(kode: str, upserts=None, deletes=None, registrert_av: str = '', o
                         on_event('add' if ny_rad else 'update', obs_id, rein_obs)
 
                 for obs_id in deletes:
-                    if not isinstance(obs_id, str):
+                    if not isinstance(obs_id, str) or not _OBS_ID_RE.match(obs_id):
                         continue
                     cur = conn.execute(
                         "DELETE FROM fellestur_obs WHERE kode = ? AND obs_id = ?", (kode, obs_id)

@@ -54,6 +54,15 @@ function tekst(v) {
   return el.innerHTML;
 }
 
+function attr(v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 /**
  * Samme sjekk som resten av appen bruker (main.js/location.js/map.js) for
  * «kan denne enheten publisere til AO uten å måtte logge inn på nytt».
@@ -116,7 +125,7 @@ function renderStartSkjema() {
   const iDag = new Date().toLocaleDateString('nb-NO', { day: 'numeric', month: 'long' });
   omrade.innerHTML = `
     <label for="tur-navn">${t('fellestur.trip_name_label')}</label>
-    <input type="text" id="tur-navn" placeholder="${tekst(t('fellestur.trip_name_placeholder', { date: iDag }))}" maxlength="100">
+    <input type="text" id="tur-navn" placeholder="${attr(t('fellestur.trip_name_placeholder', { date: iDag }))}" maxlength="100">
     <div class="rad-btn">
       <button class="btn primar" id="btn-opprett">${t('fellestur.start_trip_btn')}</button>
     </div>
@@ -480,15 +489,15 @@ function renderObsListe() {
   listeEl.innerHTML = obs.map((o) => {
     const artNavn = (o.species && o.species.taxonName) || '';
     return `
-    <div class="obs-rad" data-id="${o.id}">
+    <div class="obs-rad" data-id="${attr(o.id)}">
       <div class="obs-art">
         <div class="obs-art-navn">${tekst(artNavn)}</div>
         <div class="obs-meta">${tekst(o.placeName || '')}${o.placeName && o.activity ? ' · ' : ''}${tekst(o.activity || '')}
           · ${formatKlokkeslett(o.created_ts)}${o.registrert_av ? ' · ' + tekst(o.registrert_av) : ''}</div>
       </div>
-      <input type="number" class="obs-antall" min="0" value="${o.count != null ? o.count : ''}"
-             data-antall-id="${o.id}">
-      <button class="obs-slett" data-slett-id="${o.id}" title="${tekst(t('fellestur.delete_title'))}">🗑️</button>
+      <input type="number" class="obs-antall" min="0" value="${attr(o.count != null ? o.count : '')}"
+             data-antall-id="${attr(o.id)}">
+      <button class="obs-slett" data-slett-id="${attr(o.id)}" title="${attr(t('fellestur.delete_title'))}">🗑️</button>
     </div>`;
   }).join('');
 

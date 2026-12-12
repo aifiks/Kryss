@@ -241,3 +241,13 @@ it('sletter app-cacher ved FORCE_CLEAR_CACHES men beholder kartfliser', async ()
   expect(replyPort.postMessage).toHaveBeenCalledWith({ ok: true });
 });
 
+it('cachar aldri admin-stiar (/s/), delingslenkjer (/d/) eller /og-bilde/ i app-shell-cachen', () => {
+  const { context } = worker();
+  expect(context.isAppShellRequest(new Request('https://example.test/index.html'))).toBe(true);
+  expect(context.isAppShellRequest(new Request('https://example.test/s/hemmelig'))).toBe(false);
+  expect(context.isAppShellRequest(new Request('https://example.test/s/hemmelig/tilbakemeldinger'))).toBe(false);
+  expect(context.isAppShellRequest(new Request('https://example.test/d/abc123'))).toBe(false);
+  expect(context.isAppShellRequest(new Request('https://example.test/og-bilde/abc123.png'))).toBe(false);
+  expect(context.isAppShellRequest(new Request('https://example.test/api/health'))).toBe(false);
+});
+

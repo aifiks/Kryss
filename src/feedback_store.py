@@ -82,15 +82,15 @@ def create_feedback(message: str, fb_type: str = 'annet', email: str = '',
     Returnerer None ved feil (kaller sørger for grasiøs degradering).
     Validering av lengder/typer skjer her, slik at endepunktet holdes tynt.
     """
-    message = (message or '').strip()
+    message = (message or '').replace('\x00', '').strip()
     if not message:
         return None
     message = message[:MAX_MESSAGE_LEN]
 
     if fb_type not in VALID_TYPES:
         fb_type = 'annet'
-    email = (email or '').strip()[:MAX_EMAIL_LEN]
-    app_version = (app_version or '').strip()[:MAX_VERSION_LEN]
+    email = ' '.join((email or '').replace('\x00', '').splitlines()).strip()[:MAX_EMAIL_LEN]
+    app_version = ' '.join((app_version or '').replace('\x00', '').splitlines()).strip()[:MAX_VERSION_LEN]
 
     ua_info = parse_user_agent(user_agent)
 

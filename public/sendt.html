@@ -629,6 +629,10 @@
           .replace(/</g, '&lt;').replace(/>/g, '&gt;');
       }
 
+      function tryggHttpsUrl(v) {
+        return typeof v === 'string' && /^https:\/\//i.test(v.trim()) ? v.trim() : '';
+      }
+
       // ===================================================================
       // Mine funn på Artsobservasjoner
       // ===================================================================
@@ -760,8 +764,8 @@
               ${harMerke}
               ${leggTilBilde}
               ${endre}
-              <a class="ikonknapp" href="${attr(funn.url)}" target="_blank" rel="noopener"
-                 aria-label="${attr(tr('sendt.open_on_ao_aria'))}" title="${attr(tr('sendt.view_on_ao_short'))}">AO ↗</a>
+              ${tryggHttpsUrl(funn.url) ? `<a class="ikonknapp" href="${attr(tryggHttpsUrl(funn.url))}" target="_blank" rel="noopener"
+                 aria-label="${attr(tr('sendt.open_on_ao_aria'))}" title="${attr(tr('sendt.view_on_ao_short'))}">AO ↗</a>` : ''}
               ${fjern}
               ${slett}
             </div>
@@ -1005,7 +1009,9 @@
       }
 
       function settStatus(sightingId, melding, type) {
-        const el = aoListeEl.querySelector(`[data-status="${sightingId}"]`);
+        const sid = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+          ? CSS.escape(String(sightingId)) : String(sightingId).replace(/["\\]/g, '\\$&');
+        const el = aoListeEl.querySelector(`[data-status="${sid}"]`);
         if (!el) return;
         el.className = `rad-status${type ? ' ' + type : ''}`;
         el.textContent = melding;
@@ -1372,7 +1378,8 @@
         artAktivIdx = 0;
         emArtTreff.innerHTML = viste.map((a, i) => {
           const visning = speciesDisplayName(a) || a.taxonName;
-          const vit = a.scientificNameHtml || (a.scientificName ? tekst(a.scientificName) : '');
+          const rawVit = a.scientificName || (a.scientificNameHtml || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+          const vit = rawVit ? tekst(rawVit) : '';
           return `<button type="button" role="option" data-i="${i}" aria-selected="${i === 0 ? 'true' : 'false'}">${tekst(visning)}
              <span class="vit">${vit}</span></button>`;
         }).join('');
