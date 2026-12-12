@@ -30,7 +30,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="stylesheet" href="style.css?v=0.2.0" />
+    <link rel="stylesheet" href="style.css?v=0.3.0" />
     <script>
       // Husk valgt artsgruppe (f.eks. pattedyr) ved navigering til undersider og tilbake til /
       (function () {
@@ -464,7 +464,7 @@
                 ⚠️ Ikke i offline
               </span>
             </div>
-            <div style="width:80px;flex-shrink:0;display:flex;flex-direction:column;gap:2px;">
+            <div style="min-width:80px;flex-shrink:0;display:flex;flex-direction:column;gap:2px;">
               <!-- Vist via JS kun når «Tillat estimert antall» er på i innstillingene. -->
               <label id="count-estimated-row" style="display:none;font-size:0.75em;color:#b0b0b0;align-items:center;gap:2px;user-select:none;margin:0;" title="Legger automatisk til kommentaren «Estimert antal»" data-i18n-attr="title:index.count_estimated_title">
                 <input type="checkbox" id="count-estimated" style="margin:0 2px 0 0;vertical-align:middle;" />
@@ -473,9 +473,10 @@
               <!-- Vist via JS kun når «Tillat ukjent antall» er på i innstillingene
                    (av som standard). Sticky gjennom sesjonen — nullstilles IKKE per
                    observasjon som «ca» gjør, se observation-commit.js. -->
-              <label id="count-unknown-row" style="display:none;font-size:0.75em;color:#b0b0b0;align-items:center;gap:2px;user-select:none;margin:0;" title="Antall-feltet kan stå tomt for denne registreringen" data-i18n-attr="title:index.count_unknown_title">
+              <label id="count-unknown-row" style="display:none;font-size:0.75em;color:#b0b0b0;align-items:center;gap:2px;flex-wrap:wrap;user-select:none;margin:0;" title="Antall-feltet kan stå tomt for denne registreringen" data-i18n-attr="title:index.count_unknown_title">
                 <input type="checkbox" id="count-unknown" style="margin:0 4px 0 0;vertical-align:middle;" />
                 <span data-i18n="index.count_unknown_label">Ukjent antall</span>
+                <span class="ao2-tag-wrap"><span class="ao2-badge" data-i18n="ao2.badge">AO2</span><button type="button" class="ao2-help-btn" data-ao2-help="unknownCount" data-i18n-attr="aria-label:ao2.help_aria" aria-label="Mer informasjon om AO2-felt">?</button></span>
               </label>
             </div>
           </div>
@@ -635,6 +636,10 @@
               <span>📋</span>
               <span data-i18n="index.copy_open_btn">Kopier &amp; åpne AO-import</span>
             </button>
+            <button class="btn btn-secondary-action" id="copy-ao3-btn" disabled>
+              <span>📋</span>
+              <span data-i18n="index.copy_ao3_btn">Kopier for AO3</span>
+            </button>
             <button class="btn btn-secondary-action" id="share-btn" disabled>
               <span>🔗</span>
               <span data-i18n="index.share_btn">Del funnene</span>
@@ -656,13 +661,13 @@
       </div>
 
     </div>
-    <script type="module" src="/js/main.js?v=0.2.0"></script>
+    <script type="module" src="/js/main.js?v=0.3.0"></script>
     <script type="module">
       // Registrer Service Worker for offline-støtte.
       // Versjonert URL: Cloudflare overstyrer origin sin max-age=300 med 4 timer, så
       // en endret /sw.js kan bli liggende i edge-cachen og aldri nå installerte apper.
       // Bruk inline versjon her: /js/version.js kan selv være cachet i gammel versjon.
-      const VERSION = '0.2.0';
+      const VERSION = '0.3.0';
       if ('serviceWorker' in navigator) {
         const hadController = Boolean(navigator.serviceWorker.controller);
         navigator.serviceWorker.register(`/sw.js?v=${VERSION}`, { updateViaCache: 'none' }).catch(() => {});
@@ -686,9 +691,9 @@
       }
     </script>
     <footer class="footer-credit">Versjon <span id="version"></span>  |  <button type="button" id="force-update-btn" data-i18n="settings.update.btn" style="background:none;border:none;padding:0;font:inherit;font-size:inherit !important;line-height:inherit;color:var(--accent);cursor:pointer;">🔄 Hent nyeste versjon</button>  |  <a href="/om.html" style="color:var(--accent);text-decoration:none;">Om</a>  |  <a href="/changelog.html" style="color:var(--accent);text-decoration:none;">Endringslogg</a>  |  <a href="/feedback.html" data-i18n="index.feedback_link" style="color:var(--accent);text-decoration:none;">Gi tilbakemelding</a>  |  <a href="/vilkar.html" style="color:var(--accent);text-decoration:none;">Vilkår</a>  |  © 2026 Espen Bore Hollund</footer>
-    <script type="module" src="/js/force-update.js?v=0.2.0"></script>
+    <script type="module" src="/js/force-update.js?v=0.3.0"></script>
     <script type="module">
-      const VERSION = '0.2.0';
+      const VERSION = '0.3.0';
       document.getElementById('version').textContent = VERSION;
     </script>
 
@@ -776,13 +781,15 @@
               <input type="checkbox" id="extra-uncertain" style="width:18px;height:18px;" />
               <span data-i18n="index.extra.uncertain">Usikker artsbestemming</span>
             </label>
-            <label style="display:flex;align-items:center;gap:8px;font-weight:normal;margin:0;color:var(--text);">
+            <label style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:normal;margin:0;color:var(--text);">
               <input type="checkbox" id="extra-not-spontaneous" style="width:18px;height:18px;" />
               <span data-i18n="index.extra.not_spontaneous">Ikke spontan</span>
+              <span class="ao2-tag-wrap"><span class="ao2-badge" data-i18n="ao2.badge">AO2</span><button type="button" class="ao2-help-btn" data-ao2-help="notSpontaneous" data-i18n-attr="aria-label:ao2.help_aria" aria-label="Mer informasjon om AO2-felt">?</button></span>
             </label>
-            <label style="display:flex;align-items:center;gap:8px;font-weight:normal;margin:0;color:var(--text);">
+            <label style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:normal;margin:0;color:var(--text);">
               <input type="checkbox" id="extra-interesting" style="width:18px;height:18px;" />
               <span data-i18n="index.extra.interesting">Interessant kommentar</span>
+              <span class="ao2-tag-wrap"><span class="ao2-badge" data-i18n="ao2.badge">AO2</span><button type="button" class="ao2-help-btn" data-ao2-help="interesting" data-i18n-attr="aria-label:ao2.help_aria" aria-label="Mer informasjon om AO2-felt">?</button></span>
             </label>
             <label style="display:flex;align-items:center;gap:8px;font-weight:normal;margin:0;color:var(--text);">
               <input type="checkbox" id="extra-not-refound" style="width:18px;height:18px;" />
@@ -792,9 +799,10 @@
               <input type="checkbox" id="extra-not-found" style="width:18px;height:18px;" />
               <span data-i18n="index.extra.not_found">Ikke funnet</span>
             </label>
-            <label style="display:flex;align-items:center;gap:8px;font-weight:normal;margin:0;color:var(--text);">
+            <label style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:normal;margin:0;color:var(--text);">
               <input type="checkbox" id="extra-secondhand" style="width:18px;height:18px;" />
               <span data-i18n-html="index.extra.secondhand">Andrehåndsopplysning <span style="opacity:0.8;">(ikke observert av deg selv)</span></span>
+              <span class="ao2-tag-wrap"><span class="ao2-badge" data-i18n="ao2.badge">AO2</span><button type="button" class="ao2-help-btn" data-ao2-help="secondhand" data-i18n-attr="aria-label:ao2.help_aria" aria-label="Mer informasjon om AO2-felt">?</button></span>
             </label>
             <label style="display:block;color:var(--muted);font-size:0.85em;margin:4px 0 0 0;">
               <span data-i18n="index.extra.hide_until">Skjul funn til dato</span>
@@ -802,6 +810,7 @@
             </label>
             <label style="display:block;color:var(--muted);font-size:0.85em;margin:0;">
               <span data-i18n-html="index.extra.private_comment_label">Privat kommentar <span style="opacity:0.8;">(kun synlig for deg selv)</span></span>
+              <span class="ao2-tag-wrap"><span class="ao2-badge" data-i18n="ao2.badge">AO2</span><button type="button" class="ao2-help-btn" data-ao2-help="bothComments" data-i18n-attr="aria-label:ao2.help_aria" aria-label="Mer informasjon om AO2-felt">?</button></span>
               <textarea id="extra-private-comment" rows="3" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.15);background:rgba(255,255,255,0.02);color:var(--text);box-sizing:border-box;"></textarea>
             </label>
             <div class="prosjekt-felt" style="margin:0;">
@@ -1000,13 +1009,15 @@
             <input type="checkbox" id="em-uncertain" style="width:18px;height:18px;" />
             <span data-i18n="index.extra.uncertain">Usikker artsbestemming</span>
           </label>
-          <label style="display:flex;align-items:center;gap:8px;font-weight:normal;margin:8px 0 0 0;color:var(--text);">
+          <label style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:normal;margin:8px 0 0 0;color:var(--text);">
             <input type="checkbox" id="em-not-spontaneous" style="width:18px;height:18px;" />
             <span data-i18n="index.extra.not_spontaneous">Ikke spontan</span>
+            <span class="ao2-tag-wrap"><span class="ao2-badge" data-i18n="ao2.badge">AO2</span><button type="button" class="ao2-help-btn" data-ao2-help="notSpontaneous" data-i18n-attr="aria-label:ao2.help_aria" aria-label="Mer informasjon om AO2-felt">?</button></span>
           </label>
-          <label style="display:flex;align-items:center;gap:8px;font-weight:normal;margin:8px 0 0 0;color:var(--text);">
+          <label style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:normal;margin:8px 0 0 0;color:var(--text);">
             <input type="checkbox" id="em-interesting" style="width:18px;height:18px;" />
             <span data-i18n="index.extra.interesting">Interessant kommentar</span>
+            <span class="ao2-tag-wrap"><span class="ao2-badge" data-i18n="ao2.badge">AO2</span><button type="button" class="ao2-help-btn" data-ao2-help="interesting" data-i18n-attr="aria-label:ao2.help_aria" aria-label="Mer informasjon om AO2-felt">?</button></span>
           </label>
           <label style="display:flex;align-items:center;gap:8px;font-weight:normal;margin:8px 0 0 0;color:var(--text);">
             <input type="checkbox" id="em-not-refound" style="width:18px;height:18px;" />
@@ -1016,14 +1027,16 @@
             <input type="checkbox" id="em-not-found" style="width:18px;height:18px;" />
             <span data-i18n="index.extra.not_found">Ikke funnet</span>
           </label>
-          <label style="display:flex;align-items:center;gap:8px;font-weight:normal;margin:8px 0 0 0;color:var(--text);">
+          <label style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:normal;margin:8px 0 0 0;color:var(--text);">
             <input type="checkbox" id="em-secondhand" style="width:18px;height:18px;" />
             <span data-i18n-html="index.extra.secondhand">Andrehåndsopplysning <span style="opacity:0.8;">(ikke observert av deg selv)</span></span>
+            <span class="ao2-tag-wrap"><span class="ao2-badge" data-i18n="ao2.badge">AO2</span><button type="button" class="ao2-help-btn" data-ao2-help="secondhand" data-i18n-attr="aria-label:ao2.help_aria" aria-label="Mer informasjon om AO2-felt">?</button></span>
           </label>
           <label style="display:block;color:var(--muted);font-size:0.85em;margin:8px 0 0 0;"><span data-i18n="index.extra.hide_until">Skjul funn til dato</span>
             <input id="em-hide-until" type="date" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.15);background:rgba(255,255,255,0.02);color:var(--text);box-sizing:border-box;" />
           </label>
           <label style="display:block;color:var(--muted);font-size:0.85em;margin:8px 0 0 0;"><span data-i18n-html="index.extra.private_comment_label">Privat kommentar <span style="opacity:0.8;">(kun synlig for deg selv)</span></span>
+            <span class="ao2-tag-wrap"><span class="ao2-badge" data-i18n="ao2.badge">AO2</span><button type="button" class="ao2-help-btn" data-ao2-help="bothComments" data-i18n-attr="aria-label:ao2.help_aria" aria-label="Mer informasjon om AO2-felt">?</button></span>
             <textarea id="em-private-comment" rows="2" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.15);background:rgba(255,255,255,0.02);color:var(--text);box-sizing:border-box;"></textarea>
           </label>
           <div class="prosjekt-felt" style="margin:8px 0 0 0;">

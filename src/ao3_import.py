@@ -1,5 +1,6 @@
-"""Direkte reserveinnsending via AO3s ordinære innlogging og rapporteringsskjema."""
+"""Direkte innsending via AO3 si ordinære innlogging og rapporteringsskjema."""
 
+import base64
 from datetime import datetime, time, timezone
 from functools import lru_cache
 from html.parser import HTMLParser
@@ -12,7 +13,22 @@ import httpx
 AO3 = 'https://mobil.artsobservasjoner.no'
 AO3_LOGIN = 'https://login.artsobservasjoner.no'
 _AO3_HEADERS = {'X-CSRF': '1', 'Accept': 'application/json', 'Origin': AO3}
+_AO3_UPLOAD_HEADERS = {'X-CSRF': '1', 'Accept': 'application/json', 'Origin': AO3}
 _OSLO = ZoneInfo('Europe/Oslo')
+
+_AO3_LISENSER = {
+    '10': 'CC_BY_4',
+    '20': 'CC_BY_SA_4',
+    '30': 'CC_BY_NC_SA_4',
+    '60': 'Copyright',
+    'CC_BY_4': 'CC_BY_4',
+    'CC_BY_SA_4': 'CC_BY_SA_4',
+    'CC_BY_NC_SA_4': 'CC_BY_NC_SA_4',
+    'CC-BY 4.0': 'CC_BY_4',
+    'CC-BY-SA 4.0': 'CC_BY_SA_4',
+    'CC-BY-NC-SA 4.0': 'CC_BY_NC_SA_4',
+    'Copyright': 'Copyright',
+}
 
 
 class _KanIkkeSende(ValueError):
@@ -46,9 +62,9 @@ def _følg_innlogging(klient, svar):
         url = httpx.URL(urljoin(str(svar.url), svar.headers['location']))
         if (url.scheme != 'https' or url.port not in (None, 443)
                 or url.host not in ('mobil.artsobservasjoner.no', 'login.artsobservasjoner.no')):
-            raise _KanIkkeSende('AO3 ga en ukjent innloggingsadresse.')
+            raise _KanIkkeSende('AO3 gav ei ukjend innloggingsadresse.')
         svar = klient.get(url)
-    raise _KanIkkeSende('AO3 ga for mange omdirigeringer.')
+    raise _KanIkkeSende('AO3 gav for mange omdirigeringar.')
 
 
 def _logg_inn(klient, epost, passord):
@@ -61,22 +77,22 @@ def _logg_inn(klient, epost, passord):
         if passordfelt and epostfelt:
             break
     else:
-        raise _KanIkkeSende('AO3-innloggingen er utilgjengelig.')
+        raise _KanIkkeSende('AO3-innlogginga er utilgjengeleg.')
 
     adresse = httpx.URL(urljoin(str(side.url), handling))
     if adresse.scheme != 'https' or adresse.port not in (None, 443) or adresse.host != 'login.artsobservasjoner.no':
-        raise _KanIkkeSende('AO3 ga en ukjent adresse for innlogging.')
+        raise _KanIkkeSende('AO3 gav ei ukjend adresse for innlogging.')
     data = {f['name']: f.get('value', '') for f in felter if f.get('type') in ('hidden', 'submit')}
     data[epostfelt['name']] = epost
     data[passordfelt['name']] = passord
     svar = klient.post(adresse, data=data, headers={'Origin': AO3_LOGIN, 'Referer': str(side.url)})
     if svar.status_code not in (302, 303):
-        raise _KanIkkeSende('AO3 godtok ikke direkte innlogging. Logg inn på AO3 med e-post.')
+        raise _KanIkkeSende('AO3 godtok ikkje direkte innlogging. Logg inn på AO3 med e-post.')
     _følg_innlogging(klient, svar)
     krav = klient.get(AO3 + '/bff/user', headers=_AO3_HEADERS).raise_for_status().json()
     identitet = {f['type']: f.get('value') for f in krav}
     if not identitet.get('user_account_id'):
-        raise _KanIkkeSende('AO3-innloggingen kunne ikke bekreftes.')
+        raise _KanIkkeSende('AO3-innlogginga kunne ikkje stadfestast.')
     return identitet
 
 
@@ -97,7 +113,7 @@ def _private_lokaliteter(klient):
 
 
 def logg_inn_pa_ao3(epost, passord, *, med_lokaliteter=False):
-    """Bekreft legitimasjonen, og hent eventuelt egne private lokaliteter i samme sesjon."""
+    """Stadfest legitimasjonen, og hent eventuelt eigne private lokalitetar i same økt."""
     try:
         with httpx.Client(timeout=12, headers={'User-Agent': 'Kryss (rapportering)'}) as klient:
             _logg_inn(klient, epost, passord)
@@ -149,27 +165,130 @@ def _dato(dato):
     return midnatt.astimezone(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
 
 
-def _prepare(funn):
-    # Felter som krever egen flyt eller som ikke er verifisert i AO3, går til manuell import.
-    if (any(funn.get('coObservers') or [])
-            or any(funn.get(k) for k in ('photo', 'secondhand', 'interesting', 'notSpontaneous', 'hideUntil'))):
-        raise _KanIkkeSende('Bruk AO3-importen for å kontrollere alle feltene i lista.')
+def _skjul_dato_iso(verdi):
+    """Konverter YYYY-MM-DD til UTC-midnatt i Oslo-tid for AO3 sitt hiddenByProvider."""
+    tekst = str(verdi or '').strip()
+    if not tekst:
+        return None
+    try:
+        dato = datetime.strptime(tekst[:10], '%Y-%m-%d')
+    except ValueError as e:
+        raise _KanIkkeSende('Ugyldig dato for «Skjul funn til dato».') from e
+    return _dato(dato)
+
+
+def _dekod_bilde(data_url):
+    """Dekod data:-URL til (mime_type, filnamn, raa_bytes) for opplasting til AO3."""
+    if not isinstance(data_url, str) or not data_url.startswith('data:') or ',' not in data_url:
+        raise _KanIkkeSende('Ugyldig biletedata for AO3-opplasting.')
+    header, b64 = data_url.split(',', 1)
+    mime = header[5:].split(';', 1)[0].strip().lower() or 'image/jpeg'
+    if not mime.startswith('image/'):
+        raise _KanIkkeSende('Berre bilete kan lastast opp til AO3.')
+    ext = {'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp'}.get(mime, 'jpg')
+    try:
+        raadata = base64.b64decode(b64, validate=True)
+    except Exception as e:
+        raise _KanIkkeSende('Ugyldig base64-koding på bilete.') from e
+    if not raadata:
+        raise _KanIkkeSende('Tomt bilete kan ikkje lastast opp.')
+    return ('image/jpeg' if mime == 'image/jpg' else mime, f'kryss.{ext}', raadata)
+
+
+def _normaliser_medobservatorer(raaliste):
+    """Trekk ut ikkje-tomme medobservatørar frå liste av strenger eller objekt."""
+    ut = []
+    for rad in (raaliste or []):
+        if isinstance(rad, dict):
+            navn = str(rad.get('name') or '').strip()
+            alias = str(rad.get('alias') or '').strip()
+            raw_id = rad.get('ao3Id') if rad.get('ao3Id') is not None else rad.get('id')
+            try:
+                ao3_id = int(raw_id) if raw_id is not None and str(raw_id).strip() else None
+            except (TypeError, ValueError):
+                ao3_id = None
+            if ao3_id is not None and ao3_id <= 0:
+                ao3_id = None
+            if navn or alias or ao3_id:
+                ut.append({'name': navn, 'alias': alias, 'ao3Id': ao3_id})
+        elif isinstance(rad, str):
+            navn = rad.strip()
+            if navn:
+                ut.append({'name': navn, 'alias': '', 'ao3Id': None})
+    return ut[:10]
+
+
+def _finn_medobservator_id(klient, person, cache):
+    """Slå opp eintydig AO3-brukar-ID for éin medobservatør via /core/Users/Search."""
+    if person.get('ao3Id'):
+        return int(person['ao3Id'])
+    alias = person.get('alias') or ''
+    navn = person.get('name') or ''
+    nokkel = (alias.casefold(), navn.casefold())
+    if nokkel in cache:
+        return cache[nokkel]
+    sok = alias or navn
+    if len(sok) < 2:
+        raise _KanIkkeSende('Medobservatøren manglar gyldig namn eller alias for AO3.')
+    treff = klient.get(AO3 + '/core/Users/Search', params={'searchRequest': sok},
+                       headers=_AO3_HEADERS).raise_for_status().json()
+    if not isinstance(treff, list):
+        raise _KanIkkeSende('Uventa svar frå AO3 ved søk etter medobservatør.')
+    if alias:
+        eksakte = [u for u in treff if (u.get('userAlias') or '').strip().casefold() == alias.casefold()]
+    else:
+        eksakte = [u for u in treff if (u.get('name') or '').strip().casefold() == navn.casefold()]
+    if len(eksakte) != 1:
+        raise _KanIkkeSende('Medobservatøren kunne ikkje identifiserast eintydig i AO3.')
+    uid = int(eksakte[0]['id'])
+    if uid <= 0:
+        raise _KanIkkeSende('AO3 gav ugyldig brukar-ID for medobservatør.')
+    cache[nokkel] = uid
+    return uid
+
+
+def _velg_ao3_lisens(funn, standard_lisens=None, konto_lisens=None):
+    for kandidat in (funn.get('mediaLicense'), standard_lisens, konto_lisens):
+        if kandidat is None:
+            continue
+        verdi = _AO3_LISENSER.get(str(kandidat).strip())
+        if verdi:
+            return verdi
+    return 'CC_BY_4'
+
+
+def _prepare_med_tilbehor(funn):
+    """Klargjer AO3-utkastfelt + vedlegg/medobservatørar for éin observasjon."""
+    # Felt som ikkje er støtta i AO3 sitt direkte utkast-API går via AO2 / manuell import.
+    if any(funn.get(k) for k in ('secondhand', 'interesting', 'notSpontaneous')):
+        raise _KanIkkeSende('Desse felta krev AO2 eller manuell AO3-import.')
     if funn.get('comment') and funn.get('privateComment'):
-        raise _KanIkkeSende('Bruk AO3-importen for å ta med både offentlig og privat merknad.')
+        raise _KanIkkeSende('Både offentleg og privat merknad samstundes krev AO2 eller manuell AO3-import.')
+
     art = funn['species']
     takson = int(art['taxonId'])
     sted = int(funn['placeId'])
     gruppe_id = int(funn.get('speciesGroupId') or art.get('speciesGroupId') or 8)
-    # Ukjent antall (se docs/ukjent-antall-og-uoppgitt-aktivitet.md) gir count=None —
-    # 0 er aldri et ekte antall, så den eksisterende min(...)<1-sjekken under fanger
-    # det uttrykt og sender funnet til manuell AO3-import i stedet for å kaste.
-    antall = int(funn['count']) if funn.get('count') is not None else 0
-    if min(takson, sted, antall) < 1:
-        raise _KanIkkeSende('Bruk AO3-importen for funn uten entydig art, lokalitet eller antall.')
+    har_fravaer = bool(funn.get('notRefound') or funn.get('notFound'))
+
+    # Ukjent antall (count=None) er berre gyldig i AO3 når «Ikkje gjenfunnen» eller
+    # «Ikkje funnen» er valt — vanlege observasjonar krev eit heiltal >= 1.
+    if funn.get('count') is None:
+        if not har_fravaer:
+            raise _KanIkkeSende('Bruk AO2 eller manuell AO3-import for funn med ukjent antall.')
+        antall = None
+    else:
+        antall = int(funn['count'])
+        if antall < 1:
+            raise _KanIkkeSende('Bruk AO2 eller manuell AO3-import for funn utan gyldig antall.')
+
+    if min(takson, sted) < 1:
+        raise _KanIkkeSende('Bruk AO2 eller manuell AO3-import for funn utan entydig art eller lokalitet.')
+
     ao3_art = _ao3_art(takson)
     navn = ((ao3_art.get('vernacularName') or {}).get('name') or '').strip().casefold()
     if ao3_art['speciesGroupId'] != gruppe_id or navn != art['taxonName'].strip().casefold():
-        raise _KanIkkeSende('Artens navn og ID kunne ikke verifiseres i AO3.')
+        raise _KanIkkeSende('Namn og ID på arten kunne ikkje verifiserast i AO3.')
 
     verdier_tuple = _verdilister(gruppe_id) if gruppe_id != 8 else _verdilister()
     aktiviteter, alder, kjønn = verdier_tuple[:3]
@@ -184,12 +303,21 @@ def _prepare(funn):
         'startTime': None if fra.time() == time() else fra.strftime('%H:%M'),
         'endTime': None if til.time() == time() else til.strftime('%H:%M'),
         'fromOrakel': False,
-        # AO3s skjema sender også en standardverdi her ved en eksisterende lokalitet.
+        # AO3 sitt skjema sender også ei standardtomme her når ein eksisterande siteId blir brukt.
         'newSiteInfo': {'siteName': '', 'longitude': 0, 'latitude': 0,
                         'isPolygon': False, 'polygonCoordinates': None, 'accuracy': 200},
     }
     if til.date() != fra.date():
         felter['endDate'] = _dato(til)
+    if funn.get('hideUntil'):
+        skjul = _skjul_dato_iso(funn['hideUntil'])
+        if skjul:
+            felter['hiddenByProvider'] = skjul
+    prosjekt = funn.get('project')
+    if isinstance(prosjekt, dict) and prosjekt.get('id') is not None:
+        prosjekt_id = int(prosjekt['id'])
+        if prosjekt_id > 0:
+            felter['projectIds'] = [prosjekt_id]
     for appfelt, ao3felt, verdier in (
         ('activity', 'activityId', aktiviteter),
         ('age', 'stageId', alder),
@@ -205,42 +333,79 @@ def _prepare(funn):
     for appfelt, ao3felt in (('uncertain', 'unsureDetermination'), ('notRefound', 'notRecovered'), ('notFound', 'notPresent')):
         if funn.get(appfelt):
             felter[ao3felt] = True
+
+    bilde = _dekod_bilde(funn['photo']) if funn.get('photo') else None
+    medobs = _normaliser_medobservatorer(funn.get('coObservers'))
+    return felter, {'photo': bilde, 'co_observers': medobs, 'media_license': funn.get('mediaLicense')}
+
+
+def _prepare(funn):
+    felter, _ = _prepare_med_tilbehor(funn)
     return felter
 
 
-def send_via_ao3(epost, passord, observasjoner):
-    """Opprett og verifiser bare denne sendingens utkast før ID-ene publiseres samlet."""
+def send_via_ao3(epost, passord, observasjoner, *, media_license=None):
+    """Opprett, last opp eventuelle bilete og verifiser berre denne sendinga sine utkast før publisering."""
     innsending_startet = False
     try:
-        klargjort = [_prepare(funn) for funn in observasjoner]
+        klargjort = [_prepare_med_tilbehor(funn) for funn in observasjoner]
         with httpx.Client(timeout=12, headers={'User-Agent': 'Kryss (rapportering)'}) as klient:
             identitet = _logg_inn(klient, epost, passord)
             observatør = int(identitet['user_id'])
             if observatør <= 0:
-                raise _KanIkkeSende('AO3 ga ikke en gyldig observatør-ID.')
+                raise _KanIkkeSende('AO3 gav ikkje ein gyldig observatør-ID.')
+            konto_lisens = identitet.get('media_license_id')
+
+            # Løys alle medobservatørar FØR me opprettar utkast, så ei fleirtydig eller
+            # ukjend oppføring aldri etterlèt uferdige utkast hjå AO3.
+            brukar_cache = {}
+            observator_lister = []
+            for funn_obs, (_, tilbehor) in zip(observasjoner, klargjort):
+                ider_for_funn = [observatør]
+                for person in tilbehor['co_observers']:
+                    uid = _finn_medobservator_id(klient, person, brukar_cache)
+                    if uid not in ider_for_funn:
+                        ider_for_funn.append(uid)
+                lisens = _velg_ao3_lisens(funn_obs, standard_lisens=media_license, konto_lisens=konto_lisens)
+                observator_lister.append((ider_for_funn, tilbehor['photo'], lisens))
+
             ider = []
-            for funn in klargjort:
+            for (felter, _), (obs_ider, bilde, lisens) in zip(klargjort, observator_lister):
                 innsending_startet = True
                 svar = klient.post(AO3 + '/core/Sightings',
-                                  json={**funn, 'observerIds': [observatør]}, headers=_AO3_HEADERS)
+                                  json={**felter, 'observerIds': obs_ider}, headers=_AO3_HEADERS)
                 if svar.status_code != 201:
-                    raise _KanIkkeSende('AO3 bekreftet ikke opprettelsen av utkastet.')
+                    raise _KanIkkeSende('AO3 stadfeste ikkje opprettinga av utkastet.')
                 funn_id = svar.json()['id']
                 if type(funn_id) is not int or funn_id <= 0 or funn_id in ider:
-                    raise _KanIkkeSende('AO3 ga ingen entydig kvittering for utkastet.')
+                    raise _KanIkkeSende('AO3 gav inga eintydig kvittering for utkastet.')
                 detalj = klient.get(f'{AO3}/core/Sightings/{funn_id}', headers=_AO3_HEADERS).raise_for_status().json()
-                if (detalj['id'] != funn_id or detalj['site']['id'] != funn['siteId']
-                        or detalj['taxon']['id'] != funn['taxonId']
-                        or detalj['quantity'] != funn['quantity']
-                        or not any(o['id'] == observatør for o in detalj['observers'])
+                detalj_obs_ider = {o['id'] for o in detalj['observers']}
+                if (detalj['id'] != funn_id or detalj['site']['id'] != felter['siteId']
+                        or detalj['taxon']['id'] != felter['taxonId']
+                        or detalj.get('quantity') != felter['quantity']
+                        or not set(obs_ider).issubset(detalj_obs_ider)
                         or not detalj['sightingStateType'] or detalj['sightingStateType'] == 'Published'):
-                    raise _KanIkkeSende('AO3-utkastet kunne ikke verifiseres.')
+                    raise _KanIkkeSende('AO3-utkastet kunne ikkje verifiserast.')
+                if bilde is not None:
+                    mime, filnamn, raadata = bilde
+                    bilde_svar = klient.post(
+                        f'{AO3}/core/MediaFiles/UploadImages',
+                        params={'sightingId': funn_id},
+                        data={'sightingId': str(funn_id), 'MediaFiles[0].ImageLicense': lisens},
+                        files={'MediaFiles[0].File': (filnamn, raadata, mime)},
+                        headers=_AO3_UPLOAD_HEADERS,
+                        timeout=30,
+                    )
+                    if bilde_svar.status_code >= 400:
+                        raise _KanIkkeSende('AO3 godtok ikkje bildeopplastinga for utkastet.')
                 ider.append(funn_id)
+
             klient.put(AO3 + '/core/Sightings/Publish', json=ider, headers=_AO3_HEADERS).raise_for_status()
             for funn_id in ider:
                 detalj = klient.get(f'{AO3}/core/Sightings/{funn_id}', headers=_AO3_HEADERS).raise_for_status().json()
                 if detalj.get('sightingStateType') != 'Published':
-                    raise _KanIkkeSende('AO3 bekreftet ikke publisering av alle funnene.')
+                    raise _KanIkkeSende('AO3 stadfeste ikkje publisering av alle funna.')
             return {'success': True, 'published': True, 'count': len(ider), 'via': 'ao3'}
     except (httpx.HTTPError, KeyError, TypeError, ValueError, StopIteration, AttributeError):
         if innsending_startet:

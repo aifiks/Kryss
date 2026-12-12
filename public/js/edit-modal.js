@@ -22,6 +22,7 @@ import {
   getObservationVisitKey,
   resolveVisitIdForNewObservation,
 } from './visits.js';
+import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.3.0';
 
 let els = null;
 let photoPicker = null;
@@ -665,6 +666,7 @@ function ensureInit() {
   }
 
   els.form.addEventListener('submit', handleSubmit);
+  kobleAo2HjelpeKnapper(els.modal);
 }
 
 function normaliserObsGruppeId(obs) {

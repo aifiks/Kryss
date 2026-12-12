@@ -56,7 +56,7 @@ export function initCoObserverPicker(els, onChange = () => {}) {
     });
   }
 
-  function addCoObserver(rawName, alias) {
+  function addCoObserver(rawName, alias, ao3Id) {
     const name = rawName.trim();
     if (!name) return;
     if (!selected.has(name) && selected.size >= MEDOBS_MAX) {
@@ -64,16 +64,21 @@ export function initCoObserverPicker(els, onChange = () => {}) {
       return;
     }
     selected.add(name);
+    const idNum = Number(ao3Id) > 0 ? Number(ao3Id) : 0;
     // Legg navnet til i medobs-lista også, slik at det ligger klart neste gang.
-    // Alias (fra AO-autocomplete) lagres med — unikt hos AO, i motsetning til navnet.
+    // Alias og eventuell ao3Id (fra AO-autocomplete) lagres med.
     const master = loadMedobs();
     const existing = master.find((it) => it.name === name);
     if (!existing) {
-      master.push({ name, alias: alias || '', active: false });
+      const ny = { name, alias: alias || '', active: false };
+      if (idNum) ny.ao3Id = idNum;
+      master.push(ny);
       saveMedobs(master);
-    } else if (alias && existing.alias !== alias) {
-      existing.alias = alias;
-      saveMedobs(master);
+    } else {
+      let endret = false;
+      if (alias && existing.alias !== alias) { existing.alias = alias; endret = true; }
+      if (idNum && existing.ao3Id !== idNum) { existing.ao3Id = idNum; endret = true; }
+      if (endret) saveMedobs(master);
     }
     render();
     onChange();
@@ -96,22 +101,25 @@ export function initCoObserverPicker(els, onChange = () => {}) {
   return {
     setSelected(items) {
       selected.clear();
-      // items kan være strenger eller {name, alias}-objekter (fra en tidligere lagret
-      // observasjon). Alias skrives tilbake til medobs-lista hvis den mangler der —
-      // uten det ville en redigering tapt aliaset ved neste lagring.
+      // items kan være strenger eller {name, alias, ao3Id?}-objekter (fra en tidligere lagret
+      // observasjon). Alias og ao3Id skrives tilbake til medobs-lista hvis de mangler der.
       const master = loadMedobs();
       let masterChanged = false;
       (items || []).forEach((item) => {
         const name = item && typeof item === 'object' ? item.name : item;
         const alias = item && typeof item === 'object' ? item.alias : '';
+        const idNum = item && typeof item === 'object' && Number(item.ao3Id) > 0 ? Number(item.ao3Id) : 0;
         if (!name) return;
         selected.add(name);
-        if (alias) {
+        if (alias || idNum) {
           const existing = master.find((it) => it.name === name);
           if (existing) {
-            if (existing.alias !== alias) { existing.alias = alias; masterChanged = true; }
+            if (alias && existing.alias !== alias) { existing.alias = alias; masterChanged = true; }
+            if (idNum && existing.ao3Id !== idNum) { existing.ao3Id = idNum; masterChanged = true; }
           } else {
-            master.push({ name, alias, active: false });
+            const ny = { name, alias: alias || '', active: false };
+            if (idNum) ny.ao3Id = idNum;
+            master.push(ny);
             masterChanged = true;
           }
         }
@@ -123,7 +131,14 @@ export function initCoObserverPicker(els, onChange = () => {}) {
       const master = loadMedobs();
       return Array.from(selected).map((name) => {
         const m = master.find((it) => it.name === name);
-        return m && m.alias ? { name, alias: m.alias } : name;
+        const idNum = m && Number(m.ao3Id) > 0 ? Number(m.ao3Id) : 0;
+        if (m && (m.alias || idNum)) {
+          const obj = { name };
+          if (m.alias) obj.alias = m.alias;
+          if (idNum) obj.ao3Id = idNum;
+          return obj;
+        }
+        return name;
       });
     },
   };

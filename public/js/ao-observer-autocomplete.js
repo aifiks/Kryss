@@ -65,8 +65,9 @@ export function attachAoObserverAutocomplete(inp, onSelect) {
     acActiveIndex = -1;
   }
 
-  function selectItem(name, alias) {
-    onSelect(name, alias);
+  function selectItem(name, alias, id) {
+    const ao3Id = Number(id) > 0 ? Number(id) : null;
+    onSelect(name, alias, ao3Id);
     inp.value = '';
     hideDropdown();
   }
@@ -97,7 +98,7 @@ export function attachAoObserverAutocomplete(inp, onSelect) {
         html += escapeHtml(user.name);
         if (user.city) html += `<span class="ac-city">${escapeHtml(user.city)}</span>`;
         item.innerHTML = html;
-        item.addEventListener('mousedown', (e) => { e.preventDefault(); selectItem(user.name, user.alias); });
+        item.addEventListener('mousedown', (e) => { e.preventDefault(); selectItem(user.name, user.alias, user.id); });
         dropdown.appendChild(item);
       });
     }, 400);
@@ -126,7 +127,7 @@ export function attachAoObserverAutocomplete(inp, onSelect) {
     } else if (e.key === 'Enter' && acActiveIndex >= 0) {
       e.preventDefault();
       const user = lastResults[acActiveIndex];
-      if (user) selectItem(user.name, user.alias);
+      if (user) selectItem(user.name, user.alias, user.id);
     } else if (e.key === 'Escape') {
       hideDropdown();
     }

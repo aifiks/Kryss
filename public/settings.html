@@ -8,7 +8,7 @@
     <link rel="icon" href="/favicon.png" type="image/png" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <link rel="manifest" href="/manifest.json">
-    <link rel="stylesheet" href="style.css?v=v1.75.5" />
+    <link rel="stylesheet" href="style.css?v=0.3.0" />
       <style>
         .settings-card {
           background: var(--card-bg, #111827);
@@ -483,7 +483,7 @@
       </div>
 
       <div class="settings-row">
-        <span class="settings-label" data-i18n="settings.allow_unknown_count.label">Tillat ukjent antall</span>
+        <span class="settings-label"><span data-i18n="settings.allow_unknown_count.label">Tillat ukjent antall</span> <span class="ao2-tag-wrap"><span class="ao2-badge" data-i18n="ao2.badge">AO2</span><button type="button" class="ao2-help-btn" data-ao2-help="unknownCount" data-i18n-attr="aria-label:ao2.help_aria" aria-label="Mer informasjon om AO2-felt">?</button></span></span>
         <label class="switch">
           <input type="checkbox" id="allow-unknown-count" />
           <span class="slider"></span>
@@ -1118,6 +1118,8 @@
       import { t } from './js/i18n.js?v=v1.75.5';
       import { apneInnhentetListe, lagreInnhentetKopi, lesInnhentetListe, lukkInnhentetListe } from './js/arbeidsliste-lokal.js';
       import { loadAllowUnknownCount, saveAllowUnknownCount, loadAllowEstimatedCount, saveAllowEstimatedCount, loadRoundTime5, saveRoundTime5 } from './js/storage.js?v=v1.75.5';
+      import { kobleAo2HjelpeKnapper } from './js/ao2-fields.js?v=0.3.0';
+      kobleAo2HjelpeKnapper();
 
       // Tema-avhengig statusfarge. Brukt av statusboksene i denne modulen («Hent nyeste
       // versjon», sikkerhetskopi). Fantes i AO-innlogging-blokken før den flyttet til egen

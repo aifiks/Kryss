@@ -115,7 +115,6 @@ test.describe('Dublett-vern ved publisering', () => {
     await page.locator('#dub-nye').click();
 
     const status = page.locator('#ao-direct-status');
-    await status.getByRole('button', { name: 'Publiser via AO3' }).click();
     await expect(status).toContainText('krever manuell kontroll');
     await expect(status.locator('button, a')).toHaveCount(1);
     const loggkall = page.waitForRequest('**/api/log-export');

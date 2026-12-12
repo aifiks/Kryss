@@ -163,7 +163,11 @@ export function ensureMedobsRestored() {
         if (window.localStorage.getItem(MEDOBS_KEY)) return;
         // «Aktiv» gjenopprettes bevisst IKKE: det er dagens valg på DENNE enheten,
         // og serverens flagg kan være fra en tidligere dag (se refreshMedobsFromServer).
-        _writeMedobsLocal(list.map((it) => ({ name: it.name || '', alias: it.alias || '', active: false })));
+        _writeMedobsLocal(list.map((it) => {
+          const rad = { name: it.name || '', alias: it.alias || '', active: false };
+          if (Number(it.ao3Id) > 0) rad.ao3Id = Number(it.ao3Id);
+          return rad;
+        }));
         document.dispatchEvent(new CustomEvent('medobs:restored'));
       })
       .catch(() => {});
@@ -176,7 +180,9 @@ ensureMedobsRestored();
 
 function _normalizeMedobsForCompare(list) {
   return JSON.stringify((list || []).map((it) => ({
-    name: it.name || '', alias: it.alias || '',
+    name: it.name || '',
+    alias: it.alias || '',
+    ...(Number(it.ao3Id) > 0 ? { ao3Id: Number(it.ao3Id) } : {}),
   })));
 }
 
@@ -224,7 +230,10 @@ export async function refreshMedobsFromServer() {
     const lokal = loadMedobs();
     const lokaltAktiv = new Set(lokal.filter((it) => it && it.active).map((it) => it.name));
     const normalizedServer = serverList.map((it) => ({
-      name: it.name || '', alias: it.alias || '', active: lokaltAktiv.has(it.name || ''),
+      name: it.name || '',
+      alias: it.alias || '',
+      active: lokaltAktiv.has(it.name || ''),
+      ...(Number(it.ao3Id) > 0 ? { ao3Id: Number(it.ao3Id) } : {}),
     }));
     if (_normalizeMedobsForCompare(normalizedServer) === _normalizeMedobsForCompare(lokal)) return false;
 
@@ -262,11 +271,17 @@ export function leggTilMedobservatorer(eksisterende, nye) {
  */
 export function defaultCoObservers() {
   const l = loadMedobs();
-  // Alias (unikt hos AO) sendes med når det finnes, ellers bare navnet — se
-  // ao-observer-autocomplete.js for hvor aliaset kommer fra.
+  // Alias (unikt hos AO) og eventuell ao3Id sendast med når dei finst, ellers berre namnet.
   const active = (l || [])
     .filter((it) => it && it.name && it.active)
-    .map((it) => (it.alias ? { name: it.name, alias: it.alias } : it.name));
+    .map((it) => {
+      const idNum = Number(it.ao3Id) > 0 ? Number(it.ao3Id) : 0;
+      if (!it.alias && !idNum) return it.name;
+      const obj = { name: it.name };
+      if (it.alias) obj.alias = it.alias;
+      if (idNum) obj.ao3Id = idNum;
+      return obj;
+    });
 
   // Aktiv fellestur: gruppa krediteres automatisk på hver nye observasjon,
   // uten at man må huke dem av som medobs hver gang. Lokale aktive medobs

@@ -47,7 +47,7 @@ import {
   updateCreateSiteBtnVisibility,
   initCreateSite,
 } from './location.js?v=v1.75.5';
-import { renderObservations } from './observations.js?v=v1.75.5';
+import { renderObservations } from './observations.js?v=0.3.0';
 import { samleFunnPerLokalitet } from './funn-kart.js';
 import { getVisitTimeSpan, isVisitLocked, visitExists, findOpenVisitId } from './visits.js';
 import { apneGruppeRedigering, lagreVentendeKartvalg, hentOgFjernVentendeKartvalg } from './gruppe-redigering.js?v=v1.75.5';
@@ -62,11 +62,13 @@ import {
 import { commitObservation, renderActivityPills } from './observation-commit.js?v=v1.75.5';
 import {
   handleCopyAndOpen,
+  handleCopyAo3,
   handleClear,
   handleDirectSend,
   oppdaterAoKoHint,
   aoSendingPagar,
-} from './export-operations.js?v=v1.75.5';
+} from './export-operations.js?v=0.3.0';
+import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.3.0';
 import { openShareDialog } from './share.js';
 import { initAutocomplete } from './autocomplete.js?v=v1.75.5';
 import { initArbeidslisteOverforing } from './arbeidsliste-overforing.js?v=v1.75.5';
@@ -159,6 +161,7 @@ function queryDom() {
     exportBtn: document.getElementById('export-btn'),
     copyBtn: document.getElementById('copy-btn'),
     copyOpenBtn: document.getElementById('copy-open-btn'),
+    copyAo3Btn: document.getElementById('copy-ao3-btn'),
     shareBtn: document.getElementById('share-btn'),
     clearBtn: document.getElementById('clear-btn'),
     aoDirectRow: document.getElementById('ao-direct-row'),
@@ -423,6 +426,7 @@ function getListButtons() {
     exportBtn: dom.exportBtn,
     copyBtn: dom.copyBtn,
     copyOpenBtn: dom.copyOpenBtn,
+    copyAo3Btn: dom.copyAo3Btn,
     shareBtn: dom.shareBtn,
     clearBtn: dom.clearBtn,
     aoDirectBtn: dom.aoDirectBtn,
@@ -810,6 +814,11 @@ function setupEventListeners() {
   if (dom.copyOpenBtn) {
     dom.copyOpenBtn.addEventListener('click', () => handleCopyAndOpen(appState.observations, dom));
   }
+
+  if (dom.copyAo3Btn) {
+    dom.copyAo3Btn.addEventListener('click', () => handleCopyAo3(appState.observations, dom));
+  }
+  kobleAo2HjelpeKnapper();
 
   if (dom.shareBtn) {
     dom.shareBtn.addEventListener('click', () => openShareDialog(appState.observations));

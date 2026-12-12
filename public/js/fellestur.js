@@ -404,12 +404,18 @@ function renderMedobsListe() {
 function koblOppMedobs() {
   const input = document.getElementById('medobs-nytt-navn');
 
-  async function leggTilMedobs(navnOverride, alias) {
+  async function leggTilMedobs(navnOverride, alias, ao3Id) {
     const navn = (navnOverride != null ? navnOverride : input.value).trim();
     if (!navn) return;
-    // Alias (AOs unike UserAlias) følger med fra autocomplete-valget — se
-    // ao-observer-autocomplete.js. Uten den sendes bare navnet, som før.
-    const lagt = alias ? { name: navn, alias } : navn;
+    // Alias (AOs unike UserAlias) og eventuell ao3Id følger med fra autocomplete-valget — se
+    // ao-observer-autocomplete.js. Uten dei sendast berre namnet, som før.
+    const idNum = Number(ao3Id) > 0 ? Number(ao3Id) : 0;
+    let lagt = navn;
+    if (alias || idNum) {
+      lagt = { name: navn };
+      if (alias) lagt.alias = alias;
+      if (idNum) lagt.ao3Id = idNum;
+    }
     const ny = [...(state.tur.medobservatorer || []), lagt];
     state.tur.medobservatorer = ny;
     input.value = '';

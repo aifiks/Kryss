@@ -173,7 +173,7 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.2.1" />
+    <link rel="stylesheet" href="/style.css?v=0.3.0" />
   </head>
   <body>
     <script src="/js/theme.js"></script>
@@ -183,6 +183,24 @@
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.3.0</span>
+            <span class="version-date">2026-12-12</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li>Direkte innsending brukar no AO3 (<code>mobil.artsobservasjoner.no</code>) som standard med støtte for bilete, medobservatørar, prosjekt, «skjul funn til dato» og nøyaktig lokalitets-ID utan namneforveksling.</li>
+            <li>«AO2»-merke med trykkbar «?»-forklaring ved felt som krev AO2 («Interessant kommentar», «Ikkje spontan», «Andrehandsopplysning», «Ukjent antal» og samtidig offentleg + privat merknad).</li>
+            <li>Ny «Kopier for AO3»-knapp og støtte for «Prosjekt»-kolonner i AO3-eksportmalen.</li>
+          </ul>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Funn med AO2-merkte felt blir automatisk ruta via AO2 når AO2 er tilgjengeleg, og appen varslar tydeleg om AO2 er nede.</li>
+            <li>Standard kopiering og CSV-eksport held fram i AO2-format som før.</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">

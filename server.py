@@ -1756,7 +1756,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json({'ok': False, 'error': 'Kunne ikke laste opp bildet'})
 
     def _handle_ao3_import_post(self, lengde):
-        """Bruk AO3 ved en bekreftet driftsfeil før AO2-importen."""
+        """Send direkte til AO3 (hovudveg når berre AO3-felt er i bruk, eller reserve når AO2 er nede)."""
         if not _rate_ok(_ao_login_hits, self._client_ip(), AO_LOGIN_MAX_PER_WINDOW, AO_LOGIN_WINDOW_SEC):
             self._send_json({'success': False, 'code': 'ao3_manual'}, status=429)
             return
@@ -1765,6 +1765,7 @@ class Handler(SimpleHTTPRequestHandler):
             epost = data['username'].strip()
             passord = data['password']
             observasjoner = data['observations']
+            media_license = data.get('mediaLicense')
             if ('@' not in epost or not isinstance(passord, str) or not passord
                     or not isinstance(observasjoner, list) or not observasjoner):
                 raise ValueError
@@ -1781,14 +1782,14 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json({'success': False, 'code': 'ao3_unconfirmed'}, status=409)
             return
         try:
-            resultat = send_via_ao3(epost, passord, observasjoner)
+            resultat = send_via_ao3(epost, passord, observasjoner, media_license=media_license)
         finally:
             with _ao3_sending_laas:
                 _aktive_ao3_sendinger.remove(konto)
         if resultat['success']:
-            logger.info('[AO3-RESERVE] AO3 bekreftet publisering av %d funn.', resultat['count'])
+            logger.info('[AO3-IMPORT] AO3 stadfeste publisering av %d funn.', resultat['count'])
         else:
-            logger.warning('[AO3-RESERVE] Direkte AO3-sending: %s.', resultat['code'])
+            logger.warning('[AO3-IMPORT] Direkte AO3-sending: %s.', resultat['code'])
         self._send_json(resultat)
 
     def _handle_ao_import_post(self):

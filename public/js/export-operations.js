@@ -2,7 +2,7 @@
  * Eksport-modul for CSV-eksport, kopiering og sletting av observasjoner
  */
 
-import { toCsv } from './observations.js?v=v1.60.30';
+import { toCsv } from './observations.js?v=0.3.0';
 import { flashButton, showToast } from './ui.js';
 import { appendSentBatch, loadAoDirectAutoClear, isNynorsk } from './storage.js';
 import { loadSpeciesGroupsIndex } from './api.js?v=v1.75.5';
@@ -11,6 +11,7 @@ import { isOfflineMode } from './offline-db.js';
 import { hentAktivFellestur } from './fellestur-client.js';
 import { aktivInnhentetListe } from './arbeidsliste-lokal.js';
 import { kontoKontekst, sammeKontoKontekst } from './arbeidsliste-sesjon.js';
+import { finnAo2FelterForLista, hentAo2FeltLabels } from './ao2-fields.js?v=0.3.0';
 
 let senderTilAo = false;
 const UAVKLARTE_AO_FUNN = 'ao_uavklarte_funn_v1';
@@ -407,6 +408,26 @@ export async function handleCopyAndOpen(observations, dom) {
   }
 }
 
+export async function handleCopyAo3(observations, dom) {
+  if (!observations || !observations.length) return;
+  const csv = toCsv(observations, { ao3: true });
+  if (!csv) return;
+  try {
+    await copyToClipboard(csv);
+    if (dom && dom.copyAo3Btn) flashButton(dom.copyAo3Btn, t('export.flash_copied'));
+    showToast(t('export.ao3_copied'));
+    fetch('/api/log-export', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'copy_ao3' }),
+      keepalive: true,
+    }).catch(() => {});
+  } catch (e) {
+    console.warn('Kunne ikke kopiere AO3-CSV til utklippstavlen', e);
+    showToast(t('export.clipboard_failed'));
+  }
+}
+
 function feilVedAoSending(svar, standardmelding) {
   const feil = new Error(svar.error || standardmelding);
   feil.code = svar.code;
@@ -423,8 +444,8 @@ function visAo3Valg(dom, tekst, handling) {
   return melding;
 }
 
-function visAo3Reserve(dom, utvalg, gyldig) {
-  let tekst = t('export.ao3_manual_intro');
+function visAo3Reserve(dom, utvalg, gyldig, opts = {}) {
+  let tekst = opts.ao2Utilgjengeleg ? t('export.ao3_manual_ao2_unavailable') : t('export.ao3_manual_intro');
   if (utvalg.some((obs) => obs.photo || obs.interesting)) {
     tekst += t('export.ao3_manual_photos');
   }
@@ -776,14 +797,26 @@ export async function handleDirectSend(observations, dom, callbacks) {
     allowOfflineBypass = true;
   }
 
+  const ao2Vurdering = finnAo2FelterForLista(utvalg);
+  const harEpostBrukarnamn = username.includes('@');
+  const kanBrukaAo3Primert = !innhentet && harEpostBrukarnamn && !ao2Vurdering.kreverAo2;
+
   dom.aoDirectBtn.disabled = true;
-  _renderProgress(dom, 1, 3, t('export.progress_logging_in'));
+  _renderProgress(
+    dom,
+    1,
+    3,
+    ao2Vurdering.kreverAo2
+      ? t('export.progress_logging_in_ao2', { fields: hentAo2FeltLabels(ao2Vurdering.feltNokler).join(', ') })
+      : t('export.progress_logging_in')
+  );
 
   const extraHeaders = allowOfflineBypass ? { 'X-Allow-Offline-Network': '1' } : {};
   const listeVedStart = JSON.stringify(observations);
   let awaitingImportReceipt = false;
   let importKallStartet = false;
   let importAvvistFørInnsending = false;
+  let ao3AlleredeForsokt = false;
   senderTilAo = true;
 
   // Tøm listen automatisk ved vellykket sending dersom innstillingen er aktivert
@@ -854,6 +887,40 @@ export async function handleDirectSend(observations, dom, callbacks) {
   const reserveGyldig = () => sammeListe() && sammeKontoKontekst(konto) && localStorage.getItem('ao_password') === password
     && JSON.stringify(observations) === listeVedStart;
 
+  const sendViaAo3Direkte = async () => {
+    _renderProgress(dom, 2, 3, t('export.ao3_sending'));
+    oppdaterUavklarteFunn(utvalg, true);
+    let resultat;
+    try {
+      const mediaLicense = localStorage.getItem('ao_media_license') || undefined;
+      const svar = await fetch('/api/ao3-import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...extraHeaders },
+        body: JSON.stringify({
+          username,
+          password,
+          observations: utvalg,
+          ...(mediaLicense ? { mediaLicense } : {}),
+        }),
+      });
+      resultat = await svar.json();
+    } catch {
+      // En avbrutt forespørsel kan ha opprettet utkast eller publisert funn.
+    }
+    if (resultat?.via === 'ao3' && resultat.published === true && resultat.count === total) {
+      completeSuccessfulSend(resultat);
+      return 'published';
+    }
+    if (resultat?.code === 'ao3_manual') {
+      oppdaterUavklarteFunn(utvalg.filter((o) => !uavklarte.has(_aoFunnNøkkel(o))), false);
+      return 'manual';
+    }
+    dom.aoDirectStatus.style.cssText = `display:block;margin-top:8px;padding:10px;border-radius:8px;font-size:0.9rem;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:${_statusColor('error')};`;
+    dom.aoDirectStatus.textContent = t('export.ao3_unconfirmed');
+    dom.aoDirectBtn.disabled = false;
+    return 'unconfirmed';
+  };
+
   const sendTilAo3 = async () => {
     if (senderTilAo) return;
     const sisteUavklarte = lesUavklarteFunn();
@@ -866,39 +933,37 @@ export async function handleDirectSend(observations, dom, callbacks) {
     }
     senderTilAo = true;
     dom.aoDirectBtn.disabled = true;
-    _renderProgress(dom, 2, 3, t('export.ao3_sending'));
-    oppdaterUavklarteFunn(utvalg, true);
-    let resultat;
+    let utfall = 'unconfirmed';
     try {
-      const svar = await fetch('/api/ao3-import', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...extraHeaders },
-        body: JSON.stringify({ username, password, observations: utvalg }),
-      });
-      resultat = await svar.json();
-    } catch {
-      // En avbrutt forespørsel kan ha opprettet utkast eller publisert funn.
+      utfall = await sendViaAo3Direkte();
     } finally {
       senderTilAo = false;
       dom.aoDirectBtn.disabled = false;
     }
-    if (resultat?.via === 'ao3' && resultat.published === true && resultat.count === total) {
-      completeSuccessfulSend(resultat);
-    } else if (resultat?.code === 'ao3_manual') {
-      oppdaterUavklarteFunn(utvalg.filter((o) => !uavklarte.has(_aoFunnNøkkel(o))), false);
-      if (reserveGyldig()) visAo3Reserve(dom, utvalg, reserveGyldig);
-    } else {
-      dom.aoDirectStatus.textContent = t('export.ao3_unconfirmed');
+    if (utfall === 'manual' && reserveGyldig()) {
+      visAo3Reserve(dom, utvalg, reserveGyldig, { ao2Utilgjengeleg: true });
     }
   };
 
   try {
+    if (kanBrukaAo3Primert) {
+      const utfall = await sendViaAo3Direkte();
+      if (utfall === 'published' || utfall === 'unconfirmed') {
+        return;
+      }
+      ao3AlleredeForsokt = true;
+      if (!reserveGyldig()) {
+        throw new Error(t('export.list_or_account_changed'));
+      }
+      _renderProgress(dom, 1, 3, t('export.progress_logging_in'));
+    }
+
     const loginResp = await fetch('/api/ao-login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...extraHeaders },
       body: JSON.stringify({
         username, password,
-        ...(innhentet ? { arbeidslisteEier: innhentet.eier } : { allowAo3: username.includes('@') }),
+        ...(innhentet ? { arbeidslisteEier: innhentet.eier } : { allowAo3: harEpostBrukarnamn }),
       }),
     });
     const loginResult = await loginResp.json();
@@ -1129,14 +1194,14 @@ export async function handleDirectSend(observations, dom, callbacks) {
       oppdaterUavklarteFunn(utvalg.filter((o) => !uavklarte.has(_aoFunnNøkkel(o))), false);
     }
     if (kanBrukeReserve && reserveGyldig()) {
-      if (!username.includes('@')) {
+      if (!harEpostBrukarnamn) {
         const loggInn = document.createElement('a');
         loggInn.href = '/profil.html#ao-username';
         loggInn.className = 'btn btn-secondary-action';
         loggInn.textContent = t('export.ao3_login_btn');
         visAo3Valg(dom, t('export.ao3_email_required'), loggInn);
-      } else if (innhentet || utvalg.some((o) => o.photo)) {
-        visAo3Reserve(dom, utvalg, reserveGyldig);
+      } else if (ao3AlleredeForsokt || innhentet) {
+        visAo3Reserve(dom, utvalg, reserveGyldig, { ao2Utilgjengeleg: true });
       } else {
         const fortsett = document.createElement('button');
         fortsett.type = 'button';
@@ -1144,7 +1209,13 @@ export async function handleDirectSend(observations, dom, callbacks) {
         fortsett.textContent = t('export.ao3_publish_btn');
         fortsett.addEventListener('click', sendTilAo3);
         const grunn = innloggetViaAo3 ? t('export.ao3_login_failed_prefix') : t('export.ao3_unavailable_prefix');
-        visAo3Valg(dom, t('export.ao3_publish_prompt', { reason: grunn }), fortsett);
+        const melding = ao2Vurdering.harUstottetFelt
+          ? t('export.ao2_unavailable_with_fields', {
+              reason: grunn,
+              fields: hentAo2FeltLabels(ao2Vurdering.feltNokler).join(', '),
+            })
+          : t('export.ao3_publish_prompt', { reason: grunn });
+        visAo3Valg(dom, melding, fortsett);
       }
       dom.aoDirectBtn.disabled = false;
       return;

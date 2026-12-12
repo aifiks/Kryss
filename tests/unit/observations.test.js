@@ -521,6 +521,27 @@ describe('renderObservations besøk', () => {
     expect(ao3Headers).toContain('Metode');
     expect(ao3Headers).toContain('Merknad (synlig for alle)');
     expect(ao3Headers).not.toContain('Natursystem');
+    expect(ao3Headers.slice(-3)).toEqual(['Prosjekt', 'Prosjekt', 'Prosjekt']);
+
+    const birdObsMedProsjekt = [
+      {
+        species: { taxonName: 'Løvsanger' },
+        placeName: 'Herdla',
+        count: 1,
+        project: { id: '42', name: 'Fugleovervåking' },
+        timestamp: '2026-07-03T08:00:00',
+      },
+    ];
+    const ao2BirdHeaders = toCsv(birdObsMedProsjekt).split('\n')[0].split('\t');
+    expect(ao2BirdHeaders).not.toContain('Prosjekt');
+
+    const ao3BirdLines = toCsv(birdObsMedProsjekt, { ao3: true }).split('\n');
+    const ao3BirdHeaders = ao3BirdLines[0].split('\t');
+    const ao3BirdCols = ao3BirdLines[1].split('\t');
+    expect(ao3BirdHeaders.slice(-3)).toEqual(['Prosjekt', 'Prosjekt', 'Prosjekt']);
+    expect(ao3BirdCols[ao3BirdCols.length - 3]).toBe('Fugleovervåking');
+    expect(ao3BirdCols[ao3BirdCols.length - 2]).toBe('');
+    expect(ao3BirdCols[ao3BirdCols.length - 1]).toBe('');
   });
 
   it('blokkerer +/- og inline-endring til oddetall når kjønn er «I par», men tillater +10 (forblir partall)', () => {

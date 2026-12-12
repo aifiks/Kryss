@@ -31,6 +31,7 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
     obsListEl.appendChild(item);
     if (buttons && buttons.obsListToolbar) buttons.obsListToolbar.style.display = 'none';
     if (buttons && buttons.showAllOnMapBtn) buttons.showAllOnMapBtn.disabled = true;
+    if (buttons && buttons.copyAo3Btn) buttons.copyAo3Btn.disabled = true;
     return;
   }
 
@@ -639,6 +640,7 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
   if (buttons.exportBtn) buttons.exportBtn.disabled = false;
   if (buttons.copyBtn) buttons.copyBtn.disabled = false;
   if (buttons.copyOpenBtn) buttons.copyOpenBtn.disabled = false;
+  if (buttons.copyAo3Btn) buttons.copyAo3Btn.disabled = false;
   if (buttons.shareBtn) buttons.shareBtn.disabled = false;
   if (buttons.clearBtn) buttons.clearBtn.disabled = false;
   if (buttons.aoDirectBtn) buttons.aoDirectBtn.disabled = false;
@@ -764,12 +766,16 @@ export function toCsv(observations, { ao3 = false, speciesGroupId = null } = {})
   const idxIkkeFunnet = header.indexOf('Ikke funnet');
 
   let kolonner = header.map((_, i) => i);
+  let idxProsjektStart = -1;
   if (ao3) {
     // AO3-malen har egne navn og mangler disse AO2-feltene.
     if (idxSuper !== -1) header[idxSuper] = 'Hovedlokalitet';
     header[idxKommentar] = 'Merknad (synlig for alle)';
     header[idxPrivatKommentar] = 'Privat merknad (kun synlig for deg selv)';
-    kolonner = kolonner.filter((i) => (i < idxNatursystem || i > idxBeskrivArtLivs) && i !== idxInteressant);
+    idxProsjektStart = header.length;
+    header.push('Prosjekt', 'Prosjekt', 'Prosjekt');
+    kolonner = header.map((_, i) => i)
+      .filter((i) => (i < idxNatursystem || i > idxBeskrivArtLivs) && i !== idxInteressant);
   }
   const lines = [kolonner.map((i) => header[i]).join(SEP)];
 
@@ -878,6 +884,10 @@ export function toCsv(observations, { ao3 = false, speciesGroupId = null } = {})
         if (!v || v === 'undefined' || v === null) v = '';
         cols[idxMedobsStart + i] = String(v).replace(/[;\t]/g, ',');
       }
+    }
+
+    if (idxProsjektStart !== -1 && obs.project && obs.project.name) {
+      cols[idxProsjektStart] = String(obs.project.name).replace(/[;\t]/g, ',');
     }
 
     lines.push(ao3

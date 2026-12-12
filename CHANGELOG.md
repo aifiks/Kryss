@@ -1,5 +1,15 @@
 # Endringslogg – Kryss
 
+## [0.3.0] - 2026-12-12
+### Lagt til
+- Direkte innsending brukar no AO3 (`mobil.artsobservasjoner.no`) som standard når lokaliteten har valt ID og funna ikkje brukar AO2-spesifikke felt, med full støtte for bilete, medobservatørar, prosjekt, «skjul funn til dato» og nøyaktig `siteId` utan namneforveksling eller duplikat.
+- Tydelege «AO2»-merke med trykkbar «?»-knapp ved felt og val som ikkje er støtta direkte i AO3 («Interessant kommentar», «Ikkje spontan», «Andrehandsopplysning», «Ukjent antal» og kombinasjonen av offentleg og privat merknad samtidig).
+- Ny «Kopier for AO3»-knapp ved eksport, samt støtte for «Prosjekt»-kolonner i AO3-eksportmalen.
+
+### Endra
+- Funn som brukar felt merkte med «AO2» blir automatisk ruta via AO2 når AO2 er tilgjengeleg; om AO2 er nede, varslar appen tydeleg kva felt som ikkje blir overførte før eventuelt AO3-reserveforsøk.
+- Standard kopiering og CSV-eksport held fram i AO2-format som før, medan AO3-formatet er tilgjengeleg ved behov.
+
 ## [0.2.0] - 2026-12-11
 ### Lagt til
 - Første release av Kryss (`0.2.0`) med støtte for 2 artsgrupper (fugl og pattedyr).

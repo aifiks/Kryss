@@ -14,7 +14,11 @@ const addRowBtn = document.getElementById('medobs-add-row-btn');
 
 if (modal && tbody && openBtn && closeBtn && applyAllBtn && addRowBtn) {
   function load() {
-    return loadMedobs().map((it) => ({ name: it.name || '', alias: it.alias || '', active: !!it.active }));
+    return loadMedobs().map((it) => {
+      const rad = { name: it.name || '', alias: it.alias || '', active: !!it.active };
+      if (Number(it.ao3Id) > 0) rad.ao3Id = Number(it.ao3Id);
+      return rad;
+    });
   }
 
   function esc(s) {
@@ -68,12 +72,14 @@ if (modal && tbody && openBtn && closeBtn && applyAllBtn && addRowBtn) {
       acActiveIdx = -1;
     }
 
-    function selectItem(name, alias) {
+    function selectItem(name, alias, id) {
       inp.value = name;
       const i = Number(inp.dataset.i);
       const l = load();
       l[i].name = name;
       l[i].alias = alias || '';
+      if (Number(id) > 0) l[i].ao3Id = Number(id);
+      else delete l[i].ao3Id;
       saveMedobs(l);
       hideDropdown();
     }
@@ -83,6 +89,7 @@ if (modal && tbody && openBtn && closeBtn && applyAllBtn && addRowBtn) {
       const l = load();
       l[i].name = inp.value;
       l[i].alias = '';
+      delete l[i].ao3Id;
       saveMedobs(l);
 
       const query = inp.value.trim();
@@ -115,7 +122,7 @@ if (modal && tbody && openBtn && closeBtn && applyAllBtn && addRowBtn) {
           item.innerHTML = html;
           item.addEventListener('mousedown', (e) => {
             e.preventDefault();
-            selectItem(user.name, user.alias);
+            selectItem(user.name, user.alias, user.id);
           });
           dropdown.appendChild(item);
         });
@@ -136,7 +143,7 @@ if (modal && tbody && openBtn && closeBtn && applyAllBtn && addRowBtn) {
       } else if (e.key === 'Enter' && acActiveIdx >= 0) {
         e.preventDefault();
         const user = lastResults[acActiveIdx];
-        if (user) selectItem(user.name, user.alias);
+        if (user) selectItem(user.name, user.alias, user.id);
       } else if (e.key === 'Escape') {
         hideDropdown();
       }
@@ -215,7 +222,9 @@ if (modal && tbody && openBtn && closeBtn && applyAllBtn && addRowBtn) {
       const name = row.querySelector('input[type="text"]').value;
       const active = row.querySelector('input[type="checkbox"]').checked;
       const existing = master.find((it) => it.name === name);
-      return { name, active, alias: existing ? existing.alias || '' : '' };
+      const rad = { name, active, alias: existing ? existing.alias || '' : '' };
+      if (existing && Number(existing.ao3Id) > 0) rad.ao3Id = Number(existing.ao3Id);
+      return rad;
     });
   }
 
@@ -349,7 +358,14 @@ if (modal && tbody && openBtn && closeBtn && applyAllBtn && addRowBtn) {
     const list = load();
     const active = list
       .filter((m) => m.active && m.name.trim())
-      .map((m) => (m.alias ? { name: m.name.trim(), alias: m.alias } : m.name.trim()));
+      .map((m) => {
+        const idNum = Number(m.ao3Id) > 0 ? Number(m.ao3Id) : 0;
+        if (!m.alias && !idNum) return m.name.trim();
+        const obj = { name: m.name.trim() };
+        if (m.alias) obj.alias = m.alias;
+        if (idNum) obj.ao3Id = idNum;
+        return obj;
+      });
     if (active.length === 0) {
       alert(t('medobs.none_selected'));
       return;
