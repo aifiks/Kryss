@@ -1,5 +1,13 @@
 # Endringslogg – Kryss
 
+## [0.3.7] - 2026-12-12
+### Endra
+- Dempa pulseringa på valde lokalitetar i minikartet (særleg grøne, men òg gule) og gjort overgangen mellom mørkt og lyst mjukare og meir diffus.
+
+## [0.3.6] - 2026-12-12
+### Endra
+- Oppdatert logoen øvst på hjelpesida med ny Kryss-logo.
+
 ## [0.3.5] - 2026-12-12
 ### Endra
 - Forsterka pulseringa på valde punkt- og radiuslokalitetar i minikartet (særleg gule private lokalitetar) med tydelegare sonar-ringar, kontrastkant, pustande senterprikk og eigen ytre glød rundt radiussirkelen.

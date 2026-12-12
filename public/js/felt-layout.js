@@ -1192,7 +1192,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         const halo = L.polygon(latlngs, {
           color: accent,
           weight: 8,
-          opacity: 0.32,
+          opacity: yellow ? 0.28 : 0.18,
           fill: false,
           interactive: false,
           className: 'felt-site-polygon-halo',
@@ -1204,10 +1204,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
         const poly = L.polygon(latlngs, {
           color: strokeColor,
-          weight: 3,
-          opacity: 0.96,
+          weight: 2.5,
+          opacity: 0.88,
           fillColor: accent,
-          fillOpacity: yellow ? 0.42 : 0.24,
+          fillOpacity: yellow ? 0.24 : 0.16,
           interactive: false,
           className: 'felt-site-polygon-pulse',
           ...polygonPaneOpts,
@@ -1218,12 +1218,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         }
       } else {
         if (geo.acc && geo.acc > 0 && typeof L.circle === 'function') {
-          // Ytre pulserande glød rundt radiussirkelen for tydeleg synlegheit i felt
+          // Ytre diffus glød rundt radiussirkelen
           const radiusHalo = L.circle([geo.lat, geo.lon], {
             radius: geo.acc,
             color: yellow ? '#ca8a04' : accent,
-            weight: yellow ? 10 : 8,
-            opacity: yellow ? 0.52 : 0.36,
+            weight: yellow ? 9 : 8,
+            opacity: yellow ? 0.3 : 0.2,
             fill: false,
             interactive: false,
             className: 'felt-site-radius-halo',
@@ -1236,11 +1236,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           L.circle([geo.lat, geo.lon], {
             radius: geo.acc,
             color: strokeColor,
-            weight: yellow ? 3 : 2.5,
-            opacity: 0.92,
+            weight: yellow ? 2.5 : 2.2,
+            opacity: 0.86,
             dashArray: '5 5',
             fillColor: accent,
-            fillOpacity: yellow ? 0.34 : 0.18,
+            fillOpacity: yellow ? 0.22 : 0.14,
             interactive: false,
             className: 'felt-site-shape-pulse',
             ...radiusPaneOpts,
