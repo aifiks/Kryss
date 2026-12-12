@@ -404,7 +404,7 @@ body.layout-tommel.page-report .felt-location-map-card {
   display: flex;
   flex-direction: column;
   flex: 1 1 0;
-  min-height: 136px;
+  min-height: 0;
   width: 100%;
   background: transparent;
   border: none;
@@ -550,7 +550,7 @@ body.layout-tommel.page-report .felt-site-empty-text {
 body.layout-tommel.page-report .felt-mini-map-card {
   position: relative;
   flex: 1 1 0;
-  min-height: 156px;
+  min-height: 0;
   width: 100%;
   border-radius: 0;
   border: none;
@@ -2215,13 +2215,105 @@ body.layout-tommel.page-report[data-hand="left"] .felt-activity-row:has(> .felt-
   outline-offset: 2px;
 }
 
-/* Dato/tid i etterregistreringsmodus */
+/* Dato/tid i etterregistreringsmodus — éi kompakt rad så kartet beheld god plass på mobil */
 body.layout-tommel.page-report #datetime-fields {
   margin: 0 !important;
-  padding: 6px 8px;
-  border-radius: 10px;
+  padding: 4px 6px !important;
+  border-radius: 9px;
   background: var(--felt-subtle);
   border: 1px solid var(--felt-border);
+}
+
+body.layout-tommel.page-report #datetime-fields .datetime-title {
+  display: none !important;
+}
+
+body.layout-tommel.page-report #datetime-fields .datetime-grid {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.48fr) minmax(0, 1fr) minmax(0, 1fr) !important;
+  gap: 5px !important;
+  align-items: end !important;
+}
+
+body.layout-tommel.page-report #datetime-fields .datetime-date-field {
+  grid-column: auto !important;
+}
+
+body.layout-tommel.page-report #datetime-fields .datetime-field {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+body.layout-tommel.page-report #datetime-fields .datetime-field label {
+  margin: 0 !important;
+  font-size: 9.5px !important;
+  line-height: 1.1 !important;
+  letter-spacing: 0.05em;
+}
+
+body.layout-tommel.page-report #datetime-fields .datetime-field input {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 2px 6px !important;
+  border-radius: 7px !important;
+  font-size: 13.5px !important;
+  background: var(--felt-surface) !important;
+  border: 1px solid var(--felt-border-strong) !important;
+  color: var(--felt-ink) !important;
+}
+
+body.layout-tommel.page-report.felt-after-mode .tablet-input-column,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) .tablet-input-column {
+  padding: 5px 10px 6px !important;
+}
+
+body.layout-tommel.page-report.felt-after-mode .section-observasjon,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) .section-observasjon {
+  gap: 4px;
+}
+
+body.layout-tommel.page-report.felt-after-mode .felt-cockpit-grid,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) .felt-cockpit-grid {
+  gap: 4px;
+}
+
+body.layout-tommel.page-report.felt-after-mode .felt-count-readout,
+body.layout-tommel.page-report.felt-after-mode .felt-ca-btn,
+body.layout-tommel.page-report.felt-after-mode .felt-count-top .felt-count-key,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) .felt-count-readout,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) .felt-ca-btn,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) .felt-count-top .felt-count-key {
+  height: 32px;
+}
+
+body.layout-tommel.page-report.felt-after-mode .felt-count-key,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) .felt-count-key {
+  height: 30px;
+}
+
+body.layout-tommel.page-report.felt-after-mode .felt-quick-pill,
+body.layout-tommel.page-report.felt-after-mode .felt-attr-btn,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) .felt-quick-pill,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) .felt-attr-btn {
+  height: 30px;
+  min-height: 30px;
+}
+
+body.layout-tommel.page-report.felt-after-mode .felt-act-btn,
+body.layout-tommel.page-report.felt-after-mode .felt-activity-row,
+body.layout-tommel.page-report.felt-after-mode .felt-activity-left .felt-rail-btn,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) .felt-act-btn,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) .felt-activity-row,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) .felt-activity-left .felt-rail-btn {
+  min-height: 35px;
+}
+
+body.layout-tommel.page-report.felt-after-mode #search,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) #search {
+  height: 38px !important;
+  min-height: 38px !important;
 }
 
 /* ==========================================================================
@@ -2430,8 +2522,9 @@ body.layout-tommel.page-report.felt-kb-open .felt-kb-hide-btn {
   display: inline-flex;
 }
 
-/* Når eget tommeltastatur er åpent: skjul cockpit så artsfeltet sitter rett over tastaturet */
-body.layout-tommel.page-report.felt-thumb-kb-open .felt-cockpit-grid {
+/* Når eget tommeltastatur er åpent: skjul cockpit og dato/tid så artsfeltet sitter rett over tastaturet */
+body.layout-tommel.page-report.felt-thumb-kb-open .felt-cockpit-grid,
+body.layout-tommel.page-report.felt-kb-open #datetime-fields {
   display: none !important;
 }
 

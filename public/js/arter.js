@@ -47,7 +47,7 @@ import {
   updateCreateSiteBtnVisibility,
   initCreateSite,
 } from './location.js?v=v1.75.5';
-import { renderObservations } from './observations.js?v=0.3.1';
+import { renderObservations } from './observations.js?v=0.3.2';
 import { samleFunnPerLokalitet } from './funn-kart.js';
 import { getVisitTimeSpan, isVisitLocked, visitExists, findOpenVisitId } from './visits.js';
 import { apneGruppeRedigering, lagreVentendeKartvalg, hentOgFjernVentendeKartvalg } from './gruppe-redigering.js?v=v1.75.5';
@@ -67,8 +67,8 @@ import {
   handleDirectSend,
   oppdaterAoKoHint,
   aoSendingPagar,
-} from './export-operations.js?v=0.3.1';
-import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.3.1';
+} from './export-operations.js?v=0.3.2';
+import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.3.2';
 import { openShareDialog } from './share.js';
 import { initAutocomplete } from './autocomplete.js?v=v1.75.5';
 import { initArbeidslisteOverforing } from './arbeidsliste-overforing.js?v=v1.75.5';
@@ -636,6 +636,7 @@ async function oppdaterAoMeldingBadge() {
 
 function updateModeUI() {
   const isAfter = erEtterregistreringsmodus();
+  document.body?.classList.toggle('felt-after-mode', isAfter);
   if (dom.modePillText) {
     dom.modePillText.textContent = isAfter ? t('main.mode.after') : t('main.mode.field');
   }

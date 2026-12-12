@@ -32,7 +32,7 @@ import { DEFAULT_MAP_CENTER, setAoSiteSuggestions, initLocation, openMap, openMa
 // timer, uten noen SyntaxError som varsler om det (funksjonene fantes jo
 // allerede - bare med gammel logikk). Se species-search.js/
 // observation-commit.js under for samme fiks, og docs/CLAUDE.md.
-import { renderObservations } from './observations.js?v=0.3.1';
+import { renderObservations } from './observations.js?v=0.3.2';
 import { samleFunnPerLokalitet } from './funn-kart.js';
 import { getVisitTimeSpan, isVisitLocked, visitExists, findOpenVisitId } from './visits.js';
 import { apneGruppeRedigering, lagreVentendeKartvalg, hentOgFjernVentendeKartvalg } from './gruppe-redigering.js?v=v1.75.5';
@@ -49,8 +49,8 @@ import { updateSectionStates, pulseSearchFieldAndFocus, syncPairGenderOption } f
 import { fetchResults, renderResults, chooseItem, updateSubtaxaCheckboxState } from './species-search.js?v=v1.75.5';
 import { commitObservation, renderActivityPills } from './observation-commit.js?v=v1.75.5';
 import { handleExport, handleCopy, handleCopyAndOpen, handleCopyAo3, handleClear, handleDirectSend, oppdaterAoKoHint, aoSendingPagar }
-  from './export-operations.js?v=0.3.1';
-import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.3.1';
+  from './export-operations.js?v=0.3.2';
+import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.3.2';
 import { openShareDialog } from './share.js';
 import { initAutocomplete } from './autocomplete.js?v=v1.75.5';
 import { hentAktivFellestur, forlatFellestur } from './fellestur-client.js';
@@ -1866,6 +1866,7 @@ function updateModeUI() {
   if (!modePill || !datetimeFields) return;
 
   const isAfterMode = localStorage.getItem('afterRegistrationMode') === '1';
+  document.body?.classList.toggle('felt-after-mode', isAfterMode);
   modePill.title = t('main.mode_pill.title');
 
   if (isAfterMode) {

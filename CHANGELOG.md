@@ -1,5 +1,12 @@
 # Endringslogg – Kryss
 
+## [0.3.2] - 2026-12-12
+### Endra
+- Endra knappen «Publiser til AO» til «Publiser på AO».
+
+### Retta
+- Samla dato og klokkeslett på éi kompakt rad i etterregistrering og fjerna stive minstehøgder på minikartet, slik at kartet held seg godt synleg også på mindre mobilskjermar (t.d. Galaxy S25).
+
 ## [0.3.1] - 2026-12-12
 ### Retta
 - Oppdatert nedetidsbanneret og innloggings-/sendingsmeldingane slik at dei tydeleg viser at vanlege funn framleis kan sendast direkte via AO3 når gamle AO (AO2) er nede, og at det berre er spesifikke detaljar merkte «AO2» som må venta.

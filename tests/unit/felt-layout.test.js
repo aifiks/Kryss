@@ -2127,6 +2127,20 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
     expect(omHtml).toContain('/js/version.js');
     expect(omHtml).toContain('/js/force-update.js');
   });
+
+  it('bruker «Publiser på AO» og gir meir plass til minikartet i etterregistrering utan klipping', () => {
+    const indexHtml = fs.readFileSync(path.resolve(__dirname, '../../public/index.html'), 'utf-8');
+    const arterHtml = fs.readFileSync(path.resolve(__dirname, '../../public/arter.html'), 'utf-8');
+    expect(indexHtml).toContain('Publiser på AO');
+    expect(arterHtml).toContain('Publiser på AO');
+    expect(indexHtml).not.toContain('Publiser til AO');
+    expect(arterHtml).not.toContain('Publiser til AO');
+
+    const feltCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');
+    expect(feltCss).toContain('grid-template-columns: minmax(0, 1.48fr) minmax(0, 1fr) minmax(0, 1fr) !important;');
+    expect(feltCss).toContain('body.layout-tommel.page-report.felt-after-mode .tablet-input-column');
+    expect(feltCss).toMatch(/\.felt-mini-map-card\s*\{[^}]*min-height:\s*0;/s);
+  });
 });
 
 

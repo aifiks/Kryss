@@ -167,7 +167,7 @@ test('bekreftet AO3-innlogging lar brukeren publisere uten å åpne importen', a
     }));
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Publiser til AO' }).click();
+  await page.getByRole('button', { name: 'Publiser på AO' }).click();
   await expect(page.locator('#ao-direct-status')).toContainText('1 observasjon sendt til AO3');
   expect(page.context().pages()).toHaveLength(1);
 });

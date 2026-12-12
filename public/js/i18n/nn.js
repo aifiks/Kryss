@@ -512,6 +512,7 @@ export default {
   'index.fellestur_sperre.link': 'Fellestur-sida',
   'index.fellestur_sperre.after': 'når turen er ferdig, ikkje herifrå (elles kan fleire senda det same).',
   'observations.send_empty_hint': 'Registrer minst éin observasjon fyrst – då kan du publisera til AO eller dela funna herifrå.',
+  'index.ao_direct_btn': 'Publiser på AO',
   'index.ao_direct_auto_clear': 'Tøm lista automatisk ved vellukka sending',
   'index.ao_login_cta': 'Publiser med eitt trykk – logg inn',
   'index.copy_open_btn': 'Kopier & opne AO-import',
