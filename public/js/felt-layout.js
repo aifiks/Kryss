@@ -2716,6 +2716,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     document.body.classList.remove('felt-kb-open', 'felt-thumb-kb-open');
     document.documentElement.style.removeProperty('--felt-vvh');
     document.documentElement.style.removeProperty('--felt-vvt');
+    if (dom.input?.classList.contains('species-selected')) {
+      document.dispatchEvent(new CustomEvent('tale:skjul-forslag'));
+    }
     if (dom.input && document.activeElement === dom.input) {
       dom.input.blur();
     }

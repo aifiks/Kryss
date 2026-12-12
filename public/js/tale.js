@@ -668,6 +668,22 @@ export function initTale(ctx) {
   window.visualViewport?.addEventListener('resize', plasserBoble);
   window.visualViewport?.addEventListener('scroll', plasserBoble);
 
+  function skjulBoble() {
+    if (!boble) return;
+    clearTimeout(boble._t);
+    boble.hidden = true;
+    boble.classList.remove('har-kandidater', 'feil');
+  }
+
+  document.addEventListener('tale:skjul-forslag', skjulBoble);
+  document.addEventListener('observation:committed', skjulBoble);
+  document.addEventListener('pointerdown', (e) => {
+    if (!boble || boble.hidden || !boble.classList.contains('har-kandidater')) return;
+    const target = e.target;
+    if (target && (boble.contains(target) || target.closest?.('.tale-knapp'))) return;
+    skjulBoble();
+  }, { capture: true });
+
   /**
    * Viser ren tekstmelding i tale-boblen.
    */
@@ -728,8 +744,7 @@ export function initTale(ctx) {
       btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        boble.hidden = true;
-        clearTimeout(boble._t);
+        skjulBoble();
         onVelg(kand);
       });
       listEl.appendChild(btn);
@@ -739,7 +754,7 @@ export function initTale(ctx) {
     boble.hidden = false;
     plasserBoble();
     clearTimeout(boble._t);
-    boble._t = setTimeout(() => { boble.hidden = true; }, varighetMs);
+    boble._t = setTimeout(() => { skjulBoble(); }, varighetMs);
   }
 
   function settTilstand(tilstandNavn) {
