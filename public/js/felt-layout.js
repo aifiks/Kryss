@@ -1249,8 +1249,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         addPulseMarker();
         L.circleMarker([geo.lat, geo.lon], {
           radius: 7.5,
-          color: yellow ? strokeColor : '#ffffff',
-          weight: yellow ? 2.5 : 2.5,
+          stroke: false,
           fillColor: accent,
           fillOpacity: 1,
           interactive: false,

@@ -1079,10 +1079,10 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       expect(divIconMock).toHaveBeenCalledWith(expect.objectContaining({ className: 'felt-site-pulse-icon' }));
       expect(circleMarkerMock).toHaveBeenLastCalledWith(
         [59.79, 5.20],
-        expect.objectContaining({ fillColor: '#22c55e', className: 'felt-site-dot-pulse' })
+        expect.objectContaining({ fillColor: '#22c55e', stroke: false, className: 'felt-site-dot-pulse' })
       );
 
-      // Egen privat -> gul (#eab308) med tydeleg is-yellow pulsering og mørk kontrastkant
+      // Egen privat -> gul (#eab308) med mørkare diffus is-yellow pulsering og rein prikk utan annan farge rundt
       state.currentPlaceName = 'Min privat';
       state.currentPlaceId = 2;
       dom.placeInput.value = 'Min privat';
@@ -1097,7 +1097,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       );
       expect(circleMarkerMock).toHaveBeenLastCalledWith(
         [59.80, 5.21],
-        expect.objectContaining({ fillColor: '#eab308', color: '#854d0e', className: 'felt-site-dot-pulse' })
+        expect.objectContaining({ fillColor: '#eab308', stroke: false, className: 'felt-site-dot-pulse' })
       );
 
       // Andres privat -> gul (#eab308)

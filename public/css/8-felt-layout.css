@@ -813,16 +813,23 @@ body.layout-tommel.page-report .felt-site-pulse-ring::after {
   border-radius: 999px;
   background: radial-gradient(
     circle,
-    var(--felt-site-color) 0%,
-    var(--felt-site-color) 26%,
-    transparent 72%
+    transparent 22%,
+    var(--felt-site-stroke) 46%,
+    transparent 76%
+  );
+  background: radial-gradient(
+    circle,
+    transparent 20%,
+    color-mix(in srgb, var(--felt-site-stroke) 88%, transparent) 44%,
+    color-mix(in srgb, var(--felt-site-color) 44%, transparent) 60%,
+    transparent 78%
   );
   border: none;
   box-shadow: none;
   filter: blur(2.5px);
   box-sizing: border-box;
   opacity: 0;
-  transform: scale(0.32);
+  transform: scale(0.3);
   animation: felt-site-sonar 2.8s cubic-bezier(0.37, 0, 0.63, 1) infinite;
 }
 
@@ -834,13 +841,14 @@ body.layout-tommel.page-report .felt-site-pulse-ring.is-yellow::before,
 body.layout-tommel.page-report .felt-site-pulse-ring.is-yellow::after {
   background: radial-gradient(
     circle,
-    rgba(250, 204, 21, 0.85) 0%,
-    rgba(234, 179, 8, 0.48) 38%,
-    rgba(180, 83, 9, 0.14) 58%,
-    transparent 76%
+    transparent 18%,
+    rgba(92, 49, 10, 0.92) 42%,
+    rgba(161, 98, 7, 0.62) 56%,
+    rgba(234, 179, 8, 0.24) 68%,
+    transparent 80%
   );
   border: none;
-  box-shadow: 0 0 10px rgba(217, 119, 6, 0.26);
+  box-shadow: none;
   filter: blur(2.5px);
   animation-name: felt-site-sonar-yellow;
 }
@@ -891,14 +899,14 @@ body.layout-tommel.page-report .felt-mini-map-card[data-site-color="#eab308"] .f
 
 @keyframes felt-site-sonar {
   0% {
-    transform: scale(0.32);
+    transform: scale(0.3);
     opacity: 0;
   }
-  28% {
-    opacity: 0.42;
+  26% {
+    opacity: 0.56;
   }
   65% {
-    opacity: 0.18;
+    opacity: 0.24;
   }
   100% {
     transform: scale(1);
@@ -908,14 +916,14 @@ body.layout-tommel.page-report .felt-mini-map-card[data-site-color="#eab308"] .f
 
 @keyframes felt-site-sonar-yellow {
   0% {
-    transform: scale(0.32);
+    transform: scale(0.3);
     opacity: 0;
   }
-  28% {
-    opacity: 0.62;
+  26% {
+    opacity: 0.78;
   }
   65% {
-    opacity: 0.28;
+    opacity: 0.36;
   }
   100% {
     transform: scale(1);
@@ -926,22 +934,18 @@ body.layout-tommel.page-report .felt-mini-map-card[data-site-color="#eab308"] .f
 @keyframes felt-site-dot-breathe {
   0%, 100% {
     transform: scale(1);
-    filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.18));
   }
   50% {
     transform: scale(1.08);
-    filter: drop-shadow(0 0 5px rgba(20, 83, 45, 0.3));
   }
 }
 
 @keyframes felt-site-dot-breathe-yellow {
   0%, 100% {
     transform: scale(1);
-    filter: drop-shadow(0 0 2px rgba(146, 64, 14, 0.4));
   }
   50% {
-    transform: scale(1.11);
-    filter: drop-shadow(0 0 7px rgba(234, 179, 8, 0.62));
+    transform: scale(1.1);
   }
 }
 
