@@ -1,5 +1,13 @@
 # Endringslogg – Kryss
 
+## [0.3.13] - 2026-12-12
+### Retta
+- Fiksa at hoppet tilbake frå GPS-posisjon til vald lokalitet no flyg like mjukt som hoppet bort til GPS, òg for polygonlokalitetar, utan brå omteikning eller avbrot frå sein GPS-oppdatering.
+
+## [0.3.12] - 2026-12-12
+### Endra
+- Storekartet beheld no sentreringa og zoomnivået frå minikartet når du går inn i det, og panorerer ikkje lenger automatisk bort til GPS-posisjonen. Du kan framleis trykkja på GPS-knappen for å sentrera på eigen posisjon.
+
 ## [0.3.11] - 2026-12-12
 ### Retta
 - Fiksa at eigne private lokalitetar no blir lasta og viste direkte i minikartet frå oppstart, utan at du treng å opna hovudkartet fyrst.

@@ -254,6 +254,31 @@ describe('openMapPage', () => {
     expect(saved.speciesGroup).toBe('11');
     expect(saved.sites.map((s) => s.id)).toEqual([3]);
   });
+
+  it('lagrer initialView fra minikartet i mapData og filtrerer store lokalitetslister rundt minikartets senter', () => {
+    const nearMiniMap = { id: 10, name: 'Ved minikartet', lat: 60.391, lon: 5.322 };
+    const nearGps = { id: 11, name: 'Ved GPS langt borte', lat: 58.78, lon: 5.62 };
+    const manySites = [
+      nearMiniMap,
+      nearGps,
+      ...Array.from({ length: 250 }, (_, i) => ({ id: 200 + i, name: `Fyll ${i}`, lat: 70, lon: 25 })),
+    ];
+
+    openMapPage(
+      { lat: 58.78, lon: 5.62, accuracy: 10 },
+      manySites,
+      1000,
+      '8',
+      '/',
+      { initialView: { lat: 60.39, lon: 5.32, zoom: 14 } }
+    );
+
+    const saved = readMapData();
+    expect(saved.initialView).toEqual({ lat: 60.39, lon: 5.32, zoom: 14 });
+    expect(saved.userPosition.lat).toBe(58.78);
+    expect(saved.sites.some((s) => s.id === nearMiniMap.id)).toBe(true);
+    expect(saved.sites.some((s) => s.id === nearGps.id)).toBe(false);
+  });
 });
 
 // ─── mergeAoSitesWithPrivateCache ───────────────────────────────

@@ -247,7 +247,16 @@ function handleOpenMapImmediately(options = {}) {
     }
   }
 
-  openMapPage(userPos, appState.currentAoSites || [], appState.currentAoSizeMeters || 1000, appState.selectedSpeciesGroup, '/', options);
+  const mergedOptions = {
+    ...(appState.miniMapView
+      && typeof appState.miniMapView.lat === 'number'
+      && typeof appState.miniMapView.lon === 'number'
+      ? { initialView: { ...appState.miniMapView } }
+      : {}),
+    ...(options || {}),
+  };
+
+  openMapPage(userPos, appState.currentAoSites || [], appState.currentAoSizeMeters || 1000, appState.selectedSpeciesGroup, '/', mergedOptions);
 }
 
 /**
@@ -1085,7 +1094,14 @@ function handlePositionUpdate(position, sites, radiusUsed = appState.currentAoSi
         ? { ...lastKnown, isFallback: true, isLastKnown: true }
         : DEFAULT_MAP_CENTER;
     }
-    openMapPage(mapCenter, appState.currentAoSites, appState.currentAoSizeMeters, appState.selectedSpeciesGroup);
+    const mapOptions = (
+      appState.miniMapView
+      && typeof appState.miniMapView.lat === 'number'
+      && typeof appState.miniMapView.lon === 'number'
+    )
+      ? { initialView: { ...appState.miniMapView } }
+      : {};
+    openMapPage(mapCenter, appState.currentAoSites, appState.currentAoSizeMeters, appState.selectedSpeciesGroup, '/', mapOptions);
   }
 }
 

@@ -115,6 +115,23 @@ if (isUserPositionAvailable) {
   userPosition = { ...DEFAULT_MAP_CENTER, isFallback: true };
 }
 
+// Startutsnitt frå minikartet (overstyrer GPS-sentrering når det finst)
+const hasValidInitialView = Boolean(
+  data.initialView
+    && typeof data.initialView.lat === 'number' && !isNaN(data.initialView.lat)
+    && typeof data.initialView.lon === 'number' && !isNaN(data.initialView.lon)
+);
+const initialView = hasValidInitialView
+  ? {
+      lat: data.initialView.lat,
+      lon: data.initialView.lon,
+      ...(typeof data.initialView.zoom === 'number' && !isNaN(data.initialView.zoom)
+        ? { zoom: Math.min(19, Math.max(0, data.initialView.zoom)) }
+        : {}),
+    }
+  : null;
+const initialMapCenter = initialView || userPosition;
+
 const sizeMeters = (typeof data.sizeMeters === 'number' && data.sizeMeters > 0) ? data.sizeMeters : 1000;
 const mapUrlParams = new URLSearchParams(window.location.search);
 const isObservationsOverviewMode = data.mode === 'observations' || mapUrlParams.get('mode') === 'funn';
@@ -196,7 +213,7 @@ function hentAlleEgnePrivateLokaliteter(options = {}) {
 const startLokaliteter = Array.isArray(data.sites) ? data.sites : [];
 const mergedStartSites = mergeAoSitesWithPrivateCache(
   startLokaliteter,
-  userPosition,
+  initialMapCenter,
   sizeMeters,
   hideOthersPrivateInMap ? { includeOthersPrivate: false } : {},
 );
@@ -281,9 +298,9 @@ if (missingLocationBanner) {
 }
 
 const GEOLOCATION_ZOOM_LEVEL = 17;
-// Første ferske GPS-fiks etter at kartet åpnes sentrerer alltid kartet på brukeren (zoom 17 / ~50m målestokk),
-// også når kartet startet på en lagret posisjon. Utsettes hvis brukeren allerede har tatt i kartet.
-let initialGpsZoomDone = false;
+// Storekartet skal ikkje panorera automatisk til GPS ved innlasting — det beheld
+// sentreringa frå minikartet (eller sist kjende utsnitt). Brukaren kan trykkja
+// GPS-knappen for å panorera manuelt til eigen posisjon.
 let userHasMovedMap = false;
 
 function initMap(centerPosition) {
@@ -292,7 +309,9 @@ function initMap(centerPosition) {
   }
   const centerLat = (centerPosition && typeof centerPosition.lat === 'number' && !isNaN(centerPosition.lat)) ? centerPosition.lat : DEFAULT_MAP_CENTER.lat;
   const centerLon = (centerPosition && typeof centerPosition.lon === 'number' && !isNaN(centerPosition.lon)) ? centerPosition.lon : DEFAULT_MAP_CENTER.lon;
-  const initialZoom = 17; // Alltid nivå 17 (~50m målestokk) som standard
+  const initialZoom = (centerPosition && typeof centerPosition.zoom === 'number' && !isNaN(centerPosition.zoom))
+    ? Math.min(19, Math.max(0, centerPosition.zoom))
+    : GEOLOCATION_ZOOM_LEVEL;
 
   const mapInstance = L.map('map', {
     minZoom: 0,
@@ -434,7 +453,7 @@ function startMapUI() {
     return;
   }
 
-  const map = initMap(userPosition);
+  const map = initMap(initialMapCenter);
   if (!map) return;
   const markUserMovedMap = () => { userHasMovedMap = true; };
   ['pointerdown', 'touchstart', 'wheel'].forEach((evt) => {
@@ -448,17 +467,19 @@ function startMapUI() {
   }
   map.on('dragstart', markUserMovedMap);
 
-// Sikring: kartet skal åpne på nivå 15 (GPS, ellers sist brukte posisjon) i vanlig
-// lokalitetsvelger-modus. I funnoversikt («Vis alle på kart») brukes fitBounds for
-// å vise alle lokaliteter med funn, så der skal vakt-regelen ikke kjøre.
+// Sikring: hald startutsnittet (frå minikartet eller standard nivå 17) stabilt i
+// lokalitetsveljar-modus. I funnoversikt («Vis alle på kart») vert fitBounds brukt.
 const START_VIEW_GUARD_MS = 5000;
 let startViewGuardUntil = Date.now() + START_VIEW_GUARD_MS;
-let startViewCenter = [userPosition.lat, userPosition.lon];
+let startViewCenter = [initialMapCenter.lat, initialMapCenter.lon];
+const startViewMinZoom = (initialView && typeof initialView.zoom === 'number')
+  ? initialView.zoom
+  : GEOLOCATION_ZOOM_LEVEL;
 if (!isObservationsOverviewMode) {
   map.on('zoomend', () => {
     if (userHasMovedMap || Date.now() > startViewGuardUntil) return;
-    if (map.getZoom() < GEOLOCATION_ZOOM_LEVEL) {
-      map.setView(startViewCenter, GEOLOCATION_ZOOM_LEVEL, { animate: false });
+    if (map.getZoom() < startViewMinZoom) {
+      map.setView(startViewCenter, startViewMinZoom, { animate: false });
     }
   });
 }
@@ -854,7 +875,6 @@ let userMarker = null;
 function updateUserPositionOnMap({ lat, lon, accuracy }) {
   if (typeof lat !== 'number' || typeof lon !== 'number' || isNaN(lat) || isNaN(lon)) return;
 
-  const wasAvailable = isUserPositionAvailable;
   isUserPositionAvailable = true;
   userPosition.lat = lat;
   userPosition.lon = lon;
@@ -878,14 +898,6 @@ function updateUserPositionOnMap({ lat, lon, accuracy }) {
   if (missingLocationBanner) {
     missingLocationBanner.style.display = 'none';
     updateBannerAndOfflinePanelLayout();
-  }
-
-  if (!initialGpsZoomDone) {
-    initialGpsZoomDone = true;
-    startViewCenter = [lat, lon]; // sikringen over skal gå tilbake til GPS, ikke gammel posisjon
-    if (!userHasMovedMap) map.setView([lat, lon], GEOLOCATION_ZOOM_LEVEL, { animate: true });
-  } else if (!wasAvailable && !userHasMovedMap) {
-    map.setView([lat, lon], Math.max(map.getZoom(), GEOLOCATION_ZOOM_LEVEL), { animate: true });
   }
 
   saveLastKnownPosition({ lat, lon, accuracy });
@@ -1007,11 +1019,15 @@ function updateGpsToggleButtonUi(siteTarget) {
   btn.setAttribute('aria-label', label);
 }
 
+let gpsRecenterSeq = 0;
+
 function recenterToGps() {
+  const reqSeq = ++gpsRecenterSeq;
   const btn = document.getElementById('gps-recenter-btn');
   const selectedSite = resolveSelectedSiteCoords();
 
   if (gpsToggleTarget === 'site' && selectedSite) {
+    if (btn) btn.classList.remove('is-locating');
     userHasMovedMap = true;
     const targetZoom = Math.max(map.getZoom(), GEOLOCATION_ZOOM_LEVEL);
     if (typeof map.flyTo === 'function') {
@@ -1038,6 +1054,7 @@ function recenterToGps() {
 
   navigator.geolocation.getCurrentPosition(
     (pos) => {
+      if (reqSeq !== gpsRecenterSeq) return;
       if (btn) btn.classList.remove('is-locating');
       if (!pos || !pos.coords) return;
       userHasMovedMap = true;
@@ -1056,6 +1073,7 @@ function recenterToGps() {
       }
     },
     (err) => {
+      if (reqSeq !== gpsRecenterSeq) return;
       if (btn) btn.classList.remove('is-locating');
       console.warn('Kunne ikke hente fersk GPS-posisjon:', err);
       if (err && err.code === 1) {

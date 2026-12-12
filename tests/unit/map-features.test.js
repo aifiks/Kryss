@@ -98,6 +98,16 @@ describe('Map features: default OSM, dynamic attribution, zoom 15, and GPS recen
     expect(mapJs).toContain("pane: 'sitePolygonPane'");
     expect(mapJs).toContain("pane: 'siteRadiusPane'");
   });
+
+  it('8. bevarer sentrering og zoom fra minikartet uten å panorere automatisk til GPS ved åpning', () => {
+    expect(mapJs).toContain('const initialMapCenter = initialView || userPosition;');
+    expect(mapJs).toContain('const map = initMap(initialMapCenter);');
+
+    const updateUserPosMatch = mapJs.match(/function updateUserPositionOnMap\([\s\S]*?\n\}/);
+    expect(updateUserPosMatch).not.toBeNull();
+    expect(updateUserPosMatch[0]).not.toContain('map.setView');
+    expect(updateUserPosMatch[0]).not.toContain('map.flyTo');
+  });
 });
 
 

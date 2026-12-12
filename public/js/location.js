@@ -709,14 +709,30 @@ export function openMapPage(userPosition, sites, sizeMeters, speciesGroup = '8',
     sitesToStore = sitesToStore.filter(s => s && s.isMine);
   }
 
+  const rawInitialView = options && options.initialView;
+  const initialView = (
+    rawInitialView
+    && typeof rawInitialView.lat === 'number' && !isNaN(rawInitialView.lat)
+    && typeof rawInitialView.lon === 'number' && !isNaN(rawInitialView.lon)
+  )
+    ? {
+        lat: rawInitialView.lat,
+        lon: rawInitialView.lon,
+        ...(typeof rawInitialView.zoom === 'number' && !isNaN(rawInitialView.zoom)
+          ? { zoom: rawInitialView.zoom }
+          : {}),
+      }
+    : null;
+
   // Hvis sites er en hel offline-dump (tusenvis av lokaliteter med geometri),
   // filtrer til nærområdet rundt kartets startposisjon slik at localStorage (5 MB)
   // ikke kaster QuotaExceededError og blokkerer navigasjonen til /map.html.
-  if (sitesToStore.length > 250 && effectivePosition && typeof effectivePosition.lat === 'number' && typeof effectivePosition.lon === 'number') {
+  const filterCenter = initialView || effectivePosition;
+  if (sitesToStore.length > 250 && filterCenter && typeof filterCenter.lat === 'number' && typeof filterCenter.lon === 'number') {
     const maxRadiusMeters = Math.max(effectiveSizeMeters * 3, 15000);
     sitesToStore = sitesToStore.filter((s) => {
       if (!s || typeof s.lat !== 'number' || typeof s.lon !== 'number') return false;
-      return haversine(effectivePosition.lat, effectivePosition.lon, s.lat, s.lon) <= maxRadiusMeters;
+      return haversine(filterCenter.lat, filterCenter.lon, s.lat, s.lon) <= maxRadiusMeters;
     });
   }
 
@@ -728,6 +744,7 @@ export function openMapPage(userPosition, sites, sizeMeters, speciesGroup = '8',
     sizeMeters: effectiveSizeMeters,
     speciesGroup: effectiveSpeciesGroup,
     returnTo: safeReturnTo,
+    ...(initialView ? { initialView } : {}),
     ...(hideOthersPrivate ? { hideOthersPrivate: true } : {}),
   };
 
@@ -742,6 +759,7 @@ export function openMapPage(userPosition, sites, sizeMeters, speciesGroup = '8',
         sizeMeters: effectiveSizeMeters,
         speciesGroup: effectiveSpeciesGroup,
         returnTo: safeReturnTo,
+        ...(initialView ? { initialView } : {}),
         ...(hideOthersPrivate ? { hideOthersPrivate: true } : {}),
       }));
     } catch (_) {

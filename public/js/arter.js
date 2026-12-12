@@ -539,7 +539,15 @@ function apneKartForAktivGruppe(ryddVentende = true) {
   }
   const privateSites = getCachedPrivateSites().map((s) => ({ ...s, isMine: true, isPrivate: true }));
   const returnTo = urlForArtsgruppe(appState.selectedSpeciesGroup);
-  openMapPage(appState.currentPosition, privateSites, 1000, appState.selectedSpeciesGroup, returnTo, { hideOthersPrivate: true });
+  const mapOptions = {
+    hideOthersPrivate: true,
+    ...(appState.miniMapView
+      && typeof appState.miniMapView.lat === 'number'
+      && typeof appState.miniMapView.lon === 'number'
+      ? { initialView: { ...appState.miniMapView } }
+      : {}),
+  };
+  openMapPage(appState.currentPosition, privateSites, 1000, appState.selectedSpeciesGroup, returnTo, mapOptions);
 }
 
 function apneGruppeRedigeringForBesok(visitKey, utkast = null) {

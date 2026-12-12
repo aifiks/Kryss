@@ -1197,6 +1197,112 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     }
   });
 
+  it('brukar mjuk flyToBounds (ikkje hard fitBounds) og ignorerer gamalt GPS-svar ved retur til polygonlokalitet', async () => {
+    let currentCenter = { lat: 59.7912, lng: 5.2045 };
+    const flyToMock = vi.fn(([lat, lon]) => {
+      currentCenter = { lat, lng: lon };
+    });
+    const flyToBoundsMock = vi.fn(() => {
+      currentCenter = { lat: 59.7912, lng: 5.2045 };
+    });
+    const fitBoundsMock = vi.fn();
+    const invalidateSizeMock = vi.fn();
+
+    window.L = {
+      map: vi.fn(() => ({
+        setView: vi.fn(),
+        flyTo: flyToMock,
+        flyToBounds: flyToBoundsMock,
+        fitBounds: fitBoundsMock,
+        getCenter: () => currentCenter,
+        getZoom: () => 15,
+        getSize: () => ({ x: 320, y: 180 }),
+        invalidateSize: invalidateSizeMock,
+        removeLayer: vi.fn(),
+      })),
+      tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
+      layerGroup: vi.fn(() => ({ addTo: vi.fn(() => ({ clearLayers: vi.fn() })) })),
+      circleMarker: vi.fn(() => ({ addTo: vi.fn() })),
+      marker: vi.fn(() => ({ addTo: vi.fn() })),
+      divIcon: vi.fn((opts) => opts),
+      circle: vi.fn(() => ({ addTo: vi.fn() })),
+      latLngBounds: vi.fn((pts) => ({ pts })),
+      polygon: vi.fn(() => ({ addTo: vi.fn(() => ({ getBounds: vi.fn(() => ({ _poly: true })) })) })),
+    };
+
+    const origGeo = navigator.geolocation;
+    let pendingGeoSuccess = null;
+    const getCurrentPositionMock = vi.fn((success) => {
+      pendingGeoSuccess = success;
+    });
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition: getCurrentPositionMock },
+    });
+
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildReportDom();
+      const state = {
+        observations: [],
+        selectedSpecies: null,
+        currentPlaceName: 'Våtmarkspolygon',
+        currentPlaceId: 77,
+        currentPosition: { lat: 59.825, lon: 5.25, accuracy: 20, isFallback: false },
+        currentAoSites: [{
+          id: 77,
+          name: 'Våtmarkspolygon',
+          lat: 59.7912,
+          lon: 5.2045,
+          raw: {
+            isPolygon: true,
+            polygonCoordinates: [
+              [5.203, 59.790],
+              [5.206, 59.790],
+              [5.206, 59.792],
+            ],
+          },
+        }],
+      };
+
+      initFeltLayout(state, dom, {});
+      await Promise.resolve();
+      await Promise.resolve();
+
+      fitBoundsMock.mockClear();
+      invalidateSizeMock.mockClear();
+
+      const recenterBtn = document.getElementById('felt-mini-map-recenter');
+
+      // 1. trykk: flyg til kjend GPS (og startar ferskt GPS-oppslag i bakgrunnen)
+      recenterBtn.click();
+      expect(flyToMock).toHaveBeenCalledWith([59.825, 5.25], 15, { duration: 0.6 });
+      expect(invalidateSizeMock).not.toHaveBeenCalled();
+
+      // 2. trykk: flyg mjukt tilbake til polygonlokaliteten med flyToBounds (aldri hard fitBounds)
+      recenterBtn.click();
+      expect(flyToBoundsMock).toHaveBeenCalledTimes(1);
+      expect(flyToBoundsMock).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ padding: [22, 22], maxZoom: 16, duration: 0.6 }),
+      );
+      expect(fitBoundsMock).not.toHaveBeenCalled();
+      expect(invalidateSizeMock).not.toHaveBeenCalled();
+      expect(recenterBtn.classList.contains('is-active')).toBe(false);
+
+      // Dersom det gamle GPS-oppslaget kjem inn etter retur, skal det ikkje riva kartet bort att
+      flyToMock.mockClear();
+      pendingGeoSuccess?.({ coords: { latitude: 59.826, longitude: 5.251, accuracy: 15 } });
+      expect(flyToMock).not.toHaveBeenCalled();
+    } finally {
+      delete window.L;
+      Object.defineProperty(navigator, 'geolocation', {
+        configurable: true,
+        value: origGeo,
+      });
+    }
+  });
+
   it('viser alle lokalitetar på minikartet, lar brukar byta lokalitet direkte, pulserer heile polygonet og har vertikale kontrollknappar utan Vel-knapp', async () => {
     const circleMarkerRecords = [];
     const circleRecords = [];
@@ -1689,6 +1795,69 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
           (p) => p.opts?.className === 'felt-mini-map-site-poly' && p.opts?.fillColor === '#eab308'
         )
       ).toBe(true);
+    } finally {
+      delete window.L;
+    }
+  });
+
+  it('lagrar gjeldande sentrering og zoom frå minikartet i appState.miniMapView når ein panorerer og opnar storekartet', async () => {
+    const handlers = {};
+    let currentCenter = { lat: 59.79, lng: 5.20 };
+    let currentZoom = 15;
+    window.L = {
+      map: vi.fn(() => ({
+        setView: vi.fn((coords, z) => {
+          currentCenter = { lat: coords[0], lng: coords[1] };
+          if (typeof z === 'number') currentZoom = z;
+        }),
+        flyTo: vi.fn((coords, z) => {
+          currentCenter = { lat: coords[0], lng: coords[1] };
+          if (typeof z === 'number') currentZoom = z;
+        }),
+        getCenter: vi.fn(() => currentCenter),
+        getZoom: vi.fn(() => currentZoom),
+        invalidateSize: vi.fn(),
+        on: vi.fn((evt, cb) => { handlers[evt] = cb; }),
+      })),
+      tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
+      layerGroup: vi.fn(() => ({ addTo: vi.fn(() => ({ clearLayers: vi.fn() })) })),
+      circleMarker: vi.fn(() => ({ addTo: vi.fn() })),
+      marker: vi.fn(() => ({ addTo: vi.fn() })),
+      divIcon: vi.fn((opts) => opts),
+      circle: vi.fn(() => ({ addTo: vi.fn() })),
+      polygon: vi.fn(() => ({ addTo: vi.fn(() => ({ getBounds: vi.fn() })) })),
+    };
+
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildReportDom();
+      dom.placeInput.value = 'Svortland';
+      const state = {
+        observations: [],
+        selectedSpecies: null,
+        currentPlaceName: 'Svortland',
+        currentPlaceCoords: { lat: 59.79, lon: 5.20 },
+        currentPosition: { lat: 60.40, lon: 5.33, accuracy: 10, isFallback: false },
+      };
+
+      initFeltLayout(state, dom, {});
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // Brukaren panorerer og zoomar minikartet manuelt til eit anna område enn GPS
+      currentCenter = { lat: 59.81234, lng: 5.24567 };
+      currentZoom = 14;
+      handlers.moveend?.();
+      handlers.zoomend?.();
+
+      const expandBtn = document.getElementById('felt-mini-map-expand');
+      expandBtn.click();
+
+      expect(state.miniMapView).toEqual({
+        lat: 59.81234,
+        lon: 5.24567,
+        zoom: 14,
+      });
     } finally {
       delete window.L;
     }
