@@ -88,31 +88,95 @@ def test_overskriver_ved_ny_lagring():
     assert medobs_store.load_list('overskriv') == [{'name': 'Sist', 'active': True}]
 
 
-def test_endepunkt_save_og_load_end_to_end():
+def test_endepunkt_save_og_load_end_to_end(monkeypatch):
+    import server as server_mod
+    monkeypatch.setattr(server_mod, '_medobs_auth_cache', {})
+    monkeypatch.setattr(server_mod, 'hent_ao_konto_detaljer',
+                        lambda ac: ('ao:42', 'e2ebruker', 'e2e@example.no') if ac == 'cookie-ok' else None)
     port = 38090
     srv = start_server(port)
     time.sleep(0.05)
     try:
         r = requests.post(f'http://127.0.0.1:{port}/api/medobs-save', json={
             'username': 'e2ebruker',
+            'loginToken': '42:tok',
+            'authCookie': 'cookie-ok',
             'list': [{'name': 'Per', 'active': True}],
         })
         assert r.status_code == 200
         assert r.json()['ok'] is True
 
-        r2 = requests.post(f'http://127.0.0.1:{port}/api/medobs-load', json={'username': 'e2ebruker'})
+        r2 = requests.post(f'http://127.0.0.1:{port}/api/medobs-load', json={
+            'username': 'e2ebruker',
+            'loginToken': '42:tok',
+            'authCookie': 'cookie-ok',
+        })
         assert r2.status_code == 200
         assert r2.json()['list'] == [{'name': 'Per', 'active': True}]
+
+        # E-postadressa til same konto skal òg godtakast
+        r3 = requests.post(f'http://127.0.0.1:{port}/api/medobs-load', json={
+            'username': 'e2e@example.no',
+            'loginToken': '42:tok',
+            'authCookie': 'cookie-ok',
+        })
+        assert r3.status_code == 200
     finally:
         srv.shutdown()
 
 
-def test_endepunkt_load_uten_lagring_gir_tom_liste():
+def test_endepunkt_avviser_uinnlogga_og_feil_brukar(monkeypatch):
+    import server as server_mod
+    monkeypatch.setattr(server_mod, '_medobs_auth_cache', {})
+    monkeypatch.setattr(server_mod, 'hent_ao_konto_detaljer',
+                        lambda ac: ('ao:42', 'e2ebruker', None) if ac == 'cookie-ok' else None)
+    port = 38095
+    srv = start_server(port)
+    time.sleep(0.05)
+    try:
+        # Utan tokens -> 401
+        r_unauth = requests.post(f'http://127.0.0.1:{port}/api/medobs-load', json={'username': 'e2ebruker'})
+        assert r_unauth.status_code == 401
+
+        r_save_unauth = requests.post(f'http://127.0.0.1:{port}/api/medobs-save', json={
+            'username': 'e2ebruker',
+            'list': [{'name': 'Per', 'active': True}],
+        })
+        assert r_save_unauth.status_code == 401
+
+        # Gyldig sesjon for e2ebruker, men prøver å lesa/lagra ein annan brukar -> 403
+        r_forb = requests.post(f'http://127.0.0.1:{port}/api/medobs-load', json={
+            'username': 'offer',
+            'loginToken': '42:tok',
+            'authCookie': 'cookie-ok',
+        })
+        assert r_forb.status_code == 403
+
+        r_save_forb = requests.post(f'http://127.0.0.1:{port}/api/medobs-save', json={
+            'username': 'offer',
+            'loginToken': '42:tok',
+            'authCookie': 'cookie-ok',
+            'list': [{'name': 'Per', 'active': True}],
+        })
+        assert r_save_forb.status_code == 403
+    finally:
+        srv.shutdown()
+
+
+def test_endepunkt_load_uten_lagring_gir_tom_liste(monkeypatch):
+    import server as server_mod
+    monkeypatch.setattr(server_mod, '_medobs_auth_cache', {})
+    monkeypatch.setattr(server_mod, 'hent_ao_konto_detaljer',
+                        lambda ac: ('ao:99', 'aldri-lagret', None) if ac == 'cookie-99' else None)
     port = 38091
     srv = start_server(port)
     time.sleep(0.05)
     try:
-        r = requests.post(f'http://127.0.0.1:{port}/api/medobs-load', json={'username': 'aldri-lagret'})
+        r = requests.post(f'http://127.0.0.1:{port}/api/medobs-load', json={
+            'username': 'aldri-lagret',
+            'loginToken': '99:tok',
+            'authCookie': 'cookie-99',
+        })
         assert r.status_code == 200
         assert r.json() == {'list': []}
     finally:

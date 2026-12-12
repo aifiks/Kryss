@@ -794,7 +794,12 @@ export function openMapPage(userPosition, sites, sizeMeters, speciesGroup = '8',
  * @returns {boolean}
  */
 export function isAoLoggedIn() {
-  return !!(localStorage.getItem('ao_username') && localStorage.getItem('ao_password'));
+  try {
+    const t = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
+    return !!(localStorage.getItem('ao_username') && t && t.loginToken && t.authCookie);
+  } catch {
+    return false;
+  }
 }
 
 /**

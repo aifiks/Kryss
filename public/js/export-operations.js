@@ -752,8 +752,12 @@ export async function handleDirectSend(observations, dom, callbacks) {
   if (!observations.length || senderTilAo) return;
 
   const username = localStorage.getItem('ao_username');
-  const password = localStorage.getItem('ao_password');
-  if (!username || !password) return;
+  let tokens = {};
+  try {
+    tokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
+  } catch {}
+  if (!username || !tokens.loginToken || !tokens.authCookie) return;
+  const password = '';
 
   const innhentet = aktivInnhentetListe();
   const sammeListe = () => !hentAktivFellestur() && aktivInnhentetListe()?.kopiId === innhentet?.kopiId;
@@ -814,7 +818,7 @@ export async function handleDirectSend(observations, dom, callbacks) {
 
   const ao2Vurdering = finnAo2FelterForLista(utvalg);
   const harEpostBrukarnamn = username.includes('@');
-  const kanBrukaAo3Primert = !innhentet && harEpostBrukarnamn && !ao2Vurdering.kreverAo2;
+  const kanBrukaAo3Primert = Boolean(password) && !innhentet && harEpostBrukarnamn && !ao2Vurdering.kreverAo2;
 
   dom.aoDirectBtn.disabled = true;
   _renderProgress(
@@ -899,7 +903,7 @@ export async function handleDirectSend(observations, dom, callbacks) {
     }
   };
 
-  const reserveGyldig = () => sammeListe() && sammeKontoKontekst(konto) && localStorage.getItem('ao_password') === password
+  const reserveGyldig = () => sammeListe() && sammeKontoKontekst(konto)
     && JSON.stringify(observations) === listeVedStart;
 
   const sendViaAo3Direkte = async () => {
@@ -973,34 +977,35 @@ export async function handleDirectSend(observations, dom, callbacks) {
       _renderProgress(dom, 1, 3, t('export.progress_logging_in'));
     }
 
-    const loginResp = await fetch('/api/ao-login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...extraHeaders },
-      body: JSON.stringify({
-        username, password,
-        ...(innhentet ? { arbeidslisteEier: innhentet.eier } : { allowAo3: harEpostBrukarnamn }),
-      }),
-    });
-    const loginResult = await loginResp.json();
-    if (!loginResp.ok || !loginResult.success) {
-      throw feilVedAoSending(loginResult, t('export.login_failed'));
-    }
-    if (loginResult.via === 'ao3') {
-      throw feilVedAoSending({ code: 'ao2_login_via_ao3' }, t('export.ao2_login_failed'));
-    }
-    if (!sammeListe() || !sammeKontoKontekst(konto)) {
-      throw new Error(t('export.list_or_account_changed'));
-    }
+    if (password) {
+      const loginResp = await fetch('/api/ao-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...extraHeaders },
+        body: JSON.stringify({
+          username, password,
+          ...(innhentet ? { arbeidslisteEier: innhentet.eier } : { allowAo3: harEpostBrukarnamn }),
+        }),
+      });
+      const loginResult = await loginResp.json();
+      if (!loginResp.ok || !loginResult.success) {
+        throw feilVedAoSending(loginResult, t('export.login_failed'));
+      }
+      if (loginResult.via === 'ao3') {
+        throw feilVedAoSending({ code: 'ao2_login_via_ao3' }, t('export.ao2_login_failed'));
+      }
+      if (!sammeListe() || !sammeKontoKontekst(konto)) {
+        throw new Error(t('export.list_or_account_changed'));
+      }
 
-    const tokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
-    tokens.loginToken = loginResult.loginToken;
-    tokens.authCookie = loginResult.authCookie;
-    tokens.userId = tokens.mapUserId || loginResult.userId;
-    if (!innhentet) {
-      localStorage.setItem('ao_tokens', JSON.stringify(tokens));
-      // Fersk sesjon: en cache med private lokaliteter hentet under den forrige,
-      // eventuelt døde, sesjonen skal ikke overleve (se api.js, 09.11.2026).
-      localStorage.removeItem('ao_private_sites');
+      tokens.loginToken = loginResult.loginToken;
+      tokens.authCookie = loginResult.authCookie;
+      tokens.userId = tokens.mapUserId || loginResult.userId;
+      if (!innhentet) {
+        localStorage.setItem('ao_tokens', JSON.stringify(tokens));
+        // Fersk sesjon: en cache med private lokaliteter hentet under den forrige,
+        // eventuelt døde, sesjonen skal ikke overleve (se api.js, 09.11.2026).
+        localStorage.removeItem('ao_private_sites');
+      }
     }
 
     const totalOrd = total === 1 ? t('observations.word_singular') : t('observations.word_plural');
@@ -1023,14 +1028,20 @@ export async function handleDirectSend(observations, dom, callbacks) {
     // Feil før strømmen starter (f.eks. 400-validering) kommer som vanlig JSON
     if (!importResp.ok) {
       let msg = t('export.import_failed');
+      let feilObj = null;
       try {
         const j = await importResp.json();
-        msg = j.error || msg;
+        if (j && j.code) feilObj = j;
+        msg = (j && j.error) || msg;
       } catch (_) {
         try {
           const txt = await importResp.text();
           if (txt && txt.trim()) msg = txt.trim();
         } catch (__) { /* ignorer */ }
+      }
+      if (feilObj) {
+        awaitingImportReceipt = false;
+        throw feilVedAoSending(feilObj, msg);
       }
       // En gatewayfeil fra appens proxy sier ikke om AO2 mottok importen.
       awaitingImportReceipt = importResp.status >= 500;
@@ -1215,8 +1226,22 @@ export async function handleDirectSend(observations, dom, callbacks) {
         loggInn.className = 'btn btn-secondary-action';
         loggInn.textContent = t('export.ao3_login_btn');
         visAo3Valg(dom, t('export.ao3_email_required'), loggInn);
-      } else if (ao3AlleredeForsokt || innhentet) {
-        visAo3Reserve(dom, utvalg, reserveGyldig, { ao2Utilgjengeleg: true });
+      } else if (ao3AlleredeForsokt || innhentet || !password) {
+        if (ao2Vurdering.harUstottetFelt) {
+          const grunn = innloggetViaAo3 ? t('export.ao3_login_failed_prefix') : t('export.ao3_unavailable_prefix');
+          const melding = t('export.ao2_unavailable_with_fields', {
+            reason: grunn,
+            fields: hentAo2FeltLabels(ao2Vurdering.feltNokler).join(', '),
+          });
+          const kopier = document.createElement('button');
+          kopier.type = 'button';
+          kopier.className = 'btn btn-primary-action';
+          kopier.textContent = t('export.ao3_copy_open_btn');
+          kopier.addEventListener('click', () => handleCopyAo3(utvalg, dom));
+          visAo3Valg(dom, melding, kopier);
+        } else {
+          visAo3Reserve(dom, utvalg, reserveGyldig, { ao2Utilgjengeleg: true });
+        }
       } else {
         const fortsett = document.createElement('button');
         fortsett.type = 'button';

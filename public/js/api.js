@@ -54,18 +54,24 @@ const BBOX_CACHE_MAX_ENTRIES = 5;
 // småpanorering, uten å late som et helt annet sted er «det samme».
 const BBOX_CACHE_MATCH_DISTANCE_M = 300;
 
+export function ryddGammeltPassord() {
+  try {
+    localStorage.removeItem('ao_password');
+  } catch {
+    // localStorage utilgjengelig
+  }
+}
+
+ryddGammeltPassord();
+
 /**
- * Sjekk om brukeren er innlogget på Artsobservasjoner (har gyldige sesjons-tokens
- * eller lagret brukernavn og passord på enheten).
+ * Sjekk om brukeren er innlogget på Artsobservasjoner (har gyldige sesjons-tokens).
  * @returns {boolean}
  */
 export function hasActiveAoLogin() {
   try {
     const tokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
-    if (tokens && tokens.loginToken && tokens.authCookie) return true;
-    const username = localStorage.getItem('ao_username');
-    const password = localStorage.getItem('ao_password');
-    return Boolean(username && password);
+    return Boolean(tokens && tokens.loginToken && tokens.authCookie);
   } catch {
     return false;
   }
@@ -192,30 +198,18 @@ export async function fetchAndCachePrivateSites() {
   if (!hasActiveAoLogin()) return false;
   if (privatOppslag && sammeKontoKontekst(privatOppslag.konto)) return privatOppslag.svar;
   const konto = kontoKontekst();
-  const passord = localStorage.getItem('ao_password');
-  const sammeKonto = () => sammeKontoKontekst(konto) && passord === localStorage.getItem('ao_password');
+  const sammeKonto = () => sammeKontoKontekst(konto);
   const oppslag = { konto };
   privatOppslag = oppslag;
   oppslag.svar = (async () => {
     try {
-      let tokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
-      if (!tokens.authCookie && await loggInnMedLagretLegitimasjon('mangler-token')) {
-        tokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
-      }
+      const tokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
       if (!sammeKonto()) return false;
-      let data = await hentPrivateAo2Lokaliteter(tokens);
+      const data = await hentPrivateAo2Lokaliteter(tokens);
       if (!sammeKonto()) return false;
       if (data && (data.refreshedAuthCookie || data.refreshedLoginToken)
           && tokens.authCookie === JSON.parse(localStorage.getItem('ao_tokens') || '{}').authCookie) {
         oppdaterAoTokensFraRespons(data);
-      }
-      if ((!data || data.needsLogin || data.degradert) && konto.brukernavn.includes('@') && passord) {
-        const resp = await fetch('/api/ao-private-sites', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username: konto.brukernavn, password: passord }),
-        });
-        data = resp.ok ? await resp.json() : null;
       }
       if (!sammeKonto() || !Array.isArray(data?.sites) || data.needsLogin || data.degradert) return false;
       lagrePrivateAoLokaliteter(data.sites, data.via);
@@ -605,40 +599,9 @@ export async function fetchAoSitesCached(lat, lon, radiusMeters) {
  *   med å levere passordet på nytt fordi et token ble avvist som utløpt, mot
  *   hvor ofte det skjer fordi det aldri fantes et token i utgangspunktet.
  */
-export async function loggInnMedLagretLegitimasjon(reason = 'ukjent') {
-  const konto = kontoKontekst();
-  const username = konto.brukernavn;
-  const password = localStorage.getItem('ao_password');
-  if (!username || !password) return false;
-
-  try {
-    const resp = await fetch('/api/ao-login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password, reason }),
-    });
-    const result = await resp.json();
-    if (!resp.ok || !result.success || !sammeKontoKontekst(konto) || password !== localStorage.getItem('ao_password')) return false;
-
-    const saved = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
-    saved.loginToken = result.loginToken;
-    saved.authCookie = result.authCookie;
-    if (!saved.userId) saved.userId = result.userId;
-    localStorage.setItem('ao_tokens', JSON.stringify(saved));
-    // Grunnen til at vi logger inn her, er som regel at forrige sesjon var død.
-    // Da er en cache hentet under den sesjonen ikke til å stole på — særlig en
-    // tom en. Fjern den, så neste ensureAoTokens() henter på nytt i stedet for
-    // å stole på et døgn gammelt, tomt svar.
-    try {
-      localStorage.removeItem(PRIVATE_SITES_KEY);
-    } catch {
-      // localStorage utilgjengelig — cachen hentes da ikke derfra likevel
-    }
-    return true;
-  } catch (e) {
-    console.warn('Kunne ikke logge inn med lagret legitimasjon', e);
-    return false;
-  }
+export async function loggInnMedLagretLegitimasjon(_reason = 'ukjent') {
+  ryddGammeltPassord();
+  return false;
 }
 
 export async function ensureAoTokens() {

@@ -1689,7 +1689,14 @@ const panelStatus = document.getElementById('panel-status');
 // Navneforslag fra Kartverket under navnefeltet. Fyller aldri feltet uten et trykk.
 const stedsnavnForslag = initStedsnavnForslag({ container: document.getElementById('new-site-name-forslag'), input: nameInput });
 
-function hasAoCredentials() { return !!(localStorage.getItem('ao_username') && localStorage.getItem('ao_password')); }
+function hasAoCredentials() {
+  try {
+    const t = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
+    return !!(localStorage.getItem('ao_username') && t && t.loginToken && t.authCookie);
+  } catch {
+    return false;
+  }
+}
 if (hasAoCredentials() && fab) fab.style.display = '';
 
 let pinDropMode = false, dropMarker = null, mapClickHandler = null, accuracyCircle = null;

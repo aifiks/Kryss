@@ -107,6 +107,26 @@ export function saveMedobs(list) {
 // bekreftet lagringen. Da vet refreshMedobsFromServer() at den lokale lista er
 // nyere — en endring gjort offline/uten nett ble ellers overskrevet av serverens
 // eldre liste neste gang medobs-vinduet ble åpnet (funnet 25.11.2026).
+function _medobsAuthTokens() {
+  try {
+    const t = JSON.parse(window.localStorage.getItem('ao_tokens') || '{}');
+    if (t && t.loginToken && t.authCookie) {
+      return { loginToken: t.loginToken, authCookie: t.authCookie };
+    }
+  } catch { /* ingen lagring */ }
+  return null;
+}
+
+function _oppdaterMedobsTokens(data) {
+  if (!data || (!data.refreshedAuthCookie && !data.refreshedLoginToken)) return;
+  try {
+    const t = JSON.parse(window.localStorage.getItem('ao_tokens') || '{}');
+    if (data.refreshedAuthCookie) t.authCookie = data.refreshedAuthCookie;
+    if (data.refreshedLoginToken) t.loginToken = data.refreshedLoginToken;
+    window.localStorage.setItem('ao_tokens', JSON.stringify(t));
+  } catch { /* ingen lagring */ }
+}
+
 const MEDOBS_USYNKET_KEY = 'medobs_usynket_v1';
 let _medobsSyncDebounce = null;
 function syncMedobsToServer(list) {
@@ -114,15 +134,21 @@ function syncMedobsToServer(list) {
   if (!username) return;
   try { window.localStorage.setItem(MEDOBS_USYNKET_KEY, username); } catch { /* ingen lagring */ }
   if (isOfflineMode()) return;
+  const auth = _medobsAuthTokens();
+  if (!auth) return;
   clearTimeout(_medobsSyncDebounce);
   _medobsSyncDebounce = setTimeout(() => {
     _medobsSyncDebounce = null;
+    const ferskAuth = _medobsAuthTokens();
+    if (!ferskAuth) return;
     fetch('/api/medobs-save', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, list }),
+      body: JSON.stringify({ username, list, ...ferskAuth }),
     })
-      .then((resp) => {
+      .then(async (resp) => {
+        const data = await resp.json().catch(() => null);
+        _oppdaterMedobsTokens(data);
         // Bare når ingen nyere endring venter på tur — ellers er lista fortsatt usynket.
         if (resp.ok && _medobsSyncDebounce === null) {
           try { window.localStorage.removeItem(MEDOBS_USYNKET_KEY); } catch { /* ingen lagring */ }
@@ -149,14 +175,16 @@ export function ensureMedobsRestored() {
     if (isOfflineMode()) return;
     if (window.localStorage.getItem(MEDOBS_KEY)) return;
     const username = (window.localStorage.getItem('ao_username') || '').trim();
-    if (!username) return;
+    const auth = _medobsAuthTokens();
+    if (!username || !auth) return;
     fetch('/api/medobs-load', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username }),
+      body: JSON.stringify({ username, ...auth }),
     })
       .then((resp) => (resp.ok ? resp.json() : null))
       .then((data) => {
+        _oppdaterMedobsTokens(data);
         const list = Array.isArray(data && data.list) ? data.list : [];
         if (list.length === 0) return;
         // Noen kan ha rukket å lagre noe lokalt mens kallet pågikk — ikke overskriv det.
@@ -204,7 +232,8 @@ function _normalizeMedobsForCompare(list) {
 export async function refreshMedobsFromServer() {
   if (isOfflineMode()) return false;
   const username = (window.localStorage.getItem('ao_username') || '').trim();
-  if (!username) return false;
+  const auth = _medobsAuthTokens();
+  if (!username || !auth) return false;
   // Lokale endringer serveren ikke har bekreftet, er nyere: send dem i stedet for å hente.
   if (window.localStorage.getItem(MEDOBS_USYNKET_KEY) === username) {
     syncMedobsToServer(loadMedobs());
@@ -214,10 +243,11 @@ export async function refreshMedobsFromServer() {
     const resp = await fetch('/api/medobs-load', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username }),
+      body: JSON.stringify({ username, ...auth }),
     });
     if (!resp.ok) return false;
     const data = await resp.json();
+    _oppdaterMedobsTokens(data);
     const serverList = Array.isArray(data && data.list) ? data.list : [];
     if (serverList.length === 0) return false;
 

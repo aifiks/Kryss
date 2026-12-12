@@ -449,24 +449,6 @@ describe('fetchAndCachePrivateSites', () => {
     expect(JSON.parse(store.ao_private_sites).sites).toHaveLength(1);
   });
 
-  it('bruker AO3 ved avvist AO2-oppslag og binder lokalitetene til innlogget konto', async () => {
-    store.ao_username = 'test@example.org';
-    store.ao_password = 'testpass';
-    fetchMock
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ sites: [], needsLogin: true }) })
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ via: 'ao3', sites: [{ id: 7 }] }) });
-
-    expect(await fetchAndCachePrivateSites()).toBe(true);
-    expect(fetchMock.mock.calls.map(([url, valg]) => [url, valg.method])).toEqual([
-      ['/api/ao-private-sites', undefined],
-      ['/api/ao-private-sites', 'POST'],
-    ]);
-    expect(getCachedPrivateSites()).toEqual([{ id: 7, fraAo3: true }]);
-    store.ao_username = 'annen@example.org';
-    expect(hasFreshPrivateSitesCache()).toBe(false);
-    expect(getCachedPrivateSites()).toEqual([]);
-  });
-
   it('slipper ikke gjennom et AO2-kartsvar fra en tidligere konto', async () => {
     let sendSvar;
     fetchMock.mockImplementationOnce(() => new Promise(resolve => { sendSvar = resolve; }));
@@ -483,23 +465,12 @@ describe('fetchAndCachePrivateSites', () => {
 });
 
 describe('loggInnMedLagretLegitimasjon', () => {
-  it('tømmer cachen med private lokaliteter ved ny innlogging', async () => {
-    // Grunnen til at vi logger inn er som regel at forrige sesjon var død, og
-    // da er en cache hentet under den sesjonen ikke til å stole på.
+  it('ryddar gamalt ao_password og returnerer false utan å lagra passord', async () => {
     store.ao_username = 'kjetils';
     store.ao_password = 'hemmelig';
-    store.ao_private_sites = JSON.stringify({ ts: Date.now(), sites: [] });
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => ({ success: true, loginToken: '2:nytt', authCookie: 'B', userId: '2' }),
-    });
 
-    expect(await loggInnMedLagretLegitimasjon()).toBe(true);
-    expect(store.ao_private_sites).toBeUndefined();
-  });
-
-  it('gjør ingenting uten lagret legitimasjon', async () => {
     expect(await loggInnMedLagretLegitimasjon()).toBe(false);
+    expect(store.ao_password).toBeUndefined();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

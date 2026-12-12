@@ -168,13 +168,16 @@
       let syncDebounce = null;
       function syncToServer(list) {
         const username = (localStorage.getItem('ao_username') || '').trim();
-        if (!username) return;
+        const tokens = getTokens();
+        if (!username || !tokens.loginToken || !tokens.authCookie) return;
         clearTimeout(syncDebounce);
         syncDebounce = setTimeout(() => {
+          const fersk = getTokens();
+          if (!fersk.loginToken || !fersk.authCookie) return;
           fetch('/api/medobs-save', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username, list }),
+            body: JSON.stringify({ username, list, loginToken: fersk.loginToken, authCookie: fersk.authCookie }),
           }).catch(() => {});
         }, 800);
       }
@@ -186,11 +189,12 @@
         try {
           if (localStorage.getItem(KEY)) return false;
           const username = (localStorage.getItem('ao_username') || '').trim();
-          if (!username) return false;
+          const tokens = getTokens();
+          if (!username || !tokens.loginToken || !tokens.authCookie) return false;
           const resp = await fetch('/api/medobs-load', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username }),
+            body: JSON.stringify({ username, loginToken: tokens.loginToken, authCookie: tokens.authCookie }),
           });
           if (!resp.ok) return false;
           const data = await resp.json();

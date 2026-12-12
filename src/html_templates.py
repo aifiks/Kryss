@@ -269,7 +269,11 @@ def generate_stats_page(recent_ips, per_ua, total, per_device=None, per_os=None,
     # Chart.js lastes én gang hvis noen av grafene skal vises
     chartjs_load = ''
     if unique_section or trend_section or weekly_section or exports_per_day_section:
-        chartjs_load = '<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>'
+        chartjs_load = (
+            '<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" '
+            'integrity="sha384-vsrfeLOOY6KuIYKDlmVH5UiBmgIdB1oEf7p01YgWHuqmOHfZr374+odEv96n9tNC" '
+            'crossorigin="anonymous"></script>'
+        )
 
     return f"""
 <html>

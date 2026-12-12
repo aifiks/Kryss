@@ -328,7 +328,7 @@ describe('offline-db (persistent lagring av nedlastede kartområder og 3-veis ne
 
   it('spør brukeren om tillatelse før nettverk brukes til innsending i streng Offline-modus', async () => {
     localStorage.setItem('ao_username', 'test@example.com');
-    localStorage.setItem('ao_password', 'secret');
+    localStorage.setItem('ao_tokens', JSON.stringify({ loginToken: '1:tok', authCookie: 'cook' }));
     setNetworkMode('offline');
 
     const globalFetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
@@ -370,7 +370,7 @@ describe('offline-db (persistent lagring av nedlastede kartområder og 3-veis ne
     // Skal ha utført fetch med X-Allow-Offline-Network: 1
     expect(globalFetchSpy).toHaveBeenCalled();
     const [calledUrl, calledOptions] = globalFetchSpy.mock.calls[0];
-    expect(calledUrl).toBe('/api/ao-login');
+    expect(calledUrl).toBe('/api/ao-import-stream');
     expect(calledOptions.headers['X-Allow-Offline-Network']).toBe('1');
 
     globalFetchSpy.mockRestore();

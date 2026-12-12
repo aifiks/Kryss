@@ -1,5 +1,19 @@
 # Endringslogg – Kryss
 
+## [0.3.15] - 2026-12-12
+### Endra
+- Fjerna klartekstlagring av AO-passord (`ao_password`) i `localStorage`, og slettar eventuelle gamle passord ved oppstart. Direkte sending brukar lagra sesjonstokens (`ao_tokens`).
+- Kravd gyldig AO-sesjon som høyrer til brukarnamnet på `/api/medobs-load` og `/api/medobs-save`.
+- Låst `chart.js` på admin-statistikksida til fast versjon med SRI `integrity`-hash.
+
+## [0.3.14] - 2026-12-12
+### Endra
+- Stramma inn tryggingsheadere (`CSP`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `HSTS`) og avgrensa CORS til eige opphav i staden for ope wildcard.
+- Lagt til rate-limit på tunge skrive- og proxy-endepunkt samt global socket-timeout, og gjort `device_id`-cookien `HttpOnly`.
+- Køyrer Docker-containeren som uprivilegert brukar (`kryss`) i staden for `root`.
+### Retta
+- Skjult rå interne feilmeldingar bak trygge standardmeldingar mot klienten.
+
 ## [0.3.13] - 2026-12-12
 ### Retta
 - Fiksa at hoppet tilbake frå GPS-posisjon til vald lokalitet no flyg like mjukt som hoppet bort til GPS, òg for polygonlokalitetar, utan brå omteikning eller avbrot frå sein GPS-oppdatering.

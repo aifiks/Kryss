@@ -83,7 +83,7 @@ describe('SSE Stream Parsing og Error in input stream resiliens', () => {
 
     it('håndterer TypeError: Error in input stream ved socket-lukking og fullfører vellykket sending', async () => {
       store['ao_username'] = 'testbruker';
-      store['ao_password'] = 'hemmelig';
+      store['ao_tokens'] = JSON.stringify({ loginToken: 'tok123', authCookie: 'cook123' });
       store['ao_tokens'] = JSON.stringify({ loginToken: 'tok123', authCookie: 'cook123' });
       saveAoDirectAutoClear(true);
 
@@ -176,7 +176,7 @@ describe('SSE Stream Parsing og Error in input stream resiliens', () => {
 
     it('tømmer listen automatisk når loadAoDirectAutoClear() er aktivert selv om dom-checkbox mangler', async () => {
       store['ao_username'] = 'testbruker';
-      store['ao_password'] = 'hemmelig';
+      store['ao_tokens'] = JSON.stringify({ loginToken: 'tok123', authCookie: 'cook123' });
       store['ao_tokens'] = JSON.stringify({ loginToken: 'tok123', authCookie: 'cook123' });
       saveAoDirectAutoClear(true);
 
@@ -246,7 +246,7 @@ describe('SSE Stream Parsing og Error in input stream resiliens', () => {
 
     it('beholder listen dersom auto-clear er av og brukeren avbryter confirm', async () => {
       store['ao_username'] = 'testbruker';
-      store['ao_password'] = 'hemmelig';
+      store['ao_tokens'] = JSON.stringify({ loginToken: 'tok123', authCookie: 'cook123' });
       store['ao_tokens'] = JSON.stringify({ loginToken: 'tok123', authCookie: 'cook123' });
       saveAoDirectAutoClear(false);
 
@@ -283,7 +283,7 @@ describe('SSE Stream Parsing og Error in input stream resiliens', () => {
 
     it.each([false, true])('tømmer etter bekreftelse bare hvis lagret liste er den samme (endret=%s)', async (endret) => {
       store['ao_username'] = 'testbruker';
-      store['ao_password'] = 'hemmelig';
+      store['ao_tokens'] = JSON.stringify({ loginToken: 'tok123', authCookie: 'cook123' });
       store['ao_tokens'] = JSON.stringify({ loginToken: 'tok123', authCookie: 'cook123' });
       saveAoDirectAutoClear(false);
 
@@ -327,7 +327,7 @@ describe('SSE Stream Parsing og Error in input stream resiliens', () => {
 
     it('beholder listen uten sendtmarkering når strømoppstarten feiler før kvittering', async () => {
       store['ao_username'] = 'testbruker';
-      store['ao_password'] = 'hemmelig';
+      store['ao_tokens'] = JSON.stringify({ loginToken: 'tok123', authCookie: 'cook123' });
       store['ao_tokens'] = JSON.stringify({ loginToken: 'tok123', authCookie: 'cook123' });
       saveAoDirectAutoClear(true);
 
@@ -361,7 +361,7 @@ describe('SSE Stream Parsing og Error in input stream resiliens', () => {
 
     it.each(['HTTP', 'SSE'])('viser konkret avvisningsgrunn fra serveren: %s', async (scenario) => {
       store['ao_username'] = 'testbruker';
-      store['ao_password'] = 'hemmelig';
+      store['ao_tokens'] = JSON.stringify({ loginToken: 'tok123', authCookie: 'cook123' });
       const observations = [{ species: { taxonName: 'Kjøttmeis' }, count: 1 }];
       const { dom } = lagTestDom();
       const callbacks = { doRenderObservations: vi.fn(), saveState: vi.fn() };
@@ -379,7 +379,7 @@ describe('SSE Stream Parsing og Error in input stream resiliens', () => {
 
     it.each(['tomt svar', 'bare fremdrift', 'avkortet done', 'vanlig EOF', 'avkortet EOF', 'generisk leseavbrudd'])('beholder observasjoner uten gyldig kvittering: %s', async (scenario) => {
       store['ao_username'] = 'testbruker';
-      store['ao_password'] = 'hemmelig';
+      store['ao_tokens'] = JSON.stringify({ loginToken: 'tok123', authCookie: 'cook123' });
       saveAoDirectAutoClear(true);
       const observations = [{ species: { taxonName: 'Kjøttmeis' }, count: 1 }];
       const { dom } = lagTestDom();
@@ -416,7 +416,7 @@ describe('SSE Stream Parsing og Error in input stream resiliens', () => {
     ])('viser delvis publisert / gjennomgangsmelding på %s', async (lang, expectedHeldBack, expectedPrefix, expectedLink) => {
       store['app_language_v1'] = lang;
       store['ao_username'] = 'testbruker';
-      store['ao_password'] = 'hemmelig';
+      store['ao_tokens'] = JSON.stringify({ loginToken: 'tok123', authCookie: 'cook123' });
       store['ao_tokens'] = JSON.stringify({ loginToken: 'tok123', authCookie: 'cook123' });
 
       const observations = [
@@ -457,7 +457,7 @@ describe('SSE Stream Parsing og Error in input stream resiliens', () => {
 
     it('viser egen in-app bekreftelsesdialog (ikke window.confirm) ved ny sending av identisk uavklart funn', async () => {
       store['ao_username'] = 'testbruker';
-      store['ao_password'] = 'hemmelig';
+      store['ao_tokens'] = JSON.stringify({ loginToken: 'tok123', authCookie: 'cook123' });
       store['ao_tokens'] = JSON.stringify({ loginToken: 'tok123', authCookie: 'cook123' });
 
       const obs = { species: { taxonName: 'Ekorn' }, speciesGroupId: 11, count: 1, gender: 'Hann', placeName: 'Fana', timestamp: '2026-11-19T00:00:00' };
@@ -508,7 +508,7 @@ describe('SSE Stream Parsing og Error in input stream resiliens', () => {
 
     it('utløser IKKE advarsel når nytt funn på samme art/sted/dato har andre funndetaljer eller kun gammel 3-feltsnøkkel ligger lagret', async () => {
       store['ao_username'] = 'testbruker';
-      store['ao_password'] = 'hemmelig';
+      store['ao_tokens'] = JSON.stringify({ loginToken: 'tok123', authCookie: 'cook123' });
       store['ao_tokens'] = JSON.stringify({ loginToken: 'tok123', authCookie: 'cook123' });
 
       const gammeltFunn = { species: { taxonName: 'Ekorn' }, speciesGroupId: 11, count: 1, gender: 'I par', placeId: 42, placeName: 'Fana', timestamp: '2026-11-19T00:00:00' };

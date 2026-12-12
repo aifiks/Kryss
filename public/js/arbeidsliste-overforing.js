@@ -240,8 +240,11 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
   });
   loggInn.addEventListener('click', () => brukNett(t('transfer.confirming_account'), async (signal) => {
     const konto = kontoKontekst();
-    const password = localStorage.getItem('ao_password');
-    if (!konto.brukernavn || !password) throw new Error(t('transfer.err_login_settings_first'));
+    if (!konto.brukernavn) throw new Error(t('transfer.err_login_settings_first'));
+    const password = typeof window.prompt === 'function'
+      ? window.prompt(`AO-passord for ${konto.brukernavn}:`)
+      : '';
+    if (!password) throw new Error(t('transfer.err_login_settings_first'));
     const body = JSON.stringify({ username: konto.brukernavn, password });
     const data = await api('/innlogging', signal, { medSesjon: false, body });
     if (!data.sesjon || !lagreOverforingssesjon(data.sesjon, konto)) return;

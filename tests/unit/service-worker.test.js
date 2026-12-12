@@ -156,7 +156,7 @@ it('kan fullføre en bekreftet innsending uten å oppheve offline-modus', async 
   setNetworkMode('offline');
   await syncNetworkModeToServiceWorker('offline');
   localStorage.setItem('ao_username', 'testbruker');
-  localStorage.setItem('ao_password', 'testpassord');
+  localStorage.setItem('ao_tokens', JSON.stringify({ loginToken: 'test', authCookie: 'test' }));
   const network = vi.fn(async request => request.url.endsWith('/api/ao-login')
     ? new Response(JSON.stringify({ success: true, loginToken: 'test', authCookie: 'test' }))
     : new Response('data: {"phase":"done","success":true,"count":1}\n\n'));
@@ -171,7 +171,7 @@ it('kan fullføre en bekreftet innsending uten å oppheve offline-modus', async 
   await sending;
   expect(dom.aoDirectStatus.textContent).toContain('1 observasjon sendt til AO');
   expect(observations[0].sentTs).toBeTruthy();
-  expect(network).toHaveBeenCalledTimes(2);
+  expect(network).toHaveBeenCalledTimes(1);
   expect(localStorage.getItem('network_mode_v1')).toBe('offline');
 });
 

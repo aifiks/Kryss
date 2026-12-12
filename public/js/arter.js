@@ -592,7 +592,7 @@ function oppdaterAoStatus() {
   let hasCredentials = false;
   try {
     username = (localStorage.getItem('ao_username') || '').trim();
-    hasCredentials = Boolean(username && localStorage.getItem('ao_password'));
+    hasCredentials = Boolean(username && hasActiveAoLogin());
   } catch (_) {}
   const innlogget = hasCredentials || hasActiveAoLogin();
   if (dot) {

@@ -127,7 +127,7 @@ describe('direkte innsending med AO3 som standard og AO2 ved AO2-felt', () => {
   beforeEach(() => {
     localStorage.clear();
     localStorage.setItem('ao_username', 'observator@example.no');
-    localStorage.setItem('ao_password', 'hemmelig');
+    localStorage.setItem('ao_tokens', JSON.stringify({ loginToken: 't', authCookie: 'c', userId: '1' }));
     localStorage.setItem('ao_direct_auto_clear', '0');
     setLanguage('nn');
     document.body.innerHTML = `
@@ -152,10 +152,10 @@ describe('direkte innsending med AO3 som standard og AO2 ved AO2-felt', () => {
     document.body.innerHTML = '';
   });
 
-  it('sender direkte til /api/ao3-import som standard når funna berre brukar AO3-støtta felt', async () => {
+  it('sender direkte via /api/ao-import-stream med lagra tokens utan å bruka ao_password', async () => {
     const fetchMock = vi.fn(async (url) => {
-      if (url === '/api/ao3-import') {
-        return new Response(JSON.stringify({ via: 'ao3', published: true, count: 1 }), { status: 200 });
+      if (url === '/api/ao-import-stream') {
+        return new Response('data: {"phase":"done","success":true,"count":1}\n\n', { status: 200 });
       }
       if (url === '/api/log-export') return new Response('{}', { status: 200 });
       throw new Error(`Uventa kall til ${url}`);
@@ -173,17 +173,13 @@ describe('direkte innsending med AO3 som standard og AO2 ved AO2-felt', () => {
 
     await handleDirectSend(obs, dom, callbacks);
 
-    expect(fetchMock).toHaveBeenCalledWith('/api/ao3-import', expect.objectContaining({ method: 'POST' }));
+    expect(fetchMock).toHaveBeenCalledWith('/api/ao-import-stream', expect.objectContaining({ method: 'POST' }));
     expect(fetchMock).not.toHaveBeenCalledWith('/api/ao-login', expect.anything());
     expect(obs[0].sentTs).toBeTruthy();
-    expect(dom.aoDirectStatus.textContent).toContain('AO3');
   });
 
-  it('rutar automatisk via AO2 når observasjonen brukar eit AO2-merkt felt', async () => {
+  it('rutar via /api/ao-import-stream når observasjonen brukar eit AO2-merkt felt', async () => {
     const fetchMock = vi.fn(async (url) => {
-      if (url === '/api/ao-login') {
-        return new Response(JSON.stringify({ success: true, loginToken: 't', authCookie: 'c', userId: '1' }), { status: 200 });
-      }
       if (url === '/api/ao-import-stream') {
         return new Response('data: {"phase":"done","success":true,"count":1}\n\n', { status: 200 });
       }
@@ -196,17 +192,14 @@ describe('direkte innsending med AO3 som standard og AO2 ved AO2-felt', () => {
     await handleDirectSend(obs, dom, callbacks);
 
     expect(fetchMock).not.toHaveBeenCalledWith('/api/ao3-import', expect.anything());
-    expect(fetchMock).toHaveBeenCalledWith('/api/ao-login', expect.anything());
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/ao-login', expect.anything());
     expect(fetchMock).toHaveBeenCalledWith('/api/ao-import-stream', expect.anything());
     expect(obs[0].sentTs).toBeTruthy();
   });
 
-  it('fell automatisk tilbake til AO2 dersom AO3 returnerer ao3_manual, og viser manuell AO3 om AO2 òg er utilgjengeleg', async () => {
+  it('viser manuell AO3-reserve når AO2 er utilgjengeleg under import', async () => {
     const fetchMock = vi.fn(async (url) => {
-      if (url === '/api/ao3-import') {
-        return new Response(JSON.stringify({ code: 'ao3_manual', error: 'Fleire treff på medobservatør' }), { status: 422 });
-      }
-      if (url === '/api/ao-login') {
+      if (url === '/api/ao-import-stream') {
         return new Response(JSON.stringify({ success: false, code: 'ao2_unavailable_before_import', error: 'AO2 nede' }), { status: 503 });
       }
       throw new Error(`Uventa kall til ${url}`);
@@ -216,15 +209,14 @@ describe('direkte innsending med AO3 som standard og AO2 ved AO2-felt', () => {
     const obs = [lagGyldigObs({ coObservers: [{ name: 'Ola Nordmann' }] })];
     await handleDirectSend(obs, dom, callbacks);
 
-    expect(fetchMock).toHaveBeenCalledWith('/api/ao3-import', expect.anything());
-    expect(fetchMock).toHaveBeenCalledWith('/api/ao-login', expect.anything());
-    expect(dom.aoDirectStatus.textContent).toContain('AO2 er utilgjengeleg, og desse funna krev manuell kontroll i AO3');
+    expect(fetchMock).toHaveBeenCalledWith('/api/ao-import-stream', expect.anything());
+    expect(dom.aoDirectStatus.textContent).toContain('AO2 er utilgjengeleg');
     expect(dom.aoDirectStatus.querySelector('button')?.textContent).toContain('Kopier og opne AO3');
   });
 
   it('varslar tydeleg om manglande AO2-felt dersom AO2 er nede for eit funn med AO2-merkte felt', async () => {
     const fetchMock = vi.fn(async (url) => {
-      if (url === '/api/ao-login') {
+      if (url === '/api/ao-import-stream') {
         return new Response(JSON.stringify({ success: false, code: 'ao2_unavailable_before_import', error: 'AO2 nede' }), { status: 503 });
       }
       throw new Error(`Uventa kall til ${url}`);

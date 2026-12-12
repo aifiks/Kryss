@@ -454,7 +454,8 @@ function renderAoDirectVisibility() {
   let hasCredentials = false;
   try {
     username = (localStorage.getItem('ao_username') || '').trim();
-    hasCredentials = Boolean(username && localStorage.getItem('ao_password'));
+    const tokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
+    hasCredentials = Boolean(username && tokens && tokens.loginToken && tokens.authCookie);
   } catch {
     // localStorage utilgjengelig → behandles som ikke innlogget
   }
@@ -2172,7 +2173,7 @@ window.addEventListener('network_mode_changed', () => {
 });
 
 window.addEventListener('storage', (e) => {
-  if (!e || !e.key || ['ao_username', 'ao_password', 'ao_tokens'].includes(e.key)) {
+  if (!e || !e.key || ['ao_username', 'ao_tokens'].includes(e.key)) {
     renderAoDirectVisibility();
   }
   if (!e || !e.key || e.key === 'network_mode_v1' || e.key === 'offline_mode_v1') {

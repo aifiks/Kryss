@@ -85,7 +85,7 @@ from src.ao_coobserver import fjern_meg
 from src.ao_observers import observer_setup, observere_fra_rad, slaa_opp_alias, valider_aliaser
 from src.ao_delete import slett_funn, er_rapportor, gjelder_gruppe
 from src import arbeidsliste_store
-from src.arbeidsliste_auth import hent_ao_konto
+from src.arbeidsliste_auth import hent_ao_konto, hent_ao_konto_detaljer
 
 # Lokal lokasjons-database (feature toggle via LOCATION_DB_PATH)
 _location_db = None
@@ -198,6 +198,8 @@ AO_SEARCH_OBSERVERS_WINDOW_SEC = 600
 # nøklet kun på et selvvalgt brukernavn — en kvote hindrer at endepunktet
 # brukes til å fylle databasen med useriøse rader.
 _medobs_hits = {}
+_medobs_auth_cache = {}
+_medobs_auth_lock = threading.Lock()
 MEDOBS_MAX_PER_WINDOW = 100
 MEDOBS_WINDOW_SEC = 600
 
@@ -225,6 +227,33 @@ _tale_hits = {}
 TALE_MAX_PER_WINDOW = 60
 TALE_WINDOW_SEC = 600
 
+# Tunge skriveoperasjonar mot AO (import på inntil 100 MB, bilete, redigering,
+# ny lokalitet, sletting) hadde ingen kvote. Éin IP kunne difor senda mange
+# store førespurnader samstundes og fylla minnet, eller få IP-en vår stengd
+# hjå AO. Taket er romsleg: å leggja bilete på mange funn etterpå (inntil 10
+# per funn) skal ikkje stoppa nokon.
+_ao_skriv_hits = {}
+AO_SKRIV_MAX_PER_WINDOW = 120
+AO_SKRIV_WINDOW_SEC = 600
+_AO_SKRIV_STIAR = frozenset({
+    '/api/ao-import', '/api/ao-import-stream', '/api/ao-upload-image',
+    '/api/ao-sighting-save', '/api/ao-create-site', '/api/ao-delete-sighting',
+    '/api/ao-remove-me',
+})
+
+# Opne proxy-oppslag mot AO, Nominatim og Kartverket. Kvar førespurnad her blir
+# eit kall mot ei gratisteneste me er gjester hjå. Taket (2/s i snitt over ti
+# minutt) er høgt nok for kartpanorering og søk i felt, også når fleire på same
+# tur deler IP, men stoppar skraping via oss.
+_proxy_hits = {}
+PROXY_MAX_PER_WINDOW = 1200
+PROXY_WINDOW_SEC = 600
+_PROXY_STIAR = frozenset({
+    '/api/species', '/api/reverse', '/api/stedsnavn', '/api/ao-sites',
+    '/api/ao-private-sites', '/api/private-site-shapes', '/api/ao-areas',
+    '/api/ao-autocomplete', '/api/ao-rarity',
+})
+
 # Alle rate-limit-bøttene over, kun for den periodiske oppryddingen i _rate_ok:
 # uten den vokser hver dict med én nøkkel per unike IP noen gang sett, for alltid.
 _ALLE_RATE_HITS = (
@@ -233,6 +262,35 @@ _ALLE_RATE_HITS = (
     _fellestur_poll_hits, _ao_login_hits, _ao3_private_sites_hits, _ao_search_observers_hits,
     _logview_hits, _log_export_hits, _medobs_hits, _push_hits,
     _arbeidsliste_ip_hits, _arbeidsliste_skrive_hits,
+    _ao_skriv_hits, _proxy_hits,
+)
+
+# Opphav som får lesa API-svar på tvers av domene (CORS). Appen kallar API-et
+# frå same opphav, og då treng nettlesaren ingen CORS-header i det heile.
+# Tidlegare sende me `Access-Control-Allow-Origin: *`, som lét kva nettstad som
+# helst bruka besøkjaren sin nettlesar mot AO-proxyen og lesa svara.
+# Kommaseparert, t.d. `https://ao.ifix.no,https://staging.ifix.no`. Tom = berre
+# same opphav.
+_CORS_OPPHAV = frozenset(
+    o.strip().rstrip('/').lower()
+    for o in os.environ.get('CORS_ALLOWED_ORIGINS', '').split(',')
+    if o.strip()
+)
+
+# Tryggingsheadere på alle svar. CSP-en er med vilje smal: ho stengjer
+# innramming (clickjacking), kapring av <base>, plugins og skjemainnsending til
+# andre domene, men avgrensar ikkje script/connect. Appen hentar kartfliser,
+# talemodell og WASM frå fleire kjelder, og ei streng script-src må prøvast i
+# felt (offline, tale, kart) før ho kan slåast på.
+# HSTS utan includeSubDomains, så andre tenester under same domene ikkje blir
+# tvinga over på HTTPS. Nettlesarar ignorerer headeren over vanleg HTTP.
+_TRYGGINGSHEADERE = (
+    ('X-Content-Type-Options', 'nosniff'),
+    ('X-Frame-Options', 'DENY'),
+    ('Referrer-Policy', 'strict-origin-when-cross-origin'),
+    ('Content-Security-Policy',
+     "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"),
+    ('Strict-Transport-Security', 'max-age=15552000'),
 )
 _siste_rate_opprydding = [0.0]
 _RATE_OPPRYDDING_INTERVALL_SEC = 3600
@@ -347,6 +405,19 @@ def _tell_bilder_ved_sending(observations, result):
         logger.warning(f'[stats] Kunne ikke telle bilder ved sending: {e}')
 
 
+def _brukarfeil(feil, standard):
+    """Feiltekst som er trygg å senda til klienten.
+
+    Eigne valideringsfeil (`ValueError`, `ao_edit.AoEditError`) er skrivne for
+    brukaren og blir sende vidare. Alle andre unntak kan innehalda filstiar,
+    biblioteksdetaljar eller AO-svar, og blir berre loggførte; klienten får
+    `standard`.
+    """
+    if isinstance(feil, (ValueError, ao_edit.AoEditError)):
+        return str(feil)
+    return standard
+
+
 def _ao2_reserveinfo(status, fase):
     logger.warning('[AO3-RESERVE] AO2 svarte HTTP %s under %s. AO3-import kan tilbys.', status, fase)
     return {'code': 'ao2_unavailable_before_import', 'error': 'Artsobservasjoner svarer ikke akkurat nå.'}
@@ -361,13 +432,26 @@ class KryssServer(ThreadingHTTPServer):
 class Handler(SimpleHTTPRequestHandler):
     """HTTP request handler med API-routing."""
 
+    # Tidsavbrot per socket-operasjon (ikkje på heile førespurnaden). Utan det
+    # kunne ei treg eller daud tilkopling halda ein tråd oppteken i det
+    # uendelege (slowloris). Lange AO-importar påverkast ikkje: dei ventar på
+    # AO, ikkje på klientsocketen.
+    timeout = 60
+
+    def _cors_header(self):
+        """Send CORS-header berre til opphav i kvitlista (`CORS_ALLOWED_ORIGINS`)."""
+        opphav = self.headers.get('Origin') or ''
+        if opphav and opphav.rstrip('/').lower() in _CORS_OPPHAV:
+            self.send_header('Access-Control-Allow-Origin', opphav)
+            self.send_header('Vary', 'Origin')
+
     def do_OPTIONS(self):
         """Håndter CORS preflight requests."""
         if _er_arbeidsliste_api(urlparse(self.path).path):
             self._send_json({'error': 'Overførings-API-et er kun for denne appen.'}, status=405)
             return
         self.send_response(200)
-        self.send_header('Access-Control-Allow-Origin', '*')
+        self._cors_header()
         self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
         self.send_header('Access-Control-Allow-Headers', 'Content-Type, X-AO-User-Id, X-AO-Login-Token, X-AO-Auth-Cookie, X-AO-Username')
         self.end_headers()
@@ -384,6 +468,14 @@ class Handler(SimpleHTTPRequestHandler):
         if lengde < 0 or lengde > _max_body_bytes(parsed.path):
             self.close_connection = True
             self._send_json({'ok': False, 'error': 'Innholdet er for stort til å sendes'}, status=413)
+            return
+
+        if parsed.path in _AO_SKRIV_STIAR and not _rate_ok(
+                _ao_skriv_hits, self._client_ip(), AO_SKRIV_MAX_PER_WINDOW, AO_SKRIV_WINDOW_SEC):
+            # Bodyen er ikkje lesen, så tilkoplinga kan ikkje gjenbrukast.
+            self.close_connection = True
+            self._send_json({'ok': False, 'error': 'For mange forespørsler — vent litt og prøv igjen.'},
+                            status=429)
             return
 
         if _er_arbeidsliste_api(parsed.path):
@@ -708,7 +800,11 @@ class Handler(SimpleHTTPRequestHandler):
         if set_cookie:
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
-            self.send_header('Set-Cookie', f'device_id={device_id}; Path=/; Max-Age=63072000; SameSite=Lax')
+            er_https = self.headers.get('X-Forwarded-Proto', '').lower() == 'https'
+            cookie_flagg = '; Path=/; Max-Age=63072000; SameSite=Lax; HttpOnly'
+            if er_https:
+                cookie_flagg += '; Secure'
+            self.send_header('Set-Cookie', f'device_id={device_id}{cookie_flagg}')
             self.end_headers()
             self.wfile.write(b'{"ok":true}')
         else:
@@ -816,6 +912,61 @@ class Handler(SimpleHTTPRequestHandler):
             logger.error(f'[SHARE] Feil ved sletting: {e}')
             self._send_json({'error': 'Kunne ikke slette deling'}, status=500)
 
+    def _verifiser_medobs_sesjon(self, data, username):
+        """Stadfest at kallaren har ein gyldig AO-sesjon som høyrer til `username`.
+
+        Returnerer `(status_code, refreshed_cookie, refreshed_token)`.
+        `status_code == 200` tyder godkjent; elles 400, 401 eller 403.
+        """
+        import hashlib
+        import time
+
+        if not (username or '').strip():
+            return 400, None, None
+        login_token = str(data.get('loginToken') or self.headers.get('X-AO-Login-Token') or '').strip()
+        auth_cookie = str(data.get('authCookie') or self.headers.get('X-AO-Auth-Cookie') or '').strip()
+        if not login_token or not auth_cookie:
+            return 401, None, None
+
+        cache_key = hashlib.sha256(auth_cookie.encode('utf-8')).hexdigest()
+        naa = time.time()
+        with _medobs_auth_lock:
+            treff = _medobs_auth_cache.get(cache_key)
+            if treff and treff[1] > naa:
+                detaljer = treff[0]
+            else:
+                _medobs_auth_cache.pop(cache_key, None)
+                detaljer = None
+
+        ny_cookie = None
+        nytt_token = None
+        if detaljer is None:
+            def _hent(ac):
+                d = hent_ao_konto_detaljer(ac)
+                return {'detaljer': d} if d is not None else {'needsLogin': True}
+
+            res, ny_cookie, nytt_token = self._med_ao_fornyelse(login_token, auth_cookie, _hent)
+            detaljer = res.get('detaljer') if isinstance(res, dict) else None
+            if detaljer is None:
+                return 401, None, nytt_token
+
+            aktiv_cookie = ny_cookie or auth_cookie
+            aktiv_key = hashlib.sha256(aktiv_cookie.encode('utf-8')).hexdigest()
+            with _medobs_auth_lock:
+                for k in [k for k, v in _medobs_auth_cache.items() if v[1] <= naa]:
+                    del _medobs_auth_cache[k]
+                _medobs_auth_cache[aktiv_key] = (detaljer, naa + 300)
+
+        _, alias, epost = detaljer
+        oppgitt = username.strip().casefold()
+        gyldige = {alias.strip().casefold()}
+        if epost:
+            gyldige.add(epost.strip().casefold())
+        if oppgitt not in gyldige:
+            return 403, ny_cookie, nytt_token
+
+        return 200, ny_cookie, nytt_token
+
     def _handle_medobs_load_post(self):
         """Backup-henting: medobs-lista for en AO-bruker (se src/medobs_store.py)."""
         try:
@@ -824,7 +975,15 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             data = self._read_json_body()
             username = data.get('username', '')
-            self._send_json({'list': medobs_store.load_list(username)})
+            status_kode, ny_cookie, nytt_token = self._verifiser_medobs_sesjon(data, username)
+            if status_kode != 200:
+                svar = {'list': [], 'error': 'Krever gyldig AO-innlogging' if status_kode == 401 else 'Ingen tilgang'}
+                if status_kode == 400:
+                    svar['error'] = 'Mangler brukernavn'
+                self._send_json(self._legg_til_fornyelse(svar, ny_cookie, nytt_token), status=status_kode)
+                return
+            svar = {'list': medobs_store.load_list(username)}
+            self._send_json(self._legg_til_fornyelse(svar, ny_cookie, nytt_token))
         except Exception as e:
             logger.warning(f'[medobs] Feil ved henting: {e}')
             self._send_json({'list': []}, status=500)
@@ -841,8 +1000,14 @@ class Handler(SimpleHTTPRequestHandler):
             if not username or not isinstance(raw_list, list):
                 self._send_json({'ok': False, 'error': 'Mangler brukernavn eller ugyldig liste'}, status=400)
                 return
+            status_kode, ny_cookie, nytt_token = self._verifiser_medobs_sesjon(data, username)
+            if status_kode != 200:
+                svar = {'ok': False, 'error': 'Krever gyldig AO-innlogging' if status_kode == 401 else 'Ingen tilgang'}
+                self._send_json(self._legg_til_fornyelse(svar, ny_cookie, nytt_token), status=status_kode)
+                return
             ok = medobs_store.save_list(username, raw_list)
-            self._send_json({'ok': ok}, status=200 if ok else 500)
+            svar = {'ok': ok}
+            self._send_json(self._legg_til_fornyelse(svar, ny_cookie, nytt_token), status=200 if ok else 500)
         except Exception as e:
             logger.warning(f'[medobs] Feil ved lagring: {e}')
             self._send_json({'ok': False, 'error': 'Kunne ikke lagre'}, status=500)
@@ -1582,7 +1747,8 @@ class Handler(SimpleHTTPRequestHandler):
                             status=200)
         except Exception as e:
             logger.error(f'[AO-EDIT] Kunne ikke hente funnets detaljer: {e}')
-            self._send_json({'ok': False, 'error': str(e)}, status=200)
+            self._send_json({'ok': False, 'error': _brukarfeil(e, 'Kunne ikke hente funnet fra Artsobservasjoner.')},
+                            status=200)
 
     def _handle_ao_sighting_save_post(self):
         """
@@ -1704,7 +1870,8 @@ class Handler(SimpleHTTPRequestHandler):
                             status=200)
         except Exception as e:
             logger.error(f'[AO-EDIT] Lagring feilet: {e}')
-            self._send_json({'ok': False, 'error': str(e)}, status=200)
+            self._send_json({'ok': False, 'error': _brukarfeil(e, 'Kunne ikke lagre endringen hos Artsobservasjoner.')},
+                            status=200)
 
     def _handle_ao_upload_image_post(self):
         """
@@ -1832,7 +1999,7 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception as e:
             # Uventet feil
             logger.error(f'[AO-IMPORT] Uventet feil: {e}')
-            self._send_json({'error': f'Server-feil: {str(e)}'}, status=500)
+            self._send_json({'error': 'Server-feil — prøv igjen senere.'}, status=500)
 
     def _handle_ao_import_stream_post(self):
         """
@@ -1857,8 +2024,8 @@ class Handler(SimpleHTTPRequestHandler):
             if not login_token or not auth_cookie:
                 self._send_json({'error': 'Mangler loginToken eller authCookie'}, status=400)
                 return
-        except Exception as e:
-            self._send_json({'error': f'Ugyldig forespørsel: {e}'}, status=400)
+        except Exception:
+            self._send_json({'error': 'Ugyldig forespørsel'}, status=400)
             return
 
         # Start SSE-strøm med HTTP/1.1 chunked transfer encoding
@@ -1867,7 +2034,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header('Content-Type', 'text/event-stream; charset=utf-8')
         self.send_header('Cache-Control', 'no-cache, no-transform')
         self.send_header('X-Accel-Buffering', 'no')
-        self.send_header('Access-Control-Allow-Origin', '*')
+        self._cors_header()
         self.send_header('Transfer-Encoding', 'chunked')
         self.send_header('Connection', 'close')
         self.close_connection = True
@@ -1902,7 +2069,7 @@ class Handler(SimpleHTTPRequestHandler):
             emit({'phase': 'error', 'error': str(e)})
         except Exception as e:
             logger.error(f'[AO-IMPORT-STREAM] Uventet feil: {e}')
-            emit({'phase': 'error', 'error': f'Server-feil: {str(e)}'})
+            emit({'phase': 'error', 'error': 'Server-feil — prøv igjen senere.'})
         finally:
             try:
                 # Korrekt HTTP/1.1 chunked encoding terminering
@@ -2121,7 +2288,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self._send_json({'error': 'Kunne ikke logge inn på Artsobservasjoner.'}, status=500)
         except Exception as e:
             logger.error(f'[AO-LOGIN] Uventet feil: {e}')
-            self._send_json({'error': f'Server-feil: {str(e)}'}, status=500)
+            self._send_json({'error': 'Kunne ikke logge inn på Artsobservasjoner.'}, status=500)
 
     def _handle_ao_refresh_post(self):
         """Håndter refresh av AO session token."""
@@ -2165,7 +2332,7 @@ class Handler(SimpleHTTPRequestHandler):
 
         except Exception as e:
             logger.error(f'[AO-REFRESH] Feil: {e}')
-            self._send_json({'error': str(e)}, status=500)
+            self._send_json({'error': 'Kunne ikke fornye innloggingen.'}, status=500)
 
     def _handle_tale_kommando_post(self):
         """Talekommando (POC): `{lyd: base64, mime, aktiviteter}` → `{hort, kommandoer}`.
@@ -2254,7 +2421,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json({'error': str(e)}, status=400)
         except Exception as e:
             logger.error(f'[AO-CREATE-SITE] Uventet feil: {e}')
-            self._send_json({'error': f'Server-feil: {str(e)}'}, status=500)
+            self._send_json({'error': 'Server-feil — prøv igjen senere.'}, status=500)
 
     def log_message(self, format, *args):
         """Overstyr BaseHTTPRequestHandler sin innebygde request-logging."""
@@ -2276,6 +2443,10 @@ class Handler(SimpleHTTPRequestHandler):
             self._handle_arbeidsliste(parsed.path)
             return
         logger.debug(f"IP: {self.client_address[0]} | UA: {self.headers.get('User-Agent', '-')} | PATH: {self.path}")
+        if parsed.path in _PROXY_STIAR and not _rate_ok(
+                _proxy_hits, self._client_ip(), PROXY_MAX_PER_WINDOW, PROXY_WINDOW_SEC):
+            self._send_json({'error': 'For mange forespørsler — vent litt og prøv igjen.'}, status=429)
+            return
         
         # Route til riktig handler
         try:
@@ -2327,7 +2498,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self._handle_static_files(parsed)
         except Exception as e:
             logger.error(f"Feil i {parsed.path}: {e}")
-            self._send_error_response(str(e))
+            self._send_error_response('Intern feil')
     
     def _handle_admin_side(self, parsed):
         """
@@ -2831,6 +3002,8 @@ class Handler(SimpleHTTPRequestHandler):
 
     def end_headers(self):
         """Legg til Cache-Control headers for å unngå aggressive mobilcache."""
+        for namn, verdi in _TRYGGINGSHEADERE:
+            self.send_header(namn, verdi)
         # Staging skal aldri havne i søkemotorer og konkurrere med prod
         if APP_NAME_SUFFIX:
             self.send_header('X-Robots-Tag', 'noindex, nofollow')
@@ -2869,7 +3042,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(payload)))
         if not _er_arbeidsliste_api(urlparse(self.path).path):
-            self.send_header('Access-Control-Allow-Origin', '*')
+            self._cors_header()
         self.send_header('Cache-Control', 'no-store')
         self._cache_header_set = True
         self.end_headers()

@@ -106,25 +106,83 @@ def test_parse_user_agent_android():
     assert result['browser'] == 'Chrome Mobile'
 
 
-# --- CORS (OPTIONS) ---
+# --- CORS (OPTIONS) og tryggingsheadere ---
 
-def test_cors_preflight():
-    """Test at OPTIONS returnerer CORS-headers."""
+def test_cors_preflight(monkeypatch):
+    """Test at OPTIONS ikkje sender wildcard-* og berre godtek kvitlista opphav."""
+    import server as server_mod
     from server import Handler
 
     port = 38080
-    server = HTTPServer(('', port), Handler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    srv = HTTPServer(('', port), Handler)
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
     thread.start()
     time.sleep(0.05)
 
-    r = requests.options(f'http://127.0.0.1:{port}/api/logview')
-    assert r.status_code == 200
-    assert r.headers.get('Access-Control-Allow-Origin') == '*'
-    assert 'POST' in r.headers.get('Access-Control-Allow-Methods', '')
-    assert 'X-AO-Login-Token' in r.headers.get('Access-Control-Allow-Headers', '')
+    try:
+        r = requests.options(
+            f'http://127.0.0.1:{port}/api/logview',
+            headers={'Origin': 'https://evil.example'},
+        )
+        assert r.status_code == 200
+        assert r.headers.get('Access-Control-Allow-Origin') is None
+        assert 'POST' in r.headers.get('Access-Control-Allow-Methods', '')
+        assert 'X-AO-Login-Token' in r.headers.get('Access-Control-Allow-Headers', '')
+        assert r.headers.get('X-Content-Type-Options') == 'nosniff'
+        assert r.headers.get('X-Frame-Options') == 'DENY'
+        assert r.headers.get('Referrer-Policy') == 'strict-origin-when-cross-origin'
+        assert "frame-ancestors 'none'" in r.headers.get('Content-Security-Policy', '')
 
-    server.shutdown()
+        monkeypatch.setattr(server_mod, '_CORS_OPPHAV', frozenset({'https://ao.ifix.no'}))
+        r2 = requests.options(
+            f'http://127.0.0.1:{port}/api/logview',
+            headers={'Origin': 'https://ao.ifix.no'},
+        )
+        assert r2.status_code == 200
+        assert r2.headers.get('Access-Control-Allow-Origin') == 'https://ao.ifix.no'
+        assert r2.headers.get('Vary') == 'Origin'
+    finally:
+        srv.shutdown()
+
+
+def test_brukarfeil_skjuler_interne_unntak():
+    """Uventa unntak skal ikkje lekka interne detaljar til klienten."""
+    from server import _brukarfeil
+    from src.ao_edit import AoEditError
+
+    assert _brukarfeil(ValueError('Ugyldig dato'), 'Standard') == 'Ugyldig dato'
+    assert _brukarfeil(AoEditError('Køen er ikkje tom'), 'Standard') == 'Køen er ikkje tom'
+    assert _brukarfeil(RuntimeError('/data/stats.db locked'), 'Standard') == 'Standard'
+
+
+def test_rate_limit_proxy_og_skriv(monkeypatch):
+    """Tunge skrive- og proxy-endepunkt skal svara 429 når kvoten er brukt opp."""
+    import server as server_mod
+    from server import Handler
+
+    monkeypatch.setattr(server_mod, '_ao_skriv_hits', {})
+    monkeypatch.setattr(server_mod, '_proxy_hits', {})
+    monkeypatch.setattr(server_mod, 'AO_SKRIV_MAX_PER_WINDOW', 1)
+    monkeypatch.setattr(server_mod, 'PROXY_MAX_PER_WINDOW', 1)
+
+    port = 38082
+    srv = HTTPServer(('', port), Handler)
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    time.sleep(0.05)
+
+    try:
+        r1 = requests.post(f'http://127.0.0.1:{port}/api/ao-import', json={})
+        assert r1.status_code == 400
+        r2 = requests.post(f'http://127.0.0.1:{port}/api/ao-import', json={})
+        assert r2.status_code == 429
+
+        g1 = requests.get(f'http://127.0.0.1:{port}/api/ao-areas?search=a')
+        assert g1.status_code == 200
+        g2 = requests.get(f'http://127.0.0.1:{port}/api/ao-areas?search=a')
+        assert g2.status_code == 429
+    finally:
+        srv.shutdown()
 
 
 # --- POST til ukjent endepunkt ---

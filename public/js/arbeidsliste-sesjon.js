@@ -56,5 +56,5 @@ export function fjernOverforingssesjon() {
 }
 
 export function erOverforingskontoendring(event) {
-  return [null, SESJON, KONTOBYTTE, 'ao_username', 'ao_password'].includes(event.key);
+  return [null, SESJON, KONTOBYTTE, 'ao_username'].includes(event.key);
 }

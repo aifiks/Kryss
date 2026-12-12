@@ -109,8 +109,9 @@
       const aoPasswordInput = document.getElementById('ao-password');
       const togglePasswordBtn = document.getElementById('toggle-ao-password');
 
+      try { localStorage.removeItem('ao_password'); } catch {}
       aoUsernameInput.value = localStorage.getItem('ao_username') || '';
-      aoPasswordInput.value = localStorage.getItem('ao_password') || '';
+      aoPasswordInput.value = '';
 
       function glemAoSesjonVedKontobytte() {
         fjernOverforingssesjon();
@@ -128,10 +129,6 @@
       });
 
       aoPasswordInput.addEventListener('input', () => {
-        const val = aoPasswordInput.value;
-        if (val !== (localStorage.getItem('ao_password') || '')) glemAoSesjonVedKontobytte();
-        if (val) localStorage.setItem('ao_password', val);
-        else localStorage.removeItem('ao_password');
         updateClearLoginVisibility();
       });
 
@@ -182,12 +179,13 @@
             return;
           }
           if (resp.ok && result.success) {
-            if (username !== localStorage.getItem('ao_username') || password !== localStorage.getItem('ao_password')) {
+            if (username !== localStorage.getItem('ao_username')) {
               glemAoSesjonVedKontobytte();
               localStorage.setItem('ao_username', username);
-              localStorage.setItem('ao_password', password);
             }
+            localStorage.removeItem('ao_password');
             localStorage.removeItem('ao_private_sites');
+            aoPasswordInput.value = '';
             loginStatus.style.cssText = `display:block;margin-top:8px;padding:10px;border-radius:8px;font-size:0.85em;background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.3);color:${_sc('success')};`;
             if (result.via === 'ao3') {
               localStorage.removeItem('ao_tokens');
@@ -228,7 +226,7 @@
       const clearLoginBtn = document.getElementById('clear-ao-login');
 
       function hasStoredLogin() {
-        if (localStorage.getItem('ao_username') || localStorage.getItem('ao_password')) return true;
+        if (localStorage.getItem('ao_username')) return true;
         const t = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
         return !!(t.loginToken || t.authCookie);
       }

@@ -62,7 +62,12 @@ function tekst(v) {
  * ender opp med ansvaret for å sende til AO, skal faktisk kunne gjøre det.
  */
 function erInnloggetMotAo() {
-  return !!(localStorage.getItem('ao_username') && localStorage.getItem('ao_password'));
+  try {
+    const t = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
+    return !!(localStorage.getItem('ao_username') && t && t.loginToken && t.authCookie);
+  } catch {
+    return false;
+  }
 }
 
 function formatKlokkeslett(createdTs) {

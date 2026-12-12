@@ -398,7 +398,7 @@
         background: #ffffff !important; color: #1a1a1a !important; border-color: #cbd5e1 !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.3.13" />
+    <link rel="stylesheet" href="/style.css?v=0.3.15" />
   </head>
   <body>
     <script src="/js/theme.js"></script>
@@ -635,42 +635,16 @@
         });
       }
 
-      // Auto-innlogging før import
+      // Auto-innlogging med lagret passord er fjerna av tryggingsomsyn
       async function ensureFreshLogin() {
-        const username = localStorage.getItem('ao_username');
-        const password = localStorage.getItem('ao_password');
-        if (!username || !password) return null;
-
-        statusEl.className = 'status loading';
-        statusEl.innerHTML = '<span class="spinner"></span> Logger inn på AO...';
-
-        const resp = await fetch('/api/ao-login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username, password }),
-        });
-        const result = await resp.json();
-        if (!resp.ok || !result.success) {
-          throw new Error(result.error || 'Auto-innlogging feilet');
-        }
-
-        // Oppdater lagrede tokens
-        const tokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
-        tokens.loginToken = result.loginToken;
-        tokens.authCookie = result.authCookie;
-        tokens.userId = tokens.mapUserId || result.userId;
-        localStorage.setItem('ao_tokens', JSON.stringify(tokens));
-
-        return tokens;
+        return null;
       }
 
       // Import-funksjon
       importBtn.addEventListener('click', async () => {
-        // Sjekk at vi har credentials eller tokens
-        const hasCredentials = localStorage.getItem('ao_username') && localStorage.getItem('ao_password');
         const savedTokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
 
-        if (!hasCredentials && (!savedTokens.loginToken || !savedTokens.authCookie)) {
+        if (!savedTokens.loginToken || !savedTokens.authCookie) {
           statusEl.className = 'status error';
           statusEl.textContent = '❌ Logg inn først!';
           configContent.classList.add('open');
@@ -800,16 +774,15 @@
         handleTokenUpdate(e.detail?.source || 'ukjent');
       });
 
-      // Load saved credentials
+      // Load saved username, slett gamalt passord
+      try { localStorage.removeItem('ao_password'); } catch {}
       const savedUsername = localStorage.getItem('ao_username');
-      const savedPassword = localStorage.getItem('ao_password');
       if (savedUsername) aoUsernameInput.value = savedUsername;
-      if (savedPassword) aoPasswordInput.value = savedPassword;
 
-      // Slett lagret bruker & passord
+      // Slett lagret bruker
       const deleteCredentialsBtn = document.getElementById('delete-credentials-btn');
       function updateDeleteBtn() {
-        const hasStored = localStorage.getItem('ao_username') || localStorage.getItem('ao_password');
+        const hasStored = Boolean(localStorage.getItem('ao_username'));
         deleteCredentialsBtn.style.display = hasStored ? 'block' : 'none';
       }
       updateDeleteBtn();
@@ -822,7 +795,7 @@
         updateDeleteBtn();
         tokenStatus.style.display = 'block';
         tokenStatus.className = 'token-status valid';
-        tokenStatus.textContent = '✅ Bruker og passord slettet fra localStorage. LoginToken beholdt.';
+        tokenStatus.textContent = '✅ Bruker slettet fra localStorage. LoginToken beholdt.';
       });
 
       // Toggle config section
@@ -889,12 +862,11 @@
             };
             localStorage.setItem('ao_tokens', JSON.stringify(tokens));
 
-            // Lagre credentials for auto-relogin
-            if (username !== localStorage.getItem('ao_username') || password !== localStorage.getItem('ao_password')) {
+            if (username !== localStorage.getItem('ao_username')) {
               fjernOverforingssesjon();
             }
             localStorage.setItem('ao_username', username);
-            localStorage.setItem('ao_password', password);
+            localStorage.removeItem('ao_password');
 
             // Update manual fields too
             loginTokenInput.value = result.loginToken;

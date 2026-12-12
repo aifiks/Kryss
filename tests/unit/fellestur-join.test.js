@@ -186,7 +186,7 @@ describe('Fellestur – bli med via kode', () => {
   it('viser nynorsk tekst i aktiv fellestur når nynorsk er valgt språk', async () => {
     localStorage.setItem('app_language_v1', 'nn');
     localStorage.setItem('ao_username', 'espen@ifix.no');
-    localStorage.setItem('ao_password', 'hemmelig');
+    localStorage.setItem('ao_tokens', JSON.stringify({ loginToken: '1:tok', authCookie: 'cook' }));
     fetch.mockResolvedValue(svar(tur()));
     await start('00123');
     expect(document.getElementById('tur-kilde-status').textContent).toContain('Fann turen i Kryss.');

@@ -775,9 +775,10 @@
         document.getElementById('ao-status').textContent = '';
         const t = hentTokens();
         if (!t.loginToken) {
+          try { localStorage.removeItem('ao_password'); } catch {}
           // Lagret innlogging uten AO2-tokens = innlogget via AO3 (reserven når AO er nede).
           // AO3 gir oss ikke lista eller redigeringen; vi viser vei dit i stedet for å bygge den.
-          const harInnlogging = localStorage.getItem('ao_username') && localStorage.getItem('ao_password');
+          const harInnlogging = Boolean(localStorage.getItem('ao_username'));
           aoListeEl.innerHTML = `<div class="beskjed">${tr(harInnlogging ? 'sendt.kun_ao3' : 'sendt.not_logged_in')}</div>`;
           return;
         }

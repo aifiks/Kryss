@@ -173,7 +173,7 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.3.13" />
+    <link rel="stylesheet" href="/style.css?v=0.3.15" />
   </head>
   <body>
     <script src="/js/theme.js"></script>
@@ -183,6 +183,36 @@
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.3.15</span>
+            <span class="version-date">2026-12-12</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Fjerna klartekstlagring av AO-passord (<code>ao_password</code>) i <code>localStorage</code>, og slettar eventuelle gamle passord ved oppstart. Direkte sending brukar lagra sesjonstokens (<code>ao_tokens</code>).</li>
+            <li>Kravd gyldig AO-sesjon som høyrer til brukarnamnet på <code>/api/medobs-load</code> og <code>/api/medobs-save</code>.</li>
+            <li>Låst <code>chart.js</code> på admin-statistikksida til fast versjon med SRI <code>integrity</code>-hash.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.3.14</span>
+            <span class="version-date">2026-12-12</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Stramma inn tryggingsheadere (<code>CSP</code>, <code>X-Frame-Options</code>, <code>X-Content-Type-Options</code>, <code>Referrer-Policy</code>, <code>HSTS</code>) og avgrensa CORS til eige opphav i staden for ope wildcard.</li>
+            <li>Lagt til rate-limit på tunge skrive- og proxy-endepunkt samt global socket-timeout, og gjort <code>device_id</code>-cookien <code>HttpOnly</code>.</li>
+            <li>Køyrer Docker-containeren som uprivilegert brukar (<code>kryss</code>) i staden for <code>root</code>.</li>
+          </ul>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Skjult rå interne feilmeldingar bak trygge standardmeldingar mot klienten.</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">

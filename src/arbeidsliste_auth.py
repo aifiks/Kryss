@@ -16,17 +16,24 @@ class _ProfilParser(HTMLParser):
         super().__init__()
         self.kontoer = []
         self.aliaser = []
+        self.epostar = []
 
     def handle_starttag(self, tag, attrs):
         felt = dict(attrs)
         if tag == 'input' and felt.get('name') == 'EditUser.User.Id' and felt.get('type') == 'hidden':
             self.kontoer.append(felt.get('value') or '')
+        if tag == 'input' and (
+            felt.get('name') == 'EditUser.User.Email' or felt.get('type') == 'email'
+        ):
+            val = (felt.get('value') or '').strip()
+            if val:
+                self.epostar.append(val)
         if tag == 'ul' and felt.get('id') == 'usernavigation':
             self.aliaser.append(felt.get('data-useralias') or '')
 
 
-def hent_ao_konto(auth_cookie, *, forbereder_import=False):
-    """Returner (kontonøkkel, alias) fra AOs profilside, eller None ved avvik."""
+def hent_ao_konto_detaljer(auth_cookie, *, forbereder_import=False):
+    """Returner (kontonøkkel, alias, epost) fra AOs profilside, eller None ved avvik."""
     if not auth_cookie:
         return None
     try:
@@ -40,9 +47,18 @@ def hent_ao_konto(auth_cookie, *, forbereder_import=False):
         if len(parser.kontoer) == len(parser.aliaser) == 1:
             konto, alias = parser.kontoer[0], parser.aliaser[0]
             if re.fullmatch(r'[1-9][0-9]{0,19}', konto) and alias.strip() and len(alias) <= 80:
-                return f'ao:{konto}', alias
+                epost = parser.epostar[0] if len(parser.epostar) == 1 else None
+                return f'ao:{konto}', alias, epost
     except httpx.HTTPStatusError:
         raise
     except (httpx.HTTPError, ValueError):
         pass
     return None
+
+
+def hent_ao_konto(auth_cookie, *, forbereder_import=False):
+    """Returner (kontonøkkel, alias) fra AOs profilside, eller None ved avvik."""
+    detaljer = hent_ao_konto_detaljer(auth_cookie, forbereder_import=forbereder_import)
+    if detaljer is None:
+        return None
+    return detaljer[0], detaljer[1]
