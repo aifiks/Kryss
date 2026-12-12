@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.3.11] - 2026-12-12
+### Retta
+- Fiksa at eigne private lokalitetar no blir lasta og viste direkte i minikartet frå oppstart, utan at du treng å opna hovudkartet fyrst.
+
 ## [0.3.10] - 2026-12-12
 ### Endra
 - Forsterka pulseringa litt på valde polygonlokalitetar i minikartet med tydelegare fyll, kant og diffus ytre glød.

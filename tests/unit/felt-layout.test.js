@@ -1565,7 +1565,9 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
 
     try {
       document.body.classList.add('layout-tommel', 'page-report');
-      store['ao_private_sites_v1'] = JSON.stringify({
+      store['ao_tokens'] = JSON.stringify({ loginToken: 'tok', authCookie: 'cookie', userId: '42' });
+      store['ao_private_sites'] = JSON.stringify({
+        ts: Date.now(),
         sites: [{ id: 777, name: 'Heimehage', lat: 59.795, lon: 5.205, isMine: true, isPrivate: true }],
       });
       const dom = buildReportDom();
@@ -1590,6 +1592,103 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
         [59.795, 5.205],
         expect.objectContaining({ fillColor: '#eab308' })
       );
+    } finally {
+      delete window.L;
+    }
+  });
+
+  it('viser eigne private lokalitetar frå ao_private_sites og ao_egne_lokaliteter direkte i minikartet utan å opna hovudkartet fyrst', async () => {
+    const circleMarkerRecords = [];
+    const polygonRecords = [];
+    const makeLayer = (records, coords, opts) => {
+      const layer = {
+        coords,
+        opts,
+        addTo: vi.fn(() => layer),
+        bindTooltip: vi.fn(() => layer),
+        getBounds: vi.fn(() => ({ _bounds: coords })),
+        on: vi.fn(() => layer),
+      };
+      records.push(layer);
+      return layer;
+    };
+    window.L = {
+      map: vi.fn(() => ({ setView: vi.fn(), flyTo: vi.fn(), invalidateSize: vi.fn(), on: vi.fn() })),
+      tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
+      layerGroup: vi.fn(() => ({ addTo: vi.fn(() => ({ clearLayers: vi.fn() })) })),
+      circleMarker: vi.fn((coords, opts) => makeLayer(circleMarkerRecords, coords, opts)),
+      marker: vi.fn(() => ({ addTo: vi.fn() })),
+      divIcon: vi.fn((opts) => opts),
+      circle: vi.fn(() => ({ addTo: vi.fn() })),
+      polygon: vi.fn((coords, opts) => makeLayer(polygonRecords, coords, opts)),
+    };
+
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      store['ao_tokens'] = JSON.stringify({ loginToken: 'tok', authCookie: 'cookie', userId: '42' });
+      // Simulerer fyrstegongs oppstart der ao_private_sites er tom før ensureAoPrivateSites hentar dei
+      ensureAoPrivateSitesMock.mockImplementationOnce(async () => {
+        store['ao_private_sites'] = JSON.stringify({
+          ts: Date.now(),
+          sites: [{ id: 888, name: 'Min private skog', lat: 59.798, lon: 5.208 }],
+        });
+        return true;
+      });
+      const dom = buildReportDom();
+      dom.placeInput.value = 'Offentleg plass';
+      const state = {
+        observations: [],
+        selectedSpecies: null,
+        currentPlaceName: 'Offentleg plass',
+        currentPlaceId: 100,
+        currentPlaceCoords: { lat: 59.79, lon: 5.20 },
+        currentAoSites: [{ id: 100, name: 'Offentleg plass', lat: 59.79, lon: 5.20 }],
+      };
+
+      initFeltLayout(state, dom, {});
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // Eigen privat lokalitet blir henta via ensureAoPrivateSites og vist straks som gul prikk i minikartet
+      expect(ensureAoPrivateSitesMock).toHaveBeenCalled();
+      expect(
+        circleMarkerRecords.some(
+          (m) => m.opts?.className === 'felt-mini-map-site-dot' && m.opts?.fillColor === '#eab308'
+        )
+      ).toBe(true);
+
+      // Når bakgrunnshenting frå AO leverer polygon for eigen privat lokalitet, blir det teikna med ein gong
+      window.dispatchEvent(
+        new CustomEvent('ao_egne_lokaliteter', {
+          detail: {
+            sites: [
+              {
+                id: 999,
+                name: 'Mitt private polygon',
+                lat: 59.796,
+                lon: 5.204,
+                isPrivate: true,
+                raw: {
+                  isPrivate: true,
+                  isPolygon: true,
+                  polygonCoordinates: [
+                    [5.203, 59.795],
+                    [5.205, 59.795],
+                    [5.205, 59.797],
+                  ],
+                },
+              },
+            ],
+          },
+        })
+      );
+
+      expect(
+        polygonRecords.some(
+          (p) => p.opts?.className === 'felt-mini-map-site-poly' && p.opts?.fillColor === '#eab308'
+        )
+      ).toBe(true);
     } finally {
       delete window.L;
     }
