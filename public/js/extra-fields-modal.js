@@ -4,7 +4,7 @@
 
 import { initPhotoPicker } from './photo-picker.js?v=v1.75.5';
 import { initProjectPicker, lagretProsjekt, lagreProsjekt } from './project-picker.js?v=v1.75.5';
-import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.3.0';
+import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.3.1';
 
 const extraModal = document.getElementById('extra-fields-modal');
 const extraOpenBtn = document.getElementById('extra-fields-open-btn');

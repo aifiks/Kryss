@@ -6,7 +6,7 @@ import {
   visAo2FeltInfoModal,
   kobleAo2HjelpeKnapper,
 } from '../../public/js/ao2-fields.js';
-import { setLanguage } from '../../public/js/i18n.js';
+import { setLanguage, t } from '../../public/js/i18n.js';
 import { handleDirectSend, handleCopyAo3 } from '../../public/js/export-operations.js';
 
 function lagGyldigObs(overstyring = {}) {
@@ -250,5 +250,17 @@ describe('direkte innsending med AO3 som standard og AO2 ved AO2-felt', () => {
     const kopiert = writeText.mock.calls[0][0];
     expect(kopiert).toContain('Merknad (synlig for alle)');
     expect(kopiert).toContain('Testmerknad');
+  });
+
+  it('opplyser i AO2-nedetidsbanneret at vanlege funn kan sendast via AO3 og berre AO2-detaljar må venta', () => {
+    setLanguage('nb');
+    expect(t('ao_status.down_html')).toContain('AO2');
+    expect(t('ao_status.down_html')).toContain('AO3');
+    expect(t('ao_status.down_html')).not.toContain('må vente med å sende til AO til den er oppe igjen');
+
+    setLanguage('nn');
+    expect(t('ao_status.down_html')).toContain('AO2');
+    expect(t('ao_status.down_html')).toContain('AO3');
+    expect(t('ao_status.down_html')).not.toContain('må venta med å senda til AO til tenesta er oppe att');
   });
 });

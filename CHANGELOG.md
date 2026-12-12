@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.3.1] - 2026-12-12
+### Retta
+- Oppdatert nedetidsbanneret og innloggings-/sendingsmeldingane slik at dei tydeleg viser at vanlege funn framleis kan sendast direkte via AO3 når gamle AO (AO2) er nede, og at det berre er spesifikke detaljar merkte «AO2» som må venta.
+
 ## [0.3.0] - 2026-12-12
 ### Lagt til
 - Direkte innsending brukar no AO3 (`mobil.artsobservasjoner.no`) som standard når lokaliteten har valt ID og funna ikkje brukar AO2-spesifikke felt, med full støtte for bilete, medobservatørar, prosjekt, «skjul funn til dato» og nøyaktig `siteId` utan namneforveksling eller duplikat.

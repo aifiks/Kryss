@@ -127,7 +127,7 @@ export default {
   'sendt.without_image': 'uten bilde',
   'sendt.all_have_image': '· alle har bilde',
   'sendt.all_in_period_have_image': 'Alle funnene i dette tidsrommet har bilde.',
-  'sendt.kun_ao3': 'Innloggingen din gikk via AO3, reserven når Artsobservasjoner er nede. Med AO3 kan vi ikke vise eller redigere innsendte funn her. <a href="https://mobil.artsobservasjoner.no/my-page" target="_blank" rel="noopener">Se funnene dine på AO3 ↗</a>. Når Artsobservasjoner virker igjen, <a href="/profil.html">logger du inn på nytt på profilen</a>.',
+  'sendt.kun_ao3': 'Du er innlogget via AO3, ikke AO2. Henting og redigering av innsendte funn her i appen krever AO2-innlogging. <a href="https://mobil.artsobservasjoner.no/my-page" target="_blank" rel="noopener">Se funnene dine på AO3 ↗</a>, eller <a href="/profil.html">logg inn på nytt på profilen</a> når AO2 er tilgjengelig.',
   'sendt.not_logged_in': 'Du er ikke innlogget på Artsobservasjoner i appen. <a href="/settings.html">Legg inn brukernavn og passord i innstillinger</a>, så henter vi funnene dine herfra.',
   'sendt.count_min_1': 'Antall må være minst 1.',
   'sendt.no_receipts_yet': 'Ingen kvitteringer her ennå.<br>Neste gang du publiserer til Artsobservasjoner, dukker den opp — og blir liggende i {days} dager.<br><br><span style="font-size:0.85em;opacity:0.75;">Funn du sendte før denne funksjonen kom, er ikke med.</span>',
@@ -427,7 +427,7 @@ export default {
   'settings.ao_login.username_placeholder': 'ditt_brukernavn',
   'settings.ao_login.reserve_hint': 'Bruk e-postadressen til AO-kontoen din for å publisere direkte via AO3 som standard (AO2 brukes automatisk ved behov).',
   'settings.ao_login.ao_nede': 'Artsobservasjoner er nede akkurat nå, så innloggingen kan ikke bekreftes. Prøv igjen senere. Du kan registrere i appen som vanlig i mellomtiden.',
-  'settings.ao_login.ao_nede_epost': 'Artsobservasjoner er nede akkurat nå, så innloggingen kan ikke bekreftes. Prøv igjen senere — eller logg inn med e-postadressen din for å bruke reserveløsningen (AO3).',
+  'settings.ao_login.ao_nede_epost': 'AO2 er nede akkurat nå, så brukernavn-innlogging kan ikke bekreftes. Prøv igjen senere — eller logg inn med e-postadressen din for å publisere direkte via AO3.',
   'settings.ao_login.ao3_requires_email': 'AO2-innloggingen feilet. Bruk e-postadressen til den samme Artsobservasjoner-kontoen for å logge inn via AO3.',
   'settings.ao_login.ao3_success': '✅ Innlogging bekreftet via AO3.',
   'settings.ao_login.password_label': 'Passord',
@@ -1328,7 +1328,7 @@ export default {
   'tale.cmd_choose_row_estimated': 'Merk hvilken rad med {art} som estimert?',
 
   // AO er nede-banner (ao-status.js)
-  'ao_status.down_html': '⚠️ <strong>Artsobservasjoner er nede akkurat nå.</strong> Du kan fortsette å registrere her, men må vente med å sende til AO til den er oppe igjen.',
+  'ao_status.down_html': '⚠️ <strong>Gamle AO (AO2) er nede akkurat nå.</strong> Vanlige funn kan fortsatt sendes direkte via AO3 (med e-postinnlogging og valgt lokalitet) — bare spesifikke detaljer merket «AO2» må vente til AO2 er oppe igjen.',
   'ao_status.close_aria': 'Lukk meldingen',
 
   // Manglende i18n-nøkler i index.html / arter.html
