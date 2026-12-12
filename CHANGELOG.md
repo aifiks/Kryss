@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.3.10] - 2026-12-12
+### Endra
+- Forsterka pulseringa litt på valde polygonlokalitetar i minikartet med tydelegare fyll, kant og diffus ytre glød.
+
 ## [0.3.9] - 2026-12-12
 ### Endra
 - Sakka ned pulseringa på valde lokalitetar i minikartet for ei rolegare rørsle.

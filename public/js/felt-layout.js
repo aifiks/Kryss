@@ -1190,9 +1190,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       if (latlngs.length >= 3 && typeof L.polygon === 'function') {
         // Hele polygonlokaliteten pulserer (ytre glød + pustende fyll/kant), uten senterprikk
         const halo = L.polygon(latlngs, {
-          color: accent,
-          weight: 8,
-          opacity: yellow ? 0.28 : 0.18,
+          color: yellow ? '#ca8a04' : accent,
+          weight: 9,
+          opacity: yellow ? 0.36 : 0.24,
           fill: false,
           interactive: false,
           className: 'felt-site-polygon-halo',
