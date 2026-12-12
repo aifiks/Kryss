@@ -133,7 +133,7 @@ describe('direkte innsending med AO3 som standard og AO2 ved AO2-felt', () => {
     document.body.innerHTML = `
       <button id="ao-direct-btn">Publiser</button>
       <div id="ao-direct-status"></div>
-      <button id="copy-ao3-btn">Kopier for AO3</button>
+      <button id="copy-ao3-btn">Kopier &amp; opne AO3-import</button>
     `;
     dom = {
       aoDirectBtn: document.getElementById('ao-direct-btn'),
@@ -238,9 +238,17 @@ describe('direkte innsending med AO3 som standard og AO2 ved AO2-felt', () => {
     expect(dom.aoDirectStatus.textContent).toContain('Andrehands');
   });
 
-  it('kopierer AO3-tilpassa CSV når brukaren trykkjer «Kopier for AO3»', async () => {
+  it('kopierer AO3-tilpassa CSV og opnar AO3-importsida når brukaren trykkjer «Kopier & opne AO3-import»', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
+    const replaceMock = vi.fn();
+    const openMock = vi.fn(() => ({
+      opener: null,
+      closed: false,
+      location: { replace: replaceMock },
+      close: vi.fn(),
+    }));
     vi.stubGlobal('navigator', { clipboard: { writeText } });
+    vi.stubGlobal('open', openMock);
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 200 })));
 
     const obs = [lagGyldigObs({ comment: 'Testmerknad' })];
@@ -250,6 +258,9 @@ describe('direkte innsending med AO3 som standard og AO2 ved AO2-felt', () => {
     const kopiert = writeText.mock.calls[0][0];
     expect(kopiert).toContain('Merknad (synlig for alle)');
     expect(kopiert).toContain('Testmerknad');
+    expect(openMock).toHaveBeenCalledWith('about:blank', '_blank');
+    expect(replaceMock).toHaveBeenCalledWith('https://mobil.artsobservasjoner.no/contribute/import');
+    expect(t('index.copy_ao3_btn')).toBe('Kopier & opne AO3-import');
   });
 
   it('opplyser i AO2-nedetidsbanneret at vanlege funn kan sendast via AO3 og berre AO2-detaljar må venta', () => {

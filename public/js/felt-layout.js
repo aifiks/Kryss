@@ -1847,9 +1847,40 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   searchCaret.setAttribute('aria-hidden', 'true');
   searchCaret.style.left = '0px';
 
+  const searchLoupe = document.createElement('div');
+  searchLoupe.className = 'felt-text-loupe';
+  searchLoupe.id = 'felt-text-loupe';
+  searchLoupe.hidden = true;
+  searchLoupe.setAttribute('aria-hidden', 'true');
+  searchLoupe.innerHTML = `
+    <div class="felt-text-loupe-viewport">
+      <div class="felt-text-loupe-track">
+        <span class="felt-text-loupe-before"></span><span class="felt-text-loupe-caret"></span><span class="felt-text-loupe-after"></span>
+      </div>
+    </div>
+    <div class="felt-text-loupe-arrow"></div>
+  `;
+  document.body.appendChild(searchLoupe);
+  const loupeViewport = searchLoupe.querySelector('.felt-text-loupe-viewport');
+  const loupeTrack = searchLoupe.querySelector('.felt-text-loupe-track');
+  const loupeBefore = searchLoupe.querySelector('.felt-text-loupe-before');
+  const loupeAfter = searchLoupe.querySelector('.felt-text-loupe-after');
+  const loupeArrow = searchLoupe.querySelector('.felt-text-loupe-arrow');
+
+  let caretIndex = dom.input ? (dom.input.value || '').length : 0;
+  let caretModeActive = false;
+  let isDispatchingThumbInput = false;
+  let loupeActive = false;
   let caretMeasureCtx = null;
-  function measureInputTextWidth(text) {
-    if (!text || !dom.input) return 0;
+
+  function clampCaretIndex(idx) {
+    const len = (dom.input?.value || '').length;
+    const n = Number.isFinite(idx) ? Math.round(idx) : len;
+    return Math.max(0, Math.min(len, n));
+  }
+
+  function syncMirrorFont() {
+    if (!dom.input) return null;
     const cs =
       typeof window !== 'undefined' && typeof window.getComputedStyle === 'function'
         ? window.getComputedStyle(dom.input)
@@ -1860,6 +1891,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       if (cs.fontWeight) searchMirror.style.fontWeight = cs.fontWeight;
       if (cs.letterSpacing) searchMirror.style.letterSpacing = cs.letterSpacing;
     }
+    return cs;
+  }
+
+  function measureInputTextWidth(text, csOverride = null) {
+    if (!text || !dom.input) return 0;
+    const cs = csOverride || syncMirrorFont();
     searchMirror.textContent = text;
     const mirrorRect = typeof searchMirror.getBoundingClientRect === 'function'
       ? searchMirror.getBoundingClientRect().width
@@ -1888,19 +1925,118 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     return text.length * 9;
   }
 
+  function findCaretIndexAtClientX(clientX) {
+    if (!dom.input) return 0;
+    const text = dom.input.value || '';
+    if (!text) return 0;
+    const rect = dom.input.getBoundingClientRect();
+    const scrollLeft = dom.input.scrollLeft || 0;
+    const targetX = clientX - rect.left + scrollLeft;
+    if (targetX <= 0) return 0;
+
+    const cs = syncMirrorFont();
+    let prevW = 0;
+    for (let i = 1; i <= text.length; i += 1) {
+      const w = measureInputTextWidth(text.slice(0, i), cs);
+      const mid = (prevW + w) / 2;
+      if (targetX < mid) return i - 1;
+      prevW = w;
+    }
+    return text.length;
+  }
+
+  function ensureCaretVisible() {
+    if (!dom.input) return;
+    const text = dom.input.value || '';
+    const clientW = dom.input.clientWidth || 0;
+    if (clientW <= 0) return;
+    const prefixWidth = measureInputTextWidth(text.slice(0, clampCaretIndex(caretIndex)));
+    const margin = 18;
+    const curScroll = dom.input.scrollLeft || 0;
+    if (prefixWidth < curScroll + margin) {
+      dom.input.scrollLeft = Math.max(0, prefixWidth - margin);
+    } else if (prefixWidth > curScroll + clientW - margin) {
+      dom.input.scrollLeft = Math.max(0, prefixWidth - clientW + margin);
+    }
+  }
+
   function syncCaretPosition() {
     if (!dom.input) return;
     const text = dom.input.value || '';
+    caretIndex = clampCaretIndex(caretIndex);
     if (!text) {
       searchMirror.textContent = '';
       searchCaret.style.left = '0px';
       return;
     }
-    const textWidth = measureInputTextWidth(text);
+    const prefix = text.slice(0, caretIndex);
+    const prefixWidth = measureInputTextWidth(prefix);
     const scrollLeft = dom.input.scrollLeft || 0;
     const maxLeft = dom.input.clientWidth > 4 ? dom.input.clientWidth - 3 : Infinity;
-    const leftPx = Math.min(maxLeft, Math.max(0, textWidth - scrollLeft + 1));
+    const leftPx = Math.min(maxLeft, Math.max(0, prefixWidth - scrollLeft + 1));
     searchCaret.style.left = `${Math.round(leftPx * 10) / 10}px`;
+  }
+
+  function updateTextLoupe() {
+    if (!dom.input || !dom.input.isConnected) return;
+    const text = dom.input.value || '';
+    if (!text) {
+      searchLoupe.hidden = true;
+      return;
+    }
+    caretIndex = clampCaretIndex(caretIndex);
+    const beforeText = text.slice(0, caretIndex);
+    const afterText = text.slice(caretIndex);
+    loupeBefore.textContent = beforeText;
+    loupeAfter.textContent = afterText;
+    searchLoupe.hidden = false;
+
+    const inputRect = dom.input.getBoundingClientRect();
+    const prefixW = measureInputTextWidth(beforeText);
+    const scrollLeft = dom.input.scrollLeft || 0;
+    const relX = Math.max(0, Math.min(inputRect.width || 220, prefixW - scrollLeft));
+    const caretScreenX = inputRect.left + relX;
+
+    const vw = typeof window !== 'undefined' && window.innerWidth ? window.innerWidth : 360;
+    const loupeW = searchLoupe.offsetWidth || Math.min(232, vw - 24);
+    const loupeLeft = Math.max(12, Math.min(vw - loupeW - 12, caretScreenX - loupeW / 2));
+    const loupeTop = Math.max(8, inputRect.top - 58);
+    searchLoupe.style.left = `${Math.round(loupeLeft)}px`;
+    searchLoupe.style.top = `${Math.round(loupeTop)}px`;
+
+    const arrowLeft = Math.max(18, Math.min(loupeW - 18, caretScreenX - loupeLeft));
+    loupeArrow.style.left = `${Math.round(arrowLeft)}px`;
+
+    const viewportW = loupeViewport.clientWidth || (loupeW - 4);
+    const beforeRectW =
+      typeof loupeBefore.getBoundingClientRect === 'function'
+        ? loupeBefore.getBoundingClientRect().width
+        : 0;
+    const beforeW = beforeRectW || measureInputTextWidth(beforeText) * 1.5;
+    const shiftX = viewportW / 2 - beforeW - 1.25;
+    loupeTrack.style.transform = `translateX(${Math.round(shiftX * 10) / 10}px)`;
+  }
+
+  function hideTextLoupe() {
+    loupeActive = false;
+    searchLoupe.hidden = true;
+  }
+
+  function placeCaretAtClientX(clientX, { cancelPendingClear = true } = {}) {
+    if (!dom.input) return;
+    caretIndex = findCaretIndexAtClientX(clientX);
+    if (cancelPendingClear) {
+      caretModeActive = true;
+      delete dom.input.dataset.pendingClear;
+      dom.input.classList.remove('is-marked');
+    }
+    ensureCaretVisible();
+    try {
+      dom.input.setSelectionRange?.(caretIndex, caretIndex);
+    } catch {
+      // Ignorer på readOnly eller test-input
+    }
+    syncSearchCaretState();
   }
 
   const clearSearchBtn = document.createElement('button');
@@ -2544,8 +2680,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
   function openThumbKeyboard() {
     if (!isThumbKbEnabled()) return;
+    const wasOpen = thumbKbOpen;
     if (dom.input) {
-      if (appState.selectedSpecies && dom.input.value) {
+      if (!wasOpen && !caretModeActive && appState.selectedSpecies && dom.input.value) {
         dom.input.dataset.pendingClear = 'true';
       }
       if (document.activeElement === dom.input) {
@@ -2574,6 +2711,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       document.body.classList.contains('felt-thumb-kb-open');
     thumbKbOpen = false;
     userWantsOsKb = false;
+    hideTextLoupe();
     thumbKbWrap.hidden = true;
     document.body.classList.remove('felt-kb-open', 'felt-thumb-kb-open');
     document.documentElement.style.removeProperty('--felt-vvh');
@@ -2648,11 +2786,117 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   if (dom.input) {
     // Åpne tastatur kun ved eksplisitt brukertrykk i søkefeltet (ikke ved
     // programmatisk .focus() etter observasjonsregistrering!). Når eget
-    // tommeltastatur er aktivt, blokkeres fokus og standardhendelser slik at
-    // iOS/Android aldri fremkaller systemtastaturet.
-    const handleUserActivateSearch = (e) => {
+    // tommeltastatur er aktivt, blokkeres systemtastaturet, medan trykk og dra
+    // i søkefeltet plasserer markøren (med iOS-inspirert forstørringslupe).
+    let activeSearchPointerId = null;
+    let searchHoldTimer = null;
+    let searchPressStartX = 0;
+    let searchPressStartY = 0;
+    let searchLatestX = 0;
+    let searchPressedWithPendingClear = false;
+    let searchPressedWithSelected = false;
+    let searchWasKbOpenOnDown = false;
+    let lastSearchPointerUpTs = 0;
+
+    function clearSearchHoldTimer() {
+      if (searchHoldTimer) {
+        clearTimeout(searchHoldTimer);
+        searchHoldTimer = null;
+      }
+    }
+
+    function activateSearchLoupe(clientX) {
+      if (!dom.input || !(dom.input.value || '').length) return;
+      clearSearchHoldTimer();
+      loupeActive = true;
+      placeCaretAtClientX(clientX, { cancelPendingClear: true });
+      updateTextLoupe();
+    }
+
+    function finishSearchPointer(ev, cancelled = false) {
+      if (activeSearchPointerId === null || (ev && ev.pointerId !== undefined && ev.pointerId !== activeSearchPointerId)) {
+        return;
+      }
+      clearSearchHoldTimer();
+      const wasLoupe = loupeActive;
+      activeSearchPointerId = null;
+      window.removeEventListener('pointermove', onSearchPointerMove);
+      window.removeEventListener('pointerup', onSearchPointerUp);
+      window.removeEventListener('pointercancel', onSearchPointerCancel);
+
+      if (wasLoupe) {
+        hideTextLoupe();
+        if (!cancelled && ev && typeof ev.clientX === 'number') {
+          placeCaretAtClientX(ev.clientX, { cancelPendingClear: true });
+        }
+      } else if (!cancelled && ev && typeof ev.clientX === 'number') {
+        lastSearchPointerUpTs = Date.now();
+        if (isThumbKbEnabled()) {
+          const keepReplaceMode =
+            !searchWasKbOpenOnDown && (searchPressedWithPendingClear || searchPressedWithSelected);
+          if (!keepReplaceMode) {
+            placeCaretAtClientX(ev.clientX, { cancelPendingClear: true });
+          }
+        } else {
+          setTimeout(() => {
+            if (typeof dom.input?.selectionStart === 'number') {
+              caretIndex = dom.input.selectionStart;
+              syncCaretPosition();
+            }
+          }, 0);
+        }
+      }
+    }
+
+    function onSearchPointerMove(ev) {
+      if (activeSearchPointerId === null || (ev.pointerId !== undefined && ev.pointerId !== activeSearchPointerId)) return;
+      searchLatestX = ev.clientX;
+      if (loupeActive) {
+        if (ev.cancelable) ev.preventDefault();
+        placeCaretAtClientX(ev.clientX, { cancelPendingClear: true });
+        updateTextLoupe();
+        return;
+      }
+      const dx = Math.abs(ev.clientX - searchPressStartX);
+      const dy = Math.abs(ev.clientY - searchPressStartY);
+      if (dy > 18 && dx < 10) {
+        clearSearchHoldTimer();
+        return;
+      }
+      if (dx >= 6 && (dom.input.value || '').length > 0) {
+        if (ev.cancelable) ev.preventDefault();
+        activateSearchLoupe(ev.clientX);
+      }
+    }
+
+    function onSearchPointerUp(ev) {
+      finishSearchPointer(ev, false);
+    }
+
+    function onSearchPointerCancel(ev) {
+      finishSearchPointer(ev, true);
+    }
+
+    dom.input.addEventListener('touchstart', (e) => {
+      if (isThumbKbEnabled() && e.cancelable) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    dom.input.addEventListener('contextmenu', (e) => {
+      if (isThumbKbEnabled() || loupeActive) {
+        e.preventDefault();
+      }
+    });
+
+    dom.input.addEventListener('pointerdown', (e) => {
+      if (e.button && e.button !== 0) return;
+      searchWasKbOpenOnDown = thumbKbOpen;
+      searchPressedWithPendingClear = dom.input.dataset.pendingClear === 'true';
+      searchPressedWithSelected = Boolean(appState.selectedSpecies);
+
       if (isThumbKbEnabled()) {
-        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        if (e.cancelable) e.preventDefault();
         if (document.activeElement === dom.input) {
           dom.input.blur();
         }
@@ -2662,21 +2906,92 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         updateKeyboardViewport();
         setTimeout(updateKeyboardViewport, 140);
       }
-    };
-    dom.input.addEventListener('touchstart', handleUserActivateSearch, { passive: false });
-    dom.input.addEventListener('pointerdown', handleUserActivateSearch);
+
+      if ((dom.input.value || '').length > 0 && typeof e.clientX === 'number') {
+        clearSearchHoldTimer();
+        activeSearchPointerId = e.pointerId !== undefined ? e.pointerId : 1;
+        searchPressStartX = e.clientX;
+        searchPressStartY = e.clientY || 0;
+        searchLatestX = e.clientX;
+        try {
+          dom.input.setPointerCapture?.(e.pointerId);
+        } catch {
+          // Ignorer dersom nettlesar ikkje stør pointer capture
+        }
+        searchHoldTimer = setTimeout(() => {
+          activateSearchLoupe(searchLatestX);
+        }, 210);
+        window.addEventListener('pointermove', onSearchPointerMove);
+        window.addEventListener('pointerup', onSearchPointerUp);
+        window.addEventListener('pointercancel', onSearchPointerCancel);
+      }
+    });
+
     dom.input.addEventListener('mousedown', (e) => {
       if (isThumbKbEnabled()) e.preventDefault();
     });
-    dom.input.addEventListener('click', handleUserActivateSearch);
+
+    dom.input.addEventListener('click', (e) => {
+      const recentlyHandled = Date.now() - lastSearchPointerUpTs < 450;
+      const wasKbOpen = thumbKbOpen;
+      const hadPendingOrSelected =
+        dom.input.dataset.pendingClear === 'true' || Boolean(appState.selectedSpecies);
+
+      if (isThumbKbEnabled()) {
+        if (e.cancelable) e.preventDefault();
+        if (!wasKbOpen) openThumbKeyboard();
+        if (!recentlyHandled && (e.clientX !== 0 || e.clientY !== 0) && (dom.input.value || '').length > 0) {
+          const keepReplaceMode = !wasKbOpen && hadPendingOrSelected;
+          if (!keepReplaceMode) {
+            placeCaretAtClientX(e.clientX, { cancelPendingClear: true });
+          }
+        }
+      } else {
+        userWantsOsKb = true;
+        updateKeyboardViewport();
+        setTimeout(() => {
+          updateKeyboardViewport();
+          if (typeof dom.input?.selectionStart === 'number') {
+            caretIndex = dom.input.selectionStart;
+            syncCaretPosition();
+          }
+        }, 0);
+      }
+    });
+
     if (searchWrap) {
       searchWrap.addEventListener('click', (e) => {
         if (!isThumbKbEnabled()) return;
-        if (e.target.closest('button')) return;
-        handleUserActivateSearch(e);
+        if (e.target.closest('button') || e.target === dom.input) return;
+        if (e.cancelable) e.preventDefault();
+        if (!thumbKbOpen) openThumbKeyboard();
       });
     }
-    dom.input.addEventListener('input', syncCaretPosition);
+
+    dom.input.addEventListener('input', () => {
+      if (!isDispatchingThumbInput) {
+        if (
+          typeof document !== 'undefined' &&
+          document.activeElement === dom.input &&
+          typeof dom.input.selectionStart === 'number'
+        ) {
+          caretIndex = dom.input.selectionStart;
+        } else {
+          caretIndex = (dom.input.value || '').length;
+        }
+        if (!(dom.input.value || '').length) {
+          caretModeActive = false;
+        }
+      }
+      syncCaretPosition();
+    });
+
+    dom.input.addEventListener('keyup', () => {
+      if (!isThumbKbEnabled() && typeof dom.input.selectionStart === 'number') {
+        caretIndex = dom.input.selectionStart;
+        syncCaretPosition();
+      }
+    });
     dom.input.addEventListener('scroll', syncCaretPosition);
     dom.input.addEventListener('focus', () => {
       if (isThumbKbEnabled()) {
@@ -2684,6 +2999,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       }
     });
     dom.input.addEventListener('blur', () => {
+      hideTextLoupe();
       if (!thumbKbOpen) {
         userWantsOsKb = false;
         setTimeout(updateKeyboardViewport, 120);
@@ -2696,8 +3012,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   if (resultsEl) {
     resultsEl.addEventListener('click', (e) => {
       if (e.target.closest('.result-item')) {
+        caretModeActive = false;
         queueAgeScrollAnim('intro');
         setTimeout(() => {
+          caretIndex = (dom.input?.value || '').length;
           closeKeyboard();
           syncAll();
         }, 0);
@@ -2719,6 +3037,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         chooseItem(idx, appState, dom, callbacks);
         pickedSpecies = true;
       }
+      caretModeActive = false;
+      caretIndex = (dom.input.value || '').length;
       if (pickedSpecies) {
         queueAgeScrollAnim('intro');
       }
@@ -2729,31 +3049,51 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
     const pending = dom.input.dataset.pendingClear === 'true';
     const hasSelection =
+      !caretModeActive &&
       typeof dom.input.selectionStart === 'number' &&
       typeof dom.input.selectionEnd === 'number' &&
       dom.input.selectionEnd > dom.input.selectionStart &&
       dom.input.selectionStart === 0 &&
       dom.input.selectionEnd === dom.input.value.length;
 
+    const currentVal = dom.input.value || '';
+    caretIndex = clampCaretIndex(caretIndex);
+
     if (key === 'BACKSPACE') {
       if (pending || hasSelection) {
         dom.input.value = '';
-      } else {
-        dom.input.value = dom.input.value.slice(0, -1);
+        caretIndex = 0;
+        caretModeActive = false;
+      } else if (caretIndex > 0) {
+        dom.input.value = currentVal.slice(0, caretIndex - 1) + currentVal.slice(caretIndex);
+        caretIndex -= 1;
+        caretModeActive = dom.input.value.length > 0;
       }
     } else {
       if (pending || hasSelection) {
         dom.input.value = key;
+        caretIndex = key.length;
+        caretModeActive = true;
       } else {
-        dom.input.value += key;
+        dom.input.value = currentVal.slice(0, caretIndex) + key + currentVal.slice(caretIndex);
+        caretIndex += key.length;
+        caretModeActive = true;
       }
     }
 
     delete dom.input.dataset.pendingClear;
-    if (dom.input.scrollWidth > dom.input.clientWidth) {
-      dom.input.scrollLeft = dom.input.scrollWidth;
+    try {
+      dom.input.setSelectionRange?.(caretIndex, caretIndex);
+    } catch {
+      // Ignorer på readOnly eller test-input
     }
-    dom.input.dispatchEvent(new Event('input', { bubbles: true }));
+    ensureCaretVisible();
+    isDispatchingThumbInput = true;
+    try {
+      dom.input.dispatchEvent(new Event('input', { bubbles: true }));
+    } finally {
+      isDispatchingThumbInput = false;
+    }
     syncAll();
   }
 
@@ -2769,6 +3109,56 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     backspaceRepeatTimer = null;
   }
 
+  const spaceBtn = thumbKbWrap.querySelector('#felt-kb-space-btn');
+  let spaceHoldTimer = null;
+  let spaceTrackpadActive = false;
+  let suppressNextSpaceClick = false;
+  let spacePointerId = null;
+  let spaceStartX = 0;
+  let spaceStartY = 0;
+  let spaceStartCaret = 0;
+
+  function endSpaceTrackpad() {
+    clearTimeout(spaceHoldTimer);
+    spaceHoldTimer = null;
+    if (spacePointerId !== null) {
+      window.removeEventListener('pointermove', onSpacePointerMove);
+      window.removeEventListener('pointerup', onSpacePointerUp);
+      window.removeEventListener('pointercancel', onSpacePointerUp);
+    }
+    spacePointerId = null;
+    if (spaceTrackpadActive) {
+      spaceTrackpadActive = false;
+      spaceBtn?.classList.remove('is-trackpad');
+      hideTextLoupe();
+    }
+  }
+
+  function onSpacePointerMove(ev) {
+    if (spacePointerId === null || (ev.pointerId !== undefined && ev.pointerId !== spacePointerId)) return;
+    if (!spaceTrackpadActive) {
+      if (
+        Math.abs(ev.clientX - spaceStartX) > 12 ||
+        Math.abs(ev.clientY - spaceStartY) > 12
+      ) {
+        clearTimeout(spaceHoldTimer);
+        spaceHoldTimer = null;
+      }
+      return;
+    }
+    if (ev.cancelable) ev.preventDefault();
+    const charStep = Math.round((ev.clientX - spaceStartX) / 14);
+    caretIndex = clampCaretIndex(spaceStartCaret + charStep);
+    ensureCaretVisible();
+    syncSearchCaretState();
+    updateTextLoupe();
+  }
+
+  function onSpacePointerUp(ev) {
+    if (spacePointerId !== null && ev && ev.pointerId !== undefined && ev.pointerId !== spacePointerId) return;
+    endSpaceTrackpad();
+  }
+
   thumbKbWrap.addEventListener('pointerdown', (e) => {
     const keyBtn = e.target.closest('[data-kb-key]');
     if (!keyBtn) return;
@@ -2778,6 +3168,26 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       backspaceHoldTimer = setTimeout(() => {
         backspaceRepeatTimer = setInterval(() => handleThumbKey('BACKSPACE'), 75);
       }, 380);
+    } else if (key === ' ' && (dom.input?.value || '').length > 0) {
+      endSpaceTrackpad();
+      spacePointerId = e.pointerId !== undefined ? e.pointerId : 1;
+      spaceStartX = e.clientX || 0;
+      spaceStartY = e.clientY || 0;
+      spaceStartCaret = clampCaretIndex(caretIndex);
+      spaceHoldTimer = setTimeout(() => {
+        spaceTrackpadActive = true;
+        suppressNextSpaceClick = true;
+        caretModeActive = true;
+        delete dom.input.dataset.pendingClear;
+        dom.input.classList.remove('is-marked');
+        spaceBtn?.classList.add('is-trackpad');
+        loupeActive = true;
+        syncSearchCaretState();
+        updateTextLoupe();
+      }, 260);
+      window.addEventListener('pointermove', onSpacePointerMove);
+      window.addEventListener('pointerup', onSpacePointerUp);
+      window.addEventListener('pointercancel', onSpacePointerUp);
     }
   });
   thumbKbWrap.addEventListener('pointerup', clearBackspaceRepeat);
@@ -2787,6 +3197,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   thumbKbWrap.addEventListener('click', (e) => {
     const keyBtn = e.target.closest('[data-kb-key]');
     if (keyBtn) {
+      if (keyBtn.dataset.kbKey === ' ' && suppressNextSpaceClick) {
+        suppressNextSpaceClick = false;
+        return;
+      }
       handleThumbKey(keyBtn.dataset.kbKey);
       return;
     }
@@ -3849,9 +4263,24 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       unknownBtn.classList.toggle('has-value', isUnk);
     }
 
+    syncSearchCaretState();
+
+    const countObs = (appState.observations || []).length;
+    navListBadge.hidden = countObs === 0;
+    navListBadge.textContent = String(countObs);
+    if (activeSheetKind === 'list') {
+      sheetTitle.textContent = t('felt.sheet.list_title', { n: countObs });
+    }
+  }
+
+  function syncSearchCaretState() {
     clearSearchBtn.hidden = !(dom.input && dom.input.value.trim().length > 0);
+    if (dom.input && dom.input.dataset.pendingClear === 'true') {
+      caretModeActive = false;
+    }
     const isSpeciesMarked = Boolean(
       dom.input &&
+      !caretModeActive &&
       (dom.input.dataset.pendingClear === 'true' ||
         appState.selectedSpecies ||
         dom.input.classList.contains('species-selected'))
@@ -3863,13 +4292,6 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         'is-marked',
         Boolean(dom.input.dataset.pendingClear === 'true' && dom.input.value.trim().length > 0)
       );
-    }
-
-    const countObs = (appState.observations || []).length;
-    navListBadge.hidden = countObs === 0;
-    navListBadge.textContent = String(countObs);
-    if (activeSheetKind === 'list') {
-      sheetTitle.textContent = t('felt.sheet.list_title', { n: countObs });
     }
   }
 
@@ -4302,6 +4724,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   clearSearchBtn.addEventListener('mousedown', (e) => e.preventDefault());
   clearSearchBtn.addEventListener('click', () => {
     if (!dom.input) return;
+    caretIndex = 0;
+    caretModeActive = false;
+    hideTextLoupe();
     dom.input.value = '';
     dom.input.dispatchEvent(new Event('input', { bubbles: true }));
     if (isThumbKbEnabled()) {
@@ -4704,11 +5129,15 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   });
   document.addEventListener('tale:art-valgt', () => {
     if (!card.isConnected) return;
+    caretModeActive = false;
+    caretIndex = (dom.input?.value || '').length;
     queueAgeScrollAnim('intro');
     syncAll();
   });
   document.addEventListener('tale:sokt', () => {
     if (!card.isConnected) return;
+    caretModeActive = false;
+    caretIndex = (dom.input?.value || '').length;
     syncAll();
     syncCaretPosition();
   });

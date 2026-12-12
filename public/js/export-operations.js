@@ -2,7 +2,7 @@
  * Eksport-modul for CSV-eksport, kopiering og sletting av observasjoner
  */
 
-import { toCsv } from './observations.js?v=0.3.2';
+import { toCsv } from './observations.js?v=0.3.3';
 import { flashButton, showToast } from './ui.js';
 import { appendSentBatch, loadAoDirectAutoClear, isNynorsk } from './storage.js';
 import { loadSpeciesGroupsIndex } from './api.js?v=v1.75.5';
@@ -11,7 +11,7 @@ import { isOfflineMode } from './offline-db.js';
 import { hentAktivFellestur } from './fellestur-client.js';
 import { aktivInnhentetListe } from './arbeidsliste-lokal.js';
 import { kontoKontekst, sammeKontoKontekst } from './arbeidsliste-sesjon.js';
-import { finnAo2FelterForLista, hentAo2FeltLabels } from './ao2-fields.js?v=0.3.2';
+import { finnAo2FelterForLista, hentAo2FeltLabels } from './ao2-fields.js?v=0.3.3';
 
 let senderTilAo = false;
 const UAVKLARTE_AO_FUNN = 'ao_uavklarte_funn_v1';
@@ -408,13 +408,27 @@ export async function handleCopyAndOpen(observations, dom) {
   }
 }
 
+const AO3_IMPORT_URL = 'https://mobil.artsobservasjoner.no/contribute/import';
+
 export async function handleCopyAo3(observations, dom) {
   if (!observations || !observations.length) return;
   const csv = toCsv(observations, { ao3: true });
   if (!csv) return;
+  let fane = null;
   try {
-    await copyToClipboard(csv);
-    if (dom && dom.copyAo3Btn) flashButton(dom.copyAo3Btn, t('export.flash_copied'));
+    const kopiering = copyToClipboard(csv);
+    // Opna fana medan nettlesaren framleis reknar det som eit brukarklikk.
+    if (typeof window !== 'undefined' && typeof window.open === 'function') {
+      fane = window.open('about:blank', '_blank');
+      if (fane) fane.opener = null;
+    }
+    await kopiering;
+    if (fane && !fane.closed && fane.location && typeof fane.location.replace === 'function') {
+      fane.location.replace(AO3_IMPORT_URL);
+    } else if (typeof window !== 'undefined' && typeof window.open === 'function') {
+      window.open(AO3_IMPORT_URL, '_blank', 'noopener');
+    }
+    if (dom && dom.copyAo3Btn) flashButton(dom.copyAo3Btn, t('export.flash_opened'));
     showToast(t('export.ao3_copied'));
     fetch('/api/log-export', {
       method: 'POST',
@@ -423,6 +437,7 @@ export async function handleCopyAo3(observations, dom) {
       keepalive: true,
     }).catch(() => {});
   } catch (e) {
+    fane?.close?.();
     console.warn('Kunne ikke kopiere AO3-CSV til utklippstavlen', e);
     showToast(t('export.clipboard_failed'));
   }
@@ -480,7 +495,7 @@ function visAo3Reserve(dom, utvalg, gyldig, opts = {}) {
       kopier.disabled = false;
       return;
     }
-    const adresse = 'https://mobil.artsobservasjoner.no/contribute/import';
+    const adresse = AO3_IMPORT_URL;
     melding.textContent = t('export.ao3_copied');
     if (fane && !fane.closed) {
       fane.location.replace(adresse);

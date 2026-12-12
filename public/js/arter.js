@@ -47,7 +47,7 @@ import {
   updateCreateSiteBtnVisibility,
   initCreateSite,
 } from './location.js?v=v1.75.5';
-import { renderObservations } from './observations.js?v=0.3.2';
+import { renderObservations } from './observations.js?v=0.3.3';
 import { samleFunnPerLokalitet } from './funn-kart.js';
 import { getVisitTimeSpan, isVisitLocked, visitExists, findOpenVisitId } from './visits.js';
 import { apneGruppeRedigering, lagreVentendeKartvalg, hentOgFjernVentendeKartvalg } from './gruppe-redigering.js?v=v1.75.5';
@@ -67,8 +67,8 @@ import {
   handleDirectSend,
   oppdaterAoKoHint,
   aoSendingPagar,
-} from './export-operations.js?v=0.3.2';
-import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.3.2';
+} from './export-operations.js?v=0.3.3';
+import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.3.3';
 import { openShareDialog } from './share.js';
 import { initAutocomplete } from './autocomplete.js?v=v1.75.5';
 import { initArbeidslisteOverforing } from './arbeidsliste-overforing.js?v=v1.75.5';
@@ -84,7 +84,7 @@ import { checkRarity } from './rarity.js';
 import { fyllArtsgruppeSkjema, artsgruppeVisningsnavn } from './gruppe-skjema.js?v=v1.75.5';
 import { initArtsgruppeVelger, urlForArtsgruppe } from './species-group-nav.js?v=v1.75.5';
 import { initTale } from './tale.js?v=v1.75.5';
-import { initFeltLayout } from './felt-layout.js?v=v1.75.38';
+import { initFeltLayout } from './felt-layout.js?v=0.3.3';
 import { hentAktivFellestur, forlatFellestur } from './fellestur-client.js';
 import { lastSpeil } from './fellestur-sync.js';
 import { lukkInnhentetListe } from './arbeidsliste-lokal.js';
@@ -743,6 +743,10 @@ function setupEventListeners() {
       if (dom.input.dataset.pendingClear === 'true') {
         delete dom.input.dataset.pendingClear;
         appState.selectedSpecies = null;
+        dom.input.classList.remove('species-selected');
+      } else if (appState.selectedSpecies) {
+        appState.selectedSpecies = null;
+        dom.input.classList.remove('species-selected');
       }
       clearTimeout(appState.debounceTimer);
       appState.debounceTimer = setTimeout(() => {

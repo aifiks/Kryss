@@ -517,7 +517,7 @@ export default {
   'index.ao_direct_auto_clear': 'Tøm listen automatisk ved vellykket sending',
   'index.ao_login_cta': 'Publiser med ett trykk – logg inn',
   'index.copy_open_btn': 'Kopier & åpne AO-import',
-  'index.copy_ao3_btn': 'Kopier for AO3',
+  'index.copy_ao3_btn': 'Kopier & åpne AO3-import',
   'index.share_btn': 'Del funnene',
   'index.clear_btn': 'Tøm liste',
   'index.photo_edit_btn': '✂️ Beskjær og juster',

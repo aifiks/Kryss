@@ -2141,6 +2141,82 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
     expect(feltCss).toContain('body.layout-tommel.page-report.felt-after-mode .tablet-input-column');
     expect(feltCss).toMatch(/\.felt-mini-map-card\s*\{[^}]*min-height:\s*0;/s);
   });
+
+  it('lèt brukaren trykkja ein stad inni eit ord i artssøket for å setja inn og sletta bokstavar der', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildReportDom();
+    initFeltLayout({ observations: [], selectedSpecies: null }, dom, {});
+
+    const kbWrap = document.getElementById('felt-thumb-kb');
+    const caret = document.querySelector('.felt-search-caret');
+
+    // Skriv "gråås" (mangler 'g' i "grågås")
+    dom.input.click();
+    for (const ch of ['g', 'r', 'å', 'å', 's']) {
+      kbWrap.querySelector(`[data-kb-key="${ch}"]`).click();
+    }
+    expect(dom.input.value).toBe('gråås');
+
+    // jsdom fallback bruker 9 px per teikn -> etter "grå" (indeks 3) er ~27 px
+    dom.input.getBoundingClientRect = () => ({ left: 40, top: 100, width: 200, height: 38, right: 240, bottom: 138 });
+    dom.input.dispatchEvent(new MouseEvent('click', { clientX: 40 + 27, clientY: 115, bubbles: true }));
+
+    expect(caret.hidden).toBe(false);
+    expect(parseFloat(caret.style.left)).toBeCloseTo(28, 0);
+
+    // Set inn 'g' akkurat der markøren står -> "grågås"
+    kbWrap.querySelector('[data-kb-key="g"]').click();
+    expect(dom.input.value).toBe('grågås');
+    expect(parseFloat(caret.style.left)).toBeCloseTo(37, 0);
+
+    // BACKSPACE slettar 'g'-en me nettopp sette inn, ikkje 's' på slutten
+    kbWrap.querySelector('[data-kb-key="BACKSPACE"]').click();
+    expect(dom.input.value).toBe('gråås');
+  });
+
+  it('viser iOS-inspirert forstørringslupe ved finplassering av markør og oppdaterer markørposisjon ved dra', () => {
+    vi.useFakeTimers();
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildReportDom();
+      dom.input.value = 'Svarttrost';
+      dom.input.classList.add('species-selected');
+      initFeltLayout(
+        { observations: [], selectedSpecies: { taxonName: 'Svarttrost' } },
+        dom,
+        {},
+      );
+
+      dom.input.getBoundingClientRect = () => ({ left: 40, top: 160, width: 220, height: 38, right: 260, bottom: 198 });
+      const loupe = document.getElementById('felt-text-loupe');
+      expect(loupe).not.toBeNull();
+      expect(loupe.hidden).toBe(true);
+
+      // Hald inne på artssøket -> forstørringslupa dukkar opp etter kort hald
+      dom.input.dispatchEvent(new MouseEvent('pointerdown', { clientX: 40 + 45, clientY: 175, bubbles: true }));
+      vi.advanceTimersByTime(220);
+
+      expect(loupe.hidden).toBe(false);
+      expect(loupe.querySelector('.felt-text-loupe-before').textContent).toBe('Svart');
+      expect(loupe.querySelector('.felt-text-loupe-after').textContent).toBe('trost');
+      expect(dom.input.dataset.pendingClear).toBeUndefined();
+
+      // Dra mot venstre til etter "Sv" (18 px) -> forstørra tekst følgjer markøren
+      window.dispatchEvent(new MouseEvent('pointermove', { clientX: 40 + 18, clientY: 175, bubbles: true }));
+      expect(loupe.querySelector('.felt-text-loupe-before').textContent).toBe('Sv');
+      expect(loupe.querySelector('.felt-text-loupe-after').textContent).toBe('arttrost');
+
+      // Slepp fingeren -> lupa forsvinn, markøren står att på indeks 2
+      window.dispatchEvent(new MouseEvent('pointerup', { clientX: 40 + 18, clientY: 175, bubbles: true }));
+      expect(loupe.hidden).toBe(true);
+
+      const kbWrap = document.getElementById('felt-thumb-kb');
+      kbWrap.querySelector('[data-kb-key="x"]').click();
+      expect(dom.input.value).toBe('Svxarttrost');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 

@@ -1,5 +1,13 @@
 # Endringslogg – Kryss
 
+## [0.3.3] - 2026-12-12
+### Lagt til
+- Høve til å trykkja ein stad inni eit ord i artssøket for å plassera markøren og setja inn eller sletta bokstavar akkurat der.
+- iOS-inspirert finplassering av markør med forstørringslupe over artssøket når du held og dreg over teksten (eller held inne mellomromstasten).
+
+### Endra
+- «Kopier for AO3» heiter no «Kopier & opne AO3-import» og opnar AO3 si importside automatisk etter kopiering.
+
 ## [0.3.2] - 2026-12-12
 ### Endra
 - Endra knappen «Publiser til AO» til «Publiser på AO».

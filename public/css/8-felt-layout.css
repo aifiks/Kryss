@@ -1199,6 +1199,14 @@ body.layout-tommel.page-report #search {
   box-shadow: none !important;
   padding: 0 !important;
   margin: 0 !important;
+  touch-action: pan-y;
+}
+
+body.layout-tommel.page-report.felt-thumb-kb-open #search {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 body.layout-tommel.page-report #search::placeholder {
@@ -1254,6 +1262,78 @@ body.layout-tommel.page-report.felt-thumb-kb-open .felt-search-caret:not([hidden
 @keyframes felt-caret-blink {
   0%, 49% { opacity: 1; }
   50%, 100% { opacity: 0; }
+}
+
+/* iOS-inspirert forstørringslupe for finplassering av markør i artssøk */
+.felt-text-loupe {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 9500;
+  width: min(232px, calc(100vw - 24px));
+  height: 48px;
+  border-radius: 24px;
+  background: var(--felt-surface);
+  border: 2px solid var(--felt-warm);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34), 0 2px 6px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.felt-text-loupe[hidden] {
+  display: none !important;
+}
+
+.felt-text-loupe-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 22px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+
+.felt-text-loupe-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  white-space: pre;
+  font-family: var(--felt-sans);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--felt-ink);
+  will-change: transform;
+}
+
+.felt-text-loupe-caret {
+  display: inline-block;
+  width: 2.5px;
+  height: 28px;
+  border-radius: 1.5px;
+  background: var(--felt-warm);
+  flex-shrink: 0;
+}
+
+.felt-text-loupe-arrow {
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  background: var(--felt-surface);
+  border-right: 2px solid var(--felt-warm);
+  border-bottom: 2px solid var(--felt-warm);
+  transform: rotate(45deg);
+}
+
+.felt-kb-key.is-space.is-trackpad {
+  background: var(--felt-warm-soft) !important;
+  color: var(--felt-warm) !important;
+  border-color: var(--felt-warm) !important;
 }
 
 .felt-clear-search,
