@@ -1,28 +1,34 @@
 import { test, expect } from '../fixtures';
 
-// Smoke E2E: Verifiser at siden laster og hovedelementene vises
+// Smoke E2E: Verifiser at Kryss laster og hovedelementene i tommelmodus vises
 
 test('@smoke side laster', async ({ page }) => {
   const base = process.env.BASE_URL || 'http://localhost:3000';
   await page.goto(base);
 
   // Verifiser at siden har lastet med tittel
-  await expect(page).toHaveTitle(/Enkel-AO/);
+  await expect(page).toHaveTitle(/Kryss/);
 
-  // Verifiser at viktige elementer er synlige
-  await expect(page.locator('#loc-btn')).toBeVisible();
+  // Verifiser at viktige elementer i tommelmodus er synlige
+  await expect(page.locator('#felt-location-map-card')).toBeVisible();
   await expect(page.locator('#search')).toBeVisible();
-  await expect(page.locator('#count')).toBeVisible();
+  await expect(page.locator('#felt-bottom-nav')).toBeVisible();
 });
 
-// Artssøk-tester (krever mock-server eller ekte API)
+// Artssøk-tester (med systemtastatur aktivert via innstilling for direkte input)
 test.describe('Artssøk', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('ao_thumb_kb_v2', 'off');
+      localStorage.setItem('selectedLocation', 'Teststed');
+      localStorage.setItem('selectedLocationId', '1');
+    });
+  });
+
   test('viser søkefelt og kan skrive i det', async ({ page }) => {
     const base = process.env.BASE_URL || 'http://localhost:3000';
     await page.goto(base);
 
-    // Fyll inn lokasjon først
-    await page.fill('#place', 'Teststed');
     const searchInput = page.locator('#search');
     await expect(searchInput).toBeVisible();
     await expect(searchInput).toBeEmpty();
@@ -36,7 +42,6 @@ test.describe('Artssøk', () => {
     const base = process.env.BASE_URL || 'http://localhost:3000';
     await page.goto(base);
 
-    await page.fill('#place', 'Teststed');
     const searchInput = page.locator('#search');
     await searchInput.fill('meis');
 
@@ -44,11 +49,9 @@ test.describe('Artssøk', () => {
     const resultsList = page.locator('#results');
     await expect(resultsList).toBeVisible({ timeout: 5000 });
 
-    // Sjekk at vi har fått minst ett resultat
     const resultItems = resultsList.locator('.result-item');
     await expect(resultItems.first()).toBeVisible({ timeout: 5000 });
 
-    // Forventet: Blåmeis, Kjøttmeis, Svartmeis (i mock-data)
     const count = await resultItems.count();
     expect(count).toBeGreaterThan(0);
   });
@@ -57,42 +60,26 @@ test.describe('Artssøk', () => {
     const base = process.env.BASE_URL || 'http://localhost:3000';
     await page.goto(base);
 
-    await page.fill('#place', 'Teststed');
     const searchInput = page.locator('#search');
-    // Søk etter noe som ikke finnes
     await searchInput.fill('xyznonexistent123');
-
-    // Vent litt på API-kallet
     await page.waitForTimeout(500);
 
-    // Sjekk at "ingen treff"-melding vises eller at listen er tom
-    const emptyMsg = page.locator('#empty-msg');
     const resultsList = page.locator('#results');
-
-    // Enten vises tom-melding, eller listen er tom
     const isEmpty = await resultsList.locator('.result-item').count() === 0;
-    if (isEmpty) {
-      // OK - ingen resultater
-      expect(isEmpty).toBe(true);
-    }
+    expect(isEmpty).toBe(true);
   });
 
   test('kan velge art fra resultatlisten', async ({ page }) => {
     const base = process.env.BASE_URL || 'http://localhost:3000';
     await page.goto(base);
 
-    await page.fill('#place', 'Teststed');
     const searchInput = page.locator('#search');
     await searchInput.fill('meis');
 
-    // Vent på resultater
     const resultsList = page.locator('#results');
     await expect(resultsList.locator('.result-item').first()).toBeVisible({ timeout: 5000 });
-
-    // Klikk på første resultat
     await resultsList.locator('.result-item').first().click();
 
-    // Sjekk at valgt art vises i søkefeltet med grønn styling
     const searchField = page.locator('#search');
     await expect(searchField).toHaveClass(/species-selected/);
     const chosenText = await searchField.inputValue();
@@ -103,79 +90,59 @@ test.describe('Artssøk', () => {
     const base = process.env.BASE_URL || 'http://localhost:3000';
     await page.goto(base);
 
-    await page.fill('#place', 'Teststed');
     const searchInput = page.locator('#search');
     await searchInput.fill('meis');
 
-    // Vent på resultater
     const resultsList = page.locator('#results');
     await expect(resultsList.locator('.result-item').first()).toBeVisible({ timeout: 5000 });
 
-    // Naviger ned med piltast
     await searchInput.press('ArrowDown');
-    await searchInput.press('ArrowDown');
-
-    // Velg med Enter
     await searchInput.press('Enter');
 
-    // Sjekk at en art ble valgt
-    const searchField = page.locator('#search');
-    await expect(searchField).toHaveClass(/species-selected/);
+    await expect(searchInput).toHaveClass(/species-selected/);
+    const chosenText = await searchInput.inputValue();
+    expect(chosenText.length).toBeGreaterThan(0);
   });
 
-  test('viser melding ved for kort søkestreng', async ({ page }) => {
+  test('viser treff allerede fra 1 tegn i artssøket', async ({ page }) => {
     const base = process.env.BASE_URL || 'http://localhost:3000';
     await page.goto(base);
 
-    await page.fill('#place', 'Teststed');
     const searchInput = page.locator('#search');
-    // Skriv bare ett tegn
-    await searchInput.fill('m');
-
-    // Vent litt
-    await page.waitForTimeout(400);
-
-    // Sjekk at empty-msg vises med riktig tekst
-    const emptyMsg = page.locator('#empty-msg');
-    await expect(emptyMsg).toBeVisible();
-    
-    const text = await emptyMsg.textContent();
-    // Bør inneholde noe om "minst 2 tegn" eller lignende
-    expect(text?.toLowerCase()).toMatch(/tegn|skriv/);
+    await searchInput.fill('a');
+    await expect(page.locator('#results .result-item').first()).toBeVisible({ timeout: 5000 });
   });
 });
 
-// Test for loading-indikator
+// UI-tester
 test.describe('Brukergrensesnitt', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('ao_thumb_kb_v2', 'off');
+      localStorage.setItem('selectedLocation', 'Teststed');
+      localStorage.setItem('selectedLocationId', '1');
+    });
+  });
+
   test('holder søkestatus skjult til den trengs', async ({ page }) => {
     const base = process.env.BASE_URL || 'http://localhost:3000';
     await page.goto(base);
 
-    // Førsteskjermen skal være rolig: status finnes fortsatt for dynamiske
-    // søkemeldinger, men raden tar ikke plass før den faktisk trengs.
-    const statusEl = page.locator('#status-text');
-    await expect(statusEl).toBeHidden();
-    await expect(statusEl).toContainText('Klar');
+    const status = page.locator('#search-status');
+    await expect(status).toBeHidden();
   });
 
   test('antall-felt er disabled før art er valgt', async ({ page }) => {
     const base = process.env.BASE_URL || 'http://localhost:3000';
     await page.goto(base);
 
-    const countInput = page.locator('#count');
-    await expect(countInput).toBeVisible();
-
-    // Antall-feltet er disabled før en art er valgt
-    await expect(countInput).toBeDisabled();
+    await expect(page.locator('#count')).toBeDisabled();
   });
 
-  test('antall-felt aktiveres etter valg av art', async ({ page }) => {
+  test('antall- og aktivitetsknapper aktiveres etter valg av art', async ({ page }) => {
     const base = process.env.BASE_URL || 'http://localhost:3000';
     await page.goto(base);
 
-    // Fyll inn lokasjon først
-    await page.fill('#place', 'Teststed');
-    // Velg en art
     const searchInput = page.locator('#search');
     await searchInput.fill('meis');
 
@@ -183,12 +150,7 @@ test.describe('Brukergrensesnitt', () => {
     await expect(resultsList.locator('.result-item').first()).toBeVisible({ timeout: 5000 });
     await resultsList.locator('.result-item').first().click();
 
-    // Nå skal antall-feltet være aktivert
-    const countInput = page.locator('#count');
-    await expect(countInput).toBeEnabled();
-
-    // Skriv et tall
-    await countInput.fill('5');
-    await expect(countInput).toHaveValue('5');
+    await expect(page.locator('#count')).toBeEnabled();
+    await expect(page.locator('.activity-pill').first()).toBeEnabled();
   });
 });

@@ -227,6 +227,7 @@ def test_ao_sites_super_via_local_db_parent(monkeypatch):
 
     # Lokal DB vet at site 2 (Hylkjebukta) har parent_id=1 (Hylkje)
     mock_db = MagicMock()
+    mock_db.known_ids.return_value = {1, 2}
     mock_db.search_nearby.return_value = [
         {'id': 1, 'name': 'Hylkje', 'lat': 60.456, 'lon': 5.446, 'isPrivate': False, 'isSuper': False, 'parentId': None, '_source': 'local_db', '_distance': 10},
         {'id': 2, 'name': 'Hylkjebukta', 'lat': 60.452, 'lon': 5.444, 'isPrivate': False, 'isSuper': False, 'parentId': 1, '_source': 'local_db', '_distance': 50},

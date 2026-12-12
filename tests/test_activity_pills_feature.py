@@ -34,7 +34,7 @@ def test_observation_commit_uses_dynamic_pills():
     assert 'loadActivityPills' in content
 
     # getActivePills skal bruke loadActivityPills
-    assert 'getActivePills()' in content or 'function getActivePills()' in content
+    assert 'getActivePills(' in content or 'function getActivePills(' in content
 
 
 def test_settings_has_new_ui():
@@ -113,8 +113,8 @@ def test_no_breaking_changes():
     assert 'export function commitObservation' in content
     assert 'export function renderActivityPills' in content
 
-    # renderActivityPills skal fortsatt ta dom og commitFn
-    assert 'renderActivityPills(dom, commitFn)' in content
+    # renderActivityPills skal fortsatt ta dom og commitFn (samt valgfri speciesGroup)
+    assert 'renderActivityPills(dom, commitFn' in content
 
 
 def test_settings_has_init_function():

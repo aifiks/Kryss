@@ -16,15 +16,18 @@ sys.path.insert(0, REPO_ROOT)
 
 def test_mask_token_normal():
     """Test masking av vanlig token."""
+    import hashlib
     from src.utils import mask_token
-    assert mask_token('abcdefghijk') == 'abcdef***'
+    expected_hash = hashlib.sha256(b'abcdefghijk').hexdigest()[:8]
+    assert mask_token('abcdefghijk') == f'abcdef***#{expected_hash}'
 
 
 def test_mask_token_short():
     """Test masking av kort token."""
+    import hashlib
     from src.utils import mask_token
-    result = mask_token('abc')
-    assert result == 'abc***'
+    expected_hash = hashlib.sha256(b'abc').hexdigest()[:8]
+    assert mask_token('abc') == f'abc***#{expected_hash}'
 
 
 def test_mask_token_none():
@@ -41,8 +44,10 @@ def test_mask_token_empty():
 
 def test_mask_token_custom_visible():
     """Test masking med egendefinert antall synlige tegn."""
+    import hashlib
     from src.utils import mask_token
-    assert mask_token('abcdefghijk', visible=3) == 'abc***'
+    expected_hash = hashlib.sha256(b'abcdefghijk').hexdigest()[:8]
+    assert mask_token('abcdefghijk', visible=3) == f'abc***#{expected_hash}'
 
 
 # --- parse_user_agent ---
