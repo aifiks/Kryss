@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.3.9] - 2026-12-12
+### Endra
+- Sakka ned pulseringa på valde lokalitetar i minikartet for ei rolegare rørsle.
+
 ## [0.3.8] - 2026-12-12
 ### Endra
 - Gjort pulseringsringen ut frå valde punkt mørkare (særleg for gule lokalitetar) med mjuk og diffus overgang mellom mørkt og lyst, og fjerna ytterkant/skugge i annan farge rundt sjølve prikken.
