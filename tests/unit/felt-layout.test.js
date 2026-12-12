@@ -1488,6 +1488,8 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
 
   it('skjuler kartknapp og Byt-knapp i lokalitetsnamnrada, brukar store SVG-kjønnssymbol med vanlig f, gjennomsiktig logo og 1,5 s oppstartssplash', () => {
     const css = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');
+    expect(css).toMatch(/body\.layout-tommel\.page-report\s+#loc-pinned\.loc-pinned,[\s\S]*?left:\s*50%;[\s\S]*?transform:\s*translateX\(-50%\);[\s\S]*?border-radius:\s*10px\s*!important;/);
+    expect(css).toMatch(/body\.layout-tommel\.page-report\s+#loc-pinned\s+\.loc-pinned-name\s*\{[^}]*font-weight:\s*400\s*!important;[^}]*text-shadow:\s*none;/s);
     expect(css).toMatch(/body\.layout-tommel\.page-report\s+#loc-pinned\s+\.loc-pinned-map-btn[\s\S]*?display:\s*none\s*!important;/);
     expect(css).toMatch(/body\.layout-tommel\.page-report\s+#loc-pinned\s+\.loc-change-btn[\s\S]*?display:\s*none\s*!important;/);
     expect(css).toMatch(/\.felt-gender-svg[\s\S]*?stroke-width:\s*2\.5;/);

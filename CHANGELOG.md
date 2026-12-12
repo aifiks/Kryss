@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.3.4] - 2026-12-12
+### Endra
+- Midtstilt lokalitetsnamnet øvst i minikartet inni eit avrunda rektangel med vanleg skrift utan omriss.
+
 ## [0.3.3] - 2026-12-12
 ### Lagt til
 - Høve til å trykkja ein stad inni eit ord i artssøket for å plassera markøren og setja inn eller sletta bokstavar akkurat der.
