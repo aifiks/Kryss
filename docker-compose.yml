@@ -3,7 +3,7 @@ version: '3.8'
 services:
   enkel-ao-app:
     build: .
-    container_name: enkel-ao-server
+    container_name: kryss-server
     restart: unless-stopped
     ports:
       - "4010:3000"
