@@ -1,5 +1,10 @@
 # Endringslogg – Kryss
 
+## [0.4.8] - 2026-12-13
+### Endra
+- Lagt til ein mjuk gradient frå toppen og halvvegs ned bak vipe-logoen på hjelpesida i mørk modus for å få betre fram fuglen.
+- Fjerna «vinkelpila» (`↵`) på `Neste/Lat att`-knappen på skjermtastaturet.
+
 ## [0.4.7] - 2026-12-13
 ### Endra
 - Flytta «Attende»-knappen i det store kartet til like under «Offline-område»-knappen slik at han ligg lett tilgjengeleg i tommelsona.

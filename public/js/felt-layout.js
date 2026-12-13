@@ -4122,7 +4122,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     thumbKbWrap.querySelector('#felt-kb-lbl-w').textContent = t('felt.kb.width_short');
     thumbKbWrap.querySelector('#felt-kb-lbl-h').textContent = t('felt.kb.height_short');
     thumbKbWrap.querySelector('#felt-kb-space-btn').textContent = t('felt.kb.space');
-    thumbKbWrap.querySelector('#felt-kb-enter-btn').textContent = `↵ ${t('felt.kb.next')}`;
+    thumbKbWrap.querySelector('#felt-kb-enter-btn').textContent = t('felt.kb.next');
     const osKbBtn = thumbKbWrap.querySelector('#felt-kb-os-btn');
     if (osKbBtn) {
       const sysLbl = t('felt.kb.use_system');

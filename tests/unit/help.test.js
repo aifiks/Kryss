@@ -15,6 +15,7 @@ describe('Hjelpesida (public/help.html)', () => {
     expect(matches).toHaveLength(2);
     expect(helpHtml).toMatch(/\.help-logo\s*\{[^}]*background:\s*transparent;[^}]*transform:\s*translateX\(-20px\);/);
     expect(helpHtml).not.toMatch(/\.help-logo\s*\{[^}]*background:\s*#ffffff;/);
+    expect(helpHtml).toMatch(/\.help-logo-wrap\s*\{[^}]*linear-gradient\(to bottom/);
     expect(helpHtml).toMatch(/\.help-logo-wrap\s*\{[^}]*radial-gradient/);
     expect(helpHtml).not.toContain('/img/vipe-logo.png');
     expect(helpHtml).not.toContain('image_c6967b99');

@@ -337,7 +337,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
 
     // Trykk Neste/Lat att -> velger beste treff og lukker tastaturet så bunnmenyen kommer tilbake
     const enterBtn = kbWrap.querySelector('#felt-kb-enter-btn');
-    expect(enterBtn.textContent).toBe('↵ Neste/Lat att');
+    expect(enterBtn.textContent).toBe('Neste/Lat att');
     enterBtn.click();
     expect(chooseItemMock).toHaveBeenCalledTimes(1);
     expect(kbWrap.hidden).toBe(true);
