@@ -2,7 +2,7 @@
 
 Ein offline-first norsk feltapp (PWA) for å registrera observasjonar og senda dei direkte til Artsobservasjoner.no – bygd for einhands tommelbruk på mobil, lokalt kart og lokal taleattkjenning.
 
-**Live:** https://ao.ifix.no
+**Live:** https://kryss.ifix.no
 
 > Byggjer på fri kjeldekode frå [Enkel-AO](https://github.com/kjetil-salo/enkel-ao) av Kjetil Salomonsen.
 
@@ -68,7 +68,7 @@ npm test                 # Køyr mot live server på localhost:3000
 
 ## Drift og deploy
 
-Kryss køyrer i Docker (`Dockerfile`, `docker-compose.yml`) på Synology DS923+ NAS bak Cloudflare (`ao.ifix.no`), med helsesjekk på `/health`.
+Kryss køyrer i Docker (`Dockerfile`, `docker-compose.yml`) på Synology DS923+ NAS bak Cloudflare (`kryss.ifix.no`), med helsesjekk på `/health`.
 
 ## Versjon og endringslogg
 
