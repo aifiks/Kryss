@@ -36,7 +36,7 @@ import { renderObservations } from './observations.js?v=0.3.3';
 import { samleFunnPerLokalitet } from './funn-kart.js';
 import { getVisitTimeSpan, isVisitLocked, visitExists, findOpenVisitId } from './visits.js';
 import { apneGruppeRedigering, lagreVentendeKartvalg, hentOgFjernVentendeKartvalg } from './gruppe-redigering.js?v=v1.75.5';
-import { openEditModal, hentOgFjernVentendeEditKartvalg } from './edit-modal.js?v=v1.75.5';
+import { openEditModal, hentOgFjernVentendeEditKartvalg } from './edit-modal.js?v=v1.75.20';
 
 // Nye moduler
 import { updateSectionStates, pulseSearchFieldAndFocus, syncPairGenderOption } from './form-state.js?v=v1.61.0';
@@ -53,7 +53,7 @@ import { handleExport, handleCopy, handleCopyAndOpen, handleCopyAo3, handleClear
 import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.3.3';
 import { openShareDialog } from './share.js';
 import { initAutocomplete } from './autocomplete.js?v=v1.75.5';
-import { hentAktivFellestur, forlatFellestur } from './fellestur-client.js';
+import { hentAktivFellestur, forlatFellestur } from './fellestur-client.js?v=v1.75.20';
 import { oppdaterSpeilFraServer, hentSpeilVersjon, lastSpeil } from './fellestur-sync.js';
 import { aktivInnhentetListe, lukkInnhentetListe } from './arbeidsliste-lokal.js';
 import { initArbeidslisteOverforing } from './arbeidsliste-overforing.js?v=v1.75.5';
@@ -73,8 +73,8 @@ import { initModalTastatur } from './modal-tastatur.js?v=v1.75.5';
 import { initTale } from './tale.js?v=v1.75.25';
 import { initAoStatus } from './ao-status.js?v=v1.75.5';
 import { aktiveEmner } from './push-varsel.js?v=v1.75.5';
-import { initFeltLayout } from './felt-layout.js?v=0.7.0';
-import { initOnboardingTour } from './onboarding-tour.js?v=0.7.0';
+import { initFeltLayout } from './felt-layout.js?v=0.7.1';
+import { initOnboardingTour } from './onboarding-tour.js?v=0.7.1';
 import { berikArterMedNynorsk } from './species_offline.js?v=v1.75.5';
 
 // ============================================================

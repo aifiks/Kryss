@@ -18,7 +18,7 @@
  * sjekkes `kode` mot hentAktivFellestur() før hver lesing/skriving, og
  * speilet nullstilles ved mismatch.
  */
-import { hentAktivFellestur, hentMittNavn } from './fellestur-client.js';
+import { hentAktivFellestur, hentMittNavn } from './fellestur-client.js?v=v1.75.20';
 import { showToast } from './ui.js';
 import { t } from './i18n.js?v=v1.75.5';
 

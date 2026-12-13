@@ -453,3 +453,43 @@ def test_slett_med_feil_kode_er_no_op_for_annen_tur():
 
     hentet = fellestur_store.get_fellestur(tur1['kode'])
     assert len(hentet['observasjoner']) == 1  # tur1 er urørt
+
+
+
+def test_fellestur_lagrar_alle_observasjonsdetaljar_inkludert_skjuling():
+    tur = fellestur_store.create_fellestur(navn='Testtur')
+    obs = _obs(
+        speciesGroupId=8,
+        unit='Individ',
+        discoveryMethod='Visuell',
+        uncertain=True,
+        notSpontaneous=True,
+        interesting=True,
+        notRefound=True,
+        notFound=True,
+        secondhand=True,
+        hideUntil='2027-01-01',
+        privateComment='Privat merknad',
+        project={'id': 123, 'name': 'Vinterfuglar'},
+        rarityWarning={'header': 'Sjeldan art', 'body': 'Kontroller funnet'},
+        position={'lat': 60.55, 'lon': 5.0},
+        photo='data:image/jpeg;base64,skal-ikkje-lagrast',
+    )
+    lagra = fellestur_store.apply_sync(tur['kode'], upserts=[{'id': 'full-obs', 'obs': obs}])
+    funn = lagra['observasjoner'][0]
+
+    assert funn['speciesGroupId'] == 8
+    assert funn['unit'] == 'Individ'
+    assert funn['discoveryMethod'] == 'Visuell'
+    assert funn['uncertain'] is True
+    assert funn['notSpontaneous'] is True
+    assert funn['interesting'] is True
+    assert funn['notRefound'] is True
+    assert funn['notFound'] is True
+    assert funn['secondhand'] is True
+    assert funn['hideUntil'] == '2027-01-01'
+    assert funn['privateComment'] == 'Privat merknad'
+    assert funn['project'] == {'id': 123, 'name': 'Vinterfuglar'}
+    assert funn['rarityWarning'] == {'header': 'Sjeldan art', 'body': 'Kontroller funnet'}
+    assert 'position' not in funn
+    assert 'photo' not in funn

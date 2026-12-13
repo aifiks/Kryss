@@ -53,7 +53,7 @@ import { renderObservations } from './observations.js?v=0.3.3';
 import { samleFunnPerLokalitet } from './funn-kart.js';
 import { getVisitTimeSpan, isVisitLocked, visitExists, findOpenVisitId } from './visits.js';
 import { apneGruppeRedigering, lagreVentendeKartvalg, hentOgFjernVentendeKartvalg } from './gruppe-redigering.js?v=v1.75.5';
-import { openEditModal, hentOgFjernVentendeEditKartvalg } from './edit-modal.js?v=v1.75.5';
+import { openEditModal, hentOgFjernVentendeEditKartvalg } from './edit-modal.js?v=v1.75.20';
 import { updateSectionStates, pulseSearchFieldAndFocus } from './form-state.js?v=v1.75.5';
 import {
   fetchResults,
@@ -86,8 +86,8 @@ import { checkRarity } from './rarity.js';
 import { fyllArtsgruppeSkjema, artsgruppeVisningsnavn } from './gruppe-skjema.js?v=v1.75.5';
 import { initArtsgruppeVelger, urlForArtsgruppe } from './species-group-nav.js?v=v1.75.5';
 import { initTale } from './tale.js?v=v1.75.5';
-import { initFeltLayout } from './felt-layout.js?v=0.7.0';
-import { initOnboardingTour } from './onboarding-tour.js?v=0.7.0';
+import { initFeltLayout } from './felt-layout.js?v=0.7.1';
+import { initOnboardingTour } from './onboarding-tour.js?v=0.7.1';
 import { hentAktivFellestur, forlatFellestur } from './fellestur-client.js';
 import { lastSpeil } from './fellestur-sync.js';
 import { lukkInnhentetListe } from './arbeidsliste-lokal.js';

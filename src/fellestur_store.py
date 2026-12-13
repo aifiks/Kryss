@@ -10,9 +10,10 @@ hemmelig, ikke privat, akkurat som en delingslenke.
 det samme observasjonsobjektet appen ellers bruker (`species`, `count`,
 `activity`, `placeName`, `age`, `gender`, `comment`, ...) — ikke en egen,
 forenklet fellestur-spesifikk form. Det gjør at hele oppføringen kan hentes
-tilbake inn i arbeidslista uten tap av informasjon når turen er over. Eneste
-unntak er koordinater (`position`), som aldri lagres — samme personvernregel
-som `share_store.sanitize_observations()`.
+tilbake inn i arbeidslista utan tap av registreringsdetaljar når turen er
+over. Koordinatar (`position`) og bilete (`photo`) blir ikkje lagra: det
+følgjer personvern- og storleiksregelen i `share_store.sanitize_observations()`.
+Klientfelta `obsId` og `sentTs` høyrer heller ikkje til servermodellen.
 
 Klienten sender endringer i batcher via `apply_sync()`: en liste med
 upserts (nye eller endrede oppføringer, identifisert med en klientgenerert
@@ -181,6 +182,34 @@ def _clean_medobservatorer(raw) -> list:
     return rene
 
 
+def _clean_int_or_text(value):
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str):
+        return value[:40]
+    return None
+
+
+def _clean_project(value):
+    if not isinstance(value, dict):
+        return None
+    project_id = value.get('id')
+    if isinstance(project_id, bool) or not isinstance(project_id, (int, str)):
+        project_id = None
+    name = _clean_text(value.get('name'), 160)
+    return {'id': project_id, 'name': name} if name else None
+
+
+def _clean_rarity_warning(value):
+    if not isinstance(value, dict):
+        return None
+    header = _clean_text(value.get('header'), 300)
+    body = _clean_text(value.get('body'), 1000)
+    return {'header': header, 'body': body} if header or body else None
+
+
 def sanitize_observasjon(obs) -> dict | None:
     """
     Plukk ut feltene som skal lagres fra ett observasjonsobjekt — samme
@@ -188,10 +217,11 @@ def sanitize_observasjon(obs) -> dict | None:
     på observasjonen lekker ikke inn ved et uhell, og de skal her uansett
     plukkes eksplisitt inn etter behov.
 
-    Full obs-modell (samme som den lokale arbeidslista bruker), men
-    `position` (koordinater), `photo` (bilde) og klientens `obsId`/`sentTs`
-    er bevisst aldri med — koordinater og bilde av samme personvern-/
-    størrelsesgrunn som deling, `obsId`/`sentTs` fordi de er klient-only.
+    Alle registrerings- og AO-detaljar blir med, inkludert felt som styrer
+    skjuling/vising av funn (`hideUntil`) og private merknader. `position`
+    (koordinatar), `photo` (bilete) og klientfelta `obsId`/`sentTs` blir ikkje
+    lagra: koordinatar følgjer personvernregelen, medan fotoval er sperra i
+    Fellestur og klientfelta ikkje høyrer til observasjonsdataa.
     Returnerer None hvis observasjonen mangler et gyldig artsnavn.
     """
     if not isinstance(obs, dict):
@@ -216,7 +246,7 @@ def sanitize_observasjon(obs) -> dict | None:
     if not isinstance(place_id, (int, str)):
         place_id = None
 
-    return {
+    resultat = {
         'species': {
             'taxonName': taxon_name,
             'taxonId': taxon_id,
@@ -235,6 +265,28 @@ def sanitize_observasjon(obs) -> dict | None:
         'comment': _clean_text(obs.get('comment'), MAX_COMMENT_LEN),
         'coObservers': _clean_medobservatorer(obs.get('coObservers')),
     }
+
+    # Valfrie AO-felt skal berre takast med når dei faktisk er sette. Då får
+    # server-normaliseringa same form som klienten og utløyser ikkje evig synk.
+    if 'speciesGroupId' in obs:
+        resultat['speciesGroupId'] = _clean_int_or_text(obs.get('speciesGroupId'))
+    for felt, maks in (('unit', 40), ('discoveryMethod', 80),
+                       ('hideUntil', 40), ('privateComment', MAX_COMMENT_LEN)):
+        verdi = _clean_text(obs.get(felt), maks)
+        if verdi:
+            resultat[felt] = verdi
+    for felt in ('uncertain', 'notSpontaneous', 'interesting',
+                 'notRefound', 'notFound', 'secondhand'):
+        if obs.get(felt) is True:
+            resultat[felt] = True
+
+    prosjekt = _clean_project(obs.get('project'))
+    if prosjekt:
+        resultat['project'] = prosjekt
+    varsel = _clean_rarity_warning(obs.get('rarityWarning'))
+    if varsel:
+        resultat['rarityWarning'] = varsel
+    return resultat
 
 
 def create_fellestur(navn: str = '', medobservatorer=None, ttl_hours: int = FELLESTUR_TTL_HOURS) -> dict | None:

@@ -5,7 +5,7 @@
  * som også brukes av registrerings-modalen (✎ Flere felt i ②).
  */
 import { saveObservations, lastSaveError, activityDisplayName, activityBokmalName, ageDisplayName, ageBokmalName, genderDisplayName, genderBokmalName, unitDisplayName, unitBokmalName, discoveryMethodDisplayName, discoveryMethodBokmalName, loadAllowUnknownCount, speciesDisplayName, loadLastKnownPosition } from './storage.js?v=v1.75.5';
-import { initPhotoPicker } from './photo-picker.js?v=v1.75.5';
+import { initPhotoPicker } from './photo-picker.js?v=v1.75.20';
 import { initCoObserverPicker } from './coobserver-picker.js';
 import { initProjectPicker, lagreProsjekt } from './project-picker.js?v=v1.75.5';
 import { isoToDate, isoToTime, updateDateTimeInIso } from './datetime-helpers.js';

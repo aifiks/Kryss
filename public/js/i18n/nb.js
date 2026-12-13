@@ -52,6 +52,7 @@ export default {
   'fellestur.name_label': 'Ditt navn (valgfritt, vises kun til de andre i gruppa)',
   'fellestur.name_placeholder': 'F.eks. Espen',
   'fellestur.not_logged_in_hint': 'Ikke innlogget på AO på denne enheten — du kan likevel registrere funn i fellesturen, men den som til slutt henter inn og sender til AO må være innlogget (👤 AO-konto).',
+  'fellestur.photo_disabled_hint': 'Bildevalg er deaktivert mens Fellestur er aktiv. Bilder kan legges til etter at turen er avsluttet.',
   'fellestur.copy_link_button': '🔗 Kopier delbar lenke',
   'fellestur.copy_link_prompt': 'Kopier lenken manuelt:',
   'fellestur.register_on_main': '➕ Registrer på hovedsiden',

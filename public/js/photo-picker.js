@@ -8,6 +8,7 @@
 // Se «Versjonering» i CLAUDE.md — en stale kopi her ville tatt hele velgeren.
 import { apneBildeRedigering } from './bilde-rediger-modal.js?v=v1.75.5';
 import { t } from './i18n.js?v=v1.75.5';
+import { hentAktivFellestur } from './fellestur-client.js?v=v1.75.20';
 
 const MAX_SIDE = 1600;
 
@@ -57,6 +58,25 @@ export function initPhotoPicker(els, isActive, onChange) {
   const { fileInput, pickBtn, pasteBtn, dropZone, editBtn,
           previewWrap, previewImg, removeBtn } = els;
   const notify = () => { if (onChange) onChange(photoDataUrl); };
+  const isDisabled = () => !!hentAktivFellestur();
+
+  const hint = document.createElement('p');
+  hint.className = 'photo-picker-disabled-hint';
+  hint.textContent = t('fellestur.photo_disabled_hint');
+  hint.hidden = true;
+  if (pickBtn?.parentElement) pickBtn.parentElement.insertAdjacentElement('afterend', hint);
+
+  function updateDisabledState() {
+    const disabled = isDisabled();
+    [fileInput, pickBtn, pasteBtn, editBtn, removeBtn].filter(Boolean).forEach((el) => {
+      el.disabled = disabled;
+      el.classList.toggle('photo-picker-disabled', disabled);
+      el.setAttribute('aria-disabled', String(disabled));
+    });
+    hint.hidden = !disabled;
+  }
+  document.addEventListener('fellestur:status-endret', updateDisabledState);
+  updateDisabledState();
 
   // null = urørt (behold det obs allerede har, om noe). '' = eksplisitt fjernet.
   // Ellers: valgt/eksisterende bilde som data-URL.
@@ -64,29 +84,29 @@ export function initPhotoPicker(els, isActive, onChange) {
 
   function show(dataUrl) {
     photoDataUrl = dataUrl;
-    previewImg.src = dataUrl;
-    previewWrap.style.display = 'block';
+    if (previewImg) previewImg.src = dataUrl;
+    if (previewWrap) previewWrap.style.display = 'block';
     notify();
   }
 
   function clear() {
     photoDataUrl = '';
-    previewImg.src = '';
-    previewWrap.style.display = 'none';
-    fileInput.value = '';
+    if (previewImg) previewImg.src = '';
+    if (previewWrap) previewWrap.style.display = 'none';
+    if (fileInput) fileInput.value = '';
     notify();
   }
 
   function resetToUntouched() {
     photoDataUrl = null;
-    previewImg.src = '';
-    previewWrap.style.display = 'none';
-    fileInput.value = '';
+    if (previewImg) previewImg.src = '';
+    if (previewWrap) previewWrap.style.display = 'none';
+    if (fileInput) fileInput.value = '';
     notify();
   }
 
   async function handlePickedFile(file) {
-    if (!file) return;
+    if (isDisabled() || !file) return;
     try {
       const dataUrl = await downscaleImage(file);
       show(dataUrl);
@@ -96,11 +116,11 @@ export function initPhotoPicker(els, isActive, onChange) {
     }
   }
 
-  pickBtn.addEventListener('click', () => fileInput.click());
-  fileInput.addEventListener('change', () => {
+  pickBtn?.addEventListener('click', () => { if (!isDisabled() && fileInput) fileInput.click(); });
+  fileInput?.addEventListener('change', () => {
     handlePickedFile(fileInput.files && fileInput.files[0]);
   });
-  removeBtn.addEventListener('click', clear);
+  removeBtn?.addEventListener('click', () => { if (!isDisabled()) clear(); });
 
   // Beskjæring og lysjustering. Valgfri — en kaller uten knapp er uberørt.
   // Redigeringen skjer på det NEDSKALERTE bildet, altså nøyaktig det som ville
@@ -108,7 +128,7 @@ export function initPhotoPicker(els, isActive, onChange) {
   // redigeringen og å la være.
   if (editBtn) {
     editBtn.addEventListener('click', async () => {
-      if (!photoDataUrl) return;
+      if (isDisabled() || !photoDataUrl) return;
       editBtn.disabled = true;
       try {
         const redigert = await apneBildeRedigering(photoDataUrl);
@@ -123,7 +143,7 @@ export function initPhotoPicker(els, isActive, onChange) {
 
   // Lim inn med tastatur (Ctrl/Cmd+V) — samme mønster som orakel-prosjektet.
   document.addEventListener('paste', (e) => {
-    if (!isActive()) return;
+    if (!isActive() || isDisabled()) return;
     const fil = [...(e.clipboardData && e.clipboardData.items || [])]
       .filter((i) => i.kind === 'file' && i.type.startsWith('image/'))
       .map((i) => i.getAsFile())
@@ -138,6 +158,7 @@ export function initPhotoPicker(els, isActive, onChange) {
   if (pasteBtn && navigator.clipboard && navigator.clipboard.read) {
     pasteBtn.classList.remove('skjult');
     pasteBtn.addEventListener('click', async () => {
+      if (isDisabled()) return;
       // Tre ulike ting kan feile her (Android leverer ofte galleri-bilder som en
       // URI/annet format enn image/*, ikke bare en ren tilgangsnekt) — skill dem
       // fra hverandre i loggen så vi vet HVA som feilet neste gang noen rapporterer dette.
@@ -192,6 +213,7 @@ export function initPhotoPicker(els, isActive, onChange) {
     });
 
     dropZone.addEventListener('drop', (e) => {
+      if (isDisabled()) return;
       const fil = [...(e.dataTransfer && e.dataTransfer.files || [])]
         .find((f) => f.type.startsWith('image/'));
       if (fil) {

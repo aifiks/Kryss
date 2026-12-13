@@ -17,7 +17,7 @@
 import { loadObservations, saveObservations, loadAllowUnknownCount, speciesDisplayName } from './storage.js';
 import { berikArterMedNynorsk } from './species_offline.js?v=v1.75.5';
 import { resolveVisitIdForNewObservation } from './visits.js';
-import { hentAktivFellestur, settAktivFellestur, forlatFellestur, hentMittNavn, settMittNavn } from './fellestur-client.js';
+import { hentAktivFellestur, settAktivFellestur, forlatFellestur, hentMittNavn, settMittNavn } from './fellestur-client.js?v=v1.75.20';
 import { showToast } from './ui.js';
 import { attachAoObserverAutocomplete } from './ao-observer-autocomplete.js';
 import { t, applyTranslations } from './i18n.js?v=v1.75.5';

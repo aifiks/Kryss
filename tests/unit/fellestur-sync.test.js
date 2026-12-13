@@ -211,3 +211,39 @@ describe('oppdaterSpeilFraServer — regresjon: treg poll skal ikke fjerne nyere
     expect(resultat.map((o) => o.obsId)).toEqual(['uuid-1']);
   });
 });
+
+
+
+describe('full synk av AO-detaljar', () => {
+  it('sender og beheld hideUntil og andre detaljfelta i server-speilet', async () => {
+    aktiverFellestur('ABC123');
+    const lokalObs = obs({
+      hideUntil: '2027-01-01',
+      privateComment: 'Privat merknad',
+      uncertain: true,
+      project: { id: 7, name: 'Våtmarksprosjekt' },
+    });
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ok: true,
+        observasjoner: [{
+          id: 'uuid-1',
+          ...Object.fromEntries(Object.entries(lokalObs).filter(([key]) => key !== 'obsId')),
+        }],
+        medobservatorer: [],
+      }),
+    });
+
+    lagreSpeilOgSynk([lokalObs]);
+    await ventPaaMikrotasks();
+    await ventPaaMikrotasks();
+
+    const body = JSON.parse(global.fetch.mock.calls[0][1].body);
+    expect(body.upserts[0].obs.hideUntil).toBe('2027-01-01');
+    expect(body.upserts[0].obs.privateComment).toBe('Privat merknad');
+    expect(body.upserts[0].obs.uncertain).toBe(true);
+    expect(body.upserts[0].obs.project).toEqual({ id: 7, name: 'Våtmarksprosjekt' });
+    expect(lastSpeil()[0].hideUntil).toBe('2027-01-01');
+  });
+});

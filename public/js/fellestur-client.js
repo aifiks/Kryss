@@ -25,10 +25,12 @@ export function hentAktivFellestur() {
 
 export function settAktivFellestur(fellestur) {
   localStorage.setItem(AKTIV_KEY, JSON.stringify({ kode: fellestur.kode, navn: fellestur.navn || '' }));
+  document.dispatchEvent(new CustomEvent('fellestur:status-endret'));
 }
 
 export function forlatFellestur() {
   localStorage.removeItem(AKTIV_KEY);
+  document.dispatchEvent(new CustomEvent('fellestur:status-endret'));
 }
 
 export function hentMittNavn() {

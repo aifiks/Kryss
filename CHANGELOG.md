@@ -1,5 +1,10 @@
 # Endringslogg – Kryss
 
+## [0.7.1] - 2026-12-13
+### Retta
+- Lagra alle relevante AO-detaljar på Fellestur-serveren, mellom anna skjulingsdato, prosjekt, merknader og sjeldanheitsvarsel, slik at skjulte funn ikkje blir synlege att etter synkronisering.
+- Sperra fotoval, utklippstavle, dra-og-slepp og fotoredigering medan Fellestur er aktiv, med gråa knappar og forklarande melding.
+
 ## [0.7.0] - 2026-12-13
 ### Lagt til
 - Interaktiv omvising med spotlight-overlegg på hovudsida (7 steg: modus og toppmeny, lokalitet og kart, artssøk og stemme, antal og detaljar, alder og kjønn, aktivitet og medobservatørar, sending/fellestur/meny) med Førre-, Neste- og Hopp over-knapp og stegteljar (1/7). Ho er skriven i ren JS/CSS utan eksterne avhengigheiter og fungerer offline.
