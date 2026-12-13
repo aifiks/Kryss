@@ -139,7 +139,7 @@ const rawReturnTo = mapUrlParams.get('returnTo') || data.returnTo || '/';
 const returnToUrl = (typeof rawReturnTo === 'string' && rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//'))
   ? rawReturnTo
   : '/';
-const backLinkEl = document.querySelector('.map-top-left-bar a.back-btn');
+const backLinkEl = document.getElementById('map-back-btn') || document.querySelector('.map-thumb-tools a.back-btn');
 if (backLinkEl && returnToUrl !== '/') {
   backLinkEl.href = returnToUrl;
 }

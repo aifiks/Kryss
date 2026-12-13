@@ -1266,7 +1266,6 @@
 
   <button type="button" class="map-species-group-banner" id="map-species-group-banner" aria-haspopup="dialog"></button>
   <div class="map-top-left-bar">
-    <a href="/" class="back-btn" data-i18n="settings.back_link">← Tilbake</a>
     <div id="map-slot-scale" class="map-scale-slot"></div>
   </div>
   <button type="button" class="obs-map-summary" id="obs-map-summary" style="display:none;" title="Tilpass kartet til alle funn" data-i18n-attr="title:map.observations.fit_all_title"></button>
@@ -1290,7 +1289,7 @@
     <div id="map-slot-zoom" class="map-control-slot"></div>
     <!-- 2: Skjul navn (fire trinn: Alt → Skjul navn → Skjul linjer → Skjul alt → Alt) -->
     <button type="button" class="back-btn" id="toggle-labels-btn" title="Skjul navnene på lokalitetene" data-i18n="kart.visning.knapp.skjul_navn">🏷️ Skjul navn</button>
-    <!-- 1 (nederst): Offline-område -->
+    <!-- 1: Offline-område -->
     <div id="offline-area-controls" style="display:flex;gap:6px;align-items:center;">
       <!-- Listeikon for nedlastede offline-områder (kun synlig når områdevalg er åpent) -->
       <button type="button" class="back-btn" id="offline-areas-list-btn" style="display:none;padding:8px 12px;font-size:16px;min-width:44px;min-height:44px;justify-content:center;" title="Vis nedlastede offline-områder" aria-label="Vis nedlastede offline-områder" data-i18n-attr="title:map.areas_list_btn,aria-label:map.areas_list_btn">
@@ -1305,6 +1304,8 @@
       </button>
       <button type="button" class="back-btn" id="toggle-offline-area-btn" title="Velg område på kartet for offline-bruk" data-i18n-attr="title:map.select_area_title">📦 Offline-område</button>
     </div>
+    <!-- 0 (nederst): Attende -->
+    <a href="/" class="back-btn" id="map-back-btn" data-i18n="settings.back_link">← Tilbake</a>
   </div>
 
   <div id="map"></div>
@@ -1400,7 +1401,7 @@
        egen HTTP-cache holde fast på en utdatert map.js i opptil 4 timer etter deploy,
        selv om siden lastes på nytt — helt til noe endrer selve URL-en. Samme mønster
        som main.js i index.html. -->
-  <script type="module" src="/js/map.js?v=0.4.6"></script>
+  <script type="module" src="/js/map.js?v=0.4.7"></script>
   <script>
     (function() {
       var banner = document.getElementById('map-species-group-banner');

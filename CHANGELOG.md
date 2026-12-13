@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.4.7] - 2026-12-13
+### Endra
+- Flytta «Attende»-knappen i det store kartet til like under «Offline-område»-knappen slik at han ligg lett tilgjengeleg i tommelsona.
+
 ## [0.4.6] - 2026-12-13
 ### Retta
 - Speglvendt zoom- og GPS-knappane i minikartet i venstrehandsmodus slik at dei speglar høgrehandsmodus heilt.

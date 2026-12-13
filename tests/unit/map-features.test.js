@@ -72,7 +72,7 @@ describe('Map features: default OSM, dynamic attribution, zoom 15, and GPS recen
     expect(mapHtml).toMatch(/\.map-corner-attribution\s*\{[^}]*left:/s);
 
     // Kontrollstabel på høyre kant — DOM-rekkefølge (øverst til nederst) er speilvendt av nederst-til-øverst:
-    // ny lokalitet -> kartlagsvelger -> posisjonsoppdatering -> kartzoom -> skjul navn -> offline-område
+    // ny lokalitet -> kartlagsvelger -> posisjonsoppdatering -> kartzoom -> skjul navn -> offline-område -> attende
     const idsTopToBottom = [
       'id="add-site-fab"',
       'id="map-slot-layers"',
@@ -80,6 +80,7 @@ describe('Map features: default OSM, dynamic attribution, zoom 15, and GPS recen
       'id="map-slot-zoom"',
       'id="toggle-labels-btn"',
       'id="offline-area-controls"',
+      'id="map-back-btn"',
     ];
     const positions = idsTopToBottom.map((needle) => mapHtml.indexOf(needle));
     positions.forEach((pos, idx) => {
