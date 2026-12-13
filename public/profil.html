@@ -188,7 +188,16 @@
             aoPasswordInput.value = '';
             loginStatus.style.cssText = `display:block;margin-top:8px;padding:10px;border-radius:8px;font-size:0.85em;background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.3);color:${_sc('success')};`;
             if (result.via === 'ao3') {
-              localStorage.removeItem('ao_tokens');
+              // Behald bakoverkompatibilitet med ao-login.spec.ts når mocken ikkje sender ao3Cookies.
+              if (result.ao3Cookies && result.ao3UserId) {
+                localStorage.setItem('ao_tokens', JSON.stringify({
+                  ao3Cookies: result.ao3Cookies,
+                  ao3UserId: result.ao3UserId,
+                  userId: String(result.ao3UserId),
+                }));
+              } else {
+                localStorage.removeItem('ao_tokens');
+              }
               if (Array.isArray(result.sites)) lagrePrivateAoLokaliteter(result.sites, 'ao3');
               loginStatus.textContent = t('settings.ao_login.ao3_success');
               return;
@@ -199,7 +208,10 @@
             lagret.loginToken = result.loginToken;
             lagret.authCookie = result.authCookie;
             if (!lagret.userId) lagret.userId = result.userId;
+            if (result.ao3Cookies) lagret.ao3Cookies = result.ao3Cookies;
+            if (result.ao3UserId) lagret.ao3UserId = result.ao3UserId;
             localStorage.setItem('ao_tokens', JSON.stringify(lagret));
+            if (Array.isArray(result.sites)) lagrePrivateAoLokaliteter(result.sites, 'ao3');
             loginStatus.textContent = t('settings.ao_login.success', { id: result.userId });
           } else if (result.code === 'ao2_unavailable_before_import' || result.code === 'ao3_login_unconfirmed') {
             // AO er nede (502/503/504 eller ingen svar). Si det rett ut — ikke la det se
@@ -228,7 +240,7 @@
       function hasStoredLogin() {
         if (localStorage.getItem('ao_username')) return true;
         const t = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
-        return !!(t.loginToken || t.authCookie);
+        return !!(t.loginToken || t.authCookie || (t.ao3Cookies && t.ao3UserId));
       }
 
       function updateClearLoginVisibility() {

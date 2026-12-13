@@ -214,4 +214,14 @@ describe('hentAoDriftsmeldingerForhandsvisning', () => {
 
     expect(await hentAoDriftsmeldingerForhandsvisning()).toBeNull();
   });
+
+  it('støtter AO3-sesjon når berre ao3Cookies og ao3UserId er lagra', async () => {
+    store['ao_tokens'] = JSON.stringify({ ao3Cookies: { s: 'ok' }, ao3UserId: '17' });
+    svarMed({ meldinger: [{ tittel: 'Frå AO3' }], via: 'ao3' });
+
+    const data = await hentAoInnboksForhandsvisning();
+    expect(data).toEqual([{ tittel: 'Frå AO3' }]);
+    const [, opts] = fetchMock.mock.calls[0];
+    expect(JSON.parse(opts.body)).toEqual({ ao3Cookies: { s: 'ok' }, ao3UserId: '17' });
+  });
 });

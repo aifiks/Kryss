@@ -51,12 +51,21 @@ async function hentProsjekter(sok, provdInnlogging = false) {
   } catch {
     tokens = {};
   }
-  if (!tokens.loginToken || !tokens.authCookie) return { projects: [], needsLogin: true };
+  const hasAo2 = Boolean(tokens.loginToken && tokens.authCookie);
+  const hasAo3 = Boolean(tokens.ao3Cookies && tokens.ao3UserId);
+  if (!hasAo2 && !hasAo3) return { projects: [], needsLogin: true };
   try {
+    const body = {
+      ...(tokens.loginToken ? { loginToken: tokens.loginToken } : {}),
+      ...(tokens.authCookie ? { authCookie: tokens.authCookie } : {}),
+      ...(tokens.ao3Cookies ? { ao3Cookies: tokens.ao3Cookies } : {}),
+      ...(tokens.ao3UserId ? { ao3UserId: tokens.ao3UserId } : {}),
+      search: sok,
+    };
     const resp = await fetch('/api/ao-projects', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ loginToken: tokens.loginToken, authCookie: tokens.authCookie, search: sok }),
+      body: JSON.stringify(body),
     });
     // F.eks. 503 i offline-modus: det er «fikk ikke spurt», ikke «ingen prosjekter»
     if (!resp.ok) return { projects: [], feil: true };

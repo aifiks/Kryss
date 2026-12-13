@@ -1,0 +1,1313 @@
+"""API-kall mot AO3 (`mobil.artsobservasjoner.no`) med lagra sesjonscookies.
+
+Alle endepunkt her snakkar berre med dei faste AO3-vertane over HTTPS og
+krev gyldige økt-cookies (`ao3Cookies`) frå brukarinnlogginga. Feil mot AO3
+følgjer prosjektkonvensjonen: degraderte svar eller `needsLogin: True`, aldri
+ukontrollerte 500-unntak.
+"""
+
+import base64
+from datetime import datetime, timedelta, timezone
+from functools import lru_cache
+import json
+import logging
+import re
+from zoneinfo import ZoneInfo
+
+import httpx
+
+from src import ao_edit
+from src.ao3_import import (
+    AO3,
+    _AO3_HEADERS,
+    _AO3_UPLOAD_HEADERS,
+    _ao3_art,
+    _dekod_bilde,
+    _velg_ao3_lisens,
+    _verdilister,
+)
+from src.ao_delete import gjelder_gruppe
+from src.ao_observers import valider_aliaser
+from src.ao_sightings import (
+    DEFAULT_DAYS,
+    DEFAULT_LIMIT,
+    MAX_DAYS,
+    MAX_ROWS,
+    AoSessionExpired,
+)
+
+logger = logging.getLogger('fugleobs')
+
+_OSLO = ZoneInfo('Europe/Oslo')
+_MAKS_COOKIES = 32
+_MAKS_COOKIE_NAVN = 128
+_MAKS_COOKIE_VERDI = 4096
+_MAKS_BILDER = 10
+_DATO_ISO_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+_TID_RE = re.compile(r'^(?:[01]\d|2[0-3]):[0-5]\d$')
+_AO3_TIL_AO2_LISENS = {
+    '10': 'CC_BY_4',
+    '20': 'CC_BY_SA_4',
+    '30': 'CC_BY_NC_SA_4',
+    '60': 'Copyright',
+}
+
+_VARSEL_TEKST = {
+    0: 'konverterte kontoen',
+    1: 'Endra godkjent funn:',
+    2: 'kommenterte eit bilete:',
+    3: 'rapporterte kommentar:',
+    4: 'sende ei melding:',
+    5: 'Sletta godkjent funn:',
+    6: 'kommenterte eit bilete:',
+    7: 'lasta opp media på funn:',
+    8: 'vurderte sjeldenheitsrapport:',
+    9: 'Feil under jobb:',
+    10: 'kommenterte eit funn:',
+    11: 'kommenterte eit funn:',
+}
+
+
+class Ao3SessionExpired(AoSessionExpired):
+    """AO3-sesjonen er utløpt — brukaren må logga inn på nytt."""
+
+
+def gyldig_positiv_id(verdi):
+    """Returner positivt heiltal, eller None dersom verdien ikkje er eit reint ID-tal."""
+    if isinstance(verdi, bool) or verdi is None:
+        return None
+    try:
+        tal = int(str(verdi).strip())
+    except (TypeError, ValueError):
+        return None
+    return tal if tal > 0 else None
+
+
+def valider_ao3_cookies(raa):
+    """Kviteliste-valider eit cookie-objekt frå klienten. Returnerer rein dict eller None."""
+    if not isinstance(raa, dict) or not raa or len(raa) > _MAKS_COOKIES:
+        return None
+    ut = {}
+    for k, v in raa.items():
+        if not isinstance(k, str) or not isinstance(v, str):
+            return None
+        navn = k.strip()
+        verdi = v
+        if (not navn or not verdi or len(navn) > _MAKS_COOKIE_NAVN
+                or len(verdi) > _MAKS_COOKIE_VERDI):
+            return None
+        if any(ord(c) < 32 or ord(c) > 126 or c in ';=' for c in navn):
+            return None
+        if any(ord(c) < 32 or ord(c) > 126 or c == ';' for c in verdi):
+            return None
+        ut[navn] = verdi
+    return ut or None
+
+
+def les_ao3_cookies_fra_header(header_verdi):
+    """Dekod base64-koda JSON frå `X-AO3-Cookies`-headeren og valider cookies."""
+    if not isinstance(header_verdi, str) or not header_verdi.strip() or len(header_verdi) > 32768:
+        return None
+    try:
+        raadata = base64.b64decode(header_verdi.strip(), validate=True)
+        parsed = json.loads(raadata.decode('utf-8'))
+    except Exception:
+        return None
+    return valider_ao3_cookies(parsed)
+
+
+def _headers():
+    return {**_AO3_HEADERS, 'User-Agent': 'Kryss (rapportering)'}
+
+
+def _klient(ao3_cookies, timeout=15):
+    cookies = valider_ao3_cookies(ao3_cookies)
+    if not cookies:
+        raise Ao3SessionExpired()
+    return httpx.Client(cookies=cookies, timeout=timeout, follow_redirects=False)
+
+
+def _sjekk_svar(svar):
+    if svar.status_code in (401, 403):
+        raise Ao3SessionExpired()
+    if svar.is_redirect or svar.status_code in (301, 302, 303, 307, 308):
+        maal = (svar.headers.get('location') or '').lower()
+        if 'login.' in maal or '/bff/login' in maal or '/logon' in maal or not maal:
+            raise Ao3SessionExpired()
+        raise Ao3SessionExpired()
+    svar.raise_for_status()
+    return svar
+
+
+def _ao3_get(klient, sti, *, params=None, timeout=None):
+    kwargs = {'headers': _headers(), 'params': params}
+    if timeout is not None:
+        kwargs['timeout'] = timeout
+    return _sjekk_svar(klient.get(AO3 + sti, **kwargs))
+
+
+def _ao3_post(klient, sti, *, json_body=None, params=None, data=None, files=None, headers=None, timeout=None):
+    hdr = {**_AO3_UPLOAD_HEADERS, 'User-Agent': 'Kryss (rapportering)'} if headers is None else headers
+    kwargs = {'headers': hdr}
+    if json_body is not None:
+        kwargs['json'] = json_body
+    if params is not None:
+        kwargs['params'] = params
+    if data is not None:
+        kwargs['data'] = data
+    if files is not None:
+        kwargs['files'] = files
+    if timeout is not None:
+        kwargs['timeout'] = timeout
+    return _sjekk_svar(klient.post(AO3 + sti, **kwargs))
+
+
+def _ao3_put(klient, sti, *, json_body=None, timeout=None):
+    kwargs = {'headers': _headers(), 'json': json_body}
+    if timeout is not None:
+        kwargs['timeout'] = timeout
+    return _sjekk_svar(klient.put(AO3 + sti, **kwargs))
+
+
+def _ao3_delete(klient, sti, *, timeout=None):
+    kwargs = {'headers': _headers()}
+    if timeout is not None:
+        kwargs['timeout'] = timeout
+    return _sjekk_svar(klient.delete(AO3 + sti, **kwargs))
+
+
+def _formater_tid_norsk(iso_verdi):
+    if not iso_verdi or not isinstance(iso_verdi, str):
+        return ''
+    try:
+        dt = datetime.fromisoformat(iso_verdi.replace('Z', '+00:00'))
+        lokal = dt.astimezone(_OSLO) if dt.tzinfo else dt.replace(tzinfo=_OSLO)
+        return lokal.strftime('%d.%m.%Y %H:%M')
+    except ValueError:
+        return iso_verdi[:16]
+
+
+def _dato_utc_iso(dato_str):
+    y, m, d = (int(p) for p in dato_str[:10].split('-'))
+    lokal = datetime(y, m, d, 0, 0, tzinfo=_OSLO)
+    return lokal.astimezone(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
+
+
+@lru_cache(maxsize=8)
+def _omvende_verdilister(gruppe_id=8):
+    """Speglvending av `_verdilister` (id -> norsk tekst) for å visa detaljar frå AO3."""
+    try:
+        svar = httpx.get(AO3 + '/lists/Lists/GetAllLists', params={'languageCode': 'nb'},
+                         headers=_AO3_HEADERS, timeout=8).raise_for_status().json()
+        gruppe = {navn: next((r for r in svar[navn] if r['speciesGroupId'] == gruppe_id), {})
+                  for navn in ('speciesGroupActivities', 'speciesGroupStages', 'speciesGroupGenders')}
+        aktiviteter = [a for kat in gruppe['speciesGroupActivities'].get('activityCategories', [])
+                       for a in kat.get('activity', [])]
+        return (
+            {r['id']: r['resourceLabel'].strip() for r in aktiviteter},
+            {r['id']: r['resourceLabel'].strip() for r in gruppe['speciesGroupStages'].get('stages', [])},
+            {r['id']: r['resourceLabel'].strip() for r in gruppe['speciesGroupGenders'].get('genders', [])},
+        )
+    except Exception:
+        akt, ald, kjo = _verdilister(gruppe_id)
+        return (
+            {v: k.capitalize() for k, v in akt.items()},
+            {v: k.capitalize() for k, v in ald.items()},
+            {v: k.capitalize() for k, v in kjo.items()},
+        )
+
+
+def _aktivitetsval_fra_liste(gruppe_id=8):
+    """Hent alle aktivitetar som `{id, navn}` for redigeringsmodalen."""
+    try:
+        svar = httpx.get(AO3 + '/lists/Lists/GetAllLists', params={'languageCode': 'nb'},
+                         headers=_AO3_HEADERS, timeout=8).raise_for_status().json()
+        gruppe = next((r for r in svar.get('speciesGroupActivities', [])
+                       if r.get('speciesGroupId') == gruppe_id), {})
+        ut = []
+        for kat in gruppe.get('activityCategories', []):
+            for a in kat.get('activity', []):
+                aid = a.get('id')
+                navn = (a.get('resourceLabel') or '').strip()
+                if aid and navn:
+                    ut.append({'id': str(aid), 'navn': navn})
+        return ut
+    except Exception:
+        akt, _, _ = _omvende_verdilister(gruppe_id)
+        return [{'id': str(k), 'navn': v} for k, v in akt.items()]
+
+
+def hent_ao3_private_lokaliteter(ao3_cookies):
+    """Hent eigne private lokalitetar frå AO3 med eksisterande økt-cookies."""
+    try:
+        with _klient(ao3_cookies) as klient:
+            første = _ao3_get(klient, '/core/Sites/ByUser', params={'pageNumber': 1, 'pageSize': 50}).json()
+            rader = list(første.get('data') or [])
+            totalt = int(første.get('totalPages') or 1)
+            for side in range(2, min(totalt, 40) + 1):
+                meir = _ao3_get(klient, '/core/Sites/ByUser', params={'pageNumber': side, 'pageSize': 50}).json()
+                rader.extend(meir.get('data') or [])
+        sites = [
+            {'id': rad['id'], 'name': rad['name'], 'lat': rad['latitude'], 'lon': rad['longitude'],
+             'acc': rad.get('accuracy'), 'municipality': rad.get('municipalityName')}
+            for rad in rader if isinstance(rad, dict) and rad.get('isPrivate') is True
+        ]
+        return {'sites': sites, 'via': 'ao3'}
+    except Ao3SessionExpired:
+        return {'sites': [], 'needsLogin': True}
+    except Exception as e:
+        logger.warning(f'[AO3-SITES] Kunne ikkje henta private lokalitetar: {type(e).__name__}')
+        return {'sites': [], 'degradert': True}
+
+
+def hent_ao3_koe_antall(ao3_cookies):
+    """Kor mange upubliserte funn brukaren har liggjande hjå AO3."""
+    try:
+        with _klient(ao3_cookies, timeout=10) as klient:
+            data = _ao3_get(
+                klient, '/core/Sightings/ByUser/Unpublished',
+                params={'pageNumber': 1, 'pageSize': 1},
+            ).json()
+        return {'count': int(data.get('totalCount', 0)), 'via': 'ao3'}
+    except Ao3SessionExpired:
+        return {'count': None, 'needsLogin': True}
+    except Exception as e:
+        logger.warning(f'[AO3-KØ] Kunne ikkje henta kø-tal: {type(e).__name__}')
+        return {'count': None}
+
+
+def hent_ao3_artstall(ao3_cookies, ao3_user_id):
+    """Hent fugleartar totalt og i år frå AO3 statistics-endepunkt."""
+    uid = gyldig_positiv_id(ao3_user_id)
+    if not uid:
+        return {'needsLogin': True}
+    try:
+        i_aar = datetime.now(_OSLO).year
+        with _klient(ao3_cookies, timeout=15) as klient:
+            grupper = _ao3_get(
+                klient, '/statistics/TopList/SpeciesPerSpeciesGroupCount',
+                params={'userId': uid},
+            ).json()
+            if not isinstance(grupper, list):
+                return None
+            totalt = 0
+            for rad in grupper:
+                if not isinstance(rad, dict):
+                    continue
+                sg = rad.get('speciesGroup')
+                sg_id = rad.get('speciesGroupId')
+                if isinstance(sg, dict):
+                    sg_id = sg.get('id', sg_id)
+                elif sg is not None and sg_id is None:
+                    sg_id = sg
+                if sg_id == 8:
+                    totalt = int(rad.get('totalSpeciesCount') or rad.get('count') or 0)
+                    break
+
+            aar_svar = _ao3_get(
+                klient, '/statistics/TopList/SpeciesList',
+                params={'PageNumber': 1, 'PageSize': 1, 'userId': uid, 'speciesGroupId': 8, 'year': i_aar},
+            ).json()
+            if not isinstance(aar_svar, dict) or 'totalCount' not in aar_svar:
+                return None
+            return {
+                'fuglerTotalt': totalt,
+                'fuglerIAr': int(aar_svar.get('totalCount') or 0),
+                'via': 'ao3',
+            }
+    except Ao3SessionExpired:
+        return {'needsLogin': True}
+    except Exception as e:
+        logger.warning(f'[AO3-ARTSTALL] Feil ved henting: {type(e).__name__}')
+        return None
+
+
+def hent_ao3_artsliste(ao3_cookies, ao3_user_id, aar=None):
+    """Hent liste over fugleartar brukaren har observert hjå AO3 (totalt eller eitt år)."""
+    uid = gyldig_positiv_id(ao3_user_id)
+    if not uid:
+        return {'needsLogin': True}
+    try:
+        arter = []
+        side = 1
+        side_storrelse = 500
+        with _klient(ao3_cookies, timeout=20) as klient:
+            while side <= 20:
+                params = {
+                    'PageNumber': side,
+                    'PageSize': side_storrelse,
+                    'userId': uid,
+                    'speciesGroupId': 8,
+                }
+                if aar is not None:
+                    params['year'] = int(aar)
+                data = _ao3_get(klient, '/statistics/TopList/SpeciesList', params=params).json()
+                if not isinstance(data, dict):
+                    return None
+                rader = data.get('result')
+                if rader is None:
+                    rader = data.get('data')
+                if not isinstance(rader, list):
+                    return None
+                totalt = int(data.get('totalCount') or 0)
+                for rad in rader:
+                    tid = gyldig_positiv_id(rad.get('taxonId'))
+                    if not tid:
+                        continue
+                    arter.append({
+                        'taxonId': tid,
+                        'navn': str(rad.get('vernacularName') or '').strip(),
+                        'latin': str(rad.get('scientificName') or '').strip(),
+                        'dato': str(rad.get('startDate') or '')[:10],
+                    })
+                if not rader or len(arter) >= totalt or len(rader) < side_storrelse:
+                    break
+                side += 1
+        arter.sort(key=lambda r: r['dato'], reverse=True)
+        return {'arter': arter, 'via': 'ao3'}
+    except Ao3SessionExpired:
+        return {'needsLogin': True}
+    except Exception as e:
+        logger.warning(f'[AO3-ARTSLISTE] Feil ved henting: {type(e).__name__}')
+        return None
+
+
+def hent_ao3_uleste_meldinger(ao3_cookies):
+    """Tal på uleste samtalar og driftsvarsel hjå AO3."""
+    try:
+        with _klient(ao3_cookies, timeout=10) as klient:
+            data = _ao3_get(klient, '/core/Inbox/UnreadCount').json()
+        return {
+            'nyeMeldinger': int(data.get('unreadConversationCount') or 0),
+            'nyeVarsler': int(data.get('unreadNotificationCount') or 0),
+            'via': 'ao3',
+        }
+    except Ao3SessionExpired:
+        return {'needsLogin': True}
+    except Exception as e:
+        logger.warning(f'[AO3-MELDINGER] Feil ved talhenting: {type(e).__name__}')
+        return None
+
+
+def hent_ao3_innboks(ao3_cookies, limit=5):
+    """Kort førehandsvisning av samtalar i AO3-innboksen."""
+    try:
+        with _klient(ao3_cookies, timeout=15) as klient:
+            data = _ao3_get(
+                klient, '/core/Inbox/Conversations',
+                params={'pageNumber': 1, 'pageSize': int(limit), 'onlyUnread': 'false', 'isArchived': 'false'},
+            ).json()
+        rader = data.get('data')
+        if not isinstance(rader, list):
+            return {'meldinger': None}
+        ut = []
+        for rad in rader[:limit]:
+            cid = gyldig_positiv_id(rad.get('conversationId'))
+            brukarar = [
+                (u.get('name') or u.get('userAlias') or '').strip()
+                for u in (rad.get('users') or [])
+                if isinstance(u, dict)
+            ]
+            avsender = ', '.join(b for b in brukarar if b) or 'Ukjend'
+            ut.append({
+                'ulest': not bool(rad.get('isRead')),
+                'tittel': str(rad.get('subject') or 'Samtale').strip(),
+                'avsender': avsender,
+                'dato': _formater_tid_norsk(rad.get('updatedTime')),
+                'href': f'{AO3}/conversations/{cid}' if cid else f'{AO3}/inbox',
+                'samtaleId': cid,
+            })
+        return {'meldinger': ut, 'via': 'ao3'}
+    except Ao3SessionExpired:
+        return {'meldinger': None, 'needsLogin': True}
+    except Exception as e:
+        logger.warning(f'[AO3-INNBOKS] Feil ved henting: {type(e).__name__}')
+        return {'meldinger': None}
+
+
+def hent_ao3_samtale_siste(ao3_cookies, samtale_id):
+    """Hent siste melding i éin samtale på AO3."""
+    sid = gyldig_positiv_id(samtale_id)
+    if not sid:
+        return {'melding': None}
+    try:
+        with _klient(ao3_cookies, timeout=15) as klient:
+            data = _ao3_get(klient, f'/core/Inbox/Conversations/{sid}').json()
+        meldingar = data.get('messages')
+        if not isinstance(meldingar, list) or not meldingar:
+            return {'melding': None, 'via': 'ao3'}
+        siste = meldingar[-1]
+        avsender_obj = siste.get('userFrom') or {}
+        avsender = str(avsender_obj.get('name') or avsender_obj.get('userAlias') or '').strip()
+        tid_iso = siste.get('creationTime')
+        return {
+            'melding': {
+                'avsender': avsender,
+                'tekst': str(siste.get('message') or '').strip(),
+                'tidIso': tid_iso,
+                'tidTekst': _formater_tid_norsk(tid_iso),
+            },
+            'via': 'ao3',
+        }
+    except Ao3SessionExpired:
+        return {'melding': None, 'needsLogin': True}
+    except Exception as e:
+        logger.warning(f'[AO3-SAMTALE] Feil ved henting av {sid}: {type(e).__name__}')
+        return {'melding': None}
+
+
+def hent_ao3_varsler(ao3_cookies, limit=5):
+    """Hent dei nyaste driftsvarsla frå AO3-innboksen."""
+    try:
+        with _klient(ao3_cookies, timeout=15) as klient:
+            data = _ao3_get(
+                klient, '/core/Inbox/Notifications',
+                params={'pageNumber': 1, 'pageSize': int(limit)},
+            ).json()
+        rader = data.get('data')
+        if not isinstance(rader, list):
+            return {'meldinger': None}
+        ut = []
+        for rad in rader[:limit]:
+            ntype = rad.get('notificationTypeId')
+            grunn = _VARSEL_TEKST.get(ntype, 'varsel:')
+            takson = rad.get('taxon') or {}
+            artsnavn = ((takson.get('vernacularName') or {}).get('name')
+                        or (takson.get('scientificName') or {}).get('name') or '').strip()
+            kommentar = str(rad.get('comment') or '').strip()
+            biter = [grunn]
+            if artsnavn:
+                biter.append(f'({artsnavn})')
+            if kommentar:
+                biter.append(f'«{kommentar}»')
+            tid_iso = rad.get('creationTime')
+            ut.append({
+                'ulest': not bool(rad.get('isRead')),
+                'avsender': str(rad.get('userFromPresentationName') or 'Artsobservasjoner').strip(),
+                'tekst': ' '.join(biter).strip(),
+                'tidIso': tid_iso,
+                'tidTekst': _formater_tid_norsk(tid_iso),
+            })
+        return {'meldinger': ut, 'via': 'ao3'}
+    except Ao3SessionExpired:
+        return {'meldinger': None, 'needsLogin': True}
+    except Exception as e:
+        logger.warning(f'[AO3-VARSEL] Feil ved henting: {type(e).__name__}')
+        return {'meldinger': None}
+
+
+def _flat_ut_prosjekter(kategorier):
+    ut = []
+    sett = set()
+    if not isinstance(kategorier, list):
+        return ut
+    for kat in kategorier:
+        if not isinstance(kat, dict):
+            continue
+        for p in (kat.get('projects') or []):
+            if not isinstance(p, dict):
+                continue
+            pid = gyldig_positiv_id(p.get('id'))
+            navn = str(p.get('projectName') or '').strip()
+            if pid and navn and pid not in sett:
+                sett.add(pid)
+                ut.append({'id': str(pid), 'name': navn})
+    return ut
+
+
+def hent_ao3_prosjekter(ao3_cookies, sok=''):
+    """Prosjekt brukaren kan rapportera til på AO3 (eigne fyrst)."""
+    sok = (sok or '').strip()[:60]
+    try:
+        with _klient(ao3_cookies, timeout=15) as klient:
+            mine_svar = _ao3_get(klient, '/core/Projects', params={'onlyUserProjects': 'true'}).json()
+            mine = _flat_ut_prosjekter(mine_svar)
+            alle = []
+            if sok:
+                alle_svar = _ao3_get(klient, '/core/Projects', params={'reporting': 'true'}).json()
+                alle = _flat_ut_prosjekter(alle_svar)
+    except Ao3SessionExpired:
+        return {'projects': [], 'needsLogin': True}
+    except Exception as e:
+        logger.warning(f'[AO3-PROSJEKT] Oppslag feila: {type(e).__name__}')
+        return {'projects': [], 'needsLogin': False}
+
+    sok_lav = sok.casefold()
+    mine_ider = {p['id'] for p in mine}
+    if sok_lav:
+        egne = [p for p in mine if sok_lav in p['name'].casefold()]
+        andre = [p for p in alle if p['id'] not in mine_ider and sok_lav in p['name'].casefold()]
+    else:
+        egne = mine
+        andre = []
+    resultat = [{**p, 'mine': True} for p in egne] + [{**p, 'mine': False} for p in andre]
+    return {'projects': resultat[:20], 'needsLogin': False, 'via': 'ao3'}
+
+
+def sok_ao3_observatorer(ao3_cookies, sok):
+    """Søk etter brukarar/medobservatørar i AO3."""
+    sok = (sok or '').strip()
+    if len(sok) < 3:
+        return {'results': [], 'needsLogin': False}
+    try:
+        with _klient(ao3_cookies, timeout=10) as klient:
+            data = _ao3_get(klient, '/core/Users/Search', params={'searchRequest': sok}).json()
+        if not isinstance(data, list):
+            return {'results': [], 'needsLogin': False}
+        ut = []
+        for u in data:
+            if not isinstance(u, dict):
+                continue
+            uid = gyldig_positiv_id(u.get('id'))
+            if not uid:
+                continue
+            ut.append({
+                'id': uid,
+                'name': str(u.get('name') or '').strip(),
+                'alias': str(u.get('userAlias') or '').strip(),
+                'city': str(u.get('city') or '').strip(),
+                'isCoObserver': False,
+            })
+        return {'results': ut, 'needsLogin': False, 'via': 'ao3'}
+    except Ao3SessionExpired:
+        return {'results': [], 'needsLogin': True}
+    except Exception as e:
+        logger.warning(f'[AO3-OBSERVATOR] Søk feila: {type(e).__name__}')
+        return {'results': [], 'needsLogin': False}
+
+
+def _reins_valideringstekst(tekst, fallback=''):
+    t = str(tekst or '').strip()
+    if not t:
+        return fallback
+    if t == '=Shared_TaxonInformation_Forvekslingsart':
+        return 'Forvekslingsart'
+    if t == '=Shared_TaxonInformation_Nøkkel':
+        return 'Nøkkel'
+    if t.startswith('=Shared') and '|' in t:
+        deler = [d.strip() for d in t.split('|') if d.strip() and not d.strip().startswith('=Shared')]
+        return ' — '.join(deler) if deler else fallback
+    return t
+
+
+def sjekk_ao3_sjeldenhet(ao3_cookies, taxon_id, site_id, date_str, location_db=None):
+    """Sjekk AO3 si sanntidsvurdering for art × lokalitet × dato."""
+    tid = gyldig_positiv_id(taxon_id)
+    sid = gyldig_positiv_id(site_id)
+    if not tid or not sid or not isinstance(date_str, str) or not _DATO_ISO_RE.fullmatch(date_str.strip()):
+        return None
+    dato_str = date_str.strip()
+
+    lat = lon = None
+    if location_db is not None:
+        try:
+            raadata = location_db.raw_for([sid])
+            rad = raadata.get(sid) if isinstance(raadata, dict) else None
+            if isinstance(rad, dict):
+                lat = rad.get('latitude') if rad.get('latitude') is not None else rad.get('lat')
+                lon = rad.get('longitude') if rad.get('longitude') is not None else rad.get('lon')
+        except Exception as e:
+            logger.debug(f'[AO3-RARITY] Lokal DB-oppslag feila for {sid}: {e}')
+
+    try:
+        with _klient(ao3_cookies, timeout=10) as klient:
+            if lat is None or lon is None:
+                lok = _ao3_get(klient, f'/core/Sites/{sid}').json()
+                lat = lok.get('latitude')
+                lon = lok.get('longitude')
+            if lat is None or lon is None:
+                return None
+            tidspunkt = f'{dato_str}T00:00:00'
+            svar = _ao3_post(
+                klient, '/core/ValidationRules/ValidateSighting',
+                json_body={
+                    'taxonId': tid,
+                    'latitude': float(lat),
+                    'longitude': float(lon),
+                    'sightingStart': tidspunkt,
+                    'sightingEnd': tidspunkt,
+                },
+            ).json()
+    except Ao3SessionExpired:
+        return {'needsLogin': True}
+    except Exception as e:
+        logger.warning(f'[AO3-RARITY] ValidateSighting feila: {type(e).__name__}')
+        return None
+
+    meldingar = svar.get('messages') if isinstance(svar, dict) else None
+    if not isinstance(meldingar, list):
+        return {'warning': None, 'information': None, 'via': 'ao3'}
+
+    advarslar = []
+    info = []
+    for m in meldingar:
+        if not isinstance(m, dict):
+            continue
+        nivaa = str(m.get('warningLevel') or '').strip()
+        overskrift = _reins_valideringstekst(m.get('header'))
+        tekst = _reins_valideringstekst(m.get('body'))
+        if not (overskrift or tekst):
+            continue
+        post = {'Header': overskrift, 'Body': tekst}
+        if nivaa == 'Warning':
+            advarslar.append(post)
+        else:
+            info.append(post)
+
+    def _slaa_saman(liste):
+        if not liste:
+            return None
+        if len(liste) == 1:
+            return liste[0]
+        return {
+            'Header': liste[0]['Header'],
+            'Body': '\n\n'.join(
+                (f"{p['Header']}: {p['Body']}" if p['Header'] and p['Body'] else (p['Body'] or p['Header']))
+                for p in liste
+            ),
+        }
+
+    return {'warning': _slaa_saman(advarslar), 'information': _slaa_saman(info), 'via': 'ao3'}
+
+
+def _formater_sok_rad(rad, ao3_user_id):
+    sid = gyldig_positiv_id(rad.get('sightingId'))
+    takson = rad.get('taxon') or {}
+    lok = rad.get('site') or {}
+    rapportor = rad.get('reporter') or {}
+    observatorar = rad.get('observers') or []
+    fra = (rad.get('startTime') or '').strip()
+    til = (rad.get('endTime') or '').strip()
+    tid_tekst = f'{fra}-{til}' if (fra and til and til != fra) else fra
+
+    rep_id = gyldig_positiv_id(rapportor.get('id'))
+    er_rap = bool(rep_id and rep_id == ao3_user_id and not rad.get('notEditable'))
+    er_obs = any(gyldig_positiv_id(o.get('id')) == ao3_user_id for o in observatorar if isinstance(o, dict))
+    return {
+        'sightingId': sid,
+        'taxonId': takson.get('id'),
+        'taxonName': str((takson.get('vernacularName') or {}).get('name') or '').strip(),
+        'scientificName': str((takson.get('scientificName') or {}).get('name') or '').strip(),
+        'quantity': '' if rad.get('quantity') is None else str(rad.get('quantity')),
+        'activity': '',
+        'date': str(rad.get('startDate') or '')[:10],
+        'time': tid_tekst,
+        'siteName': str(lok.get('name') or '').strip(),
+        'siteId': lok.get('id'),
+        'hasImage': bool(rad.get('hasImages')),
+        'validationStatus': '',
+        'triggeredRules': '',
+        'publicComment': '',
+        'reporter': str(rapportor.get('userAlias') or rapportor.get('name') or '').strip(),
+        'isReporter': er_rap,
+        'canRemoveSelf': bool(rep_id and rep_id != ao3_user_id and er_obs),
+        'url': f'{AO3}/sightings/{sid}' if sid else '',
+    }
+
+
+def hent_ao3_mine_funn(ao3_cookies, ao3_user_id, days=DEFAULT_DAYS, limit=DEFAULT_LIMIT):
+    """Hent brukaren sine eigne publiserte funn frå AO3 SearchAsList."""
+    uid = gyldig_positiv_id(ao3_user_id)
+    if not uid:
+        return {'sightings': [], 'total': 0, 'truncated': False, 'needsLogin': True}
+    try:
+        dager = max(1, min(int(days or DEFAULT_DAYS), MAX_DAYS))
+        grense = max(1, min(int(limit or DEFAULT_LIMIT), MAX_ROWS))
+    except Exception:
+        return {'sightings': [], 'total': 0, 'truncated': False}
+
+    slutt = datetime.now(_OSLO).date()
+    start = slutt - timedelta(days=dager)
+    funn = []
+    totalt = None
+    side = 1
+    side_storrelse = min(grense, 50)
+    sett = 0
+
+    try:
+        with _klient(ao3_cookies, timeout=20) as klient:
+            while len(funn) < grense and side <= 10:
+                payload = {
+                    'searchParameters': {
+                        'speciesGroupIds': [8],
+                        'myObservations': True,
+                        'startDate': _dato_utc_iso(start.isoformat()),
+                        'endDate': _dato_utc_iso(slutt.isoformat()),
+                    },
+                    'pagination': {'pageNumber': side, 'pageSize': side_storrelse},
+                    'sortOrder': {'sortBy': 'StartDate', 'sortDescending': True},
+                }
+                data = _ao3_post(klient, '/core/SightingSearch/SearchAsList', json_body=payload).json()
+                rader = data.get('sightings')
+                if not isinstance(rader, list):
+                    return {'sightings': [], 'total': 0, 'truncated': False, 'error': True}
+                if data.get('totalCount') is not None:
+                    totalt = int(data['totalCount'])
+                sett += len(rader)
+                for rad in rader:
+                    if not isinstance(rad, dict):
+                        continue
+                    norm = _formater_sok_rad(rad, uid)
+                    if norm['sightingId']:
+                        funn.append(norm)
+                if len(rader) < side_storrelse:
+                    break
+                side += 1
+        avkortet = len(funn) > grense or (totalt is not None and sett < totalt)
+        return {'sightings': funn[:grense], 'total': totalt, 'truncated': bool(avkortet), 'via': 'ao3'}
+    except Ao3SessionExpired:
+        return {'sightings': [], 'total': 0, 'truncated': False, 'needsLogin': True}
+    except Exception as e:
+        logger.warning(f'[AO3-FUNN] Kunne ikkje henta funn: {type(e).__name__}')
+        return {'sightings': [], 'total': 0, 'truncated': False, 'error': True}
+
+
+def _formater_observatorar(detalj):
+    ut = []
+    for o in (detalj.get('observers') or []):
+        if not isinstance(o, dict):
+            continue
+        alias = str(o.get('userAlias') or '').strip()
+        navn = str(o.get('name') or alias).strip()
+        if alias or navn:
+            ut.append({'id': o.get('id'), 'alias': alias or navn, 'name': navn or alias})
+    return ut
+
+
+def _hent_ao3_funn_raa(klient, sighting_id):
+    svar = klient.get(f'{AO3}/core/Sightings/{sighting_id}', headers=_headers())
+    if svar.status_code == 404:
+        return None
+    _sjekk_svar(svar)
+    return svar.json()
+
+
+def hent_ao3_funn_detaljer(ao3_cookies, ao3_user_id, sighting_id):
+    """Hent alle detaljar for eitt AO3-funn (rein lesing for Endre-modalen)."""
+    uid = gyldig_positiv_id(ao3_user_id)
+    sid = gyldig_positiv_id(sighting_id)
+    if not uid:
+        return {'ok': False, 'needsLogin': True}
+    if not sid:
+        return {'ok': False, 'error': 'Ugyldig funn-ID.'}
+    try:
+        with _klient(ao3_cookies, timeout=15) as klient:
+            detalj = _hent_ao3_funn_raa(klient, sid)
+        if not detalj:
+            return {'ok': False, 'error': 'Fann ikkje funnet hjå Artsobservasjonar.'}
+
+        takson = detalj.get('taxon') or {}
+        lok = detalj.get('site') or {}
+        gruppe_id = int(takson.get('speciesGroupId') or 8)
+        akt_map, ald_map, kjo_map = _omvende_verdilister(gruppe_id)
+        iso = str(detalj.get('startDate') or '')[:10]
+        if len(iso) == 10 and iso.count('-') == 2:
+            ar, md, dg = iso.split('-')
+            dato_ddmmyyyy = f'{dg}.{md}.{ar}'
+        else:
+            dato_ddmmyyyy = iso
+
+        rap = detalj.get('reporter') or {}
+        rap_id = gyldig_positiv_id(rap.get('id'))
+        akt_id = detalj.get('activityId')
+        ald_id = detalj.get('stageId')
+        kjo_id = detalj.get('genderId')
+        kommentar = detalj.get('comment')
+        if kommentar is None:
+            kommentar = ''
+
+        return {
+            'ok': True,
+            'via': 'ao3',
+            'funn': {
+                'taxon_id': str(takson.get('id') or ''),
+                'taxon_name': str((takson.get('vernacularName') or {}).get('name') or '').strip(),
+                'dato': dato_ddmmyyyy,
+                'site_id': str(lok.get('id') or ''),
+                'site_name': str(lok.get('name') or '').strip(),
+                'activity_id': str(akt_id) if akt_id else None,
+                'activity_navn': akt_map.get(akt_id) or '',
+                'activityOptions': _aktivitetsval_fra_liste(gruppe_id),
+                'age_navn': ald_map.get(ald_id) or '',
+                'gender_navn': kjo_map.get(kjo_id) or '',
+                'comment': str(kommentar),
+                'iso_date': iso,
+                'quantity': detalj.get('quantity'),
+                'time_from': (detalj.get('startTime') or '')[:5] or None,
+                'time_to': (detalj.get('endTime') or '')[:5] or None,
+            },
+            'coobservers': [
+                {'alias': o['alias'], 'name': o['name']}
+                for o in _formater_observatorar(detalj)
+                if o.get('id') != rap_id
+            ],
+        }
+    except Ao3SessionExpired:
+        return {'ok': False, 'needsLogin': True, 'error': 'Sesjonen mot Artsobservasjonar er utløpt.'}
+    except Exception as e:
+        logger.warning(f'[AO3-EDIT] Kunne ikkje henta detaljar for {sid}: {type(e).__name__}')
+        return {'ok': False, 'error': 'Kunne ikkje henta funnet frå Artsobservasjonar.'}
+
+
+def _slaa_opp_ao3_brukar(klient, sok_tekst):
+    treff = _ao3_get(klient, '/core/Users/Search', params={'searchRequest': sok_tekst}).json()
+    if not isinstance(treff, list):
+        raise ValueError('Kunne ikkje lesa observatørsøket hjå Artsobservasjonar.')
+    maal = sok_tekst.strip().casefold()
+    eksakte = [
+        u for u in treff
+        if isinstance(u, dict) and gyldig_positiv_id(u.get('id'))
+        and ((u.get('userAlias') or '').strip().casefold() == maal
+             or (u.get('name') or '').strip().casefold() == maal)
+    ]
+    if len(eksakte) != 1:
+        raise ValueError('Ein vald AO-medobservatør kunne ikkje stadfestast eintydig. Vel personen på nytt i AO-søket.')
+    u = eksakte[0]
+    return {
+        'id': int(u['id']),
+        'alias': str(u.get('userAlias') or u.get('name') or '').strip(),
+        'name': str(u.get('name') or u.get('userAlias') or '').strip(),
+    }
+
+
+def _gjelder_ao3_gruppe(detalj, expected_group):
+    if expected_group is None:
+        return True
+    if not isinstance(expected_group, dict) or not detalj:
+        return False
+    rad_lik = {
+        'UniversalDate': str(detalj.get('startDate') or '')[:10],
+        'SiteId': (detalj.get('site') or {}).get('id'),
+    }
+    return gjelder_gruppe(rad_lik, expected_group)
+
+
+def _bygg_ao3_put_dto(detalj):
+    lok = detalj.get('site') or {}
+    takson = detalj.get('taxon') or {}
+    determ = detalj.get('determiner') or {}
+    conf = detalj.get('confirmator') or {}
+    coll = detalj.get('collector') or {}
+    prosjekt = [
+        p['id'] for p in (detalj.get('projects') or [])
+        if isinstance(p, dict) and gyldig_positiv_id(p.get('id'))
+    ]
+    obs_ider = [
+        o['id'] for o in (detalj.get('observers') or [])
+        if isinstance(o, dict) and gyldig_positiv_id(o.get('id'))
+    ]
+    disc_ider = [
+        d['id'] for d in (detalj.get('discoverers') or [])
+        if isinstance(d, dict) and gyldig_positiv_id(d.get('id'))
+    ]
+    dto = {
+        'observerIds': obs_ider,
+        'discovererIds': disc_ider,
+        'determinerId': gyldig_positiv_id(determ.get('id')),
+        'determinationYear': detalj.get('determinationYear'),
+        'confirmatorId': gyldig_positiv_id(conf.get('id')),
+        'confirmatorText': detalj.get('confirmatorText') or None,
+        'determinerText': detalj.get('determinerText') or None,
+        'confirmationYear': detalj.get('confirmationYear'),
+        'quantity': detalj.get('quantity'),
+        'unitId': detalj.get('unitId'),
+        'stageId': detalj.get('stageId'),
+        'genderId': detalj.get('genderId'),
+        'activityId': detalj.get('activityId'),
+        'determinationMethodId': detalj.get('determinationMethodId'),
+        'discoveryMethodId': detalj.get('discoveryMethodId'),
+        'length': detalj.get('length'),
+        'weight': detalj.get('weight'),
+        'minDepth': detalj.get('minDepth'),
+        'maxDepth': detalj.get('maxDepth'),
+        'minHeight': detalj.get('minHeight'),
+        'maxHeight': detalj.get('maxHeight'),
+        'comment': detalj.get('comment') or '',
+        'privateComment': detalj.get('privateComment') or '',
+        'notRecovered': bool(detalj.get('notRecovered')),
+        'notPresent': bool(detalj.get('notPresent')),
+        'projectIds': prosjekt,
+        'taxonId': int(takson.get('id') or 0),
+        'siteId': int(lok.get('id') or 0),
+        'startDate': detalj.get('startDate'),
+        'endDate': detalj.get('endDate'),
+        'startTime': detalj.get('startTime') or None,
+        'endTime': detalj.get('endTime') or None,
+        'publicCollectionOrganizationId': detalj.get('publicCollectionOrganizationId'),
+        'collectorId': gyldig_positiv_id(coll.get('id')),
+        'collectionLabel': detalj.get('collectionLabel'),
+        'newSiteInfo': {
+            'siteName': '', 'longitude': 0, 'latitude': 0,
+            'isPolygon': False, 'polygonCoordinates': None, 'accuracy': 200,
+        },
+        'hiddenByProvider': detalj.get('hiddenByProvider'),
+        'fromOrakel': False,
+    }
+    if detalj.get('unsureDetermination') is True:
+        dto['unsureDetermination'] = True
+    return dto
+
+
+def lagre_ao3_funn(ao3_cookies, ao3_user_id, sighting_id, endringer, expected_group=None):
+    """Oppdater eitt publisert funn hjå AO3 og les det tilbake for stadfesting."""
+    uid = gyldig_positiv_id(ao3_user_id)
+    sid = gyldig_positiv_id(sighting_id)
+    if not uid:
+        return {'ok': False, 'needsLogin': True}
+    if not sid:
+        return {'ok': False, 'error': 'Ugyldig funn-ID.'}
+    endringer = {k: v for k, v in (endringer or {}).items() if v is not None}
+
+    try:
+        ao_edit.valider_endringer(endringer)
+    except ao_edit.AoEditError as exc:
+        return {'ok': False, 'error': str(exc)}
+
+    try:
+        with _klient(ao3_cookies, timeout=20) as klient:
+            detalj = _hent_ao3_funn_raa(klient, sid)
+            if not detalj:
+                return {'ok': False, 'error': 'Fann ikkje funnet hjå Artsobservasjonar.'}
+            rap = detalj.get('reporter') or {}
+            if gyldig_positiv_id(rap.get('id')) != uid:
+                return {'ok': False, 'error': 'Berre rapportøren kan endra dette funnet.'}
+            if detalj.get('notEditable'):
+                return {'ok': False, 'error': 'Artsobservasjonar tillet ikkje endring av dette funnet.'}
+            if not _gjelder_ao3_gruppe(detalj, expected_group):
+                return {'ok': False, 'error': 'Funnet høyrer ikkje lenger til valt stad og dato. Ingen endring er send.'}
+
+            gruppe_id = int((detalj.get('taxon') or {}).get('speciesGroupId') or 8)
+            akt_navn_til_id, ald_navn_til_id, kjo_navn_til_id = _verdilister(gruppe_id)[:3]
+            akt_id_til_navn, ald_id_til_navn, kjo_id_til_navn = _omvende_verdilister(gruppe_id)
+            var_publisert = detalj.get('sightingStateType') == 'Published'
+
+            dto = _bygg_ao3_put_dto(detalj)
+
+            if 'quantity' in endringer:
+                antall = gyldig_positiv_id(endringer['quantity'])
+                if not antall:
+                    return {'ok': False, 'error': 'Antal må vera eit heiltal større enn 0.'}
+                dto['quantity'] = antall
+
+            if 'taxon_id' in endringer:
+                ny_tid = gyldig_positiv_id(endringer['taxon_id'])
+                if not ny_tid:
+                    return {'ok': False, 'error': 'Ugyldig arts-ID.'}
+                ao3_art = _ao3_art(ny_tid)
+                if ao3_art.get('speciesGroupId') != gruppe_id:
+                    return {'ok': False, 'error': 'Arten høyrer ikkje til rett artsgruppe.'}
+                dto['taxonId'] = ny_tid
+
+            if 'activity_id' in endringer:
+                aid = gyldig_positiv_id(endringer['activity_id'])
+                if not aid:
+                    return {'ok': False, 'error': 'Ugyldig aktivitet.'}
+                dto['activityId'] = aid
+
+            if 'age_navn' in endringer:
+                alder_tekst = str(endringer['age_navn'] or '').strip()
+                if not alder_tekst:
+                    dto['stageId'] = None
+                else:
+                    ald_id = ald_navn_til_id.get(alder_tekst.casefold())
+                    if not ald_id:
+                        return {'ok': False, 'error': f'Fann ikkje alder {alder_tekst!r} i AO3 si valliste.'}
+                    dto['stageId'] = ald_id
+
+            if 'gender_navn' in endringer:
+                kjonn_tekst = str(endringer['gender_navn'] or '').strip()
+                if not kjonn_tekst:
+                    dto['genderId'] = None
+                else:
+                    kjo_id = kjo_navn_til_id.get(kjonn_tekst.casefold())
+                    if not kjo_id:
+                        return {'ok': False, 'error': f'Fann ikkje kjønn {kjonn_tekst!r} i AO3 si valliste.'}
+                    dto['genderId'] = kjo_id
+
+            if 'comment' in endringer:
+                dto['comment'] = str(endringer['comment'] or '')
+
+            if 'time_from' in endringer:
+                fra = endringer['time_from']
+                til = endringer['time_to']
+                if str(detalj.get('startDate') or '')[:10] != str(detalj.get('endDate') or '')[:10]:
+                    return {'ok': False, 'error': 'Tidsrom kan berre setjast på funn med same start- og sluttdato.'}
+                dto['startTime'] = fra
+                dto['endTime'] = til
+
+            medobs_endring = None
+            if 'coobservers' in endringer:
+                ao_edit.valider_medobs_endring(endringer['coobservers'])
+                aliaser = valider_aliaser(endringer['coobservers']['aliases'])
+                rap_alias = str(rap.get('userAlias') or '').strip().casefold()
+                treff = [
+                    _slaa_opp_ao3_brukar(klient, a)
+                    for a in aliaser
+                    if a.casefold() != rap_alias
+                ]
+                ider = [t['id'] for t in treff if t['id'] != uid]
+                modus = endringer['coobservers']['mode']
+                gamle = [i for i in dto['observerIds'] if i != uid]
+                if modus == 'remove':
+                    nye = [i for i in gamle if i not in ider]
+                elif modus == 'add':
+                    nye = list(dict.fromkeys([*gamle, *ider]))
+                else:
+                    nye = list(dict.fromkeys(ider))
+                dto['observerIds'] = [uid, *nye]
+                medobs_endring = {
+                    'mode': modus,
+                    'aliases': [t['alias'] for t in treff],
+                    'ids': ider,
+                }
+
+            _ao3_put(klient, f'/core/Sightings/{sid}/', json_body=dto)
+            etter = _hent_ao3_funn_raa(klient, sid)
+            if var_publisert and etter and etter.get('sightingStateType') != 'Published':
+                _ao3_put(klient, '/core/Sightings/Publish', json_body=[sid])
+                etter = _hent_ao3_funn_raa(klient, sid)
+    except Ao3SessionExpired:
+        return {'ok': False, 'needsLogin': True, 'error': 'Sesjonen mot Artsobservasjonar er utløpt.'}
+    except ValueError as exc:
+        return {'ok': False, 'error': str(exc)}
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 400:
+            return {'ok': False, 'error': 'Artsobservasjonar avviste endringa.'}
+        logger.warning(f'[AO3-EDIT] Lagring feila for {sid}: HTTP {exc.response.status_code}')
+        return {'ok': False, 'error': 'Kunne ikkje lagra endringa hjå Artsobservasjonar.'}
+    except Exception as exc:
+        logger.warning(f'[AO3-EDIT] Lagring feila for {sid}: {type(exc).__name__}')
+        return {'ok': False, 'error': 'Kunne ikkje lagra endringa hjå Artsobservasjonar.'}
+
+    if not etter:
+        return {'ok': True, 'bekreftet': None, 'ao': None, 'avvik': [], 'via': 'ao3'}
+
+    avvik = []
+    if 'quantity' in endringer and etter.get('quantity') != gyldig_positiv_id(endringer['quantity']):
+        avvik.append(f"Antall: ba om {endringer['quantity']}, AO har {etter.get('quantity')}")
+    if 'taxon_id' in endringer:
+        fikk_tid = gyldig_positiv_id((etter.get('taxon') or {}).get('id'))
+        if fikk_tid != gyldig_positiv_id(endringer['taxon_id']):
+            avvik.append(f"Art: ba om taxonId {endringer['taxon_id']}, AO har {fikk_tid}")
+    if 'activity_navn' in endringer:
+        fikk_akt = akt_id_til_navn.get(etter.get('activityId')) or ''
+        if fikk_akt.casefold() != str(endringer['activity_navn']).strip().casefold():
+            avvik.append(f"Aktivitet: ba om {endringer['activity_navn']!r}, AO har {fikk_akt!r}")
+    if 'age_navn' in endringer:
+        fikk_ald = ald_id_til_navn.get(etter.get('stageId')) or ''
+        if fikk_ald.casefold() != str(endringer['age_navn'] or '').strip().casefold():
+            avvik.append(f"Alder: ba om {endringer['age_navn']!r}, AO har {fikk_ald!r}")
+    if 'gender_navn' in endringer:
+        fikk_kjo = kjo_id_til_navn.get(etter.get('genderId')) or ''
+        if fikk_kjo.casefold() != str(endringer['gender_navn'] or '').strip().casefold():
+            avvik.append(f"Kjønn: ba om {endringer['gender_navn']!r}, AO har {fikk_kjo!r}")
+    if 'comment' in endringer:
+        fikk_kom = str(etter.get('comment') or '').strip()
+        if fikk_kom != str(endringer['comment'] or '').strip():
+            avvik.append(f"Kommentar: ba om {endringer['comment']!r}, AO har {fikk_kom!r}")
+    if 'time_from' in endringer:
+        fra_fikk = (etter.get('startTime') or '')[:5]
+        til_fikk = (etter.get('endTime') or '')[:5]
+        if (fra_fikk, til_fikk) != (endringer['time_from'], endringer['time_to']):
+            avvik.append(f"Tidsrom: ba om {endringer['time_from']}–{endringer['time_to']}, AO har {fra_fikk}–{til_fikk}")
+    if medobs_endring is not None:
+        etter_ider = {
+            gyldig_positiv_id(o.get('id'))
+            for o in (etter.get('observers') or [])
+            if isinstance(o, dict) and gyldig_positiv_id(o.get('id'))
+        }
+        ba_ider = set(medobs_endring['ids'])
+        modus = medobs_endring['mode']
+        if modus == 'add' and not ba_ider <= etter_ider:
+            avvik.append('Medobservatørar: ikkje alle valde vart lagde til.')
+        elif modus == 'remove' and (ba_ider & etter_ider):
+            avvik.append('Medobservatørar: nokre valde står framleis på funnet.')
+        elif modus == 'replace' and (etter_ider - {uid}) != ba_ider:
+            avvik.append('Medobservatørar: lista etter lagring stemmer ikkje med det som vart valt.')
+
+    fra_fikk = (etter.get('startTime') or '')[:5]
+    til_fikk = (etter.get('endTime') or '')[:5]
+    ao_vis = {
+        'TaxonId': (etter.get('taxon') or {}).get('id'),
+        'Quantity': etter.get('quantity'),
+        'ActivityName': akt_id_til_navn.get(etter.get('activityId')) or '',
+        'StageName': ald_id_til_navn.get(etter.get('stageId')) or '',
+        'GenderName': kjo_id_til_navn.get(etter.get('genderId')) or '',
+        'PublicComment': etter.get('comment') or '',
+        'FormattedTime': f'{fra_fikk}-{til_fikk}' if (fra_fikk and til_fikk and til_fikk != fra_fikk) else fra_fikk,
+    }
+    return {'ok': True, 'bekreftet': not avvik, 'ao': ao_vis, 'avvik': avvik, 'via': 'ao3'}
+
+
+def last_opp_bilde_ao3(ao3_cookies, sighting_id, photo_data_url, media_license='10'):
+    """Last opp eitt bilete til eit funn hjå AO3 og verifiser bildetalet etterpå."""
+    sid = gyldig_positiv_id(sighting_id)
+    if not sid:
+        return {'ok': False, 'error': 'Ugyldig funn-ID'}
+    try:
+        mime, filnamn, raadata = _dekod_bilde(photo_data_url)
+    except Exception as exc:
+        return {'ok': False, 'error': str(exc)}
+
+    lisens = _AO3_TIL_AO2_LISENS.get(str(media_license or '10').strip(), 'CC_BY_4')
+
+    try:
+        with _klient(ao3_cookies, timeout=30) as klient:
+            foer_svar = klient.get(f'{AO3}/core/MediaFiles/BySightingId/{sid}', headers=_headers())
+            if foer_svar.status_code in (401, 403):
+                raise Ao3SessionExpired()
+            foer = foer_svar.json() if foer_svar.status_code == 200 else None
+            if isinstance(foer, list) and len(foer) >= _MAKS_BILDER:
+                return {'ok': False, 'error': f'Funnet har alt {_MAKS_BILDER} bilete, som er AO si grense.'}
+
+            _ao3_post(
+                klient, '/core/MediaFiles/UploadImages',
+                params={'sightingId': sid},
+                data={'sightingId': str(sid), 'MediaFiles[0].ImageLicense': lisens},
+                files={'MediaFiles[0].File': (filnamn, raadata, mime)},
+                timeout=30,
+            )
+
+            etter_svar = klient.get(f'{AO3}/core/MediaFiles/BySightingId/{sid}', headers=_headers())
+            etter = etter_svar.json() if etter_svar.status_code == 200 else None
+            if isinstance(foer, list) and isinstance(etter, list):
+                if len(etter) <= len(foer):
+                    return {'ok': False, 'error': 'AO3 tok ikkje imot biletet.'}
+                ny_id = etter[-1].get('id') if isinstance(etter[-1], dict) else None
+                return {'ok': True, 'verified': True, 'imageId': ny_id, 'imageCount': len(etter), 'via': 'ao3'}
+            return {'ok': True, 'verified': False, 'imageId': None, 'imageCount': None, 'via': 'ao3'}
+    except Ao3SessionExpired:
+        return {'ok': False, 'needsLogin': True, 'error': 'Sesjonen mot Artsobservasjonar er utløpt.'}
+    except Exception as exc:
+        logger.warning(f'[AO3-BILDE] Opplasting feila for {sid}: {type(exc).__name__}')
+        return {'ok': False, 'error': 'Kunne ikkje lasta opp biletet til Artsobservasjonar.'}
+
+
+def slett_ao3_funn(ao3_cookies, ao3_user_id, sighting_id, expected_group=None):
+    """Slett eige funn hjå AO3 og stadfest at funnet er borte etterpå."""
+    uid = gyldig_positiv_id(ao3_user_id)
+    sid = gyldig_positiv_id(sighting_id)
+    if not uid:
+        return {'ok': False, 'needsLogin': True}
+    if not sid:
+        return {'ok': False, 'error': 'Ugyldig funn-ID.'}
+
+    sendt = False
+    try:
+        with _klient(ao3_cookies, timeout=20) as klient:
+            detalj = _hent_ao3_funn_raa(klient, sid)
+            if detalj is None:
+                return {'ok': True, 'verified': True, 'alreadyDeleted': True, 'via': 'ao3'}
+            if not _gjelder_ao3_gruppe(detalj, expected_group):
+                return {'ok': False, 'error': 'Funnet høyrer ikkje lenger til valt stad og dato. Ingen sletting er send.'}
+            rap = detalj.get('reporter') or {}
+            if gyldig_positiv_id(rap.get('id')) != uid:
+                return {'ok': False, 'error': 'Berre rapportøren kan sletta dette funnet. Ingen sletting er send.'}
+            if detalj.get('notEditable'):
+                return {'ok': False, 'error': 'Artsobservasjonar tillet ikkje sletting av dette funnet. Ingen sletting er send.'}
+
+            sendt = True
+            _ao3_delete(klient, f'/core/Sightings/{sid}')
+            etter = _hent_ao3_funn_raa(klient, sid)
+            if etter is None:
+                return {'ok': True, 'verified': True, 'via': 'ao3'}
+    except Ao3SessionExpired:
+        if not sendt:
+            return {'ok': False, 'needsLogin': True, 'error': 'Sesjonen mot Artsobservasjonar er utløpt.'}
+    except Exception as exc:
+        logger.warning(f'[AO3-SLETT] Feil ved sletting av {sid}: {type(exc).__name__}')
+
+    if sendt:
+        return {
+            'ok': False, 'uncertain': True,
+            'error': 'Slettinga kan ha vorte utført, men me fekk ikkje stadfesta ho. Kontroller funnet hjå Artsobservasjonar før du held fram.',
+        }
+    return {'ok': False, 'error': 'Kunne ikkje kontrollera funnet. Ingen sletting er send.'}
+
+
+def fjern_meg_ao3(ao3_cookies, ao3_user_id, sighting_id, expected_group=None):
+    """Fjern innlogga brukar frå observatørlista hjå AO3 via idempotent PUT."""
+    uid = gyldig_positiv_id(ao3_user_id)
+    sid = gyldig_positiv_id(sighting_id)
+    if not uid:
+        return {'ok': False, 'needsLogin': True}
+    if not sid:
+        return {'ok': False, 'error': 'Ugyldig funn-ID.'}
+
+    sendt = False
+    try:
+        with _klient(ao3_cookies, timeout=20) as klient:
+            detalj = _hent_ao3_funn_raa(klient, sid)
+            if not detalj:
+                return {'ok': False, 'error': 'Kunne ikkje kontrollera funnet hjå Artsobservasjonar.'}
+            if not _gjelder_ao3_gruppe(detalj, expected_group):
+                return {'ok': False, 'error': 'Funnet høyrer ikkje lenger til valt stad og dato. Ingen endring er send.'}
+            rap = detalj.get('reporter') or {}
+            if gyldig_positiv_id(rap.get('id')) == uid:
+                return {'ok': False, 'error': 'Du er rapportør for funnet og kan ikkje fjerna deg her.'}
+
+            obs_ider = [
+                gyldig_positiv_id(o.get('id'))
+                for o in (detalj.get('observers') or [])
+                if isinstance(o, dict) and gyldig_positiv_id(o.get('id'))
+            ]
+            if uid not in obs_ider:
+                return {'ok': True, 'verified': True, 'alreadyRemoved': True, 'via': 'ao3'}
+
+            dto = _bygg_ao3_put_dto(detalj)
+            dto['observerIds'] = [i for i in obs_ider if i != uid]
+            sendt = True
+            _ao3_put(klient, f'/core/Sightings/{sid}/', json_body=dto)
+            etter = _hent_ao3_funn_raa(klient, sid)
+            if etter is not None:
+                etter_ider = {
+                    gyldig_positiv_id(o.get('id'))
+                    for o in (etter.get('observers') or [])
+                    if isinstance(o, dict) and gyldig_positiv_id(o.get('id'))
+                }
+                if uid not in etter_ider:
+                    return {'ok': True, 'verified': True, 'via': 'ao3'}
+    except Ao3SessionExpired:
+        if not sendt:
+            return {'ok': False, 'needsLogin': True, 'error': 'Sesjonen mot Artsobservasjonar er utløpt.'}
+    except Exception as exc:
+        logger.warning(f'[AO3-OBSERVATOR] Feil ved fjerning på {sid}: {type(exc).__name__}')
+
+    if sendt:
+        return {
+            'ok': False, 'uncertain': True,
+            'error': 'Endringa kan ha vorte lagra hjå Artsobservasjonar, men me fekk ikkje stadfesta ho. Oppdater lista og kontroller funnet før du prøver igjen.',
+        }
+    return {'ok': False, 'error': 'Kunne ikkje kontrollera funnet hjå Artsobservasjonar. Ingen endring er send.'}
+
+
+def ao3_observator_oppsett(ao3_cookies, ao3_user_id, sighting_id, expected_group=None):
+    """Les rapportørstatus og noverande medobservatørar frå AO3."""
+    uid = gyldig_positiv_id(ao3_user_id)
+    sid = gyldig_positiv_id(sighting_id)
+    if not uid:
+        return {'ok': False, 'needsLogin': True}
+    if not sid:
+        return {'ok': False, 'error': 'Ugyldig funn-ID.'}
+    try:
+        with _klient(ao3_cookies, timeout=15) as klient:
+            detalj = _hent_ao3_funn_raa(klient, sid)
+        if not detalj:
+            return {'ok': False, 'error': 'Fann ikkje funnet hjå Artsobservasjonar.'}
+        rap = detalj.get('reporter') or {}
+        if gyldig_positiv_id(rap.get('id')) != uid or not _gjelder_ao3_gruppe(detalj, expected_group):
+            return {'ok': False, 'error': 'Kunne ikkje stadfesta at dette er ditt eige funn på valt stad og dato.'}
+        self_alias = str(rap.get('userAlias') or rap.get('name') or '').strip()
+        return {
+            'ok': True,
+            'selfAlias': self_alias,
+            'coobservers': [
+                {'alias': o['alias'], 'name': o['name']}
+                for o in _formater_observatorar(detalj)
+            ],
+            'via': 'ao3',
+        }
+    except Ao3SessionExpired:
+        return {'ok': False, 'needsLogin': True, 'error': 'Sesjonen mot Artsobservasjonar er utløpt.'}
+    except Exception:
+        return {'ok': False, 'error': 'Kunne ikkje lesa observatørvala hjå Artsobservasjonar.'}

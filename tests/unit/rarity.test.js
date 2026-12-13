@@ -75,3 +75,17 @@ it('starter ikke kølagt nettverksjobb etter overgang til offline', async () => 
   await vi.advanceTimersByTimeAsync(1);
   expect(fetchSpy).toHaveBeenCalledTimes(1);
 });
+
+it('støtter AO3-sesjon og header/body med både stor og liten forbokstav', async () => {
+  localStorage.setItem('ao_tokens', JSON.stringify({ ao3Cookies: { s: 'ok' }, ao3UserId: '17' }));
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    json: async () => ({ warning: { header: 'Sjelden i AO3', body: 'Krev bilde' }, via: 'ao3' }),
+  });
+  rarity.checkRarity(state(501), dom);
+  await vi.advanceTimersByTimeAsync(500);
+  expect(fetchSpy).toHaveBeenCalledTimes(1);
+  expect(fetchSpy.mock.calls[0][1].headers['X-AO3-Cookies']).toBeTruthy();
+  expect(dom.rarityWarningHeader.textContent).toBe('Sjelden i AO3');
+  expect(dom.rarityWarningBody.textContent).toBe('Krev bilde');
+});

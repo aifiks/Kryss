@@ -1,5 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { kantstatus, oppdaterRullehint, initRullehint } from '../../public/js/pill-rullehint.js';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe('kantstatus', () => {
   it('viser ingenting når raden ikke flyter over', () => {
@@ -53,6 +58,35 @@ describe('oppdaterRullehint', () => {
     el.scrollLeft = 150;
     el.dispatchEvent(new Event('scroll'));
     expect(el.hasAttribute('data-mer-venstre')).toBe(true);
+    expect(el.hasAttribute('data-mer-hoyre')).toBe(true);
+  });
+
+  it('initRullehint utsetter ResizeObserver-oppdatering til requestAnimationFrame for å unngå ResizeObserver-loop', () => {
+    let observerCb = null;
+    const rafQueue = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(cb) { observerCb = cb; }
+      observe() {}
+      disconnect() {}
+    });
+    vi.stubGlobal('requestAnimationFrame', vi.fn((cb) => {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    }));
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+
+    const el = rad({ scrollWidth: 300, clientWidth: 300 });
+    initRullehint(el);
+    expect(el.hasAttribute('data-mer-hoyre')).toBe(false);
+
+    Object.defineProperty(el, 'scrollWidth', { value: 600, configurable: true });
+    observerCb();
+
+    // Skal ikkje mutera DOM synkront inne i ResizeObserver-callbacken
+    expect(el.hasAttribute('data-mer-hoyre')).toBe(false);
+    expect(rafQueue).toHaveLength(1);
+
+    rafQueue[0]();
     expect(el.hasAttribute('data-mer-hoyre')).toBe(true);
   });
 });

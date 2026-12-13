@@ -133,6 +133,18 @@ describe('oppdaterAoKoHint', () => {
     await expect(oppdaterAoKoHint({})).resolves.toBeUndefined();
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it('støtter AO3-sesjon og lenkjer til AO3 når svaret kjem frå AO3', async () => {
+    store['ao_tokens'] = JSON.stringify({ ao3Cookies: { s: 'ok' }, ao3UserId: '17' });
+    const dom = lagDom();
+    fetchMock.mockResolvedValue({ json: async () => ({ count: 2, via: 'ao3' }) });
+
+    await oppdaterAoKoHint(dom);
+    await vi.waitFor(() => expect(dom.aoKoHint.style.display).toBe('block'));
+
+    expect(dom.aoKoHint.innerHTML).toContain('2 funn');
+    expect(dom.aoKoHint.innerHTML).toContain('https://mobil.artsobservasjoner.no/contribute/unpublished-sightings');
+  });
 });
 
 

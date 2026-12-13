@@ -39,12 +39,20 @@ if (modal && tbody && openBtn && closeBtn && applyAllBtn && addRowBtn) {
 
   async function searchObservers(query) {
     const tokens = getTokens();
-    if (!tokens.loginToken || !tokens.authCookie) return [];
+    const hasAo2 = Boolean(tokens.loginToken && tokens.authCookie);
+    const hasAo3 = Boolean(tokens.ao3Cookies && tokens.ao3UserId);
+    if (!hasAo2 && !hasAo3) return [];
     try {
       const resp = await fetch('/api/ao-search-observers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ search: query, loginToken: tokens.loginToken, authCookie: tokens.authCookie }),
+        body: JSON.stringify({
+          search: query,
+          ...(tokens.loginToken ? { loginToken: tokens.loginToken } : {}),
+          ...(tokens.authCookie ? { authCookie: tokens.authCookie } : {}),
+          ...(tokens.ao3Cookies ? { ao3Cookies: tokens.ao3Cookies } : {}),
+          ...(tokens.ao3UserId ? { ao3UserId: tokens.ao3UserId } : {}),
+        }),
       });
       if (!resp.ok) return [];
       return await resp.json();

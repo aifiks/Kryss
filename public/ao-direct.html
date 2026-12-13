@@ -398,7 +398,7 @@
         background: #ffffff !important; color: #1a1a1a !important; border-color: #cbd5e1 !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.3.17" />
+    <link rel="stylesheet" href="/style.css?v=0.4.2" />
   </head>
   <body>
     <script src="/js/theme.js"></script>
@@ -650,7 +650,10 @@
       importBtn.addEventListener('click', async () => {
         const savedTokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
 
-        if (!savedTokens.loginToken || !savedTokens.authCookie) {
+        const hasAo2 = Boolean(savedTokens.loginToken && savedTokens.authCookie);
+        const hasAo3 = Boolean(savedTokens.ao3Cookies && savedTokens.ao3UserId);
+
+        if (!hasAo2 && !hasAo3) {
           statusEl.className = 'status error';
           statusEl.textContent = '❌ Logg inn først!';
           configContent.classList.add('open');
@@ -668,22 +671,36 @@
           }
 
           statusEl.className = 'status loading';
-          statusEl.innerHTML = '<span class="spinner"></span> Importerer og publiserer til AO...';
+          statusEl.innerHTML = `<span class="spinner"></span> Importerer og publiserer til ${hasAo3 && !hasAo2 ? 'AO3' : 'AO'}...`;
 
-          const response = await fetch('/api/ao-import', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              observations,
-              loginToken: tokens.loginToken,
-              authCookie: tokens.authCookie,
-              areaId: selectedArea ? String(selectedArea.id) : '',
-            }),
-          });
+          let response;
+          if (hasAo3 && !hasAo2) {
+            response = await fetch('/api/ao3-import', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                username: localStorage.getItem('ao_username') || '',
+                observations,
+                ao3Cookies: tokens.ao3Cookies,
+                ao3UserId: tokens.ao3UserId,
+              }),
+            });
+          } else {
+            response = await fetch('/api/ao-import', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                observations,
+                loginToken: tokens.loginToken,
+                authCookie: tokens.authCookie,
+                areaId: selectedArea ? String(selectedArea.id) : '',
+              }),
+            });
+          }
 
           const result = await response.json();
 
-          if (response.ok && result.success) {
+          if (response.ok && (result.success || (result.via === 'ao3' && result.published))) {
             if (result.refreshedAuthCookie) {
               const t = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
               t.authCookie = result.refreshedAuthCookie;
@@ -846,7 +863,7 @@
           const response = await fetch('/api/ao-login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username, password })
+            body: JSON.stringify({ username, password, allowAo3: username.includes('@') })
           });
 
           // Sjekk om responsen er ok før parsing
@@ -861,9 +878,11 @@
           if (response.ok && result.success) {
             // Save tokens - bruk mapUserId hvis spesifisert, ellers login userId
             const tokens = {
-              loginToken: result.loginToken,
-              authCookie: result.authCookie,
-              userId: mapUserId || result.userId,
+              ...(result.loginToken ? { loginToken: result.loginToken } : {}),
+              ...(result.authCookie ? { authCookie: result.authCookie } : {}),
+              ...(result.ao3Cookies ? { ao3Cookies: result.ao3Cookies } : {}),
+              ...(result.ao3UserId ? { ao3UserId: result.ao3UserId } : {}),
+              userId: mapUserId || result.userId || (result.ao3UserId ? String(result.ao3UserId) : ''),
               mapUserId: mapUserId || ''
             };
             localStorage.setItem('ao_tokens', JSON.stringify(tokens));
@@ -875,17 +894,21 @@
             localStorage.removeItem('ao_password');
 
             // Update manual fields too
-            loginTokenInput.value = result.loginToken;
-            authCookieInput.value = result.authCookie;
-            aoUserIdInput.value = mapUserId || result.userId;
+            loginTokenInput.value = result.loginToken || '';
+            authCookieInput.value = result.authCookie || '';
+            aoUserIdInput.value = tokens.userId || '';
 
             // Clear password from input
             aoPasswordInput.value = '';
             updateDeleteBtn();
 
             tokenStatus.className = 'token-status valid';
-            const userInfo = mapUserId ? `bruker ${result.userId} (kart: ${mapUserId})` : `bruker ${result.userId}`;
-            tokenStatus.textContent = `✅ Innlogget som ${userInfo}!`;
+            if (result.via === 'ao3') {
+              tokenStatus.textContent = '✅ Innlogget via AO3!';
+            } else {
+              const userInfo = mapUserId ? `bruker ${result.userId} (kart: ${mapUserId})` : `bruker ${result.userId}`;
+              tokenStatus.textContent = `✅ Innlogget som ${userInfo}!`;
+            }
           } else {
             throw new Error(result.error || 'Innlogging feilet');
           }

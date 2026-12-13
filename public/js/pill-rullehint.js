@@ -30,8 +30,12 @@ export function kantstatus(scrollLeft, scrollWidth, clientWidth) {
 export function oppdaterRullehint(el) {
   if (!el) return;
   const { venstre, hoyre } = kantstatus(el.scrollLeft, el.scrollWidth, el.clientWidth);
-  el.toggleAttribute('data-mer-venstre', venstre);
-  el.toggleAttribute('data-mer-hoyre', hoyre);
+  if (el.hasAttribute('data-mer-venstre') !== venstre) {
+    el.toggleAttribute('data-mer-venstre', venstre);
+  }
+  if (el.hasAttribute('data-mer-hoyre') !== hoyre) {
+    el.toggleAttribute('data-mer-hoyre', hoyre);
+  }
 }
 
 /**
@@ -45,7 +49,18 @@ export function initRullehint(el) {
   const oppdater = () => oppdaterRullehint(el);
   el.addEventListener('scroll', oppdater, { passive: true });
   if (typeof ResizeObserver === 'function') {
-    new ResizeObserver(oppdater).observe(el);
+    let resizeRaf = 0;
+    new ResizeObserver(() => {
+      if (typeof requestAnimationFrame !== 'function') {
+        oppdater();
+        return;
+      }
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = 0;
+        oppdater();
+      });
+    }).observe(el);
   } else {
     window.addEventListener('resize', oppdater);
   }

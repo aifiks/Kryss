@@ -107,4 +107,48 @@ describe('news-splash', () => {
     expect(document.body.textContent).toContain(CURRENT_NEWS_SPLASH.items[0].title);
     expect(hasReadNews(CURRENT_NEWS_SPLASH.id)).toBe(false);
   });
+
+  it('utsetter ResizeObserver-hintoppdatering til requestAnimationFrame', () => {
+    let observerCb = null;
+    const rafQueue = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(cb) { observerCb = cb; }
+      observe() {}
+      disconnect() {}
+    });
+    vi.stubGlobal('requestAnimationFrame', vi.fn((cb) => {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    }));
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+
+    try {
+      initNewsSplash();
+      const panel = document.querySelector('.news-splash-panel');
+      const hint = document.querySelector('.news-splash-scroll-hint');
+      expect(panel).toBeTruthy();
+      expect(hint).toBeTruthy();
+
+      Object.defineProperty(panel, 'scrollHeight', { value: 800, configurable: true });
+      Object.defineProperty(panel, 'clientHeight', { value: 400, configurable: true });
+      panel.scrollTop = 0;
+
+      // Kjør innleiande rAF slik at hintet vert synleg (ikkje .skjult)
+      rafQueue.shift()();
+      expect(hint.classList.contains('skjult')).toBe(false);
+
+      // No simuler at panelet veks så alt får plass utan rulling
+      Object.defineProperty(panel, 'clientHeight', { value: 800, configurable: true });
+      observerCb();
+
+      // Hint-klassa skal ikkje endrast synkront i ResizeObserver-callbacken
+      expect(hint.classList.contains('skjult')).toBe(false);
+      expect(rafQueue.length).toBeGreaterThanOrEqual(1);
+
+      rafQueue.pop()();
+      expect(hint.classList.contains('skjult')).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

@@ -19,6 +19,7 @@ import os
 import re
 import sqlite3
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, quote
 
@@ -92,6 +93,7 @@ from src.ao_import_httpx import (AO2_DRIFTSFEIL, Ao2ImportUavklart, Ao2Utilgjeng
                                  fetch_ao_inbox_preview, fetch_ao_conversation_latest_message,
                                  fetch_ao_notifications_preview)
 from src.ao3_import import logg_inn_pa_ao3, send_via_ao3
+from src import ao3_api
 from src.ao_sightings import fetch_my_sightings, fetch_raw_row
 from src.ao_species_stats import hent_mine_artstall, hent_mine_arter
 from src.ao_projects import hent_prosjekter
@@ -251,7 +253,7 @@ _ao_skriv_hits = {}
 AO_SKRIV_MAX_PER_WINDOW = 120
 AO_SKRIV_WINDOW_SEC = 600
 _AO_SKRIV_STIAR = frozenset({
-    '/api/ao-import', '/api/ao-import-stream', '/api/ao-upload-image',
+    '/api/ao-import', '/api/ao-import-stream', '/api/ao3-import', '/api/ao-upload-image',
     '/api/ao-sighting-save', '/api/ao-create-site', '/api/ao-delete-sighting',
     '/api/ao-remove-me',
 })
@@ -361,6 +363,7 @@ _MAX_BODY_DEFAULT = 1 * 1024 * 1024
 _MAX_BODY_PER_PATH = {
     '/api/ao-import': 100 * 1024 * 1024,
     '/api/ao-import-stream': 100 * 1024 * 1024,
+    '/api/ao3-import': 100 * 1024 * 1024,
     '/api/ao-upload-image': MAX_UPLOAD_BODY_BYTES,
     '/api/share': 5 * 1024 * 1024,
     '/api/share-update': 5 * 1024 * 1024,
@@ -493,7 +496,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(200)
         self._cors_header()
         self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-        self.send_header('Access-Control-Allow-Headers', 'Content-Type, X-AO-User-Id, X-AO-Login-Token, X-AO-Auth-Cookie, X-AO-Username')
+        self.send_header('Access-Control-Allow-Headers', 'Content-Type, X-AO-User-Id, X-AO-Login-Token, X-AO-Auth-Cookie, X-AO-Username, X-AO3-Cookies')
         self.end_headers()
 
     def do_POST(self):
@@ -718,8 +721,22 @@ class Handler(SimpleHTTPRequestHandler):
             logger.warning(f"[log-export] Feil: {e}")
         self._send_json({'ok': True})
 
+    def _les_ao3_auth(self, data=None):
+        """Hent og valider `(ao3_cookies, ao3_user_id)` frå JSON-body eller headerar."""
+        cookies = None
+        uid = None
+        if isinstance(data, dict):
+            cookies = ao3_api.valider_ao3_cookies(data.get('ao3Cookies'))
+            uid = ao3_api.gyldig_positiv_id(data.get('ao3UserId'))
+        headers = getattr(self, 'headers', None)
+        if cookies is None and headers is not None:
+            cookies = ao3_api.les_ao3_cookies_fra_header(headers.get('X-AO3-Cookies'))
+        if uid is None and headers is not None:
+            uid = ao3_api.gyldig_positiv_id(headers.get('X-AO-User-Id'))
+        return cookies, uid
+
     def _handle_ao_search_observers_post(self):
-        """Proxy for å søke etter medobservatører på AO."""
+        """Proxy for å søke etter medobservatører på AO (AO3 først, AO2 som reserve)."""
         import httpx
 
         if not _rate_ok(_ao_search_observers_hits, self._client_ip(),
@@ -732,16 +749,27 @@ class Handler(SimpleHTTPRequestHandler):
             body = json.loads(self.rfile.read(content_length)) if content_length else {}
             search = body.get('search', '').strip()
 
-            login_token = body.get('loginToken', '').strip()
-            auth_cookie = body.get('authCookie', '').strip()
+            ao3_cookies, _ = self._les_ao3_auth(body)
+            login_token = str(body.get('loginToken') or '').strip()
+            auth_cookie = str(body.get('authCookie') or '').strip()
+            har_ao2 = bool(login_token and auth_cookie)
 
-            if not login_token or not auth_cookie:
+            if not ao3_cookies and not har_ao2:
                 self._send_json({'error': 'Ikke innlogget'}, status=401)
                 return
 
             if len(search) < 3:
                 self._send_json([])
                 return
+
+            if ao3_cookies:
+                ao3_res = ao3_api.sok_ao3_observatorer(ao3_cookies, search)
+                if ao3_res.get('via') == 'ao3':
+                    self._send_json(ao3_res['results'])
+                    return
+                if not har_ao2:
+                    self._send_json([])
+                    return
 
             # Normaliser auth cookie
             auth_val = auth_cookie
@@ -1367,25 +1395,25 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json({'error': f'Ugyldig forespørsel: {e}'}, status=400)
 
     def _handle_ao_queue_count_post(self):
-        """
-        Hvor mange funn ligger allerede til gjennomgang («Kontroller funn») hos AO?
-
-        Brukes til å varsle brukeren FØR sending om at køen ikke er tom, slik at det er
-        synlig hva scoped publisering vil skåne (se `post_with_curl` og
-        `docs/ao-publish-selective-capture.md`). Ren opplysning — påvirker ikke selve
-        sendingen, som teller køen på nytt når den faktisk kjører.
-
-        Svarer `{'count': N}`, eller `{'count': None}` hvis AO ikke kunne spørres. `None`
-        betyr «vet ikke», IKKE «tom» — frontend skal ikke si «køen er tom» på et None.
-        Følger ekstern-API-konvensjonen: aldri 500 ut til klienten, kun degradert svar.
-        """
+        """Hvor mange funn ligger allerede til gjennomgang («Kontroller funn») hos AO?"""
         try:
             content_length = int(self.headers.get('Content-Length', 0))
-            data = json.loads(self.rfile.read(content_length).decode('utf-8'))
+            data = json.loads(self.rfile.read(content_length).decode('utf-8')) if content_length else {}
+            ao3_cookies, _ = self._les_ao3_auth(data)
             login_token = data.get('loginToken')
             auth_cookie = data.get('authCookie')
+            har_ao2 = bool(login_token and auth_cookie)
 
-            if not login_token or not auth_cookie:
+            if ao3_cookies:
+                res = ao3_api.hent_ao3_koe_antall(ao3_cookies)
+                if res.get('count') is not None:
+                    self._send_json(res, status=200)
+                    return
+                if not har_ao2:
+                    self._send_json(res, status=200)
+                    return
+
+            if not har_ao2:
                 self._send_json({'count': None}, status=200)
                 return
 
@@ -1396,22 +1424,28 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json({'count': None}, status=200)
 
     def _handle_ao_projects_post(self):
-        """
-        Prosjekter brukeren kan knytte et funn til, for prosjektvelgeren i detaljvinduet.
-        Body: `{loginToken, authCookie, search}`. Tomt søk gir brukerens egne prosjekter.
-
-        Svarer `{'projects': [{id, name, mine}], 'needsLogin': bool}`, se
-        src/ao_projects.py. Uinnlogget eller AO-feil gir tom liste, aldri 500.
-        """
+        """Prosjekter brukeren kan knytte et funn til (AO3 først, AO2 som reserve)."""
         try:
             data = self._read_json_body()
+            ao3_cookies, _ = self._les_ao3_auth(data)
             login_token = data.get('loginToken')
             auth_cookie = data.get('authCookie')
-            if not login_token or not auth_cookie:
+            har_ao2 = bool(login_token and auth_cookie)
+            sok = str(data.get('search') or '')
+
+            if ao3_cookies:
+                res = ao3_api.hent_ao3_prosjekter(ao3_cookies, sok)
+                if res.get('via') == 'ao3':
+                    self._send_json(res, status=200)
+                    return
+                if not har_ao2:
+                    self._send_json({'projects': [], 'needsLogin': bool(res.get('needsLogin'))}, status=200)
+                    return
+
+            if not har_ao2:
                 self._send_json({'projects': [], 'needsLogin': True}, status=200)
                 return
-            self._send_json(hent_prosjekter(login_token, auth_cookie, str(data.get('search') or '')),
-                            status=200)
+            self._send_json(hent_prosjekter(login_token, auth_cookie, sok), status=200)
         except Exception as e:
             logger.error(f'[AO-PROSJEKT] Kunne ikke hente prosjekter: {e}')
             self._send_json({'projects': [], 'needsLogin': False}, status=200)
@@ -1442,16 +1476,27 @@ class Handler(SimpleHTTPRequestHandler):
         return svar
 
     def _handle_ao_my_species_stats_post(self):
-        """
-        Brukerens egne arts-tall hos AO (kun Fugler denne runden) — antall
-        arter totalt og i inneværende år, se src/ao_species_stats.py.
-        """
+        """Brukerens egne arts-tall hos AO (kun Fugler denne runden)."""
         try:
             data = self._read_json_body()
+            ao3_cookies, ao3_uid = self._les_ao3_auth(data)
             login_token = data.get('loginToken')
             auth_cookie = data.get('authCookie')
+            har_ao2 = bool(login_token and auth_cookie)
 
-            if not login_token or not auth_cookie:
+            if ao3_cookies and ao3_uid:
+                ao3_res = ao3_api.hent_ao3_artstall(ao3_cookies, ao3_uid)
+                if isinstance(ao3_res, dict) and ao3_res.get('via') == 'ao3':
+                    self._send_json(ao3_res, status=200)
+                    return
+                if not har_ao2:
+                    if isinstance(ao3_res, dict) and ao3_res.get('needsLogin'):
+                        self._send_json({'fuglerTotalt': None, 'fuglerIAr': None, 'needsLogin': True}, status=200)
+                    else:
+                        self._send_json({'fuglerTotalt': None, 'fuglerIAr': None}, status=200)
+                    return
+
+            if not har_ao2:
                 self._send_json({'fuglerTotalt': None, 'fuglerIAr': None}, status=200)
                 return
 
@@ -1467,19 +1512,31 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json({'fuglerTotalt': None, 'fuglerIAr': None}, status=200)
 
     def _handle_ao_my_species_list_post(self):
-        """
-        Brukerens fuglearter hos AO, alle år eller ett år (`aar`), se
-        `hent_mine_arter` i src/ao_species_stats.py. Brukes av /mine-arter.html.
-        """
+        """Brukerens fuglearter hos AO, alle år eller ett år (`aar`)."""
         try:
             data = self._read_json_body()
+            ao3_cookies, ao3_uid = self._les_ao3_auth(data)
             login_token = data.get('loginToken')
             auth_cookie = data.get('authCookie')
+            har_ao2 = bool(login_token and auth_cookie)
             aar = data.get('aar')
-            if aar is not None and not (isinstance(aar, int) and 2000 <= aar <= 2100):
+            if aar is not None and not (isinstance(aar, int) and not isinstance(aar, bool) and 2000 <= aar <= 2100):
                 self._send_json({'arter': None, 'error': 'Ugyldig år'}, status=400)
                 return
-            if not login_token or not auth_cookie:
+
+            if ao3_cookies and ao3_uid:
+                ao3_res = ao3_api.hent_ao3_artsliste(ao3_cookies, ao3_uid, aar=aar)
+                if isinstance(ao3_res, dict) and ao3_res.get('via') == 'ao3':
+                    self._send_json(ao3_res, status=200)
+                    return
+                if not har_ao2:
+                    if isinstance(ao3_res, dict) and ao3_res.get('needsLogin'):
+                        self._send_json({'arter': [], 'needsLogin': True}, status=200)
+                    else:
+                        self._send_json({'arter': None}, status=200)
+                    return
+
+            if not har_ao2:
                 self._send_json({'arter': [], 'needsLogin': True}, status=200)
                 return
             result, cookie, token = self._med_ao_fornyelse(
@@ -1494,15 +1551,27 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json({'arter': None}, status=200)
 
     def _handle_ao_messages_post(self):
-        """
-        Hvor mange uleste meldinger og driftsvarsler brukeren har hos AO.
-        """
+        """Hvor mange uleste meldinger og driftsvarsler brukeren har hos AO."""
         try:
             data = self._read_json_body()
+            ao3_cookies, _ = self._les_ao3_auth(data)
             login_token = data.get('loginToken')
             auth_cookie = data.get('authCookie')
+            har_ao2 = bool(login_token and auth_cookie)
 
-            if not login_token or not auth_cookie:
+            if ao3_cookies:
+                ao3_res = ao3_api.hent_ao3_uleste_meldinger(ao3_cookies)
+                if isinstance(ao3_res, dict) and ao3_res.get('via') == 'ao3':
+                    self._send_json(ao3_res, status=200)
+                    return
+                if not har_ao2:
+                    if isinstance(ao3_res, dict) and ao3_res.get('needsLogin'):
+                        self._send_json({'nyeMeldinger': None, 'nyeVarsler': None, 'needsLogin': True}, status=200)
+                    else:
+                        self._send_json({'nyeMeldinger': None, 'nyeVarsler': None}, status=200)
+                    return
+
+            if not har_ao2:
                 self._send_json({'nyeMeldinger': None, 'nyeVarsler': None}, status=200)
                 return
 
@@ -1571,26 +1640,24 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json({'aktiv': False, 'pause': False})
 
     def _handle_ao_messages_preview_post(self):
-        """
-        Kort forhåndsvisning (emne, avsender, dato) av de nyeste radene i AOs
-        Innboks - for nysgjerrige brukere som vil se NOE uten å gå til AO.
-
-        I MOTSETNING til `/api/ao-messages`: dette er en tyngre, EKSPLISITT
-        handling (full HTML-sidelasting hos AO), ikke noe som skal kalles i
-        bakgrunnen eller på et tidsintervall. Frontend skal kun kalle dette
-        når brukeren selv ber om å se innholdet - se docs/ao-meldinger.md om
-        hvorfor (sidevisning kan ha bieffekter hos AO).
-
-        Svarer `{'meldinger': [...]}`, eller `{'meldinger': None}` hvis AO
-        ikke kunne spørres eller siden ikke kunne tolkes. Følger
-        ekstern-API-konvensjonen: aldri 500 ut til klienten.
-        """
+        """Kort forhåndsvisning av de nyeste radene i AOs Innboks."""
         try:
             data = self._read_json_body()
+            ao3_cookies, _ = self._les_ao3_auth(data)
             login_token = data.get('loginToken')
             auth_cookie = data.get('authCookie')
+            har_ao2 = bool(login_token and auth_cookie)
 
-            if not login_token or not auth_cookie:
+            if ao3_cookies:
+                ao3_res = ao3_api.hent_ao3_innboks(ao3_cookies)
+                if ao3_res.get('via') == 'ao3':
+                    self._send_json(ao3_res, status=200)
+                    return
+                if not har_ao2:
+                    self._send_json(ao3_res, status=200)
+                    return
+
+            if not har_ao2:
                 self._send_json({'meldinger': None}, status=200)
                 return
 
@@ -1601,35 +1668,30 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json({'meldinger': None}, status=200)
 
     def _handle_ao_conversation_latest_post(self):
-        """
-        Siste innlegg (menneskeskrevet eller automatisk statusendring) i én
-        AO-samtaletråd - selve meldingsteksten Innboks-forhåndsvisningen
-        over ikke har (den har kun emnet, ikke innholdet).
-
-        `samtaleId` valideres HER, FØR fetch-funksjonen i det hele tatt
-        kalles, som et eget sikkerhetslag mot SSRF - i tillegg til
-        valideringen i fetch_ao_conversation_latest_message selv. Klienten
-        skal ALDRI kunne sende en vilkårlig URL; kun et rent, positivt
-        heltall, som serveren selv bygger AO-URL-en fra.
-
-        Samme forsiktighet som forhåndsvisningen: EKSPLISITT handling, ikke
-        noe frontend kaller automatisk - se docs/ao-meldinger.md.
-
-        Svarer `{'melding': {...}}`, eller `{'melding': None}` ved
-        feil/uinnlogget/ugyldig id. Følger ekstern-API-konvensjonen: aldri
-        500 ut til klienten.
-        """
+        """Siste innlegg i én AO-samtaletråd (`samtaleId` valideres som positivt heltall)."""
         try:
             data = self._read_json_body()
+            ao3_cookies, _ = self._les_ao3_auth(data)
             login_token = data.get('loginToken')
             auth_cookie = data.get('authCookie')
+            har_ao2 = bool(login_token and auth_cookie)
             samtale_id = data.get('samtaleId')
 
-            if not login_token or not auth_cookie:
-                self._send_json({'melding': None}, status=200)
-                return
             if (not isinstance(samtale_id, int) or isinstance(samtale_id, bool)
                     or samtale_id < 1):
+                self._send_json({'melding': None}, status=200)
+                return
+
+            if ao3_cookies:
+                ao3_res = ao3_api.hent_ao3_samtale_siste(ao3_cookies, samtale_id)
+                if ao3_res.get('via') == 'ao3':
+                    self._send_json(ao3_res, status=200)
+                    return
+                if not har_ao2:
+                    self._send_json(ao3_res, status=200)
+                    return
+
+            if not har_ao2:
                 self._send_json({'melding': None}, status=200)
                 return
 
@@ -1640,28 +1702,24 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json({'melding': None}, status=200)
 
     def _handle_ao_notifications_preview_post(self):
-        """
-        Kort forhåndsvisning av AOs Driftsmeldinger - avsender, FULL tekst
-        (ikke bare et emne, ulikt Innboks) og tidspunkt, for nysgjerrige
-        brukere som vil se NOE uten å gå til AO.
-
-        **Viktig bieffekt:** dette kallet gjør nøyaktig samme HTTP-forespørsel
-        som en vanlig sidevisning, og å ÅPNE denne AO-siden markerer varsler
-        som lest (bekreftet 20.11.2026, se docs/ao-meldinger.md). Frontend
-        skal KUN kalle dette fra en eksplisitt brukerhandling, og tydelig
-        varsle om at badge-tallet kan forsvinne som følge av det - se samme
-        forsiktighet i `/api/ao-messages-preview`.
-
-        Svarer `{'meldinger': [...]}`, eller `{'meldinger': None}` hvis AO
-        ikke kunne spørres eller siden ikke kunne tolkes. Følger
-        ekstern-API-konvensjonen: aldri 500 ut til klienten.
-        """
+        """Kort forhåndsvisning av AOs Driftsmeldinger."""
         try:
             data = self._read_json_body()
+            ao3_cookies, _ = self._les_ao3_auth(data)
             login_token = data.get('loginToken')
             auth_cookie = data.get('authCookie')
+            har_ao2 = bool(login_token and auth_cookie)
 
-            if not login_token or not auth_cookie:
+            if ao3_cookies:
+                ao3_res = ao3_api.hent_ao3_varsler(ao3_cookies)
+                if ao3_res.get('via') == 'ao3':
+                    self._send_json(ao3_res, status=200)
+                    return
+                if not har_ao2:
+                    self._send_json(ao3_res, status=200)
+                    return
+
+            if not har_ao2:
                 self._send_json({'meldinger': None}, status=200)
                 return
 
@@ -1672,32 +1730,32 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json({'meldinger': None}, status=200)
 
     def _handle_ao_my_sightings_post(self):
-        """
-        Brukerens EGNE publiserte funn hos AO, nyeste først.
-
-        Gjør «Tidligere sendt» uavhengig av hvilken enhet funnene ble sendt fra:
-        lista bor hos AO, så mobilen i felt og PC-en hjemme ser det samme. Dekker
-        også funn registrert utenom appen, og overlever bytte av telefon.
-
-        Svarer `{'sightings': [...]}`. Uinnlogget bruker eller AO-feil gir en tom
-        liste med status 200 — aldri 500, jf. ekstern-API-konvensjonen.
-        """
+        """Brukerens EGNE publiserte funn hos AO, nyeste først (AO3 først, AO2 som reserve)."""
         try:
             data = self._read_json_body()
+            ao3_cookies, ao3_uid = self._les_ao3_auth(data)
             login_token = data.get('loginToken')
             auth_cookie = data.get('authCookie')
+
+            try:
+                days = int(data.get('days') or 14)
+            except (TypeError, ValueError):
+                days = 14
+
+            if ao3_cookies and ao3_uid:
+                ao3_res = ao3_api.hent_ao3_mine_funn(ao3_cookies, ao3_uid, days=days)
+                if ao3_res.get('via') == 'ao3':
+                    logger.info(f'[AO3-FUNN] Hentet {len(ao3_res.get("sightings", []))} egne funn fra AO3')
+                    self._send_json(ao3_res, status=200)
+                    return
+                if not login_token:
+                    self._send_json(ao3_res, status=200)
+                    return
 
             if not login_token:
                 self._send_json({'sightings': [], 'total': 0, 'truncated': False,
                                  'needsLogin': True}, status=200)
                 return
-
-            # `days` kommer fra klienten. Alt som ikke er et tall faller tilbake til
-            # standardvinduet i stedet for å velte kallet lenger nede.
-            try:
-                days = int(data.get('days') or 14)
-            except (TypeError, ValueError):
-                days = 14
 
             result, cookie, token = self._med_ao_fornyelse(
                 login_token, auth_cookie,
@@ -1716,7 +1774,13 @@ class Handler(SimpleHTTPRequestHandler):
         """Fjern gjeldende bruker som medobservatør, aldri rapportøren."""
         try:
             data = self._read_json_body()
+            ao3_cookies, ao3_uid = self._les_ao3_auth(data)
             valg = {'expected_group': data['expectedGroup']} if 'expectedGroup' in data else {}
+            if ao3_cookies and ao3_uid:
+                res = ao3_api.fjern_meg_ao3(ao3_cookies, ao3_uid, data.get('sightingId'), **valg)
+                if not (res.get('needsLogin') and data.get('loginToken') and data.get('authCookie')):
+                    self._send_json(res, status=200)
+                    return
             self._send_json(fjern_meg(data.get('loginToken'), data.get('authCookie'),
                                       data.get('sightingId'), **valg), status=200)
         except Exception as exc:
@@ -1728,6 +1792,13 @@ class Handler(SimpleHTTPRequestHandler):
         """Les observatører uten å åpne eksisterende funn for redigering."""
         try:
             data = self._read_json_body()
+            ao3_cookies, ao3_uid = self._les_ao3_auth(data)
+            if ao3_cookies and ao3_uid:
+                res = ao3_api.ao3_observator_oppsett(
+                    ao3_cookies, ao3_uid, data.get('sightingId'), data.get('expectedGroup'))
+                if not (res.get('needsLogin') and data.get('loginToken') and data.get('authCookie')):
+                    self._send_json(res, status=200)
+                    return
             self._send_json(observer_setup(data.get('loginToken'), data.get('authCookie'),
                                            data.get('sightingId'), data.get('expectedGroup')),
                             status=200)
@@ -1738,7 +1809,13 @@ class Handler(SimpleHTTPRequestHandler):
         """Slett bare egne funn; rolle og tillatelse kontrolleres hos AO."""
         try:
             data = self._read_json_body()
+            ao3_cookies, ao3_uid = self._les_ao3_auth(data)
             valg = {'expected_group': data['expectedGroup']} if 'expectedGroup' in data else {}
+            if ao3_cookies and ao3_uid:
+                res = ao3_api.slett_ao3_funn(ao3_cookies, ao3_uid, data.get('sightingId'), **valg)
+                if not (res.get('needsLogin') and data.get('loginToken') and data.get('authCookie')):
+                    self._send_json(res, status=200)
+                    return
             self._send_json(slett_funn(data.get('loginToken'), data.get('authCookie'),
                                        data.get('sightingId'), **valg), status=200)
         except Exception as exc:
@@ -1774,18 +1851,25 @@ class Handler(SimpleHTTPRequestHandler):
     def _handle_ao_sighting_details_post(self):
         """
         Les funnets nåværende detaljer — rent lesende, åpner ALDRI AOs skjema.
-
-        Funnet forblir publisert og synlig for andre gjennom hele kallet. Brukt
-        til å fylle «Endre funn»-modalen FØR brukeren har bestemt seg for noe.
         """
         try:
             data = self._read_json_body()
+            sighting_id = data.get('sightingId')
+            ao3_cookies, ao3_uid = self._les_ao3_auth(data)
+            if ao3_cookies and ao3_uid:
+                if not sighting_id:
+                    self._send_json({'ok': False, 'error': 'sightingId mangler'}, status=200)
+                    return
+                res = ao3_api.hent_ao3_funn_detaljer(ao3_cookies, ao3_uid, sighting_id)
+                if not (res.get('needsLogin') and data.get('loginToken') and data.get('authCookie')):
+                    self._send_json(res, status=200)
+                    return
+
             cred = self._ao_edit_legitimasjon(data)
             if not cred:
                 return
             login_token, auth_cookie = cred
 
-            sighting_id = data.get('sightingId')
             if not sighting_id:
                 self._send_json({'ok': False, 'error': 'sightingId mangler'}, status=200)
                 return
@@ -1857,6 +1941,21 @@ class Handler(SimpleHTTPRequestHandler):
                         ]},
                 }, status=200)
                 return
+
+            ao3_cookies, ao3_uid = self._les_ao3_auth(data)
+            if ao3_cookies and ao3_uid:
+                sighting_id = data.get('sightingId')
+                if not sighting_id:
+                    self._send_json({'ok': False, 'error': 'sightingId mangler'}, status=200)
+                    return
+                res = ao3_api.lagre_ao3_funn(
+                    ao3_cookies, ao3_uid, sighting_id,
+                    data.get('endringer'), expected_group=data.get('expectedGroup'))
+                if not (res.get('needsLogin') and data.get('loginToken') and data.get('authCookie')):
+                    if res.get('ok'):
+                        logger.info(f'[AO3-EDIT] Lagret funn {sighting_id}, bekreftet={res.get("bekreftet")}')
+                    self._send_json(res, status=200)
+                    return
 
             cred = self._ao_edit_legitimasjon(data)
             if not cred:
@@ -1952,11 +2051,12 @@ class Handler(SimpleHTTPRequestHandler):
             data = self._read_json_body()
             sighting_id = data.get('sightingId')
             photo = data.get('photo')
+            ao3_cookies, _ = self._les_ao3_auth(data)
             login_token = data.get('loginToken')
             auth_cookie = data.get('authCookie')
             media_license = str(data.get('mediaLicense') or '10')
 
-            if not login_token or not auth_cookie:
+            if not ao3_cookies and (not login_token or not auth_cookie):
                 self._send_json({'ok': False, 'error': 'Du må være innlogget på Artsobservasjoner'})
                 return
 
@@ -1966,6 +2066,22 @@ class Handler(SimpleHTTPRequestHandler):
 
             if len(photo) > MAX_UPLOAD_PHOTO_CHARS:
                 self._send_json({'ok': False, 'error': 'Bildet er for stort'})
+                return
+
+            if ao3_cookies:
+                result = ao3_api.last_opp_bilde_ao3(
+                    ao3_cookies, sighting_id, photo, media_license=media_license)
+                if not (result.get('needsLogin') and login_token and auth_cookie):
+                    if result.get('ok'):
+                        logger.info(f'[AO3-BILDE] Bilde lagt på funn {sighting_id}')
+                        stats_store.log_export(stats_store.BILDE_ETTERPA)
+                    else:
+                        logger.warning(f'[AO3-BILDE] Funn {sighting_id}: {result.get("error")}')
+                    self._send_json(result)
+                    return
+
+            if not login_token or not auth_cookie:
+                self._send_json({'ok': False, 'error': 'Du må være innlogget på Artsobservasjoner'})
                 return
 
             result = upload_photo_to_published_sighting(
@@ -1984,24 +2100,32 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json({'ok': False, 'error': 'Kunne ikke laste opp bildet'})
 
     def _handle_ao3_import_post(self, lengde):
-        """Send direkte til AO3 (hovudveg når berre AO3-felt er i bruk, eller reserve når AO2 er nede)."""
-        if not _rate_ok(_ao_login_hits, self._client_ip(), AO_LOGIN_MAX_PER_WINDOW, AO_LOGIN_WINDOW_SEC):
-            self._send_json({'success': False, 'code': 'ao3_manual'}, status=429)
-            return
+        """Send direkte til AO3 med lagra økt-cookies eller e-post/passord."""
         try:
             data = json.loads(self.rfile.read(lengde))
-            epost = data['username'].strip()
-            passord = data['password']
+            if not isinstance(data, dict):
+                raise ValueError
             observasjoner = data['observations']
             media_license = data.get('mediaLicense')
-            if ('@' not in epost or not isinstance(passord, str) or not passord
-                    or not isinstance(observasjoner, list) or not observasjoner):
+            ao3_cookies, ao3_uid = self._les_ao3_auth(data)
+            epost = str(data.get('username') or '').strip()
+            passord = data.get('password')
+            har_passord = bool('@' in epost and isinstance(passord, str) and passord)
+            if not isinstance(observasjoner, list) or not observasjoner:
+                raise ValueError
+            if not ao3_cookies and not har_passord:
                 raise ValueError
         except (ValueError, TypeError, KeyError, AttributeError):
             self._send_json({'success': False, 'code': 'ao3_manual'}, status=400)
             return
 
-        konto = epost.casefold()
+        if not ao3_cookies and not _rate_ok(_ao_login_hits, self._client_ip(), AO_LOGIN_MAX_PER_WINDOW, AO_LOGIN_WINDOW_SEC):
+            self._send_json({'success': False, 'code': 'ao3_manual'}, status=429)
+            return
+
+        konto = f'uid:{ao3_uid}' if (ao3_cookies and ao3_uid) else (
+            epost.casefold() if epost else f'ip:{self._client_ip()}'
+        )
         with _ao3_sending_laas:
             sender_allerede = konto in _aktive_ao3_sendinger
             if not sender_allerede:
@@ -2010,7 +2134,10 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json({'success': False, 'code': 'ao3_unconfirmed'}, status=409)
             return
         try:
-            resultat = send_via_ao3(epost, passord, observasjoner, media_license=media_license)
+            resultat = send_via_ao3(
+                epost, passord, observasjoner,
+                media_license=media_license, ao3_cookies=ao3_cookies,
+            )
         finally:
             with _ao3_sending_laas:
                 _aktive_ao3_sendinger.remove(konto)
@@ -2295,6 +2422,13 @@ class Handler(SimpleHTTPRequestHandler):
         if reason not in ('mangler-token', 'token-avvist', 'needs-login'):
             reason = 'manuell'
         kopi_eier = data.get('arbeidslisteEier')
+        er_ao3_kandidat = data.get('allowAo3') is True and kopi_eier is None and '@' in username
+        ao3_pool = ThreadPoolExecutor(max_workers=1) if er_ao3_kandidat else None
+        ao3_future = (
+            ao3_pool.submit(logg_inn_pa_ao3, username, password,
+                            med_lokaliteter=data.get('includePrivateSites') is True)
+            if ao3_pool is not None else None
+        )
         try:
             if kopi_eier is None:
                 logger.info(f'[AO-LOGIN] Innloggingsforsøk (reason={reason})')
@@ -2318,18 +2452,30 @@ class Handler(SimpleHTTPRequestHandler):
                     self._send_json({'error': 'Logg inn på AO-kontoen som eier den innhentede lista.'}, status=403)
                     return
 
-            self._send_json({
+            svar = {
                 'success': True,
                 'authCookie': result['authCookie'],
                 'loginToken': result['loginToken'],
                 'userId': result['userId']
-            })
+            }
+            if ao3_future is not None:
+                try:
+                    ao3_res = ao3_future.result(timeout=15)
+                except Exception:
+                    ao3_res = None
+                if isinstance(ao3_res, dict) and ao3_res.get('ao3Cookies') and ao3_res.get('ao3UserId'):
+                    svar['ao3Cookies'] = ao3_res['ao3Cookies']
+                    svar['ao3UserId'] = ao3_res['ao3UserId']
+            self._send_json(svar)
 
         except (httpx.HTTPError, ValueError) as e:
             ao2_status = e.response.status_code if isinstance(e, httpx.HTTPStatusError) else None
             driftsfeil = ao2_status in AO2_DRIFTSFEIL or isinstance(e, httpx.RequestError)
-            if data.get('allowAo3') is True and kopi_eier is None and '@' in username:
-                resultat = logg_inn_pa_ao3(username, password, med_lokaliteter=data.get('includePrivateSites') is True)
+            if er_ao3_kandidat:
+                try:
+                    resultat = ao3_future.result(timeout=15) if ao3_future is not None else None
+                except Exception:
+                    resultat = None
                 if resultat is not None:
                     logger.info('[AO3-RESERVE] Bekreftet AO3-innlogging etter feil i AO2.')
                     self._send_json(resultat)
@@ -2350,6 +2496,9 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception as e:
             logger.error(f'[AO-LOGIN] Uventet feil: {e}')
             self._send_json({'error': 'Kunne ikke logge inn på Artsobservasjoner.'}, status=500)
+        finally:
+            if ao3_pool is not None:
+                ao3_pool.shutdown(wait=False)
 
     def _handle_ao_refresh_post(self):
         """Håndter refresh av AO session token."""
@@ -2453,6 +2602,7 @@ class Handler(SimpleHTTPRequestHandler):
             accuracy = data.get('accuracy', 50)
             login_token = data.get('loginToken', '').strip()
             auth_cookie = data.get('authCookie', '').strip()
+            ao3_cookies, _ = self._les_ao3_auth(data)
 
             if not name:
                 self._send_json({'error': 'Navn er påkrevd'}, status=400)
@@ -2463,6 +2613,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return
 
             if not login_token or not auth_cookie:
+                if ao3_cookies:
+                    self._send_json({'error': 'Ny lokalitet på kartet krev AO2-innlogging.'}, status=400)
+                    return
                 self._send_json({'error': 'Mangler loginToken eller authCookie'}, status=401)
                 return
 
@@ -2793,12 +2946,23 @@ class Handler(SimpleHTTPRequestHandler):
         self._send_json({'shapes': {str(k): v for k, v in former.items()}})
 
     def _handle_ao_private_sites_api(self):
-        """Hent alle brukerens private lokasjoner via BindUserSitesGrid."""
+        """Hent alle brukerens private lokasjoner (AO3 først, AO2 BindUserSitesGrid som reserve)."""
         from src.api_handlers import handle_ao_private_sites
+        ao3_cookies, _ = self._les_ao3_auth()
         auth_cookie = self.headers.get('X-AO-Auth-Cookie', '').strip() or None
         login_token = self.headers.get('X-AO-Login-Token', '').strip() or None
         user_id = self.headers.get('X-AO-User-Id', '').strip() or None
         username = self.headers.get('X-AO-Username', '').strip() or None
+
+        if ao3_cookies:
+            ao3_res = ao3_api.hent_ao3_private_lokaliteter(ao3_cookies)
+            if ao3_res.get('via') == 'ao3':
+                self._send_json(ao3_res)
+                return
+            if not auth_cookie:
+                self._send_json(ao3_res)
+                return
+
         if not auth_cookie:
             self._send_json({'error': 'Ikke innlogget'}, status=401)
             return
@@ -2822,12 +2986,18 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json({'sites': [], 'degradert': True})
 
     def _handle_ao3_private_sites_post(self, lengde):
-        """Hent egne private lokaliteter via AO3 når AO2-oppslaget feiler."""
+        """Hent egne private lokaliteter via AO3 med sesjonscookies eller e-post/passord."""
         if not _rate_ok(_ao3_private_sites_hits, self._client_ip(), AO_LOGIN_MAX_PER_WINDOW, AO_LOGIN_WINDOW_SEC):
             self._send_json({'sites': [], 'degradert': True}, status=429)
             return
         try:
             data = json.loads(self.rfile.read(lengde))
+            if not isinstance(data, dict):
+                raise ValueError
+            ao3_cookies, _ = self._les_ao3_auth(data)
+            if ao3_cookies:
+                self._send_json(ao3_api.hent_ao3_private_lokaliteter(ao3_cookies))
+                return
             epost, passord = data.get('username'), data.get('password')
             if not isinstance(epost, str) or '@' not in epost or not isinstance(passord, str) or not passord:
                 raise ValueError
@@ -2931,6 +3101,7 @@ class Handler(SimpleHTTPRequestHandler):
         site_id = params.get('siteId', [''])[0].strip()
         date_str = params.get('date', [''])[0].strip()
 
+        ao3_cookies, _ = self._les_ao3_auth()
         login_token, auth_cookie, user_id, username = self._read_ao_auth_headers()
 
         if not taxon_id or not site_id or not date_str:
@@ -2938,6 +3109,16 @@ class Handler(SimpleHTTPRequestHandler):
             return
 
         try:
+            if ao3_cookies:
+                ao3_res = ao3_api.sjekk_ao3_sjeldenhet(
+                    ao3_cookies, taxon_id, site_id, date_str, location_db=_location_db)
+                if isinstance(ao3_res, dict) and ao3_res.get('via') == 'ao3':
+                    self._send_json(ao3_res)
+                    return
+                if not login_token:
+                    self._send_json(ao3_res if isinstance(ao3_res, dict) and ao3_res.get('needsLogin') else {})
+                    return
+
             result, refreshed_auth_cookie, refreshed_login_token = get_ao_rarity(
                 taxon_id, site_id, date_str,
                 user_id=user_id, login_token=login_token, auth_cookie=auth_cookie,

@@ -19,7 +19,7 @@
 
 import { getVisitTimeSpan, visitExists } from './visits.js';
 import { getNetworkMode, isOfflineMode as isAppOfflineMode } from './offline-db.js';
-import { oppdaterAoTokensFraRespons } from './api.js';
+import { aoAuthHeaders, oppdaterAoTokensFraRespons } from './api.js';
 
 const DEBOUNCE_MS = 400;
 const RARITY_CACHE_KEY = 'ao_rarity_cache_v1';
@@ -131,9 +131,11 @@ export function getCachedRarity(taxonId, siteId, dateStr, state = null) {
 export function setCachedRarity(taxonId, siteId, dateStr, areasCsv, warning) {
   if (!taxonId || !siteId || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr || '')) return;
   const now = Date.now();
+  const headerVal = warning && (warning.Header || warning.header || '');
+  const bodyVal = warning && (warning.Body || warning.body || '');
   const normalizedWarning =
-    warning && (warning.Header || warning.Body)
-      ? { Header: warning.Header || '', Body: warning.Body || '' }
+    headerVal || bodyVal
+      ? { Header: headerVal, Body: bodyVal }
       : null;
 
   const record = {
@@ -154,18 +156,7 @@ export function setCachedRarity(taxonId, siteId, dateStr, areasCsv, warning) {
 }
 
 function getAoHeaders() {
-  const headers = {};
-  try {
-    const tokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
-    if (tokens.loginToken) headers['X-AO-Login-Token'] = tokens.loginToken;
-    if (tokens.authCookie) headers['X-AO-Auth-Cookie'] = tokens.authCookie;
-    if (tokens.userId) headers['X-AO-User-Id'] = tokens.userId;
-    const savedUsername = localStorage.getItem('ao_username');
-    if (savedUsername) headers['X-AO-Username'] = savedUsername;
-  } catch (e) {
-    // localStorage utilgjengelig/korrupt - behandles som uinnlogget
-  }
-  return headers;
+  return aoAuthHeaders();
 }
 
 function toDateOnly(dateOrIso) {
@@ -197,8 +188,8 @@ function hideRarityBox(dom) {
 
 function showRarityBox(dom, warning) {
   if (!dom.rarityWarning) return;
-  dom.rarityWarningHeader.textContent = warning.Header || '';
-  dom.rarityWarningBody.textContent = warning.Body || '';
+  dom.rarityWarningHeader.textContent = warning.Header || warning.header || '';
+  dom.rarityWarningBody.textContent = warning.Body || warning.body || '';
   dom.rarityWarning.style.display = '';
 }
 
@@ -266,7 +257,7 @@ export function checkRarity(state, dom) {
 
   debounceTimer = setTimeout(() => {
     const headers = getAoHeaders();
-    if (!headers['X-AO-Login-Token']) return; // uinnlogget = stille no-op
+    if (!headers['X-AO-Login-Token'] && !headers['X-AO3-Cookies']) return; // uinnlogget = stille no-op
     if (isOfflineMode()) return;
 
     // Kjør nettverkskallet sekvensielt (én om gangen)

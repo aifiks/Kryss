@@ -77,7 +77,7 @@
 
     <script type="module">
       import './js/offline-db.js?v=v1.75.5';
-      import { postAoMedFornyelse } from './js/api.js?v=v1.75.5';
+      import { hasActiveAoLogin, postAoMedFornyelse } from './js/api.js?v=v1.75.5';
 
       // Sjeldenhet = antall registreringer i Norge (antallFunn i den lokale artslista).
       const SJELDEN_UNDER = 1000;
@@ -131,8 +131,12 @@
           venstre.append(navn, latin);
           const hoyre = document.createElement('div');
           hoyre.className = 'art-hoyre';
-          const [aa, mm, dd] = art.dato.split('-');
-          hoyre.textContent = `${dd}.${mm}.${aa}`;
+          if (art.dato && art.dato.includes('-')) {
+            const [aa, mm, dd] = art.dato.split('-');
+            hoyre.textContent = `${dd}.${mm}.${aa}`;
+          } else {
+            hoyre.textContent = art.dato || '';
+          }
           if (klasse) {
             const s = document.createElement('span');
             s.className = 'art-sjeldenhet';
@@ -147,8 +151,7 @@
       sortering.addEventListener('change', tegn);
 
       (async () => {
-        const t = tokens();
-        if (!t.loginToken) {
+        if (!hasActiveAoLogin()) {
           melding.innerHTML = 'Logg inn med Artsobservasjoner-kontoen din for å se artene. <a href="/profil.html">Gå til innlogging →</a>';
           return;
         }

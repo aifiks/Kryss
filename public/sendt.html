@@ -586,7 +586,7 @@
       // «Versjonering» i CLAUDE.md (v1.53.15).
       import { initPhotoPicker } from '/js/photo-picker.js?v=v1.75.5';
       import { lagBildeEditor } from '/js/bilde-editor.js?v=v1.75.5';
-      import { loggInnMedLagretLegitimasjon, loadActivities, oppdaterAoTokensFraRespons } from '/js/api.js?v=v1.75.5';
+      import { aoAuthBody, aoAuthHeaders, hasActiveAoLogin, loggInnMedLagretLegitimasjon, loadActivities, oppdaterAoTokensFraRespons } from '/js/api.js?v=v1.75.5';
       import { sokArter } from '/js/species-search.js?v=v1.75.5';
       import { initSendtHandlinger, visSentArtNavn, berikFunnMedArtsnavn } from '/js/sendt-handlinger.js?v=v1.75.5';
       import { initCoObserverPicker } from '/js/coobserver-picker.js';
@@ -652,6 +652,7 @@
       // brukeren har byttet til 7 dager, og lista beskriver feil tidsrom.
       // Samme mønster som `fetchSeq` i map.js.
       let hentSeq = 0;
+      let gjeldendeVia = null;
 
       function hentTokens() {
         try {
@@ -754,8 +755,7 @@
           <div class="funn" id="funn-${attr(funn.sightingId)}">
             <div class="funn-hode">
               <div class="funn-linje1">
-                <span class="funn-art"><span class="antall">${tekst(funn.quantity)}</span>
-                  ${tekst(visSentArtNavn(funn))}</span>
+                <span class="funn-art">${funn.quantity ? `<span class="antall">${tekst(funn.quantity)}</span> ` : ''}${tekst(visSentArtNavn(funn))}</span>
                 ${rolleHtml(funn)}
               </div>
               <span class="funn-meta">${[tekst(detaljer), rapportor].filter(Boolean).join(' · ')}</span>
@@ -778,12 +778,10 @@
         huskAapneSteder();
         document.getElementById('ao-status').textContent = '';
         const t = hentTokens();
-        if (!t.loginToken) {
+        if (!hasActiveAoLogin()) {
           try { localStorage.removeItem('ao_password'); } catch {}
-          // Lagret innlogging uten AO2-tokens = innlogget via AO3 (reserven når AO er nede).
-          // AO3 gir oss ikke lista eller redigeringen; vi viser vei dit i stedet for å bygge den.
-          const harInnlogging = Boolean(localStorage.getItem('ao_username'));
-          aoListeEl.innerHTML = `<div class="beskjed">${tr(harInnlogging ? 'sendt.kun_ao3' : 'sendt.not_logged_in')}</div>`;
+          gjeldendeVia = null;
+          aoListeEl.innerHTML = `<div class="beskjed">${tr('sendt.not_logged_in')}</div>`;
           return;
         }
 
@@ -802,13 +800,14 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              loginToken: tokens.loginToken,
-              authCookie: tokens.authCookie || '',
+              ...aoAuthBody(tokens),
               days: Number(dagerEl.value) || 14,
             }),
           });
           const svar = await r.json();
           oppdaterAoTokensFraRespons(svar);
+          if (svar && svar.via) gjeldendeVia = svar.via;
+          else if (svar && !svar.needsLogin && !svar.error) gjeldendeVia = 'ao2';
           return svar;
         }
 
@@ -1118,7 +1117,7 @@
 
       function apneModal(funn) {
         modal.dataset.funn = funn.sightingId;
-        bmFunn.textContent = `${funn.quantity} ${visSentArtNavn(funn)} · ${funn.siteName} · ${formatDato(funn.date)}`;
+        bmFunn.textContent = `${[funn.quantity, visSentArtNavn(funn)].filter(Boolean).join(' ')} · ${funn.siteName} · ${formatDato(funn.date)}`;
         velger.resetToUntouched();
         visSteg('velg');
         settModalStatus('');
@@ -1144,26 +1143,31 @@
 
       const koVarselEl = document.getElementById('ko-varsel');
 
-      function visKoVarsel(antall) {
+      function visKoVarsel(antall, via) {
         if (!antall) { koVarselEl.hidden = true; return; }
+        const t = hentTokens();
+        const erAo3 = (via || gjeldendeVia) === 'ao3' || (!t.loginToken && Boolean(t.ao3Cookies && t.ao3UserId));
+        const koUrl = erAo3
+          ? 'https://mobil.artsobservasjoner.no/contribute/unpublished-sightings'
+          : 'https://www.artsobservasjoner.no/ReviewSighting';
         koVarselEl.innerHTML = `
           <span class="ko-tekst">${tr('sendt.queue_warning', { n: tekst(antall) })}</span>
-          <a class="btn-liten primar" href="https://www.artsobservasjoner.no/ReviewSighting"
+          <a class="btn-liten primar" href="${koUrl}"
              target="_blank" rel="noopener">${tr('sendt.queue_publish_btn')}</a>`;
         koVarselEl.hidden = false;
       }
 
       async function sjekkKo() {
         const t = hentTokens();
-        if (!t.loginToken || !t.authCookie) return;
+        if (!((t.loginToken && t.authCookie) || (t.ao3Cookies && t.ao3UserId))) return;
         try {
           const r = await fetch('/api/ao-queue-count', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ loginToken: t.loginToken, authCookie: t.authCookie }),
+            body: JSON.stringify(aoAuthBody(t)),
           }).then((x) => x.json());
           // `null` betyr «vet ikke», ikke «tom» — da viser vi ingenting heller enn
           // å påstå at alt er i orden. Samme regel som oppdaterAoKoHint().
-          if (typeof r.count === 'number' && r.count > 0) visKoVarsel(r.count);
+          if (typeof r.count === 'number' && r.count > 0) visKoVarsel(r.count, r.via);
           else koVarselEl.hidden = true;
         } catch (e) { /* rent opplysende — en feil her skal ikke forstyrre lista */ }
       }
@@ -1300,23 +1304,20 @@
         const iso = `${d[2]}-${d[1]}-${d[0]}`;
 
         const t = hentTokens();
-        if (!t.loginToken) return;   // uinnlogget = stille no-op, som i rarity.js
+        if (!((t.loginToken && t.authCookie) || (t.ao3Cookies && t.ao3UserId))) return;   // uinnlogget = stille no-op, som i rarity.js
         try {
           const url = `/api/ao-rarity?taxonId=${encodeURIComponent(taxonId)}`
             + `&siteId=${encodeURIComponent(f.site_id)}&date=${encodeURIComponent(iso)}`;
           const r = await fetch(url, {
-            headers: {
-              'X-AO-Login-Token': t.loginToken,
-              'X-AO-Auth-Cookie': t.authCookie,
-            },
+            headers: aoAuthHeaders(t),
           });
           if (minSeq !== sjeldenSeq) return;   // brukeren byttet art igjen
           if (!r.ok) return;
           const data = await r.json();
           if (minSeq !== sjeldenSeq || !data.warning) return;
           const w = data.warning;
-          emSjelden.innerHTML = `<strong>⚠️ ${tekst(w.header || tr('sendt.em_rare_header'))}</strong>`
-            + tekst(w.body || '');
+          emSjelden.innerHTML = `<strong>⚠️ ${tekst(w.header || w.Header || tr('sendt.em_rare_header'))}</strong>`
+            + tekst(w.body || w.Body || '');
           emSjelden.hidden = false;
         } catch (e) {
           // Stille no-op, jf. konvensjonen for eksterne API-feil.
@@ -1490,7 +1491,7 @@
 
       async function emApne(funn) {
         emModal.dataset.funn = funn.sightingId;
-        emFunn.textContent = `${funn.quantity} ${visSentArtNavn(funn)} · ${funn.siteName} · ${formatDato(funn.date)}`;
+        emFunn.textContent = `${[funn.quantity, visSentArtNavn(funn)].filter(Boolean).join(' ')} · ${funn.siteName} · ${formatDato(funn.date)}`;
         emLaster.hidden = false;
         emSkjema.hidden = true;
         emKvittering.hidden = true;
@@ -1515,7 +1516,7 @@
           res = await fetch('/api/ao-sighting-details', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              loginToken: t.loginToken, authCookie: t.authCookie,
+              ...aoAuthBody(t),
               sightingId: funn.sightingId,
             }),
           }).then((x) => x.json());
@@ -1685,7 +1686,7 @@
           res = await fetch('/api/ao-sighting-save', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              loginToken: t.loginToken, authCookie: t.authCookie,
+              ...aoAuthBody(t),
               sightingId: emOkt.id, endringer,
             }),
           }).then((x) => x.json());
@@ -1706,7 +1707,7 @@
           emSettStatus(res.error || tr('sendt.em_rejected'), 'feil');
           // Køen var ikke tom: vis det samme varselet som ved sidelast, slik at
           // brukeren har en vei videre i stedet for bare en feilmelding.
-          if (res.queueNotEmpty) visKoVarsel(res.queueCount);
+          if (res.queueNotEmpty) visKoVarsel(res.queueCount, res.via);
           return;
         }
 
@@ -1717,7 +1718,7 @@
         // å lese «3 gråspurv» rett over «bekrefter: 5 individer».
         const oppdatert = funnCache.find((f) => String(f.sightingId) === String(emOkt.id));
         if (oppdatert) {
-          emFunn.textContent = `${oppdatert.quantity} ${visSentArtNavn(oppdatert)} · `
+          emFunn.textContent = `${[oppdatert.quantity, visSentArtNavn(oppdatert)].filter(Boolean).join(' ')} · `
             + `${oppdatert.siteName} · ${formatDato(oppdatert.date)}`;
         }
 
@@ -1728,7 +1729,10 @@
         emSettStatus('');
 
         const ao = res.ao || {};
-        const lenke = `<a href="https://www.artsobservasjoner.no/Sighting/${attr(emOkt.id)}" `
+        const lenkeUrl = (res.via === 'ao3' || gjeldendeVia === 'ao3' || !t.loginToken)
+          ? `https://mobil.artsobservasjoner.no/sightings/${attr(emOkt.id)}`
+          : `https://www.artsobservasjoner.no/Sighting/${attr(emOkt.id)}`;
+        const lenke = `<a href="${lenkeUrl}" `
           + `target="_blank" rel="noopener">${tekst(tr('sendt.em_view_on_ao'))}</a>`;
 
         if (res.bekreftet === true) {
@@ -1784,7 +1788,7 @@
         if (antallEl) antallEl.textContent = funn.quantity;
         const artEl = rad.querySelector('.funn-art');
         if (artEl) {
-          artEl.innerHTML = `<span class="antall">${tekst(funn.quantity)}</span> `
+          artEl.innerHTML = `${funn.quantity ? `<span class="antall">${tekst(funn.quantity)}</span> ` : ''}`
             + tekst(visSentArtNavn(funn));
         }
         const metaEl = rad.querySelector('.funn-meta');
@@ -1843,8 +1847,7 @@
           const t = hentTokens();
           svar = await fetch('/api/ao-remove-me', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ sightingId: funn.sightingId,
-              loginToken: t.loginToken, authCookie: t.authCookie }),
+            body: JSON.stringify({ sightingId: funn.sightingId, ...aoAuthBody(t) }),
           }).then((r) => r.json());
         } catch (e) {
           // AO har en toggle, så ikke gjenta et kall som kan ha nådd frem.
@@ -1951,8 +1954,7 @@
             body: JSON.stringify({
               sightingId: Number(sightingId),
               photo,
-              loginToken: t.loginToken,
-              authCookie: t.authCookie,
+              ...aoAuthBody(t),
             }),
           });
           const svar = await r.json();

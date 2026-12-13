@@ -218,15 +218,23 @@
           aoMessagesBody.innerHTML = `<p style="margin:0;">${t('settings.ao_messages.none')}</p>`;
           return;
         }
+        const tokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
+        const erAo3 = data.via === 'ao3' || !tokens.loginToken;
+        const inboxUrl = erAo3
+          ? 'https://mobil.artsobservasjoner.no/inbox'
+          : 'https://www.artsobservasjoner.no/Communication/Inbox';
+        const notifUrl = erAo3
+          ? 'https://mobil.artsobservasjoner.no/inbox'
+          : 'https://www.artsobservasjoner.no/Notification/History';
         const linkStyle = 'display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:8px;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.3);color:inherit;text-decoration:none;';
         let html = '<div style="display:flex;flex-direction:column;gap:8px;">';
         if (data.nyeMeldinger) {
-          html += `<a href="https://www.artsobservasjoner.no/Communication/Inbox" target="_blank" rel="noopener" style="${linkStyle}">`
+          html += `<a href="${inboxUrl}" target="_blank" rel="noopener" style="${linkStyle}">`
             + `<span>${t('settings.ao_messages.inbox', { n: data.nyeMeldinger })}</span>`
             + `<span style="color:#60a5fa;font-weight:600;">${t('settings.ao_messages.open_inbox')}</span></a>`;
         }
         if (data.nyeVarsler) {
-          html += `<a href="https://www.artsobservasjoner.no/Notification/History" target="_blank" rel="noopener" style="${linkStyle}">`
+          html += `<a href="${notifUrl}" target="_blank" rel="noopener" style="${linkStyle}">`
             + `<span>${t('settings.ao_messages.notifications', { n: data.nyeVarsler })}</span>`
             + `<span style="color:#60a5fa;font-weight:600;">${t('settings.ao_messages.open_notifications')}</span></a>`;
         }
@@ -324,8 +332,7 @@
       fetchPreviewBtn.addEventListener('click', hentOgVisForhandsvisninger);
 
       async function lastMeldinger({ force = false } = {}) {
-        const tokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
-        if (!tokens.loginToken || !tokens.authCookie) {
+        if (!hasActiveAoLogin()) {
           aoMessagesSection.style.display = 'none';
           return;
         }

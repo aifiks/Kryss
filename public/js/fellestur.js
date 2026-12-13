@@ -73,7 +73,12 @@ function attr(v) {
 function erInnloggetMotAo() {
   try {
     const t = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
-    return !!(localStorage.getItem('ao_username') && t && t.loginToken && t.authCookie);
+    return !!(
+      localStorage.getItem('ao_username') && t && (
+        (t.loginToken && t.authCookie)
+        || (t.ao3Cookies && t.ao3UserId)
+      )
+    );
   } catch {
     return false;
   }

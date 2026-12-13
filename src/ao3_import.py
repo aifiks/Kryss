@@ -112,12 +112,40 @@ def _private_lokaliteter(klient):
     ]
 
 
-def logg_inn_pa_ao3(epost, passord, *, med_lokaliteter=False):
-    """Stadfest legitimasjonen, og hent eventuelt eigne private lokalitetar i same økt."""
+def _eksporter_cookies(klient):
+    """Hent cookies frå klienten si krukke som berre høyrer til AO3."""
+    ut = {}
+    for cookie in klient.cookies.jar:
+        domene = (cookie.domain or '').lstrip('.').lower()
+        if domene and domene not in ('mobil.artsobservasjoner.no', 'artsobservasjoner.no'):
+            continue
+        navn = str(cookie.name or '')
+        verdi = str(cookie.value or '')
+        if not navn or not verdi or len(navn) > 128 or len(verdi) > 4096:
+            continue
+        if any(c in navn or c in verdi for c in (';', '\r', '\n', '\x00')):
+            continue
+        ut[navn] = verdi
+    return ut
+
+
+def logg_inn_pa_ao3(epost, passord, *, med_lokaliteter=False, med_sesjon=True):
+    """Stadfest legitimasjonen, og hent eventuelt eigne private lokalitetar og økt-cookies."""
     try:
         with httpx.Client(timeout=12, headers={'User-Agent': 'Kryss (rapportering)'}) as klient:
-            _logg_inn(klient, epost, passord)
+            identitet = _logg_inn(klient, epost, passord)
             resultat = {'success': True, 'via': 'ao3'}
+            if med_sesjon:
+                raw_uid = identitet.get('user_id')
+                try:
+                    uid = int(raw_uid) if raw_uid is not None else 0
+                except (TypeError, ValueError):
+                    uid = 0
+                if uid > 0:
+                    cookies = _eksporter_cookies(klient)
+                    if cookies:
+                        resultat['ao3Cookies'] = cookies
+                        resultat['ao3UserId'] = uid
             if med_lokaliteter:
                 try:
                     resultat['sites'] = _private_lokaliteter(klient)
@@ -344,13 +372,25 @@ def _prepare(funn):
     return felter
 
 
-def send_via_ao3(epost, passord, observasjoner, *, media_license=None):
+def send_via_ao3(epost, passord, observasjoner, *, media_license=None, ao3_cookies=None):
     """Opprett, last opp eventuelle bilete og verifiser berre denne sendinga sine utkast før publisering."""
     innsending_startet = False
     try:
         klargjort = [_prepare_med_tilbehor(funn) for funn in observasjoner]
-        with httpx.Client(timeout=12, headers={'User-Agent': 'Kryss (rapportering)'}) as klient:
-            identitet = _logg_inn(klient, epost, passord)
+        klient_kwargs = {'timeout': 12, 'headers': {'User-Agent': 'Kryss (rapportering)'}}
+        if ao3_cookies:
+            klient_kwargs['cookies'] = ao3_cookies
+        with httpx.Client(**klient_kwargs) as klient:
+            if ao3_cookies:
+                krav_svar = klient.get(AO3 + '/bff/user', headers=_AO3_HEADERS)
+                if krav_svar.is_redirect or krav_svar.status_code in (401, 403):
+                    return {'success': False, 'code': 'ao3_needs_login', 'needsLogin': True}
+                krav = krav_svar.raise_for_status().json()
+                identitet = {f['type']: f.get('value') for f in krav} if isinstance(krav, list) else {}
+                if not identitet.get('user_id'):
+                    return {'success': False, 'code': 'ao3_needs_login', 'needsLogin': True}
+            else:
+                identitet = _logg_inn(klient, epost, passord)
             observatør = int(identitet['user_id'])
             if observatør <= 0:
                 raise _KanIkkeSende('AO3 gav ikkje ein gyldig observatør-ID.')
@@ -374,6 +414,8 @@ def send_via_ao3(epost, passord, observasjoner, *, media_license=None):
                 innsending_startet = True
                 svar = klient.post(AO3 + '/core/Sightings',
                                   json={**felter, 'observerIds': obs_ider}, headers=_AO3_HEADERS)
+                if svar.status_code in (401, 403) and not len(ider):
+                    return {'success': False, 'code': 'ao3_needs_login', 'needsLogin': True}
                 if svar.status_code != 201:
                     raise _KanIkkeSende('AO3 stadfeste ikkje opprettinga av utkastet.')
                 funn_id = svar.json()['id']

@@ -1,5 +1,22 @@
 # Endringslogg – Kryss
 
+## [0.4.2] - 2026-12-13
+### Retta
+- Fiksa kontrast på knappemarkørar (`ua.`, tal, kjønn og alder) i lyst tema, linjebrot i kom-i-gang-stega og farge på «Etterreg.» i hjelpesida.
+- Oppretta samsvar mellom hjelpeteksten for ny lokalitet og den faktiske utforminga på minikartet og fullskjermkartet, og rydda opp i språkblanding og manglande punkt i nynorskutgåva.
+### Endra
+- Bytt toppbiletet på hjelpesida til den farga vipe-logoen, viste berre den einskaplege modus- og nettverkskapselen (`Felt ⇄ | Hybrid`), og oppdaterte skildringa av private lokalitetar.
+
+## [0.4.1] - 2026-12-13
+### Retta
+- Fiksa `ResizeObserver`-løkke ved å utsetja layout-oppdateringar for aldersrullefelt, rullehint og nyheitsplakat til `requestAnimationFrame`.
+
+## [0.4.0] - 2026-12-13
+### Lagt til
+- Støtte for nye Artsobservasjoner (AO3) som hovudkjelde for tidlegare sende funn (henting, redigering, sletting, fjerning av seg sjølv, biletopplasting og upublisert-varsel), innboks og varsel, artstal og artsliste, prosjektveljar, sjeldenheitsvarsel, observatørsøk og private lokalitetar — med AO2 som automatisk reserve.
+### Endra
+- Innlogging på profilsida tek vare på AO3-økt også når berre AO3 er tilgjengeleg, slik at AO-funksjonane i appen held fram med å verka utan AO2.
+
 ## [0.3.17] - 2026-12-12
 ### Retta
 - Tilpassa `Content-Security-Policy` og `X-Frame-Options` i førehandsvisinga i AI Studio slik at appen kan visast i ramma der, medan produksjon framleis stengjer innramming heilt.

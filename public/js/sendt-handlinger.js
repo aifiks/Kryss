@@ -229,7 +229,7 @@ export function initSendtHandlinger({ hentTokens, onEndring, onFjernet, erOpptat
     const ukjent = utvalg.length - egne - med;
     el('utvalg').textContent = t('sendt_actions.selection_summary', { total: utvalg.length, own: egne, with: med })
       + (ukjent ? t('sendt_actions.selection_unknown', { n: ukjent }) : '');
-    el('omfang').textContent = enkelt ? `${info.tittel} · ${utvalg[0].quantity} ${visSentArtNavn(utvalg[0])}`
+    el('omfang').textContent = enkelt ? `${info.tittel} · ${[utvalg[0].quantity, visSentArtNavn(utvalg[0])].filter(Boolean).join(' ')}`
       : t('sendt_actions.scope_all')
         + (info.avkortet ? t('sendt_actions.scope_truncated') : '');
     el('valg').hidden = enkelt;
@@ -378,13 +378,13 @@ export function initSendtHandlinger({ hentTokens, onEndring, onFjernet, erOpptat
       const rad = document.createElement('li');
       if (bekreftet) {
         bekreftede++;
-        rad.textContent = t('sendt_actions.row_confirmed', { qty: f.quantity, species: artNavn });
+        rad.textContent = t('sendt_actions.row_confirmed', { qty: f.quantity ?? '', species: artNavn }).replace(/✓\s+/, '✓ ');
         if (['fjern', 'slett'].includes(handling)) onFjernet(f.sightingId);
         else onEndring(f.sightingId, endringer, svar.ao);
       } else {
         stoppet = true;
         if (svar.uncertain || svar.ok === true) uavklarte.add(String(f.sightingId));
-        rad.textContent = `⚠ ${f.quantity} ${artNavn}: ${svar.error
+        rad.textContent = `⚠ ${[f.quantity, artNavn].filter(Boolean).join(' ')}: ${svar.error
           || (svar.avvik || []).join('; ') || t('sendt_actions.row_unconfirmed')}`;
       }
       el('resultater').append(rad);

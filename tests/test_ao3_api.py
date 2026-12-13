@@ -1,0 +1,270 @@
+import base64
+import json
+import os
+import sys
+
+import httpx
+import pytest
+
+REPO_ROOT = os.path.dirname(os.path.dirname(__file__))
+sys.path.insert(0, REPO_ROOT)
+
+from src import ao3_api
+
+_OPPRINNELIG_KLIENT = httpx.Client
+
+
+def _mock_klient(monkeypatch, handler):
+    monkeypatch.setattr(
+        ao3_api.httpx,
+        'Client',
+        lambda **kwargs: _OPPRINNELIG_KLIENT(transport=httpx.MockTransport(handler), **kwargs),
+    )
+
+
+def test_valider_ao3_cookies_og_header():
+    gyldige = {'.AspNetCore.Cookies': 'abc123', 'bff_session': 'xyz'}
+    assert ao3_api.valider_ao3_cookies(gyldige) == gyldige
+    assert ao3_api.valider_ao3_cookies({}) is None
+    assert ao3_api.valider_ao3_cookies({'bad;name': 'x'}) is None
+    assert ao3_api.valider_ao3_cookies({'ok': 'verdi;injeksjon'}) is None
+    assert ao3_api.valider_ao3_cookies({'ok': 'linjeskift\r\n'}) is None
+
+    koda = base64.b64encode(json.dumps(gyldige).encode('utf-8')).decode('ascii')
+    assert ao3_api.les_ao3_cookies_fra_header(koda) == gyldige
+    assert ao3_api.les_ao3_cookies_fra_header('ikkje-base64!!!') is None
+
+
+def test_gyldig_positiv_id():
+    assert ao3_api.gyldig_positiv_id(42) == 42
+    assert ao3_api.gyldig_positiv_id(' 123 ') == 123
+    assert ao3_api.gyldig_positiv_id(0) is None
+    assert ao3_api.gyldig_positiv_id(-5) is None
+    assert ao3_api.gyldig_positiv_id(True) is None
+    assert ao3_api.gyldig_positiv_id('12x') is None
+
+
+def test_hent_ao3_private_lokaliteter_paginering_og_degradering(monkeypatch):
+    def handler(req):
+        if req.url.path == '/core/Sites/ByUser':
+            page = req.url.params.get('pageNumber')
+            if page == '1':
+                return httpx.Response(200, json={
+                    'totalPages': 2,
+                    'data': [
+                        {'id': 1, 'name': 'Hagen', 'latitude': 60.1, 'longitude': 5.2, 'isPrivate': True, 'accuracy': 25},
+                        {'id': 2, 'name': 'Offentleg', 'latitude': 60.2, 'longitude': 5.3, 'isPrivate': False},
+                    ],
+                })
+            return httpx.Response(200, json={
+                'totalPages': 2,
+                'data': [{'id': 3, 'name': 'Hytta', 'latitude': 60.3, 'longitude': 5.4, 'isPrivate': True}],
+            })
+        return httpx.Response(404)
+
+    _mock_klient(monkeypatch, handler)
+    res = ao3_api.hent_ao3_private_lokaliteter({'s': 'ok'})
+    assert res['via'] == 'ao3'
+    assert [s['id'] for s in res['sites']] == [1, 3]
+
+    _mock_klient(monkeypatch, lambda req: httpx.Response(401))
+    assert ao3_api.hent_ao3_private_lokaliteter({'s': 'utloept'}) == {'sites': [], 'needsLogin': True}
+    assert ao3_api.valider_ao3_cookies({'s': 'utløpt'}) is None
+
+
+def test_hent_ao3_koe_artstall_og_artsliste(monkeypatch):
+    def handler(req):
+        if req.url.path == '/core/Sightings/ByUser/Unpublished':
+            return httpx.Response(200, json={'totalCount': 4})
+        if req.url.path == '/statistics/TopList/SpeciesPerSpeciesGroupCount':
+            return httpx.Response(200, json=[{'speciesGroup': {'id': 8}, 'totalSpeciesCount': 187}])
+        if req.url.path == '/statistics/TopList/SpeciesList':
+            if 'year' in req.url.params:
+                return httpx.Response(200, json={'totalCount': 92, 'result': []})
+            return httpx.Response(200, json={
+                'totalCount': 2,
+                'result': [
+                    {'taxonId': 4617, 'vernacularName': 'løvsanger', 'scientificName': 'Phylloscopus trochilus', 'startDate': '2026-05-01T00:00:00Z'},
+                    {'taxonId': 4600, 'vernacularName': 'kjøttmeis', 'scientificName': 'Parus major', 'startDate': '2026-06-10T00:00:00Z'},
+                ],
+            })
+        return httpx.Response(404)
+
+    _mock_klient(monkeypatch, handler)
+    assert ao3_api.hent_ao3_koe_antall({'s': 'ok'}) == {'count': 4, 'via': 'ao3'}
+    assert ao3_api.hent_ao3_artstall({'s': 'ok'}, 17) == {'fuglerTotalt': 187, 'fuglerIAr': 92, 'via': 'ao3'}
+    liste = ao3_api.hent_ao3_artsliste({'s': 'ok'}, 17)
+    assert liste['via'] == 'ao3'
+    assert [a['taxonId'] for a in liste['arter']] == [4600, 4617]
+
+
+def test_hent_ao3_innboks_samtale_og_varsler(monkeypatch):
+    def handler(req):
+        p = req.url.path
+        if p == '/core/Inbox/UnreadCount':
+            return httpx.Response(200, json={'unreadConversationCount': 2, 'unreadNotificationCount': 1})
+        if p == '/core/Inbox/Conversations':
+            return httpx.Response(200, json={'data': [
+                {'conversationId': 55, 'isRead': False, 'subject': 'Testmelding', 'users': [{'name': 'Kari'}], 'updatedTime': '2026-06-01T10:00:00Z'},
+            ]})
+        if p == '/core/Inbox/Conversations/55':
+            return httpx.Response(200, json={'messages': [
+                {'userFrom': {'name': 'Kari'}, 'message': 'Hei!', 'creationTime': '2026-06-01T10:05:00Z'},
+            ]})
+        if p == '/core/Inbox/Notifications':
+            return httpx.Response(200, json={'data': [
+                {'notificationTypeId': 1, 'isRead': False, 'taxon': {'vernacularName': {'name': 'kongeørn'}}, 'comment': 'Flott', 'userFromPresentationName': 'Validator', 'creationTime': '2026-06-01T08:00:00Z'},
+            ]})
+        return httpx.Response(404)
+
+    _mock_klient(monkeypatch, handler)
+    assert ao3_api.hent_ao3_uleste_meldinger({'s': 'ok'}) == {'nyeMeldinger': 2, 'nyeVarsler': 1, 'via': 'ao3'}
+    innboks = ao3_api.hent_ao3_innboks({'s': 'ok'})
+    assert innboks['via'] == 'ao3'
+    assert innboks['meldinger'][0]['samtaleId'] == 55
+    assert innboks['meldinger'][0]['href'] == f'{ao3_api.AO3}/conversations/55'
+
+    samtale = ao3_api.hent_ao3_samtale_siste({'s': 'ok'}, 55)
+    assert samtale['via'] == 'ao3'
+    assert samtale['melding']['tekst'] == 'Hei!'
+
+    varsler = ao3_api.hent_ao3_varsler({'s': 'ok'})
+    assert varsler['via'] == 'ao3'
+    assert 'kongeørn' in varsler['meldinger'][0]['tekst']
+
+
+def test_hent_ao3_prosjekter_observator_og_sjeldenhet(monkeypatch):
+    def handler(req):
+        p = req.url.path
+        if p == '/core/Projects':
+            if req.url.params.get('onlyUserProjects') == 'true':
+                return httpx.Response(200, json=[{'projects': [{'id': 10, 'projectName': 'Eige prosjekt'}]}])
+            return httpx.Response(200, json=[{'projects': [
+                {'id': 10, 'projectName': 'Eige prosjekt'},
+                {'id': 20, 'projectName': 'Anna fugleprosjekt'},
+            ]}])
+        if p == '/core/Users/Search':
+            return httpx.Response(200, json=[{'id': 77, 'name': 'Ola Nordmann', 'userAlias': 'olan', 'city': 'Bergen'}])
+        if p == '/core/Sites/300':
+            return httpx.Response(200, json={'latitude': 60.4, 'longitude': 5.3})
+        if p == '/core/ValidationRules/ValidateSighting':
+            return httpx.Response(200, json={'messages': [
+                {'warningLevel': 'Warning', 'header': 'Sjelden art', 'body': 'Krev dokumentasjon'},
+                {'warningLevel': 'Information', 'header': '=Shared_TaxonInformation_Forvekslingsart', 'body': 'Sjekk nebb'},
+            ]})
+        return httpx.Response(404)
+
+    _mock_klient(monkeypatch, handler)
+    prosjekter = ao3_api.hent_ao3_prosjekter({'s': 'ok'}, sok='prosjekt')
+    assert prosjekter['via'] == 'ao3'
+    assert [p['id'] for p in prosjekter['projects']] == ['10', '20']
+    assert prosjekter['projects'][0]['mine'] is True
+    assert prosjekter['projects'][1]['mine'] is False
+
+    obs = ao3_api.sok_ao3_observatorer({'s': 'ok'}, 'ola')
+    assert obs['via'] == 'ao3'
+    assert obs['results'][0]['alias'] == 'olan'
+
+    sjeld = ao3_api.sjekk_ao3_sjeldenhet({'s': 'ok'}, 4617, 300, '2026-06-01')
+    assert sjeld['via'] == 'ao3'
+    assert sjeld['warning'] == {'Header': 'Sjelden art', 'Body': 'Krev dokumentasjon'}
+    assert sjeld['information'] == {'Header': 'Forvekslingsart', 'Body': 'Sjekk nebb'}
+
+
+def test_ao3_mine_funn_detaljer_lagre_bilde_fjern_og_slett(monkeypatch):
+    tilstand = {
+        'id': 9001,
+        'sightingStateType': 'Published',
+        'taxon': {'id': 4617, 'speciesGroupId': 8, 'vernacularName': {'name': 'løvsanger'}, 'scientificName': {'name': 'Phylloscopus trochilus'}},
+        'site': {'id': 300, 'name': 'Melkevika'},
+        'reporter': {'id': 17, 'userAlias': 'rep', 'name': 'Rapportør'},
+        'observers': [{'id': 17, 'userAlias': 'rep', 'name': 'Rapportør'}, {'id': 99, 'userAlias': 'med1', 'name': 'Med'}],
+        'quantity': 2,
+        'activityId': 23,
+        'stageId': None,
+        'genderId': None,
+        'startDate': '2026-06-01T00:00:00Z',
+        'endDate': '2026-06-01T00:00:00Z',
+        'startTime': '08:00',
+        'endTime': '08:15',
+        'comment': 'Syngjande',
+    }
+    bilder = []
+    publisert = []
+
+    def handler(req):
+        p = req.url.path
+        if p == '/core/SightingSearch/SearchAsList':
+            return httpx.Response(200, json={'totalCount': 1, 'sightings': [{
+                'sightingId': 9001,
+                'taxon': tilstand['taxon'],
+                'site': tilstand['site'],
+                'reporter': tilstand['reporter'],
+                'observers': tilstand['observers'],
+                'quantity': tilstand['quantity'],
+                'startDate': '2026-06-01',
+                'startTime': '08:00',
+                'endTime': '08:15',
+                'hasImages': bool(bilder),
+            }]})
+        if p == '/core/Sightings/9001' and req.method == 'GET':
+            if tilstand.get('sletta'):
+                return httpx.Response(404)
+            return httpx.Response(200, json=tilstand)
+        if p == '/core/Sightings/9001/' and req.method == 'PUT':
+            dto = json.loads(req.content)
+            tilstand['quantity'] = dto['quantity']
+            tilstand['comment'] = dto['comment']
+            tilstand['observerIds'] = dto['observerIds']
+            tilstand['observers'] = [{'id': i, 'userAlias': f'u{i}', 'name': f'B{i}'} for i in dto['observerIds']]
+            tilstand['sightingStateType'] = 'Unpublished'
+            return httpx.Response(200, json=tilstand)
+        if p == '/core/Sightings/Publish' and req.method == 'PUT':
+            publisert.extend(json.loads(req.content))
+            tilstand['sightingStateType'] = 'Published'
+            return httpx.Response(200)
+        if p == '/core/MediaFiles/BySightingId/9001':
+            return httpx.Response(200, json=[{'id': b} for b in bilder])
+        if p == '/core/MediaFiles/UploadImages':
+            bilder.append(501)
+            return httpx.Response(200, json=[{'id': 501}])
+        if p == '/core/Sightings/9001' and req.method == 'DELETE':
+            tilstand['sletta'] = True
+            return httpx.Response(204)
+        return httpx.Response(404)
+
+    _mock_klient(monkeypatch, handler)
+    monkeypatch.setattr(ao3_api, '_omvende_verdilister', lambda gid=8: ({23: 'Stasjonær'}, {}, {}))
+    monkeypatch.setattr(ao3_api, '_aktivitetsval_fra_liste', lambda gid=8: [{'id': '23', 'navn': 'Stasjonær'}])
+    monkeypatch.setattr(ao3_api, '_verdilister', lambda gid=8: ({'stasjonær': 23}, {'': 0}, {'': 0}))
+
+    funn = ao3_api.hent_ao3_mine_funn({'s': 'ok'}, 17, days=7)
+    assert funn['via'] == 'ao3'
+    assert funn['sightings'][0]['isReporter'] is True
+    assert funn['sightings'][0]['url'] == f'{ao3_api.AO3}/sightings/9001'
+
+    det = ao3_api.hent_ao3_funn_detaljer({'s': 'ok'}, 17, 9001)
+    assert det['ok'] is True
+    assert det['via'] == 'ao3'
+    assert det['coobservers'] == [{'alias': 'med1', 'name': 'Med'}]
+
+    lagret = ao3_api.lagre_ao3_funn({'s': 'ok'}, 17, 9001, {'quantity': '5', 'comment': 'Ny'})
+    assert lagret['ok'] is True
+    assert lagret['bekreftet'] is True
+    assert lagret['via'] == 'ao3'
+    assert publisert == [9001]
+
+    bilde = ao3_api.last_opp_bilde_ao3({'s': 'ok'}, 9001, 'data:image/jpeg;base64,YQ==')
+    assert bilde == {'ok': True, 'verified': True, 'imageId': 501, 'imageCount': 1, 'via': 'ao3'}
+
+    oppsett = ao3_api.ao3_observator_oppsett({'s': 'ok'}, 17, 9001)
+    assert oppsett['ok'] is True
+    assert oppsett['via'] == 'ao3'
+
+    # Medobservatør (id=99) kan fjerna seg sjølv, men rapportør (id=17) blir avvist
+    assert ao3_api.fjern_meg_ao3({'s': 'ok'}, 17, 9001)['ok'] is False
+    fjerna = ao3_api.fjern_meg_ao3({'s': 'ok'}, 99, 9001)
+    assert fjerna == {'ok': True, 'verified': True, 'via': 'ao3'}
+
+    sletta = ao3_api.slett_ao3_funn({'s': 'ok'}, 17, 9001)
+    assert sletta == {'ok': True, 'verified': True, 'via': 'ao3'}

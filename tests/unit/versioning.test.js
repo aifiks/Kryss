@@ -27,14 +27,14 @@ describe('Versjonering og endringslogg (Kryss)', () => {
     const pkg = JSON.parse(read('package.json'));
     const changelogMd = read('CHANGELOG.md');
     expect(changelogMd).toContain(`## [${pkg.version}] - `);
-    expect(changelogMd).toContain(`## [${pkg.version}] - 2026-12-12`);
+    expect(changelogMd).toContain(`## [${pkg.version}] - 2026-12-13`);
     expect(changelogMd).toContain('### Lagt til');
     expect(changelogMd).not.toContain('1.15.0');
     expect(changelogMd).not.toContain('v1.75');
 
     const changelogHtml = read('public/changelog.html');
     expect(changelogHtml).toContain(`<span class="version-number">${pkg.version}</span>`);
-    expect(changelogHtml).toContain('<span class="version-date">2026-12-12</span>');
+    expect(changelogHtml).toContain('<span class="version-date">2026-12-13</span>');
     expect(changelogHtml).not.toContain('v1.75');
     expect(changelogHtml).not.toContain('v1.0');
   });

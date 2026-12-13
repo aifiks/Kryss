@@ -2390,7 +2390,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const clientW = ageScrollEl.clientWidth || 0;
     const scrollW = ageScrollEl.scrollWidth || 0;
     const show = isBirdAgeTrack && !ageScrollEl.hidden && clientW > 0 && scrollW > clientW + 2;
-    ageScrollTrack.hidden = !show;
+    const nextHidden = !show;
+    if (ageScrollTrack.hidden !== nextHidden) {
+      ageScrollTrack.hidden = nextHidden;
+    }
     if (!show) return;
     const maxScroll = Math.max(1, scrollW - clientW);
     const ratio = Math.max(0.18, Math.min(1, clientW / scrollW));
@@ -2474,7 +2477,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   });
 
   if (typeof ResizeObserver === 'function') {
-    new ResizeObserver(() => {
+    let ageResizeRaf = 0;
+    const handleAgeResize = () => {
       if (!isAgeScrollVisible()) {
         noteAgeScrollHidden();
         syncAgeScrollIndicator();
@@ -2490,6 +2494,17 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         positionAgeScrollToDefault({ animate: false });
       }
       syncAgeScrollIndicator();
+    };
+    new ResizeObserver(() => {
+      if (typeof requestAnimationFrame !== 'function') {
+        handleAgeResize();
+        return;
+      }
+      if (ageResizeRaf) cancelAnimationFrame(ageResizeRaf);
+      ageResizeRaf = requestAnimationFrame(() => {
+        ageResizeRaf = 0;
+        handleAgeResize();
+      });
     }).observe(ageScrollEl);
   }
 

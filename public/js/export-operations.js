@@ -5,7 +5,7 @@
 import { toCsv } from './observations.js?v=0.3.3';
 import { flashButton, showToast } from './ui.js';
 import { appendSentBatch, loadAoDirectAutoClear, isNynorsk } from './storage.js';
-import { loadSpeciesGroupsIndex } from './api.js?v=v1.75.5';
+import { aoAuthBody, loadSpeciesGroupsIndex } from './api.js?v=v1.75.5';
 import { t } from './i18n.js?v=v1.75.5';
 import { isOfflineMode } from './offline-db.js';
 import { hentAktivFellestur } from './fellestur-client.js';
@@ -112,7 +112,7 @@ function _renderProgress(dom, step, totalSteps, text, pct = null) {
 // ved at brukeren selv gjør noe hos AO, så et par minutter er rikelig — og sparer et
 // AO-kall per gang lista endres (renderObservations kaller inn hit ofte).
 const _KO_CACHE_MS = 120000;
-let _koCache = { ts: 0, count: null };
+let _koCache = { ts: 0, count: null, via: null };
 let _koHenter = null;
 
 /**
@@ -130,36 +130,41 @@ export async function oppdaterAoKoHint(dom) {
   const hint = dom.aoKoHint || document.getElementById('ao-queue-hint');
   if (!hint) return;
 
-  const vis = (count) => {
+  const vis = (count, via = null) => {
     if (!count) { hint.style.display = 'none'; return; }
     hint.style.display = 'block';
+    const url = via === 'ao3'
+      ? 'https://mobil.artsobservasjoner.no/contribute/unpublished-sightings'
+      : 'https://www.artsobservasjoner.no/ReviewSighting';
     hint.innerHTML = `${t('export.queue_hint', { count })}<br>`
-      + `<a href="https://www.artsobservasjoner.no/ReviewSighting" target="_blank" rel="noopener">${t('export.queue_see_link')}</a>`;
+      + `<a href="${url}" target="_blank" rel="noopener">${t('export.queue_see_link')}</a>`;
   };
 
   // I streng Offline-modus skal det ikke gjøres bakgrunnskall mot nettverket
   if (isOfflineMode()) return;
 
   // Fersk nok fra sist? Vis den uten å spørre AO på nytt.
-  if (Date.now() - _koCache.ts < _KO_CACHE_MS) { vis(_koCache.count); return; }
+  if (Date.now() - _koCache.ts < _KO_CACHE_MS) { vis(_koCache.count, _koCache.via); return; }
   // Et kall er allerede underveis — ikke start et parallelt.
   if (_koHenter) return;
 
   const tokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
-  if (!tokens.loginToken || !tokens.authCookie) return;
+  const hasAo2 = Boolean(tokens.loginToken && tokens.authCookie);
+  const hasAo3 = Boolean(tokens.ao3Cookies && tokens.ao3UserId);
+  if (!hasAo2 && !hasAo3) return;
 
   _koHenter = (async () => {
     try {
       const res = await fetch('/api/ao-queue-count', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ loginToken: tokens.loginToken, authCookie: tokens.authCookie })
+        body: JSON.stringify(aoAuthBody(tokens))
       });
       const data = await res.json();
       // null = «kunne ikke spørre AO», ikke «tom» — da cacher vi ingenting og viser ingenting.
       if (typeof data.count === 'number') {
-        _koCache = { ts: Date.now(), count: data.count };
-        vis(data.count);
+        _koCache = { ts: Date.now(), count: data.count, via: data.via || null };
+        vis(data.count, data.via || null);
       }
     } catch (_) {
       // Stille: et hint som ikke kan hentes skal aldri stå i veien for å sende.
@@ -756,7 +761,9 @@ export async function handleDirectSend(observations, dom, callbacks) {
   try {
     tokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
   } catch {}
-  if (!username || !tokens.loginToken || !tokens.authCookie) return;
+  const hasAo2 = Boolean(tokens.loginToken && tokens.authCookie);
+  const hasAo3 = Boolean(tokens.ao3Cookies && tokens.ao3UserId);
+  if (!username || (!hasAo2 && !hasAo3)) return;
   const password = '';
 
   const innhentet = aktivInnhentetListe();
@@ -818,7 +825,7 @@ export async function handleDirectSend(observations, dom, callbacks) {
 
   const ao2Vurdering = finnAo2FelterForLista(utvalg);
   const harEpostBrukarnamn = username.includes('@');
-  const kanBrukaAo3Primert = Boolean(password) && !innhentet && harEpostBrukarnamn && !ao2Vurdering.kreverAo2;
+  const kanBrukaAo3Primert = hasAo3 && !innhentet && !ao2Vurdering.kreverAo2;
 
   dom.aoDirectBtn.disabled = true;
   _renderProgress(
@@ -917,7 +924,9 @@ export async function handleDirectSend(observations, dom, callbacks) {
         headers: { 'Content-Type': 'application/json', ...extraHeaders },
         body: JSON.stringify({
           username,
-          password,
+          ...(password ? { password } : {}),
+          ...(tokens.ao3Cookies ? { ao3Cookies: tokens.ao3Cookies } : {}),
+          ...(tokens.ao3UserId ? { ao3UserId: tokens.ao3UserId } : {}),
           observations: utvalg,
           ...(mediaLicense ? { mediaLicense } : {}),
         }),
@@ -929,6 +938,10 @@ export async function handleDirectSend(observations, dom, callbacks) {
     if (resultat?.via === 'ao3' && resultat.published === true && resultat.count === total) {
       completeSuccessfulSend(resultat);
       return 'published';
+    }
+    if (resultat?.needsLogin || resultat?.code === 'ao3_needs_login') {
+      oppdaterUavklarteFunn(utvalg.filter((o) => !uavklarte.has(_aoFunnNøkkel(o))), false);
+      return 'needsLogin';
     }
     if (resultat?.code === 'ao3_manual') {
       oppdaterUavklarteFunn(utvalg.filter((o) => !uavklarte.has(_aoFunnNøkkel(o))), false);
@@ -959,7 +972,10 @@ export async function handleDirectSend(observations, dom, callbacks) {
       senderTilAo = false;
       dom.aoDirectBtn.disabled = false;
     }
-    if (utfall === 'manual' && reserveGyldig()) {
+    if (utfall === 'needsLogin') {
+      dom.aoDirectStatus.style.cssText = `display:block;margin-top:8px;padding:10px;border-radius:8px;font-size:0.9rem;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:${_statusColor('error')};`;
+      dom.aoDirectStatus.textContent = t('export.ao3_session_expired');
+    } else if (utfall === 'manual' && reserveGyldig()) {
       visAo3Reserve(dom, utvalg, reserveGyldig, { ao2Utilgjengeleg: true });
     }
   };
@@ -974,7 +990,20 @@ export async function handleDirectSend(observations, dom, callbacks) {
       if (!reserveGyldig()) {
         throw new Error(t('export.list_or_account_changed'));
       }
+      if (!hasAo2 && !password) {
+        if (utfall === 'needsLogin') {
+          throw new Error(t('export.ao3_session_expired'));
+        }
+        throw feilVedAoSending({ code: 'ao2_unavailable_before_import' }, t('export.ao2_login_failed'));
+      }
       _renderProgress(dom, 1, 3, t('export.progress_logging_in'));
+    }
+
+    if (!hasAo2 && !password) {
+      if (innhentet) {
+        throw new Error(t('export.ao2_login_failed'));
+      }
+      throw feilVedAoSending({ code: 'ao2_login_via_ao3' }, t('export.ao2_login_failed'));
     }
 
     if (password) {

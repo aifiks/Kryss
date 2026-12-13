@@ -500,3 +500,30 @@ describe('hasFreshPrivateSitesCache', () => {
     expect(hasFreshPrivateSitesCache()).toBe(false);
   });
 });
+
+describe('AO3-støtte i api.js', () => {
+  it('handterer aoAuthHeaders, aoAuthBody og hasActiveAoLogin for både AO2 og AO3', async () => {
+    const apiMod = await import('../../public/js/api.js');
+
+    expect(apiMod.hasActiveAoLogin()).toBe(false);
+
+    const ao2Only = { loginToken: 'L', authCookie: 'A' };
+    expect(apiMod.aoAuthBody(ao2Only)).toEqual({ loginToken: 'L', authCookie: 'A' });
+    expect(apiMod.aoAuthHeaders(ao2Only)).toEqual({
+      'X-AO-Login-Token': 'L',
+      'X-AO-Auth-Cookie': 'A',
+    });
+
+    const ao3Tokens = { ao3Cookies: { session: 'xyz' }, ao3UserId: '17' };
+    store.ao_tokens = JSON.stringify(ao3Tokens);
+    expect(apiMod.hasActiveAoLogin()).toBe(true);
+    expect(apiMod.aoAuthBody(ao3Tokens)).toEqual(ao3Tokens);
+    const hdr = apiMod.aoAuthHeaders(ao3Tokens);
+    expect(hdr['X-AO-User-Id']).toBe('17');
+    expect(hdr['X-AO3-Cookies']).toBeTruthy();
+
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ sites: [{ id: 1, name: 'Myra' }], via: 'ao3' }) });
+    await apiMod.fetchAndCachePrivateSites();
+    expect(apiMod.hasFreshPrivateSitesCache()).toBe(true);
+  });
+});

@@ -64,14 +64,77 @@ export function ryddGammeltPassord() {
 
 ryddGammeltPassord();
 
+function _kodeAo3CookiesHeader(cookies) {
+  if (!cookies || typeof cookies !== 'object') return '';
+  try {
+    const json = JSON.stringify(cookies);
+    if (typeof TextEncoder === 'function') {
+      const bytes = new TextEncoder().encode(json);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+    return btoa(unescape(encodeURIComponent(json)));
+  } catch {
+    return '';
+  }
+}
+
+export function aoAuthHeaders(tokens = null) {
+  let t = tokens;
+  if (!t) {
+    try {
+      t = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
+    } catch {
+      t = {};
+    }
+  }
+  const headers = {};
+  if (t && t.loginToken) headers['X-AO-Login-Token'] = t.loginToken;
+  if (t && t.authCookie) headers['X-AO-Auth-Cookie'] = t.authCookie;
+  const uid = t && (t.userId || t.ao3UserId);
+  if (uid) headers['X-AO-User-Id'] = String(uid);
+  const ao3Hdr = _kodeAo3CookiesHeader(t && t.ao3Cookies);
+  if (ao3Hdr) headers['X-AO3-Cookies'] = ao3Hdr;
+  try {
+    const savedUsername = localStorage.getItem('ao_username');
+    if (savedUsername) headers['X-AO-Username'] = savedUsername;
+  } catch {
+    // localStorage utilgjengelig
+  }
+  return headers;
+}
+
+export function aoAuthBody(tokens = null) {
+  let t = tokens;
+  if (!t) {
+    try {
+      t = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
+    } catch {
+      t = {};
+    }
+  }
+  const body = {};
+  if (t && t.loginToken) body.loginToken = t.loginToken;
+  if (t && t.authCookie) body.authCookie = t.authCookie;
+  if (t && t.ao3Cookies && typeof t.ao3Cookies === 'object') body.ao3Cookies = t.ao3Cookies;
+  if (t && t.ao3UserId) body.ao3UserId = t.ao3UserId;
+  return body;
+}
+
 /**
- * Sjekk om brukeren er innlogget på Artsobservasjoner (har gyldige sesjons-tokens).
+ * Sjekk om brukeren er innlogget på Artsobservasjoner (har gyldige AO2- eller AO3-tokens).
  * @returns {boolean}
  */
 export function hasActiveAoLogin() {
   try {
     const tokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
-    return Boolean(tokens && tokens.loginToken && tokens.authCookie);
+    return Boolean(
+      tokens && (
+        (tokens.loginToken && tokens.authCookie)
+        || (tokens.ao3Cookies && tokens.ao3UserId)
+      )
+    );
   } catch {
     return false;
   }
@@ -179,14 +242,12 @@ export function oppdaterAoTokensFraRespons(data) {
   }
 }
 
-async function hentPrivateAo2Lokaliteter(tokens) {
+async function hentPrivateLokaliteter(tokens) {
   try {
-    if (!tokens.authCookie) return;
-    const headers = { 'X-AO-Auth-Cookie': tokens.authCookie };
-    if (tokens.loginToken) headers['X-AO-Login-Token'] = tokens.loginToken;
-    if (tokens.userId) headers['X-AO-User-Id'] = tokens.userId;
-    const savedUsername = localStorage.getItem('ao_username');
-    if (savedUsername) headers['X-AO-Username'] = savedUsername;
+    const hasAo2 = Boolean(tokens.authCookie);
+    const hasAo3 = Boolean(tokens.ao3Cookies && tokens.ao3UserId);
+    if (!hasAo2 && !hasAo3) return;
+    const headers = aoAuthHeaders(tokens);
     const resp = await fetch('/api/ao-private-sites', { headers });
     if (resp.ok) return await resp.json();
   } catch {
@@ -205,10 +266,11 @@ export async function fetchAndCachePrivateSites() {
     try {
       const tokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
       if (!sammeKonto()) return false;
-      const data = await hentPrivateAo2Lokaliteter(tokens);
+      const data = await hentPrivateLokaliteter(tokens);
       if (!sammeKonto()) return false;
+      const gjeldande = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
       if (data && (data.refreshedAuthCookie || data.refreshedLoginToken)
-          && tokens.authCookie === JSON.parse(localStorage.getItem('ao_tokens') || '{}').authCookie) {
+          && tokens.authCookie && tokens.authCookie === gjeldande.authCookie) {
         oppdaterAoTokensFraRespons(data);
       }
       if (!sammeKonto() || !Array.isArray(data?.sites) || data.needsLogin || data.degradert) return false;
@@ -605,8 +667,7 @@ export async function loggInnMedLagretLegitimasjon(_reason = 'ukjent') {
 }
 
 export async function ensureAoTokens() {
-  const tokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
-  let ok = !!(tokens.loginToken && tokens.authCookie);
+  let ok = hasActiveAoLogin();
 
   if (!ok) {
     ok = await loggInnMedLagretLegitimasjon('mangler-token');
@@ -640,7 +701,7 @@ export async function postAoMedFornyelse(url, ekstra = {}) {
     const resp = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ loginToken: t.loginToken, authCookie: t.authCookie, ...ekstra }),
+      body: JSON.stringify({ ...aoAuthBody(t), ...ekstra }),
     });
     const data = await resp.json();
     oppdaterAoTokensFraRespons(data);

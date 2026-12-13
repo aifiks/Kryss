@@ -267,7 +267,18 @@ function createNewsSplash(items) {
     img.addEventListener('load', oppdaterHint);
   });
   if (typeof ResizeObserver === 'function') {
-    new ResizeObserver(oppdaterHint).observe(panel);
+    let hintRaf = 0;
+    new ResizeObserver(() => {
+      if (typeof requestAnimationFrame !== 'function') {
+        oppdaterHint();
+        return;
+      }
+      if (hintRaf) cancelAnimationFrame(hintRaf);
+      hintRaf = requestAnimationFrame(() => {
+        hintRaf = 0;
+        oppdaterHint();
+      });
+    }).observe(panel);
   }
   requestAnimationFrame(oppdaterHint);
 

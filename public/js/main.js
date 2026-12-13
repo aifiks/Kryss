@@ -455,7 +455,12 @@ function renderAoDirectVisibility() {
   try {
     username = (localStorage.getItem('ao_username') || '').trim();
     const tokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
-    hasCredentials = Boolean(username && tokens && tokens.loginToken && tokens.authCookie);
+    hasCredentials = Boolean(
+      username && tokens && (
+        (tokens.loginToken && tokens.authCookie)
+        || (tokens.ao3Cookies && tokens.ao3UserId)
+      )
+    );
   } catch {
     // localStorage utilgjengelig → behandles som ikke innlogget
   }

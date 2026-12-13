@@ -937,6 +937,7 @@ export default {
   'export.ao3_open_btn': 'Åpne AO3',
   'export.ao3_sending': 'Sender via AO3 …',
   'export.ao3_unconfirmed': 'Sending via AO3 kunne ikke bekreftes. Lista er beholdt. Sjekk publiserte og upubliserte funn hos AO3 før du prøver igjen.',
+  'export.ao3_session_expired': 'AO3-innloggingen er utløpt. Logg inn på nytt på profilsiden.',
   'export.ao3_login_btn': 'Gå til AO-innlogging',
   'export.ao3_email_required': 'AO2 er utilgjengelig. Legg inn e-postadressen til samme AO-konto for å publisere via AO3.',
   'export.ao3_publish_btn': 'Publiser via AO3',

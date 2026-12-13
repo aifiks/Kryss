@@ -108,4 +108,13 @@ describe('hentAoArtstall', () => {
     expect(d2).toEqual({ fuglerTotalt: 7, fuglerIAr: 2 });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it('støtter AO3-sesjon når berre ao3Cookies og ao3UserId er lagra', async () => {
+    store['ao_tokens'] = JSON.stringify({ ao3Cookies: { s: 'ok' }, ao3UserId: '17' });
+    svarMed({ fuglerTotalt: 120, fuglerIAr: 45, via: 'ao3' });
+
+    const data = await hentAoArtstall();
+    expect(data).toEqual({ fuglerTotalt: 120, fuglerIAr: 45, via: 'ao3' });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ ao3Cookies: { s: 'ok' }, ao3UserId: '17' });
+  });
 });

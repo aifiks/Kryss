@@ -6,7 +6,7 @@ import { getNetworkMode, getAllOfflineLocations } from './offline-db.js';
 import { haversine } from './utils.js';
 import { kontoKontekst, sammeKontoKontekst } from './arbeidsliste-sesjon.js';
 // Versjonert import: hard avhengighet til en navngitt eksport.
-import { ensureAoPrivateSites, getCachedPrivateSites, hasFreshPrivateSitesCache, loggInnMedLagretLegitimasjon, oppdaterAoTokensFraRespons } from './api.js?v=v1.75.5';
+import { aoAuthHeaders, ensureAoPrivateSites, getCachedPrivateSites, hasFreshPrivateSitesCache, loggInnMedLagretLegitimasjon, oppdaterAoTokensFraRespons } from './api.js?v=v1.75.5';
 import { t } from './i18n.js?v=v1.75.5';
 
 // Serveren kan ikke lenger fornye en sesjon på brukernavn alene — passordet er
@@ -200,17 +200,7 @@ export function initAutocomplete(placeInput, onSelect, getPosition = null, getSp
       }
 
       // Sjekk om bruker er innlogget (for private lokaliteter)
-      const tokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
-      const loginToken = tokens.loginToken || '';
-      const authCookie = tokens.authCookie || '';
-      const userId = tokens.userId || '';
-
-      const headers = {};
-      if (loginToken) headers['X-AO-Login-Token'] = loginToken;
-      if (authCookie) headers['X-AO-Auth-Cookie'] = authCookie;
-      if (userId) headers['X-AO-User-Id'] = userId;
-      const savedUsername = localStorage.getItem('ao_username');
-      if (savedUsername) headers['X-AO-Username'] = savedUsername;
+      const headers = aoAuthHeaders();
 
       let url = `/api/ao-autocomplete?term=${encodeURIComponent(term)}`;
       if (pos && typeof pos.lat === 'number' && typeof pos.lon === 'number') {

@@ -110,4 +110,15 @@ describe('initProjectPicker ved feilsvar', () => {
     document.getElementById('i').dispatchEvent(new Event('focus'));
     await vi.waitFor(() => expect(document.getElementById('l').textContent).toContain('Fekk ikkje kontakt'));
   });
+
+  it('støtter AO3-sesjonstokens utan AO2 loginToken', async () => {
+    localStorage.clear();
+    localStorage.setItem('ao_tokens', JSON.stringify({ ao3Cookies: { s: 'ok' }, ao3UserId: '17' }));
+    document.body.innerHTML = '<input id="i"><button id="c" hidden></button><ul id="l" hidden></ul>';
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ projects: [{ ...TOMT, mine: true }], via: 'ao3' }) });
+    initProjectPicker({ input: document.getElementById('i'), list: document.getElementById('l'), clearBtn: document.getElementById('c') });
+    document.getElementById('i').dispatchEvent(new Event('focus'));
+    await vi.waitFor(() => expect(document.getElementById('l').querySelector('.prosjekt-treff')).not.toBeNull());
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ ao3Cookies: { s: 'ok' }, ao3UserId: '17', search: '' });
+  });
 });
