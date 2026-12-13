@@ -9,6 +9,6 @@ services:
       - "4010:3000"
     volumes:
       - ./data:/data
-      - /volume1/docker/enkel-ao:/app
+      - /volume1/docker/kryss:/app
     environment:
       - TZ=Europe/Oslo
