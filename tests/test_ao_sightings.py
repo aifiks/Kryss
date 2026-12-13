@@ -768,7 +768,11 @@ def test_post_count_sender_aldri_logintoken_cookie(monkeypatch):
         return resp
 
     client.post = fake_post
-    monkeypatch.setattr('src.ao_import_httpx.httpx.Client', lambda: client)
+    def fake_client(**kwargs):
+        sett.update(kwargs)
+        return client
+
+    monkeypatch.setattr('src.ao_import_httpx.httpx.Client', fake_client)
 
     assert number_of_sightings_submitted('HEMMELIG', 'COOKIE') == 0
     assert 'logintoken' not in sett['cookies']

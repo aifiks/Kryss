@@ -112,7 +112,10 @@ Nominatim. Dette er gratistenester me er gjester hjå.
 
 ## Før du avsluttar / opnar PR
 
+I nye sky-VM-ar utan `.venv`, installér Python-avhengigheitene først:
+
 ```bash
+python3 -m pip install -q -r requirements.txt -r requirements-dev.txt
 python3 -m pytest --maxfail=3   # backend
 npm test                        # vitest — MÅ køyrast frå repo-rota
 ```

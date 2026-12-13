@@ -229,11 +229,14 @@ export function lagrePrivateAoLokaliteter(sites, via, { ufullstendig = false } =
  * @returns {object|null} de oppdaterte tokens, eller null hvis ingenting å oppdatere
  */
 export function oppdaterAoTokensFraRespons(data) {
-  if (!data || (!data.refreshedAuthCookie && !data.refreshedLoginToken)) return null;
+  if (!data || (!data.refreshedAuthCookie && !data.refreshedLoginToken && !data.refreshedAo3Cookies)) return null;
   try {
     const tokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
     if (data.refreshedAuthCookie) tokens.authCookie = data.refreshedAuthCookie;
     if (data.refreshedLoginToken) tokens.loginToken = data.refreshedLoginToken;
+    if (data.refreshedAo3Cookies && typeof data.refreshedAo3Cookies === 'object') {
+      tokens.ao3Cookies = { ...(tokens.ao3Cookies || {}), ...data.refreshedAo3Cookies };
+    }
     localStorage.setItem('ao_tokens', JSON.stringify(tokens));
     return tokens;
   } catch (e) {
@@ -269,9 +272,12 @@ export async function fetchAndCachePrivateSites() {
       const data = await hentPrivateLokaliteter(tokens);
       if (!sammeKonto()) return false;
       const gjeldande = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
-      if (data && (data.refreshedAuthCookie || data.refreshedLoginToken)
-          && tokens.authCookie && tokens.authCookie === gjeldande.authCookie) {
-        oppdaterAoTokensFraRespons(data);
+      if (data && (data.refreshedAuthCookie || data.refreshedLoginToken || data.refreshedAo3Cookies)) {
+        const sameAo2 = tokens.authCookie && tokens.authCookie === gjeldande.authCookie;
+        const sameAo3 = tokens.ao3UserId && tokens.ao3UserId === gjeldande.ao3UserId;
+        if (sameAo2 || sameAo3) {
+          oppdaterAoTokensFraRespons(data);
+        }
       }
       if (!sammeKonto() || !Array.isArray(data?.sites) || data.needsLogin || data.degradert) return false;
       lagrePrivateAoLokaliteter(data.sites, data.via);

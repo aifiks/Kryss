@@ -127,6 +127,45 @@ def _klient(ao3_cookies, timeout=15):
     return httpx.Client(cookies=cookies, timeout=timeout, follow_redirects=False)
 
 
+def hent_fornya_ao3_cookies(klient, opprinnelege_cookies):
+    """Returner oppdatert cookie-dict dersom AO3 sette eller endra cookies i svaret, elles None."""
+    if not isinstance(opprinnelege_cookies, dict):
+        return None
+    try:
+        jar = klient.cookies.jar
+        ut = {}
+        for cookie in jar:
+            domene = (getattr(cookie, 'domain', '') or '').lstrip('.').lower()
+            if domene and domene not in ('mobil.artsobservasjoner.no', 'artsobservasjoner.no'):
+                continue
+            navn = str(getattr(cookie, 'name', '') or '')
+            verdi = str(getattr(cookie, 'value', '') or '')
+            if (not navn or not verdi or len(navn) > _MAKS_COOKIE_NAVN
+                    or len(verdi) > _MAKS_COOKIE_VERDI):
+                continue
+            if any(ord(c) < 32 or ord(c) > 126 or c in ';=' for c in navn):
+                continue
+            if any(ord(c) < 32 or ord(c) > 126 or c == ';' for c in verdi):
+                continue
+            ut[navn] = verdi
+        if not ut:
+            return None
+        if any(ut.get(k) != opprinnelege_cookies.get(k) for k in ut):
+            return ut
+    except Exception:
+        return None
+    return None
+
+
+def _med_fornya_cookies(svar, klient, opprinnelege_cookies):
+    """Legg `refreshedAo3Cookies` til svaret når AO3 har rotert sesjonscookies."""
+    if isinstance(svar, dict):
+        fornya = hent_fornya_ao3_cookies(klient, opprinnelege_cookies)
+        if fornya:
+            svar['refreshedAo3Cookies'] = fornya
+    return svar
+
+
 def _sjekk_svar(svar):
     if svar.status_code in (401, 403):
         raise Ao3SessionExpired()
@@ -237,6 +276,25 @@ def _aktivitetsval_fra_liste(gruppe_id=8):
         return [{'id': str(k), 'navn': v} for k, v in akt.items()]
 
 
+def _ekstraher_ao3_polygon(rad):
+    """Hent ut polygonkoordinatar ([lon, lat]) frå AO3-lokalitet dersom dei finst."""
+    coords = rad.get('polygonCoordinates')
+    if isinstance(coords, list) and len(coords) >= 3:
+        return coords
+    geom = rad.get('geometry')
+    if isinstance(geom, dict):
+        gtype = geom.get('type')
+        gcoords = geom.get('coordinates')
+        if gtype == 'Polygon' and isinstance(gcoords, list) and gcoords and isinstance(gcoords[0], list):
+            if len(gcoords[0]) >= 3:
+                return gcoords[0]
+        elif gtype == 'MultiPolygon' and isinstance(gcoords, list) and gcoords and isinstance(gcoords[0], list):
+            ring = gcoords[0][0] if gcoords[0] else None
+            if isinstance(ring, list) and len(ring) >= 3:
+                return ring
+    return None
+
+
 def hent_ao3_private_lokaliteter(ao3_cookies):
     """Hent eigne private lokalitetar frå AO3 med eksisterande økt-cookies."""
     try:
@@ -247,12 +305,24 @@ def hent_ao3_private_lokaliteter(ao3_cookies):
             for side in range(2, min(totalt, 40) + 1):
                 meir = _ao3_get(klient, '/core/Sites/ByUser', params={'pageNumber': side, 'pageSize': 50}).json()
                 rader.extend(meir.get('data') or [])
-        sites = [
-            {'id': rad['id'], 'name': rad['name'], 'lat': rad['latitude'], 'lon': rad['longitude'],
-             'acc': rad.get('accuracy'), 'municipality': rad.get('municipalityName')}
-            for rad in rader if isinstance(rad, dict) and rad.get('isPrivate') is True
-        ]
-        return {'sites': sites, 'via': 'ao3'}
+        sites = []
+        for rad in rader:
+            if not isinstance(rad, dict) or rad.get('isPrivate') is not True:
+                continue
+            item = {
+                'id': rad['id'],
+                'name': rad['name'],
+                'lat': rad['latitude'],
+                'lon': rad['longitude'],
+                'acc': rad.get('accuracy'),
+                'municipality': rad.get('municipalityName'),
+            }
+            poly = _ekstraher_ao3_polygon(rad)
+            if poly:
+                item['isPolygon'] = True
+                item['polygonCoordinates'] = poly
+            sites.append(item)
+        return _med_fornya_cookies({'sites': sites, 'via': 'ao3'}, klient, ao3_cookies)
     except Ao3SessionExpired:
         return {'sites': [], 'needsLogin': True}
     except Exception as e:
@@ -377,11 +447,11 @@ def hent_ao3_uleste_meldinger(ao3_cookies):
     try:
         with _klient(ao3_cookies, timeout=10) as klient:
             data = _ao3_get(klient, '/core/Inbox/UnreadCount').json()
-        return {
+        return _med_fornya_cookies({
             'nyeMeldinger': int(data.get('unreadConversationCount') or 0),
             'nyeVarsler': int(data.get('unreadNotificationCount') or 0),
             'via': 'ao3',
-        }
+        }, klient, ao3_cookies)
     except Ao3SessionExpired:
         return {'needsLogin': True}
     except Exception as e:

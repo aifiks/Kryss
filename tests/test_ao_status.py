@@ -56,3 +56,11 @@ def test_mellomlagres_lenge_naar_oppe(monkeypatch):
     assert len(kall) == 1
     ao_status.hent_status(1000 + ao_status.STATUS_TTL + 1)
     assert len(kall) == 2
+
+
+def test_sjekker_ao3_url(monkeypatch):
+    _nullstill()
+    kall = []
+    monkeypatch.setattr(httpx, 'get', lambda url, *a, **k: kall.append(url) or _R(200))
+    ao_status.hent_status(1000)
+    assert kall == ['https://mobil.artsobservasjoner.no/']

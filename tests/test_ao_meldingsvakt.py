@@ -355,3 +355,30 @@ def test_kan_pushe_tidsvindu():
     assert vakt.kan_pushe(datetime(2026, 1, 1, 6, 0, tzinfo=vakt.OSLO))
     assert vakt.kan_pushe(datetime(2026, 1, 1, 22, 59, tzinfo=vakt.OSLO))
     assert not vakt.kan_pushe(datetime(2026, 1, 1, 23, 0, tzinfo=vakt.OSLO))
+
+
+def test_ao3_forst_ved_epost_og_cookierotasjon(monkeypatch, sendt):
+    """E-post (@) brukar AO3-først i slaa_paa og sjekk_en, og lagrar roterte cookies."""
+    import json
+    abonner()
+    monkeypatch.setattr(vakt, '_logg_inn_ao3',
+                        lambda epost, pw: {'ao3Cookies': {'s': '1'}, 'ao3UserId': 99})
+    kall = []
+
+    def falsk_tell_ao3(cookies):
+        kall.append(dict(cookies))
+        if len(kall) == 1:
+            return 'ok', (1, 0), {'s': '2'}
+        return 'ok', (2, 0), None
+
+    monkeypatch.setattr(vakt, 'tell_ao3', falsk_tell_ao3)
+    vakt.slaa_paa('kari@example.org', 'hemmelig', FCM)
+
+    r = rad('kari@example.org')
+    assert r is not None
+    assert r['user_id'] == '99'
+    assert json.loads(r['ao3_cookies']) == {'s': '2'}
+
+    assert vakt.sjekk_en(r) == 'varslet'
+    assert kall[1] == {'s': '2'}
+    assert len(sendt) == 1

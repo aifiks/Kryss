@@ -25,7 +25,7 @@ _cache: dict = {'ts': 0.0, 'svar': None}
 
 
 def _sjekk() -> dict:
-    url = os.environ.get('AO_URL', 'https://www.artsobservasjoner.no').rstrip('/') + '/'
+    url = os.environ.get('AO_MOBILE_URL', 'https://mobil.artsobservasjoner.no').rstrip('/') + '/'
     try:
         r = httpx.get(url, timeout=TIMEOUT, follow_redirects=True,
                       headers={'User-Agent': 'Mozilla/5.0 (compatible; Fugleobservasjoner/1.0)'})

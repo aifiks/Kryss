@@ -176,3 +176,15 @@ def test_verifisert_profil_leser_konto_fra_skjema(monkeypatch):
     assert arbeidsliste_auth.hent_ao_konto('mocket-sesjon') is None
     svar.status_code = 302
     assert arbeidsliste_auth.hent_ao_konto('mocket-sesjon') is None
+
+
+def test_arbeidsliste_epost_brukar_ao3_forst(api, monkeypatch):
+    url, _, login, _ = api
+    ao3_kall = Mock(return_value=('ao:88', 'kari@example.org'))
+    monkeypatch.setattr(server, 'hent_ao_konto_ao3', ao3_kall)
+
+    _, sesjon = logg_inn(url, 'kari@example.org')
+    assert sesjon['eier'] == 'ao:88'
+    assert sesjon['alias'] == 'kari@example.org'
+    ao3_kall.assert_called_once_with('kari@example.org', 'testpassord')
+    login.assert_not_called()

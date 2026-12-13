@@ -62,3 +62,16 @@ def hent_ao_konto(auth_cookie, *, forbereder_import=False):
     if detaljer is None:
         return None
     return detaljer[0], detaljer[1]
+
+
+def hent_ao_konto_ao3(epost, passord):
+    """Stadfest konto-ID via AO3 ved e-postinnlogging. Returnerer (kontonøkkel, alias) eller None."""
+    if not isinstance(epost, str) or '@' not in epost or not passord:
+        return None
+    from src.ao3_import import logg_inn_pa_ao3
+    res = logg_inn_pa_ao3(epost.strip(), passord, med_lokaliteter=False, med_sesjon=True)
+    if not isinstance(res, dict) or not res.get('ao3UserId'):
+        return None
+    uid = res['ao3UserId']
+    alias = epost.strip()[:80]
+    return f'ao:{uid}', alias

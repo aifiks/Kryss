@@ -59,7 +59,7 @@ def _mock_ao(monkeypatch):
     klient.__enter__ = Mock(return_value=klient)
     klient.__exit__ = Mock(return_value=None)
     klient.post = Mock(return_value=svar)
-    monkeypatch.setattr('httpx.Client', lambda: klient)
+    monkeypatch.setattr('httpx.Client', lambda **kwargs: klient)
     monkeypatch.setattr('time.sleep', lambda x: None)
     tilstand = {'kall': 0, 'publisert': False}
 

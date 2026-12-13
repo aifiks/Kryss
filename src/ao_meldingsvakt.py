@@ -33,6 +33,7 @@ brent et token.
 Startes bare med `AO_MELDINGSVAKT=1`, slik at lokal utvikling ikke spør AO.
 """
 import hashlib
+import json
 import logging
 import os
 import random
@@ -98,6 +99,7 @@ def init_db():
                 user_id         TEXT,
                 auth_cookie     TEXT NOT NULL,
                 login_token     TEXT NOT NULL,
+                ao3_cookies     TEXT,
                 sist_meldinger  INTEGER,
                 sist_varsler    INTEGER,
                 sist_sjekket_ts REAL,
@@ -106,6 +108,10 @@ def init_db():
                 opprettet_ts    REAL NOT NULL
             )
         """)
+        try:
+            conn.execute("ALTER TABLE ao_meldingsvakt ADD COLUMN ao3_cookies TEXT")
+        except sqlite3.OperationalError:
+            pass
         # Én vakt per AO-bruker, med ett eller flere push-endepunkter (enheter).
         conn.execute("""
             CREATE TABLE IF NOT EXISTS ao_meldingsvakt_endepunkt (
@@ -177,6 +183,25 @@ def tell(auth_cookie):
     return 'ok', tall, ny_cookie
 
 
+def tell_ao3(ao3_cookies):
+    """Spør AO3 om uleste meldingar og varsel. Returnerer (status, tall, ny_ao3_cookies)."""
+    try:
+        from src import ao3_api
+        res = ao3_api.hent_ao3_uleste_meldinger(ao3_cookies)
+    except Exception as e:
+        logger.info(f'[MELDINGSVAKT] AO3-telle-kallet feilet: {type(e).__name__}')
+        return 'ukjent', None, None
+    if not isinstance(res, dict):
+        return 'ukjent', None, None
+    if res.get('needsLogin'):
+        return 'dod', None, None
+    try:
+        tall = (int(res['nyeMeldinger']), int(res['nyeVarsler']))
+    except Exception:
+        return 'ukjent', None, None
+    return 'ok', tall, res.get('refreshedAo3Cookies')
+
+
 def _gjenoppliv(login_token, user_id):
     """Vaktens egen revival. Egen funksjon så testene kan bytte den ut."""
     from src.api_handlers import _refresh_with_logintoken
@@ -191,6 +216,12 @@ def _logg_inn(brukernavn, passord):
     """
     from src.api_handlers import login_to_ao
     return login_to_ao(brukernavn, passord, bind_token=False, diskret=True)
+
+
+def _logg_inn_ao3(epost, passord):
+    """Egen AO3-innlogging for vakten ved e-post. Returnerer dict eller None."""
+    from src.ao3_import import logg_inn_pa_ao3
+    return logg_inn_pa_ao3(epost, passord, med_lokaliteter=False, med_sesjon=True)
 
 
 # ---------------------------------------------------------------------------
@@ -218,11 +249,32 @@ def slaa_paa(brukernavn, passord, endepunkt):
     if not _endepunkt_har_emnet(endepunkt):
         raise ValueError('Varsler er ikke slått på for denne enheten.')
 
-    innlogging = _logg_inn(brukernavn.strip(), passord)  # ValueError ved feil passord
-    auth = innlogging['authCookie']
-    status, tall, ny_cookie = tell(auth)
-    if ny_cookie:
-        auth = ny_cookie
+    bruker_ren = brukernavn.strip()
+    ao3_cookies = None
+    auth = ''
+    login_token = ''
+    user_id = None
+    status, tall = 'ukjent', None
+
+    if '@' in bruker_ren:
+        innlogging_ao3 = _logg_inn_ao3(bruker_ren, passord)
+        if isinstance(innlogging_ao3, dict) and innlogging_ao3.get('ao3Cookies'):
+            ao3_cookies = innlogging_ao3['ao3Cookies']
+            user_id = str(innlogging_ao3.get('ao3UserId') or '') or None
+            status, tall, ny_ao3 = tell_ao3(ao3_cookies)
+            if ny_ao3:
+                ao3_cookies = ny_ao3
+
+    if ao3_cookies is None:
+        innlogging = _logg_inn(bruker_ren, passord)  # ValueError ved feil passord
+        auth = innlogging['authCookie']
+        login_token = innlogging['loginToken']
+        user_id = innlogging.get('userId')
+        status, tall, ny_cookie = tell(auth)
+        if ny_cookie:
+            auth = ny_cookie
+
+    ao3_json = json.dumps(ao3_cookies) if ao3_cookies else None
 
     naa = time.time()
     with _laas:
@@ -238,14 +290,15 @@ def slaa_paa(brukernavn, passord, endepunkt):
             else:
                 sist = (None, None)  # første runde setter grunnlinjen
             conn.execute(
-                "INSERT INTO ao_meldingsvakt (ao_brukernavn, user_id, auth_cookie, login_token, "
+                "INSERT INTO ao_meldingsvakt (ao_brukernavn, user_id, auth_cookie, login_token, ao3_cookies, "
                 "sist_meldinger, sist_varsler, sist_sjekket_ts, pause_grunn, pause_varslet, opprettet_ts) "
-                "VALUES (?,?,?,?,?,?,?,NULL,0,?) ON CONFLICT(ao_brukernavn) DO UPDATE SET "
+                "VALUES (?,?,?,?,?,?,?,?,NULL,0,?) ON CONFLICT(ao_brukernavn) DO UPDATE SET "
                 "user_id = excluded.user_id, auth_cookie = excluded.auth_cookie, "
-                "login_token = excluded.login_token, sist_meldinger = excluded.sist_meldinger, "
+                "login_token = excluded.login_token, ao3_cookies = excluded.ao3_cookies, "
+                "sist_meldinger = excluded.sist_meldinger, "
                 "sist_varsler = excluded.sist_varsler, sist_sjekket_ts = excluded.sist_sjekket_ts, "
                 "pause_grunn = NULL, pause_varslet = 0",
-                (navn, innlogging.get('userId'), auth, innlogging['loginToken'],
+                (navn, user_id, auth, login_token, ao3_json,
                  sist[0], sist[1], naa, naa),
             )
             conn.execute(
@@ -393,28 +446,51 @@ def _send(navn, melding):
 def sjekk_en(vakt):
     """Én sjekk for én bruker. Endrer aldri noe ved «vet ikke»."""
     navn = vakt['ao_brukernavn']
-    cookie = vakt['auth_cookie']
-    status, tall, ny_cookie = tell(cookie)
+    ao3_raw = vakt.get('ao3_cookies')
+    ao3_cookies = None
+    if ao3_raw:
+        try:
+            ao3_cookies = json.loads(ao3_raw) if isinstance(ao3_raw, str) else ao3_raw
+        except Exception:
+            ao3_cookies = None
 
-    if status == 'dod':
-        ny_auth, nytt_token = _gjenoppliv(vakt['login_token'], vakt['user_id'])
-        if nytt_token:
-            # Det roterte tokenet lagres straks, også om revival feilet: det gamle er brukt opp.
-            _oppdater(navn, login_token=nytt_token)
-        if not ny_auth:
-            logger.info('[MELDINGSVAKT] Sesjonen kunne ikke gjenopplives, vakten settes på pause')
-            _oppdater(navn, pause_grunn='sesjon', pause_varslet=0)
-            return 'pause'
-        logger.info('[MELDINGSVAKT] Sesjonen gjenopplivet med vaktens eget logintoken')
-        cookie = ny_auth
-        _oppdater(navn, auth_cookie=cookie)
+    if isinstance(ao3_cookies, dict) and ao3_cookies:
+        status, tall, ny_ao3 = tell_ao3(ao3_cookies)
+        if ny_ao3:
+            _oppdater(navn, ao3_cookies=json.dumps(ny_ao3))
+        if status == 'dod':
+            if not vakt.get('login_token'):
+                logger.info('[MELDINGSVAKT] AO3-sesjonen er utløpt, vakten settes på pause')
+                _oppdater(navn, pause_grunn='sesjon', pause_varslet=0)
+                return 'pause'
+            # Fallback til AO2-revival dersom vakt har eldre AO2-token
+            ao3_cookies = None
+        elif status != 'ok':
+            return 'ukjent'
+
+    if not ao3_cookies:
+        cookie = vakt['auth_cookie']
         status, tall, ny_cookie = tell(cookie)
 
-    if ny_cookie:
-        cookie = ny_cookie
-        _oppdater(navn, auth_cookie=cookie)
-    if status != 'ok':
-        return 'ukjent'
+        if status == 'dod':
+            ny_auth, nytt_token = _gjenoppliv(vakt['login_token'], vakt['user_id'])
+            if nytt_token:
+                # Det roterte tokenet lagres straks, også om revival feilet: det gamle er brukt opp.
+                _oppdater(navn, login_token=nytt_token)
+            if not ny_auth:
+                logger.info('[MELDINGSVAKT] Sesjonen kunne ikke gjenopplives, vakten settes på pause')
+                _oppdater(navn, pause_grunn='sesjon', pause_varslet=0)
+                return 'pause'
+            logger.info('[MELDINGSVAKT] Sesjonen gjenopplivet med vaktens eget logintoken')
+            cookie = ny_auth
+            _oppdater(navn, auth_cookie=cookie)
+            status, tall, ny_cookie = tell(cookie)
+
+        if ny_cookie:
+            cookie = ny_cookie
+            _oppdater(navn, auth_cookie=cookie)
+        if status != 'ok':
+            return 'ukjent'
 
     sist = (vakt['sist_meldinger'], vakt['sist_varsler'])
     if sist[0] is None or sist[1] is None:

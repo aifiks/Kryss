@@ -999,7 +999,8 @@ export async function handleDirectSend(observations, dom, callbacks) {
       _renderProgress(dom, 1, 3, t('export.progress_logging_in'));
     }
 
-    if (!hasAo2 && !password) {
+    const hasAo3 = Boolean(tokens.ao3Cookies && tokens.ao3UserId);
+    if (!hasAo2 && !hasAo3 && !password) {
       if (innhentet) {
         throw new Error(t('export.ao2_login_failed'));
       }
@@ -1019,16 +1020,21 @@ export async function handleDirectSend(observations, dom, callbacks) {
       if (!loginResp.ok || !loginResult.success) {
         throw feilVedAoSending(loginResult, t('export.login_failed'));
       }
-      if (loginResult.via === 'ao3') {
-        throw feilVedAoSending({ code: 'ao2_login_via_ao3' }, t('export.ao2_login_failed'));
-      }
       if (!sammeListe() || !sammeKontoKontekst(konto)) {
         throw new Error(t('export.list_or_account_changed'));
       }
 
-      tokens.loginToken = loginResult.loginToken;
-      tokens.authCookie = loginResult.authCookie;
-      tokens.userId = tokens.mapUserId || loginResult.userId;
+      if (loginResult.via === 'ao3') {
+        if (loginResult.ao3Cookies) tokens.ao3Cookies = loginResult.ao3Cookies;
+        if (loginResult.ao3UserId) {
+          tokens.ao3UserId = loginResult.ao3UserId;
+          tokens.userId = String(loginResult.ao3UserId);
+        }
+      } else {
+        tokens.loginToken = loginResult.loginToken;
+        tokens.authCookie = loginResult.authCookie;
+        tokens.userId = tokens.mapUserId || loginResult.userId;
+      }
       if (!innhentet) {
         localStorage.setItem('ao_tokens', JSON.stringify(tokens));
         // Fersk sesjon: en cache med private lokaliteter hentet under den forrige,
@@ -1050,6 +1056,7 @@ export async function handleDirectSend(observations, dom, callbacks) {
         observations: utvalg,
         loginToken: tokens.loginToken,
         authCookie: tokens.authCookie,
+        ...(tokens.ao3Cookies ? { ao3Cookies: tokens.ao3Cookies } : {}),
         areaId: localStorage.getItem('ao_area') ? JSON.parse(localStorage.getItem('ao_area')).id : '',
       }),
     });

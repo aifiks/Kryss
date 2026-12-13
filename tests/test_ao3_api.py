@@ -268,3 +268,53 @@ def test_ao3_mine_funn_detaljer_lagre_bilde_fjern_og_slett(monkeypatch):
 
     sletta = ao3_api.slett_ao3_funn({'s': 'ok'}, 17, 9001)
     assert sletta == {'ok': True, 'verified': True, 'via': 'ao3'}
+
+
+def test_ao3_api_fanger_roterte_cookies(monkeypatch):
+    def handter(req):
+        return httpx.Response(
+            200,
+            json={'unreadConversationCount': 1, 'unreadNotificationCount': 2},
+            headers={'Set-Cookie': 's=ny; Path=/; HttpOnly'},
+        )
+
+    orig_client = httpx.Client
+    monkeypatch.setattr(ao3_api.httpx, 'Client',
+                        lambda **kw: orig_client(transport=httpx.MockTransport(handter), **kw))
+    svar = ao3_api.hent_ao3_uleste_meldinger({'s': 'gammal'})
+    assert svar == {
+        'nyeMeldinger': 1,
+        'nyeVarsler': 2,
+        'via': 'ao3',
+        'refreshedAo3Cookies': {'s': 'ny'},
+    }
+
+
+def test_ao3_private_lokaliteter_ekstraherer_polygon(monkeypatch):
+    def handter(req):
+        return httpx.Response(200, json={
+            'totalPages': 1,
+            'data': [
+                {
+                    'id': 501,
+                    'name': 'Mitt polygon',
+                    'latitude': 60.1,
+                    'longitude': 5.3,
+                    'accuracy': 50,
+                    'isPrivate': True,
+                    'geometry': {
+                        'type': 'Polygon',
+                        'coordinates': [[[5.3, 60.1], [5.31, 60.1], [5.31, 60.11], [5.3, 60.1]]],
+                    },
+                },
+            ],
+        })
+
+    orig_client = httpx.Client
+    monkeypatch.setattr(ao3_api.httpx, 'Client',
+                        lambda **kw: orig_client(transport=httpx.MockTransport(handter), **kw))
+    svar = ao3_api.hent_ao3_private_lokaliteter({'s': 'ok'})
+    assert svar['via'] == 'ao3'
+    assert len(svar['sites']) == 1
+    assert svar['sites'][0]['isPolygon'] is True
+    assert len(svar['sites'][0]['polygonCoordinates']) == 4

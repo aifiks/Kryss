@@ -86,3 +86,39 @@ def test_logview_monkeypatch(monkeypatch):
     assert called['sqlite'] is True
 
     srv.shutdown()
+
+
+def test_species_nortaxa_json(monkeypatch):
+    from src.api_handlers import handle_species_search
+
+    class FakeResp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return [{
+                'ValidScientificNameId': 4372,
+                'TaxonId': 4372,
+                'PrefferedPopularname': 'kjøttmeis',
+                'ValidScientificName': 'Parus major',
+            }]
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            pass
+
+        def get(self, url, **kwargs):
+            assert 'artskart2.artsdatabanken.no/publicapi/api/taxon' in url
+            return FakeResp()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+    monkeypatch.setattr('src.api_handlers.httpx.Client', FakeClient)
+    res = handle_species_search('kjøttmeis')
+    assert len(res) == 1
+    assert res[0]['taxonId'] == 4372
+    assert res[0]['taxonName'] == 'kjøttmeis'

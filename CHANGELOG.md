@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.5.0] - 2026-12-13
+### Endra
+- Snudd innlogging med e-post (`/api/ao-login`), sending/publisering (`/api/ao-import`, `/api/ao-import-stream`), meldingsvakt og arbeidsliste-overføring til **AO3-først** (med AO2 berre som reserve eller ved brukarnamn utan `@`).
+- Flytta eigne lokalitetar i `/api/ao-sites` (inkludert GeoJSON-polygon i `hent_ao3_private_lokaliteter`), artssøk-fallback (Nortaxa/Artsdatabanken først) og `/api/ao-status` over til AO3-først.
+- Lagt til støtte for å fanga og lagra roterte AO3-sesjonscookies (`refreshedAo3Cookies`).
+
 ## [0.4.9] - 2026-12-13
 ### Endra
 - Gjort strekane på ikkje-valde polygon i minikartet tynnare, slik at det valde polygonet står tydelegare fram.

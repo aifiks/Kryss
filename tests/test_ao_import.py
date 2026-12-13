@@ -1719,7 +1719,8 @@ def test_ao_login_endpoint(monkeypatch):
         ({'allowAo3': True}, 502, True, 200, None, True),
         ({'allowAo3': True}, 503, False, 503, 'ao3_login_unconfirmed', True),
         ({'allowAo3': True, 'username': 'testalias'}, 504, True, 503, 'ao2_unavailable_before_import', False),
-        ({}, 503, True, 503, 'ao2_unavailable_before_import', False),
+        ({}, 503, True, 200, None, True),
+        ({'allowAo3': False}, 503, True, 503, 'ao2_unavailable_before_import', False),
         ({'allowAo3': True, 'arbeidslisteEier': 'eier'}, 503, True, 503, 'ao2_unavailable_before_import', False),
         ({'allowAo3': True, 'includePrivateSites': True}, 401, True, 200, None, True),
         ({'allowAo3': True}, 401, False, 401, None, True),
@@ -1756,6 +1757,36 @@ def test_ao_login_reserve(monkeypatch, data, ao2_status, ao3_ok, forventet_statu
         if forventet_status == 200:
             assert svar.json() == resultat
     finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_ao_login_epost_blokkerer_ikkje_pa_treg_ao2(monkeypatch):
+    """Innlogging med e-post (@) returnerer frå AO3 utan å venta på treg AO2 i bakgrunnen."""
+    import threading
+    frigjort = threading.Event()
+
+    def treg_ao2(*args, **kwargs):
+        frigjort.wait(timeout=5)
+        return {'authCookie': 'A', 'loginToken': 'T', 'userId': '1'}
+
+    resultat = {'success': True, 'via': 'ao3', 'ao3Cookies': {'c': '1'}, 'ao3UserId': 42}
+    monkeypatch.setattr('server._ao_login_hits', {})
+    monkeypatch.setattr('server.login_to_ao', treg_ao2)
+    monkeypatch.setattr('server.logg_inn_pa_ao3', lambda *a, **kw: resultat)
+    srv = start_server(0)
+    try:
+        t0 = time.monotonic()
+        svar = requests.post(
+            f'http://127.0.0.1:{srv.server_port}/api/ao-login',
+            json={'username': 'test@example.org', 'password': 'testpass'},
+            timeout=2,
+        )
+        assert svar.status_code == 200
+        assert svar.json() == resultat
+        assert time.monotonic() - t0 < 1.0
+    finally:
+        frigjort.set()
         srv.shutdown()
         srv.server_close()
 
@@ -2769,3 +2800,35 @@ def test_fetch_new_notifications_dod_sesjon_gir_needslogin(monkeypatch):
     for klient in klienter:
         monkeypatch.setattr('src.ao_import_httpx.httpx.Client', lambda k=klient, **kwargs: k)
         assert fetch_new_notifications('L', 'A') == {'needsLogin': True}
+
+
+def test_ao_import_og_stream_brukar_ao3_forst(monkeypatch):
+    """Med ao3Cookies brukar både /api/ao-import og /api/ao-import-stream AO3-først utan AO2."""
+    ao3_send = Mock(return_value={'success': True, 'published': True, 'count': 1, 'via': 'ao3'})
+    ao2_send = Mock()
+    monkeypatch.setattr('server.send_via_ao3', ao3_send)
+    monkeypatch.setattr('server.post_with_curl', ao2_send)
+
+    srv = start_server(0)
+    try:
+        obs = [{'species': {'taxonName': 'Kjøttmeis', 'taxonId': 4372}, 'count': 1, 'placeId': 349566}]
+        r = requests.post(
+            f'http://127.0.0.1:{srv.server_port}/api/ao-import',
+            json={'observations': obs, 'ao3Cookies': {'s': 'ok'}},
+            timeout=5,
+        )
+        assert r.status_code == 200
+        assert r.json()['via'] == 'ao3'
+        ao2_send.assert_not_called()
+
+        rs = requests.post(
+            f'http://127.0.0.1:{srv.server_port}/api/ao-import-stream',
+            json={'observations': obs, 'ao3Cookies': {'s': 'ok'}},
+            timeout=5,
+        )
+        assert rs.status_code == 200
+        assert '"via": "ao3"' in rs.text
+        ao2_send.assert_not_called()
+    finally:
+        srv.shutdown()
+        srv.server_close()

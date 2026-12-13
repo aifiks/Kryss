@@ -625,7 +625,44 @@ def handle_species_search(search_term, dont_include_sub='true', ao_base_url='htt
 
     gruppe_id = _normaliser_artsgruppe(species_group)
 
-    # Bygg URL til Artsobservasjoner
+    # Prøv Nortaxa / Artsdatabanken offentleg takson-API først (utan AO2-skraping)
+    nortaxa_url = (
+        'https://artskart2.artsdatabanken.no/publicapi/api/taxon?'
+        + urlencode({'term': search_term.strip(), 'take': 20})
+    )
+    try:
+        with httpx.Client() as client:
+            n_resp = client.get(
+                nortaxa_url,
+                headers={'User-Agent': 'Kryss/1.0 (artssok)', 'Accept': 'application/json'},
+                timeout=6,
+            )
+            n_resp.raise_for_status()
+            n_data = n_resp.json()
+        if isinstance(n_data, list) and n_data:
+            n_results = []
+            for item in n_data:
+                if not isinstance(item, dict):
+                    continue
+                tid = item.get('ValidScientificNameId') or item.get('TaxonId')
+                if not tid:
+                    continue
+                navn = item.get('PrefferedPopularname') or item.get('PreferredPopularname') or item.get('ValidScientificName')
+                sci = item.get('ValidScientificName') or ''
+                n_results.append({
+                    'taxonId': tid,
+                    'taxonName': navn,
+                    'scientificNameHtml': f'<i>{sci}</i>' if sci else None,
+                    'speciesGroupId': gruppe_id,
+                    'protectionLevelId': None,
+                    'leaf': True,
+                })
+            if n_results:
+                return n_results
+    except Exception:
+        pass
+
+    # Reserve: AO2 /Taxon/PickerSearch
     query_params = {
         'search': search_term,
         'returnformat': 'html',
@@ -1299,7 +1336,7 @@ def _mark_env_owned_sites(sites):
         pass
 
 
-def handle_ao_sites_search(lat=None, lon=None, size_m=600.0, ao_mobile_base_url='https://mobil.artsobservasjoner.no', user_id=None, login_token=None, auth_cookie=None, location_db=None, username=None, north=None, south=None, east=None, west=None, client_ip=None, kun_egne=False):
+def handle_ao_sites_search(lat=None, lon=None, size_m=600.0, ao_mobile_base_url='https://mobil.artsobservasjoner.no', user_id=None, login_token=None, auth_cookie=None, location_db=None, username=None, north=None, south=None, east=None, west=None, client_ip=None, kun_egne=False, ao3_cookies=None):
     """Håndter søk etter AO-lokaliteter.
 
     Hvis location_db er satt, søkes det parallelt i lokal DB og AO.
@@ -1373,19 +1410,35 @@ def handle_ao_sites_search(lat=None, lon=None, size_m=600.0, ao_mobile_base_url=
     ao_user_id = user_id or (login_token.split(':')[0] if login_token and ':' in login_token else None)
     ao_auth = auth_cookie or os.getenv('AO_AUTH_COOKIE')
 
-    # Sørg for gyldig auth
-    ao_auth, refreshed_auth_cookie, refreshed_login_token = _ensure_auth(ao_auth, ao_user_id, login_token, username=username, client_ip=client_ip)
-
     # Beregn bounding box
     bbox = explicit_bbox if explicit_bbox else _compute_bbox(lat, lon, size_m)
     logger.debug(f'AO-sites: lat={lat:.6f}, lon={lon:.6f}, size_m={size_m:.1f}')
 
     ao_login = login_token or os.getenv('AO_LOGIN_TOKEN')
+    refreshed_auth_cookie = None
+    refreshed_login_token = None
+    auth_failed = False
+    my_site_ids = set()
+    brukte_ao3_egne = False
 
-    # Hent private site-IDer via GeoJSON
-    my_site_ids, refreshed_auth_cookie, auth_failed = _fetch_private_site_ids(
-        lat, lon, size_m, ao_login, ao_auth, ao_user_id, refreshed_auth_cookie
-    )
+    if ao3_cookies:
+        try:
+            from src import ao3_api
+            ao3_res = ao3_api.hent_ao3_private_lokaliteter(ao3_cookies)
+            if isinstance(ao3_res, dict) and ao3_res.get('via') == 'ao3':
+                my_site_ids = {int(s['id']) for s in ao3_res.get('sites', []) if s.get('id') is not None}
+                brukte_ao3_egne = True
+            elif isinstance(ao3_res, dict) and ao3_res.get('needsLogin'):
+                auth_failed = True
+        except Exception as e:
+            logger.warning(f'AO3 private sites i ao-sites feilet: {e}')
+
+    if not brukte_ao3_egne and not auth_failed:
+        # Sørg for gyldig AO2-auth og hent private site-IDer via GeoJSON som reserve
+        ao_auth, refreshed_auth_cookie, refreshed_login_token = _ensure_auth(ao_auth, ao_user_id, login_token, username=username, client_ip=client_ip)
+        my_site_ids, refreshed_auth_cookie, auth_failed = _fetch_private_site_ids(
+            lat, lon, size_m, ao_login, ao_auth, ao_user_id, refreshed_auth_cookie
+        )
 
     # Hent lokale lokasjoner parallelt hvis lokal DB er tilgjengelig
     local_sites = []
