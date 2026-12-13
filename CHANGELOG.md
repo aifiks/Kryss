@@ -1,5 +1,14 @@
 # Endringslogg – Kryss
 
+## [0.4.3] - 2026-12-13
+### Lagt til
+- Innloggingsstatus i topplinja på hovudsida: «Logg inn»-lenkje til AO-konto når du er avlogga, og ein liten grøn sirkel med dei to fyrste bokstavane i brukarnamnet når du er innlogga.
+### Retta
+- Lenkja frå innloggingsmeldinga i «Tidlegare sende» går no til innloggingssida (`AO-konto`) i staden for `Innstillingar`, saman med oppdaterte tilvisingar i feilmeldingar.
+- Hjelpesida brukar no same ikonsett og GUI-knappar som sjølve appen (inkludert nøytrale tasteknappar, 9 px modus-/nettverkskapsel, `Detaljar`-ikon og `✏️` for besøkstid), og rett plassering på minikartet.
+### Endra
+- Vipe-logoen på hjelpesida er flytta litt mot venstre for betre visuell balanse.
+
 ## [0.4.2] - 2026-12-13
 ### Retta
 - Fiksa kontrast på knappemarkørar (`ua.`, tal, kjønn og alder) i lyst tema, linjebrot i kom-i-gang-stega og farge på «Etterreg.» i hjelpesida.

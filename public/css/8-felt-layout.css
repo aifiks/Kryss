@@ -199,11 +199,27 @@ body.layout-tommel.page-report .app-header .app-logo-badge {
 
 body.layout-tommel.page-report #app-title {
   margin-right: 8px;
-  font-size: 16px !important;
+  font-size: 16px;
   font-weight: 700 !important;
   letter-spacing: -0.02em;
   color: var(--felt-ink) !important;
   white-space: nowrap;
+}
+
+body.layout-tommel.page-report .app-header[data-komprimering='1'] #app-title {
+  font-size: 0;
+  margin-right: 6px;
+}
+
+body.layout-tommel.page-report .app-header[data-komprimering='1'] #app-title::before {
+  content: 'K';
+  font-size: 16px;
+}
+
+body.layout-tommel.page-report .app-header[data-komprimering='2'] #app-title,
+body.layout-tommel.page-report .app-header[data-komprimering='3'] #app-title,
+body.layout-tommel.page-report .app-header[data-komprimering='4'] #app-title {
+  display: none;
 }
 
 /* Samlet todelt kapsel [ Felt ⇄ | Hybrid ] – fargene fra 4-components.css beholdes i mørk og lys modus */
@@ -274,9 +290,59 @@ body.layout-tommel.page-report .header-actions {
 /* Skjul sjeldne topp-lenker på mobil – alle finnes i bunnmenyen «Meny» */
 body.layout-tommel.page-report .header-actions > a[href="/help.html"],
 body.layout-tommel.page-report .header-actions > a[href="/varsler.html"],
-body.layout-tommel.page-report .header-actions > .header-menu,
-body.layout-tommel.page-report #ao-status-dot {
+body.layout-tommel.page-report .header-actions > .header-menu {
   display: none !important;
+}
+
+/* Innloggingsmerke i topplinja: «Logg inn»-lenkje når avlogga, liten grøn sirkel med initialar når pålogga */
+body.layout-tommel.page-report .app-header #ao-status-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  height: 26px;
+  padding: 0 8px;
+  margin: 0 2px;
+  border-radius: 999px;
+  background: var(--felt-subtle);
+  border: 1px solid var(--felt-border-strong);
+  color: var(--felt-ink-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease, transform 100ms ease;
+}
+
+body.layout-tommel.page-report .app-header #ao-status-dot:hover {
+  background: var(--felt-border);
+  color: var(--felt-ink);
+}
+
+body.layout-tommel.page-report .app-header #ao-status-dot:active {
+  transform: scale(0.95);
+}
+
+body.layout-tommel.page-report .app-header #ao-status-dot:focus-visible {
+  outline: 2px solid var(--felt-warm);
+  outline-offset: 1px;
+}
+
+body.layout-tommel.page-report .app-header #ao-status-dot.online {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  border-color: transparent;
+  background: var(--felt-positive);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 /* Rene, luftige ikonknapper uten boks/ramme i toppmenyen */
@@ -315,6 +381,21 @@ body.layout-tommel.page-report .header-actions > .species-group-toggle.is-non-bi
   body.layout-tommel.page-report .app-header {
     padding: 5px 8px !important;
     gap: 5px;
+  }
+
+  body.layout-tommel.page-report .app-header #ao-status-dot {
+    height: 24px;
+    padding: 0 7px;
+    font-size: 10.5px;
+  }
+
+  body.layout-tommel.page-report .app-header #ao-status-dot.online {
+    width: 22px;
+    min-width: 22px;
+    height: 22px;
+    min-height: 22px;
+    padding: 0;
+    font-size: 10px;
   }
 
   body.layout-tommel.page-report .header-actions > a[href="/settings.html"],
