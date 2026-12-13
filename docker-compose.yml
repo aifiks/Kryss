@@ -6,7 +6,7 @@ services:
     container_name: enkel-ao-server
     restart: unless-stopped
     ports:
-      - "4001:3000"
+      - "4010:3000"
     volumes:
       - ./data:/data
       - /volume1/docker/enkel-ao:/app
