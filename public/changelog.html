@@ -173,7 +173,7 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.5.0" />
+    <link rel="stylesheet" href="/style.css?v=0.6.0" />
   </head>
   <body>
     <script src="/js/theme.js"></script>
@@ -183,6 +183,19 @@
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.6.0</span>
+            <span class="version-date">2026-12-13</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Flytta oppretting av nye private lokalitetar over til <strong>AO3-først</strong>: lokaliteten blir lagra lokalt og sendt med i første observasjon, og den nye lokalitets-ID-en blir gjenbrukt på resten av funna i same sending utan duplikat (AO2 berre som reserve).</li>
+            <li>Lagt til oppslag mot AO3 sitt stadnamn-API for automatiske namneforslag når ny lokalitet blir oppretta.</li>
+            <li>Oppdatert lokalitetssøk (autocomplete) til å sjekka AO3-lokalitetar først før AO2.</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">

@@ -330,6 +330,29 @@ def hent_ao3_private_lokaliteter(ao3_cookies):
         return {'sites': [], 'degradert': True}
 
 
+def hent_ao3_stadnamn(ao3_cookies, lat, lon):
+    """Hent stadnamn frå AO3 via GET /core/Place/Name?longitude=...&latitude=... (returnerer JSON-streng)."""
+    if not ao3_cookies:
+        return None
+    try:
+        with _klient(ao3_cookies) as klient:
+            resp = _ao3_get(
+                klient,
+                '/core/Place/Name',
+                params={'longitude': str(lon), 'latitude': str(lat)},
+            )
+            data = resp.json()
+        if isinstance(data, str):
+            navn = data.strip()
+            return navn or None
+        return None
+    except Ao3SessionExpired:
+        return None
+    except Exception as e:
+        logger.warning(f'[AO3-PLACE] Kunne ikkje henta stadnamn: {type(e).__name__}')
+        return None
+
+
 def hent_ao3_koe_antall(ao3_cookies):
     """Kor mange upubliserte funn brukaren har liggjande hjå AO3."""
     try:

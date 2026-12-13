@@ -265,3 +265,78 @@ def test_private_ao3_lokaliteter_hentes_paginert_fra_innlogget_konto():
              'acc': 25, 'municipality': 'Bergen'}
             for side in (1, 2)
         ]
+
+
+def test_ao3_opprettar_ny_privat_lokalitet_ein_gong_og_gjenbrukar_site_id(monkeypatch):
+    import json
+    sende_payloads = []
+    publisert = {'ok': False}
+
+    def svar(request):
+        url = request.url.path
+        if url == '/bff/user':
+            return httpx.Response(200, json=[{'type': 'user_account_id', 'value': '4'}, {'type': 'user_id', 'value': '17'}])
+        if url == '/core/Sightings' and request.method == 'POST':
+            sende_payloads.append(json.loads(request.content))
+            return httpx.Response(201, json={'id': 300 + len(sende_payloads)})
+        if url.startswith('/core/Sightings/') and request.method == 'GET':
+            nr = int(url.rsplit('/', 1)[-1])
+            p = sende_payloads[nr - 301]
+            return httpx.Response(200, json={
+                'id': nr,
+                'site': {'id': 98765, 'name': 'Hiskhovet'},
+                'taxon': {'id': p['taxonId']},
+                'quantity': p['quantity'],
+                'observers': [{'id': 17}],
+                'startDate': p['startDate'],
+                'sightingStateType': 'Published' if publisert['ok'] else 'Unpublished',
+            })
+        if url == '/core/Sightings/Publish':
+            publisert['ok'] = True
+            return httpx.Response(200, json={'publishedCount': 2})
+        return httpx.Response(404)
+
+    opprinnelig_klient = httpx.Client
+    monkeypatch.setattr(ao3_import.httpx, 'Client',
+                        lambda **kwargs: opprinnelig_klient(transport=httpx.MockTransport(svar), **kwargs))
+    monkeypatch.setattr(ao3_import, '_ao3_art', lambda _: {'vernacularName': {'name': 'kjøttmeis'}, 'speciesGroupId': 8})
+    monkeypatch.setattr(ao3_import, '_verdilister', lambda: ({'stasjonær': 23}, {'': 0}, {'': 0}))
+
+    new_site = {
+        'siteName': 'Hiskhovet',
+        'longitude': 5.130101130367111,
+        'latitude': 59.721529068990975,
+        'isPolygon': False,
+        'polygonCoordinates': None,
+        'accuracy': 25,
+    }
+    funn = [
+        {
+            'species': {'taxonId': 4372, 'taxonName': 'Kjøttmeis'},
+            'activity': 'Stasjonær',
+            'placeId': -1700000,
+            'newSiteInfo': new_site,
+            'count': 1,
+            'timestamp': '2026-12-13T08:00:00',
+        },
+        {
+            'species': {'taxonId': 4372, 'taxonName': 'Kjøttmeis'},
+            'activity': 'Stasjonær',
+            'placeId': -1700000,
+            'newSiteInfo': new_site,
+            'count': 2,
+            'timestamp': '2026-12-13T08:05:00',
+        },
+    ]
+    resultat = ao3_import.send_via_ao3(
+        None, None, funn, ao3_cookies={'s': 'ok'},
+    )
+    assert resultat['success'] is True
+    assert resultat['count'] == 2
+    assert resultat['createdSites'] == {'-1700000': 98765}
+    assert len(sende_payloads) == 2
+    assert sende_payloads[0]['siteId'] == 0
+    assert sende_payloads[0]['newSiteInfo'] == new_site
+    assert sende_payloads[1]['siteId'] == 98765
+    assert sende_payloads[1]['newSiteInfo']['siteName'] == ''
+

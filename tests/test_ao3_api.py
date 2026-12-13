@@ -318,3 +318,39 @@ def test_ao3_private_lokaliteter_ekstraherer_polygon(monkeypatch):
     assert len(svar['sites']) == 1
     assert svar['sites'][0]['isPolygon'] is True
     assert len(svar['sites'][0]['polygonCoordinates']) == 4
+
+
+def test_ao3_stadnamn_returnerer_streng(monkeypatch):
+    def handter(req):
+        assert req.url.path == '/core/Place/Name'
+        assert req.url.params['longitude'] == '5.13'
+        assert req.url.params['latitude'] == '59.72'
+        return httpx.Response(200, json='Hiskhovet')
+
+    orig_client = httpx.Client
+    monkeypatch.setattr(ao3_api.httpx, 'Client',
+                        lambda **kw: orig_client(transport=httpx.MockTransport(handter), **kw))
+    assert ao3_api.hent_ao3_stadnamn({'s': 'ok'}, 59.72, 5.13) == 'Hiskhovet'
+
+
+def test_fetch_ao_autocomplete_sjekkar_ao3_forst(monkeypatch):
+    from src.api_handlers import fetch_ao_autocomplete
+
+    monkeypatch.setattr(
+        ao3_api,
+        'hent_ao3_private_lokaliteter',
+        lambda cookies: {
+            'via': 'ao3',
+            'sites': [
+                {'id': 777, 'name': 'Hiskhovet', 'municipality': 'Bømlo'},
+                {'id': 888, 'name': 'Annan stad', 'municipality': 'Stord'},
+            ],
+        },
+    )
+    res = fetch_ao_autocomplete('hisk', ao3_cookies='s=ok')
+    assert len(res['results']) == 1
+    assert res['results'][0]['id'] == 777
+    assert res['results'][0]['value'] == 'Hiskhovet'
+    assert res['results'][0]['isPrivate'] is True
+    assert res['results'][0]['_source'] == 'ao3'
+

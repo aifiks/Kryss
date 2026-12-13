@@ -913,7 +913,7 @@ export function initCreateSite(getPosition, getPlaceName, onSiteCreated) {
         showStatus(result.message || t('location.create_created'), false);
         setTimeout(() => {
           closeModal();
-          if (onSiteCreated) onSiteCreated(name, result.siteId > 0 ? result.siteId : null);
+          if (onSiteCreated) onSiteCreated(name, (result.siteId > 0 || result.pending) ? result.siteId : null);
         }, 1500);
       } else {
         showStatus(result.message || result.error || t('location.create_unknown_error'), true);

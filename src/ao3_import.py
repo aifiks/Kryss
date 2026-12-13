@@ -295,7 +295,17 @@ def _prepare_med_tilbehor(funn):
 
     art = funn['species']
     takson = int(art['taxonId'])
-    sted = int(funn['placeId'])
+    raw_place_id = funn.get('placeId')
+    sted = int(raw_place_id) if raw_place_id is not None else 0
+    raw_new_site = funn.get('newSiteInfo')
+    har_ny_lokalitet = (
+        sted <= 0
+        and isinstance(raw_new_site, dict)
+        and isinstance(raw_new_site.get('siteName'), str)
+        and raw_new_site['siteName'].strip() != ''
+        and raw_new_site.get('latitude') is not None
+        and raw_new_site.get('longitude') is not None
+    )
     gruppe_id = int(funn.get('speciesGroupId') or art.get('speciesGroupId') or 8)
     har_fravaer = bool(funn.get('notRefound') or funn.get('notFound'))
 
@@ -310,7 +320,7 @@ def _prepare_med_tilbehor(funn):
         if antall < 1:
             raise _KanIkkeSende('Bruk AO2 eller manuell AO3-import for funn utan gyldig antall.')
 
-    if min(takson, sted) < 1:
+    if takson < 1 or (sted < 1 and not har_ny_lokalitet):
         raise _KanIkkeSende('Bruk AO2 eller manuell AO3-import for funn utan entydig art eller lokalitet.')
 
     ao3_art = _ao3_art(takson)
@@ -324,16 +334,37 @@ def _prepare_med_tilbehor(funn):
     metoder = verdier_tuple[4] if len(verdier_tuple) > 4 else {}
     fra = _lokal_tid(funn['timestamp'])
     til = _lokal_tid(funn['tilKlokkeslett']) if funn.get('tilKlokkeslett') else fra
+    if har_ny_lokalitet:
+        ny_lon = float(raw_new_site['longitude'])
+        ny_lat = float(raw_new_site['latitude'])
+        ny_navn = raw_new_site['siteName'].strip()
+        ny_acc = int(raw_new_site.get('accuracy') or 50)
+        new_site_info = {
+            'siteName': ny_navn,
+            'longitude': ny_lon,
+            'latitude': ny_lat,
+            'isPolygon': bool(raw_new_site.get('isPolygon', False)),
+            'polygonCoordinates': raw_new_site.get('polygonCoordinates'),
+            'accuracy': ny_acc,
+        }
+        site_key = (sted, ny_navn, round(ny_lat, 6), round(ny_lon, 6))
+        ao3_site_id = 0
+    else:
+        new_site_info = {
+            'siteName': '', 'longitude': 0, 'latitude': 0,
+            'isPolygon': False, 'polygonCoordinates': None, 'accuracy': 200,
+        }
+        site_key = None
+        ao3_site_id = sted
+
     felter = {
-        'taxonId': takson, 'siteId': sted, 'quantity': antall,
+        'taxonId': takson, 'siteId': ao3_site_id, 'quantity': antall,
         'discovererIds': [],
         'startDate': _dato(fra),
         'startTime': None if fra.time() == time() else fra.strftime('%H:%M'),
         'endTime': None if til.time() == time() else til.strftime('%H:%M'),
         'fromOrakel': False,
-        # AO3 sitt skjema sender også ei standardtomme her når ein eksisterande siteId blir brukt.
-        'newSiteInfo': {'siteName': '', 'longitude': 0, 'latitude': 0,
-                        'isPolygon': False, 'polygonCoordinates': None, 'accuracy': 200},
+        'newSiteInfo': new_site_info,
     }
     if til.date() != fra.date():
         felter['endDate'] = _dato(til)
@@ -364,7 +395,12 @@ def _prepare_med_tilbehor(funn):
 
     bilde = _dekod_bilde(funn['photo']) if funn.get('photo') else None
     medobs = _normaliser_medobservatorer(funn.get('coObservers'))
-    return felter, {'photo': bilde, 'co_observers': medobs, 'media_license': funn.get('mediaLicense')}
+    return felter, {
+        'photo': bilde,
+        'co_observers': medobs,
+        'media_license': funn.get('mediaLicense'),
+        'site_key': site_key,
+    }
 
 
 def _prepare(funn):
@@ -410,7 +446,19 @@ def send_via_ao3(epost, passord, observasjoner, *, media_license=None, ao3_cooki
                 observator_lister.append((ider_for_funn, tilbehor['photo'], lisens))
 
             ider = []
-            for (felter, _), (obs_ider, bilde, lisens) in zip(klargjort, observator_lister):
+            oppretta_lokalitet_ider = {}
+            for (felter, tilbehor), (obs_ider, bilde, lisens) in zip(klargjort, observator_lister):
+                site_key = tilbehor.get('site_key')
+                if site_key is not None and site_key in oppretta_lokalitet_ider:
+                    felter = {
+                        **felter,
+                        'siteId': oppretta_lokalitet_ider[site_key],
+                        'newSiteInfo': {
+                            'siteName': '', 'longitude': 0, 'latitude': 0,
+                            'isPolygon': False, 'polygonCoordinates': None, 'accuracy': 200,
+                        },
+                    }
+
                 innsending_startet = True
                 svar = klient.post(AO3 + '/core/Sightings',
                                   json={**felter, 'observerIds': obs_ider}, headers=_AO3_HEADERS)
@@ -418,12 +466,26 @@ def send_via_ao3(epost, passord, observasjoner, *, media_license=None, ao3_cooki
                     return {'success': False, 'code': 'ao3_needs_login', 'needsLogin': True}
                 if svar.status_code != 201:
                     raise _KanIkkeSende('AO3 stadfeste ikkje opprettinga av utkastet.')
-                funn_id = svar.json()['id']
+                svar_data = svar.json()
+                funn_id = svar_data['id']
                 if type(funn_id) is not int or funn_id <= 0 or funn_id in ider:
                     raise _KanIkkeSende('AO3 gav inga eintydig kvittering for utkastet.')
                 detalj = klient.get(f'{AO3}/core/Sightings/{funn_id}', headers=_AO3_HEADERS).raise_for_status().json()
                 detalj_obs_ider = {o['id'] for o in detalj['observers']}
-                if (detalj['id'] != funn_id or detalj['site']['id'] != felter['siteId']
+                if felter['siteId'] == 0:
+                    ny_site_id = (
+                        svar_data.get('siteId')
+                        or (svar_data.get('site') or {}).get('id')
+                        or (detalj.get('site') or {}).get('id')
+                    )
+                    if type(ny_site_id) is not int or ny_site_id <= 0:
+                        raise _KanIkkeSende('AO3 returnerte ikkje gyldig siteId for den nye lokaliteten.')
+                    if site_key is not None:
+                        oppretta_lokalitet_ider[site_key] = ny_site_id
+                    forventa_site_id = ny_site_id
+                else:
+                    forventa_site_id = felter['siteId']
+                if (detalj['id'] != funn_id or detalj['site']['id'] != forventa_site_id
                         or detalj['taxon']['id'] != felter['taxonId']
                         or detalj.get('quantity') != felter['quantity']
                         or not set(obs_ider).issubset(detalj_obs_ider)
@@ -448,7 +510,12 @@ def send_via_ao3(epost, passord, observasjoner, *, media_license=None, ao3_cooki
                 detalj = klient.get(f'{AO3}/core/Sightings/{funn_id}', headers=_AO3_HEADERS).raise_for_status().json()
                 if detalj.get('sightingStateType') != 'Published':
                     raise _KanIkkeSende('AO3 stadfeste ikkje publisering av alle funna.')
-            return {'success': True, 'published': True, 'count': len(ider), 'via': 'ao3'}
+            resultat = {'success': True, 'published': True, 'count': len(ider), 'via': 'ao3'}
+            if oppretta_lokalitet_ider:
+                resultat['createdSites'] = {
+                    str(k[0]): v for k, v in oppretta_lokalitet_ider.items()
+                }
+            return resultat
     except (httpx.HTTPError, KeyError, TypeError, ValueError, StopIteration, AttributeError):
         if innsending_startet:
             return {'success': False, 'code': 'ao3_unconfirmed'}

@@ -12,6 +12,7 @@ import { lagretProsjekt } from './project-picker.js?v=v1.75.5';
 import { isValidPairCount } from './form-state.js?v=v1.75.5';
 import { initRullehint, oppdaterRullehint } from './pill-rullehint.js?v=v1.75.5';
 import { initPillSortering } from './pill-sortering.js';
+import { getCachedPrivateSites } from './api.js?v=v1.75.5';
 
 /**
  * Rund et tidspunkt til nærmeste 5 minutter (sekunder nulles). Ville det
@@ -243,6 +244,12 @@ export function commitObservation(state, dom, callbacks) {
   };
   if (unit) obs.unit = unit;
   if (discoveryMethod) obs.discoveryMethod = discoveryMethod;
+  if (obs.placeId && obs.placeId < 0) {
+    const pendingSite = getCachedPrivateSites().find((s) => s && Number(s.id) === Number(obs.placeId));
+    if (pendingSite && pendingSite.newSiteInfo) {
+      obs.newSiteInfo = pendingSite.newSiteInfo;
+    }
+  }
 
   // Kommentar: fritekst fra flere felt-modalen, med «Estimert antal» lagt til på slutten
   // hvis ca-boksen er hukket av (kan begge være satt samtidig).

@@ -726,6 +726,43 @@ export async function postAoMedFornyelse(url, ekstra = {}) {
 
 export async function createAoSite(name, lat, lon, accuracy) {
   const savedTokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
+
+  // AO3-først: nye private lokalitetar blir sende direkte med i første POST /core/Sightings
+  // via siteId: 0 og newSiteInfo, så me lagrar han lokalt med negativ tempId til eksport.
+  if (savedTokens.ao3Cookies && savedTokens.ao3UserId) {
+    const tempId = -Date.now();
+    const newSiteInfo = {
+      siteName: name,
+      longitude: lon,
+      latitude: lat,
+      isPolygon: false,
+      polygonCoordinates: null,
+      accuracy: accuracy || 50,
+    };
+    const newSite = {
+      id: tempId,
+      name,
+      lat,
+      lon,
+      isMine: true,
+      isPrivate: true,
+      pendingAo3Create: true,
+      newSiteInfo,
+    };
+    const komplett = hasFreshPrivateSitesCache();
+    const existing = getCachedPrivateSites().filter((s) => s.id !== tempId);
+    lagrePrivateAoLokaliteter([newSite, ...existing], 'ao3', { ufullstendig: !komplett });
+    return {
+      success: true,
+      siteId: tempId,
+      siteName: name,
+      via: 'ao3',
+      pending: true,
+      newSiteInfo,
+      message: `Lokalitet "${name}" klar — blir oppretta i AO ved første innsending`,
+    };
+  }
+
   const loginToken = savedTokens.loginToken;
   const authCookie = savedTokens.authCookie;
 

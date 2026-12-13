@@ -149,9 +149,23 @@ export async function hentStedsnavnForslag(lat, lon, deps = {}) {
     const kontroll = typeof AbortController === 'function' ? new AbortController() : null;
     const tidsavbrudd = kontroll ? setTimeout(() => kontroll.abort(), 8000) : null;
     try {
+      let headers;
+      try {
+        const raw = typeof localStorage !== 'undefined' && localStorage.getItem('ao_tokens');
+        const tokens = raw ? JSON.parse(raw) : null;
+        if (tokens && tokens.ao3Cookies) {
+          headers = { 'X-AO3-Cookies': tokens.ao3Cookies };
+          if (tokens.ao3UserId) headers['X-AO3-User-Id'] = String(tokens.ao3UserId);
+        }
+      } catch {
+        // Ignorer manglande/ugyldig localStorage i testar
+      }
+      const fetchOps = {};
+      if (kontroll) fetchOps.signal = kontroll.signal;
+      if (headers) fetchOps.headers = headers;
       const resp = await fetchFn(
         `/api/stedsnavn?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`,
-        kontroll ? { signal: kontroll.signal } : undefined,
+        Object.keys(fetchOps).length ? fetchOps : undefined,
       );
       if (resp && resp.ok) {
         const data = await resp.json();

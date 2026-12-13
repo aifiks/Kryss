@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.6.0] - 2026-12-13
+### Endra
+- Flytta oppretting av nye private lokalitetar over til **AO3-først**: lokaliteten blir lagra lokalt og sendt direkte med `siteId: 0` og `newSiteInfo` i første observasjon, og den nye `siteId`-en blir gjenbrukt på resten av observasjonane i same batch utan duplikat. `/api/ao-create-site` mot AO2 blir berre brukt som reserve når brukaren berre har AO2-økt.
+- Lagt til oppslag mot AO3 `/core/Place/Name` for automatiske stadnamnforslag når ny lokalitet blir oppretta.
+- Oppdatert lokalitetssøk (`autocomplete`) til å sjekka AO3-lokalitetar først før AO2.
+
 ## [0.5.0] - 2026-12-13
 ### Endra
 - Snudd innlogging med e-post (`/api/ao-login`), sending/publisering (`/api/ao-import`, `/api/ao-import-stream`), meldingsvakt og arbeidsliste-overføring til **AO3-først** (med AO2 berre som reserve eller ved brukarnamn utan `@`).

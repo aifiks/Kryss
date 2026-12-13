@@ -40,7 +40,7 @@ def _normaliser_artsgruppe(verdi) -> str:
     return normaliser_artsgruppe(verdi)
 
 
-def fetch_ao_autocomplete(term: str, login_token: str = None, auth_cookie: str = None, user_id: str = None, location_db=None, lat: float = None, lon: float = None, username: str = None, client_ip: str = None, species_group_id: str = '8') -> dict:
+def fetch_ao_autocomplete(term: str, login_token: str = None, auth_cookie: str = None, user_id: str = None, location_db=None, lat: float = None, lon: float = None, username: str = None, client_ip: str = None, species_group_id: str = '8', ao3_cookies: str = None) -> dict:
     """
     Hent autocomplete-forslag for lokaliteter.
 
@@ -92,9 +92,37 @@ def fetch_ao_autocomplete(term: str, login_token: str = None, auth_cookie: str =
 
     refreshed_auth_cookie = None
     refreshed_login_token = None
+
+    # AO3-først: sjekk brukarens private AO3-lokalitetar og slå saman med lokal DB før evt. AO2-fallback
+    if ao3_cookies:
+        try:
+            from src import ao3_api
+            ao3_res = ao3_api.hent_ao3_private_lokaliteter(ao3_cookies)
+            if not ao3_res.get('needsLogin') and not ao3_res.get('degradert'):
+                term_cf = term.casefold()
+                ao3_treff = []
+                for s in (ao3_res.get('sites') or []):
+                    navn = (s.get('name') or '').strip()
+                    if not navn or term_cf not in navn.casefold():
+                        continue
+                    ao3_treff.append({
+                        'id': s['id'],
+                        'value': navn,
+                        'presentationvalue': navn,
+                        'subvalue': s.get('municipality') or 'Privat lokalitet',
+                        'isMine': True,
+                        'isPrivate': True,
+                        '_source': 'ao3',
+                    })
+                ao3_ids = {r['id'] for r in ao3_treff}
+                merged = ao3_treff + [r for r in local_results if r.get('id') not in ao3_ids]
+                return {'results': merged, 'refreshed_auth_cookie': None, 'refreshed_login_token': None}
+        except Exception as e:
+            logger.warning(f'[AO-AUTOCOMPLETE] AO3-oppslag feila, fell tilbake: {e}')
+
     is_logged_in = bool(login_token and (auth_cookie or user_id))
 
-    # Prøv AO bare hvis innlogget
+    # Prøv AO2 bare hvis innlogget
     if not is_logged_in:
         if local_results:
             return {'results': local_results, 'refreshed_auth_cookie': None, 'refreshed_login_token': None}

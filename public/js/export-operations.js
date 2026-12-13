@@ -5,7 +5,7 @@
 import { toCsv } from './observations.js?v=0.3.3';
 import { flashButton, showToast } from './ui.js';
 import { appendSentBatch, loadAoDirectAutoClear, isNynorsk, speciesDisplayName } from './storage.js';
-import { aoAuthBody, loadSpeciesGroupsIndex } from './api.js?v=v1.75.5';
+import { aoAuthBody, loadSpeciesGroupsIndex, getCachedPrivateSites, lagrePrivateAoLokaliteter } from './api.js?v=v1.75.5';
 import { t } from './i18n.js?v=v1.75.5';
 import { isOfflineMode } from './offline-db.js';
 import { hentAktivFellestur } from './fellestur-client.js';
@@ -16,6 +16,38 @@ import { finnAo2FelterForLista, hentAo2FeltLabels } from './ao2-fields.js?v=0.3.
 let senderTilAo = false;
 const UAVKLARTE_AO_FUNN = 'ao_uavklarte_funn_v1';
 let uavklarteFunnUtenLagring = null;
+
+export function oppdaterOpprettedeLokaliteterIKo(
+  createdSites,
+  observations,
+  { getCachedSites = getCachedPrivateSites, saveCachedSites = lagrePrivateAoLokaliteter } = {},
+) {
+  if (!createdSites || typeof createdSites !== 'object') return false;
+  const cached = getCachedSites();
+  let cacheEndra = false;
+  const oppdatertCache = cached.map((s) => {
+    const realId = s && createdSites[String(s.id)];
+    if (!realId) return s;
+    cacheEndra = true;
+    const { pendingAo3Create, newSiteInfo, ...rest } = s;
+    return { ...rest, id: Number(realId) };
+  });
+  if (cacheEndra) {
+    saveCachedSites(oppdatertCache, 'ao3');
+  }
+  let koEndra = false;
+  if (Array.isArray(observations)) {
+    observations.forEach((o) => {
+      if (!o || o.placeId == null) return;
+      const realId = createdSites[String(o.placeId)];
+      if (!realId) return;
+      o.placeId = Number(realId);
+      delete o.newSiteInfo;
+      koEndra = true;
+    });
+  }
+  return koEndra;
+}
 
 export function _aoFunnNøkkel(funn) {
   const medobs = Array.isArray(funn.coObservers)
@@ -882,6 +914,9 @@ export async function handleDirectSend(observations, dom, callbacks) {
     }
   };
 
+  const _oppdaterOpprettedeLokaliteter = (createdSites) =>
+    oppdaterOpprettedeLokaliteterIKo(createdSites, observations);
+
   const completeSuccessfulSend = (res) => {
     oppdaterUavklarteFunn(utvalg, false);
     const count = (res && res.count) || total;
@@ -898,6 +933,7 @@ export async function handleDirectSend(observations, dom, callbacks) {
 
     const sendtTidspunkt = new Date().toISOString();
     const tomKandidat = sammeListe() && sammeKontoKontekst(konto) && JSON.stringify(observations) === listeVedStart;
+    _oppdaterOpprettedeLokaliteter(res && res.createdSites);
     utvalg.forEach((o) => { o.sentTs = sendtTidspunkt; });
     appendSentBatch(utvalg.map((o) => {
       const { photo, _photoMarker, ...rest } = o;
@@ -1215,6 +1251,10 @@ export async function handleDirectSend(observations, dom, callbacks) {
 
     const notPublished = importResult.notPublished || [];
     if (notPublished.length || importResult.heldBack) {
+      if (_oppdaterOpprettedeLokaliteter(importResult.createdSites) && sammeListe() && observations.length) {
+        callbacks.doRenderObservations();
+        callbacks.saveState();
+      }
       const biter = [];
       if (importResult.count) {
         const ord = importResult.count === 1

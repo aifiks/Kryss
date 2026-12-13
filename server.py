@@ -2911,10 +2911,11 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json({'error': 'Feil ved henting av stedsnavn.'}, status=500)
 
     def _handle_stedsnavn_api(self, parsed):
-        """Nærmeste stedsnavn fra Kartverket (navneforslag til ny lokalitet)."""
+        """Nærmeste stedsnavn fra AO3 (/core/Place/Name) og Kartverket (navneforslag til ny lokalitet)."""
         params = parse_qs(parsed.query)
         lat = params.get('lat', [''])[0].strip()
         lon = params.get('lon', [''])[0].strip()
+        ao3_cookies, _ = self._les_ao3_auth()
         try:
             navn = handle_stedsnavn_naer(lat, lon)
         except ValueError as e:
@@ -2923,6 +2924,20 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception as e:
             logger.error(f'Feil ved stedsnavn-oppslag: {e}')
             navn = []
+
+        if ao3_cookies:
+            try:
+                ao3_navn = ao3_api.hent_ao3_stadnamn(ao3_cookies, lat, lon)
+                if ao3_navn:
+                    eksisterande = {
+                        str(n.get('navn') or n.get('skrivemate') or '').strip().casefold()
+                        for n in navn if isinstance(n, dict)
+                    }
+                    if ao3_navn.casefold() not in eksisterande:
+                        navn = [{'navn': ao3_navn, 'skrivemate': ao3_navn, 'avstandM': 0, 'kilde': 'ao3'}] + list(navn)
+            except Exception as e:
+                logger.warning(f'Feil ved AO3 stadnamn-oppslag: {e}')
+
         self._send_json({'navn': navn})
     
     def _handle_ao_sites_api(self, parsed):
@@ -3115,7 +3130,9 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json({'results': [], 'refreshed_auth_cookie': None, 'refreshed_login_token': None})
             return
 
-        logger.debug(f'[AO-AUTOCOMPLETE] Søk: term={term}, speciesGroupId={species_group_id}, autentisert={bool(login_token and auth_cookie)}, user_id={user_id}, pos={lat},{lon}')
+        ao3_cookies, _ = self._les_ao3_auth()
+
+        logger.debug(f'[AO-AUTOCOMPLETE] Søk: term={term}, speciesGroupId={species_group_id}, ao3={bool(ao3_cookies)}, autentisert={bool(login_token and auth_cookie)}, user_id={user_id}, pos={lat},{lon}')
 
         try:
             # Kall autocomplete med lokal DB + AO
@@ -3130,6 +3147,8 @@ class Handler(SimpleHTTPRequestHandler):
                 username=username if username else None,
                 client_ip=self._client_ip(),
             )
+            if ao3_cookies:
+                kwargs['ao3_cookies'] = ao3_cookies
             if species_group_id and species_group_id != '8':
                 kwargs['species_group_id'] = species_group_id
             data = fetch_ao_autocomplete(**kwargs)

@@ -1690,12 +1690,7 @@ const panelStatus = document.getElementById('panel-status');
 const stedsnavnForslag = initStedsnavnForslag({ container: document.getElementById('new-site-name-forslag'), input: nameInput });
 
 function hasAoCredentials() {
-  try {
-    const t = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
-    return !!(localStorage.getItem('ao_username') && t && t.loginToken && t.authCookie);
-  } catch {
-    return false;
-  }
+  return hasActiveAoLogin();
 }
 if (hasAoCredentials() && fab) fab.style.display = '';
 
@@ -1784,8 +1779,10 @@ if (createBtn) createBtn.addEventListener('click', async () => {
       removeAccuracyCircle();
       stedsnavnForslag.tom();
       addNewSiteMarker(name, latlng.lat, latlng.lng, result.siteId);
-      saveOpportunisticOfflineLocations([{ id: result.siteId > 0 ? result.siteId : undefined, name, lat: latlng.lat, lon: latlng.lng, isMine: true, isPrivate: true }]).catch(() => {});
-      setTimeout(() => selectLocation(name, result.siteId > 0 ? result.siteId : null, true), 1500);
+      if (!result.pending) {
+        saveOpportunisticOfflineLocations([{ id: result.siteId > 0 ? result.siteId : undefined, name, lat: latlng.lat, lon: latlng.lng, isMine: true, isPrivate: true }]).catch(() => {});
+      }
+      setTimeout(() => selectLocation(name, (result.siteId > 0 || result.pending) ? result.siteId : null, true), 1500);
     } else {
       showPanelStatus(result.message || result.error || t('location.create_unknown_error'), true);
       createBtn.disabled = false;
