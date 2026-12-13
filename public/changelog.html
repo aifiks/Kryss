@@ -173,7 +173,7 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.4.5" />
+    <link rel="stylesheet" href="/style.css?v=0.4.6" />
   </head>
   <body>
     <script src="/js/theme.js"></script>
@@ -183,6 +183,22 @@
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.4.6</span>
+            <span class="version-date">2026-12-13</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Speglvendt zoom- og GPS-knappane i minikartet i venstrehandsmodus slik at dei speglar høgrehandsmodus heilt.</li>
+            <li>Flytta <code>cookies</code>-parameteren frå enkeltførespurnader til <code>httpx.Client(cookies=...)</code> i AO-importen for å unngå <code>DeprecationWarning</code> i <code>httpx</code> 0.28.</li>
+          </ul>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Speglvendt botnrada i venstrehandsmodus slik at knappane ligg i motsett rekkjefølgje (Meny, Fellestur, Liste/Send, Registrer).</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">

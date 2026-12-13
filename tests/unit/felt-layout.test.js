@@ -1881,6 +1881,26 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(indexHtml).not.toContain('plasserSendInn');
     expect(arterHtml).not.toContain('plasserSendInn');
   });
+
+  it('speglvender knappane i minikartet og botnrada i venstrehandsmodus', () => {
+    const feltCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');
+
+    expect(feltCss).toMatch(
+      /body\.layout-tommel\.page-report\[data-hand="left"\]\s+\.felt-mini-map-zoom-row\s*\{[\s\S]*?flex-direction:\s*row-reverse;/
+    );
+    expect(feltCss).toMatch(
+      /body\.layout-tommel\.page-report\[data-hand="left"\]\s+\.felt-bottom-nav\s*>\s*:nth-child\(1\)\s*\{\s*order:\s*4;\s*\}/
+    );
+    expect(feltCss).toMatch(
+      /body\.layout-tommel\.page-report\[data-hand="left"\]\s+\.felt-bottom-nav\s*>\s*:nth-child\(2\)\s*\{\s*order:\s*3;\s*\}/
+    );
+    expect(feltCss).toMatch(
+      /body\.layout-tommel\.page-report\[data-hand="left"\]\s+\.felt-bottom-nav\s*>\s*:nth-child\(3\)\s*\{\s*order:\s*2;\s*\}/
+    );
+    expect(feltCss).toMatch(
+      /body\.layout-tommel\.page-report\[data-hand="left"\]\s+\.felt-bottom-nav\s*>\s*:nth-child\(4\)\s*\{\s*order:\s*1;\s*\}/
+    );
+  });
 });
 
 function buildMammalReportDom() {

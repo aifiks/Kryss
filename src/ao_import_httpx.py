@@ -153,8 +153,8 @@ def _post_count(url, login_token, auth_cookie, *, forbereder_import=False):
         'Accept': '*/*',
     }
     try:
-        with httpx.Client() as client:
-            resp = client.post(url, content='null', cookies=cookies, headers=headers, timeout=10)
+        with httpx.Client(cookies=cookies) as client:
+            resp = client.post(url, content='null', headers=headers, timeout=10)
         if forbereder_import and resp.status_code in AO2_DRIFTSFEIL:
             raise Ao2UtilgjengeligForInnsending(resp.status_code, 'oppslag i gjennomgangskøen')
         if resp.status_code != 200:
@@ -210,10 +210,10 @@ def fetch_new_notifications(login_token, auth_cookie):
         'Accept': '*/*',
     }
     try:
-        with httpx.Client() as client:
+        with httpx.Client(cookies=cookies) as client:
             resp = client.get(
                 'https://www.artsobservasjoner.no/Notification/NewNotifications',
-                cookies=cookies, headers=headers, timeout=10, follow_redirects=False,
+                headers=headers, timeout=10, follow_redirects=False,
             )
         if resp.status_code == 401 or (
                 resp.status_code in (301, 302, 303)
@@ -356,10 +356,10 @@ def fetch_ao_inbox_preview(login_token, auth_cookie, limit=5):
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:147.0) Gecko/20100101 Firefox/147.0',
     }
     try:
-        with httpx.Client() as client:
+        with httpx.Client(cookies=cookies) as client:
             resp = client.get(
                 'https://www.artsobservasjoner.no/Communication/Inbox',
-                cookies=cookies, headers=headers, timeout=15, follow_redirects=True,
+                headers=headers, timeout=15, follow_redirects=True,
             )
         if resp.status_code != 200:
             return None
@@ -553,10 +553,10 @@ def fetch_ao_conversation_latest_message(login_token, auth_cookie, samtale_id):
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:147.0) Gecko/20100101 Firefox/147.0',
     }
     try:
-        with httpx.Client() as client:
+        with httpx.Client(cookies=cookies) as client:
             resp = client.get(
                 _SAMTALE_URL.format(samtale_id),
-                cookies=cookies, headers=headers, timeout=15, follow_redirects=True,
+                headers=headers, timeout=15, follow_redirects=True,
             )
         if resp.status_code != 200:
             return None
@@ -701,10 +701,10 @@ def fetch_ao_notifications_preview(login_token, auth_cookie, limit=5):
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:147.0) Gecko/20100101 Firefox/147.0',
     }
     try:
-        with httpx.Client() as client:
+        with httpx.Client(cookies=cookies) as client:
             resp = client.get(
                 'https://www.artsobservasjoner.no/Notification/History',
-                cookies=cookies, headers=headers, timeout=15, follow_redirects=True,
+                headers=headers, timeout=15, follow_redirects=True,
             )
         if resp.status_code != 200:
             return None
@@ -740,11 +740,11 @@ def review_queue_rows(login_token, auth_cookie, size=200):
         'Accept': '*/*',
     }
     try:
-        with httpx.Client() as client:
+        with httpx.Client(cookies=cookies) as client:
             resp = client.post(
                 'https://www.artsobservasjoner.no/ReviewSighting/BindReviewSightingsGrid',
                 content=f'page=1&size={int(size)}',
-                cookies=cookies, headers=headers, timeout=10,
+                headers=headers, timeout=10,
             )
         if resp.status_code != 200:
             return None
@@ -819,9 +819,9 @@ def _fetch_csrf_from_page(url, login_token, auth_cookie):
     headers = {
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:147.0) Gecko/20100101 Firefox/147.0'
     }
-    with httpx.Client() as client:
+    with httpx.Client(cookies=cookies) as client:
         response = client.get(
-            url, cookies=cookies, headers=headers, timeout=15, follow_redirects=True,
+            url, headers=headers, timeout=15, follow_redirects=True,
         )
         response.raise_for_status()
 
@@ -925,10 +925,10 @@ def upload_image(sighting_id, image_bytes, filename, login_token, auth_cookie,
     for forsok, pause in enumerate([0, 2], start=1):
         if pause:
             time.sleep(pause)
-        with httpx.Client() as client:
+        with httpx.Client(cookies=cookies) as client:
             siste_svar = client.post(
                 'https://www.artsobservasjoner.no/Media/UploadImageAction',
-                data=data, files=files, cookies=cookies, headers=headers, timeout=30,
+                data=data, files=files, headers=headers, timeout=30,
             )
         if siste_svar.status_code < 400:
             break
@@ -996,11 +996,11 @@ def sighting_images(sighting_id, login_token, auth_cookie):
         'X-Requested-With': 'XMLHttpRequest',
     }
     try:
-        with httpx.Client() as client:
+        with httpx.Client(cookies=cookies) as client:
             resp = client.post(
                 'https://www.artsobservasjoner.no/Media/EditableImagesForSightingId/',
                 content=json.dumps({'sightingId': int(sighting_id)}),
-                cookies=cookies, headers=headers, timeout=15,
+                headers=headers, timeout=15,
             )
         if resp.status_code != 200:
             return None
@@ -1401,11 +1401,10 @@ def _post_parse_observations(observations, prosjekt, form_token, cookie_token,
     }
 
     try:
-        with httpx.Client() as client:
+        with httpx.Client(cookies=cookies) as client:
             response = client.post(
                 'https://www.artsobservasjoner.no/ImportSighting/ParseObservations',
                 content=post_data,
-                cookies=cookies,
                 headers=headers,
                 timeout=30,
                 follow_redirects=True
@@ -1757,10 +1756,9 @@ def publish_all(login_token, auth_cookie, temp_sighting_ids=None, species_group_
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:147.0) Gecko/20100101 Firefox/147.0'
     }
 
-    with httpx.Client() as client:
+    with httpx.Client(cookies=cookies) as client:
         response = client.get(
             'https://www.artsobservasjoner.no/ReviewSighting',
-            cookies=cookies,
             headers=headers,
             timeout=15,
             follow_redirects=True
@@ -1834,11 +1832,10 @@ def publish_all(login_token, auth_cookie, temp_sighting_ids=None, species_group_
         'Sec-Fetch-User': '?1',
     }
 
-    with httpx.Client() as client:
+    with httpx.Client(cookies=publish_cookies) as client:
         response = client.post(
             publish_url,
             content=post_data,
-            cookies=publish_cookies,
             headers=publish_headers,
             timeout=30,
             follow_redirects=True

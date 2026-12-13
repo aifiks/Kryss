@@ -683,6 +683,10 @@ body.layout-tommel.page-report .felt-mini-map-zoom-row {
   gap: 4px;
 }
 
+body.layout-tommel.page-report[data-hand="left"] .felt-mini-map-zoom-row {
+  flex-direction: row-reverse;
+}
+
 body.layout-tommel.page-report .felt-mini-map-btn {
   width: 28px;
   height: 28px;
@@ -2925,6 +2929,12 @@ body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) #results.re
   z-index: 70;
   box-sizing: border-box;
 }
+
+/* Speglvender botnrada i venstrehandsmodus (Meny, Fellestur, Liste/Send, Registrer) */
+body.layout-tommel.page-report[data-hand="left"] .felt-bottom-nav > :nth-child(1) { order: 4; }
+body.layout-tommel.page-report[data-hand="left"] .felt-bottom-nav > :nth-child(2) { order: 3; }
+body.layout-tommel.page-report[data-hand="left"] .felt-bottom-nav > :nth-child(3) { order: 2; }
+body.layout-tommel.page-report[data-hand="left"] .felt-bottom-nav > :nth-child(4) { order: 1; }
 
 .felt-nav-tab {
   height: 52px;

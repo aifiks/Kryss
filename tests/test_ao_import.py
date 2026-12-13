@@ -521,7 +521,7 @@ def test_post_with_curl_success(monkeypatch):
     mock_client.__exit__ = Mock(return_value=None)
     mock_client.post = Mock(return_value=mock_response)
 
-    monkeypatch.setattr('httpx.Client', lambda: mock_client)
+    monkeypatch.setattr('httpx.Client', lambda **kwargs: mock_client)
 
     # Mock time.sleep
     monkeypatch.setattr('time.sleep', lambda x: None)
@@ -595,7 +595,7 @@ def test_post_with_curl_reports_held_back(monkeypatch):
     mock_client.__exit__ = Mock(return_value=None)
     mock_client.post = Mock(return_value=mock_response)
 
-    monkeypatch.setattr('httpx.Client', lambda: mock_client)
+    monkeypatch.setattr('httpx.Client', lambda **kwargs: mock_client)
     monkeypatch.setattr('time.sleep', lambda x: None)
     monkeypatch.setattr('src.ao_import_httpx.publish_all', lambda lt, ac, temp_sighting_ids=None: {'status': 200})
     # Første kall er pre_existing_count-sjekken FØR import (tom kø). Deretter svarer AO
@@ -637,7 +637,7 @@ def test_post_with_curl_waits_for_queue_before_publishing(monkeypatch):
     mock_client.__exit__ = Mock(return_value=None)
     mock_client.post = Mock(return_value=mock_response)
 
-    monkeypatch.setattr('httpx.Client', lambda: mock_client)
+    monkeypatch.setattr('httpx.Client', lambda **kwargs: mock_client)
     monkeypatch.setattr('time.sleep', lambda x: None)
 
     # AOs "importing"-teller melder ferdig med det samme (racet i praksis)
@@ -693,7 +693,7 @@ def test_post_with_curl_no_held_back_when_queue_empty(monkeypatch):
     mock_client.__exit__ = Mock(return_value=None)
     mock_client.post = Mock(return_value=mock_response)
 
-    monkeypatch.setattr('httpx.Client', lambda: mock_client)
+    monkeypatch.setattr('httpx.Client', lambda **kwargs: mock_client)
     monkeypatch.setattr('time.sleep', lambda x: None)
     monkeypatch.setattr('src.ao_import_httpx.publish_all', lambda lt, ac, temp_sighting_ids=None: {'status': 200})
     # Første kall er pre_existing_count-sjekken FØR import (tom kø). Deretter er det
@@ -736,7 +736,7 @@ def test_post_with_curl_scoped_publish_when_queue_not_empty(monkeypatch):
     mock_client.__enter__ = Mock(return_value=mock_client)
     mock_client.__exit__ = Mock(return_value=None)
     mock_client.post = Mock(return_value=mock_response)
-    monkeypatch.setattr('httpx.Client', lambda: mock_client)
+    monkeypatch.setattr('httpx.Client', lambda **kwargs: mock_client)
     monkeypatch.setattr('time.sleep', lambda x: None)
 
     # Køen har 3 fremmede funn fra før denne importen (ikke fra denne sendingen).
@@ -805,7 +805,7 @@ def test_post_with_curl_scoped_publish_without_photos(monkeypatch):
     mock_client.__enter__ = Mock(return_value=mock_client)
     mock_client.__exit__ = Mock(return_value=None)
     mock_client.post = Mock(return_value=mock_response)
-    monkeypatch.setattr('httpx.Client', lambda: mock_client)
+    monkeypatch.setattr('httpx.Client', lambda **kwargs: mock_client)
     monkeypatch.setattr('time.sleep', lambda x: None)
 
     # 1 pre-eksisterende funn til gjennomgang hos AO
@@ -871,7 +871,7 @@ def test_post_with_curl_scoped_publish_aborts_when_nothing_matches(monkeypatch):
     mock_client.__enter__ = Mock(return_value=mock_client)
     mock_client.__exit__ = Mock(return_value=None)
     mock_client.post = Mock(return_value=mock_response)
-    monkeypatch.setattr('httpx.Client', lambda: mock_client)
+    monkeypatch.setattr('httpx.Client', lambda **kwargs: mock_client)
     monkeypatch.setattr('time.sleep', lambda x: None)
 
     submitted_calls = {'n': 0}
@@ -926,7 +926,7 @@ def test_post_with_curl_retry_treats_vanished_rows_as_published(monkeypatch):
     mock_client.__enter__ = Mock(return_value=mock_client)
     mock_client.__exit__ = Mock(return_value=None)
     mock_client.post = Mock(return_value=mock_response)
-    monkeypatch.setattr('httpx.Client', lambda: mock_client)
+    monkeypatch.setattr('httpx.Client', lambda **kwargs: mock_client)
     monkeypatch.setattr('time.sleep', lambda x: None)
 
     # Ikke-tom kø før import → scoped publisering
@@ -985,7 +985,7 @@ def test_post_with_curl_unknown_queue_count_waits_for_markers(monkeypatch):
     mock_client.__enter__ = Mock(return_value=mock_client)
     mock_client.__exit__ = Mock(return_value=None)
     mock_client.post = Mock(return_value=mock_response)
-    monkeypatch.setattr('httpx.Client', lambda: mock_client)
+    monkeypatch.setattr('httpx.Client', lambda **kwargs: mock_client)
     monkeypatch.setattr('time.sleep', lambda x: None)
 
     # Tellerendepunktet er nede hele veien → køstørrelsen er ukjent
@@ -1045,7 +1045,7 @@ def test_post_with_curl_uploads_photo_via_marker_matching(monkeypatch):
     mock_client.__enter__ = Mock(return_value=mock_client)
     mock_client.__exit__ = Mock(return_value=None)
     mock_client.post = Mock(return_value=mock_response)
-    monkeypatch.setattr('httpx.Client', lambda: mock_client)
+    monkeypatch.setattr('httpx.Client', lambda **kwargs: mock_client)
     monkeypatch.setattr('time.sleep', lambda x: None)
     monkeypatch.setattr('src.ao_import_httpx.publish_all', lambda lt, ac, temp_sighting_ids=None: {'status': 200})
     # Første kall er pre_existing_count-sjekken FØR import (tom kø — ikke-scoped
@@ -1105,7 +1105,7 @@ def test_post_with_curl_uploads_photo_when_marker_shares_column_with_private_com
     mock_client.__enter__ = Mock(return_value=mock_client)
     mock_client.__exit__ = Mock(return_value=None)
     mock_client.post = Mock(return_value=mock_response)
-    monkeypatch.setattr('httpx.Client', lambda: mock_client)
+    monkeypatch.setattr('httpx.Client', lambda **kwargs: mock_client)
     monkeypatch.setattr('time.sleep', lambda x: None)
     monkeypatch.setattr('src.ao_import_httpx.publish_all', lambda lt, ac, temp_sighting_ids=None: {'status': 200})
     # Første kall er pre_existing_count-sjekken FØR import (tom kø — ikke-scoped
@@ -1171,7 +1171,7 @@ def test_post_with_curl_no_photo_never_gets_import_marker_or_private_comment(mon
         return mock_response
 
     mock_client.post = fake_post
-    monkeypatch.setattr('httpx.Client', lambda: mock_client)
+    monkeypatch.setattr('httpx.Client', lambda **kwargs: mock_client)
     monkeypatch.setattr('time.sleep', lambda x: None)
     monkeypatch.setattr('src.ao_import_httpx._poll_importing_done', lambda *a, **kw: True)
     monkeypatch.setattr('src.ao_import_httpx.publish_all', lambda lt, ac, temp_sighting_ids=None: {'status': 200})
@@ -1221,7 +1221,7 @@ def test_post_with_curl_only_photo_observation_gets_import_marker_and_private_co
         return mock_response
 
     mock_client.post = fake_post
-    monkeypatch.setattr('httpx.Client', lambda: mock_client)
+    monkeypatch.setattr('httpx.Client', lambda **kwargs: mock_client)
     monkeypatch.setattr('time.sleep', lambda x: None)
     monkeypatch.setattr('src.ao_import_httpx._poll_importing_done', lambda *a, **kw: True)
     monkeypatch.setattr('src.ao_import_httpx.publish_all', lambda lt, ac, temp_sighting_ids=None: {'status': 200})
@@ -1270,7 +1270,7 @@ def test_post_with_curl_reports_failed_image_without_blocking_publish(monkeypatc
     mock_client.__enter__ = Mock(return_value=mock_client)
     mock_client.__exit__ = Mock(return_value=None)
     mock_client.post = Mock(return_value=mock_response)
-    monkeypatch.setattr('httpx.Client', lambda: mock_client)
+    monkeypatch.setattr('httpx.Client', lambda **kwargs: mock_client)
     monkeypatch.setattr('time.sleep', lambda x: None)
     monkeypatch.setattr('src.ao_import_httpx.publish_all', lambda lt, ac, temp_sighting_ids=None: {'status': 200})
     # Første kall er pre_existing_count-sjekken FØR import (tom kø — ikke-scoped
@@ -1388,7 +1388,7 @@ def test_upload_image_handles_non_json_response(monkeypatch):
     mock_client.__exit__ = Mock(return_value=None)
     mock_client.get = Mock(return_value=get_response)
     mock_client.post = Mock(return_value=post_response)
-    monkeypatch.setattr('httpx.Client', lambda: mock_client)
+    monkeypatch.setattr('httpx.Client', lambda **kwargs: mock_client)
 
     result = upload_image(999, b'ABC', 'bilde.jpg', 'LOGIN', 'AUTH')
 
@@ -1413,7 +1413,7 @@ def test_upload_image_non_json_without_embedded_json_returns_empty_dict(monkeypa
     mock_client.__exit__ = Mock(return_value=None)
     mock_client.get = Mock(return_value=get_response)
     mock_client.post = Mock(return_value=post_response)
-    monkeypatch.setattr('httpx.Client', lambda: mock_client)
+    monkeypatch.setattr('httpx.Client', lambda **kwargs: mock_client)
 
     result = upload_image(999, b'ABC', 'bilde.jpg', 'LOGIN', 'AUTH')
 
@@ -1428,7 +1428,7 @@ def test_publish_all_success(monkeypatch):
     """Test vellykket publisering."""
     call_count = [0]
 
-    def mock_client_factory():
+    def mock_client_factory(**kwargs):
         call_count[0] += 1
 
         mock_client = Mock()
@@ -1498,7 +1498,7 @@ def test_publish_all_scoped_posts_to_publish_endpoint_with_temp_ids(monkeypatch)
     call_count = [0]
     captured = {}
 
-    def mock_client_factory():
+    def mock_client_factory(**kwargs):
         call_count[0] += 1
         mock_client = Mock()
         mock_client.__enter__ = Mock(return_value=mock_client)
@@ -1541,7 +1541,7 @@ def test_publish_all_without_temp_ids_uses_publish_all_endpoint(monkeypatch):
     call_count = [0]
     captured = {}
 
-    def mock_client_factory():
+    def mock_client_factory(**kwargs):
         call_count[0] += 1
         mock_client = Mock()
         mock_client.__enter__ = Mock(return_value=mock_client)
@@ -1823,7 +1823,7 @@ def _mock_count_client(monkeypatch, count_value, status=200, raise_exc=False):
     else:
         client.post = Mock(return_value=resp)
 
-    monkeypatch.setattr('httpx.Client', lambda: client)
+    monkeypatch.setattr('httpx.Client', lambda **kwargs: client)
     return client
 
 
@@ -1862,7 +1862,7 @@ def test_post_with_curl_emits_progress(monkeypatch):
     client.__enter__ = Mock(return_value=client)
     client.__exit__ = Mock(return_value=None)
     client.post = Mock(return_value=resp)
-    monkeypatch.setattr('httpx.Client', lambda: client)
+    monkeypatch.setattr('httpx.Client', lambda **kwargs: client)
 
     monkeypatch.setattr('time.sleep', lambda x: None)
     monkeypatch.setattr('src.ao_import_httpx.publish_all', lambda lt, ac, temp_sighting_ids=None: {'status': 200})
@@ -2083,8 +2083,9 @@ def test_fetch_new_notifications_sender_aos_ajax_headere(monkeypatch, meldinger,
                                        'numberOfNewMessages': meldinger,
                                        'numberOfUnreadNotifications': varsler})
 
-    klient = httpx.Client(transport=httpx.MockTransport(ao))
-    monkeypatch.setattr('src.ao_import_httpx.httpx.Client', lambda: klient)
+    orig_client = httpx.Client
+    monkeypatch.setattr('src.ao_import_httpx.httpx.Client',
+                        lambda **kwargs: orig_client(transport=httpx.MockTransport(ao), **kwargs))
     assert fetch_new_notifications('L', 'A') == {'nyeMeldinger': meldinger, 'nyeVarsler': varsler}
     assert len(foresporsler) == 1
 
@@ -2100,7 +2101,7 @@ def test_fetch_new_notifications_degraderer_ao_feil(monkeypatch, feil):
         return httpx.Response(200, text='<!DOCTYPE html><html>Logg inn</html>')
 
     klient = httpx.Client(transport=httpx.MockTransport(ao))
-    monkeypatch.setattr('src.ao_import_httpx.httpx.Client', lambda: klient)
+    monkeypatch.setattr('src.ao_import_httpx.httpx.Client', lambda **kwargs: klient)
     assert fetch_new_notifications('L', 'A') is None
 
 
@@ -2235,7 +2236,7 @@ def test_fetch_ao_inbox_preview_parser_radoppsett():
         lambda request: httpx.Response(200, text=_INNBOKS_HTML)))
     import src.ao_import_httpx as ao_import_httpx
     orig = ao_import_httpx.httpx.Client
-    ao_import_httpx.httpx.Client = lambda: klient
+    ao_import_httpx.httpx.Client = lambda **kwargs: klient
     try:
         rader = fetch_ao_inbox_preview('L', 'A')
     finally:
@@ -2258,7 +2259,7 @@ def test_fetch_ao_inbox_preview_respekterer_limit(monkeypatch):
     """Kun de `limit` første radene parses - resten av en lang innboks er bortkastet arbeid."""
     klient = httpx.Client(transport=httpx.MockTransport(
         lambda request: httpx.Response(200, text=_INNBOKS_HTML)))
-    monkeypatch.setattr('src.ao_import_httpx.httpx.Client', lambda: klient)
+    monkeypatch.setattr('src.ao_import_httpx.httpx.Client', lambda **kwargs: klient)
 
     rader = fetch_ao_inbox_preview('L', 'A', limit=1)
     assert len(rader) == 1
@@ -2270,7 +2271,7 @@ def test_fetch_ao_inbox_preview_tom_innboks_er_gyldig(monkeypatch):
     html = '''<table id="conversationTable"><tbody></tbody></table>'''
     klient = httpx.Client(transport=httpx.MockTransport(
         lambda request: httpx.Response(200, text=html)))
-    monkeypatch.setattr('src.ao_import_httpx.httpx.Client', lambda: klient)
+    monkeypatch.setattr('src.ao_import_httpx.httpx.Client', lambda **kwargs: klient)
 
     assert fetch_ao_inbox_preview('L', 'A') == []
 
@@ -2287,7 +2288,7 @@ def test_fetch_ao_inbox_preview_degraderer_ao_feil(monkeypatch, feil):
         return httpx.Response(200, text='<html><body>Helt annerledes side nå</body></html>')
 
     klient = httpx.Client(transport=httpx.MockTransport(ao))
-    monkeypatch.setattr('src.ao_import_httpx.httpx.Client', lambda: klient)
+    monkeypatch.setattr('src.ao_import_httpx.httpx.Client', lambda **kwargs: klient)
     assert fetch_ao_inbox_preview('L', 'A') is None
 
 
@@ -2418,7 +2419,7 @@ def test_fetch_ao_conversation_latest_message_henter_siste_rad(monkeypatch):
         return httpx.Response(200, text=_SAMTALE_HTML)
 
     klient = httpx.Client(transport=httpx.MockTransport(ao))
-    monkeypatch.setattr('src.ao_import_httpx.httpx.Client', lambda: klient)
+    monkeypatch.setattr('src.ao_import_httpx.httpx.Client', lambda **kwargs: klient)
 
     melding = fetch_ao_conversation_latest_message('L', 'A', 74752)
 
@@ -2436,7 +2437,7 @@ def test_fetch_ao_conversation_latest_message_avviser_ugyldig_id(monkeypatch):
     som en URL eller brukes til SSRF."""
     kalt = []
     monkeypatch.setattr('src.ao_import_httpx.httpx.Client',
-                        lambda: kalt.append(1))
+                        lambda **kwargs: kalt.append(1))
 
     for ugyldig in [0, -1, 'https://evil.example', '74752', 1.5, True, None]:
         assert fetch_ao_conversation_latest_message('L', 'A', ugyldig) is None
@@ -2453,7 +2454,7 @@ def test_fetch_ao_conversation_latest_message_degraderer_ao_feil(monkeypatch, fe
         return httpx.Response(200, text='<html><body>Helt annerledes side nå</body></html>')
 
     klient = httpx.Client(transport=httpx.MockTransport(ao))
-    monkeypatch.setattr('src.ao_import_httpx.httpx.Client', lambda: klient)
+    monkeypatch.setattr('src.ao_import_httpx.httpx.Client', lambda **kwargs: klient)
     assert fetch_ao_conversation_latest_message('L', 'A', 1) is None
 
 
@@ -2624,7 +2625,7 @@ def test_fetch_ao_notifications_preview_parser_radoppsett():
         lambda request: httpx.Response(200, text=_DRIFTSMELDINGER_HTML)))
     import src.ao_import_httpx as ao_import_httpx
     orig = ao_import_httpx.httpx.Client
-    ao_import_httpx.httpx.Client = lambda: klient
+    ao_import_httpx.httpx.Client = lambda **kwargs: klient
     try:
         rader = fetch_ao_notifications_preview('L', 'A')
     finally:
@@ -2643,7 +2644,7 @@ def test_fetch_ao_notifications_preview_parser_radoppsett():
 def test_fetch_ao_notifications_preview_respekterer_limit(monkeypatch):
     klient = httpx.Client(transport=httpx.MockTransport(
         lambda request: httpx.Response(200, text=_DRIFTSMELDINGER_HTML)))
-    monkeypatch.setattr('src.ao_import_httpx.httpx.Client', lambda: klient)
+    monkeypatch.setattr('src.ao_import_httpx.httpx.Client', lambda **kwargs: klient)
 
     rader = fetch_ao_notifications_preview('L', 'A', limit=1)
     assert len(rader) == 1
@@ -2655,7 +2656,7 @@ def test_fetch_ao_notifications_preview_tomme_driftsmeldinger_er_gyldig(monkeypa
     html = '<ul class="notifications"></ul>'
     klient = httpx.Client(transport=httpx.MockTransport(
         lambda request: httpx.Response(200, text=html)))
-    monkeypatch.setattr('src.ao_import_httpx.httpx.Client', lambda: klient)
+    monkeypatch.setattr('src.ao_import_httpx.httpx.Client', lambda **kwargs: klient)
 
     assert fetch_ao_notifications_preview('L', 'A') == []
 
@@ -2670,7 +2671,7 @@ def test_fetch_ao_notifications_preview_degraderer_ao_feil(monkeypatch, feil):
         return httpx.Response(200, text='<html><body>Helt annerledes side nå</body></html>')
 
     klient = httpx.Client(transport=httpx.MockTransport(ao))
-    monkeypatch.setattr('src.ao_import_httpx.httpx.Client', lambda: klient)
+    monkeypatch.setattr('src.ao_import_httpx.httpx.Client', lambda **kwargs: klient)
     assert fetch_ao_notifications_preview('L', 'A') is None
 
 
@@ -2766,5 +2767,5 @@ def test_fetch_new_notifications_dod_sesjon_gir_needslogin(monkeypatch):
                 for svar in (httpx.Response(302, headers={'location': '/LogOn?ReturnUrl=%2f'}),
                              httpx.Response(401))]
     for klient in klienter:
-        monkeypatch.setattr('src.ao_import_httpx.httpx.Client', lambda k=klient: k)
+        monkeypatch.setattr('src.ao_import_httpx.httpx.Client', lambda k=klient, **kwargs: k)
         assert fetch_new_notifications('L', 'A') == {'needsLogin': True}

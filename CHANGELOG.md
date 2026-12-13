@@ -1,5 +1,12 @@
 # Endringslogg – Kryss
 
+## [0.4.6] - 2026-12-13
+### Retta
+- Speglvendt zoom- og GPS-knappane i minikartet i venstrehandsmodus slik at dei speglar høgrehandsmodus heilt.
+- Flytta `cookies`-parameteren frå enkeltførespurnader til `httpx.Client(cookies=...)` i AO-importen for å unngå `DeprecationWarning` i `httpx` 0.28.
+### Endra
+- Speglvendt botnrada i venstrehandsmodus slik at knappane ligg i motsett rekkjefølgje (Meny, Fellestur, Liste/Send, Registrer).
+
 ## [0.4.5] - 2026-12-13
 ### Retta
 - Sørga for at artsnamn alltid vert viste på nynorsk i grensesnittet når appen er i nynorskmodus — også i sjeldenheitsfeiring, observasjonsliste, sortering, fellestur, AO-direktevisning og tidlegare lagra funn — medan kanoniske bokmålsnamn framleis blir brukte ved eksport til Artsobservasjoner.
