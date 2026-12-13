@@ -1,124 +1,83 @@
-
-
 # Kryss (Artsobservasjoner.no)
 
-Ein lynrask feltapp for å registrera observasjonar direkte til Artsobservasjoner.no – bygd for einhands tommelbruk i felt og offline taleattkjenning.
+Ein offline-first norsk feltapp (PWA) for å registrera observasjonar og senda dei direkte til Artsobservasjoner.no – bygd for einhands tommelbruk på mobil, lokalt kart og lokal taleattkjenning.
 
 **Live:** https://ao.ifix.no
 
 > Byggjer på fri kjeldekode frå [Enkel-AO](https://github.com/kjetil-salo/enkel-ao) av Kjetil Salomonsen.
 
-## Hovedfunksjoner
-- 📍 Automatisk lokalitetsfinner (AO-integrasjon)
-- 🗺️ **Interaktivt kart** med alle AO-lokaliteter (Leaflet + OpenStreetMap)
-  - Klikk på lokalitet i kart for å velge den automatisk
-  - Grønne/oransje markører med navn og avstand
-  - Private lokaliteter filtreres bort
-  - **Panorer for å se lokaliteter andre steder** (v1.53.15) — kartet henter automatisk nye
-    lokaliteter for området du panorerer til, med samme søkeradius som allerede var valgt
-- 🔍 Artssøk med autocomplete
-   - Underarter kan vises ("Vis underarter") kun når du er online. I offline-modus får du kun hovedarter, og en tydelig advarsel vises under boksen.
-   - **Valgt art vises direkte i søkefeltet** (ikke som separat "pill").
-   - **All tekst i søkefeltet markeres ved klikk** når art er valgt, for rask overskriving.
-- ⚡ Lynrask og enkel registrering (art, antall, aktivitet, sted)
-- 🎯 **Konfigurerbare aktivitetspills** (v1.18.0+)
-  - Velg fritt fra alle 75 aktiviteter som hurtigknapper (0-6 pills)
-  - Tilpass basert på sesong/lokasjon (f.eks. "Trekkende mot N" for høst, "Sang/spill" for vår)
-  - Konfigurer i innstillinger med enkle +/- knapper
-- 🕐 **Feltmodus vs Etterregistrering**
-  - **Felt** (grønn pill): Timestamp settes automatisk til "nå"
-  - **Etterreg** (rød pill): Velg egen dato + valgfri tid for tidligere observasjoner
-  - Bytt modus ved å klikke på pill i header eller via innstillinger
-- 👥 Medobservatører (AO-import)
-- 🗑️ Redigering og sletting
-- 🚀 Direkte eksport til AO-importskjema
-- 📖 Innebygd hjelpeside
-- 🔒 100% personvern (ingen data på server)
-- 🟦 Kompakt layout for iPad og store skjermer
-- 📱 Full offline-støtte med lokal artsliste
+## Hovudfunksjonar
 
-Se også fersk [brukervurdering](docs/brukervurdering.md) for styrker, svakheter og forslag.
+- **Einhands tommelmodus & eige skjermtastatur:** Optimalisert for mobil i felt med val mellom høgre- og venstrehandsmodus, eige tommeltastatur for raskt artssøk, konfigurerbare aktivitets-pills (0–6), alder/kjønn og eige oppsett for ulike artsgrupper.
+- **Minikart & stort interaktivt kart:** Synkronisert minikart på registreringssida og fullskjerms kart (`public/map.html`, Leaflet) med støtte for offentlege lokalitetar, superlokasjonar og eigne private lokalitetar (punkt og polygon).
+- **Lokalitetsoppretting & stadnamnforslag:** Nye private lokalitetar kan opprettast lokalt i appen (AO3-først via `siteId: 0` + `newSiteInfo` ved første innsending) med automatiske stadnamnforslag frå AO3 og Kartverket.
+- **Offline-first PWA:** Lokal artsliste (`public/data/`), lokal SQLite-lokalitetsbase (`LocationDB`), førehandsnedlasting av offline-kartområde (kartfliser + lokalitetar i IndexedDB) og lokal registreringskø når mobildekning manglar.
+- **Lokal taleattkjenning:** Klientbasert taleattkjenning i nettlesaren med `nb-whisper-base-ONNX` (`@huggingface/transformers`) og sesongvekting per artsgruppe (med valfri server-side Gemini-reserve i `src/tale.py`).
+- **Fleire artsgrupper:** Støtte for fugl (`/`) og andre artsgrupper som pattedyr (`/arter.html?gruppe=11`) via datadrivne artsgruppelister.
+- **AO3-først integrasjon:**
+  - Innlogging med e-post mot `mobil.artsobservasjoner.no` (AO3) med automatisk cookie-fornying, og AO2 som reserve ved brukarnamn utan `@`.
+  - Direkte publisering med bilete, medobservatørar, prosjekt og skånsam publisering (`/api/ao-import-stream`).
+  - Oversikt og redigering av tidlegare sende funn (`/sendt.html`), mine artar (`/mine-arter.html`), varsel og meldingar (`/varsler.html`) samt arbeidsliste-overføring mellom einingar.
+- **Feltmodus, etterregistrering, fellestur & deling:**
+  - **Felt** (grøn pill) set tidspunktet automatisk til «no»; **Etterregistrering** (raud pill) lèt deg velja dato og eventuelt tidsintervall.
+  - **Fellestur** (`/fellestur.html`) for felles turloggbok og **Deling** (`/mine-delinger.html`, `/d/<slug>`) for delbare turstatus-lenkjer utan koordinatar.
 
-## Kom i gang
-1. Sørg for at du har Python 3 installert.
-2. I prosjektmappen:
-   - `python3 server.py`
-3. Åpne `http://localhost:3000` i nettleseren.
+## Kom i gang lokalt
 
-For mer detaljert brukerbeskrivelse, se [docs/bruk.md](docs/bruk.md).
+1. Sørg for at Python 3.12+ og Node.js 22+ er installerte.
+2. Installér Python-avhengigheiter:
+   ```bash
+   python3 -m pip install -r requirements.txt -r requirements-dev.txt
+   ```
+3. Start serveren:
+   ```bash
+   python3 server.py
+   ```
+4. Opne `http://localhost:3000` i nettlesaren.
+
+Sjå [CLAUDE.md](CLAUDE.md) for detaljert arkitektur, miljøvariablar og vedlikehaldsskript i `tools/`, og [CONTRIBUTING.md](CONTRIBUTING.md) for arbeidsflyt og konvensjonar.
 
 ## Testing
 
-Prosjektet har både unit-tester og end-to-end-tester:
+Prosjektet har tre testsuitar:
 
-### Unit-tester (JavaScript)
+### Python backend-testar (`pytest`)
 ```bash
-npm test                 # Kjør alle unit-tester
+python3 -m pytest --maxfail=3
+```
+Testar API-endepunkt, AO3/AO2-integrasjon, import/publisering, artsdata, tale og lagring.
+
+### JavaScript einingstestar (`vitest`, køyrast frå repo-rota)
+```bash
+npm test                 # Køyr alle einingstestar i tests/unit/
 npm run test:watch       # Watch-modus
-npm run test:coverage    # Med coverage-rapport
+npm run test:coverage    # Med dekningsrapport
 ```
 
-Tester for:
-- `haversine()` - Avstandsberegning mellom koordinater
-- `toCsv()` - CSV-eksport av observasjoner
-
-Se [tests/unit/README.md](tests/unit/README.md) for detaljer.
-
-### E2E-tester (Playwright)
+### End-to-end-testar (`playwright`)
 ```bash
 cd tests/e2e_playwright
-npm test                 # Kjør mot live server
-npm run test:mock        # Kjør mot mock server
+npm run test:mock        # Køyr mot lokal mock-server
+npm test                 # Køyr mot live server på localhost:3000
 ```
-
-Tester hele brukerflyt fra lokasjon til eksport.
-
-### Python backend-tester
-```bash
-pytest --maxfail=3       # Kjør Python unit-tester
-```
-
-Tester API-endepunkter og backend-logikk.
-
 
 ## Personvern
-- **Ingen data lagres på server.** Alt lagres kun i nettleseren din (localStorage) til du eksporterer eller tømmer lista.
-- Ingen tracking, ingen analytics, ingen skylagring.
 
-## 🆕 Nytt i v1.15.0
-- **Interaktivt kart**: Se alle AO-lokaliteter på et OpenStreetMap-basert kart (Leaflet)
-- **Velg lokalitet fra kart**: Klikk på lokalitet i kart → sendes tilbake med stedsnavn fylt ut → art-feltet får fokus
-- **Fargekodede markører**: Grønne for vanlige lokaliteter, oransje for superlokasjon
-- **Permanent labels**: Navn og avstand vises alltid på kartet
-- **Smart filtrering**: Private lokaliteter vises ikke på kartet
-- Always-on: Appen er alltid våken (min_machines_running = 1 i fly.toml).
-- Eksport av periode: "Til klokkeslett" (AO-periode) oppdateres alltid når antall endres i artslisten.
-- Redigeringsside: `public/edit.html` gir mulighet for å endre registrerte observasjoner og legge til en kommentar. Kommentarer inkluderes i CSV-eksporten under kolonne 15 ("Kommentar (synlig for alle)").
+- **Ingen sentral brukarlagring av observasjonar:** Observasjonar og innloggingsøkter blir lagra lokalt i nettlesaren din (`localStorage` / `IndexedDB`) til du sender dei til Artsobservasjoner.no eller tømer lista.
+- Serveren fungerer som proxy mot Artsobservasjoner, Kartverket og Nominatim (med valfri, anonymisert statistikk og brukarinnsendte tilbakemeldingar/delingslenkjer).
 
-## Versjon
-Appversjon: **1.9.1**
-Se også CHANGELOG.md og release-notes/v1.9.0.md for detaljer.
+## Drift og deploy
 
-## Deploy og teknisk
+Kryss køyrer i Docker (`Dockerfile`, `docker-compose.yml`) på Synology DS923+ NAS bak Cloudflare (`ao.ifix.no`), med helsesjekk på `/health`.
 
-Appen er satt opp med `min_machines_running = 1` i fly.toml, som gjør at den alltid er våken og svarer umiddelbart – ingen dvale. Health check-endpointet `/health` overvåkes av Fly.io for stabil drift.
+## Versjon og endringslogg
 
-Se [fly.toml](fly.toml) og [docs/deploy_strategy.md](docs/deploy_strategy.md) for detaljer om deploy og drift.
-
-## Videre utvikling
-- Ytterligere forbedringer for mobil og desktop
-- Mulighet for å vise/skjule valgfrie felt (kjønn, alder, kommentar)
-- Batch-operasjoner (endre lokalitet på flere observasjoner samtidig)
-- Ytelsesforbedringer og flere eksportmuligheter
-- Mulig støtte for underarter i offline-modus hvis AO åpner for bedre import av slike navn.
-
-Forslag? Send en e-post til [k@vikebo.com](mailto:k@vikebo.com)!
+Appen følgjer Semantic Versioning (`0.MINOR.PATCH`). Sjå [CHANGELOG.md](CHANGELOG.md) og [public/changelog.html](public/changelog.html) for gjeldande versjon og full historikk.
 
 ## Lisens
-Dette prosjektet er lisensiert under MIT-lisensen. Se [LICENSE](LICENSE) for detaljer.
+
+Dette prosjektet er lisensiert under MIT-lisensen. Sjå [LICENSE](LICENSE) for detaljar.
 
 ---
 
-**Utviklet av Kjetil Salomonsen** | [k@vikebo.com](mailto:k@vikebo.com) | © 2026
-
-
+**Utvikla og drifta av Espen Bore Hollund** | Byggjer på [Enkel-AO](https://github.com/kjetil-salo/enkel-ao) av Kjetil Salomonsen | © 2026
