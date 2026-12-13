@@ -241,7 +241,7 @@ def test_ao3_mine_funn_detaljer_lagre_bilde_fjern_og_slett(monkeypatch):
     funn = ao3_api.hent_ao3_mine_funn({'s': 'ok'}, 17, days=7)
     assert funn['via'] == 'ao3'
     assert funn['sightings'][0]['isReporter'] is True
-    assert funn['sightings'][0]['url'] == f'{ao3_api.AO3}/sightings/9001'
+    assert funn['sightings'][0]['url'] == f'{ao3_api.AO3}/sighting/9001'
 
     det = ao3_api.hent_ao3_funn_detaljer({'s': 'ok'}, 17, 9001)
     assert det['ok'] is True
@@ -353,4 +353,16 @@ def test_fetch_ao_autocomplete_sjekkar_ao3_forst(monkeypatch):
     assert res['results'][0]['value'] == 'Hiskhovet'
     assert res['results'][0]['isPrivate'] is True
     assert res['results'][0]['_source'] == 'ao3'
+
+
+def test_ao3_funn_lenker_brukar_eintal_sighting():
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    sendt_html = (root / 'public' / 'sendt.html').read_text(encoding='utf-8')
+    ao3_api_py = (root / 'src' / 'ao3_api.py').read_text(encoding='utf-8')
+    assert 'mobil.artsobservasjoner.no/sighting/' in sendt_html
+    assert 'mobil.artsobservasjoner.no/sightings/' not in sendt_html
+    assert "f'{AO3}/sighting/" in ao3_api_py
+    assert "f'{AO3}/sightings/" not in ao3_api_py
+
 

@@ -1730,7 +1730,7 @@
 
         const ao = res.ao || {};
         const lenkeUrl = (res.via === 'ao3' || gjeldendeVia === 'ao3' || !t.loginToken)
-          ? `https://mobil.artsobservasjoner.no/sightings/${attr(emOkt.id)}`
+          ? `https://mobil.artsobservasjoner.no/sighting/${attr(emOkt.id)}`
           : `https://www.artsobservasjoner.no/Sighting/${attr(emOkt.id)}`;
         const lenke = `<a href="${lenkeUrl}" `
           + `target="_blank" rel="noopener">${tekst(tr('sendt.em_view_on_ao'))}</a>`;

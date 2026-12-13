@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.6.1] - 2026-12-13
+### Retta
+- Retta lenka til tidlegare sende funn på AO3 frå `/sightings/<id>` til `/sighting/<id>` (eintal) slik at lenka opnar rett side på `mobil.artsobservasjoner.no`.
+
 ## [0.6.0] - 2026-12-13
 ### Endra
 - Flytta oppretting av nye private lokalitetar over til **AO3-først**: lokaliteten blir lagra lokalt og sendt direkte med `siteId: 0` og `newSiteInfo` i første observasjon, og den nye `siteId`-en blir gjenbrukt på resten av observasjonane i same batch utan duplikat. `/api/ao-create-site` mot AO2 blir berre brukt som reserve når brukaren berre har AO2-økt.

@@ -794,7 +794,7 @@ def _formater_sok_rad(rad, ao3_user_id):
         'reporter': str(rapportor.get('userAlias') or rapportor.get('name') or '').strip(),
         'isReporter': er_rap,
         'canRemoveSelf': bool(rep_id and rep_id != ao3_user_id and er_obs),
-        'url': f'{AO3}/sightings/{sid}' if sid else '',
+        'url': f'{AO3}/sighting/{sid}' if sid else '',
     }
 
 
