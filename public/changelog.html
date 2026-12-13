@@ -173,7 +173,7 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.6.2" />
+    <link rel="stylesheet" href="/style.css?v=0.6.3" />
   </head>
   <body>
     <script src="/js/theme.js"></script>
@@ -183,6 +183,17 @@
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.6.3</span>
+            <span class="version-date">2026-12-13</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Samordna synkronisering og opprydding av sletta private lokalitetar mellom storekartet og minikartet: sletta lokalitetar blir fjerna frå både <code>localStorage</code>, IndexedDB og minne-cache, og minikartet teiknar opp på nytt straks (òg ved tilbake-navigering).</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">

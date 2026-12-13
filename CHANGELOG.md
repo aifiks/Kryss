@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.6.3] - 2026-12-13
+### Retta
+- Samordna synkronisering og opprydding av sletta private lokalitetar mellom storekartet (`map.js`) og minikartet (`felt-layout.js` / `location.js`): sletta lokalitetar (`id > 0`) blir no fjerna frå både `localStorage`, IndexedDB (`offline_locations`) og minne-cache, og minikartet tømer og teiknar opp laga på nytt straks (òg ved tilbake-navigering og fane-aktivering).
+
 ## [0.6.2] - 2026-12-13
 ### Retta
 - Synkroniserer no `ao_private_sites` ved kvar sideøkt og fjernar sletta AO-lokalitetar (`id > 0`) straks frå cache, kartlag og lokalitetslister, medan usende lokalitetar (`id < 0` med `newSiteInfo`) blir tekne vare på.

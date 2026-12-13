@@ -108,7 +108,27 @@ export function mergeAoSitesWithPrivateCache(sites, referencePosition, searchRad
   // Slå sammen bbox-sites med cachet liste over mine private lokasjoner
   const cachedPrivate = getCachedPrivateSites();
   const cachedIds = new Set(cachedPrivate.map(s => String(s.id)));
-  const bboxSites = Array.isArray(sites) ? sites.filter(site => !site.fraAo3 || cachedIds.has(String(site.id))) : [];
+  let harFerskPrivatCache = false;
+  try {
+    const rawPrivat = typeof localStorage !== 'undefined' && localStorage.getItem('ao_private_sites');
+    if (rawPrivat) {
+      const parsed = JSON.parse(rawPrivat);
+      if (parsed && !parsed.ufullstendig && Array.isArray(parsed.sites)) {
+        const ttl = parsed.sites.length === 0 ? 10 * 60 * 1000 : 24 * 60 * 60 * 1000;
+        harFerskPrivatCache = Date.now() - Number(parsed.ts || 0) <= ttl;
+      }
+    }
+  } catch {
+    harFerskPrivatCache = false;
+  }
+  const bboxSites = Array.isArray(sites)
+    ? sites.filter((site) => {
+        if (!site) return false;
+        if (site.fraAo3 && !cachedIds.has(String(site.id))) return false;
+        if (harFerskPrivatCache && site.isMine && isPrivateSite(site) && !cachedIds.has(String(site.id))) return false;
+        return true;
+      })
+    : [];
 
   // Marker bbox-sites som isMine hvis de finnes i cachen
   const markedBbox = bboxSites.map(s => {

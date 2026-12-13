@@ -4,6 +4,7 @@
 
 import { haversine } from './utils.js';
 import { kontoKontekst, sammeKontoKontekst } from './arbeidsliste-sesjon.js';
+import { pruneDeletedPrivateOfflineLocations } from './offline-db.js';
 
 // localStorage-basert cache for artssøk med 1 års TTL
 const SPECIES_CACHE_PREFIX = 'species_';
@@ -320,6 +321,7 @@ export async function fetchAndCachePrivateSites() {
       const sammenslaatt = [...usende, ...data.sites];
       _ryddEgneRaw(serverIder);
       lagrePrivateAoLokaliteter(sammenslaatt, data.via);
+      pruneDeletedPrivateOfflineLocations(serverIder).catch(() => {});
       _sistSynketKonto = konto;
       _sendPrivatOppdatert(sammenslaatt, data.via);
       return true;

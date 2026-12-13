@@ -20,9 +20,12 @@ erfaringsmessig går gale når ein agent jobbar i repoet.
 
 I tillegg ligg det ferdige arbeidsskildringar i `.agents/skills/` —
 produkteigarvurdering, løysingsarkitekt, utvikling, teststrategi,
-feature-livssyklus, ny artsgruppe og app-reklameplansje. Les verktøyet ditt
-skills derfrå, bruker det dei automatisk. Gjer det ikkje det, er dei verde å
-lesa som rein dokumentasjon av korleis arbeidet er meint å gå.
+feature-livssyklus, ny artsgruppe og app-reklameplansje — samt i
+`.agent/skills/` (`versjonering-og-endringslogg` og `kart-synkronisering`,
+som krev at storekartet og minikartet alltid bruker same datakjelde og blir
+oppdaterte samstundes). Les verktøyet ditt skills derfrå, bruker det dei
+automatisk. Gjer det ikkje det, er dei verde å lesa som rein dokumentasjon av
+korleis arbeidet er meint å gå.
 
 **Denne fila skal ikkje bli nok ein kopi av `CLAUDE.md`.** Skal noko
 arkitekturstoff endrast, endrast det i `CLAUDE.md`, og her står berre ein

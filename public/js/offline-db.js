@@ -34,7 +34,7 @@ export const DEFAULT_NETWORK_MODE = 'hybrid';
 // En avvikende URL får nettleseren til å bytte ut workeren ved sidebytte, og da mister
 // den modusen sin fra minnet. Versjonert URL omgår Cloudflares edge-cache av /sw.js,
 // og versjonen oppdateres sammen med de andre treffene ved release.
-export const SERVICE_WORKER_URL = '/sw.js?v=0.6.2';
+export const SERVICE_WORKER_URL = '/sw.js?v=0.6.3';
 
 // Trykk på et push-varsel mens appen er åpen: service workeren ber vinduet bytte
 // side når WindowClient.navigate() ikke virker (appvinduet på iPhone). Bare egne sider.
@@ -653,6 +653,62 @@ export async function getAllOfflineLocations() {
   // Slås «Vis andres private» av etter en nedlasting, skal tidligere lagrede private
   // lokaliteter fra andre heller ikke dukke opp igjen (kart, forslag, autocomplete).
   return dropOthersPrivateSites(Array.from(bySiteId.values()), readShowOthersPrivate());
+}
+
+/**
+ * Fjern eigne private lokalitetar (id > 0) frå IndexedDB og minne-cache når dei
+ * ikkje lenger finst i det ferske svaret frå /api/ao-private-sites.
+ * @param {Set<string>|Array<string|number>} validPrivateIds
+ * @returns {Promise<number>} Talet på fjerna oppføringar
+ */
+export async function pruneDeletedPrivateOfflineLocations(validPrivateIds) {
+  const validSet = validPrivateIds instanceof Set
+    ? validPrivateIds
+    : new Set(Array.from(validPrivateIds || []).map((id) => String(id)));
+
+  const skalFjernast = (rec) => {
+    const site = rec && rec.site;
+    if (!site || (!site.isMine && !site.fraAo3)) return false;
+    const rawId = rec.siteId != null ? rec.siteId : site.id;
+    const numId = Number(rawId);
+    if (!Number.isFinite(numId) || numId <= 0) return false;
+    return !validSet.has(String(rawId));
+  };
+
+  let fjerna = 0;
+  for (const [k, rec] of Array.from(memoryFallback.locations.entries())) {
+    if (skalFjernast(rec)) {
+      memoryFallback.locations.delete(k);
+      fjerna += 1;
+    }
+  }
+
+  const db = await openOfflineDb().catch(() => null);
+  if (!db) return fjerna;
+
+  try {
+    const fjernaDb = await new Promise((resolve) => {
+      const tx = db.transaction([OFFLINE_LOCATIONS_STORE], 'readwrite');
+      const store = tx.objectStore(OFFLINE_LOCATIONS_STORE);
+      const req = store.getAll();
+      let count = 0;
+      req.onsuccess = () => {
+        const rows = Array.isArray(req.result) ? req.result : [];
+        for (const rec of rows) {
+          if (skalFjernast(rec) && rec.key != null) {
+            store.delete(rec.key);
+            count += 1;
+          }
+        }
+      };
+      tx.oncomplete = () => { db.close(); resolve(count); };
+      tx.onerror = () => { db.close(); resolve(0); };
+      tx.onabort = () => { db.close(); resolve(0); };
+    });
+    return fjerna + fjernaDb;
+  } catch {
+    return fjerna;
+  }
 }
 
 /**

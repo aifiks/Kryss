@@ -1803,6 +1803,80 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     }
   });
 
+  it('fjernar sletta privat lokalitet frå minikartet og state.currentAoSites straks ved ao:private-sites-updated', async () => {
+    const circleMarkerRecords = [];
+    const layerGroup = { clearLayers: vi.fn() };
+    layerGroup.addTo = vi.fn(() => layerGroup);
+    const mapMock = {
+      setView: vi.fn().mockReturnThis(),
+      getCenter: () => ({ lat: 59.79, lng: 5.20 }),
+      getZoom: () => 15,
+      getBounds: () => ({ getNorth: () => 59.82, getSouth: () => 59.76, getEast: () => 5.24, getWest: () => 5.16 }),
+      on: vi.fn(),
+      off: vi.fn(),
+      invalidateSize: vi.fn(),
+      createPane: vi.fn(() => ({ style: {} })),
+      removeLayer: vi.fn(),
+    };
+    window.L = {
+      map: vi.fn(() => mapMock),
+      tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
+      layerGroup: vi.fn(() => layerGroup),
+      circleMarker: vi.fn((ll, opts) => {
+        circleMarkerRecords.push({ ll, opts });
+        return { addTo: vi.fn().mockReturnThis(), bindTooltip: vi.fn().mockReturnThis(), on: vi.fn().mockReturnThis() };
+      }),
+      circle: vi.fn(() => ({ addTo: vi.fn().mockReturnThis(), bindTooltip: vi.fn().mockReturnThis(), on: vi.fn().mockReturnThis() })),
+      polygon: vi.fn(() => ({ addTo: vi.fn().mockReturnThis(), bindTooltip: vi.fn().mockReturnThis(), on: vi.fn().mockReturnThis() })),
+      marker: vi.fn(() => ({ addTo: vi.fn().mockReturnThis(), bindTooltip: vi.fn().mockReturnThis(), on: vi.fn().mockReturnThis() })),
+      divIcon: vi.fn((opts) => opts),
+    };
+
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      store['ao_tokens'] = JSON.stringify({ ao3Cookies: { s: 'ok' }, ao3UserId: '17' });
+      store['ao_private_sites'] = JSON.stringify({
+        ts: Date.now(),
+        sites: [{ id: 888, name: 'Sletta privat skog', lat: 59.798, lon: 5.208, isMine: true, isPrivate: true }],
+      });
+      const dom = buildReportDom();
+      dom.placeInput.value = 'Offentleg plass';
+      const state = {
+        observations: [],
+        selectedSpecies: null,
+        currentPlaceName: 'Offentleg plass',
+        currentPlaceId: 100,
+        currentPlaceCoords: { lat: 59.79, lon: 5.20 },
+        currentAoSites: [
+          { id: 100, name: 'Offentleg plass', lat: 59.79, lon: 5.20 },
+          { id: 888, name: 'Sletta privat skog', lat: 59.798, lon: 5.208, isMine: true, isPrivate: true },
+        ],
+      };
+
+      initFeltLayout(state, dom, {});
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(
+        circleMarkerRecords.some((m) => m.opts?.className === 'felt-mini-map-site-dot' && m.opts?.fillColor === '#eab308')
+      ).toBe(true);
+
+      // Slett den private lokaliteten og send ao:private-sites-updated
+      circleMarkerRecords.length = 0;
+      layerGroup.clearLayers.mockClear();
+      store['ao_private_sites'] = JSON.stringify({ ts: Date.now(), sites: [] });
+      window.dispatchEvent(new CustomEvent('ao:private-sites-updated', { detail: { sites: [], via: 'ao3' } }));
+
+      expect(layerGroup.clearLayers).toHaveBeenCalled();
+      expect(state.currentAoSites.some((s) => s.id === 888)).toBe(false);
+      expect(
+        circleMarkerRecords.some((m) => m.opts?.className === 'felt-mini-map-site-dot' && m.opts?.fillColor === '#eab308')
+      ).toBe(false);
+    } finally {
+      delete window.L;
+    }
+  });
+
   it('lagrar gjeldande sentrering og zoom frå minikartet i appState.miniMapView når ein panorerer og opnar storekartet', async () => {
     const handlers = {};
     let currentCenter = { lat: 59.79, lng: 5.20 };
