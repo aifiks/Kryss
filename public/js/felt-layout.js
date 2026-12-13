@@ -1494,14 +1494,59 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     document.dispatchEvent(new CustomEvent('lokalitet:posisjon-oppdatert'));
   }
 
-  function ryddSlettaPrivateFraMiniKart(gyldigeIder) {
+  function validerOgNullstillSlettaValtLokalitet(gyldigeIder, deletedIds = null) {
+    try {
+      if (!localStorage.getItem('ao_private_sites')) return false;
+    } catch {
+      return false;
+    }
+    const rawId = appState.currentPlaceId;
+    if (rawId == null || rawId === '') return false;
+    const numId = Number(rawId);
+    if (!Number.isFinite(numId) || numId <= 0) return false;
+
+    const idStr = String(rawId);
+    const validSet = gyldigeIder instanceof Set
+      ? gyldigeIder
+      : new Set(Array.from(gyldigeIder || []).map((id) => String(id)));
+    if (validSet.has(idStr)) return false;
+
+    const deletedSet = deletedIds ? new Set(Array.from(deletedIds).map((id) => String(id))) : null;
+    const coords = appState.currentPlaceCoords;
+    const erPrivat = Boolean(
+      (coords && (coords.isPrivate === true || (coords.isMine === true && coords.isPrivate !== false)))
+      || (deletedSet && deletedSet.has(idStr))
+    );
+    if (!erPrivat) return false;
+
+    appState.currentPlaceName = '';
+    appState.currentPlaceId = null;
+    appState.currentPlaceCoords = null;
+    if (dom.placeInput) {
+      dom.placeInput.value = '';
+    }
+    if (dom.aoSitesEl) {
+      dom.aoSitesEl.textContent = '';
+    }
+    miniMapLastKey = null;
+    if (miniMapSiteLayer && typeof miniMapSiteLayer.clearLayers === 'function') {
+      miniMapSiteLayer.clearLayers();
+    }
+    if (callbacks && typeof callbacks.saveState === 'function') {
+      callbacks.saveState();
+    }
+    document.dispatchEvent(new CustomEvent('lokalitet:valgt'));
+    return true;
+  }
+
+  function ryddSlettaPrivateFraMiniKart(gyldigeIder, deletedIds = null) {
     const validSet = gyldigeIder instanceof Set
       ? gyldigeIder
       : new Set(Array.from(gyldigeIder || []).map((id) => String(id)));
     const erSlettaPrivat = (s) => {
       if (!s || typeof s !== 'object') return false;
       const geo = parseGeoCandidate(s);
-      const erEgenPrivat = Boolean((geo && geo.isMine && geo.isPrivate) || s.fraAo3);
+      const erEgenPrivat = Boolean((geo && geo.isMine) || s.fraAo3);
       if (!erEgenPrivat) return false;
       const numId = Number(s.id);
       if (!Number.isFinite(numId) || numId <= 0) return false;
@@ -1519,6 +1564,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (Array.isArray(appState.unfilteredAoSites)) {
       appState.unfilteredAoSites = appState.unfilteredAoSites.filter((s) => !erSlettaPrivat(s));
     }
+    return validerOgNullstillSlettaValtLokalitet(validSet, deletedIds);
   }
 
   function refreshPrivateSitesForMiniMap({ forceSync = false } = {}) {
@@ -1544,11 +1590,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     return Promise.resolve(syncFn())
       .then((ok) => {
         const afterList = loadCachedPrivateSitesList();
+        let valNullstilt = false;
         if (ok === true && localStorage.getItem('ao_private_sites')) {
-          ryddSlettaPrivateFraMiniKart(afterList.map((s) => String(s.id)));
+          valNullstilt = ryddSlettaPrivateFraMiniKart(afterList.map((s) => String(s.id)));
         }
         const afterSig = sigOf(afterList);
-        if (afterSig !== beforeSig || (ok && isPrivateOnlySpeciesGroup() && afterList.length > 0)) {
+        if (valNullstilt || afterSig !== beforeSig || (ok && isPrivateOnlySpeciesGroup() && afterList.length > 0)) {
           if (miniMapAllSitesLayer && typeof miniMapAllSitesLayer.clearLayers === 'function') {
             miniMapAllSitesLayer.clearLayers();
           }
@@ -1787,6 +1834,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           });
         }
       }
+      if (localStorage.getItem('ao_private_sites')) {
+        validerOgNullstillSlettaValtLokalitet(loadCachedPrivateSitesList().map((s) => String(s.id)));
+      }
       applyMiniMapView(L, resolveSelectedSiteGeo(), { forceCenter: true });
       syncMiniMapViewToState();
       loadOfflineSitesForMiniMap();
@@ -1987,7 +2037,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   });
   window.addEventListener('ao:private-sites-updated', (e) => {
     const sites = Array.isArray(e?.detail?.sites) ? e.detail.sites : loadCachedPrivateSitesList();
-    ryddSlettaPrivateFraMiniKart(sites.map((s) => String(s.id)));
+    const deletedIds = Array.isArray(e?.detail?.deletedIds) ? e.detail.deletedIds : null;
+    ryddSlettaPrivateFraMiniKart(sites.map((s) => String(s.id)), deletedIds);
     if (miniMapAllSitesLayer && typeof miniMapAllSitesLayer.clearLayers === 'function') {
       miniMapAllSitesLayer.clearLayers();
     }

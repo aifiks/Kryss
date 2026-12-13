@@ -280,10 +280,10 @@ function _ryddEgneRaw(gyldigeIder) {
   }
 }
 
-function _sendPrivatOppdatert(sites, via) {
+function _sendPrivatOppdatert(sites, via, deletedIds = []) {
   try {
     if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
-      window.dispatchEvent(new CustomEvent('ao:private-sites-updated', { detail: { sites, via } }));
+      window.dispatchEvent(new CustomEvent('ao:private-sites-updated', { detail: { sites, via, deletedIds } }));
     }
   } catch {
     // Ignorer i testmiljø utan window/CustomEvent
@@ -314,8 +314,12 @@ export async function fetchAndCachePrivateSites() {
       if (!sammeKonto() || !Array.isArray(data?.sites) || data.needsLogin || data.degradert) return false;
       // Behald usende lokale lokalitetar (id < 0 med newSiteInfo), men fjern alle
       // synkroniserte (id > 0) som ikkje lenger finst i svaret frå AO.
+      const forrige = getCachedPrivateSites();
       const serverIder = new Set(data.sites.map((s) => String(s.id)));
-      const usende = getCachedPrivateSites().filter(
+      const deletedIds = forrige
+        .filter((s) => s && Number(s.id) > 0 && !serverIder.has(String(s.id)))
+        .map((s) => String(s.id));
+      const usende = forrige.filter(
         (s) => s && Number(s.id) < 0 && s.newSiteInfo && !serverIder.has(String(s.id)),
       );
       const sammenslaatt = [...usende, ...data.sites];
@@ -323,7 +327,7 @@ export async function fetchAndCachePrivateSites() {
       lagrePrivateAoLokaliteter(sammenslaatt, data.via);
       pruneDeletedPrivateOfflineLocations(serverIder).catch(() => {});
       _sistSynketKonto = konto;
-      _sendPrivatOppdatert(sammenslaatt, data.via);
+      _sendPrivatOppdatert(sammenslaatt, data.via, deletedIds);
       return true;
     } catch {
       return false;

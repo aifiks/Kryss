@@ -26,3 +26,8 @@ Storekartet (`public/map.html` / `public/js/map.js`) og minikartet (`public/inde
    - Ved kvar endring i `ao_private_sites` (via `fetchAndCachePrivateSites()` eller `createdSites` i `export-operations.js`) skal `ao:private-sites-updated` sendast.
    - Både storekartet (`map.js`), minikartet (`felt-layout.js`) og lokalitetsdropdownen (`main.js`) skal lytta på `ao:private-sites-updated`, tømma karta sine lag (`miniMapAllSitesLayer.clearLayers()` / `renderSites`) og teikna opp på nytt straks.
    - Minikartet skal òg synkronisera og teikna opp på nytt ved tilbake-navigering og fane-aktivering (`pageshow` og `visibilitychange`).
+
+4. **Nullstilling av aktivt valt sletta lokalitet:**
+   - Når private lokalitetar blir synkroniserte (ved oppstart, `pageshow`, `visibilitychange` og retur frå storekartet), skal det kontrollerast om den aktivt valde lokaliteten i `appState` (`placeId > 0`, merkt `isPrivate` / tidlegare lagra i `ao_private_sites`) er sletta frå svaret frå serveren.
+   - Dersom han er sletta, skal aktivt lokalitetsval nullstillast (`currentPlaceName = ''`, `currentPlaceId = null`, `currentPlaceCoords = null`), markør/polygon for valt lokalitet i minikartet fjernast (`miniMapSiteLayer.clearLayers()`), lokalitetsfeltet i UI tømast og tilstanden lagrast (`saveState()`).
+   - Ålmenne lokalitetar frå LocationDB og usende lokale lokalitetar (`placeId < 0` med `newSiteInfo`) skal aldri nullstillast ved denne sjekken.

@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.6.4] - 2026-12-13
+### Retta
+- Nullstiller no aktivt valt privat lokalitet (`placeId > 0`) i minikartet, tømer lokalitetsfeltet i UI, fjernar markør/polygon og lagrar oppdatert tilstand straks dersom lokaliteten blir sletta på AO (utan å røra ålmenne lokalitetar eller usende lokalitetar med `placeId < 0`).
+
 ## [0.6.3] - 2026-12-13
 ### Retta
 - Samordna synkronisering og opprydding av sletta private lokalitetar mellom storekartet (`map.js`) og minikartet (`felt-layout.js` / `location.js`): sletta lokalitetar (`id > 0`) blir no fjerna frå både `localStorage`, IndexedDB (`offline_locations`) og minne-cache, og minikartet tømer og teiknar opp laga på nytt straks (òg ved tilbake-navigering og fane-aktivering).
