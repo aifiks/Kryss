@@ -10,10 +10,12 @@ const nbJs = fs.readFileSync(path.join(ROOT, 'public/js/i18n/nb.js'), 'utf-8');
 const nnJs = fs.readFileSync(path.join(ROOT, 'public/js/i18n/nn.js'), 'utf-8');
 
 describe('Hjelpesida (public/help.html)', () => {
-  it('viser farga vipe-logo forskyve litt til venstre i både bokmål og nynorsk og mellomlagrar han i Service Worker', () => {
+  it('viser farga vipe-logo frilagd i mørk modus og forskyve litt til venstre i både bokmål og nynorsk og mellomlagrar han i Service Worker', () => {
     const matches = helpHtml.match(/src="\/assets\/aistudio\/Kryss-vipe_b967cb90\.png"/g) || [];
     expect(matches).toHaveLength(2);
-    expect(helpHtml).toMatch(/\.help-logo\s*\{[^}]*transform:\s*translateX\(-20px\);/);
+    expect(helpHtml).toMatch(/\.help-logo\s*\{[^}]*background:\s*transparent;[^}]*transform:\s*translateX\(-20px\);/);
+    expect(helpHtml).not.toMatch(/\.help-logo\s*\{[^}]*background:\s*#ffffff;/);
+    expect(helpHtml).toMatch(/\.help-logo-wrap\s*\{[^}]*radial-gradient/);
     expect(helpHtml).not.toContain('/img/vipe-logo.png');
     expect(helpHtml).not.toContain('image_c6967b99');
     expect(swJs).toContain("'/assets/aistudio/Kryss-vipe_b967cb90.png'");

@@ -11,11 +11,11 @@ Implementer produksjonsklar kode etter ein fasa plan med innebygd kvalitetssikri
 Prosjektet er **Kryss** (forka frå `enkel-ao`) — Python 3.12 ThreadingHTTPServer, vanilla JS ES6-moduler, Docker på Synology DS923+ NAS bak Cloudflare (`ao.ifix.no`). Appen er ein offline-first PWA som blir brukt einhands med tommel på mobil i felt (Android/Samsung og iOS/Safari) for registrering av alle artsgrupper til Artsobservasjoner, inkludert offline kartcaching og lokal taleattkjenning (`nb-whisper-base-ONNX`).
 
 ## Språk og stil
-- All kodekommentar, loggmelding, dokumentasjon, endringslogg og kommunikasjon i prosjektet skal førast på **nynorsk med a-infinitiv** og pronomenet **«me»**.
+- All kodekommentar, loggmelding, dokumentasjon, endringslogg og kommunikasjon i prosjektet skal førast på **nynorsk med a-infinitiv** og pronomenet **«me»**. Ordet "samt" kan ikkje nyttast som det blir gjort på bokmål. Alternativt uttykk kan ofte vera "i tillegg til" eller "og".
 
 ## Arbeidsprosess: Fasa plan
 
-**Alle ikke-trivielle oppgåver følgjer denne prosessen.** Enkle fiksar (< 20 linjer, éin stad) kan gjerast direkte — men alltid etter å ha lese koden.
+**Alle ikkje-trivielle oppgåver følgjer denne prosessen.** Enkle fiksar (< 20 linjer, éin stad) kan gjerast direkte — men alltid etter å ha lese koden.
 
 ### Steg 1: Analyse og planlegging
 

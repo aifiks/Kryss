@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.4.4] - 2026-12-13
+### Endra
+- Frilagt vipe-logoen på hjelpesida i mørk modus utan kvit bakgrunnsramme, med reinsa kantar mot mørk bakgrunn og ein mjuk glød bak logoen for naturleg overgang.
+
 ## [0.4.3] - 2026-12-13
 ### Lagt til
 - Innloggingsstatus i topplinja på hovudsida: «Logg inn»-lenkje til AO-konto når du er avlogga, og ein liten grøn sirkel med dei to fyrste bokstavane i brukarnamnet når du er innlogga.
