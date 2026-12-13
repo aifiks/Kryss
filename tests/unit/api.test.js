@@ -526,4 +526,35 @@ describe('AO3-støtte i api.js', () => {
     await apiMod.fetchAndCachePrivateSites();
     expect(apiMod.hasFreshPrivateSitesCache()).toBe(true);
   });
+
+  it('fjernar sletta AO3-lokalitetar (id > 0) men tek vare på usende (id < 0 med newSiteInfo) ved synk', async () => {
+    const apiMod = await import('../../public/js/api.js');
+    store.ao_tokens = JSON.stringify({ ao3Cookies: { session: 'xyz' }, ao3UserId: '17' });
+    const usend = {
+      id: -1700000111,
+      name: 'Usend stad',
+      lat: 60.1,
+      lon: 5.2,
+      newSiteInfo: { siteName: 'Usend stad', longitude: 5.2, latitude: 60.1, isPolygon: false, polygonCoordinates: null, accuracy: 25 },
+    };
+    const sletta = { id: 101, name: 'Sletta på AO', lat: 60.2, lon: 5.3 };
+    store.ao_private_sites = JSON.stringify({ ts: Date.now(), sites: [usend, sletta] });
+
+    const eventSites = [];
+    const onUpdated = (e) => eventSites.push(e.detail.sites);
+    window.addEventListener('ao:private-sites-updated', onUpdated);
+
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ sites: [{ id: 202, name: 'Ny på AO', lat: 60.3, lon: 5.4 }], via: 'ao3' }),
+    });
+    const ok = await apiMod.fetchAndCachePrivateSites();
+    window.removeEventListener('ao:private-sites-updated', onUpdated);
+
+    expect(ok).toBe(true);
+    const cached = apiMod.getCachedPrivateSites();
+    expect(cached.map((s) => s.id)).toEqual([-1700000111, 202]);
+    expect(eventSites).toHaveLength(1);
+    expect(eventSites[0].map((s) => s.id)).toEqual([-1700000111, 202]);
+  });
 });

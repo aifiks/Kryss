@@ -5,7 +5,7 @@
 import { toCsv } from './observations.js?v=0.3.3';
 import { flashButton, showToast } from './ui.js';
 import { appendSentBatch, loadAoDirectAutoClear, isNynorsk, speciesDisplayName } from './storage.js';
-import { aoAuthBody, loadSpeciesGroupsIndex, getCachedPrivateSites, lagrePrivateAoLokaliteter } from './api.js?v=v1.75.5';
+import { aoAuthBody, loadSpeciesGroupsIndex, getCachedPrivateSites, lagrePrivateAoLokaliteter, fetchAndCachePrivateSites } from './api.js?v=v1.75.5';
 import { t } from './i18n.js?v=v1.75.5';
 import { isOfflineMode } from './offline-db.js';
 import { hentAktivFellestur } from './fellestur-client.js';
@@ -27,21 +27,33 @@ export function oppdaterOpprettedeLokaliteterIKo(
   let cacheEndra = false;
   const oppdatertCache = cached.map((s) => {
     const realId = s && createdSites[String(s.id)];
-    if (!realId) return s;
+    const realNum = realId != null ? Number(realId) : NaN;
+    if (!Number.isFinite(realNum) || realNum <= 0) return s;
     cacheEndra = true;
     const { pendingAo3Create, newSiteInfo, ...rest } = s;
-    return { ...rest, id: Number(realId) };
+    return { ...rest, id: realNum };
   });
   if (cacheEndra) {
     saveCachedSites(oppdatertCache, 'ao3');
+    try {
+      if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('ao:private-sites-updated', { detail: { sites: oppdatertCache, via: 'ao3' } }));
+      }
+    } catch {
+      // Ignorer i testmiljø utan window/CustomEvent
+    }
+    if (saveCachedSites === lagrePrivateAoLokaliteter) {
+      fetchAndCachePrivateSites().catch(() => {});
+    }
   }
   let koEndra = false;
   if (Array.isArray(observations)) {
     observations.forEach((o) => {
       if (!o || o.placeId == null) return;
       const realId = createdSites[String(o.placeId)];
-      if (!realId) return;
-      o.placeId = Number(realId);
+      const realNum = realId != null ? Number(realId) : NaN;
+      if (!Number.isFinite(realNum) || realNum <= 0) return;
+      o.placeId = realNum;
       delete o.newSiteInfo;
       koEndra = true;
     });

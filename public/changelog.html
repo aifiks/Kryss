@@ -173,7 +173,7 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.6.1" />
+    <link rel="stylesheet" href="/style.css?v=0.6.2" />
   </head>
   <body>
     <script src="/js/theme.js"></script>
@@ -183,6 +183,19 @@
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.6.2</span>
+            <span class="version-date">2026-12-13</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Synkroniserer no private lokalitetar ved kvar sideøkt og fjernar sletta AO-lokalitetar straks frå kart og lokalitetslister, medan usende lokalitetar blir tekne vare på.</li>
+            <li>Gjort uthenting av private lokalitetar frå AO3 robust mot manglande toppnivå-koordinatar ved å falla tilbake til <code>geometry</code>.</li>
+            <li>Teiknar opp kart og lokalitetslister på nytt straks etter synkronisering eller etter sending med ny lokalitet.</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">

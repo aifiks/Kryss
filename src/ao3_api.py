@@ -300,24 +300,44 @@ def hent_ao3_private_lokaliteter(ao3_cookies):
     try:
         with _klient(ao3_cookies) as klient:
             første = _ao3_get(klient, '/core/Sites/ByUser', params={'pageNumber': 1, 'pageSize': 50}).json()
-            rader = list(første.get('data') or [])
-            totalt = int(første.get('totalPages') or 1)
+            if isinstance(første, list):
+                rader = list(første)
+                totalt = 1
+            else:
+                rader = list(første.get('data') or [])
+                totalt = int(første.get('totalPages') or 1)
             for side in range(2, min(totalt, 40) + 1):
                 meir = _ao3_get(klient, '/core/Sites/ByUser', params={'pageNumber': side, 'pageSize': 50}).json()
-                rader.extend(meir.get('data') or [])
+                meir_rader = meir if isinstance(meir, list) else (meir.get('data') or [])
+                rader.extend(meir_rader)
         sites = []
         for rad in rader:
             if not isinstance(rad, dict) or rad.get('isPrivate') is not True:
                 continue
+            sid = rad.get('id')
+            if sid is None:
+                continue
+            lat = rad.get('latitude')
+            lon = rad.get('longitude')
+            poly = _ekstraher_ao3_polygon(rad)
+            if lat is None or lon is None:
+                geom = rad.get('geometry')
+                if isinstance(geom, dict) and geom.get('type') == 'Point':
+                    gcoords = geom.get('coordinates')
+                    if isinstance(gcoords, list) and len(gcoords) >= 2:
+                        lon, lat = gcoords[0], gcoords[1]
+                elif poly:
+                    lon, lat = poly[0][0], poly[0][1]
+            if lat is None or lon is None:
+                continue
             item = {
-                'id': rad['id'],
-                'name': rad['name'],
-                'lat': rad['latitude'],
-                'lon': rad['longitude'],
+                'id': sid,
+                'name': (rad.get('name') or '').strip(),
+                'lat': lat,
+                'lon': lon,
                 'acc': rad.get('accuracy'),
                 'municipality': rad.get('municipalityName'),
             }
-            poly = _ekstraher_ao3_polygon(rad)
             if poly:
                 item['isPolygon'] = True
                 item['polygonCoordinates'] = poly

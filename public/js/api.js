@@ -258,6 +258,37 @@ async function hentPrivateLokaliteter(tokens) {
   }
 }
 
+let _sistSynketKonto = null;
+
+function _ryddEgneRaw(gyldigeIder) {
+  try {
+    const raw = hentEgneRaw();
+    let endra = false;
+    for (const idKey of Object.keys(raw)) {
+      const num = Number(idKey);
+      if (num > 0 && !gyldigeIder.has(String(idKey))) {
+        delete raw[idKey];
+        endra = true;
+      }
+    }
+    if (endra) {
+      localStorage.setItem(EGNE_RAW_KEY, JSON.stringify({ konto: kontoKontekst(), raw }));
+    }
+  } catch {
+    // Ignorer utilgjengelig localStorage
+  }
+}
+
+function _sendPrivatOppdatert(sites, via) {
+  try {
+    if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('ao:private-sites-updated', { detail: { sites, via } }));
+    }
+  } catch {
+    // Ignorer i testmiljø utan window/CustomEvent
+  }
+}
+
 export async function fetchAndCachePrivateSites() {
   if (!hasActiveAoLogin()) return false;
   if (privatOppslag && sammeKontoKontekst(privatOppslag.konto)) return privatOppslag.svar;
@@ -280,7 +311,17 @@ export async function fetchAndCachePrivateSites() {
         }
       }
       if (!sammeKonto() || !Array.isArray(data?.sites) || data.needsLogin || data.degradert) return false;
-      lagrePrivateAoLokaliteter(data.sites, data.via);
+      // Behald usende lokale lokalitetar (id < 0 med newSiteInfo), men fjern alle
+      // synkroniserte (id > 0) som ikkje lenger finst i svaret frå AO.
+      const serverIder = new Set(data.sites.map((s) => String(s.id)));
+      const usende = getCachedPrivateSites().filter(
+        (s) => s && Number(s.id) < 0 && s.newSiteInfo && !serverIder.has(String(s.id)),
+      );
+      const sammenslaatt = [...usende, ...data.sites];
+      _ryddEgneRaw(serverIder);
+      lagrePrivateAoLokaliteter(sammenslaatt, data.via);
+      _sistSynketKonto = konto;
+      _sendPrivatOppdatert(sammenslaatt, data.via);
       return true;
     } catch {
       return false;
@@ -297,7 +338,15 @@ export async function fetchAndCachePrivateSites() {
 
 export async function ensureAoPrivateSites() {
   if (!hasActiveAoLogin()) return false;
-  if (hasFreshPrivateSitesCache()) return true;
+  if (hasFreshPrivateSitesCache()) {
+    // Synkroniser éin gong per sideøkt i bakgrunnen slik at slettingar og nye
+    // lokalitetar frå AO (eller andre einingar) slår gjennom utan 24t venting.
+    if (!_sistSynketKonto || !sammeKontoKontekst(_sistSynketKonto)) {
+      _sistSynketKonto = kontoKontekst();
+      fetchAndCachePrivateSites().catch(() => {});
+    }
+    return true;
+  }
   if (mislykketPrivatOppslag && Date.now() < mislykketPrivatOppslag.til
       && sammeKontoKontekst(mislykketPrivatOppslag.konto)) {
     return false;

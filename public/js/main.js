@@ -853,6 +853,22 @@ function expandLocation() {
     );
     updateLocationTuningVisibility();
   }
+
+  window.addEventListener('ao:private-sites-updated', () => {
+    if (!dom.placeInput) return;
+    const vis = !erEtterregistreringsmodus();
+    appState.currentAoSites = setAoSiteSuggestions(
+      hentUfiltrerteLokaliteter(),
+      appState.currentPosition,
+      vis ? dom.aoSitesDropdown : null,
+      dom.aoSitesEl,
+      dom.placeInput,
+      makeSetCurrentPlaceAndUpdate(),
+      appState.currentAoSizeMeters,
+      appState.locationSortMode,
+    );
+    updateLocationTuningVisibility();
+  });
   // location.js sin initLocation() fester ALDRI noen click-listener på locBtn
   // hvis nettleseren mangler geolokasjon-støtte (navigator.geolocation) i det
   // hele tatt — da blir .click() en total no-op, og locBtn.disabled forblir

@@ -366,3 +366,31 @@ def test_ao3_funn_lenker_brukar_eintal_sighting():
     assert "f'{AO3}/sightings/" not in ao3_api_py
 
 
+def test_ao3_private_lokaliteter_hentar_koordinatar_fra_geometry(monkeypatch):
+    def handter(req):
+        return httpx.Response(200, json={
+            'totalPages': 1,
+            'data': [
+                {
+                    'id': 601,
+                    'name': 'Ny AO3-lokalitet',
+                    'latitude': None,
+                    'longitude': None,
+                    'accuracy': 25,
+                    'isPrivate': True,
+                    'geometry': {'type': 'Point', 'coordinates': [5.13, 59.72]},
+                },
+            ],
+        })
+
+    orig_client = httpx.Client
+    monkeypatch.setattr(ao3_api.httpx, 'Client',
+                        lambda **kw: orig_client(transport=httpx.MockTransport(handter), **kw))
+    svar = ao3_api.hent_ao3_private_lokaliteter({'s': 'ok'})
+    assert svar['via'] == 'ao3'
+    assert len(svar['sites']) == 1
+    assert svar['sites'][0]['id'] == 601
+    assert svar['sites'][0]['lat'] == 59.72
+    assert svar['sites'][0]['lon'] == 5.13
+
+

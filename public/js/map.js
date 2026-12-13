@@ -1580,6 +1580,19 @@ if (!isOfflineMode() && (!onlyOwnPrivateSites || hasActiveAoLogin())) {
   });
 }
 
+window.addEventListener('ao:private-sites-updated', () => {
+  const gyldigeIder = new Set(getCachedPrivateSites().map((s) => String(s.id)));
+  for (let i = labelMarkers.length - 1; i >= 0; i--) {
+    const m = labelMarkers[i];
+    if (m && m._siteId && !gyldigeIder.has(m._siteId)) {
+      manuallyPlacedSiteIds.delete(m._siteId);
+      map.removeLayer(m);
+      labelMarkers.splice(i, 1);
+    }
+  }
+  hentOgTegnLokaliteter(map.getCenter(), ++fetchSeq).catch(() => {});
+});
+
 function lagreSistKartSenter() {
   try {
     const c = map.getCenter();
@@ -1750,6 +1763,7 @@ function showPanelStatus(msg, isError) {
 function addNewSiteMarker(name, lat, lon, siteId) {
   if (siteId != null) manuallyPlacedSiteIds.add(String(siteId));
   const marker = L.marker([lat, lon], { icon: L.icon({ iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-blue.png', shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png', iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34], shadowSize: [41, 41] }) }).addTo(map);
+  marker._siteId = siteId != null ? String(siteId) : null;
   marker.bindTooltip(`★ ${escapeHtml(name)}`, { permanent: true, direction: 'top', className: 'site-label mine-label', offset: [0, -35] });
   if (!visNavn(visning)) marker.closeTooltip();
   marker.on('add', () => { if (!visNavn(visning)) marker.closeTooltip(); });

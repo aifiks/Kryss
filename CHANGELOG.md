@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.6.2] - 2026-12-13
+### Retta
+- Synkroniserer no `ao_private_sites` ved kvar sideøkt og fjernar sletta AO-lokalitetar (`id > 0`) straks frå cache, kartlag og lokalitetslister, medan usende lokalitetar (`id < 0` med `newSiteInfo`) blir tekne vare på.
+- Gjort uthenting av private lokalitetar frå AO3 (`/core/Sites/ByUser`) robust mot manglande toppnivå-koordinatar ved å falla tilbake til `geometry` og hoppa over ufullstendige rader utan å feila heile svaret.
+- Teiknar opp kart og lokalitetslister på nytt straks etter synkronisering eller når `createdSites` blir oppdatert etter sending.
+
 ## [0.6.1] - 2026-12-13
 ### Retta
 - Retta lenka til tidlegare sende funn på AO3 frå `/sightings/<id>` til `/sighting/<id>` (eintal) slik at lenka opnar rett side på `mobil.artsobservasjoner.no`.
