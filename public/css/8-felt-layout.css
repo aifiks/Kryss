@@ -263,15 +263,6 @@ body.layout-tommel.page-report .app-header #offline-mode-toggle:hover {
   opacity: 0.92;
 }
 
-.felt-lang-flag {
-  display: block;
-  width: 22px;
-  height: 18px;
-  object-fit: contain;
-  border-radius: 2px;
-  pointer-events: none;
-}
-
 .felt-option-ao-img {
   display: block;
   width: 18px;

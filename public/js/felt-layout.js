@@ -1982,17 +1982,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   }
 
   // ------------------------------------------------------------------
-  // 2. Toppknapper (H/V tommelgrep, språkflagg, lys/mørk modus)
+  // 2. Toppknapper (H/V tommelgrep, lys/mørk modus)
   // ------------------------------------------------------------------
   const handBtn = document.createElement('button');
   handBtn.type = 'button';
   handBtn.className = 'felt-top-btn';
   handBtn.id = 'felt-hand-btn';
-
-  const langBtn = document.createElement('button');
-  langBtn.type = 'button';
-  langBtn.className = 'felt-top-btn';
-  langBtn.id = 'felt-lang-btn';
 
   const themeBtn = document.createElement('button');
   themeBtn.type = 'button';
@@ -2003,7 +1998,6 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
   if (headerActions) {
     headerActions.prepend(themeBtn);
-    headerActions.prepend(langBtn);
     headerActions.prepend(handBtn);
   }
 
@@ -4116,18 +4110,6 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>'
       : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
 
-    const lang = getLanguage();
-    const isNb = lang === 'nb';
-    if (langBtn.dataset.lang !== lang) {
-      langBtn.dataset.lang = lang;
-      langBtn.innerHTML = isNb
-        ? '<img class="felt-lang-flag felt-lang-flag-nb" src="/assets/aistudio/image_8a59cc59.png" width="22" height="19" alt="" aria-hidden="true">'
-        : '<svg class="felt-lang-flag felt-lang-flag-nn" viewBox="0 0 22 16" width="22" height="16" aria-hidden="true"><rect width="22" height="16" rx="2" fill="#ba0c2f"/><rect x="6" width="4" height="16" fill="#ffffff"/><rect y="6" width="22" height="4" fill="#ffffff"/><rect x="7" width="2" height="16" fill="#00205b"/><rect y="7" width="22" height="2" fill="#00205b"/></svg>';
-    }
-    const langLbl = t(isNb ? 'felt.lang.aria_nb' : 'felt.lang.aria_nn');
-    langBtn.title = langLbl;
-    langBtn.setAttribute('aria-label', langLbl);
-
     const locChangeBtn = document.getElementById('loc-change-btn');
     if (locChangeBtn) locChangeBtn.textContent = t('felt.site.change');
 
@@ -4879,12 +4861,6 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   // ------------------------------------------------------------------
   handBtn.addEventListener('click', () => {
     setCurrentHand(getCurrentHand() === 'right' ? 'left' : 'right');
-    syncAll();
-  });
-
-  langBtn.addEventListener('click', () => {
-    const nextLang = getLanguage() === 'nn' ? 'nb' : 'nn';
-    setLanguage(nextLang);
     syncAll();
   });
 

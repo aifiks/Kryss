@@ -783,7 +783,7 @@ export function initTale(ctx) {
       state.selectedSpecies = item;
     }
     if (dom?.input) {
-      dom.input.value = label || item.nynorsk || item.taxonName || '';
+      dom.input.value = label || speciesDisplayName(item) || '';
       dom.input.classList.add('species-selected');
     }
     if (typeof ctx?.visResultater === 'function') ctx.visResultater();

@@ -680,16 +680,16 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(document.body.classList.contains('felt-thumb-kb-open')).toBe(true);
   });
 
-  it('aktiverer tommeltastatur automatisk etter valg av lokalitet, har språkknapp i header og ristende dra-og-slepp', () => {
+  it('aktiverer tommeltastatur automatisk etter valg av lokalitet, uten språkknapp i header og med ristende dra-og-slepp', () => {
     vi.useFakeTimers();
     try {
       document.body.classList.add('layout-tommel', 'page-report');
       const dom = buildReportDom();
       initFeltLayout({ observations: [], selectedSpecies: null }, dom, {});
 
-      // Modusskifteknapp for standard modus er fjerna frå topplinja; språkknapp finst
+      // Modusskifte- og språkknapp er fjerna frå topplinja
       expect(document.getElementById('felt-layout-btn')).toBeNull();
-      expect(document.getElementById('felt-lang-btn')).not.toBeNull();
+      expect(document.getElementById('felt-lang-btn')).toBeNull();
       expect(document.querySelector('.felt-search-caret')).not.toBeNull();
 
       // Velg lokalitet -> lukker lokalitetsarket og åpner tommeltastaturet automatisk
@@ -2334,29 +2334,22 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
     expect(methodBtn.textContent).toContain('Viltkamera');
   });
 
-  it('veksler språk med norsk flagg for nynorsk og dansk/norsk flagg for bokmål i toppmenyen, og språkvalget er fjernet fra settings.html', () => {
+  it('har fjernet språkvelger fra header og toppmeny, og lagt den inn i settings.html', () => {
     document.body.classList.add('layout-tommel', 'page-report');
     const dom = buildReportDom();
     initFeltLayout({ observations: [], selectedSpecies: null }, dom, {});
 
-    const langBtn = document.getElementById('felt-lang-btn');
-    expect(langBtn).not.toBeNull();
-    expect(langBtn.querySelector('svg.felt-lang-flag')).not.toBeNull();
-    expect(langBtn.querySelector('img')).toBeNull();
+    expect(document.getElementById('felt-lang-btn')).toBeNull();
 
-    // Klikk bytter til bokmål med dansk/norsk flagg-bilde
-    langBtn.click();
-    const nbImg = langBtn.querySelector('img.felt-lang-flag');
-    expect(nbImg).not.toBeNull();
-    expect(nbImg.getAttribute('src')).toBe('/assets/aistudio/image_8a59cc59.png');
-
-    // Klikk igjen bytter tilbake til nynorsk
-    langBtn.click();
-    expect(langBtn.querySelector('svg.felt-lang-flag')).not.toBeNull();
-    expect(langBtn.querySelector('img')).toBeNull();
+    const indexHtml = fs.readFileSync(path.resolve(__dirname, '../../public/index.html'), 'utf-8');
+    const arterHtml = fs.readFileSync(path.resolve(__dirname, '../../public/arter.html'), 'utf-8');
+    expect(indexHtml).not.toContain('id="lang-menu-btn"');
+    expect(arterHtml).not.toContain('id="lang-menu-btn"');
 
     const settingsHtml = fs.readFileSync(path.resolve(__dirname, '../../public/settings.html'), 'utf-8');
-    expect(settingsHtml).not.toContain('id="lang-seg"');
+    expect(settingsHtml).toContain('id="lang-seg"');
+    expect(settingsHtml).toContain('getAvailableLanguages');
+    expect(settingsHtml).toContain('setLanguage');
   });
 
   it('viser tynn scrolleindikator under aldersfeltet for fugl og skjuler den for pattedyr', () => {

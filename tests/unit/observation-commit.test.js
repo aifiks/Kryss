@@ -314,6 +314,21 @@ describe('commitObservation — sjeldenhetsvarsel-feiring', () => {
     expect(celebrateRareFind).toHaveBeenCalledWith('Tjeld');
   });
 
+  it('sender nynorsk visningsnavn til feiringen når arten har nynorsk navn i nynorskmodus', () => {
+    const state = nyState();
+    state.selectedSpecies = { taxonName: 'Kjøttmeis', nynorsk: 'Kjøtmeis', nameNno: 'Kjøtmeis', nameNob: 'Kjøttmeis' };
+    const dom = nyDom();
+    dom.input.value = 'Kjøtmeis';
+    dom.rarityWarning.style.display = '';
+    dom.rarityWarningHeader.textContent = 'Forekomst: Sjeldan';
+
+    commitObservation(state, dom, nyeCallbacks());
+
+    expect(celebrateRareFind).toHaveBeenCalledTimes(1);
+    expect(celebrateRareFind).toHaveBeenCalledWith('Kjøtmeis');
+    expect(state.observations[0].species.taxonName).toBe('Kjøttmeis');
+  });
+
   it('trigger ikke feiring når boksen er skjult', () => {
     const state = nyState();
     const dom = nyDom();

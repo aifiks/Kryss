@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="nb">
+<html lang="nn">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Mine fuglearter</title>
+    <title data-i18n="mine_arter.page_title">Mine fugleartar</title>
     <link rel="icon" href="/favicon.png" type="image/png" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <link rel="manifest" href="/manifest.json">
@@ -50,55 +50,54 @@
     <script src="/js/theme.js"></script>
     <div class="shell">
       <header>
-        <h1>🐦 Mine fuglearter</h1>
-        <a href="/artsobservasjoner.html" class="back-link">← Tilbake</a>
+        <h1 data-i18n="mine_arter.heading">🐦 Mine fugleartar</h1>
+        <a href="/artsobservasjoner.html" class="back-link" data-i18n="mine_arter.back_link">← Attende</a>
       </header>
-      <nav class="faner" aria-label="Periode">
-        <a id="fane-totalt" href="/mine-arter.html?periode=totalt">Totalt</a>
-        <a id="fane-aar" href="/mine-arter.html?periode=aar">I år</a>
+      <nav class="faner" aria-label="Periode" data-i18n-attr="aria-label:mine_arter.period_aria">
+        <a id="fane-totalt" href="/mine-arter.html?periode=totalt" data-i18n="mine_arter.tab_total">Totalt</a>
+        <a id="fane-aar" href="/mine-arter.html?periode=aar" data-i18n="mine_arter.tab_year">I år</a>
       </nav>
       <div class="verktoy">
         <span id="antall"></span>
-        <label>Sorter
+        <label><span data-i18n="mine_arter.sort_label">Sorter</span>
           <select id="sortering">
-            <option value="dato">Nyeste først</option>
-            <option value="sjelden">Sjeldneste først</option>
-            <option value="navn">Alfabetisk</option>
+            <option value="dato" data-i18n="mine_arter.sort_date">Nyaste fyrst</option>
+            <option value="sjelden" data-i18n="mine_arter.sort_rare">Sjeldnaste fyrst</option>
+            <option value="navn" data-i18n="mine_arter.sort_name">Alfabetisk</option>
           </select>
         </label>
       </div>
       <p class="forklaring">
-        <span><span class="prikk sjelden"></span>Sjelden: under 1 000 funn i Norge</span>
-        <span><span class="prikk faatallig"></span>Fåtallig: under 10 000</span>
+        <span><span class="prikk sjelden"></span><span data-i18n="mine_arter.legend_rare">Sjeldan: under 1 000 funn i Noreg</span></span>
+        <span><span class="prikk faatallig"></span><span data-i18n="mine_arter.legend_scarce">Fåtalig: under 10 000</span></span>
       </p>
-      <div id="melding" role="status" aria-live="polite">⏳ Henter fra Artsobservasjoner …</div>
+      <div id="melding" role="status" aria-live="polite" data-i18n="mine_arter.loading">⏳ Hentar frå Artsobservasjoner …</div>
       <ol id="liste"></ol>
     </div>
 
     <script type="module">
       import './js/offline-db.js?v=v1.75.5';
       import { hasActiveAoLogin, postAoMedFornyelse } from './js/api.js?v=v1.75.5';
+      import { t, applyTranslations, getLanguage } from './js/i18n.js?v=v1.75.5';
+      import { speciesDisplayName } from './js/storage.js?v=v1.75.5';
+      import { getSpeciesMeta, translateDedicatedSubspeciesToNynorsk } from './js/species_offline.js?v=v1.75.5';
 
-      // Sjeldenhet = antall registreringer i Norge (antallFunn i den lokale artslista).
+      // Sjeldanheit = antal registreringar i Noreg (antallFunn i den lokale artslista).
       const SJELDEN_UNDER = 1000;
       const FAATALLIG_UNDER = 10000;
 
       const params = new URLSearchParams(location.search);
       const periode = params.get('periode') === 'aar' ? 'aar' : 'totalt';
       const iAar = new Date().getFullYear();
-      document.getElementById('fane-aar').textContent = `I år (${iAar})`;
       document.getElementById(periode === 'aar' ? 'fane-aar' : 'fane-totalt').setAttribute('aria-current', 'page');
-      document.title = periode === 'aar' ? `Mine fuglearter ${iAar}` : 'Mine fuglearter';
 
       const melding = document.getElementById('melding');
       const liste = document.getElementById('liste');
       const sortering = document.getElementById('sortering');
+      const antallEl = document.getElementById('antall');
       let arter = [];
       let funn = new Map();
-
-      const tokens = () => {
-        try { return JSON.parse(localStorage.getItem('ao_tokens') || '{}'); } catch { return {}; }
-      };
+      let meldingTilstand = 'loading';
 
       const hent = () => postAoMedFornyelse('/api/ao-my-species-list', { aar: periode === 'aar' ? iAar : null });
 
@@ -109,12 +108,91 @@
         return null;
       }
 
+      function artVisingsnavn(art) {
+        return speciesDisplayName(art) || art.navn || '';
+      }
+
+      function berikMedLokalArtsliste(raaArter, data) {
+        const byId = new Map();
+        const byLatin = new Map();
+        const byNob = new Map();
+        for (const rad of (Array.isArray(data) ? data : [])) {
+          if (!rad || typeof rad !== 'object') continue;
+          const nno = rad.nameNno || rad.nynorsk || null;
+          if (rad.taxonId != null && nno) byId.set(String(rad.taxonId), nno);
+          const latin = (rad.latinName || rad.latin || '').trim().toLowerCase();
+          if (latin && nno) byLatin.set(latin, nno);
+          const nob = (rad.nameNob || rad.norwegian || '').trim().toLowerCase();
+          if (nob && nob !== 'nan' && nno) byNob.set(nob, nno);
+        }
+
+        return raaArter.map((art) => {
+          const kopi = {
+            ...art,
+            taxonName: art.taxonName || art.navn || '',
+            nameNob: art.nameNob || art.navn || '',
+            scientificName: art.scientificName || art.latin || '',
+          };
+          if (!kopi.nynorsk && !kopi.nameNno) {
+            const tid = kopi.taxonId != null ? String(kopi.taxonId) : '';
+            const latinKey = (kopi.latin || '').trim().toLowerCase();
+            const nobKey = (kopi.navn || '').trim().toLowerCase();
+            let nno = (tid && byId.get(tid)) || (latinKey && byLatin.get(latinKey)) || (nobKey && byNob.get(nobKey)) || null;
+            if (!nno && kopi.navn) {
+              const trans = translateDedicatedSubspeciesToNynorsk(kopi.navn);
+              if (trans && trans.toLowerCase() !== kopi.navn.toLowerCase()) {
+                nno = trans;
+              }
+            }
+            if (nno) {
+              kopi.nynorsk = nno;
+              kopi.nameNno = nno;
+            }
+          }
+          return kopi;
+        });
+      }
+
+      function oppdaterMelding() {
+        if (meldingTilstand === 'loading') {
+          melding.textContent = t('mine_arter.loading');
+        } else if (meldingTilstand === 'not_logged_in') {
+          melding.innerHTML = t('mine_arter.not_logged_in');
+        } else if (meldingTilstand === 'login_expired') {
+          melding.innerHTML = t('mine_arter.login_expired');
+        } else if (meldingTilstand === 'fetch_failed') {
+          melding.textContent = t('mine_arter.fetch_failed');
+        } else if (meldingTilstand === 'network_error') {
+          melding.textContent = t('mine_arter.network_error');
+        } else if (meldingTilstand === 'loaded') {
+          melding.textContent = arter.length ? '' : t(periode === 'aar' ? 'mine_arter.empty_year' : 'mine_arter.empty_total');
+        }
+      }
+
+      function oppdaterAntall() {
+        if (meldingTilstand !== 'loaded') {
+          antallEl.textContent = '';
+          return;
+        }
+        const sjeldne = arter.filter((a) => nivaa(funn.get(a.taxonId)) === 'sjelden').length;
+        const artTekst = arter.length === 1
+          ? t('mine_arter.species_singular')
+          : t('mine_arter.species_plural', { n: arter.length });
+        const sjeldneTekst = sjeldne
+          ? ` · ${sjeldne === 1 ? t('mine_arter.rare_singular') : t('mine_arter.rare_plural', { n: sjeldne })}`
+          : '';
+        antallEl.textContent = artTekst + sjeldneTekst;
+      }
+
       function tegn() {
+        const lang = getLanguage();
+        const sortLocale = lang === 'nn' ? 'nn' : 'nb';
+        const numLocale = lang === 'nn' ? 'nn-NO' : 'nb-NO';
         const sortert = [...arter];
         if (sortering.value === 'sjelden') {
           sortert.sort((a, b) => (funn.get(a.taxonId) ?? Infinity) - (funn.get(b.taxonId) ?? Infinity));
         } else if (sortering.value === 'navn') {
-          sortert.sort((a, b) => a.navn.localeCompare(b.navn, 'nb'));
+          sortert.sort((a, b) => artVisingsnavn(a).localeCompare(artVisingsnavn(b), sortLocale));
         }
         liste.replaceChildren(...sortert.map((art) => {
           const li = document.createElement('li');
@@ -124,7 +202,7 @@
           const venstre = document.createElement('div');
           const navn = document.createElement('span');
           navn.className = 'art-navn';
-          navn.textContent = art.navn;
+          navn.textContent = artVisingsnavn(art);
           const latin = document.createElement('span');
           latin.className = 'art-latin';
           latin.textContent = art.latin;
@@ -140,7 +218,8 @@
           if (klasse) {
             const s = document.createElement('span');
             s.className = 'art-sjeldenhet';
-            s.textContent = `${klasse === 'sjelden' ? 'sjelden' : 'fåtallig'} · ${antall.toLocaleString('nb-NO')} funn`;
+            const statusTekst = klasse === 'sjelden' ? t('mine_arter.status_rare') : t('mine_arter.status_scarce');
+            s.textContent = `${statusTekst} · ${antall.toLocaleString(numLocale)} ${t('mine_arter.finds_label')}`;
             hoyre.append(s);
           }
           li.append(venstre, hoyre);
@@ -148,11 +227,26 @@
         }));
       }
 
+      function oppdaterSprakOgVisning() {
+        document.documentElement.lang = getLanguage();
+        applyTranslations(document);
+        document.getElementById('fane-aar').textContent = t('mine_arter.tab_year_num', { year: iAar });
+        document.title = periode === 'aar'
+          ? t('mine_arter.page_title_year', { year: iAar })
+          : t('mine_arter.page_title');
+        oppdaterMelding();
+        oppdaterAntall();
+        if (meldingTilstand === 'loaded') tegn();
+      }
+
+      oppdaterSprakOgVisning();
       sortering.addEventListener('change', tegn);
+      document.addEventListener('i18n:language-changed', oppdaterSprakOgVisning);
 
       (async () => {
         if (!hasActiveAoLogin()) {
-          melding.innerHTML = 'Logg inn med Artsobservasjoner-kontoen din for å se artene. <a href="/profil.html">Gå til innlogging →</a>';
+          meldingTilstand = 'not_logged_in';
+          oppdaterMelding();
           return;
         }
         try {
@@ -162,20 +256,37 @@
           ]);
           funn = new Map((Array.isArray(data) ? data : []).filter((a) => a.taxonId).map((a) => [a.taxonId, a.antallFunn]));
           if (svar && svar.needsLogin) {
-            melding.innerHTML = 'Innloggingen hos Artsobservasjoner er utløpt. <a href="/profil.html">Logg inn på nytt →</a>';
+            meldingTilstand = 'login_expired';
+            oppdaterMelding();
             return;
           }
           if (!svar || !Array.isArray(svar.arter)) {
-            melding.textContent = 'Fikk ikke hentet artene fra Artsobservasjoner. Prøv igjen litt senere.';
+            meldingTilstand = 'fetch_failed';
+            oppdaterMelding();
             return;
           }
-          arter = svar.arter;
-          melding.textContent = arter.length ? '' : (periode === 'aar' ? 'Ingen fuglearter registrert i år ennå.' : 'Ingen fuglearter registrert ennå.');
-          const sjeldne = arter.filter((a) => nivaa(funn.get(a.taxonId)) === 'sjelden').length;
-          document.getElementById('antall').textContent = `${arter.length} arter` + (sjeldne ? ` · ${sjeldne} sjeldne` : '');
+          arter = berikMedLokalArtsliste(svar.arter, data);
+          // Fallback for eventuelle underartar som ikkje trefte direkte i data-oppslaget
+          const manglarNno = arter.filter((a) => !a.nynorsk && !a.nameNno && (a.latin || a.navn));
+          if (manglarNno.length) {
+            await Promise.all(manglarNno.map(async (art) => {
+              try {
+                const meta = await getSpeciesMeta(art.latin, art.navn);
+                const nno = meta && (meta.nameNno || meta.nynorsk);
+                if (nno) {
+                  art.nynorsk = nno;
+                  art.nameNno = nno;
+                }
+              } catch {}
+            }));
+          }
+          meldingTilstand = 'loaded';
+          oppdaterMelding();
+          oppdaterAntall();
           tegn();
         } catch {
-          melding.textContent = 'Fikk ikke hentet artene. Sjekk nettforbindelsen og prøv igjen.';
+          meldingTilstand = 'network_error';
+          oppdaterMelding();
         }
       })();
     </script>

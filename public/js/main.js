@@ -19,9 +19,9 @@ import { logPageView, loadActivities, fetchAoSites, ensureAoPrivateSites, getCac
 // altså hele appen, se samme fallgruve for map.js/location.js (v1.53.15) og
 // sjekklisten i CLAUDE.md. Bump SAMTIDIG som index.html sin egen ?v=-tag for
 // main.js, hver gang storage.js får en ny eksport main.js begynner å bruke.
-import { loadObservations, saveObservations, loadAoSearchRadius, saveAoSearchRadius, loadLocationSortMode, saveLocationSortMode, loadAoDirectAutoClear, saveAoDirectAutoClear, saveLastKnownPosition, loadLastKnownPosition, saveCurrentPlace, loadCurrentPlace, clearCurrentPlace, activityDisplayName, lesArbeidslisteForOverforing, loadAllowUnknownCount, loadAllowEstimatedCount, leggTilMedobservatorer } from './storage.js?v=v1.75.5';
+import { loadObservations, saveObservations, loadAoSearchRadius, saveAoSearchRadius, loadLocationSortMode, saveLocationSortMode, loadAoDirectAutoClear, saveAoDirectAutoClear, saveLastKnownPosition, loadLastKnownPosition, saveCurrentPlace, loadCurrentPlace, clearCurrentPlace, activityDisplayName, speciesDisplayName, lesArbeidslisteForOverforing, loadAllowUnknownCount, loadAllowEstimatedCount, leggTilMedobservatorer } from './storage.js?v=v1.75.5';
 import { setStatus, setLocationStatus, showToast, showOfflineNotAvailableDialog, haversine, MODE_SPLASH_DURATION_MS } from './ui.js?v=v1.75.13';
-import { t, applyTranslations, getLanguage, setLanguage } from './i18n.js?v=v1.75.5';
+import { t, applyTranslations } from './i18n.js?v=v1.75.5';
 import { DEFAULT_MAP_CENTER, setAoSiteSuggestions, initLocation, openMap, openMapPage, updateCreateSiteBtnVisibility, initCreateSite } from './location.js?v=v1.75.5';
 // Versjonert import: observations.js sitt eget innhold (ikke bare hvilke
 // eksporter den har) endret seg vesentlig i dag (speciesDisplayName-bruk i
@@ -74,6 +74,7 @@ import { initTale } from './tale.js?v=v1.75.25';
 import { initAoStatus } from './ao-status.js?v=v1.75.5';
 import { aktiveEmner } from './push-varsel.js?v=v1.75.5';
 import { initFeltLayout } from './felt-layout.js?v=0.3.5';
+import { berikArterMedNynorsk } from './species_offline.js?v=v1.75.5';
 
 // ============================================================
 // Applikasjonstilstand (fugl = '8'; andre artsgrupper lever i arter.html)
@@ -353,10 +354,21 @@ function avsluttEtterregistrering() {
   oppdaterEtterregMerke();
 }
 
+function berikObservasjonerMedNynorsk() {
+  const arter = appState.observations.map((o) => o && o.species).filter(Boolean);
+  if (!arter.length) return;
+  berikArterMedNynorsk(arter, '8')
+    .then((endret) => {
+      if (endret) doRenderObservations();
+    })
+    .catch(() => {});
+}
+
 function loadState() {
   const loaded = loadObservations();
   appState.observations.splice(0, appState.observations.length);
   loaded.forEach(o => appState.observations.push(o));
+  berikObservasjonerMedNynorsk();
 
   const last = appState.observations[appState.observations.length - 1];
   if (last && last.placeName) {
@@ -700,6 +712,7 @@ async function pollFellestur() {
   if (JSON.stringify(flettet) !== JSON.stringify(appState.observations)) {
     appState.observations.splice(0, appState.observations.length, ...flettet);
     doRenderObservations();
+    berikObservasjonerMedNynorsk();
   }
 }
 
@@ -2154,6 +2167,13 @@ document.addEventListener('i18n:language-changed', () => {
   updateSectionStates(appState, dom);
   oppdaterFugleAktivitetsOversettelser();
   renderActivityPills(dom, commitFromActivity, '8');
+  if (appState.selectedSpecies && dom.input && dom.input.value.trim()) {
+    dom.input.value = speciesDisplayName(appState.selectedSpecies) || appState.selectedSpecies.taxonName || '';
+  }
+  if (Array.isArray(appState.currentResults) && appState.currentResults.length > 0) {
+    renderResults(appState, dom);
+  }
+  doRenderObservations();
 });
 
 // Gjenopprettet fra bfcache (tilbake-knappen) eller vanlig navigasjon —
@@ -2200,31 +2220,6 @@ window.addEventListener('DOMContentLoaded', () => {
   setupOfflineDisabledInterceptors();
   updateAoDirectVisibility();
   setupFellesturBanner();
-  const langMenuBtn = document.getElementById('lang-menu-btn');
-  if (langMenuBtn) {
-    const syncLangMenuBtn = () => {
-      const lang = getLanguage();
-      const flagEl = document.getElementById('lang-menu-flag');
-      const lblEl = document.getElementById('lang-menu-label');
-      if (flagEl) {
-        flagEl.innerHTML =
-          lang === 'nb'
-            ? '<img src="/assets/aistudio/image_8a59cc59.png" width="18" height="16" alt="" style="display:block;border-radius:2px;object-fit:contain;">'
-            : '<svg viewBox="0 0 22 16" width="18" height="14" style="display:block;border-radius:2px;" aria-hidden="true"><rect width="22" height="16" rx="2" fill="#ba0c2f"/><rect x="6" width="4" height="16" fill="#ffffff"/><rect y="6" width="22" height="4" fill="#ffffff"/><rect x="7" width="2" height="16" fill="#00205b"/><rect y="7" width="22" height="2" fill="#00205b"/></svg>';
-      }
-      if (lblEl) {
-        lblEl.textContent = t(lang === 'nb' ? 'settings.language.nb' : 'settings.language.nn');
-      }
-      const aria = t(lang === 'nb' ? 'felt.lang.aria_nb' : 'felt.lang.aria_nn');
-      langMenuBtn.setAttribute('aria-label', aria);
-      langMenuBtn.title = aria;
-    };
-    syncLangMenuBtn();
-    document.addEventListener('i18n:language-changed', syncLangMenuBtn);
-    langMenuBtn.addEventListener('click', () => {
-      setLanguage(getLanguage() === 'nn' ? 'nb' : 'nn');
-    });
-  }
   const autoOpenSearch = Boolean(appState.pendingMapLocationOpenSearch);
   delete appState.pendingMapLocationOpenSearch;
   initFeltLayout(appState, dom, callbacks, { autoOpenSearch });

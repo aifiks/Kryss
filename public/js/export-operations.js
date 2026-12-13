@@ -4,7 +4,7 @@
 
 import { toCsv } from './observations.js?v=0.3.3';
 import { flashButton, showToast } from './ui.js';
-import { appendSentBatch, loadAoDirectAutoClear, isNynorsk } from './storage.js';
+import { appendSentBatch, loadAoDirectAutoClear, isNynorsk, speciesDisplayName } from './storage.js';
 import { aoAuthBody, loadSpeciesGroupsIndex } from './api.js?v=v1.75.5';
 import { t } from './i18n.js?v=v1.75.5';
 import { isOfflineMode } from './offline-db.js';
@@ -772,7 +772,7 @@ export async function handleDirectSend(observations, dom, callbacks) {
 
   const future = _findFutureObservation(observations);
   if (future) {
-    const navn = (future.species && future.species.taxonName) || t('export.future_obs_fallback');
+    const navn = speciesDisplayName(future.species) || (future.species && future.species.taxonName) || t('export.future_obs_fallback');
     dom.aoDirectStatus.style.cssText = `display:block;margin-top:8px;padding:10px;border-radius:8px;font-size:0.9rem;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:${_statusColor('error')};`;
     dom.aoDirectStatus.textContent = t('export.future_obs_error', { name: navn });
     return;

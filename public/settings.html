@@ -8,7 +8,7 @@
     <link rel="icon" href="/favicon.png" type="image/png" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <link rel="manifest" href="/manifest.json">
-    <link rel="stylesheet" href="style.css?v=0.4.4" />
+    <link rel="stylesheet" href="style.css?v=0.4.5" />
       <style>
         .settings-card {
           background: var(--card-bg, #111827);
@@ -351,6 +351,11 @@
         <div id="whisper-error-box" class="whisper-error" role="alert"></div>
       </section>
 
+      <div class="settings-row" id="language-setting-row" style="flex-direction: column; align-items: flex-start; gap: 10px; display: flex;">
+        <span class="settings-label" data-i18n="settings.language.label">Språk</span>
+        <div class="theme-seg" id="lang-seg" role="radiogroup" aria-label="Språk" data-i18n-attr="aria-label:settings.language.label"></div>
+      </div>
+
       <div class="settings-row" id="hand-setting-row" style="flex-direction: column; align-items: flex-start; gap: 10px; display: flex;">
         <span class="settings-label" data-i18n="settings.hand.label">Tommelgrep (for Tommel-layout)</span>
         <div class="theme-seg" id="hand-seg" role="radiogroup" aria-label="Tommelgrep" data-i18n-attr="aria-label:settings.hand.label">
@@ -564,7 +569,7 @@
         clearAllOfflineData,
         clearAppCachesPreservingMapTiles,
       } from './js/offline-db.js?v=v1.75.5';
-      import { t, applyTranslations, getLanguage } from './js/i18n.js?v=v1.75.5';
+      import { t, applyTranslations, getLanguage, setLanguage, getAvailableLanguages } from './js/i18n.js?v=v1.75.5';
       import { initWhisperSettingsUI } from './js/whisper-settings-ui.js';
       initWhisperSettingsUI();
 
@@ -582,7 +587,37 @@
       }
 
       applyTranslations();
+      document.documentElement.lang = getLanguage();
       document.title = t('settings.page_title');
+
+      // Språkveljar (nn / nb)
+      const langSeg = document.getElementById('lang-seg');
+      function renderLangSetting() {
+        if (!langSeg) return;
+        const activeLang = getLanguage();
+        langSeg.innerHTML = '';
+        getAvailableLanguages().forEach(({ code, label }) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'theme-seg-btn';
+          btn.dataset.langValue = code;
+          btn.setAttribute('role', 'radio');
+          btn.setAttribute('aria-checked', code === activeLang ? 'true' : 'false');
+          btn.textContent = label;
+          btn.addEventListener('click', () => {
+            if (getLanguage() !== code) {
+              setLanguage(code);
+            }
+          });
+          langSeg.appendChild(btn);
+        });
+      }
+      renderLangSetting();
+      document.addEventListener('i18n:language-changed', () => {
+        document.documentElement.lang = getLanguage();
+        document.title = t('settings.page_title');
+        renderLangSetting();
+      });
 
       // --- Lagring / Offline-data ---
       const storageStatsEl = document.getElementById('offline-storage-stats');

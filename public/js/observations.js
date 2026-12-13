@@ -2,7 +2,7 @@
  * Observations-modul for håndtering av observasjoner og CSV-eksport
  */
 
-import { defaultCoObservers, loadMedobs, speciesDisplayName, activityDisplayName, activityBokmalName, ageDisplayName, ageBokmalName, genderDisplayName, genderBokmalName, unitDisplayName, unitBokmalName, discoveryMethodDisplayName, discoveryMethodBokmalName, loadAllowUnknownCount } from './storage.js?v=v1.75.5';
+import { defaultCoObservers, loadMedobs, speciesDisplayName, activityDisplayName, activityBokmalName, ageDisplayName, ageBokmalName, genderDisplayName, genderBokmalName, unitDisplayName, unitBokmalName, discoveryMethodDisplayName, discoveryMethodBokmalName, loadAllowUnknownCount, isNynorsk } from './storage.js?v=v1.75.5';
 import { showToast } from './ui.js';
 import { t } from './i18n.js?v=v1.75.5';
 import { toLocalISOString } from './utils.js';
@@ -57,12 +57,13 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
     groups[idx].items.push(obs);
   });
   
-  // Sorter obs alfabetisk på art innenfor hver gruppe
+  // Sorter obs alfabetisk på aktivt visingsnamn innanfor kvar gruppe
+  const sortLocale = isNynorsk() ? 'nn' : 'nb';
   groups.forEach(group => {
     group.items.sort((a, b) => {
-      const an = (a.species && a.species.taxonName) ? a.species.taxonName.toLowerCase() : '';
-      const bn = (b.species && b.species.taxonName) ? b.species.taxonName.toLowerCase() : '';
-      return an.localeCompare(bn, 'nb');
+      const an = (speciesDisplayName(a.species) || (a.species && a.species.taxonName) || '').toLowerCase();
+      const bn = (speciesDisplayName(b.species) || (b.species && b.species.taxonName) || '').toLowerCase();
+      return an.localeCompare(bn, sortLocale);
     });
   });
 

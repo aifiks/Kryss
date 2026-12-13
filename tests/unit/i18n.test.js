@@ -146,6 +146,9 @@ describe('nb.js og nn.js har samme nøkler', () => {
   });
 });
 
+import fs from 'fs';
+import path from 'path';
+
 describe('getAvailableLanguages()', () => {
   it('lister nb og nn med lesbare navn', () => {
     const langs = i18n.getAvailableLanguages();
@@ -155,3 +158,62 @@ describe('getAvailableLanguages()', () => {
     ]);
   });
 });
+
+describe('nynorsk rettskriving og grensesnitt', () => {
+  it('bruker aldri bokmålsordet "hos" i nynorsk-ordlista eller nynorsk hjelpetekst', () => {
+    const nnHits = Object.entries(nn).filter(([, val]) => /\bhos\b/i.test(String(val)));
+    expect(nnHits).toEqual([]);
+
+    const helpHtml = fs.readFileSync(path.resolve(__dirname, '../../public/help.html'), 'utf-8');
+    const nnTemplate = helpHtml.split('<template id="help-card-nn">')[1] || '';
+    expect(/\bhos\b/i.test(nnTemplate)).toBe(false);
+    expect(helpHtml).not.toContain('Tema &amp; språk');
+  });
+
+  it('mine-arter.html bruker nynorsk hovudspråk, i18n-nøklar og speciesDisplayName', () => {
+    const mineArterHtml = fs.readFileSync(path.resolve(__dirname, '../../public/mine-arter.html'), 'utf-8');
+    expect(mineArterHtml).toContain('<html lang="nn">');
+    expect(mineArterHtml).toContain('speciesDisplayName');
+    expect(mineArterHtml).toContain('translateDedicatedSubspeciesToNynorsk');
+    expect(mineArterHtml).toContain('data-i18n="mine_arter.heading"');
+    expect(mineArterHtml).not.toContain('Mine fuglearter – Artsobservasjoner');
+  });
+
+  it('norske_arter.json har nynorske namn for tidlegare manglande og ub.-oppføringar', () => {
+    const raw = fs.readFileSync(path.resolve(__dirname, '../../public/data/norske_arter.json'), 'utf-8');
+    const data = JSON.parse(raw);
+    const byNor = new Map(data.map((s) => [String(s.norwegian || '').toLowerCase(), s]));
+
+    expect(byNor.get('gulnesealbatross')?.nynorsk).toBe('gulnasealbatross');
+    expect(byNor.get('gråflankefluesnapper')?.nynorsk).toBe('gråflankeflugesnappar');
+    expect(byNor.get('hvitkinnand')?.nynorsk).toBe('kvitkinnand');
+    expect(byNor.get('ub. grå-/sildemåke')?.nynorsk).toBe('ub. grå-/sildemåse');
+    expect(byNor.get('måkefamilien')?.nynorsk).toBe('måsefamilien');
+  });
+
+  it('berikArterMedNynorsk fyller ut nynorsk visingsnamn utan å røra kanonisk taxonName', async () => {
+    const origFetch = globalThis.fetch;
+    const sampleJson = [
+      { norwegian: 'Kjøttmeis', nynorsk: 'Kjøtmeis', nameNno: 'Kjøtmeis', nameNob: 'Kjøttmeis', latin: 'Parus major', isSub: false },
+    ];
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true,
+      json: async () => sampleJson,
+    }));
+    try {
+      vi.resetModules();
+      const { berikArterMedNynorsk } = await import('../../public/js/species_offline.js');
+      const speciesList = [
+        { taxonName: 'Kjøttmeis', scientificName: 'Parus major' },
+      ];
+      const changed = await berikArterMedNynorsk(speciesList);
+      expect(changed).toBe(true);
+      expect(speciesList[0].taxonName).toBe('Kjøttmeis');
+      expect(speciesList[0].nynorsk).toBe('Kjøtmeis');
+      expect(speciesList[0].nameNno).toBe('Kjøtmeis');
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+});
+

@@ -1,5 +1,13 @@
 # Endringslogg – Kryss
 
+## [0.4.5] - 2026-12-13
+### Retta
+- Sørga for at artsnamn alltid vert viste på nynorsk i grensesnittet når appen er i nynorskmodus — også i sjeldenheitsfeiring, observasjonsliste, sortering, fellestur, AO-direktevisning og tidlegare lagra funn — medan kanoniske bokmålsnamn framleis blir brukte ved eksport til Artsobservasjoner.
+- Fylt ut manglande nynorske artsnamn og retta bokmålsrester på `ub.`- og familiegrupper i den lokale artslista, pluss omsett heile «Mine fugleartar»-sida til nynorsk med nynorske fuglenamn.
+- Retta alle nynorske førekomstar av «hos» til «hjå» i ordlista og hjelpesida.
+### Endra
+- Fjerna språkveljaren frå topplinja og toppmenyen og flytt han inn i «Innstillingar» (med tilpassa ikonoversikt på hjelpesida).
+
 ## [0.4.4] - 2026-12-13
 ### Endra
 - Frilagt vipe-logoen på hjelpesida i mørk modus utan kvit bakgrunnsramme, med reinsa kantar mot mørk bakgrunn og ein mjuk glød bak logoen for naturleg overgang.

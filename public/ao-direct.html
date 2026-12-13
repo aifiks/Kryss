@@ -398,7 +398,7 @@
         background: #ffffff !important; color: #1a1a1a !important; border-color: #cbd5e1 !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.4.4" />
+    <link rel="stylesheet" href="/style.css?v=0.4.5" />
   </head>
   <body>
     <script src="/js/theme.js"></script>
@@ -507,6 +507,8 @@
     <script type="module">
       import { fjernOverforingssesjon } from './js/arbeidsliste-sesjon.js';
       import { oppdaterAoTokensFraRespons } from './js/api.js';
+      import { speciesDisplayName, isNynorsk } from './js/storage.js?v=v1.75.5';
+      import { berikArterMedNynorsk } from './js/species_offline.js?v=v1.75.5';
       // Last observations fra localStorage
       let observations = [];
       try {
@@ -607,8 +609,9 @@
         }
       });
 
-      // Vis observasjoner
-      if (observations.length > 0) {
+      function renderObsList() {
+        obsList.innerHTML = '';
+        if (observations.length === 0) return;
         obsCount.textContent = `${observations.length} observasjon${observations.length !== 1 ? 'er' : ''} klar for import`;
         importBtn.disabled = false;
 
@@ -618,8 +621,8 @@
 
           const species = document.createElement('div');
           species.className = 'obs-species';
-          const speciesName = (obs.species && obs.species.taxonName)
-            ? obs.species.taxonName
+          const speciesName = (obs.species && typeof obs.species === 'object')
+            ? (speciesDisplayName(obs.species) || obs.species.taxonName || 'Ukjent art')
             : (obs.species || 'Ukjent art');
           species.textContent = speciesName;
 
@@ -631,7 +634,7 @@
           if (obs.activity) parts.push(obs.activity);
           if (obs.timestamp) {
             const d = new Date(obs.timestamp);
-            parts.push(d.toLocaleDateString('nb-NO'));
+            parts.push(d.toLocaleDateString(isNynorsk() ? 'nn-NO' : 'nb-NO'));
           }
           details.textContent = parts.join(' • ');
 
@@ -640,6 +643,17 @@
           obsList.appendChild(li);
         });
       }
+
+      // Vis observasjoner
+      if (observations.length > 0) {
+        renderObsList();
+        berikArterMedNynorsk(observations.map((o) => o && o.species).filter(Boolean), '8')
+          .then((endret) => {
+            if (endret) renderObsList();
+          })
+          .catch(() => {});
+      }
+      document.addEventListener('i18n:language-changed', renderObsList);
 
       // Auto-innlogging med lagret passord er fjerna av tryggingsomsyn
       async function ensureFreshLogin() {

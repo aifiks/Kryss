@@ -568,3 +568,100 @@ export async function findBokmalByNynorskTerm(term) {
 
   return [...matches];
 }
+
+const groupMetaCache = new Map();
+
+async function getGroupMetaIndex(speciesGroup) {
+  const gid = String(speciesGroup || '').trim();
+  if (!gid || gid === '8') return null;
+  if (groupMetaCache.has(gid)) return groupMetaCache.get(gid);
+  const list = await loadOfflineGroupSpecies(gid);
+  const byId = new Map();
+  const byLatin = new Map();
+  const byNob = new Map();
+  for (const art of list) {
+    if (!art || typeof art !== 'object') continue;
+    const nob = art.norwegian || art.nameNob;
+    const nno = art.nynorsk || art.nameNno;
+    const latin = art.latin || art.latinName;
+    const id = art.taxonId ?? art.id;
+    const meta = {
+      id,
+      taxonId: id,
+      nameNob: nob && nob !== 'nan' ? nob : null,
+      nameNno: nno || (nob && nob !== 'nan' ? nob : null),
+      nynorsk: nno || (nob && nob !== 'nan' ? nob : null),
+    };
+    if (id != null) byId.set(String(id), meta);
+    if (latin) byLatin.set(String(latin).trim().toLowerCase(), meta);
+    if (nob && nob !== 'nan') byNob.set(String(nob).trim().toLowerCase(), meta);
+  }
+  const idx = { byId, byLatin, byNob };
+  groupMetaCache.set(gid, idx);
+  return idx;
+}
+
+/**
+ * Berik artsobjekt (frå localStorage, fellestur, AO3/AO eller Mine fugleartar)
+ * med nynorsk visingsnamn utan å røra kanonisk `taxonName`/`navn`.
+ *
+ * @param {Array<object>} liste
+ * @param {string} [defaultGroupId='8']
+ * @returns {Promise<boolean>} true dersom minst eitt objekt fekk nynorsk namnedata
+ */
+export async function berikArterMedNynorsk(liste, defaultGroupId = '8') {
+  if (!Array.isArray(liste) || !liste.length) return false;
+  const trengerBerikelse = liste.filter(
+    (item) =>
+      item &&
+      typeof item === 'object' &&
+      !item.nynorsk &&
+      !item.nameNno &&
+      (item.scientificName || item.latinName || item.latin || item.taxonName || item.nameNob || item.norwegian || item.navn)
+  );
+  if (!trengerBerikelse.length) return false;
+
+  const berikEtt = async (item) => {
+    try {
+      const latin = item.scientificName || item.latinName || item.latin || '';
+      const nob = item.taxonName || item.nameNob || item.norwegian || item.navn || '';
+      const gid = String(item.speciesGroupId || defaultGroupId || '8').trim();
+      let meta = null;
+
+      if (gid && gid !== '8') {
+        const idx = await getGroupMetaIndex(gid);
+        if (idx) {
+          const tid = item.taxonId ?? item.id;
+          if (tid != null) meta = idx.byId.get(String(tid)) || null;
+          if (!meta && latin) meta = idx.byLatin.get(String(latin).trim().toLowerCase()) || null;
+          if (!meta && nob) meta = idx.byNob.get(String(nob).trim().toLowerCase()) || null;
+        }
+      } else {
+        meta = await getSpeciesMeta(latin, nob);
+      }
+
+      let nynorsk = (meta && (meta.nameNno || meta.nynorsk)) || null;
+      if (!nynorsk && latin && (!gid || gid === '8')) {
+        nynorsk = await getNynorskByLatin(latin);
+      }
+      if (!item.nameNob && ((meta && meta.nameNob) || nob)) {
+        item.nameNob = nob || meta.nameNob;
+      }
+      if (nynorsk) {
+        item.nynorsk = nynorsk;
+        item.nameNno = nynorsk;
+        return true;
+      }
+    } catch {
+      // Stille degradering: fell attende til bokmålsnamnet.
+    }
+    return false;
+  };
+
+  let endret = await berikEtt(trengerBerikelse[0]);
+  if (trengerBerikelse.length > 1) {
+    const resten = await Promise.all(trengerBerikelse.slice(1).map(berikEtt));
+    if (resten.some(Boolean)) endret = true;
+  }
+  return endret;
+}

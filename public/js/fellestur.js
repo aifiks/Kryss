@@ -14,7 +14,8 @@
  * Se docs/deling-av-observasjoner-plan.md for søsterfunksjonen "deling"
  * (read-only, én skriver) — fellestur er det motsatte: flere skrivere.
  */
-import { loadObservations, saveObservations, loadAllowUnknownCount } from './storage.js';
+import { loadObservations, saveObservations, loadAllowUnknownCount, speciesDisplayName } from './storage.js';
+import { berikArterMedNynorsk } from './species_offline.js?v=v1.75.5';
 import { resolveVisitIdForNewObservation } from './visits.js';
 import { hentAktivFellestur, settAktivFellestur, forlatFellestur, hentMittNavn, settMittNavn } from './fellestur-client.js';
 import { showToast } from './ui.js';
@@ -22,6 +23,9 @@ import { attachAoObserverAutocomplete } from './ao-observer-autocomplete.js';
 import { t, applyTranslations } from './i18n.js?v=v1.75.5';
 
 applyTranslations(); // oversetter statisk data-i18n-markup i fellestur.html (back-link, ingress)
+document.addEventListener('i18n:language-changed', () => {
+  if (state.tur) renderObsListe();
+});
 
 const POLL_MS = 12000;
 
@@ -491,8 +495,17 @@ function renderObsListe() {
     return;
   }
 
+  const utenNynorsk = obs.map((o) => o && o.species).filter((sp) => sp && !sp.nynorsk && !sp.nameNno);
+  if (utenNynorsk.length) {
+    berikArterMedNynorsk(utenNynorsk, '8')
+      .then((endret) => {
+        if (endret && state.tur) renderObsListe();
+      })
+      .catch(() => {});
+  }
+
   listeEl.innerHTML = obs.map((o) => {
-    const artNavn = (o.species && o.species.taxonName) || '';
+    const artNavn = speciesDisplayName(o.species) || (o.species && o.species.taxonName) || '';
     return `
     <div class="obs-rad" data-id="${attr(o.id)}">
       <div class="obs-art">

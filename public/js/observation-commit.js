@@ -382,7 +382,7 @@ export function commitObservation(state, dom, callbacks) {
 
   const etterLagring = utkastSignatur(state, dom);
   if (obs.rarityWarning) {
-    try { celebrateRareFind(obs.species.taxonName); } catch { /* Feiring er kosmetisk. */ }
+    try { celebrateRareFind(artNavnToast || obs.species.taxonName); } catch { /* Feiring er kosmetisk. */ }
   }
   showToast(t('registration.added', {
     count: count == null ? '' : `${count} `,
