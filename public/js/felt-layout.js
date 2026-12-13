@@ -1201,8 +1201,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         const strokeColor = resolveSiteStrokeColor(geo);
         const poly = L.polygon(latlngs, {
           color: strokeColor,
-          weight: 2.8,
-          opacity: 0.94,
+          weight: 1.5,
+          opacity: 0.9,
           fillColor: color,
           fillOpacity: isYellowSite(geo) ? 0.36 : 0.16,
           interactive: true,

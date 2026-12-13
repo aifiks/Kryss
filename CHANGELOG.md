@@ -1,5 +1,10 @@
 # Endringslogg – Kryss
 
+## [0.4.9] - 2026-12-13
+### Endra
+- Gjort strekane på ikkje-valde polygon i minikartet tynnare, slik at det valde polygonet står tydelegare fram.
+- Dobla pulseringsfarten på valde polygon i minikartet (`4,4 s` → `2,2 s`).
+
 ## [0.4.8] - 2026-12-13
 ### Endra
 - Lagt til ein mjuk gradient frå toppen og halvvegs ned bak vipe-logoen på hjelpesida i mørk modus for å få betre fram fuglen.

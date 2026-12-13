@@ -1599,6 +1599,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       expect(otherPolys[0].coords.length).toBe(3);
       expect(otherPolys[0].coords[0][0]).toBeCloseTo(59.79, 2); // Stort polygon først
       expect(otherPolys.every((p) => p.opts.pane === 'miniMapPolygonPane')).toBe(true);
+      expect(otherPolys.every((p) => p.opts.weight === 1.5)).toBe(true);
 
       // Punktmarkører ligger øverst i miniMapPointPane
       const otherDots = circleMarkerRecords.filter((d) => d.opts?.className === 'felt-mini-map-site-dot');
@@ -1618,6 +1619,8 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(css).toContain('felt-site-sonar-yellow');
     expect(css).toContain('felt-site-shape-breathe-yellow');
     expect(css).toContain('felt-site-radius-halo-pulse-yellow');
+    expect(css).toMatch(/\.felt-site-polygon-pulse\s*\{[^}]*2\.2s/);
+    expect(css).toMatch(/\.felt-site-polygon-halo\s*\{[^}]*2\.2s/);
     expect(css).toMatch(/body\.layout-tommel\.page-report\s+#loc-pinned\s+\.loc-pinned-map-btn[\s\S]*?display:\s*none\s*!important;/);
     expect(css).toMatch(/body\.layout-tommel\.page-report\s+#loc-pinned\s+\.loc-change-btn[\s\S]*?display:\s*none\s*!important;/);
     expect(css).toMatch(/\.felt-gender-svg[\s\S]*?stroke-width:\s*2\.5;/);

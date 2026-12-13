@@ -957,7 +957,7 @@ body.layout-tommel.page-report .felt-mini-map-card[data-site-color="#eab308"] .f
 }
 
 body.layout-tommel.page-report .felt-site-polygon-pulse {
-  animation: felt-site-polygon-breathe 4.4s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  animation: felt-site-polygon-breathe 2.2s cubic-bezier(0.37, 0, 0.63, 1) infinite;
 }
 
 body.layout-tommel.page-report .felt-mini-map-card[data-site-color="#eab308"] .felt-site-polygon-pulse {
@@ -966,7 +966,7 @@ body.layout-tommel.page-report .felt-mini-map-card[data-site-color="#eab308"] .f
 
 body.layout-tommel.page-report .felt-site-polygon-halo {
   filter: blur(4px);
-  animation: felt-site-polygon-halo-pulse 4.4s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  animation: felt-site-polygon-halo-pulse 2.2s cubic-bezier(0.37, 0, 0.63, 1) infinite;
 }
 
 body.layout-tommel.page-report .felt-mini-map-card[data-site-color="#eab308"] .felt-site-polygon-halo {
