@@ -1893,122 +1893,202 @@ body.theme-light #search:disabled::placeholder {
         outline-offset: 3px;
       }
 
-      /* Éngangs førstegangs-coachmark: spotlight på ① Lokasjon */
-      .card.coachmark-open {
-        position: relative;
+      /* Interaktiv omvising med spotlight (public/js/onboarding-tour.js).
+         Erstattar den gamle éin-stegs-coachmarken (.coachmark-*). */
+      .kt-root {
+        position: fixed;
+        inset: 0;
+        z-index: 20000;
+        box-sizing: border-box;
+        /* Safe-area-innrykk blir lesne av JS slik at boksen aldri hamnar under hakk/hjem-indikator. */
+        padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+        touch-action: none;
+        overscroll-behavior: contain;
+        -webkit-tap-highlight-color: transparent;
       }
 
-      /* Dim-overlay dekker hele kortet */
-      .coachmark-dim {
+      .kt-root [hidden] {
+        display: none !important;
+      }
+
+      .kt-dim {
         position: absolute;
         inset: 0;
-        z-index: 10000;
-        background: rgba(2, 6, 23, 0.74);
-        border-radius: inherit;
-        animation: coachmark-in 0.25s ease-out;
+        width: 100%;
+        height: 100%;
+        display: block;
+        pointer-events: none;
       }
 
-      /* Løfter ① Lokasjon over dim-overlayen med en lysende ring */
-      .section-lokasjon.coachmark-spot {
-        position: relative;
-        z-index: 10001;
+      .kt-dim-fill {
+        fill: rgba(2, 6, 23, 0.78);
       }
 
-      /* Chromium klipper legend-toppen hvis fieldsetet selv får solid bakgrunn
-         og box-shadow. Spotlight-bakgrunn og ring ligger derfor på en ::before.
-         Siden containing block i et <fieldset> starter under <legend>-høyden,
-         må topp-offsetten strekke seg opp over legenden (-22px) og flukte med
-         bunnen (0px) så rammen ikke blir forskjøvet nedover. */
-      .section-lokasjon.coachmark-spot::before {
-        content: '';
+      .kt-rings {
         position: absolute;
-        inset: var(--coachmark-spot-top, -22px) -4px var(--coachmark-spot-bottom, 0px) -4px;
-        z-index: -1;
-        border-radius: 14px;
-        /* Solid bakgrunn så den mørke dim-overlayen ikke skinner gjennom
-           den halvgjennomsiktige seksjonen — spotlighten skal poppe. */
-        background: #111c33;
-        box-shadow:
-          0 0 0 3px rgba(59, 130, 246, 0.9),
-          0 0 26px rgba(59, 130, 246, 0.5);
-        animation: coachmark-pulse 2s ease-in-out infinite;
+        inset: 0;
+        pointer-events: none;
       }
 
-      body.theme-light .section-lokasjon.coachmark-spot::before {
-        background: #eef4ff;
-      }
-
-      .coachmark-bubble {
+      .kt-ring {
         position: absolute;
-        z-index: 10002;
         box-sizing: border-box;
-        max-width: calc(100% - 12px);
-        padding: 16px 18px;
+        border: 2px solid var(--accent, #3b82f6);
+        border-radius: 14px;
+        box-shadow:
+          0 0 0 2px rgba(59, 130, 246, 0.35),
+          0 0 22px rgba(59, 130, 246, 0.55);
+        animation: kt-pulse 2s ease-in-out infinite;
+      }
+
+      .kt-card {
+        position: absolute;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        width: min(360px, calc(100% - 16px));
+        padding: 14px 16px 12px;
         border: 1px solid rgba(59, 130, 246, 0.6);
         border-radius: 14px;
         background: var(--card-bg, #111827);
-        color: var(--text);
+        color: var(--text, #e5e7eb);
         box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-        animation: coachmark-in 0.28s ease-out;
       }
 
-      /* Pil opp mot ① Lokasjon */
-      .coachmark-bubble::before {
+      .kt-card.kt-card-in {
+        animation: kt-in 0.25s ease-out;
+      }
+
+      /* Pil mot det opplyste området */
+      .kt-card::before {
         content: '';
+        display: none;
         position: absolute;
-        top: -8px;
-        left: 24px;
+        left: var(--kt-arrow-x, 24px);
         width: 14px;
         height: 14px;
+        margin-left: -7px;
         background: var(--card-bg, #111827);
-        border-left: 1px solid rgba(59, 130, 246, 0.6);
-        border-top: 1px solid rgba(59, 130, 246, 0.6);
+        border: 1px solid rgba(59, 130, 246, 0.6);
+      }
+
+      .kt-card[data-place='below']::before {
+        display: block;
+        top: -8px;
+        border-right: 0;
+        border-bottom: 0;
         transform: rotate(45deg);
       }
 
-      .coachmark-title {
+      .kt-card[data-place='above']::before {
         display: block;
-        font-size: 1.05rem;
+        bottom: -8px;
+        border-left: 0;
+        border-top: 0;
+        transform: rotate(45deg);
+      }
+
+      .kt-scroll {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        touch-action: pan-y;
+      }
+
+      .kt-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
         margin-bottom: 6px;
       }
 
-      .coachmark-body {
-        margin: 0 0 14px;
-        font-size: 0.9rem;
-        line-height: 1.45;
-        color: var(--text);
+      .kt-counter {
+        flex: 0 0 auto;
+        padding: 2px 9px;
+        border-radius: 999px;
+        background: rgba(59, 130, 246, 0.18);
+        color: var(--accent, #3b82f6);
+        font-size: 0.8rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
       }
 
-      .coachmark-button {
-        width: 100%;
+      .kt-title {
+        margin: 0;
+        font-size: 1.05rem;
+        line-height: 1.25;
+      }
+
+      .kt-body {
+        margin: 0;
+        font-size: 0.92rem;
+        line-height: 1.45;
+      }
+
+      .kt-footer {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 12px;
+      }
+
+      .kt-btn {
+        min-width: 44px;
         min-height: 44px;
-        border: 1px solid var(--accent);
+        padding: 0 14px;
+        border: 1px solid var(--border, #334155);
         border-radius: 10px;
-        background: var(--accent);
-        color: #fff;
+        background: transparent;
+        color: inherit;
+        font: inherit;
         font-size: 1rem;
-        font-weight: 700;
+        font-weight: 600;
         cursor: pointer;
       }
 
-      .coachmark-button:focus {
-        outline: 3px solid rgba(59, 130, 246, 0.32);
+      .kt-btn:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+
+      .kt-btn:focus-visible {
+        outline: 3px solid rgba(59, 130, 246, 0.45);
         outline-offset: 2px;
       }
 
-      @keyframes coachmark-in {
+      .kt-btn-primary {
+        margin-left: auto;
+        border-color: var(--accent, #3b82f6);
+        background: var(--accent, #3b82f6);
+        color: #fff;
+      }
+
+      .kt-btn-skip {
+        padding: 0 6px;
+        border-color: transparent;
+        color: var(--muted, #94a3b8);
+        font-size: 0.9rem;
+        font-weight: 500;
+        text-decoration: underline;
+      }
+
+      @keyframes kt-in {
         from { opacity: 0; transform: translateY(-6px); }
         to { opacity: 1; transform: translateY(0); }
       }
 
-      @keyframes coachmark-pulse {
-        0%, 100% { box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.9), 0 0 20px rgba(59, 130, 246, 0.4); }
-        50% { box-shadow: 0 0 0 4px rgba(59, 130, 246, 1), 0 0 34px rgba(59, 130, 246, 0.7); }
+      @keyframes kt-pulse {
+        0%, 100% { box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.35), 0 0 16px rgba(59, 130, 246, 0.4); }
+        50% { box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.5), 0 0 30px rgba(59, 130, 246, 0.7); }
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .section-lokasjon.coachmark-spot::before { animation: none; }
-        .coachmark-bubble { animation: none; }
+        .kt-ring,
+        .kt-card.kt-card-in {
+          animation: none;
+        }
       }
 
       .obs-meta {

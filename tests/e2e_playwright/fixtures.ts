@@ -5,7 +5,8 @@ import { CURRENT_NEWS_SPLASH, STORAGE_KEY as NEWS_STORAGE_KEY } from '../../publ
  * Delt test-fixture for hele E2E-suiten. Alle spec-filer bør importere
  * `test`/`expect` herfra i stedet for direkte fra '@playwright/test'.
  *
- * Auto-fixture: markerer nyhetsplashen («Nytt i Enkel-AO») som lest før hver
+ * Auto-fixture: markerer nyhetsplashen («Nytt i Enkel-AO») og omvisinga
+ * (`kryss_onboarding_done`, se public/js/onboarding-tour.js) som sett før hver
  * test. Den er et fullskjerms overlay som blokkerer klikk på resten av siden i
  * en frisk browser-kontekst. Henter id-en direkte fra kildefila i stedet for å
  * duplisere den her, slik at fixturen automatisk følger med når en ny nyhet
@@ -16,6 +17,8 @@ export async function merkIntroLest(mal: BrowserContext | Page) {
     ({ newsKey, newsId }) => {
       try {
         window.localStorage.setItem(newsKey, newsId);
+        // Omvisinga (spotlight) legger seg over hele siden for nye brukere.
+        window.localStorage.setItem('kryss_onboarding_done', '1');
       } catch {
         // localStorage kan være utilgjengelig i noen testkontekster.
       }

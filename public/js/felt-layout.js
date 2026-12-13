@@ -4863,6 +4863,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const icons = {
       transfer: menuIcon('<path d="M17 17h2a4 4 0 0 0 .7-7.9A5.5 5.5 0 0 0 9 7.2 4 4 0 0 0 5.4 15"/><path d="M12 12v9"/><path d="m9 15 3-3 3 3"/>'),
       help: menuIcon('<circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>'),
+      tour: menuIcon('<circle cx="12" cy="12" r="9"/><path d="m10 8.5 5.5 3.5-5.5 3.5z"/>'),
       about: menuIcon('<circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'),
       alerts: menuIcon('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'),
       account: menuIcon('<circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>'),
@@ -4902,6 +4903,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           <span class="felt-option-main">${icons.help}<span>${escapeHtml(t('index.help_link'))}</span></span>
           <span class="felt-option-sub">→</span>
         </a>
+        <button type="button" id="felt-m-tour" class="felt-option-btn">
+          <span class="felt-option-main">${icons.tour}<span>${escapeHtml(t('tour.menu_item'))}</span></span>
+          <span class="felt-option-sub">▶</span>
+        </button>
         <a href="/varsler.html" class="felt-option-btn">
           <span class="felt-option-main">${icons.alerts}<span>${escapeHtml(t('index.varsler_link'))}</span></span>
           <span class="felt-option-sub">→</span>
@@ -4923,6 +4928,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     `;
 
     openCustomSheet('menu', t('felt.sheet.menu_title'), html, (body) => {
+      // Omvisinga bor i onboarding-tour.js; ho lyttar på denne hendinga (løs kopling).
+      body.querySelector('#felt-m-tour')?.addEventListener('click', () => {
+        closeSheet();
+        document.dispatchEvent(new CustomEvent('kryss:start-tour'));
+      });
       body.querySelector('#felt-m-ao')?.addEventListener('click', (e) => {
         if (typeof isOfflineMode === 'function' && isOfflineMode()) {
           e.preventDefault();

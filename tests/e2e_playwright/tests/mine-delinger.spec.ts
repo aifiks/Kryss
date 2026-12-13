@@ -228,12 +228,7 @@ test.describe('Mine delinger', () => {
   test('lenken «🔗 Mine delinger» finnes på hovedsiden og leder til siden', async ({ page }) => {
     await page.goto(BASE);
 
-    // Førstegangs-coachmarken («👋 Start her») legger seg over resten av siden
-    // for helt nye brukere (tom arbeidsliste) — irrelevant for denne testen.
-    const coachmark = page.locator('.coachmark-button');
-    if (await coachmark.count()) {
-      await coachmark.click();
-    }
+    // Omvisinga er merka som sett av fixtures.ts, så ho blokkerer ikkje siden.
 
     const lenke = page.locator('a[href="/mine-delinger.html"]');
     await expect(lenke).toBeVisible();

@@ -1488,17 +1488,30 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(sheetBody.querySelector('a[href="/vilkar.html"]')).toBeNull();
     expect(sheetBody.querySelector('a[href="/changelog.html"]')).toBeNull();
 
-    // Sortert frå botnen til toppen: 1. Innstillingar, 2. Artsobservasjoner, 3. AO-konto, 4. Varsel, 5. Hjelp, 6. Om
+    // Sortert frå botnen til toppen: 1. Innstillingar, 2. Artsobservasjoner, 3. AO-konto, 4. Varsel, 5. Start omvising (knapp, ingen href), 6. Hjelp, 7. Om
     const menuItems = Array.from(sheetBody.querySelectorAll('.felt-option-btn'));
     expect(menuItems.map((el) => el.getAttribute('href'))).toEqual([
       '/om.html',
       '/help.html',
+      null,
       '/varsler.html',
       '/profil.html',
       '/artsobservasjoner.html',
       '/settings.html',
     ]);
     expect(menuItems.every((item) => item.querySelector('.felt-option-icon svg, .felt-option-icon img') !== null)).toBe(true);
+
+    // «Start omvising» lukkar arket og sender hendinga som onboarding-tour.js lyttar på
+    const tourBtn = sheetBody.querySelector('#felt-m-tour');
+    expect(tourBtn).toBe(menuItems[2]);
+    expect(tourBtn.textContent).toContain('Start omvising');
+    const tourStart = vi.fn();
+    document.addEventListener('kryss:start-tour', tourStart);
+    tourBtn.click();
+    document.removeEventListener('kryss:start-tour', tourStart);
+    expect(tourStart).toHaveBeenCalledTimes(1);
+    expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(true);
+    nav.querySelector('[data-felt-nav="menu"]').click();
 
     // Artsobservasjoner brukar same logo som vanleg modus
     const aoLink = sheetBody.querySelector('a[href="/artsobservasjoner.html"]');

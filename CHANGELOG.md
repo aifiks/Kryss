@@ -1,5 +1,14 @@
 # Endringslogg – Kryss
 
+## [0.7.0] - 2026-12-13
+### Lagt til
+- Interaktiv omvising med spotlight-overlegg på hovudsida (7 steg: modus og toppmeny, lokalitet og kart, artssøk og stemme, antal og detaljar, alder og kjønn, aktivitet og medobservatørar, sending/fellestur/meny) med Førre-, Neste- og Hopp over-knapp og stegteljar (1/7). Ho er skriven i ren JS/CSS utan eksterne avhengigheiter og fungerer offline.
+- Omvisinga opnar automatisk berre ved første besøk (`kryss_onboarding_done` i `localStorage`), og kan startast på nytt frå Meny → «Start omvising».
+- Omvisinga held det opplyste elementet og tekstboksen synlege på mobilskjerm (scrollar automatisk og vel plassering over/under), og følgjer tastatur (piltastar, Escape) og `prefers-reduced-motion`.
+
+### Endra
+- Fjerna dødt CSS frå den gamle éin-stegs-coachmarken (`.coachmark-*`); stilane for omvisinga ligg no i `7-page-specific.css` (`.kt-*`).
+
 ## [0.6.4] - 2026-12-13
 ### Retta
 - Nullstiller no aktivt valt privat lokalitet (`placeId > 0`) i minikartet, tømer lokalitetsfeltet i UI, fjernar markør/polygon og lagrar oppdatert tilstand straks dersom lokaliteten blir sletta på AO (utan å røra ålmenne lokalitetar eller usende lokalitetar med `placeId < 0`).

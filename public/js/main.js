@@ -73,7 +73,8 @@ import { initModalTastatur } from './modal-tastatur.js?v=v1.75.5';
 import { initTale } from './tale.js?v=v1.75.25';
 import { initAoStatus } from './ao-status.js?v=v1.75.5';
 import { aktiveEmner } from './push-varsel.js?v=v1.75.5';
-import { initFeltLayout } from './felt-layout.js?v=0.3.5';
+import { initFeltLayout } from './felt-layout.js?v=0.7.0';
+import { initOnboardingTour } from './onboarding-tour.js?v=0.7.0';
 import { berikArterMedNynorsk } from './species_offline.js?v=v1.75.5';
 
 // ============================================================
@@ -2239,6 +2240,7 @@ window.addEventListener('DOMContentLoaded', () => {
   const autoOpenSearch = Boolean(appState.pendingMapLocationOpenSearch);
   delete appState.pendingMapLocationOpenSearch;
   initFeltLayout(appState, dom, callbacks, { autoOpenSearch });
+  initOnboardingTour();
 
   // Hvis appen starter i Offline- eller Hybrid-modus, forhåndslast lagrede lokaliteter fra IndexedDB
   if (isOfflineMode() || isHybridMode()) {
