@@ -447,10 +447,10 @@ body.layout-tommel.page-report .tablet-layout {
   position: relative;
 }
 
-/* Øvre sone: minikart over heile ledig flate (lista og Send inn hentast via botnmenyen) */
+/* Øvre sone: minikart rett over innskrivingsfeltet for art (lista og Send inn hentast via botnmenyen) */
 body.layout-tommel.page-report .tablet-list-column {
-  flex: 1;
-  min-height: 0;
+  flex: 1 1 0;
+  min-height: clamp(195px, 30dvh, 250px);
   overflow: hidden;
   overscroll-behavior: contain;
   padding: 0 !important;
@@ -661,18 +661,18 @@ body.layout-tommel.page-report:not(.theme-light) .felt-mini-map-canvas .leaflet-
 body.layout-tommel.page-report .felt-mini-map-controls {
   position: absolute;
   top: auto;
-  bottom: 6px;
-  right: 7px;
+  bottom: 8px;
+  right: 8px;
   z-index: 1000;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 4px;
+  gap: 6px;
 }
 
 body.layout-tommel.page-report[data-hand="left"] .felt-mini-map-controls {
   right: auto;
-  left: 7px;
+  left: 8px;
   align-items: flex-start;
 }
 
@@ -680,7 +680,7 @@ body.layout-tommel.page-report .felt-mini-map-zoom-row {
   display: flex;
   flex-direction: row;
   align-items: flex-end;
-  gap: 4px;
+  gap: 6px;
 }
 
 body.layout-tommel.page-report[data-hand="left"] .felt-mini-map-zoom-row {
@@ -688,10 +688,10 @@ body.layout-tommel.page-report[data-hand="left"] .felt-mini-map-zoom-row {
 }
 
 body.layout-tommel.page-report .felt-mini-map-btn {
-  width: 28px;
-  height: 28px;
+  width: 40px;
+  height: 40px;
   padding: 0;
-  border-radius: 9px;
+  border-radius: 11px;
   border: 1px solid var(--felt-border-strong);
   background: var(--felt-surface);
   color: var(--felt-ink);
@@ -699,26 +699,26 @@ body.layout-tommel.page-report .felt-mini-map-btn {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
-  opacity: 0.94;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+  opacity: 0.95;
   transition: transform 0.14s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 body.layout-tommel.page-report .felt-mini-map-zoom-group {
-  width: 28px;
-  border-radius: 9px;
+  width: 40px;
+  border-radius: 11px;
   border: 1px solid var(--felt-border-strong);
   background: var(--felt-surface);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  opacity: 0.94;
+  opacity: 0.95;
 }
 
 body.layout-tommel.page-report .felt-mini-map-zoom-btn {
   width: 100%;
-  height: 25px;
+  height: 38px;
   border: none;
   border-radius: 0;
   background: transparent;
@@ -1217,7 +1217,10 @@ body.layout-tommel.page-report .section-liste .count-btn {
    ========================================================================== */
 
 body.layout-tommel.page-report .tablet-input-column {
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   position: relative;
   background: var(--felt-surface) !important;
   border-top: 1px solid var(--felt-border-strong) !important;
@@ -1227,6 +1230,8 @@ body.layout-tommel.page-report .tablet-input-column {
 }
 
 body.layout-tommel.page-report .section-observasjon {
+  flex: 0 1 auto;
+  min-height: 0;
   margin: 0 !important;
   padding: 0 !important;
   border: none !important;
@@ -1236,6 +1241,7 @@ body.layout-tommel.page-report .section-observasjon {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  overflow: visible;
 }
 
 body.layout-tommel.page-report .section-observasjon.dimmed {
@@ -1264,12 +1270,14 @@ body.layout-tommel.page-report .section-observasjon > .row:has(#medobs-open-btn)
 body.layout-tommel.page-report .results-anchor {
   position: relative;
   height: 0;
+  flex-shrink: 0;
   margin: 0 0 -6px 0 !important;
   order: 1;
 }
 
 body.layout-tommel.page-report #art-antall-row {
   order: 2;
+  flex-shrink: 0;
   margin: 0 !important;
   gap: 0 !important;
   align-items: center !important;
@@ -1280,6 +1288,7 @@ body.layout-tommel.page-report #rarity-warning,
 body.layout-tommel.page-report #gender-pair-hint,
 body.layout-tommel.page-report #empty-msg {
   order: 3;
+  flex-shrink: 0;
 }
 
 body.layout-tommel.page-report .felt-cockpit-grid {
@@ -1288,6 +1297,7 @@ body.layout-tommel.page-report .felt-cockpit-grid {
 
 body.layout-tommel.page-report .felt-thumb-kb-wrap {
   order: 5;
+  flex-shrink: 0;
 }
 
 /* Trefflista vokser ALLTID OPPOVER rett over artsnamnfeltet med beste treff (#1) nederst */
@@ -1664,9 +1674,20 @@ body.layout-tommel.page-report.felt-thumb-kb-open .felt-search-caret:not([hidden
    ========================================================================== */
 
 .felt-cockpit-grid {
+  flex: 0 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 5px 5px 0 0;
+  margin: -5px -5px 0 0;
+}
+
+.felt-cockpit-grid::-webkit-scrollbar {
+  display: none;
 }
 
 .felt-cockpit-top {
@@ -2868,7 +2889,12 @@ body.layout-tommel.page-report.felt-kb-open #datetime-fields {
   display: none !important;
 }
 
+body.layout-tommel.page-report.felt-thumb-kb-open .tablet-list-column {
+  min-height: 160px;
+}
+
 body.layout-tommel.page-report.felt-thumb-kb-open .tablet-input-column {
+  flex-shrink: 0;
   padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
@@ -2876,7 +2902,7 @@ body.layout-tommel.page-report.felt-thumb-kb-open #results.results {
   max-height: calc(100dvh - var(--felt-kb-h, 214px) - 130px) !important;
 }
 
-/* Systemtastatur på mobil: fest til visualViewport rett over OS-tastaturet */
+/* Systemtastatur på mobil: fest til visualViewport rett over OS-tastaturet og hald minikartet synleg over artsfeltet */
 body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) .shell.shell-main {
   position: fixed;
   left: 0;
@@ -2888,22 +2914,25 @@ body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) .shell.shel
 }
 
 body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) .app-header,
-body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) .tablet-list-column,
 body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) .felt-cockpit-grid {
   display: none !important;
 }
 
 body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) .tablet-layout {
-  flex-direction: column !important;
+  flex-direction: column-reverse !important;
+}
+
+body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) .tablet-list-column {
+  flex: 1 1 0;
+  min-height: 120px;
 }
 
 body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) .tablet-input-column {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  border-top: none !important;
+  border-top: 1px solid var(--felt-border-strong) !important;
   padding: 4px 10px 6px !important;
   overflow: visible;
 }
@@ -2913,6 +2942,23 @@ body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) #results.re
   top: auto !important;
   flex-direction: column-reverse !important;
   max-height: calc(var(--felt-vvh, 360px) - 60px) !important;
+}
+
+@media (max-height: 440px) {
+  body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) .felt-mini-map-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
+
+  body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) .felt-mini-map-zoom-group {
+    width: 34px;
+    border-radius: 9px;
+  }
+
+  body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) .felt-mini-map-zoom-btn {
+    height: 32px;
+  }
 }
 
 /* ==========================================================================

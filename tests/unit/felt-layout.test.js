@@ -2723,6 +2723,30 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       vi.useRealTimers();
     }
   });
+
+  it('held minikartet synleg over innskrivingsfeltet for art og gjer knappane i minikartet større', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildReportDom();
+    initFeltLayout({ observations: [], selectedSpecies: null }, dom, {});
+
+    const feltCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');
+
+    // Minikartet har garantert synleg minstehøgde over artsfeltet og skjules ikkje ved systemtastatur
+    expect(feltCss).toMatch(/body\.layout-tommel\.page-report\s+\.tablet-list-column\s*\{[^}]*min-height:\s*clamp\(/s);
+    expect(feltCss).not.toMatch(/body\.layout-tommel\.page-report\.felt-kb-open:not\(\.felt-thumb-kb-open\)\s+\.tablet-list-column,\s*\nbody\.layout-tommel\.page-report\.felt-kb-open:not\(\.felt-thumb-kb-open\)\s+\.felt-cockpit-grid\s*\{\s*display:\s*none\s*!important;/);
+    expect(feltCss).toMatch(/body\.layout-tommel\.page-report\.felt-kb-open:not\(\.felt-thumb-kb-open\)\s+\.tablet-layout\s*\{[^}]*flex-direction:\s*column-reverse\s*!important;/s);
+
+    // Større tommelvennlege knappar i minikartet (40x40 px, zoom 38 px høge, større SVG-ikon)
+    expect(feltCss).toMatch(/body\.layout-tommel\.page-report\s+\.felt-mini-map-btn\s*\{[^}]*width:\s*40px;[^}]*height:\s*40px;/s);
+    expect(feltCss).toMatch(/body\.layout-tommel\.page-report\s+\.felt-mini-map-zoom-group\s*\{[^}]*width:\s*40px;/s);
+    expect(feltCss).toMatch(/body\.layout-tommel\.page-report\s+\.felt-mini-map-zoom-btn\s*\{[^}]*height:\s*38px;/s);
+
+    expect(Number(document.querySelector('#felt-mini-map-layer svg')?.getAttribute('width'))).toBeGreaterThanOrEqual(20);
+    expect(Number(document.querySelector('#felt-mini-map-expand svg')?.getAttribute('width'))).toBeGreaterThanOrEqual(20);
+    expect(Number(document.querySelector('#felt-mini-map-recenter svg')?.getAttribute('width'))).toBeGreaterThanOrEqual(20);
+    expect(Number(document.querySelector('#felt-mini-map-zoom-in svg')?.getAttribute('width'))).toBeGreaterThanOrEqual(18);
+    expect(Number(document.querySelector('#felt-mini-map-zoom-out svg')?.getAttribute('width'))).toBeGreaterThanOrEqual(18);
+  });
 });
 
 

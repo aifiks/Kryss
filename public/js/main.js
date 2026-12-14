@@ -73,7 +73,7 @@ import { initModalTastatur } from './modal-tastatur.js?v=v1.75.5';
 import { initTale } from './tale.js?v=v1.75.25';
 import { initAoStatus } from './ao-status.js?v=v1.75.5';
 import { aktiveEmner } from './push-varsel.js?v=v1.75.5';
-import { initFeltLayout } from './felt-layout.js?v=0.7.2';
+import { initFeltLayout } from './felt-layout.js?v=0.8.2';
 import { initOnboardingTour } from './onboarding-tour.js?v=0.7.2';
 import { berikArterMedNynorsk } from './species_offline.js?v=v1.75.5';
 

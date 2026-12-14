@@ -430,21 +430,21 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     <div class="felt-mini-map-canvas" id="felt-mini-map"></div>
     <div class="felt-mini-map-controls">
       <button type="button" class="felt-mini-map-btn" id="felt-mini-map-layer" aria-label="Bytt kartlag" title="Bytt kartlag">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
       </button>
       <button type="button" class="felt-mini-map-btn" id="felt-mini-map-expand" aria-label="Opne fullskjermkart" title="Opne fullskjermkart">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
       </button>
       <div class="felt-mini-map-zoom-row">
         <button type="button" class="felt-mini-map-btn" id="felt-mini-map-recenter" aria-label="Sentrer på min posisjon (GPS)" title="Sentrer på min posisjon (GPS)">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><line x1="12" y1="1" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="23"/><line x1="1" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="23" y2="12"/></svg>
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><line x1="12" y1="1" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="23"/><line x1="1" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="23" y2="12"/></svg>
         </button>
         <div class="felt-mini-map-zoom-group" role="group" aria-label="Zoom">
           <button type="button" class="felt-mini-map-btn felt-mini-map-zoom-btn" id="felt-mini-map-zoom-in" aria-label="Zoom inn" title="Zoom inn">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           </button>
           <button type="button" class="felt-mini-map-btn felt-mini-map-zoom-btn" id="felt-mini-map-zoom-out" aria-label="Zoom ut" title="Zoom ut">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>
           </button>
         </div>
       </div>
@@ -1860,6 +1860,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       preloadMiniMapSitesOnStartup();
       if (typeof miniMap.invalidateSize === 'function') {
         miniMap.invalidateSize({ animate: false });
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => {
+            if (miniMap && typeof miniMap.invalidateSize === 'function') {
+              miniMap.invalidateSize({ animate: false });
+            }
+          });
+        }
       }
     });
   }
@@ -3078,6 +3085,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       document.documentElement.style.removeProperty('--felt-vvh');
       document.documentElement.style.removeProperty('--felt-vvt');
       if (wasOpen) onAgeScrollMaybeVisible({ justBecameVisible: true });
+    }
+    if ((kbOpen !== wasOpen || kbOpen) && typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(refreshMiniMapSizeAndCenter);
     }
   }
 

@@ -1,5 +1,10 @@
 # Endringslogg – Kryss
 
+## [0.8.2] - 2026-12-14
+### Endra
+- Sikra at minikartet alltid ligg tydeleg synleg rett over innskrivingsfeltet for art, også på lågare skjermar, i etterregistrering og når systemtastaturet er ope.
+- Gjorde kontrollknappane i minikartet (kartlag, fullskjerm, GPS-sentrering og zoom +/−) større med tydelegare ikon for enklare tommelbruk i felt.
+
 ## [0.8.1] - 2026-12-14
 ### Lagt til
 - Offline artslister (`arter_<id>.json`) for alle dei åtte nye artsgruppene (Amfibium og reptil, Fisk, Virvellause dyr, Karplantar, Sopp, Mosar, Lav og Algar), med over 16 000 taksa frå Artsobservasjoner, funnfrekvens og offisielle nynorsknamn frå Artsdatabanken (Nortaxa/Artsnavnebasen).
