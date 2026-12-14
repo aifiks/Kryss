@@ -12,9 +12,12 @@ Eksempler:
 """
 
 import argparse
+import csv
+import io
 import json
 import re
 import sys
+import zipfile
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -30,15 +33,22 @@ AO_BASE_URL = 'https://www.artsobservasjoner.no'
 ARTSKART_TAXON_API = 'https://artskart.artsdatabanken.no/publicapi/api/taxon'
 GROUPS_DIR = REPO_ROOT / 'public' / 'data' / 'artsgrupper'
 
-# Takson i AO ViewSpeciesList som er interne/samiske slektsoppslag uten gyldig norsk
-# PickerSearch-navn og derfor ikke skal inn i den lokale søkelisten.
+# Takson i AO ViewSpeciesList som er interne/samiske slektsoppslag eller syntetiske
+# rot-grupper (id >= 1000000) uten gyldig artstreff i PickerSearch.
 EKSKLUDERTE_TAXON_IDS = {
+    '1',        # dyreriket
+    '127715',   # virveldyr
+    '1000001',  # Alger
+    '1000003',  # Lav
+    '1000004',  # Moser
+    '1000005',  # Karplanter
     '1000032',  # Pattedyr (duplikat rot-oppføring under virveldyr)
+    '1000034',  # Amfibier og reptiler
     '47976',    # speaisku (Sorex uten norsk navn i PickerSearch)
     '47918',    # muolddat (Microtus uten norsk navn i PickerSearch)
 }
 
-# Vanlige bokmål -> nynorsk-ordledd for pattedyr når Artsdatabanken ikke har nn-NO-oppføring.
+# Vanlige bokmål -> nynorsk-ordledd når Artsdatabanken ikke har nn-NO-oppføring.
 _NYNORSK_LEDDRER = (
     (r'\brød', 'raud'),
     (r'\bhvit', 'kvit'),
@@ -55,7 +65,7 @@ _NYNORSK_LEDDRER = (
 
 
 def til_nynorsk_pattedyr(nob: str) -> str | None:
-    """Avled nynorsk pattedyrnavn dersom det skiller seg fra bokmål."""
+    """Avled nynorsk artsnavn dersom det skiller seg fra bokmål."""
     res = (nob or '').strip()
     if not res:
         return None
@@ -64,6 +74,43 @@ def til_nynorsk_pattedyr(nob: str) -> str | None:
     if res.lower() != nob.strip().lower():
         return res
     return None
+
+
+def last_artsnavnebase(zip_sti: Path) -> dict[str, dict[str, str]]:
+    """
+    Les Nortaxa/Artsnavnebasen DwCA-zip éin gong i minnet.
+    Returnerer oppslagstabellar:
+      - nn_by_id: taxonId -> foretrukke nynorsknamn
+      - nn_by_latin: scientificName.lower() -> foretrukke nynorsknamn
+      - sci_by_id: taxonId -> fullt vitskapleg namn
+    """
+    csv.field_size_limit(10**7)
+    nn_by_id: dict[str, str] = {}
+    nn_by_latin: dict[str, str] = {}
+    sci_by_id: dict[str, str] = {}
+
+    with zipfile.ZipFile(zip_sti) as z:
+        with z.open('vernacularname.txt') as fh:
+            reader = csv.DictReader(io.TextIOWrapper(fh, 'utf-8'), delimiter='\t', quoting=csv.QUOTE_NONE)
+            for row in reader:
+                if row.get('language') == 'nn' and row.get('isPreferredName') == 'true':
+                    tid = (row.get('id') or '').strip()
+                    namn = (row.get('vernacularName') or '').strip()
+                    if tid and namn:
+                        nn_by_id[tid] = namn
+
+        with z.open('taxon.txt') as fh:
+            reader = csv.DictReader(io.TextIOWrapper(fh, 'utf-8'), delimiter='\t', quoting=csv.QUOTE_NONE)
+            for row in reader:
+                tid = (row.get('id') or '').strip()
+                sci = (row.get('scientificName') or '').strip()
+                if not tid or not sci:
+                    continue
+                sci_by_id[tid] = sci
+                if tid in nn_by_id and (row.get('taxonomicStatus') or '').strip() == 'valid':
+                    nn_by_latin.setdefault(sci.lower(), nn_by_id[tid])
+
+    return {'nn_by_id': nn_by_id, 'nn_by_latin': nn_by_latin, 'sci_by_id': sci_by_id}
 
 
 def parse_ao_group_species_html(html: str) -> list[dict]:
@@ -96,7 +143,7 @@ def parse_ao_group_species_html(html: str) -> list[dict]:
 
         last_tid, last_attrs, nob_raw, latin_raw = spans[-1]
         tid = str(last_tid).strip()
-        if tid in EKSKLUDERTE_TAXON_IDS or tid in sett_ids:
+        if tid in EKSKLUDERTE_TAXON_IDS or (tid.isdigit() and int(tid) >= 1000000) or tid in sett_ids:
             continue
 
         name_nob = (nob_raw or '').strip()
@@ -121,7 +168,7 @@ def parse_ao_group_species_html(html: str) -> list[dict]:
     return rader
 
 
-def hent_ao_artsgruppe_liste(gruppe_id: str, timeout: float = 25.0) -> list[dict]:
+def hent_ao_artsgruppe_liste(gruppe_id: str, timeout: float = 30.0) -> list[dict]:
     """Hent komplett taksonliste for en artsgruppe fra AO ViewSpeciesList."""
     with httpx.Client(cookies={'AcceptCookies': '1'}, follow_redirects=True, timeout=timeout) as client:
         r1 = client.get(f'{AO_BASE_URL}/ViewSighting/SearchSighting', headers=_HEADERS)
@@ -220,7 +267,7 @@ def er_gruppe_takson(rad: dict) -> bool:
         return True
     if nob.endswith(' sp.'):
         return True
-    if 'familien' in nob:
+    if 'familien' in nob or nob.endswith('slekta') or nob.endswith('ordenen'):
         return True
     if not lat:
         return True
@@ -229,12 +276,59 @@ def er_gruppe_takson(rad: dict) -> bool:
     return False
 
 
-def bygg_artsliste(rader: list[dict], gruppe_id: str) -> list[dict]:
+def _kompakt_oppføring(entry: dict) -> dict:
+    """Reduser størrelsen på JSON-oppføringa utan å tapa felt som species_offline.js treng."""
+    kompakt: dict = {
+        'id': entry['id'],
+        'norwegian': entry['norwegian'],
+    }
+    nno = entry.get('nynorsk')
+    if nno and nno.strip().lower() != entry['norwegian'].strip().lower():
+        kompakt['nynorsk'] = nno
+    lat = entry.get('latin') or ''
+    if lat:
+        kompakt['latin'] = lat
+    if entry.get('erGruppe'):
+        kompakt['erGruppe'] = True
+        kompakt['gruppeType'] = entry.get('gruppeType', 'familie')
+    elif entry.get('antallFunn'):
+        kompakt['antallFunn'] = entry['antallFunn']
+    if entry.get('subspecies'):
+        subs = []
+        for s in entry['subspecies']:
+            sub_k: dict = {
+                'id': s['id'],
+                'parentId': s['parentId'],
+                'isSub': True,
+                'norwegian': s['norwegian'],
+            }
+            snno = s.get('nynorsk')
+            if snno and snno.strip().lower() != s['norwegian'].strip().lower():
+                sub_k['nynorsk'] = snno
+            if s.get('latin'):
+                sub_k['latin'] = s['latin']
+            if s.get('antallFunn'):
+                sub_k['antallFunn'] = s['antallFunn']
+            subs.append(sub_k)
+        kompakt['subspecies'] = subs
+    return kompakt
+
+
+def bygg_artsliste(
+    rader: list[dict],
+    gruppe_id: str,
+    artsnavnebase: dict[str, dict[str, str]] | None = None,
+    compact: bool = False,
+) -> list[dict]:
     """Bygg ferdig strukturert artsliste (identisk med norske_arter.json-formatet)."""
     arter_by_id: dict[int, dict] = {}
     arter: list[dict] = []
     grupper: list[dict] = []
     barn: list[dict] = []
+
+    nn_by_id = artsnavnebase['nn_by_id'] if artsnavnebase else None
+    nn_by_latin = artsnavnebase['nn_by_latin'] if artsnavnebase else None
+    sci_by_id = artsnavnebase['sci_by_id'] if artsnavnebase else None
 
     with httpx.Client(timeout=10.0) as adb_client:
         for rad in rader:
@@ -242,12 +336,16 @@ def bygg_artsliste(rader: list[dict], gruppe_id: str) -> list[dict]:
                 barn.append(rad)
                 continue
 
+            tid_str = str(rad['id'])
             nob = rad['nameNob']
-            lat = rad['latinName']
-            er_gruppe = er_gruppe_takson(rad)
+            lat = rad['latinName'] or (sci_by_id.get(tid_str, '') if sci_by_id else '')
+            er_gruppe = er_gruppe_takson({'nameNob': nob, 'latinName': lat})
 
-            nno = None if er_gruppe else hent_nynorsk_fra_adb(lat, adb_client)
-            if not nno:
+            if artsnavnebase is not None:
+                nno = nn_by_id.get(tid_str) or (nn_by_latin.get(lat.lower()) if lat else None)
+            else:
+                nno = None if er_gruppe else hent_nynorsk_fra_adb(lat, adb_client)
+            if not nno and str(gruppe_id) == '11':
                 nno = til_nynorsk_pattedyr(nob)
 
             if er_gruppe:
@@ -287,9 +385,14 @@ def bygg_artsliste(rader: list[dict], gruppe_id: str) -> list[dict]:
         parent = arter_by_id.get(sub['parentId'])
         if not parent:
             continue
+        sub_tid = str(sub['id'])
         sub_nob = sub['nameNob']
-        sub_nno = til_nynorsk_pattedyr(sub_nob) or sub_nob
-        full_latin = hent_fullt_underartslatin(sub_nob, gruppe_id, sub['latinName'])
+        if artsnavnebase is not None:
+            sub_nno = nn_by_id.get(sub_tid) or sub_nob
+            full_latin = sci_by_id.get(sub_tid) or sub['latinName']
+        else:
+            sub_nno = til_nynorsk_pattedyr(sub_nob) or sub_nob
+            full_latin = hent_fullt_underartslatin(sub_nob, gruppe_id, sub['latinName'])
         parent['subspecies'].append({
             'id': sub['id'],
             'taxonId': sub['taxonId'],
@@ -306,44 +409,66 @@ def bygg_artsliste(rader: list[dict], gruppe_id: str) -> list[dict]:
 
     arter.sort(key=lambda a: (-int(a.get('antallFunn') or 0), a['nameNob'].lower()))
     grupper.sort(key=lambda g: g['nameNob'].lower())
-    return arter + grupper
+    samla = arter + grupper
+    if compact:
+        return [_kompakt_oppføring(x) for x in samla]
+    return samla
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--group', required=True, help='Artsgruppe-ID fra Artsobservasjoner (f.eks. 11)')
+    ap.add_argument('--group', action='append', required=True, help='Artsgruppe-ID fra Artsobservasjoner (kan gjentas, f.eks. --group 9 --group 14)')
+    ap.add_argument('--artsnavnebase', type=Path, default=None, help='Sti til Nortaxa/Artsnavnebasen DwCA-zip for rask bulk-oppslag av nynorsk og latin')
+    ap.add_argument('--compact', action='store_true', help='Skriv kompakt JSON uten overflødige duplikatfelt')
     ap.add_argument('--dry-run', action='store_true', help='Vis oppsummering uten å skrive fil')
-    ap.add_argument('--output', type=Path, default=None, help='Målfil (standard: public/data/artsgrupper/arter_<id>.json)')
+    ap.add_argument('--output', type=Path, default=None, help='Målfil (kun når éin gruppe er oppgitt)')
     args = ap.parse_args()
 
-    gruppe_id = str(args.group).strip()
-    if not gruppe_id.isdigit():
-        print(f'Ugyldig artsgruppe-ID: {gruppe_id}', file=sys.stderr)
+    gruppe_ider = [str(g).strip() for g in args.group]
+    for gid in gruppe_ider:
+        if not gid.isdigit():
+            print(f'Ugyldig artsgruppe-ID: {gid}', file=sys.stderr)
+            return 1
+
+    if args.output and len(gruppe_ider) > 1:
+        print('--output kan berre brukast med éin --group om gongen.', file=sys.stderr)
         return 1
 
-    output_path = args.output or (GROUPS_DIR / f'arter_{gruppe_id}.json')
+    artsnavnebase = None
+    if args.artsnavnebase:
+        print(f'Les Nortaxa/Artsnavnebasen frå {args.artsnavnebase} …', flush=True)
+        artsnavnebase = last_artsnavnebase(args.artsnavnebase)
+        print(f'  Lasta {len(artsnavnebase["nn_by_id"])} nynorsknamn og {len(artsnavnebase["sci_by_id"])} taksa.', flush=True)
 
-    print(f'Henter artsliste for gruppe {gruppe_id} fra Artsobservasjoner …', flush=True)
-    rader = hent_ao_artsgruppe_liste(gruppe_id)
-    print(f'  Fant {len(rader)} taksa i ViewSpeciesList.')
+    for gruppe_id in gruppe_ider:
+        output_path = args.output or (GROUPS_DIR / f'arter_{gruppe_id}.json')
+        print(f'Henter artsliste for gruppe {gruppe_id} fra Artsobservasjoner …', flush=True)
+        rader = hent_ao_artsgruppe_liste(gruppe_id)
+        print(f'  Fant {len(rader)} taksa i ViewSpeciesList.')
 
-    liste = bygg_artsliste(rader, gruppe_id)
-    antall_arter = sum(1 for x in liste if not x.get('erGruppe'))
-    antall_grupper = sum(1 for x in liste if x.get('erGruppe'))
-    antall_sub = sum(len(x.get('subspecies') or []) for x in liste)
-    antall_nno = sum(1 for x in liste if x.get('nynorsk'))
-    print(f'  Bygget {len(liste)} oppføringer: {antall_arter} arter ({antall_sub} underarter), '
-          f'{antall_grupper} grupper, {antall_nno} med nynorsknavn.')
+        liste = bygg_artsliste(rader, gruppe_id, artsnavnebase=artsnavnebase, compact=args.compact)
+        antall_arter = sum(1 for x in liste if not x.get('erGruppe'))
+        antall_grupper = sum(1 for x in liste if x.get('erGruppe'))
+        antall_sub = sum(len(x.get('subspecies') or []) for x in liste)
+        antall_nno = sum(1 for x in liste if x.get('nynorsk'))
+        print(f'  Bygget {len(liste)} oppføringer: {antall_arter} arter ({antall_sub} underarter), '
+              f'{antall_grupper} grupper, {antall_nno} med ulikt nynorsknavn.')
 
-    if args.dry_run:
-        print('  --dry-run: ingen fil skrevet.')
-        return 0
+        if args.dry_run:
+            print('  --dry-run: ingen fil skrevet.')
+            continue
 
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(json.dumps(liste, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-    print(f'  Skrevet til {output_path} ({output_path.stat().st_size} bytes).')
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        if args.compact:
+            payload = json.dumps(liste, ensure_ascii=False, separators=(',', ':')) + '\n'
+        else:
+            payload = json.dumps(liste, ensure_ascii=False, indent=2) + '\n'
+        output_path.write_text(payload, encoding='utf-8')
+        print(f'  Skrevet til {output_path} ({output_path.stat().st_size} bytes).', flush=True)
+
     return 0
 
 
 if __name__ == '__main__':
     raise SystemExit(main())
+

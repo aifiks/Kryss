@@ -173,7 +173,7 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.7.3" />
+    <link rel="stylesheet" href="/style.css?v=0.8.1" />
   </head>
   <body>
     <script src="/js/theme.js"></script>
@@ -183,6 +183,41 @@
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.1</span>
+            <span class="version-date">2026-12-14</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li>Offline artslister for alle dei åtte nye artsgruppene (Amfibium og reptil, Fisk, Virvellause dyr, Karplantar, Sopp, Mosar, Lav og Algar), med over 16 000 taksa frå Artsobservasjoner, funnfrekvens og offisielle nynorsknamn frå Artsdatabanken (Nortaxa/Artsnavnebasen).</li>
+            <li>Støtte i synkroniseringsverktøyet for rask bulk-oppslag mot Artsnavnebasen og kompakt JSON-format.</li>
+          </ul>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Mellomlagrar små offline-artslister direkte i Service Worker og varmar opp dei større listene i bakgrunnen utan å blokkera installasjon, slik at alle 10 artsgrupper fungerer med raskt lokalt artssøk i felt utan mobildekning.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.0</span>
+            <span class="version-date">2026-12-14</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li>Støtte for alle manglande artsgrupper frå Artsobservasjoner: Amfibium og reptil, Fisk, Virvellause dyr, Karplantar, Sopp, Mosar, Lav og Algar (alle 10 AO-artsgrupper er no tilgjengelege i Kryss).</li>
+            <li>Verdilister for aktivitetar, stadium/alder, kjønn, einingar og metodar for alle nye artsgrupper (mellomlagra i Service Worker for offline-bruk), med full bokmål- og nynorskomsetjing.</li>
+            <li>Direkte «Registrer»-knapp i feltvisinga for artsgrupper utan aktivitetar (karplantar, sopp, mosar, lav og algar), samt hurtigknappar for kjønna tvikjønna og arbeidar der dei finst.</li>
+          </ul>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Hurtigknapp-oppsettet i Innstillingar viser berre artsgrupper som har aktivitetar, med rader som bryt pent på mobilskjerm.</li>
+            <li>Kartbanneret for private lokalitetar viser no rett ikon og namn for den aktive artsgruppa.</li>
+            <li>Oppdatert synkroniseringsverktøyet til å bruka mobil.artsobservasjoner.no og støtta lokal JSON-innlesing.</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">

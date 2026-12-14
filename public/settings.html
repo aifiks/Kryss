@@ -113,6 +113,22 @@
         .theme-seg-btn:not([aria-checked="true"]):hover {
           background: var(--color-accent-soft, rgba(59,130,246,0.15));
         }
+        #pills-species-group-seg {
+          flex-wrap: wrap;
+          max-width: 100%;
+          gap: 6px;
+          border: none;
+          border-radius: 0;
+          overflow: visible;
+        }
+        #pills-species-group-seg .theme-seg-btn {
+          flex: 1 1 auto;
+          min-height: 44px;
+          padding: 9px 12px;
+          border: 1px solid var(--border-color-medium, rgba(148,163,184,0.35));
+          border-radius: 10px;
+          white-space: nowrap;
+        }
 
         /* Dra-og-slepp for aktivitetsknapper */
         .pill-config-row {
@@ -786,13 +802,19 @@
         const addBtn = document.getElementById('add-activity-pill');
         const groupSeg = document.getElementById('pills-species-group-seg');
 
-        // Bygg artsgruppe-knapper dynamisk fra artsgruppe-registeret (index.json)
+        // Bygg artsgruppe-knapper dynamisk fra artsgruppe-registeret (kun grupper som har aktiviteter)
         if (groupSeg) {
           const index = await loadSpeciesGroupsIndex();
           const enabledGroups = (index.groups || []).filter((g) => g && g.enabled);
-          if (enabledGroups.length > 0) {
+          const groupsWithActivities = [];
+          for (const g of enabledGroups) {
+            const gid = String(g.id);
+            const acts = await getActivitiesForGroup(gid);
+            if (acts.length > 0) groupsWithActivities.push(g);
+          }
+          if (groupsWithActivities.length > 0) {
             groupSeg.innerHTML = '';
-            enabledGroups.forEach((g) => {
+            groupsWithActivities.forEach((g) => {
               const gid = String(g.id);
               if (Array.isArray(g.defaultPills)) defaultPillsByGroup[gid] = g.defaultPills;
               const btn = document.createElement('button');
@@ -809,6 +831,9 @@
               });
               groupSeg.appendChild(btn);
             });
+            if (!groupsWithActivities.some((g) => String(g.id) === activePillsGroup)) {
+              activePillsGroup = String(groupsWithActivities[0].id);
+            }
             updatePillsGroupLabels();
           }
         }

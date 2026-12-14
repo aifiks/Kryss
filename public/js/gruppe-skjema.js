@@ -112,6 +112,7 @@ export function fyllArtsgruppeSkjema(lister, els, opts = {}) {
     if (opts.activity === '' && !restored) {
       els.activitySelect.selectedIndex = 0;
     }
+    settSynlighet(els.activityWrap, aktiviteter.length > 0);
   }
 
   // Alder / stadium

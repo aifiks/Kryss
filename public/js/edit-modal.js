@@ -689,6 +689,7 @@ async function populateGroupSelects(obs) {
     return { activities: [] };
   });
 
+  const activityWrap = els.activity ? els.activity.parentElement : null;
   const ageWrap = els.age ? els.age.parentElement : null;
   const genderWrap = els.gender ? els.gender.parentElement : null;
   const unitWrap = els.unit ? els.unit.parentElement : null;
@@ -699,6 +700,7 @@ async function populateGroupSelects(obs) {
       lister,
       {
         activitySelect: els.activity,
+        activityWrap,
         ageSelect: els.age,
         genderSelect: els.gender,
         unitSelect: els.unit,
@@ -725,6 +727,7 @@ async function populateGroupSelects(obs) {
   }
 
   // Fugl ('8'): behold original fugle-HTML for alder og kjønn og skjul ikke-fugl-felt
+  if (activityWrap) activityWrap.style.display = '';
   if (ageWrap) ageWrap.style.display = '';
   if (genderWrap) genderWrap.style.display = '';
   if (els.mammalFieldsRow) els.mammalFieldsRow.style.display = 'none';

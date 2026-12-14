@@ -228,6 +228,72 @@ def test_sync_species_group_lists_bygg_gruppe_fil():
     assert res['activities'][0]['selected'] is True
     assert res['stages'] == [{'value': '10', 'label': 'Blomstrende'}]
     assert res['genders'] == []
-    assert res['units'] == [{'value': '9', 'label': 'Individer'}]
+    assert res['units'] == [{'value': '9', 'label': 'Individer', 'selected': True}]
 
 
+def test_alle_ti_ao_artsgrupper_er_registrert_og_gyldige():
+    rot = Path(__file__).resolve().parent.parent / 'public' / 'data' / 'artsgrupper'
+    index_data = json.loads((rot / 'index.json').read_text(encoding='utf-8'))
+    grupper = {str(g['id']): g for g in index_data['groups']}
+    forventede_ider = {'1', '2', '3', '4', '5', '7', '8', '9', '11', '14'}
+    assert set(grupper.keys()) == forventede_ider
+
+    for gid, meta in grupper.items():
+        assert meta['enabled'] is True
+        assert meta.get('nameNb') and meta.get('nameNn') and meta.get('icon')
+        if gid == '8':
+            assert meta['requiresPrivateSite'] is False
+            assert meta['csvTemplate'] == 'bird'
+            assert meta['hasOfflineSpecies'] is True
+        else:
+            assert meta['requiresPrivateSite'] is True
+            assert meta['csvTemplate'] == 'standard'
+            assert meta['hasOfflineSpecies'] is True
+            assert meta['speciesFile'] == f'/data/artsgrupper/arter_{gid}.json'
+            gruppe_fil = rot / f'gruppe_{gid}.json'
+            assert gruppe_fil.exists(), f'Manglar {gruppe_fil.name}'
+            assert gruppe_fil.stat().st_size < 100 * 1024
+            data = json.loads(gruppe_fil.read_text(encoding='utf-8'))
+            assert str(data['speciesGroupId']) == gid
+            for felt in ('activities', 'stages', 'genders', 'units', 'discoveryMethods'):
+                assert isinstance(data[felt], list)
+            arter_fil = rot / f'arter_{gid}.json'
+            assert arter_fil.exists(), f'Manglar {arter_fil.name}'
+            arter_data = json.loads(arter_fil.read_text(encoding='utf-8'))
+            assert isinstance(arter_data, list) and len(arter_data) >= 20
+            assert all('id' in a and 'norwegian' in a for a in arter_data[:10])
+
+
+def test_null_aktivitetsgruppe_csv_og_ao3_prepare():
+    _verdilister.cache_clear()
+    obs = {
+        'species': {'taxonId': 10042, 'taxonName': 'blåveis', 'speciesGroupId': '1'},
+        'speciesGroupId': 1,
+        'placeId': 888888,
+        'timestamp': '2026-12-14T10:00:00Z',
+        'count': 5,
+        'unit': 'Planter',
+        'age': 'Blomstring',
+        'gender': 'Tvekjønnet',
+        'activity': '',
+        'discoveryMethod': '',
+    }
+    csv_tekst = observations_to_csv([obs], species_group_id='1')
+    linjer = csv_tekst.split('\r\n')
+    header = linjer[0].split('\t')
+    rad = linjer[1].split('\t')
+    assert 'Superlokalitet' not in header
+    assert rad[header.index('Artsnavn')] == 'blåveis'
+    assert rad[header.index('Enhet')] == 'Planter'
+    assert rad[header.index('Aktivitet')] == ''
+
+    with patch('src.ao3_import._ao3_art', return_value={'speciesGroupId': 1, 'vernacularName': {'name': 'blåveis'}}), \
+         patch('src.ao3_import._verdilister', return_value=(
+             {}, {'blomstring': 38}, {'tvekjønnet': 6}, {'planter': 1}, {}
+         )):
+        felter = _prepare(obs)
+    assert felter['taxonId'] == 10042
+    assert 'activityId' not in felter
+    assert felter['stageId'] == 38
+    assert felter['genderId'] == 6
+    assert felter['unitId'] == 1

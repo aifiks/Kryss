@@ -1,0 +1,65 @@
+{
+  "speciesGroupId": 3,
+  "name": "Lav",
+  "activities": [],
+  "stages": [
+    {
+      "value": "49",
+      "label": "Med apothecier"
+    },
+    {
+      "value": "50",
+      "label": "Med perithecier"
+    },
+    {
+      "value": "51",
+      "label": "Med soral"
+    },
+    {
+      "value": "52",
+      "label": "Med isidier"
+    },
+    {
+      "value": "53",
+      "label": "Med schistisidier"
+    }
+  ],
+  "genders": [],
+  "units": [
+    {
+      "value": "3",
+      "label": "Thalli"
+    },
+    {
+      "value": "10",
+      "label": "Kolonier"
+    },
+    {
+      "value": "6",
+      "label": "m2"
+    },
+    {
+      "value": "7",
+      "label": "dm2"
+    },
+    {
+      "value": "8",
+      "label": "cm2"
+    }
+  ],
+  "discoveryMethods": [],
+  "determinationMethods": [
+    {
+      "value": "1",
+      "label": "Mikroskopert"
+    },
+    {
+      "value": "2",
+      "label": "Gensekvensering"
+    },
+    {
+      "value": "3",
+      "label": "Miljø-DNA"
+    }
+  ]
+}

@@ -162,6 +162,23 @@ const GENDER_QUICK_PILLS = [
     labelKey: 'index.common.gender_i_par',
   },
 ];
+const EXTRA_GENDER_QUICK_PILLS = [
+  {
+    value: 'Tvekjønnet',
+    symbol: '⚥\uFE0E',
+    srGlyph: '⚥\uFE0E',
+    html: `<span aria-hidden="true">⚥\uFE0E</span>`,
+    labelKey: 'index.common.gender_tvekjonnet',
+  },
+  {
+    value: 'Arbeider',
+    symbol: 'Arb',
+    srGlyph: 'Arb',
+    html: `<span aria-hidden="true" style="font-size:11px;font-weight:700;">Arb</span>`,
+    labelKey: 'index.common.gender_arbeider',
+  },
+];
+const ALL_GENDER_QUICK_PILLS = [...GENDER_QUICK_PILLS, ...EXTRA_GENDER_QUICK_PILLS];
 const THUMB_KB_MODE_KEY = 'ao_thumb_kb_v2';
 const THUMB_KB_SIZE_KEY = 'ao_thumb_kb_size_v1';
 const ACTIVITY_ROW1_COUNT_PREFIX = 'ao_felt_act_row1_v1_';
@@ -3675,7 +3692,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   function reorderActivityPills(fromIndex, toIndex) {
     if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return false;
     const gid = getActiveSpeciesGroupId();
-    const pills = loadActivityPills(gid);
+    const pills = loadActivityPills(gid, appState.groupMeta?.defaultPills || null);
     if (fromIndex >= pills.length || toIndex >= pills.length) return false;
     const next = pills.slice();
     const [moved] = next.splice(fromIndex, 1);
@@ -3939,7 +3956,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
   function saveDomPillOrder() {
     const gid = getActiveSpeciesGroupId();
-    const current = loadActivityPills(gid);
+    const current = loadActivityPills(gid, appState.groupMeta?.defaultPills || null);
     const rowEls = Array.from(activityGrid.querySelectorAll('.felt-activity-row'));
     const domIdxs = Array.from(activityGrid.querySelectorAll('.felt-act-btn'))
       .map((b) => Number(b.dataset.feltActIdx))
@@ -3955,7 +3972,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
   function moveActivityPillToRow(fromIndex, fromRow, toRow, targetIndex = null) {
     const gid = getActiveSpeciesGroupId();
-    const current = loadActivityPills(gid);
+    const current = loadActivityPills(gid, appState.groupMeta?.defaultPills || null);
     if (fromIndex < 0 || fromIndex >= current.length) return false;
 
     const rowEls = Array.from(activityGrid.querySelectorAll('.felt-activity-row'));
@@ -3997,7 +4014,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
   activityGrid.addEventListener('pointerdown', (e) => {
     const btn = e.target.closest('.felt-act-btn');
-    if (!btn) return;
+    if (!btn || btn.classList.contains('is-register-direct')) return;
     const fromIdx = Number(btn.dataset.feltActIdx);
     if (!Number.isFinite(fromIdx)) return;
 
@@ -4112,7 +4129,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       return;
     }
     const btn = e.target.closest('.felt-act-btn');
-    if (!btn) return;
+    if (!btn || btn.classList.contains('is-register-direct')) return;
     html5DragFrom = Number(btn.dataset.feltActIdx);
     html5DragFromRow = Number(btn.closest('.felt-activity-row')?.dataset.feltRow ?? 0);
     btn.classList.add('is-dragging');
@@ -4323,10 +4340,20 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const countOk = unknown || (parseInt(dom.countInput?.value, 10) > 0);
     const ready = hasLocation && hasSpecies && countOk;
 
-    activityBlock.classList.toggle('is-disabled', !ready);
-    moreActBtn.disabled = !ready;
+    const gid = getActiveSpeciesGroupId();
+    const hasActivities = gid === '8'
+      ? true
+      : Array.isArray(appState.groupLists?.activities)
+        ? appState.groupLists.activities.length > 0
+        : dom.activitySelect
+          ? Array.from(dom.activitySelect.options).some((o) => o && String(o.value || '').trim() !== '')
+          : true;
 
-    activityTitle.textContent = t('felt.activity.heading');
+    activityBlock.classList.toggle('is-disabled', !ready);
+    moreActBtn.hidden = !hasActivities;
+    moreActBtn.disabled = !ready || !hasActivities;
+
+    activityTitle.textContent = hasActivities ? t('felt.activity.heading') : t('felt.register.heading');
     if (!hasLocation) {
       activityHint.textContent = t('felt.submit.pick_location');
     } else if (!hasSpecies) {
@@ -4336,8 +4363,17 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       activityHint.textContent = t('felt.activity.tap_to_register', { art: spName });
     }
 
-    const gid = getActiveSpeciesGroupId();
-    const pills = loadActivityPills(gid);
+    if (!hasActivities) {
+      const regLabel = escapeHtml(t('felt.register.btn'));
+      activityGrid.innerHTML = `
+        <div class="felt-activity-row" data-felt-row="0">
+          <button type="button" draggable="false" class="felt-act-btn is-register-direct" data-felt-act-idx="0" data-felt-act-val="" data-felt-act-nb="" title="${regLabel}">${regLabel}</button>
+        </div>
+      `;
+      return;
+    }
+
+    const pills = loadActivityPills(gid, appState.groupMeta?.defaultPills || null);
     const decorated = pills.map((p, idx) => {
       const labelNb = p.label ?? '';
       const translated = activityDisplayName(labelNb);
@@ -4429,11 +4465,30 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const genderOptions = dom.genderSelect
       ? Array.from(dom.genderSelect.options).filter((o) => o && String(o.value || '').trim() !== '')
       : [];
+    if (genderGroupEl) {
+      const availableVals = new Set(genderOptions.map((o) => o.value));
+      EXTRA_GENDER_QUICK_PILLS.forEach((g) => {
+        const existing = genderGroupEl.querySelector(`[data-felt-gender="${g.value}"]`);
+        if (availableVals.has(g.value)) {
+          if (!existing) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'felt-quick-pill is-gender-pill';
+            btn.dataset.feltGender = g.value;
+            btn.setAttribute('aria-pressed', 'false');
+            btn.innerHTML = `<span class="felt-sr-glyph" aria-hidden="true">${escapeHtml(g.srGlyph)}</span>${g.html}`;
+            genderGroupEl.appendChild(btn);
+          }
+        } else if (existing) {
+          existing.remove();
+        }
+      });
+    }
     const hasPopulatedGenders = genderOptions.length > 0;
     let visibleGenderCount = 0;
     attrRow.querySelectorAll('[data-felt-gender]').forEach((btn) => {
       const val = btn.dataset.feltGender;
-      const cfg = GENDER_QUICK_PILLS.find((g) => g.value === val);
+      const cfg = ALL_GENDER_QUICK_PILLS.find((g) => g.value === val);
       const label = cfg ? t(cfg.labelKey) : val;
       const opt = dom.genderSelect
         ? Array.from(dom.genderSelect.options).find((o) => o.value === val)

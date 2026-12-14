@@ -1,0 +1,197 @@
+{
+  "speciesGroupId": 9,
+  "name": "Amfibier og reptiler",
+  "activities": [
+    {
+      "value": "80",
+      "label": "Drektig hunn",
+      "category": "Sikker reproduksjon"
+    },
+    {
+      "value": "54",
+      "label": "Egglegging",
+      "category": "Sikker reproduksjon"
+    },
+    {
+      "value": "52",
+      "label": "Sang/spill",
+      "category": "Sannsynlig reproduksjon"
+    },
+    {
+      "value": "95",
+      "label": "Reirbyggende/brukt bo/hus",
+      "category": "Sannsynlig reproduksjon"
+    },
+    {
+      "value": "125",
+      "label": "Paring (eller seremonier)",
+      "category": "Sannsynlig reproduksjon"
+    },
+    {
+      "value": "88",
+      "label": "I lekdrakt",
+      "category": "Mulig reproduksjon"
+    },
+    {
+      "value": "25",
+      "label": "Næringssøkende",
+      "category": "Stasjonær"
+    },
+    {
+      "value": "86",
+      "label": "Hvilende",
+      "category": "Stasjonær"
+    },
+    {
+      "value": "65",
+      "label": "Syk",
+      "category": "Stasjonær"
+    },
+    {
+      "value": "89",
+      "label": "I vann",
+      "category": "Stasjonær"
+    },
+    {
+      "value": "60",
+      "label": "Dvale",
+      "category": "Stasjonær"
+    },
+    {
+      "value": "94",
+      "label": "Overvintringsplass",
+      "category": "Stasjonær"
+    },
+    {
+      "value": "97",
+      "label": "Soling",
+      "category": "Stasjonær"
+    },
+    {
+      "value": "32",
+      "label": "Trekkende",
+      "category": "Trekkende/migrerende"
+    },
+    {
+      "value": "64",
+      "label": "Rester etter hudskifte",
+      "category": "Spor"
+    },
+    {
+      "value": "72",
+      "label": "Trafikkdrept",
+      "category": "Død"
+    },
+    {
+      "value": "77",
+      "label": "Drept av predator",
+      "category": "Død"
+    },
+    {
+      "value": "96",
+      "label": "Skutt/avlivet",
+      "category": "Død"
+    },
+    {
+      "value": "124",
+      "label": "Funnet død",
+      "category": "Død"
+    }
+  ],
+  "stages": [
+    {
+      "value": "1",
+      "label": "Egg"
+    },
+    {
+      "value": "31",
+      "label": "Larve"
+    },
+    {
+      "value": "32",
+      "label": "Årsunge"
+    },
+    {
+      "value": "58",
+      "label": "Voksen"
+    }
+  ],
+  "genders": [
+    {
+      "value": "1",
+      "label": "Hann"
+    },
+    {
+      "value": "2",
+      "label": "Hunn"
+    },
+    {
+      "value": "4",
+      "label": "I par"
+    }
+  ],
+  "units": [
+    {
+      "value": "9",
+      "label": "Individer",
+      "selected": true
+    },
+    {
+      "value": "12",
+      "label": "Eggklumper"
+    }
+  ],
+  "discoveryMethods": [
+    {
+      "value": "1",
+      "label": "Observasjon",
+      "selected": true
+    },
+    {
+      "value": "43",
+      "label": "Vannhåv"
+    },
+    {
+      "value": "56",
+      "label": "Håndplukk"
+    },
+    {
+      "value": "54",
+      "label": "Hørt"
+    },
+    {
+      "value": "32",
+      "label": "Felle"
+    },
+    {
+      "value": "9",
+      "label": "Lys/lysfelle"
+    },
+    {
+      "value": "27",
+      "label": "Nattkikkert"
+    },
+    {
+      "value": "66",
+      "label": "Viltkamera"
+    },
+    {
+      "value": "63",
+      "label": "Radiometri"
+    }
+  ],
+  "determinationMethods": [
+    {
+      "value": "1",
+      "label": "Mikroskopert"
+    },
+    {
+      "value": "2",
+      "label": "Gensekvensering"
+    },
+    {
+      "value": "3",
+      "label": "Miljø-DNA"
+    }
+  ]
+}

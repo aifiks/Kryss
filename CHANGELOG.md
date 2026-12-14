@@ -1,5 +1,24 @@
 # Endringslogg – Kryss
 
+## [0.8.1] - 2026-12-14
+### Lagt til
+- Offline artslister (`arter_<id>.json`) for alle dei åtte nye artsgruppene (Amfibium og reptil, Fisk, Virvellause dyr, Karplantar, Sopp, Mosar, Lav og Algar), med over 16 000 taksa frå Artsobservasjoner, funnfrekvens og offisielle nynorsknamn frå Artsdatabanken (Nortaxa/Artsnavnebasen).
+- Støtte i `tools/sync_species_group_species.py` for rask bulk-oppslag mot Artsnavnebasen DwCA og kompakt JSON-format.
+
+### Endra
+- Mellomlagrar små offline-artslister (< 100 KB) direkte i Service Worker og varmar opp dei større listene i bakgrunnen utan å blokkera installasjon, slik at alle 10 artsgrupper fungerer med raskt lokalt artssøk i felt utan mobildekning.
+
+## [0.8.0] - 2026-12-14
+### Lagt til
+- Støtte for alle manglande artsgrupper frå Artsobservasjoner: Amfibium og reptil, Fisk, Virvellause dyr, Karplantar, Sopp, Mosar, Lav og Algar (alle 10 AO-artsgrupper er no tilgjengelege i Kryss).
+- Verdilister for aktivitetar, stadium/alder, kjønn, einingar og metodar for alle nye artsgrupper (mellomlagra i Service Worker for offline-bruk), med full bokmål- og nynorskomsetjing.
+- Direkte «Registrer»-knapp i feltvisinga for artsgrupper utan aktivitetar (karplantar, sopp, mosar, lav og algar), samt hurtigknappar for kjønna tvikjønna og arbeidar der dei finst.
+
+### Endra
+- Hurtigknapp-oppsettet i Innstillingar viser berre artsgrupper som har aktivitetar, med rader som bryt pent på mobilskjerm.
+- Kartbanneret for private lokalitetar viser no rett ikon og namn for den aktive artsgruppa.
+- Oppdatert synkroniseringsverktøyet (`tools/sync_species_group_lists.py`) til å bruka `mobil.artsobservasjoner.no` og støtta lokal JSON-innlesing.
+
 ## [0.7.3] - 2026-12-14
 ### Endra
 - Oppdatert fuglelista til offisiell Norgesliste pr. 31.12.2025 (AviList v2025), med nye artar (`portugiserlire`, `møllparula`, `marskspurv`), nye underartar (`N. p. islandicus`, `P. o. murinus`), oppdaterte norske namn (`langnebbsvømmesnipe`, `spisstjertsnipe`, `piggstjertseiler`, `småhegre`, `ferskenamorpapitt`, `langstjertfink`) og fjerning av artar som ikkje står på Norgeslista 2025.

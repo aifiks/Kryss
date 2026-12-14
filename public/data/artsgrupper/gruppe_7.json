@@ -1,0 +1,323 @@
+{
+  "speciesGroupId": 7,
+  "name": "Virvelløse dyr",
+  "activities": [
+    {
+      "value": "48",
+      "label": "Galle",
+      "category": "Sikker reproduksjon"
+    },
+    {
+      "value": "50",
+      "label": "Kokong/larve-/puppehud",
+      "category": "Sikker reproduksjon"
+    },
+    {
+      "value": "54",
+      "label": "Egglegging",
+      "category": "Sikker reproduksjon"
+    },
+    {
+      "value": "120",
+      "label": "Klekkende",
+      "category": "Sikker reproduksjon"
+    },
+    {
+      "value": "52",
+      "label": "Sang/spill",
+      "category": "Sannsynlig reproduksjon"
+    },
+    {
+      "value": "125",
+      "label": "Paring (eller seremonier)",
+      "category": "Sannsynlig reproduksjon"
+    },
+    {
+      "value": "95",
+      "label": "Reirbyggende/brukt bo/hus",
+      "category": "Sannsynlig reproduksjon"
+    },
+    {
+      "value": "58",
+      "label": "Gravende",
+      "category": "Mulig reproduksjon"
+    },
+    {
+      "value": "53",
+      "label": "Revirhevdende",
+      "category": "Mulig reproduksjon"
+    },
+    {
+      "value": "25",
+      "label": "Næringssøkende",
+      "category": "Stasjonær"
+    },
+    {
+      "value": "56",
+      "label": "Frittflygende",
+      "category": "Stasjonær"
+    },
+    {
+      "value": "55",
+      "label": "Frittspringende/krypende",
+      "category": "Stasjonær"
+    },
+    {
+      "value": "86",
+      "label": "Hvilende",
+      "category": "Stasjonær"
+    },
+    {
+      "value": "57",
+      "label": "Svømmende",
+      "category": "Stasjonær"
+    },
+    {
+      "value": "60",
+      "label": "Dvale",
+      "category": "Stasjonær"
+    },
+    {
+      "value": "32",
+      "label": "Trekkende",
+      "category": "Trekkende/migrerende"
+    },
+    {
+      "value": "49",
+      "label": "Mine",
+      "category": "Spor"
+    },
+    {
+      "value": "51",
+      "label": "Fragment",
+      "category": "Spor"
+    },
+    {
+      "value": "46",
+      "label": "Ferske gnagespor/hull",
+      "category": "Spor"
+    },
+    {
+      "value": "47",
+      "label": "Eldre gnagespor/hull",
+      "category": "Spor"
+    },
+    {
+      "value": "44",
+      "label": "Fersk møkk",
+      "category": "Spor"
+    },
+    {
+      "value": "45",
+      "label": "Eldre møkk",
+      "category": "Spor"
+    },
+    {
+      "value": "72",
+      "label": "Trafikkdrept",
+      "category": "Død"
+    },
+    {
+      "value": "77",
+      "label": "Drept av predator",
+      "category": "Død"
+    },
+    {
+      "value": "124",
+      "label": "Funnet død",
+      "category": "Død"
+    }
+  ],
+  "stages": [
+    {
+      "value": "1",
+      "label": "Egg"
+    },
+    {
+      "value": "24",
+      "label": "Larve/nymfe"
+    },
+    {
+      "value": "25",
+      "label": "Puppe"
+    },
+    {
+      "value": "56",
+      "label": "Ung"
+    },
+    {
+      "value": "58",
+      "label": "Voksen"
+    },
+    {
+      "value": "27",
+      "label": "Imago/adult"
+    }
+  ],
+  "genders": [
+    {
+      "value": "1",
+      "label": "Hann"
+    },
+    {
+      "value": "2",
+      "label": "Hunn"
+    },
+    {
+      "value": "6",
+      "label": "Tvekjønnet"
+    },
+    {
+      "value": "4",
+      "label": "I par"
+    },
+    {
+      "value": "5",
+      "label": "Arbeider"
+    }
+  ],
+  "units": [
+    {
+      "value": "9",
+      "label": "Individer",
+      "selected": true
+    },
+    {
+      "value": "12",
+      "label": "Eggklumper"
+    },
+    {
+      "value": "10",
+      "label": "Kolonier"
+    }
+  ],
+  "discoveryMethods": [
+    {
+      "value": "1",
+      "label": "Observasjon",
+      "selected": true
+    },
+    {
+      "value": "15",
+      "label": "Håving"
+    },
+    {
+      "value": "56",
+      "label": "Håndplukk"
+    },
+    {
+      "value": "9",
+      "label": "Lys/lysfelle"
+    },
+    {
+      "value": "7",
+      "label": "Banking av vegetasjon"
+    },
+    {
+      "value": "13",
+      "label": "Fallfelle"
+    },
+    {
+      "value": "10",
+      "label": "Sålding"
+    },
+    {
+      "value": "8",
+      "label": "Foring/klekking"
+    },
+    {
+      "value": "16",
+      "label": "Fargefelle"
+    },
+    {
+      "value": "11",
+      "label": "Malaisefelle"
+    },
+    {
+      "value": "17",
+      "label": "Vindusfelle"
+    },
+    {
+      "value": "32",
+      "label": "Felle"
+    },
+    {
+      "value": "67",
+      "label": "Åte/lokking"
+    },
+    {
+      "value": "29",
+      "label": "Ultralyddetektor"
+    },
+    {
+      "value": "65",
+      "label": "Ultralyddetektor og observasjon"
+    },
+    {
+      "value": "66",
+      "label": "Viltkamera"
+    },
+    {
+      "value": "74",
+      "label": "Limfelle"
+    },
+    {
+      "value": "75",
+      "label": "Sugesamler"
+    },
+    {
+      "value": "50",
+      "label": "Bunnhenter"
+    },
+    {
+      "value": "51",
+      "label": "Bunnskrape"
+    },
+    {
+      "value": "57",
+      "label": "Kasterive"
+    },
+    {
+      "value": "33",
+      "label": "Dykking"
+    },
+    {
+      "value": "37",
+      "label": "Garnfiske"
+    },
+    {
+      "value": "48",
+      "label": "Linefiske"
+    },
+    {
+      "value": "39",
+      "label": "Ruse/teine"
+    },
+    {
+      "value": "14",
+      "label": "Surberprøvetaker"
+    },
+    {
+      "value": "45",
+      "label": "Tråling"
+    },
+    {
+      "value": "36",
+      "label": "Fiske"
+    }
+  ],
+  "determinationMethods": [
+    {
+      "value": "1",
+      "label": "Mikroskopert"
+    },
+    {
+      "value": "2",
+      "label": "Gensekvensering"
+    },
+    {
+      "value": "3",
+      "label": "Miljø-DNA"
+    }
+  ]
+}

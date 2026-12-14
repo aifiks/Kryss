@@ -3,7 +3,7 @@
  */
 
 // Versjonert import
-import { createAoSite, ensureAoTokens, ensureAoPrivateSites, fetchAoSitesCached, fetchAoSitesByBounds, getCachedPrivateSites, hasFreshPrivateSitesCache, hasActiveAoLogin } from './api.js?v=v1.75.5';
+import { createAoSite, ensureAoTokens, ensureAoPrivateSites, fetchAoSitesCached, fetchAoSitesByBounds, getCachedPrivateSites, hasFreshPrivateSitesCache, hasActiveAoLogin, loadSpeciesGroupsIndex } from './api.js?v=v1.75.5';
 import { mergeAoSitesWithPrivateCache, isPrivateSite, shouldShowOthersPrivateSites, DEFAULT_MAP_CENTER } from './location.js?v=v1.75.5';
 import { saveLastKnownPosition, loadLastKnownPosition, clearLastKnownPosition } from './storage.js?v=v1.75.5';
 import { haversine } from './utils.js';
@@ -253,6 +253,17 @@ if (speciesGroupBanner) {
     if (fabEl && typeof MutationObserver !== 'undefined') {
       new MutationObserver(plasserArtsgruppeBanner).observe(fabEl, { attributes: true, attributeFilter: ['style'] });
     }
+    loadSpeciesGroupsIndex()
+      .then((index) => {
+        const gruppe = (index?.groups || []).find((g) => g && String(g.id) === activeSpeciesGroup);
+        if (!gruppe) return;
+        const navn = getLanguage() === 'nn' ? (gruppe.nameNn || gruppe.nameNb || '') : (gruppe.nameNb || gruppe.nameNn || '');
+        const ikon = gruppe.icon || '🌿';
+        speciesGroupBanner.textContent = t('map.species_group.only_own_private_group', { ikon, navn });
+        speciesGroupBanner.title = t('map.species_group.only_own_private_group_title', { navn });
+        requestAnimationFrame(plasserArtsgruppeBanner);
+      })
+      .catch(() => {});
 
     const helpBackdrop = document.getElementById('species-group-help-backdrop');
     const helpTitle = document.getElementById('species-group-help-title');

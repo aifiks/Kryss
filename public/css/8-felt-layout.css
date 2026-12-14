@@ -2495,6 +2495,14 @@ body.layout-tommel.page-report[data-hand="left"] .felt-activity-row:has(> .felt-
   letter-spacing: 0.01em;
 }
 
+.felt-act-btn.is-register-direct {
+  min-width: 160px;
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
 .felt-activity-grid.is-reordering .felt-act-btn {
   cursor: grab;
   touch-action: none;

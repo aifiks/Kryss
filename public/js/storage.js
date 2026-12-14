@@ -831,13 +831,8 @@ const GENDER_I18N_KEYS = [
   'index.common.gender_hunn',
   'index.common.gender_hunnfarget',
   'index.common.gender_i_par',
-];
-
-const AGE_I18N_KEYS = [
-  'index.common.not_specified',
-  'index.common.stage_aarsunge',
-  'index.common.stage_fjoraarsunge',
-  'index.common.stage_voksen',
+  'index.common.gender_tvekjonnet',
+  'index.common.gender_arbeider',
 ];
 
 function buildTranslationMaps(keys) {
@@ -855,8 +850,17 @@ function buildTranslationMaps(keys) {
   return { toNn, toNb };
 }
 
+function buildPrefixedTranslationMaps(prefix) {
+  const nb = getDictionary('nb');
+  const keys = ['index.common.not_specified'];
+  for (const key of Object.keys(nb)) {
+    if (key.startsWith(prefix)) keys.push(key);
+  }
+  return buildTranslationMaps(keys);
+}
+
 const { toNn: GENDER_NYNORSK_MAP, toNb: GENDER_BOKMAL_MAP } = buildTranslationMaps(GENDER_I18N_KEYS);
-const { toNn: AGE_NYNORSK_MAP, toNb: AGE_BOKMAL_MAP } = buildTranslationMaps(AGE_I18N_KEYS);
+const { toNn: AGE_NYNORSK_MAP, toNb: AGE_BOKMAL_MAP } = buildPrefixedTranslationMaps('index.common.stage_');
 
 /**
  * Visningsnavn for AO-kjønnskode ('Hann', 'Hunn', 'Hunnfarget', 'I par').
@@ -913,15 +917,6 @@ export function ageBokmalName(label) {
   if (!label) return '';
   const trimmed = String(label).trim();
   return AGE_BOKMAL_MAP[label] || AGE_BOKMAL_MAP[trimmed] || label;
-}
-
-function buildPrefixedTranslationMaps(prefix) {
-  const nb = getDictionary('nb');
-  const keys = ['index.common.not_specified'];
-  for (const key of Object.keys(nb)) {
-    if (key.startsWith(prefix)) keys.push(key);
-  }
-  return buildTranslationMaps(keys);
 }
 
 const { toNn: UNIT_NYNORSK_MAP, toNb: UNIT_BOKMAL_MAP } = buildPrefixedTranslationMaps('unit.');

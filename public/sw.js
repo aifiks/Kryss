@@ -2,7 +2,7 @@
  * Service Worker for Kryss (PWA app-shell og kartflis-cache).
  */
 
-const CACHE_NAME = 'kryss-v377';
+const CACHE_NAME = 'kryss-v379';
 const MAP_TILE_CACHE_NAME = 'kryss-kartverket-tiles-v1';
 const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
 const WHISPER_RUNTIME_CACHE_NAME = 'kryss-whisper-runtime-v1';
@@ -132,8 +132,20 @@ const STATIC_ASSETS = [
 '/data/norske_arter_hierarki.json',
 '/data/pattedyr_lister.json',
 '/data/artsgrupper/index.json',
+'/data/artsgrupper/gruppe_1.json',
+'/data/artsgrupper/gruppe_2.json',
+'/data/artsgrupper/gruppe_3.json',
+'/data/artsgrupper/gruppe_4.json',
+'/data/artsgrupper/gruppe_5.json',
+'/data/artsgrupper/gruppe_7.json',
+'/data/artsgrupper/gruppe_9.json',
 '/data/artsgrupper/gruppe_11.json',
+'/data/artsgrupper/gruppe_14.json',
+'/data/artsgrupper/arter_3.json',
+'/data/artsgrupper/arter_5.json',
+'/data/artsgrupper/arter_9.json',
 '/data/artsgrupper/arter_11.json',
+'/data/artsgrupper/arter_14.json',
 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
 'https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css',
@@ -146,6 +158,15 @@ const STATIC_ASSETS = [
 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-grey.png',
 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-orange.png',
 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png'
+];
+
+// Større offline-artslister (> 100 KB) blir mellomlagra i bakgrunnen utan å
+// blokkera PWA-installasjonen, og blir uansett mellomlagra ved første bruk.
+const OPTIONAL_OFFLINE_SPECIES_ASSETS = [
+'/data/artsgrupper/arter_1.json',
+'/data/artsgrupper/arter_2.json',
+'/data/artsgrupper/arter_4.json',
+'/data/artsgrupper/arter_7.json',
 ];
 
 let currentNetworkMode = null;
@@ -212,8 +233,9 @@ const externalAssets = STATIC_ASSETS.filter(
 );
 const allLocalOk = await cacheAssetsInBatches(cache, localAssets, 8, 10000);
 if (!allLocalOk) throw new Error('Oppdateringen av appskallet er ufullstendig');
-// Eksterne kartressurser er valgfrie og lastes i bakgrunnen uten å blokkere installasjon/PWA
+// Eksterne kartressurser og større artslister er valgfrie og lastes i bakgrunnen uten å blokkere installasjon/PWA
 cacheAssetsInBatches(cache, externalAssets, 4, 3500).catch(() => {});
+cacheAssetsInBatches(cache, OPTIONAL_OFFLINE_SPECIES_ASSETS, 2, 15000).catch(() => {});
 } catch (error) {
 await caches.delete(CACHE_NAME);
 throw error;

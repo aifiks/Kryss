@@ -1,0 +1,189 @@
+{
+  "speciesGroupId": 14,
+  "name": "Fisk",
+  "activities": [
+    {
+      "value": "82",
+      "label": "Gyting",
+      "category": "Sikker reproduksjon"
+    },
+    {
+      "value": "125",
+      "label": "Paring (eller seremonier)",
+      "category": "Sannsynlig reproduksjon"
+    },
+    {
+      "value": "88",
+      "label": "I lekdrakt",
+      "category": "Mulig reproduksjon"
+    },
+    {
+      "value": "25",
+      "label": "Næringssøkende",
+      "category": "Stasjonær"
+    },
+    {
+      "value": "67",
+      "label": "Vandrende",
+      "category": "Trekkende/migrerende"
+    },
+    {
+      "value": "77",
+      "label": "Drept av predator",
+      "category": "Død"
+    },
+    {
+      "value": "124",
+      "label": "Funnet død",
+      "category": "Død"
+    }
+  ],
+  "stages": [
+    {
+      "value": "1",
+      "label": "Egg"
+    },
+    {
+      "value": "32",
+      "label": "Årsunge"
+    },
+    {
+      "value": "33",
+      "label": "Fjorårsunge"
+    },
+    {
+      "value": "58",
+      "label": "Voksen"
+    }
+  ],
+  "genders": [
+    {
+      "value": "1",
+      "label": "Hann"
+    },
+    {
+      "value": "2",
+      "label": "Hunn"
+    }
+  ],
+  "units": [
+    {
+      "value": "9",
+      "label": "Individer",
+      "selected": true
+    },
+    {
+      "value": "11",
+      "label": "Lekegroper"
+    },
+    {
+      "value": "12",
+      "label": "Eggklumper"
+    }
+  ],
+  "discoveryMethods": [
+    {
+      "value": "1",
+      "label": "Observasjon",
+      "selected": true
+    },
+    {
+      "value": "51",
+      "label": "Bunnskrape"
+    },
+    {
+      "value": "46",
+      "label": "Dorging"
+    },
+    {
+      "value": "34",
+      "label": "Drivgarn"
+    },
+    {
+      "value": "33",
+      "label": "Dykking"
+    },
+    {
+      "value": "35",
+      "label": "Elfiske"
+    },
+    {
+      "value": "38",
+      "label": "Fluefiske"
+    },
+    {
+      "value": "37",
+      "label": "Garnfiske"
+    },
+    {
+      "value": "5",
+      "label": "Helgolandruse"
+    },
+    {
+      "value": "40",
+      "label": "Isfiske"
+    },
+    {
+      "value": "48",
+      "label": "Linefiske"
+    },
+    {
+      "value": "49",
+      "label": "Meite"
+    },
+    {
+      "value": "42",
+      "label": "Not"
+    },
+    {
+      "value": "41",
+      "label": "Pilkfiske"
+    },
+    {
+      "value": "39",
+      "label": "Ruse/teine"
+    },
+    {
+      "value": "44",
+      "label": "Spinnerfiske"
+    },
+    {
+      "value": "45",
+      "label": "Tråling"
+    },
+    {
+      "value": "43",
+      "label": "Vannhåv"
+    },
+    {
+      "value": "53",
+      "label": "Wobbler"
+    },
+    {
+      "value": "47",
+      "label": "Sportsfiske"
+    },
+    {
+      "value": "36",
+      "label": "Fiske"
+    },
+    {
+      "value": "66",
+      "label": "Viltkamera"
+    }
+  ],
+  "determinationMethods": [
+    {
+      "value": "1",
+      "label": "Mikroskopert"
+    },
+    {
+      "value": "2",
+      "label": "Gensekvensering"
+    },
+    {
+      "value": "3",
+      "label": "Miljø-DNA"
+    }
+  ]
+}

@@ -156,7 +156,7 @@ def logg_inn_pa_ao3(epost, passord, *, med_lokaliteter=False, med_sesjon=True):
         return None
 
 
-@lru_cache(maxsize=8)
+@lru_cache(maxsize=16)
 def _verdilister(gruppe_id=8):
     svar = httpx.get(AO3 + '/lists/Lists/GetAllLists', params={'languageCode': 'nb'},
                      headers=_AO3_HEADERS, timeout=8).raise_for_status().json()

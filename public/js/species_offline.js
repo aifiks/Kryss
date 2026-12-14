@@ -112,7 +112,7 @@ function buildCandidateEntry(item, fallbackNorwegian, isSub, parentArt = null) {
     if (derivedNob && !nameNob) {
       nameNob = derivedNob;
     }
-  } else if (!nameNno && (taxonName || nameNob)) {
+  } else if (!nynorsk && !nameNno && (taxonName || nameNob)) {
     const trans = translateDedicatedSubspeciesToNynorsk(taxonName || nameNob);
     if (trans && trans.toLowerCase() !== (taxonName || nameNob).toLowerCase()) {
       nynorsk = trans;

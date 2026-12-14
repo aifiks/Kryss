@@ -154,7 +154,9 @@ export function commitObservation(state, dom, callbacks) {
   // «Ikke oppgitt» (value="") er et vanlig, alltid tilgjengelig valg i lista —
   // aldri kjørt gjennom activityBokmalName(), som ellers ville returnert den
   // oversatte UI-teksten som om det var et ekte AO-aktivitetsnavn.
-  let activity = 'Stasjonær';
+  // For artsgrupper utenom fugl ('8') skal vi aldri falle tilbake til 'Stasjonær'
+  // (flere grupper har ingen aktiviteter eller mangler 'Stasjonær' hos AO).
+  let activity = String(state.selectedSpeciesGroup || '8') === '8' ? 'Stasjonær' : '';
   if (dom.activitySelect && !dom.activitySelect.disabled) {
     const opt = dom.activitySelect.options[dom.activitySelect.selectedIndex];
     if (opt) {
