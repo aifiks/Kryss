@@ -114,20 +114,25 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
     menuEl.className = 'species-group-menu';
     menuEl.setAttribute('role', 'menu');
     menuEl.style.cssText =
-      'display:none;position:fixed;z-index:2000;min-width:170px;padding:6px;' +
-      'border-radius:10px;background:var(--card-bg, #0f172a);' +
-      'border:1px solid var(--border, rgba(148,163,184,0.28));' +
-      'box-shadow:0 12px 28px rgba(0,0,0,0.45);';
+      'display:none;position:fixed;z-index:2000;min-width:190px;max-width:calc(100vw - 16px);' +
+      'max-height:min(65vh, 420px);overflow-y:auto;overscroll-behavior:contain;' +
+      '-webkit-overflow-scrolling:touch;padding:6px;border-radius:10px;' +
+      'background:var(--color-card-bg, var(--card-bg, #0f172a));' +
+      'border:1px solid var(--border-color-medium, var(--border, rgba(148,163,184,0.28)));' +
+      'box-shadow:var(--shadow-md, 0 12px 28px rgba(0,0,0,0.45));';
 
     enabledGroups.forEach((g) => {
       const item = document.createElement('a');
       item.href = urlForArtsgruppe(g.id);
+      item.className = 'species-group-menu-item';
       item.setAttribute('role', 'menuitem');
       const erAktiv = String(g.id) === gid;
+      if (erAktiv) item.classList.add('is-active');
       item.style.cssText =
-        'display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:7px;' +
-        'text-decoration:none;color:var(--text, #e5e7eb);font-size:0.95rem;' +
-        (erAktiv ? 'background:var(--accent-soft, rgba(59,130,246,0.18));font-weight:600;' : '');
+        'display:flex;align-items:center;gap:10px;min-height:44px;padding:10px 12px;' +
+        'box-sizing:border-box;border-radius:7px;text-decoration:none;' +
+        'color:var(--color-text, var(--text, #e5e7eb));font-size:0.95rem;' +
+        (erAktiv ? 'background:var(--color-accent-soft, var(--accent-soft, rgba(59,130,246,0.18)));font-weight:600;' : '');
       item.textContent = `${g.icon || '🌿'} ${artsgruppeVisningsnavn(g, nn)}`;
       if (erAktiv) item.setAttribute('aria-current', 'page');
       item.addEventListener('click', () => saveActiveSpeciesGroup(g.id));
@@ -154,10 +159,28 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
       return;
     }
     const rect = triggerBtn.getBoundingClientRect();
-    menu.style.top = `${Math.round(rect.bottom + 6)}px`;
-    menu.style.right = `${Math.max(8, Math.round(window.innerWidth - rect.right))}px`;
+    const vh = window.innerHeight || document.documentElement?.clientHeight || 667;
+    const vw = window.innerWidth || document.documentElement?.clientWidth || 375;
+    const spaceBelow = vh - rect.bottom - 12;
+    const spaceAbove = rect.top - 12;
+
+    if (spaceBelow < 180 && spaceAbove > spaceBelow) {
+      menu.style.top = 'auto';
+      menu.style.bottom = `${Math.max(8, Math.round(vh - rect.top + 6))}px`;
+      menu.style.maxHeight = `${Math.min(420, Math.max(140, Math.round(spaceAbove)))}px`;
+    } else {
+      menu.style.bottom = 'auto';
+      menu.style.top = `${Math.max(8, Math.round(rect.bottom + 6))}px`;
+      menu.style.maxHeight = `${Math.min(420, Math.max(140, Math.round(spaceBelow)))}px`;
+    }
+    menu.style.right = `${Math.max(8, Math.round(vw - rect.right))}px`;
     menu.style.display = 'block';
     triggerBtn.setAttribute('aria-expanded', 'true');
+
+    const activeItem = menu.querySelector('[aria-current="page"]');
+    if (activeItem && typeof activeItem.scrollIntoView === 'function') {
+      activeItem.scrollIntoView({ block: 'nearest' });
+    }
   });
 
   return { groups: enabledGroups, currentGroup };

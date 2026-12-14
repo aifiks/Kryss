@@ -320,6 +320,12 @@ header {
   pointer-events: none;
 }
 
+.species-group-menu-item:hover,
+.species-group-menu-item:focus-visible {
+  background: var(--color-accent-soft);
+  outline: none;
+}
+
 .title {
   font-size: var(--font-md);
   font-weight: var(--font-weight-semibold);

@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.7.2] - 2026-12-14
+### Endra
+- Gjort nedtrekksmenyen for artsgrupper rullbar på mobil med tommelvenleg treffhøgd (minst 44 px), avgrensa høgd mot skjermkanten og støtte for å opna oppover når knappen står lågt.
+
 ## [0.7.1] - 2026-12-13
 ### Retta
 - Lagra alle relevante AO-detaljar på Fellestur-serveren, mellom anna skjulingsdato, prosjekt, merknader og sjeldanheitsvarsel, slik at skjulte funn ikkje blir synlege att etter synkronisering.
