@@ -46,7 +46,7 @@ import { updateSectionStates, pulseSearchFieldAndFocus, syncPairGenderOption } f
 // gang har vært versjonert. Dette var den faktiske årsaken til at Kjetil
 // testet v1.53.25 og fortsatt bare så gammel oppførsel i vanlig søk -
 // nettleseren hans hadde en cachet species-search.js fra v1.53.24.
-import { fetchResults, renderResults, chooseItem, updateSubtaxaCheckboxState } from './species-search.js?v=v1.75.5';
+import { fetchResults, renderResults, chooseItem, updateSubtaxaCheckboxState } from './species-search.js?v=0.8.12';
 import { commitObservation, renderActivityPills } from './observation-commit.js?v=v1.75.5';
 import { handleExport, handleCopy, handleCopyAndOpen, handleCopyAo3, handleClear, handleDirectSend, oppdaterAoKoHint, aoSendingPagar }
   from './export-operations.js?v=0.3.3';

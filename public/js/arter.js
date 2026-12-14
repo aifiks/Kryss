@@ -60,7 +60,7 @@ import {
   renderResults,
   chooseItem,
   updateSubtaxaCheckboxState,
-} from './species-search.js?v=v1.75.5';
+} from './species-search.js?v=0.8.12';
 import { commitObservation, renderActivityPills } from './observation-commit.js?v=v1.75.5';
 import {
   handleCopyAndOpen,

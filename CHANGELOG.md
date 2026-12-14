@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.8.12] - 2026-12-14
+### Lagt til
+- Sparsame og sjeldne artar blir no markerte med blå `i` eller gul trekant (som i Artsobservasjonar) lengst til høgre på same linje som artsnamnet når artslista dukkar opp under skriving.
+
 ## [0.8.11] - 2026-12-14
 ### Retta
 - Fjerna generisk blåfarge frå `manifest.json` og `<meta name="theme-color">`, la til `viewport-fit=cover` og synkroniserte både `theme-color`, `color-scheme` og rotbakgrunn (`html`) mellom lyst (`#ffffff`) og mørkt (`#1a1a18`) tema slik at Android-knapperada og botnmenyen flyt saumlaust i hop.

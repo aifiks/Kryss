@@ -120,26 +120,28 @@ export function getCachedRarity(taxonId, siteId, dateStr, state = null) {
   const isStale = Date.now() - entry.ts > RARITY_TTL_MS;
   return {
     warning: entry.warning || null,
+    information: entry.information || null,
     ts: entry.ts,
     isStale,
   };
 }
 
+function normalizeRarityMessage(msg) {
+  const headerVal = msg && (msg.Header || msg.header || '');
+  const bodyVal = msg && (msg.Body || msg.body || '');
+  return headerVal || bodyVal ? { Header: headerVal, Body: bodyVal } : null;
+}
+
 /**
  * Lagre sjeldenhetsresultat på telefonen for bruk i offline- og hybridmodus.
  */
-export function setCachedRarity(taxonId, siteId, dateStr, areasCsv, warning) {
+export function setCachedRarity(taxonId, siteId, dateStr, areasCsv, warning, information = null) {
   if (!taxonId || !siteId || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr || '')) return;
   const now = Date.now();
-  const headerVal = warning && (warning.Header || warning.header || '');
-  const bodyVal = warning && (warning.Body || warning.body || '');
-  const normalizedWarning =
-    headerVal || bodyVal
-      ? { Header: headerVal, Body: bodyVal }
-      : null;
 
   const record = {
-    warning: normalizedWarning,
+    warning: normalizeRarityMessage(warning),
+    information: normalizeRarityMessage(information),
     ts: now,
   };
 
@@ -172,8 +174,8 @@ function toDateOnly(dateOrIso) {
  * Dato å sjekke sjeldenhet for: besøkets dato ved etterregistrering
  * (arter arver besøkets tidsspenn, se observations.js), ellers i dag.
  */
-function resolveRarityDate(state) {
-  if (state.etterregVisitKey && visitExists(state.observations, state.etterregVisitKey)) {
+export function resolveRarityDate(state) {
+  if (state && state.etterregVisitKey && visitExists(state.observations, state.etterregVisitKey)) {
     const span = getVisitTimeSpan(state.observations, state.etterregVisitKey);
     if (span && span.fra) {
       return toDateOnly(span.fra);
@@ -277,7 +279,7 @@ export function checkRarity(state, dom) {
 
         // Husk svaret på telefonen for senere offline- og hybridbruk
         if ('warning' in data || 'information' in data || 'areas' in data) {
-          setCachedRarity(taxonId, siteId, dateStr, data.areas || null, data.warning || null);
+          setCachedRarity(taxonId, siteId, dateStr, data.areas || null, data.warning || null, data.information || null);
         }
 
         if (seq !== requestSeq) return;

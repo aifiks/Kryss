@@ -972,12 +972,34 @@ body.theme-light input[type="text"].species-selected {
   padding: var(--space-sm) 10px;
   border-radius: var(--radius-sm);
   display: flex;
-  flex-direction: column;
-  gap: 0;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   cursor: pointer;
   border: var(--border-width) solid transparent;
   pointer-events: auto;
   transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.result-name-row {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  row-gap: 2px;
+}
+
+.species-rarity-badge {
+  flex-shrink: 0;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
 }
 
 .result-item:hover,

@@ -11,10 +11,114 @@ import {
   findBokmalByNynorskTerm,
   searchSpecies,
 } from './species_offline.js?v=v1.75.5';
-import { speciesDisplayName, loadNynorskArtsnavn } from './storage.js?v=v1.75.5';
+import { speciesDisplayName, loadNynorskArtsnavn, isNynorsk } from './storage.js?v=v1.75.5';
+import { sjeldenhetsgruppe } from './species-matcher.js?v=v1.75.5';
+import { getCachedRarity, resolveRarityDate } from './rarity.js';
 import { t } from './i18n.js?v=v1.75.5';
 
 export { searchSpecies };
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function createRaritySvg(level) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 20 20');
+  svg.setAttribute('width', '18');
+  svg.setAttribute('height', '18');
+  svg.setAttribute('aria-hidden', 'true');
+
+  if (level === 'rare') {
+    const tri = document.createElementNS(SVG_NS, 'path');
+    tri.setAttribute('d', 'M10 2 L19 17.5 H1 Z');
+    tri.setAttribute('fill', '#facc15');
+    tri.setAttribute('stroke', '#ca8a04');
+    tri.setAttribute('stroke-width', '1.2');
+    tri.setAttribute('stroke-linejoin', 'round');
+
+    const stem = document.createElementNS(SVG_NS, 'rect');
+    stem.setAttribute('x', '9.1');
+    stem.setAttribute('y', '7.2');
+    stem.setAttribute('width', '1.8');
+    stem.setAttribute('height', '5.8');
+    stem.setAttribute('rx', '0.9');
+    stem.setAttribute('fill', '#1c1917');
+
+    const dot = document.createElementNS(SVG_NS, 'circle');
+    dot.setAttribute('cx', '10');
+    dot.setAttribute('cy', '15');
+    dot.setAttribute('r', '1.05');
+    dot.setAttribute('fill', '#1c1917');
+
+    svg.append(tri, stem, dot);
+    return svg;
+  }
+
+  const circle = document.createElementNS(SVG_NS, 'circle');
+  circle.setAttribute('cx', '10');
+  circle.setAttribute('cy', '10');
+  circle.setAttribute('r', '9');
+  circle.setAttribute('fill', '#0284c7');
+
+  const stem = document.createElementNS(SVG_NS, 'rect');
+  stem.setAttribute('x', '9');
+  stem.setAttribute('y', '8.2');
+  stem.setAttribute('width', '2');
+  stem.setAttribute('height', '6.8');
+  stem.setAttribute('rx', '1');
+  stem.setAttribute('fill', '#ffffff');
+
+  const dot = document.createElementNS(SVG_NS, 'circle');
+  dot.setAttribute('cx', '10');
+  dot.setAttribute('cy', '5.5');
+  dot.setAttribute('r', '1.2');
+  dot.setAttribute('fill', '#ffffff');
+
+  svg.append(circle, stem, dot);
+  return svg;
+}
+
+/**
+ * Finn sjeldenheitsmerke for ein art i søkelista:
+ * - 'rare' (gul trekant) for sjeldne artar (AO Warning i cache eller < 100 funn nasjonalt)
+ * - 'scarce' (blå i) for sparsame artar (AO Information i cache eller 100–999 funn nasjonalt)
+ * - null for vanlege artar og gruppetakson (ub./familie)
+ */
+export function getSpeciesRarityBadgeInfo(item, state = null) {
+  if (!item || item.erGruppe) return null;
+
+  const nn = isNynorsk();
+  const taxonId = item.taxonId ?? item.id;
+  if (taxonId && state && state.currentPlaceId) {
+    const dateStr = resolveRarityDate(state);
+    const cached = dateStr ? getCachedRarity(taxonId, state.currentPlaceId, dateStr, state) : null;
+    if (cached && cached.warning) {
+      return {
+        level: 'rare',
+        label: cached.warning.Header || (nn ? 'Sjeldan art' : 'Sjelden art'),
+      };
+    }
+    if (cached && cached.information) {
+      return {
+        level: 'scarce',
+        label: cached.information.Header || (nn ? 'Sparsam art' : 'Sparsom art'),
+      };
+    }
+  }
+
+  // Underartar manglar ofte eige funntal (antallFunn: 0) sjølv for vanlege artar
+  if (item.isSub && !(typeof item.antallFunn === 'number' && item.antallFunn > 0)) {
+    return null;
+  }
+
+  const group = sjeldenhetsgruppe(item);
+  if (group === 2) {
+    return { level: 'rare', label: nn ? 'Sjeldan art' : 'Sjelden art' };
+  }
+  if (group === 1) {
+    return { level: 'scarce', label: nn ? 'Sparsam art' : 'Sparsom art' };
+  }
+  return null;
+}
 
 async function resolveOfflineSpeciesFile(speciesGroup) {
   const gid = String(speciesGroup || '8').trim() || '8';
@@ -42,7 +146,7 @@ export function updateSubtaxaCheckboxState() {
   }
 }
 
-export function buildSpeciesResultItem(item, isSelected, onSelect) {
+export function buildSpeciesResultItem(item, isSelected, onSelect, state = null) {
   const div = document.createElement('div');
   div.className = 'result-item';
   div.setAttribute('role', 'option');
@@ -65,6 +169,17 @@ export function buildSpeciesResultItem(item, isSelected, onSelect) {
 
   div.appendChild(row);
 
+  const badgeInfo = getSpeciesRarityBadgeInfo(item, state);
+  if (badgeInfo) {
+    const badge = document.createElement('span');
+    badge.className = `species-rarity-badge is-${badgeInfo.level}`;
+    badge.setAttribute('role', 'img');
+    badge.setAttribute('aria-label', badgeInfo.label);
+    badge.title = badgeInfo.label;
+    badge.appendChild(createRaritySvg(badgeInfo.level));
+    div.appendChild(badge);
+  }
+
   div.tabIndex = 0;
   div.addEventListener('click', onSelect);
   div.addEventListener('keydown', (e) => {
@@ -86,9 +201,14 @@ export function renderResults(state, dom) {
   }
 
   state.currentResults.forEach((item, index) => {
-    const div = buildSpeciesResultItem(item, index === state.activeIndex, () => {
-      chooseItem(index, state, dom, state._callbacks);
-    });
+    const div = buildSpeciesResultItem(
+      item,
+      index === state.activeIndex,
+      () => {
+        chooseItem(index, state, dom, state._callbacks);
+      },
+      state
+    );
     dom.resultsEl.appendChild(div);
   });
 

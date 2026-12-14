@@ -1430,7 +1430,10 @@ body.layout-tommel.page-report #results .result-item {
   background: var(--felt-surface) !important;
   color: var(--felt-ink) !important;
   display: flex;
+  flex-direction: row;
   align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   text-align: left;
   box-sizing: border-box;
 }
@@ -1449,7 +1452,8 @@ body.layout-tommel.page-report #results .result-item:last-child {
 }
 
 body.layout-tommel.page-report #results .result-name-row {
-  width: 100%;
+  flex: 1 1 auto;
+  width: auto;
   min-width: 0;
   display: flex;
   flex-wrap: wrap;
