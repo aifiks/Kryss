@@ -69,6 +69,8 @@ body.felt-side {
   font-family: var(--felt-sans) !important;
   background: var(--felt-canvas) !important;
   color: var(--felt-ink) !important;
+  accent-color: var(--felt-warm);
+  -webkit-tap-highlight-color: transparent;
   min-height: 100dvh;
   padding-bottom: calc(var(--felt-nav-h) + 24px + env(safe-area-inset-bottom, 0px)) !important;
 }
@@ -319,6 +321,16 @@ body.felt-side .felt-side-back {
   font-weight: 700;
   text-decoration: none !important;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  -webkit-tap-highlight-color: transparent;
+}
+
+body.felt-side .felt-side-back:focus:not(:focus-visible) {
+  outline: none;
+}
+
+body.felt-side .felt-side-back:focus-visible {
+  outline: 2px solid var(--felt-warm);
+  outline-offset: 2px;
 }
 
 body.felt-side .felt-side-back:active {

@@ -1,5 +1,10 @@
 # Endringslogg – Kryss
 
+## [0.8.12] - 2026-12-14
+### Retta
+- Fjerna den generiske blåfargen (`#3b82f6` / `#0f172a`) frå `manifest.json` og `<meta name="theme-color">`, og la til dynamisk synkronisering av `theme-color` i `theme.js` og `felt-layout.js` (`#ffffff` i lyst tema, `#1a1a18` i mørkt tema).
+- La til `-webkit-tap-highlight-color: transparent`, `accent-color: var(--felt-warm)` og `:focus:not(:focus-visible)` utan fokusstripe på knappar og botnmenyflikar i `8-felt-layout.css` og `9-felt-sider.css`.
+
 ## [0.8.11] - 2026-12-14
 ### Retta
 - Fjerna den stygge generiske blåfargen på Android-knapperada og temafargen, og synkroniserte dynamisk temafarge slik at Android-systemfelt og botnmeny flyt sømmenlaus i hop utan blåfarging.

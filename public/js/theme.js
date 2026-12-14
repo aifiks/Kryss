@@ -29,6 +29,20 @@
   }
   // 'dark' = ingen klasse (basetokens gjelder)
 
+  function syncThemeColor() {
+    if (!document.head) return;
+    var color = b.classList.contains('theme-light') ? '#ffffff' : '#1a1a18';
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.setAttribute('name', 'theme-color');
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute('content', color);
+  }
+  syncThemeColor();
+  window.__syncThemeColor = syncThemeColor;
+
   // Tommelmodus er einaste layout (vanleg rapportering er fjerna).
   // Undersider (alt anna enn rapporteringssida og kartet) får klassa
   // felt-side, som 9-felt-sider.css brukar for felles designspråk.

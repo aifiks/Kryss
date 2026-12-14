@@ -5105,6 +5105,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       document.body.classList.remove('theme-clean');
       try { localStorage.setItem('ao_theme', 'light'); } catch { /* ignorer */ }
     }
+    if (typeof window.__syncThemeColor === 'function') {
+      window.__syncThemeColor();
+    }
     syncAll();
   }
 

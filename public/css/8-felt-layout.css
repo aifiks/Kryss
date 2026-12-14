@@ -54,6 +54,8 @@ body.layout-tommel.page-report {
   font-family: var(--felt-sans) !important;
   background: var(--felt-canvas) !important;
   color: var(--felt-ink) !important;
+  accent-color: var(--felt-warm);
+  -webkit-tap-highlight-color: transparent;
   margin: 0 !important;
   padding: 0 !important;
   min-height: 0 !important;
@@ -67,6 +69,25 @@ body.layout-tommel.page-report input,
 body.layout-tommel.page-report select,
 body.layout-tommel.page-report textarea {
   font-family: var(--felt-sans);
+}
+
+body.layout-tommel.page-report button,
+body.layout-tommel.page-report a,
+body.layout-tommel.page-report [role="button"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body.layout-tommel.page-report button:focus:not(:focus-visible),
+body.layout-tommel.page-report a:focus:not(:focus-visible),
+body.layout-tommel.page-report [role="button"]:focus:not(:focus-visible) {
+  outline: none;
+}
+
+body.layout-tommel.page-report button:focus-visible,
+body.layout-tommel.page-report a:focus-visible,
+body.layout-tommel.page-report [role="button"]:focus-visible {
+  outline: 2px solid var(--felt-warm);
+  outline-offset: 2px;
 }
 
 body.layout-tommel.page-report > .footer-credit {
@@ -3070,6 +3091,16 @@ body.layout-tommel.page-report[data-hand="left"] .felt-bottom-nav > :nth-child(4
   position: relative;
   min-width: 0;
   text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.felt-nav-tab:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.felt-nav-tab:focus-visible {
+  outline: 2px solid var(--felt-warm);
+  outline-offset: -2px;
 }
 
 .felt-nav-lbl {
