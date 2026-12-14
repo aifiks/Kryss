@@ -43,9 +43,17 @@
     if (!meta) {
       meta = document.createElement('meta');
       meta.setAttribute('name', 'theme-color');
+      meta.setAttribute('content', barColor);
       document.head.appendChild(meta);
+    } else if (meta.getAttribute('content') !== barColor) {
+      var nextMeta = meta.cloneNode(false);
+      nextMeta.setAttribute('content', barColor);
+      if (meta.parentNode) {
+        meta.parentNode.replaceChild(nextMeta, meta);
+      } else {
+        meta.setAttribute('content', barColor);
+      }
     }
-    meta.setAttribute('content', barColor);
   }
   syncThemeColor();
   window.__syncThemeColor = syncThemeColor;

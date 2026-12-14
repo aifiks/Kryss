@@ -19,15 +19,18 @@ describe('Android temafarge, knapperad og trykkmarkering', () => {
 
   it('manifest.json og HTML-sider brukar ikkje generisk blå theme-color og støttar edge-to-edge', () => {
     const manifest = JSON.parse(read('public/manifest.json'));
+    const pkg = JSON.parse(read('package.json'));
     expect(manifest.theme_color).toBe('#ffffff');
 
     for (const htmlFile of ['public/index.html', 'public/arter.html']) {
       const html = read(htmlFile);
       expect(html).toContain('<meta name="theme-color" content="#ffffff" />');
       expect(html).toContain('viewport-fit=cover');
-      expect(html).toContain('/js/theme.js?v=');
+      expect(html).toContain(`/js/theme.js?v=${pkg.version}`);
     }
 
+    expect(read('public/index.html')).toContain(`/js/main.js?v=${pkg.version}`);
+    expect(read('public/arter.html')).toContain(`/js/arter.js?v=${pkg.version}`);
     expect(read('public/feedback.html')).toContain('<meta name="theme-color" content="#ffffff" />');
   });
 
