@@ -62,7 +62,7 @@
 ### Lagt til
 - Støtte for alle manglande artsgrupper frå Artsobservasjoner: Amfibium og reptil, Fisk, Virvellause dyr, Karplantar, Sopp, Mosar, Lav og Algar (alle 10 AO-artsgrupper er no tilgjengelege i Kryss).
 - Verdilister for aktivitetar, stadium/alder, kjønn, einingar og metodar for alle nye artsgrupper (mellomlagra i Service Worker for offline-bruk), med full bokmål- og nynorskomsetjing.
-- Direkte «Registrer»-knapp i feltvisinga for artsgrupper utan aktivitetar (karplantar, sopp, mosar, lav og algar), samt hurtigknappar for kjønna tvikjønna og arbeidar der dei finst.
+- Direkte «Registrer»-knapp i feltvisinga for artsgrupper utan aktivitetar (karplantar, sopp, mosar, lav og algar) og hurtigknappar for kjønna tvikjønna og arbeidar der dei finst.
 
 ### Endra
 - Hurtigknapp-oppsettet i Innstillingar viser berre artsgrupper som har aktivitetar, med rader som bryt pent på mobilskjerm.
@@ -201,7 +201,7 @@
 ## [0.3.14] - 2026-12-12
 ### Endra
 - Stramma inn tryggingsheadere (`CSP`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `HSTS`) og avgrensa CORS til eige opphav i staden for ope wildcard.
-- Lagt til rate-limit på tunge skrive- og proxy-endepunkt samt global socket-timeout, og gjort `device_id`-cookien `HttpOnly`.
+- Lagt til rate-limit på tunge skrive- og proxy-endepunkt og global socket-timeout, og gjort `device_id`-cookien `HttpOnly`.
 - Køyrer Docker-containeren som uprivilegert brukar (`kryss`) i staden for `root`.
 ### Retta
 - Skjult rå interne feilmeldingar bak trygge standardmeldingar mot klienten.
@@ -269,7 +269,7 @@
 ### Lagt til
 - Direkte innsending brukar no AO3 (`mobil.artsobservasjoner.no`) som standard når lokaliteten har valt ID og funna ikkje brukar AO2-spesifikke felt, med full støtte for bilete, medobservatørar, prosjekt, «skjul funn til dato» og nøyaktig `siteId` utan namneforveksling eller duplikat.
 - Tydelege «AO2»-merke med trykkbar «?»-knapp ved felt og val som ikkje er støtta direkte i AO3 («Interessant kommentar», «Ikkje spontan», «Andrehandsopplysning», «Ukjent antal» og kombinasjonen av offentleg og privat merknad samtidig).
-- Ny «Kopier for AO3»-knapp ved eksport, samt støtte for «Prosjekt»-kolonner i AO3-eksportmalen.
+- Ny «Kopier for AO3»-knapp ved eksport og støtte for «Prosjekt»-kolonner i AO3-eksportmalen.
 
 ### Endra
 - Funn som brukar felt merkte med «AO2» blir automatisk ruta via AO2 når AO2 er tilgjengeleg; om AO2 er nede, varslar appen tydeleg kva felt som ikkje blir overførte før eventuelt AO3-reserveforsøk.

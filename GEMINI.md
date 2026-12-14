@@ -32,6 +32,7 @@ Sørg for at versjonsnummeret alltid er synkronisert på alle relevante stader i
 - Bruk datoformat `ÅÅÅÅ-MM-DD`.
 - Grupper endringane under `### Lagt til`, `### Endra` og `### Retta`.
 - Hald skildringane korte, konkrete og forståelege for sluttbrukarar i felt.
+- Bruk truleg aldri ordet «samt» i endringsloggen (på nynorsk heiter det «jamt og samt»). Erstatt det heller med «og» eller «i tillegg til».
 
 **Eksempel på format i `CHANGELOG.md`:**
 ```markdown
@@ -47,6 +48,6 @@ Sørg for at versjonsnummeret alltid er synkronisert på alle relevante stader i
 ### 4. Obligatorisk sjekk før svar
 Ikkje rekn ei kodeendring som ferdig før du har:
 1. Vurdert om endringa er `MINOR` eller `PATCH`.
-2. Oppdatert versjonsnummeret i koden og `package.json` (samt `CACHE_NAME` i `public/sw.js` ved frontend-endring).
+2. Oppdatert versjonsnummeret i koden og `package.json` (og `CACHE_NAME` i `public/sw.js` ved frontend-endring).
 3. Lagt inn ei ny oppføring øvst i `CHANGELOG.md` og synkronisert `public/changelog.html`.
 
