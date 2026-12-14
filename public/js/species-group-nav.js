@@ -115,11 +115,16 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
     menuEl.setAttribute('role', 'menu');
     menuEl.style.cssText =
       'display:none;position:fixed;z-index:2000;min-width:190px;max-width:calc(100vw - 16px);' +
-      'max-height:min(65vh, 420px);overflow-y:auto;overscroll-behavior:contain;' +
-      '-webkit-overflow-scrolling:touch;padding:6px;border-radius:10px;' +
+      'overflow-y:auto;overscroll-behavior:contain;' +
+      '-webkit-overflow-scrolling:touch;padding:6px;border-radius:10px;box-sizing:border-box;' +
       'background:var(--color-card-bg, var(--card-bg, #0f172a));' +
       'border:1px solid var(--border-color-medium, var(--border, rgba(148,163,184,0.28)));' +
       'box-shadow:var(--shadow-md, 0 12px 28px rgba(0,0,0,0.45));';
+
+    const listEl = document.createElement('div');
+    listEl.className = 'species-group-menu-list';
+    listEl.style.cssText = 'display:grid;grid-template-columns:1fr;gap:2px;';
+    menuEl.appendChild(listEl);
 
     enabledGroups.forEach((g) => {
       const item = document.createElement('a');
@@ -129,14 +134,14 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
       const erAktiv = String(g.id) === gid;
       if (erAktiv) item.classList.add('is-active');
       item.style.cssText =
-        'display:flex;align-items:center;gap:10px;min-height:44px;padding:10px 12px;' +
-        'box-sizing:border-box;border-radius:7px;text-decoration:none;' +
-        'color:var(--color-text, var(--text, #e5e7eb));font-size:0.95rem;' +
+        'display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 10px;' +
+        'box-sizing:border-box;border-radius:7px;text-decoration:none;line-height:1.2;' +
+        'color:var(--color-text, var(--text, #e5e7eb));font-size:0.94rem;' +
         (erAktiv ? 'background:var(--color-accent-soft, var(--accent-soft, rgba(59,130,246,0.18)));font-weight:600;' : '');
       item.textContent = `${g.icon || '🌿'} ${artsgruppeVisningsnavn(g, nn)}`;
       if (erAktiv) item.setAttribute('aria-current', 'page');
       item.addEventListener('click', () => saveActiveSpeciesGroup(g.id));
-      menuEl.appendChild(item);
+      listEl.appendChild(item);
     });
 
     document.body.appendChild(menuEl);
@@ -161,18 +166,32 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
     const rect = triggerBtn.getBoundingClientRect();
     const vh = window.innerHeight || document.documentElement?.clientHeight || 667;
     const vw = window.innerWidth || document.documentElement?.clientWidth || 375;
-    const spaceBelow = vh - rect.bottom - 12;
-    const spaceAbove = rect.top - 12;
+    const spaceBelow = Math.max(0, vh - rect.bottom - 12);
+    const spaceAbove = Math.max(0, rect.top - 12);
 
-    if (spaceBelow < 180 && spaceAbove > spaceBelow) {
+    const openUp = spaceBelow < 180 && spaceAbove > spaceBelow;
+    const availableH = Math.max(140, Math.round(openUp ? spaceAbove : spaceBelow));
+
+    // Bruk all tilgjengeleg høgde i synsfeltet og byt til to kolonnar ved behov
+    // slik at brukaren slepp å rulla i artsgruppelista så langt det er mogleg.
+    const estimatedSingleColH = enabledGroups.length * 46 + 14;
+    const useTwoCols = estimatedSingleColH > availableH && enabledGroups.length >= 6 && vw >= 320;
+    const listEl = menu.querySelector('.species-group-menu-list');
+    if (listEl) {
+      listEl.style.gridTemplateColumns = useTwoCols ? 'repeat(2, minmax(0, 1fr))' : '1fr';
+      listEl.style.gap = useTwoCols ? '4px' : '2px';
+    }
+    menu.dataset.columns = useTwoCols ? '2' : '1';
+    menu.style.width = useTwoCols ? `${Math.min(358, vw - 16)}px` : '';
+
+    if (openUp) {
       menu.style.top = 'auto';
       menu.style.bottom = `${Math.max(8, Math.round(vh - rect.top + 6))}px`;
-      menu.style.maxHeight = `${Math.min(420, Math.max(140, Math.round(spaceAbove)))}px`;
     } else {
       menu.style.bottom = 'auto';
       menu.style.top = `${Math.max(8, Math.round(rect.bottom + 6))}px`;
-      menu.style.maxHeight = `${Math.min(420, Math.max(140, Math.round(spaceBelow)))}px`;
     }
+    menu.style.maxHeight = `${availableH}px`;
     menu.style.right = `${Math.max(8, Math.round(vw - rect.right))}px`;
     menu.style.display = 'block';
     triggerBtn.setAttribute('aria-expanded', 'true');

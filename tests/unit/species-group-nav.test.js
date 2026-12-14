@@ -1,17 +1,22 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-const mockGroups = Array.from({ length: 22 }, (_, i) => ({
-  id: String(i + 1),
-  nameNb: `Gruppe ${i + 1}`,
-  nameNn: `Gruppe ${i + 1}`,
-  icon: '🌿',
-  enabled: true,
-}));
+const makeGroups = (count) =>
+  Array.from({ length: count }, (_, i) => ({
+    id: String(i + 1),
+    nameNb: `Gruppe ${i + 1}`,
+    nameNn: `Gruppe ${i + 1}`,
+    icon: '🌿',
+    enabled: true,
+  }));
+
+let currentMockGroups = makeGroups(22);
 
 vi.mock('../../public/js/api.js?v=v1.75.5', () => ({
   loadSpeciesGroupsIndex: vi.fn(async () => ({
     defaultGroupId: '8',
-    groups: mockGroups,
+    groups: currentMockGroups,
   })),
 }));
 
@@ -29,11 +34,12 @@ vi.mock('../../public/js/i18n.js?v=v1.75.5', () => ({
 
 import { initArtsgruppeVelger } from '../../public/js/species-group-nav.js';
 
-describe('species-group-nav – rullbar mobilmeny for mange artsgrupper', () => {
+describe('species-group-nav – artsgruppemeny utan unødig rulling', () => {
   let triggerBtn;
   let iconEl;
 
   beforeEach(() => {
+    currentMockGroups = makeGroups(22);
     document.body.innerHTML = `
       <button type="button" id="species-group-trigger">
         <span id="species-group-icon">🦉</span>
@@ -45,7 +51,8 @@ describe('species-group-nav – rullbar mobilmeny for mange artsgrupper', () => 
     Object.defineProperty(window, 'innerWidth', { value: 375, configurable: true });
   });
 
-  it('rendrar rullbar meny med minst 44px treffflate og avgrensa høgde på mobil', async () => {
+  it('viser alle 10 artsgrupper utan 420px-avgrensing i éi kolonne når høgda strekk til', async () => {
+    currentMockGroups = makeGroups(10);
     triggerBtn.getBoundingClientRect = () => ({
       top: 12,
       bottom: 56,
@@ -61,11 +68,33 @@ describe('species-group-nav – rullbar mobilmeny for mange artsgrupper', () => 
     const menu = document.querySelector('.species-group-menu');
     expect(menu).not.toBeNull();
     expect(menu.style.display).toBe('block');
+    expect(menu.dataset.columns).toBe('1');
+    expect(parseInt(menu.style.maxHeight, 10)).toBe(599);
+    expect(menu.querySelectorAll('[role="menuitem"]').length).toBe(10);
+  });
+
+  it('byt til to kolonnar når éi kolonne ikkje får plass i høgda, med minst 44px treffflate og rulling som reserve', async () => {
+    triggerBtn.getBoundingClientRect = () => ({
+      top: 12,
+      bottom: 56,
+      left: 316,
+      right: 360,
+      width: 44,
+      height: 44,
+    });
+
+    await initArtsgruppeVelger({ currentGroupId: '8', triggerBtn, iconEl });
+    triggerBtn.click();
+
+    const menu = document.querySelector('.species-group-menu');
+    expect(menu).not.toBeNull();
+    expect(menu.style.display).toBe('block');
+    expect(menu.dataset.columns).toBe('2');
     expect(menu.style.overflowY).toBe('auto');
     expect(menu.style.overscrollBehavior).toBe('contain');
     expect(menu.style.top).toBe('62px');
     expect(menu.style.bottom).toBe('auto');
-    expect(parseInt(menu.style.maxHeight, 10)).toBeLessThanOrEqual(420);
+    expect(parseInt(menu.style.maxHeight, 10)).toBe(599);
 
     const items = menu.querySelectorAll('[role="menuitem"]');
     expect(items.length).toBe(22);
@@ -94,7 +123,7 @@ describe('species-group-nav – rullbar mobilmeny for mange artsgrupper', () => 
     const menu = document.querySelector('.species-group-menu');
     expect(menu.style.top).toBe('auto');
     expect(parseInt(menu.style.bottom, 10)).toBeGreaterThan(0);
-    expect(parseInt(menu.style.maxHeight, 10)).toBeLessThanOrEqual(420);
+    expect(parseInt(menu.style.maxHeight, 10)).toBe(598);
   });
 
   it('lukkar menyen med Escape og klikk utanfor', async () => {
@@ -121,5 +150,19 @@ describe('species-group-nav – rullbar mobilmeny for mange artsgrupper', () => 
     expect(menu.style.display).toBe('block');
     document.body.click();
     expect(menu.style.display).toBe('none');
+  });
+
+  it('held avkryssingsboks og tekst på same rad for Andrehandsopplysning i både index.html og arter.html', () => {
+    for (const rel of ['../../public/index.html', '../../public/arter.html']) {
+      const html = fs.readFileSync(path.resolve(__dirname, rel), 'utf-8');
+      for (const id of ['extra-secondhand', 'em-secondhand']) {
+        const re = new RegExp(`<label[^>]*>\\s*<input[^>]*id="${id}"[^>]*>[\\s\\S]*?<\\/label>`);
+        const match = html.match(re);
+        expect(match, `${rel} manglar ${id}`).not.toBeNull();
+        expect(match[0]).not.toContain('flex-wrap:wrap');
+        expect(match[0]).toContain('flex:0 0 auto');
+        expect(match[0]).toContain('flex:1 1 auto;min-width:0');
+      }
+    }
   });
 });

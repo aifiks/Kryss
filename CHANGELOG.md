@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.8.6] - 2026-12-14
+### Retta
+- Fiksa tekstplasseringa på avkryssingsboksane i detalj- og redigeringsmodalen slik at «Andrehandsopplysning (ikkje observert av deg sjølv)» og AO2-merket ligg pent ved sida av boksen i staden for å bryta under han.
+### Endra
+- Fjerna den faste 420px-høgdegrensa i artsgruppemenyen og la til automatisk to-kolonne-vising ved låg skjerm/mange grupper slik at brukaren slepp å rulla i lista så langt det er mogleg.
+
 ## [0.8.5] - 2026-12-14
 ### Endra
 - Bytta plass på «Fellestur» og «Liste / Send» i botnmenyen i høgrehandsmodus (og spegla tilsvarande i venstrehandsmodus) slik at «Liste / Send» ligg tettare på tommelen ved sida av «Meny».
