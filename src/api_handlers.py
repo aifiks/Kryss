@@ -1853,4 +1853,165 @@ def get_ao_rarity(taxon_id, site_id, date_str: str, user_id: str = None, login_t
     result = check_taxon_rarity(taxon_id, areas_csv, date_str, auth_cookie, login_token)
     if result is not None:
         result['areas'] = areas_csv
+        if location_db and hasattr(location_db, 'get_site_rarity_context') and hasattr(location_db, 'set_rarity_entries'):
+            try:
+                from src.location_db import iso_week_no, normalise_area_key
+                ctx = location_db.get_site_rarity_context(site_id)
+                area_key = (ctx.get('area_key') if ctx else None) or normalise_area_key(areas_csv=areas_csv)
+                if area_key:
+                    location_db.set_rarity_entries(
+                        area_key,
+                        iso_week_no(date_str),
+                        [(taxon_id, result.get('warning') or None, result.get('information') or None)],
+                    )
+            except Exception as e:
+                logger.debug(f'[AO-RARITY] Kunne ikkje lagra til kommune-cache: {e}')
     return result, refreshed_auth_cookie, refreshed_login_token
+
+
+RARITY_MIN_INTERVAL_SEC = 0.85
+RARITY_BATCH_MAX_FETCHES = 8
+
+_rarity_rate_lock = threading.Lock()
+_rarity_last_call_ts = 0.0
+_rarity_inflight_lock = threading.Lock()
+_rarity_inflight = {}
+
+
+def _rate_limited_check_taxon_rarity(area_key: str, taxon_id: int, week_no: int,
+                                     areas_csv: str, date_str: str,
+                                     auth_cookie: str, login_token: str = None):
+    """Køyr ValidateTaxonAndArea gjennom global rate-limit-kø (750–1000 ms) med deduplikering."""
+    global _rarity_last_call_ts
+    key = (str(area_key), int(taxon_id), int(week_no))
+
+    with _rarity_inflight_lock:
+        existing = _rarity_inflight.get(key)
+        if existing is not None:
+            holder = existing
+            is_owner = False
+        else:
+            holder = {'event': threading.Event(), 'result': None}
+            _rarity_inflight[key] = holder
+            is_owner = True
+
+    if not is_owner:
+        holder['event'].wait(timeout=15)
+        return holder['result']
+
+    try:
+        with _rarity_rate_lock:
+            elapsed = time.monotonic() - _rarity_last_call_ts
+            wait = RARITY_MIN_INTERVAL_SEC - elapsed
+            if wait > 0:
+                time.sleep(wait)
+            res = check_taxon_rarity(taxon_id, areas_csv, date_str, auth_cookie, login_token)
+            _rarity_last_call_ts = time.monotonic()
+        holder['result'] = res
+        return res
+    finally:
+        holder['event'].set()
+        with _rarity_inflight_lock:
+            _rarity_inflight.pop(key, None)
+
+
+def _resolve_rarity_date_str(date_str: str = None) -> str:
+    if isinstance(date_str, str) and re.fullmatch(r'\d{4}-\d{2}-\d{2}', date_str.strip()):
+        return date_str.strip()
+    return datetime.now(ZoneInfo('Europe/Oslo')).strftime('%Y-%m-%d')
+
+
+def get_ao_rarity_kommune(site_id, date_str: str = None, location_db=None) -> dict:
+    """Hent alle gyldige kommune-oppføringar frå ao_rarity_cache (krev ikkje AO-innlogging)."""
+    from src.location_db import iso_week_no
+
+    resolved_date = _resolve_rarity_date_str(date_str)
+    week_no = iso_week_no(resolved_date)
+    if not location_db or not site_id:
+        return {'areaKey': None, 'weekNo': week_no, 'entries': {}}
+
+    ctx = location_db.get_site_rarity_context(site_id)
+    area_key = ctx.get('area_key') if ctx else None
+    if not area_key:
+        return {'areaKey': None, 'weekNo': week_no, 'entries': {}}
+
+    entries = location_db.get_rarity_for_area_week(area_key, week_no)
+    return {'areaKey': area_key, 'weekNo': week_no, 'entries': entries}
+
+
+def get_ao_rarity_batch(site_id, taxon_ids, date_str: str = None,
+                        user_id: str = None, login_token: str = None,
+                        auth_cookie: str = None, location_db=None,
+                        username: str = None, client_ip: str = None) -> tuple:
+    """Slå opp sjeldenheit for synlege artar i kommune-cachen og hent manglande frå AO (maks 8)."""
+    from src.location_db import iso_week_no, normalise_area_key
+
+    resolved_date = _resolve_rarity_date_str(date_str)
+    week_no = iso_week_no(resolved_date)
+
+    clean_ids = []
+    seen = set()
+    for raw_id in (taxon_ids or []):
+        try:
+            tid = int(raw_id)
+        except (TypeError, ValueError):
+            continue
+        if tid > 0 and tid not in seen:
+            seen.add(tid)
+            clean_ids.append(tid)
+
+    if not location_db or not site_id or not clean_ids:
+        return {'areaKey': None, 'weekNo': week_no, 'entries': {}}, None, None
+
+    ctx = location_db.get_site_rarity_context(site_id)
+    area_key = ctx.get('area_key') if ctx else None
+    areas_csv = ctx.get('areas_csv') if ctx else None
+
+    entries = location_db.get_rarity_for_area_week(area_key, week_no, taxon_ids=clean_ids) if area_key else {}
+    missing = [tid for tid in clean_ids if str(tid) not in entries]
+
+    is_logged_in = bool(login_token and (auth_cookie or user_id))
+    if not missing or not is_logged_in:
+        return {'areaKey': area_key, 'weekNo': week_no, 'entries': entries}, None, None
+
+    auth_cookie, refreshed_auth_cookie, refreshed_login_token = _ensure_auth(
+        auth_cookie, user_id, login_token, username=username, client_ip=client_ip
+    )
+    if getattr(_auth_status, 'fornyelse_feilet', False) or not auth_cookie:
+        payload = {'areaKey': area_key, 'weekNo': week_no, 'entries': entries}
+        if getattr(_auth_status, 'fornyelse_feilet', False):
+            payload['needsLogin'] = True
+        return payload, refreshed_auth_cookie, refreshed_login_token
+
+    if not areas_csv:
+        areas_csv = fetch_site_areas(site_id, auth_cookie, login_token)
+        if areas_csv:
+            try:
+                location_db.set_areas(site_id, areas_csv)
+            except Exception as e:
+                logger.warning(f'[AO-RARITY] Kunne ikkje cacha Areas for site {site_id}: {e}')
+            if not area_key:
+                area_key = normalise_area_key(areas_csv=areas_csv)
+                if area_key:
+                    entries = location_db.get_rarity_for_area_week(area_key, week_no, taxon_ids=clean_ids)
+                    missing = [tid for tid in clean_ids if str(tid) not in entries]
+
+    if not areas_csv or not area_key or not missing:
+        return {'areaKey': area_key, 'weekNo': week_no, 'entries': entries}, refreshed_auth_cookie, refreshed_login_token
+
+    new_to_cache = []
+    for tid in missing[:RARITY_BATCH_MAX_FETCHES]:
+        res = _rate_limited_check_taxon_rarity(
+            area_key, tid, week_no, areas_csv, resolved_date, auth_cookie, login_token
+        )
+        if res is None:
+            continue
+        w = res.get('warning') or None
+        info = res.get('information') or None
+        new_to_cache.append((tid, w, info))
+        entries[str(tid)] = {'warning': w, 'information': info}
+
+    if new_to_cache:
+        location_db.set_rarity_entries(area_key, week_no, new_to_cache)
+
+    return {'areaKey': area_key, 'weekNo': week_no, 'entries': entries}, refreshed_auth_cookie, refreshed_login_token

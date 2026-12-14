@@ -2,7 +2,12 @@
  * Artssøk-modul for søk, resultatvisning og artsvalg
  */
 
-import { searchSpecies as fetchAoSpecies, loadSpeciesGroupsIndex } from './api.js';
+import {
+  searchSpecies as fetchAoSpecies,
+  loadSpeciesGroupsIndex,
+  aoAuthHeaders,
+  oppdaterAoTokensFraRespons,
+} from './api.js';
 import * as speciesOffline from './species_offline.js?v=v1.75.5';
 import {
   searchOfflineSpecies,
@@ -14,11 +19,149 @@ import {
 import { speciesDisplayName, loadNynorskArtsnavn, isNynorsk } from './storage.js?v=v1.75.5';
 import { sjeldenhetsgruppe } from './species-matcher.js?v=v1.75.5';
 import { getCachedRarity, resolveRarityDate } from './rarity.js';
+import { isOfflineMode as isAppOfflineMode } from './offline-db.js';
 import { t } from './i18n.js?v=v1.75.5';
 
 export { searchSpecies };
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const KOMMUNE_RARITY_STORAGE_KEY = 'ao_kommune_rarity_v1';
+const KOMMUNE_RARITY_TTL_MS = 180 * 24 * 60 * 60 * 1000;
+const BATCH_DEBOUNCE_MS = 350;
+
+const kommuneMemoryCache = new Map(); // '<areaKey>::<weekNo>' -> { entries, ts }
+const siteToAreaKey = new Map(); // '<siteId>::<weekNo>' -> areaKey
+const preloadedSiteWeeks = new Set();
+let batchDebounceTimer = null;
+let batchSeq = 0;
+
+function isOfflineForRarity() {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+  return isAppOfflineMode();
+}
+
+export function isoWeekNo(dateStr) {
+  let d;
+  if (typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr.trim())) {
+    const [y, m, day] = dateStr.trim().split('-').map(Number);
+    d = new Date(Date.UTC(y, m - 1, day));
+  } else {
+    const now = new Date();
+    d = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  }
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+}
+
+function loadKommuneStorage() {
+  try {
+    const raw = localStorage.getItem(KOMMUNE_RARITY_STORAGE_KEY);
+    if (!raw) return { buckets: {}, siteMap: {} };
+    const parsed = JSON.parse(raw);
+    return {
+      buckets: parsed && typeof parsed.buckets === 'object' && parsed.buckets ? parsed.buckets : {},
+      siteMap: parsed && typeof parsed.siteMap === 'object' && parsed.siteMap ? parsed.siteMap : {},
+    };
+  } catch {
+    return { buckets: {}, siteMap: {} };
+  }
+}
+
+function saveKommuneStorage(store) {
+  try {
+    localStorage.setItem(KOMMUNE_RARITY_STORAGE_KEY, JSON.stringify(store));
+  } catch {
+    // localStorage full eller utilgjengeleg — behald minne-cachen
+  }
+}
+
+function mergeKommuneEntries(siteId, areaKey, weekNo, entries) {
+  if (!areaKey || !weekNo || !entries || typeof entries !== 'object') return;
+  const bucketKey = `${areaKey}::${weekNo}`;
+  const now = Date.now();
+  const existing = kommuneMemoryCache.get(bucketKey);
+  const mergedEntries = { ...(existing ? existing.entries : {}), ...entries };
+  kommuneMemoryCache.set(bucketKey, { entries: mergedEntries, ts: now });
+  if (siteId) {
+    siteToAreaKey.set(`${siteId}::${weekNo}`, areaKey);
+  }
+
+  const store = loadKommuneStorage();
+  const prevBucket = store.buckets[bucketKey];
+  store.buckets[bucketKey] = {
+    entries: { ...(prevBucket && prevBucket.entries ? prevBucket.entries : {}), ...entries },
+    ts: now,
+  };
+  if (siteId) {
+    store.siteMap[`${siteId}::${weekNo}`] = areaKey;
+  }
+  saveKommuneStorage(store);
+}
+
+function getKommuneCachedEntry(taxonId, state) {
+  if (!taxonId || !state || !state.currentPlaceId) return undefined;
+  const dateStr = resolveRarityDate(state);
+  const weekNo = isoWeekNo(dateStr);
+  const siteWeekKey = `${state.currentPlaceId}::${weekNo}`;
+
+  let areaKey = siteToAreaKey.get(siteWeekKey);
+  let store = null;
+  if (!areaKey) {
+    store = loadKommuneStorage();
+    areaKey = store.siteMap[siteWeekKey];
+    if (areaKey) siteToAreaKey.set(siteWeekKey, areaKey);
+  }
+  if (!areaKey) return undefined;
+
+  const bucketKey = `${areaKey}::${weekNo}`;
+  const now = Date.now();
+  let bucket = kommuneMemoryCache.get(bucketKey);
+  if (!bucket) {
+    if (!store) store = loadKommuneStorage();
+    const storedBucket = store.buckets[bucketKey];
+    if (storedBucket && typeof storedBucket.ts === 'number' && now - storedBucket.ts <= KOMMUNE_RARITY_TTL_MS) {
+      bucket = storedBucket;
+      kommuneMemoryCache.set(bucketKey, bucket);
+    }
+  } else if (now - bucket.ts > KOMMUNE_RARITY_TTL_MS) {
+    kommuneMemoryCache.delete(bucketKey);
+    return undefined;
+  }
+
+  if (!bucket || !bucket.entries) return undefined;
+  const tidKey = String(taxonId);
+  if (!Object.prototype.hasOwnProperty.call(bucket.entries, tidKey)) return undefined;
+  return bucket.entries[tidKey];
+}
+
+/**
+ * Førehandslast cacha kommune-sjeldenheit når lokalitet blir vald eller ved oppstart.
+ */
+export async function preloadKommuneRarity(state) {
+  const siteId = state && state.currentPlaceId;
+  if (!siteId || isOfflineForRarity() || typeof fetch !== 'function') return;
+  const dateStr = resolveRarityDate(state);
+  if (!dateStr) return;
+  const weekNo = isoWeekNo(dateStr);
+  const siteWeekKey = `${siteId}::${weekNo}`;
+  if (preloadedSiteWeeks.has(siteWeekKey)) return;
+  preloadedSiteWeeks.add(siteWeekKey);
+
+  try {
+    const url = `/api/ao-rarity-kommune?siteId=${encodeURIComponent(siteId)}&date=${encodeURIComponent(dateStr)}`;
+    const resp = await fetch(url);
+    if (!resp || !resp.ok) return;
+    const data = await resp.json();
+    if (data && data.areaKey && data.entries) {
+      mergeKommuneEntries(siteId, data.areaKey, data.weekNo || weekNo, data.entries);
+    }
+  } catch {
+    // Stille no-op — prøv att seinare ved behov
+    preloadedSiteWeeks.delete(siteWeekKey);
+  }
+}
 
 function createRaritySvg(level) {
   const svg = document.createElementNS(SVG_NS, 'svg');
@@ -79,9 +222,9 @@ function createRaritySvg(level) {
 
 /**
  * Finn sjeldenheitsmerke for ein art i søkelista:
- * - 'rare' (gul trekant) for sjeldne artar (AO Warning i cache eller < 100 funn nasjonalt)
- * - 'scarce' (blå i) for sparsame artar (AO Information i cache eller 100–999 funn nasjonalt)
- * - null for vanlege artar og gruppetakson (ub./familie)
+ * 1. Kommune-cache (inkl. negativ cache -> null utan nasjonal fallback)
+ * 2. Lokalitetsspesifikk AO-cache (rarity.js)
+ * 3. Nasjonalt funntal (sjeldenhetsgruppe) når arten ikkje finst i kommune-cachen enno
  */
 export function getSpeciesRarityBadgeInfo(item, state = null) {
   if (!item || item.erGruppe) return null;
@@ -89,6 +232,23 @@ export function getSpeciesRarityBadgeInfo(item, state = null) {
   const nn = isNynorsk();
   const taxonId = item.taxonId ?? item.id;
   if (taxonId && state && state.currentPlaceId) {
+    const kommuneEntry = getKommuneCachedEntry(taxonId, state);
+    if (kommuneEntry !== undefined) {
+      if (kommuneEntry && kommuneEntry.warning) {
+        return {
+          level: 'rare',
+          label: kommuneEntry.warning.Header || (nn ? 'Sjeldan art' : 'Sjelden art'),
+        };
+      }
+      if (kommuneEntry && kommuneEntry.information) {
+        return {
+          level: 'scarce',
+          label: kommuneEntry.information.Header || (nn ? 'Sparsam art' : 'Sparsom art'),
+        };
+      }
+      return null;
+    }
+
     const dateStr = resolveRarityDate(state);
     const cached = dateStr ? getCachedRarity(taxonId, state.currentPlaceId, dateStr, state) : null;
     if (cached && cached.warning) {
@@ -146,11 +306,30 @@ export function updateSubtaxaCheckboxState() {
   }
 }
 
+function appendOrUpdateBadge(div, item, state) {
+  const existing = div.querySelector('.species-rarity-badge');
+  if (existing) existing.remove();
+  const badgeInfo = getSpeciesRarityBadgeInfo(item, state);
+  if (badgeInfo) {
+    const badge = document.createElement('span');
+    badge.className = `species-rarity-badge is-${badgeInfo.level}`;
+    badge.setAttribute('role', 'img');
+    badge.setAttribute('aria-label', badgeInfo.label);
+    badge.title = badgeInfo.label;
+    badge.appendChild(createRaritySvg(badgeInfo.level));
+    div.appendChild(badge);
+  }
+}
+
 export function buildSpeciesResultItem(item, isSelected, onSelect, state = null) {
   const div = document.createElement('div');
   div.className = 'result-item';
   div.setAttribute('role', 'option');
   div.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+  const tid = item && (item.taxonId ?? item.id);
+  if (tid != null) {
+    div.dataset.taxonId = String(tid);
+  }
 
   const row = document.createElement('div');
   row.className = 'result-name-row';
@@ -168,17 +347,7 @@ export function buildSpeciesResultItem(item, isSelected, onSelect, state = null)
   }
 
   div.appendChild(row);
-
-  const badgeInfo = getSpeciesRarityBadgeInfo(item, state);
-  if (badgeInfo) {
-    const badge = document.createElement('span');
-    badge.className = `species-rarity-badge is-${badgeInfo.level}`;
-    badge.setAttribute('role', 'img');
-    badge.setAttribute('aria-label', badgeInfo.label);
-    badge.title = badgeInfo.label;
-    badge.appendChild(createRaritySvg(badgeInfo.level));
-    div.appendChild(badge);
-  }
+  appendOrUpdateBadge(div, item, state);
 
   div.tabIndex = 0;
   div.addEventListener('click', onSelect);
@@ -192,10 +361,76 @@ export function buildSpeciesResultItem(item, isSelected, onSelect, state = null)
   return div;
 }
 
+function scheduleBatchRarityCheck(state, dom) {
+  if (batchDebounceTimer) {
+    clearTimeout(batchDebounceTimer);
+    batchDebounceTimer = null;
+  }
+  const siteId = state && state.currentPlaceId;
+  if (!siteId || isOfflineForRarity() || typeof fetch !== 'function') return;
+  if (!state.currentResults || !state.currentResults.length) return;
+
+  const missingIds = [];
+  const seen = new Set();
+  for (const item of state.currentResults) {
+    if (!item || item.erGruppe) continue;
+    const tid = Number(item.taxonId ?? item.id);
+    if (!Number.isInteger(tid) || tid <= 0 || seen.has(tid)) continue;
+    seen.add(tid);
+    if (getKommuneCachedEntry(tid, state) === undefined) {
+      missingIds.push(tid);
+      if (missingIds.length >= 12) break;
+    }
+  }
+  if (!missingIds.length) return;
+
+  const seq = ++batchSeq;
+  const dateStr = resolveRarityDate(state);
+  const weekNo = isoWeekNo(dateStr);
+
+  batchDebounceTimer = setTimeout(async () => {
+    if (seq !== batchSeq || isOfflineForRarity()) return;
+    try {
+      const headers = {
+        'Content-Type': 'application/json',
+        ...aoAuthHeaders(),
+      };
+      const resp = await fetch('/api/ao-rarity-batch', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          siteId,
+          date: dateStr,
+          taxonIds: missingIds,
+        }),
+      });
+      if (!resp || !resp.ok) return;
+      const data = await resp.json();
+      if (!data || typeof data !== 'object') return;
+      oppdaterAoTokensFraRespons(data);
+      if (data.areaKey && data.entries) {
+        mergeKommuneEntries(siteId, data.areaKey, data.weekNo || weekNo, data.entries);
+      }
+      if (seq !== batchSeq || !dom || !dom.resultsEl) return;
+      const rows = dom.resultsEl.querySelectorAll('.result-item');
+      rows.forEach((rowEl, idx) => {
+        const item = state.currentResults[idx];
+        if (item) appendOrUpdateBadge(rowEl, item, state);
+      });
+    } catch {
+      // Stille no-op ved nettverksfeil
+    }
+  }, BATCH_DEBOUNCE_MS);
+}
+
 export function renderResults(state, dom) {
   dom.resultsEl.innerHTML = '';
 
   if (!state.currentResults.length) {
+    if (batchDebounceTimer) {
+      clearTimeout(batchDebounceTimer);
+      batchDebounceTimer = null;
+    }
     dom.resultCount.textContent = '0 treff';
     return;
   }
@@ -213,6 +448,7 @@ export function renderResults(state, dom) {
   });
 
   dom.resultCount.textContent = `${state.currentResults.length} treff`;
+  scheduleBatchRarityCheck(state, dom);
 }
 
 export function chooseItem(index, state, dom, callbacks) {

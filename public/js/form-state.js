@@ -3,6 +3,7 @@
  */
 
 import { checkRarity } from './rarity.js';
+import { preloadKommuneRarity } from './species-search.js?v=0.8.12';
 import { t } from './i18n.js?v=v1.60.30';
 import { activityBokmalName, genderDisplayName, genderBokmalName } from './storage.js?v=v1.60.30';
 
@@ -131,6 +132,7 @@ export function updateSectionStates(state, dom) {
 
   updateFieldHighlights(dom, state.selectedSpecies, hasCount);
   checkRarity(state, dom);
+  preloadKommuneRarity(state);
 }
 
 export function updateFieldHighlights(dom, selectedSpecies, hasCount) {

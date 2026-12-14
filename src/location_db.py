@@ -9,6 +9,7 @@ import json
 import logging
 import math
 import sqlite3
+import time
 from datetime import datetime, timedelta, timezone
 
 logger = logging.getLogger('fugleobs')
@@ -16,6 +17,32 @@ logger = logging.getLogger('fugleobs')
 # AOs interne område-ID-er (fylke/kommune) endrer seg kun ved administrative
 # grensereformer (skjer sjeldent, ca. hvert 5. år) — trygt med lang TTL.
 AREAS_CACHE_TTL_DAYS = 30
+RARITY_CACHE_TTL_DAYS = 180
+
+
+def normalise_area_key(areas_csv=None, municipality=None, county=None):
+    """Normaliser område til kommunenivå slik at lokalitetar i same kommune deler cache."""
+    if isinstance(municipality, str) and municipality.strip():
+        mun = municipality.strip().lower()
+        cnt = county.strip().lower() if isinstance(county, str) and county.strip() else ''
+        return f'kommune:{mun}|{cnt}' if cnt else f'kommune:{mun}'
+    if isinstance(areas_csv, str) and areas_csv.strip():
+        parts = [p.strip() for p in areas_csv.split(',') if p.strip()]
+        if parts:
+            # Første 3 ID-ar dekker land/fylke/kommune og filtrerer bort delområde/verneområde
+            return 'areas:' + ','.join(parts[:3])
+    return None
+
+
+def iso_week_no(date_str=None):
+    """Returner ISO-vekenummer (1–53) for dato YYYY-MM-DD eller dagens dato."""
+    if isinstance(date_str, str) and date_str.strip():
+        try:
+            return datetime.strptime(date_str.strip()[:10], '%Y-%m-%d').date().isocalendar()[1]
+        except ValueError:
+            pass
+    return datetime.now(timezone.utc).date().isocalendar()[1]
+
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS locations (
@@ -37,6 +64,18 @@ CREATE TABLE IF NOT EXISTS locations (
 
 CREATE INDEX IF NOT EXISTS idx_locations_geo ON locations(lat, lon);
 CREATE INDEX IF NOT EXISTS idx_locations_name ON locations(name COLLATE NOCASE);
+
+CREATE TABLE IF NOT EXISTS ao_rarity_cache (
+    area_key TEXT NOT NULL,
+    taxon_id INTEGER NOT NULL,
+    week_no INTEGER NOT NULL,
+    warning TEXT,
+    information TEXT,
+    updated_at REAL NOT NULL,
+    PRIMARY KEY (area_key, taxon_id, week_no)
+);
+
+CREATE INDEX IF NOT EXISTS idx_ao_rarity_area_week ON ao_rarity_cache(area_key, week_no);
 """
 
 
@@ -312,6 +351,124 @@ class LocationDB:
                 (areas_str, datetime.now(timezone.utc).isoformat(), site_id)
             )
             return cur.rowcount > 0
+
+    def get_site_rarity_context(self, site_id):
+        """Hent area_key (normalisert kommunenivå) og eventuell fersk areas_csv for ein lokalitet."""
+        try:
+            sid = int(site_id)
+        except (TypeError, ValueError):
+            return None
+        with self._connect() as conn:
+            row = conn.execute(
+                'SELECT municipality, county, areas, areas_updated_at FROM locations WHERE ao_id = ?',
+                (sid,)
+            ).fetchone()
+        if not row:
+            return None
+        fresh_areas = None
+        if row['areas'] and row['areas_updated_at']:
+            try:
+                updated = datetime.fromisoformat(row['areas_updated_at'])
+                if datetime.now(timezone.utc) - updated <= timedelta(days=AREAS_CACHE_TTL_DAYS):
+                    fresh_areas = row['areas']
+            except ValueError:
+                pass
+        area_key = normalise_area_key(
+            areas_csv=fresh_areas or row['areas'],
+            municipality=row['municipality'],
+            county=row['county'],
+        )
+        return {
+            'area_key': area_key,
+            'areas_csv': fresh_areas,
+            'municipality': row['municipality'],
+            'county': row['county'],
+        }
+
+    def get_rarity_for_area_week(self, area_key, week_no, taxon_ids=None):
+        """Hent gyldige oppføringar (inkl. negativ cache) frå ao_rarity_cache for kommune og veke."""
+        if not area_key:
+            return {}
+        try:
+            wk = int(week_no)
+        except (TypeError, ValueError):
+            return {}
+        cutoff = time.time() - RARITY_CACHE_TTL_DAYS * 86400
+        rows = []
+        with self._connect() as conn:
+            if taxon_ids is not None:
+                clean_ids = []
+                for tid in taxon_ids:
+                    try:
+                        clean_ids.append(int(tid))
+                    except (TypeError, ValueError):
+                        continue
+                if not clean_ids:
+                    return {}
+                for start in range(0, len(clean_ids), 500):
+                    chunk = clean_ids[start:start + 500]
+                    placeholders = ','.join('?' * len(chunk))
+                    rows.extend(conn.execute(
+                        f'''SELECT taxon_id, warning, information FROM ao_rarity_cache
+                            WHERE area_key = ? AND week_no = ? AND updated_at >= ?
+                              AND taxon_id IN ({placeholders})''',
+                        [area_key, wk, cutoff] + chunk
+                    ).fetchall())
+            else:
+                rows = conn.execute(
+                    '''SELECT taxon_id, warning, information FROM ao_rarity_cache
+                       WHERE area_key = ? AND week_no = ? AND updated_at >= ?''',
+                    (area_key, wk, cutoff)
+                ).fetchall()
+
+        result = {}
+        for r in rows:
+            w = None
+            info = None
+            if r['warning']:
+                try:
+                    w = json.loads(r['warning'])
+                except (ValueError, TypeError):
+                    w = None
+            if r['information']:
+                try:
+                    info = json.loads(r['information'])
+                except (ValueError, TypeError):
+                    info = None
+            result[str(r['taxon_id'])] = {'warning': w, 'information': info}
+        return result
+
+    def set_rarity_entries(self, area_key, week_no, entries):
+        """Lagre éi eller fleire oppføringar (inkl. tomme svar for negativ cache) i ao_rarity_cache."""
+        if not area_key or not entries:
+            return 0
+        try:
+            wk = int(week_no)
+        except (TypeError, ValueError):
+            return 0
+        now = time.time()
+        rows_to_write = []
+        for taxon_id, warning, information in entries:
+            try:
+                tid = int(taxon_id)
+            except (TypeError, ValueError):
+                continue
+            w_json = json.dumps(warning, ensure_ascii=False) if warning else None
+            i_json = json.dumps(information, ensure_ascii=False) if information else None
+            rows_to_write.append((area_key, tid, wk, w_json, i_json, now))
+        if not rows_to_write:
+            return 0
+        with self._connect() as conn:
+            conn.executemany(
+                '''INSERT INTO ao_rarity_cache (area_key, taxon_id, week_no, warning, information, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(area_key, taxon_id, week_no) DO UPDATE SET
+                       warning = excluded.warning,
+                       information = excluded.information,
+                       updated_at = excluded.updated_at''',
+                rows_to_write
+            )
+        return len(rows_to_write)
 
 
 def _haversine(lat1, lon1, lat2, lon2):

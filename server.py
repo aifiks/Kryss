@@ -613,6 +613,10 @@ class Handler(SimpleHTTPRequestHandler):
             self._handle_ao_refresh_post()
             return
 
+        if parsed.path == '/api/ao-rarity-batch':
+            self._handle_ao_rarity_batch_post(lengde)
+            return
+
         if parsed.path == '/api/ao-create-site':
             self._handle_ao_create_site_post()
             return
@@ -2755,6 +2759,8 @@ class Handler(SimpleHTTPRequestHandler):
                 self._handle_ao_autocomplete_api(parsed)
             elif parsed.path == '/api/ao-rarity':
                 self._handle_ao_rarity_api(parsed)
+            elif parsed.path == '/api/ao-rarity-kommune':
+                self._handle_ao_rarity_kommune_api(parsed)
             elif parsed.path == '/api/fellestur':
                 self._handle_fellestur_get(parsed)
             elif parsed.path == '/api/push-public-key':
@@ -3203,6 +3209,64 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception as e:
             logger.warning(f'[AO-RARITY] Feil: {e}')
             self._send_json({})
+
+    def _handle_ao_rarity_kommune_api(self, parsed):
+        """Hent cacha kommune-sjeldenheit utan krav til innlogga AO-sesjon."""
+        from src.api_handlers import get_ao_rarity_kommune
+
+        params = parse_qs(parsed.query)
+        site_id = params.get('siteId', [''])[0].strip()
+        date_str = params.get('date', [''])[0].strip()
+        try:
+            data = get_ao_rarity_kommune(site_id, date_str=date_str, location_db=_location_db)
+            self._send_json(data)
+        except Exception as e:
+            logger.warning(f'[AO-RARITY-KOMMUNE] Feil: {e}')
+            self._send_json({'areaKey': None, 'weekNo': None, 'entries': {}})
+
+    def _handle_ao_rarity_batch_post(self, lengde):
+        """Slå opp synlege artar i kommune-cachen og hent manglande frå AO når innlogga."""
+        from src.api_handlers import get_ao_rarity_batch
+
+        try:
+            raw = self.rfile.read(lengde) if lengde > 0 else b'{}'
+            body = json.loads(raw.decode('utf-8')) if raw else {}
+        except Exception:
+            self._send_json({'areaKey': None, 'weekNo': None, 'entries': {}})
+            return
+
+        if not isinstance(body, dict):
+            self._send_json({'areaKey': None, 'weekNo': None, 'entries': {}})
+            return
+
+        site_id = str(body.get('siteId') or '').strip()
+        date_str = str(body.get('date') or '').strip()
+        taxon_ids = body.get('taxonIds') or []
+        if not isinstance(taxon_ids, list):
+            taxon_ids = []
+
+        login_token, auth_cookie, user_id, username = self._read_ao_auth_headers()
+        try:
+            result, refreshed_auth_cookie, refreshed_login_token = get_ao_rarity_batch(
+                site_id,
+                taxon_ids,
+                date_str=date_str,
+                user_id=user_id,
+                login_token=login_token,
+                auth_cookie=auth_cookie,
+                location_db=_location_db,
+                username=username,
+                client_ip=self._client_ip(),
+            )
+            response_data = result or {'areaKey': None, 'weekNo': None, 'entries': {}}
+            if refreshed_auth_cookie:
+                response_data['refreshedAuthCookie'] = refreshed_auth_cookie
+            if refreshed_login_token:
+                response_data['refreshedLoginToken'] = refreshed_login_token
+            self._send_json(response_data)
+        except Exception as e:
+            logger.warning(f'[AO-RARITY-BATCH] Feil: {e}')
+            self._send_json({'areaKey': None, 'weekNo': None, 'entries': {}})
 
     def _handle_env_manifest(self):
         """Serve manifest.json med miljøsuffiks i navnet og nedtonet ikon.

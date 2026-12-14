@@ -1,11 +1,24 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { buildSpeciesResultItem, renderResults, getSpeciesRarityBadgeInfo } from '../../public/js/species-search.js';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import {
+  buildSpeciesResultItem,
+  renderResults,
+  getSpeciesRarityBadgeInfo,
+  preloadKommuneRarity,
+  isoWeekNo,
+} from '../../public/js/species-search.js';
 import { setCachedRarity, getCachedRarity } from '../../public/js/rarity.js';
 
 describe('Sjeldenheitsmerke i artslista (blå i og gul trekant)', () => {
+  const originalFetch = globalThis.fetch;
+
   beforeEach(() => {
     localStorage.clear();
     document.body.innerHTML = '<div id="results"></div><div id="result-count"></div>';
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    globalThis.fetch = originalFetch;
   });
 
   it('viser inga merke for vanleg art (antallFunn >= 1000)', () => {
@@ -69,4 +82,102 @@ describe('Sjeldenheitsmerke i artslista (blå i og gul trekant)', () => {
     expect(items[0].querySelector('.species-rarity-badge.is-scarce')?.getAttribute('aria-label')).toBe('Lokalt sparsam');
     expect(items[1].querySelector('.species-rarity-badge.is-rare')?.getAttribute('aria-label')).toBe('Sjeldan i fylket');
   });
+
+  it('preloadar kommune-cache og let negativ caching overstyra nasjonalt funntal', async () => {
+    const today = new Date();
+    const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const week = isoWeekNo(dateStr);
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        areaKey: 'Bergen',
+        weekNo: week,
+        entries: {
+          8001: { warning: null, information: null },
+          8002: { warning: 'Sjeldan i Bergen', information: null },
+        },
+      }),
+    });
+
+    const state = {
+      currentPlaceId: 700,
+      observations: [{ date: dateStr }],
+      activeIndex: 0,
+    };
+
+    await preloadKommuneRarity(state);
+
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/ao-rarity-kommune?siteId=700')
+    );
+
+    const rawSaved = localStorage.getItem('ao_kommune_rarity_v1');
+    expect(rawSaved).toContain('8001');
+    expect(rawSaved).toContain(`Bergen::${week}`);
+
+    // Art 8001 har lågt nasjonalt funntal (50), men er negativt cacha i kommunen -> inga merke
+    const badgeNormal = getSpeciesRarityBadgeInfo(
+      { taxonId: 8001, taxonName: 'testart', antallFunn: 50 },
+      state
+    );
+    expect(badgeNormal).toBeNull();
+
+    // Art 8002 har høgt nasjonalt funntal, men kommunalt varsel -> gul trekant
+    const badgeRare = getSpeciesRarityBadgeInfo(
+      { taxonId: 8002, taxonName: 'sjeldanart', antallFunn: 50000 },
+      state
+    );
+    expect(badgeRare?.level).toBe('rare');
+    expect(badgeRare?.label).toBeTruthy();
+  });
+
+  it('debouncar POST /api/ao-rarity-batch og oppdaterer merke i DOM når svar kjem', async () => {
+    vi.useFakeTimers();
+    const today = new Date();
+    const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const week = isoWeekNo(dateStr);
+
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        areaKey: 'Voss',
+        weekNo: week,
+        entries: {
+          9101: { warning: null, information: { Header: 'Sparsam på Voss' } },
+        },
+      }),
+    });
+
+    const state = {
+      currentPlaceId: 701,
+      observations: [{ date: dateStr }],
+      activeIndex: 0,
+      currentResults: [
+        { taxonId: 9101, taxonName: 'grønspett', scientificName: 'Picus viridis', antallFunn: 12000 },
+      ],
+    };
+    const dom = {
+      resultsEl: document.getElementById('results'),
+      resultCount: document.getElementById('result-count'),
+    };
+
+    renderResults(state, dom);
+    // Før debounce: inga merke og inga fetch enno
+    expect(dom.resultsEl.querySelector('.species-rarity-badge')).toBeNull();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+
+    // Etter ~350 ms debounce og oppløyst fetch-promise
+    await vi.advanceTimersByTimeAsync(400);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      '/api/ao-rarity-batch',
+      expect.objectContaining({ method: 'POST' })
+    );
+    const updatedBadge = dom.resultsEl.querySelector('.species-rarity-badge.is-scarce');
+    expect(updatedBadge).not.toBeNull();
+    expect(updatedBadge?.getAttribute('aria-label')).toBe('Sparsam på Voss');
+  });
 });
+
