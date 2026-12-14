@@ -30,7 +30,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="stylesheet" href="style.css?v=0.8.7" />
+    <link rel="stylesheet" href="style.css?v=0.8.8" />
     <script>
       // Husk valgt artsgruppe (f.eks. pattedyr) ved navigering til undersider og tilbake til /
       (function () {
@@ -372,12 +372,10 @@
           </div>
           <div class="loc-sort-row" id="loc-sort-row" role="radiogroup" aria-label="Sortering av lokasjonsforslag" data-i18n-attr="aria-label:index.loc.sort_group_aria" style="display:none;">
             <span class="loc-sort-label">Sortering</span>
-            <button type="button" id="loc-sort-standard" class="loc-sort-btn" role="radio" aria-checked="true" title="Gruppert etter type: egne private, superlokasjon, offentlig, andres private — nærmest først innad i hver gruppe" data-i18n-attr="title:index.loc.sort_standard_title">Gruppert</button>
-            <button type="button" id="loc-sort-avstand" class="loc-sort-btn" role="radio" aria-checked="false" title="Kun avstand, uansett type lokasjon" data-i18n-attr="title:index.loc.sort_distance_title">Avstand</button>
+            <button type="button" id="loc-sort-standard" class="loc-sort-btn" role="radio" aria-checked="false" title="Gruppert etter type: egne private, superlokasjon, offentlig, andres private — nærmest først innad i hver gruppe" data-i18n-attr="title:index.loc.sort_standard_title">Gruppert</button>
+            <button type="button" id="loc-sort-avstand" class="loc-sort-btn" role="radio" aria-checked="true" title="Kun avstand, uansett type lokasjon" data-i18n-attr="title:index.loc.sort_distance_title">Avstand</button>
           </div>
           <div class="row" style="margin-top:10px;position:relative;">
-            <!-- AO-lokasjoner custom dropdown (kun div) -->
-            <div id="ao-sites-dropdown" class="ao-sites-dropdown-list" style="display:none;"></div>
             <label for="place" data-i18n="index.loc.place_label">Stedsnavn</label>
             <div class="input-wrap tale-felt-wrap har-tale-knapp">
               <input
@@ -394,6 +392,8 @@
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
               </button>
             </div>
+            <!-- AO-lokasjoner custom dropdown (kun div) -->
+            <div id="ao-sites-dropdown" class="ao-sites-dropdown-list" style="display:none;"></div>
             <div class="result-empty" id="ao-sites" style="display:none; margin-top:4px;"></div>
           </div>
           </div><!-- /loc-full -->
@@ -660,13 +660,13 @@
       </div>
 
     </div>
-    <script type="module" src="/js/main.js?v=0.8.7"></script>
+    <script type="module" src="/js/main.js?v=0.8.8"></script>
     <script type="module">
       // Registrer Service Worker for offline-støtte.
       // Versjonert URL: Cloudflare overstyrer origin sin max-age=300 med 4 timer, så
       // en endret /sw.js kan bli liggende i edge-cachen og aldri nå installerte apper.
       // Bruk inline versjon her: /js/version.js kan selv være cachet i gammel versjon.
-      const VERSION = '0.8.7';
+      const VERSION = '0.8.8';
       if ('serviceWorker' in navigator) {
         const hadController = Boolean(navigator.serviceWorker.controller);
         navigator.serviceWorker.register(`/sw.js?v=${VERSION}`, { updateViaCache: 'none' }).catch(() => {});
@@ -690,9 +690,9 @@
       }
     </script>
     <footer class="footer-credit">Versjon <span id="version"></span>  |  <button type="button" id="force-update-btn" data-i18n="settings.update.btn" style="background:none;border:none;padding:0;font:inherit;font-size:inherit !important;line-height:inherit;color:var(--accent);cursor:pointer;">🔄 Hent nyeste versjon</button>  |  <a href="/om.html" style="color:var(--accent);text-decoration:none;">Om</a>  |  <a href="/changelog.html" style="color:var(--accent);text-decoration:none;">Endringslogg</a>  |  <a href="/feedback.html" data-i18n="index.feedback_link" style="color:var(--accent);text-decoration:none;">Gi tilbakemelding</a>  |  <a href="/vilkar.html" style="color:var(--accent);text-decoration:none;">Vilkår</a>  |  © 2026 Espen Bore Hollund</footer>
-    <script type="module" src="/js/force-update.js?v=0.8.7"></script>
+    <script type="module" src="/js/force-update.js?v=0.8.8"></script>
     <script type="module">
-      const VERSION = '0.8.7';
+      const VERSION = '0.8.8';
       document.getElementById('version').textContent = VERSION;
     </script>
 

@@ -19,7 +19,7 @@ import { logPageView, loadActivities, fetchAoSites, ensureAoPrivateSites, getCac
 // altså hele appen, se samme fallgruve for map.js/location.js (v1.53.15) og
 // sjekklisten i CLAUDE.md. Bump SAMTIDIG som index.html sin egen ?v=-tag for
 // main.js, hver gang storage.js får en ny eksport main.js begynner å bruke.
-import { loadObservations, saveObservations, loadAoSearchRadius, saveAoSearchRadius, loadLocationSortMode, saveLocationSortMode, loadAoDirectAutoClear, saveAoDirectAutoClear, saveLastKnownPosition, loadLastKnownPosition, saveCurrentPlace, loadCurrentPlace, clearCurrentPlace, activityDisplayName, speciesDisplayName, lesArbeidslisteForOverforing, loadAllowUnknownCount, loadAllowEstimatedCount, leggTilMedobservatorer } from './storage.js?v=v1.75.5';
+import { loadObservations, saveObservations, loadAoSearchRadius, saveAoSearchRadius, loadLocationSortMode, saveLocationSortMode, loadAoDirectAutoClear, saveAoDirectAutoClear, saveLastKnownPosition, loadLastKnownPosition, saveCurrentPlace, loadCurrentPlace, clearCurrentPlace, activityDisplayName, speciesDisplayName, lesArbeidslisteForOverforing, loadAllowUnknownCount, loadAllowEstimatedCount, leggTilMedobservatorer } from './storage.js?v=0.8.8';
 import { setStatus, setLocationStatus, showToast, showOfflineNotAvailableDialog, haversine, MODE_SPLASH_DURATION_MS } from './ui.js?v=v1.75.13';
 import { t, applyTranslations } from './i18n.js?v=v1.75.5';
 import { DEFAULT_MAP_CENTER, setAoSiteSuggestions, initLocation, openMap, openMapPage, updateCreateSiteBtnVisibility, initCreateSite } from './location.js?v=v1.75.5';
@@ -73,7 +73,7 @@ import { initModalTastatur } from './modal-tastatur.js?v=v1.75.5';
 import { initTale } from './tale.js?v=v1.75.25';
 import { initAoStatus } from './ao-status.js?v=v1.75.5';
 import { aktiveEmner } from './push-varsel.js?v=v1.75.5';
-import { initFeltLayout } from './felt-layout.js?v=0.8.7';
+import { initFeltLayout } from './felt-layout.js?v=0.8.8';
 import { initOnboardingTour } from './onboarding-tour.js?v=0.8.3';
 import { berikArterMedNynorsk } from './species_offline.js?v=v1.75.5';
 

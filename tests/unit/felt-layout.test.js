@@ -2823,4 +2823,22 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       /body\.layout-tommel\.page-report\[data-hand="left"\]\s+\.section-liste\s+table\.obs-table\s+td\.obs-cell-primary\s*\{[^}]*flex:\s*1\s+1\s+0%;[^}]*min-width:\s*0;/s
     );
   });
+
+  it('har «Avstand» som standardval i lokalitetsarket og plasserer stadnamnfeltet over lokalitetslista', () => {
+    const indexHtml = fs.readFileSync(path.resolve(__dirname, '../../public/index.html'), 'utf-8');
+    const arterHtml = fs.readFileSync(path.resolve(__dirname, '../../public/arter.html'), 'utf-8');
+
+    expect(indexHtml).toMatch(/id="loc-sort-standard"[^>]*aria-checked="false"/);
+    expect(indexHtml).toMatch(/id="loc-sort-avstand"[^>]*aria-checked="true"/);
+
+    for (const html of [indexHtml, arterHtml]) {
+      const labelPos = html.indexOf('for="place"');
+      const inputPos = html.indexOf('id="place"');
+      const dropdownPos = html.indexOf('id="ao-sites-dropdown"');
+      expect(labelPos).toBeGreaterThan(-1);
+      expect(inputPos).toBeGreaterThan(labelPos);
+      expect(dropdownPos).toBeGreaterThan(inputPos);
+    }
+  });
 });
+

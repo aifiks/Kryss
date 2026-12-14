@@ -1,5 +1,10 @@
 # Endringslogg – Kryss
 
+## [0.8.8] - 2026-12-14
+### Endra
+- Set «Avstand» som standardval for sortering av lokalitetsforslag i lokalitetsarket.
+- Flytta «Stadnamn»-innskrivingsfeltet (med mikrofonknapp) rett under «Sortering» og over lokalitetslista slik at det aktive lokalitetsnamnet alltid er lett tilgjengeleg øvst.
+
 ## [0.8.7] - 2026-12-14
 ### Endra
 - Når «Liste / Send» blir opna, startar visinga nedst og rullar jamt til topps slik at brukaren legg merke til at lista kan rullast (avbryt straks ved trykk/rulling og respekterer redusert rørsle).

@@ -5266,16 +5266,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (!target) return;
     sheetEl.classList.add('is-tall');
     const scrollNow = () => {
-      if (typeof target.scrollIntoView === 'function') {
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-      if (sheetBody) {
-        const top = Math.max(0, (target.offsetTop || 0) - 8);
-        if (typeof sheetBody.scrollTo === 'function') {
-          sheetBody.scrollTo({ top, behavior: 'smooth' });
-        } else {
-          sheetBody.scrollTop = top;
-        }
+      const scrollTarget =
+        hasDropdown && aoSitesDropdown.closest?.('.row')
+          ? aoSitesDropdown.closest('.row')
+          : target;
+      if (typeof scrollTarget.scrollIntoView === 'function') {
+        scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
     };
     if (typeof requestAnimationFrame === 'function') {

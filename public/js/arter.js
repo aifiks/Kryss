@@ -86,7 +86,7 @@ import { checkRarity } from './rarity.js';
 import { fyllArtsgruppeSkjema, artsgruppeVisningsnavn } from './gruppe-skjema.js?v=v1.75.5';
 import { initArtsgruppeVelger, urlForArtsgruppe } from './species-group-nav.js?v=0.8.6';
 import { initTale } from './tale.js?v=v1.75.5';
-import { initFeltLayout } from './felt-layout.js?v=0.8.7';
+import { initFeltLayout } from './felt-layout.js?v=0.8.8';
 import { initOnboardingTour } from './onboarding-tour.js?v=0.8.3';
 import { hentAktivFellestur, forlatFellestur } from './fellestur-client.js';
 import { lastSpeil } from './fellestur-sync.js';

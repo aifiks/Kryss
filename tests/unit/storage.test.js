@@ -20,6 +20,7 @@ const {
   genderDisplayName, genderBokmalName, ageDisplayName, ageBokmalName,
   unitDisplayName, unitBokmalName, discoveryMethodDisplayName, discoveryMethodBokmalName,
   saveCurrentPlace, loadCurrentPlace,
+  loadLocationSortMode, saveLocationSortMode,
 } = await import('../../public/js/storage.js');
 
 // Speiler todayStr() i storage.js — medobs lagres med dagens dato.
@@ -438,4 +439,16 @@ describe('genderDisplayName / ageDisplayName (i18n og kanonisk bokmål)', () => 
     expect(discoveryMethodBokmalName('Høyrt')).toBe('Hørt');
     expect(discoveryMethodBokmalName('Observasjon i handa')).toBe('Observasjon i hånden');
   });
+
+  it('brukar «avstand» som standardval for sortering av lokalitetar', () => {
+    delete store.location_sort_mode_v1;
+    expect(loadLocationSortMode()).toBe('avstand');
+
+    saveLocationSortMode('standard');
+    expect(loadLocationSortMode()).toBe('standard');
+
+    saveLocationSortMode('avstand');
+    expect(loadLocationSortMode()).toBe('avstand');
+  });
 });
+

@@ -520,16 +520,16 @@ export function saveLocationSortMode(mode) {
 
 /**
  * Last valgt sorteringsmodus for lokasjonsforslag
- * @returns {string} - 'standard' eller 'avstand' (default 'standard')
+ * @returns {string} - 'standard' eller 'avstand' (default 'avstand')
  */
 export function loadLocationSortMode() {
-  if (!window.localStorage) return 'standard';
+  if (!window.localStorage) return 'avstand';
 
   try {
     const raw = window.localStorage.getItem(LOCATION_SORT_KEY);
-    return raw === 'avstand' ? 'avstand' : 'standard';
+    return raw === 'standard' ? 'standard' : 'avstand';
   } catch (e) {
-    return 'standard';
+    return 'avstand';
   }
 }
 
