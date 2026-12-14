@@ -13,7 +13,9 @@ import os
 import threading
 import time
 from datetime import datetime, timezone
+from functools import lru_cache
 from html import unescape
+from pathlib import Path
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
@@ -641,56 +643,190 @@ def _full_relogin_uten_cache(user_id: str, login_token: str = None, username: st
     return None, rotated_login_token
 
 
+# Artskart2 nyttar andre TaxonGroupId-nummer enn AO sin speciesGroupId
+# (t.d. Pattedyr er 51 i Artskart2, men 11 i AO). Berre grupper med stadfesta
+# kopling får nytta Artskart2-reserven, så me aldri lek artar frå andre grupper.
+_AO_TIL_ARTSKART_GRUPPE = {
+    '8': 8,    # Fuglar
+    '11': 51,  # Pattedyr
+}
+
+_NORGESLISTEN_JSON_PATH = (
+    Path(__file__).resolve().parent.parent / 'public' / 'data' / 'norske_arter.json'
+)
+
+
+def _rens_vitskapleg_namn(raa: str) -> str:
+    """Fjern HTML-taggar og normaliser mellomrom i vitskapleg namn."""
+    if not raa:
+        return ''
+    utan_html = re.sub(r'<[^>]+>', ' ', str(raa))
+    return re.sub(r'\s+', ' ', utan_html).strip().lower()
+
+
+@lru_cache(maxsize=1)
+def _hent_norgeslisten_kviteliste():
+    """Last inn tillatne takson-ID-ar og vitskaplege namn frå Norgeslista (norske_arter.json).
+
+    Brukt som streng sikkerheitsfilter for fuglesøk (`speciesGroup='8'`) i backend,
+    slik at /api/species aldri slepper gjennom artar utanfor Norgeslista.
+    """
+    tillatne_idar = set()
+    tillatne_artar_latin = set()
+    tillatne_underartar_latin = set()
+    try:
+        entries = json.loads(_NORGESLISTEN_JSON_PATH.read_text(encoding='utf-8'))
+    except Exception as exc:
+        logger.warning(f'[NORGESLISTEN] Kunne ikkje lesa {_NORGESLISTEN_JSON_PATH}: {exc}')
+        return frozenset(), frozenset(), frozenset()
+
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        for id_felt in ('taxonId', 'id'):
+            verdi = entry.get(id_felt)
+            if verdi is not None and str(verdi).strip():
+                tillatne_idar.add(str(verdi).strip())
+        if not entry.get('erGruppe'):
+            lat = _rens_vitskapleg_namn(entry.get('latinName') or entry.get('latin') or '')
+            if lat:
+                tillatne_artar_latin.add(lat)
+                ord_liste = lat.split()
+                if len(ord_liste) >= 2:
+                    tillatne_artar_latin.add(f'{ord_liste[0]} {ord_liste[1]}')
+            for sub in entry.get('subspecies') or []:
+                if not isinstance(sub, dict):
+                    continue
+                for id_felt in ('taxonId', 'id'):
+                    verdi = sub.get(id_felt)
+                    if verdi is not None and str(verdi).strip():
+                        tillatne_idar.add(str(verdi).strip())
+                sub_lat = _rens_vitskapleg_namn(sub.get('latinName') or '')
+                if sub_lat:
+                    tillatne_underartar_latin.add(sub_lat)
+
+    return (
+        frozenset(tillatne_idar),
+        frozenset(tillatne_artar_latin),
+        frozenset(tillatne_underartar_latin),
+    )
+
+
+def _filtrer_mot_norgeslisten(results, dont_include_sub='true'):
+    """Hald fuglesøktreff strengt til Norgeslista (artar, underartar og grupper i norske_arter.json)."""
+    tillatne_idar, tillatne_artar_latin, tillatne_underartar_latin = _hent_norgeslisten_kviteliste()
+    if not tillatne_idar and not tillatne_artar_latin:
+        return results
+
+    ekskluder_underart = str(dont_include_sub).strip().lower() == 'true'
+    filtrert = []
+    for item in results:
+        if not isinstance(item, dict):
+            continue
+        sci_raw = item.get('scientificNameHtml') or item.get('scientificName') or ''
+        sci_ren = _rens_vitskapleg_namn(sci_raw)
+        sci_utan_subsp = re.sub(r'\b(?:subsp|ssp)\.?(?=\s|$)', ' ', sci_ren)
+        sci_utan_subsp = re.sub(r'\s+', ' ', sci_utan_subsp).strip()
+        er_underart = (
+            bool(re.search(r'\b(?:subsp|ssp)\b', sci_ren))
+            or ', underarten ' in (item.get('taxonName') or '').lower()
+            or (len(sci_utan_subsp.split()) >= 3 and ' var. ' not in sci_ren and ' x ' not in sci_ren)
+        )
+        if er_underart and ekskluder_underart:
+            continue
+
+        tid = str(item.get('taxonId') or '').strip()
+        if tid and tid in tillatne_idar:
+            filtrert.append(item)
+            continue
+        if sci_utan_subsp in tillatne_artar_latin:
+            filtrert.append(item)
+            continue
+        if not ekskluder_underart and sci_utan_subsp in tillatne_underartar_latin:
+            filtrert.append(item)
+            continue
+    return filtrert
+
+
+def _sok_artskart2_reserve(search_term, gruppe_id, dont_include_sub='true'):
+    """Reserve-artssøk mot Artskart2 når AO2 /Taxon/PickerSearch feilar.
+
+    Artskart2 manglar gruppefilter i API-kallet og returnerer taksa frå alle
+    rike og utanfor Noreg. Me filtrerer difor strengt på stadfesta
+    TaxonGroupId, ExistsInCountry == True, gyldig artsnivå og underart-flagg.
+    """
+    forventet_artskart_gruppe = _AO_TIL_ARTSKART_GRUPPE.get(gruppe_id)
+    if forventet_artskart_gruppe is None:
+        return []
+
+    ekskluder_underart = str(dont_include_sub).strip().lower() == 'true'
+    artskart_url = (
+        'https://artskart2.artsdatabanken.no/publicapi/api/taxon?'
+        + urlencode({'term': search_term.strip(), 'take': 50})
+    )
+    with httpx.Client() as client:
+        n_resp = client.get(
+            artskart_url,
+            headers={'User-Agent': 'Kryss/1.0 (artssok)', 'Accept': 'application/json'},
+            timeout=6,
+        )
+        n_resp.raise_for_status()
+        n_data = n_resp.json()
+
+    if not isinstance(n_data, list) or not n_data:
+        return []
+
+    n_results = []
+    for item in n_data:
+        if not isinstance(item, dict):
+            continue
+        if item.get('IsDeleted'):
+            continue
+        if item.get('TaxonGroupId') != forventet_artskart_gruppe:
+            continue
+        if item.get('ExistsInCountry') is not True:
+            continue
+        cat = item.get('CategoryValue')
+        if cat is not None and cat < 22:
+            # Utelat overordna takson (orden, familie, slekt) som ikkje er artar
+            continue
+        er_underart = bool(item.get('SubSpecies')) or cat == 23
+        if er_underart and ekskluder_underart:
+            continue
+        tid = item.get('ValidScientificNameId') or item.get('TaxonId')
+        if not tid:
+            continue
+        navn = (
+            item.get('PrefferedPopularname')
+            or item.get('PreferredPopularname')
+            or item.get('ValidScientificName')
+        )
+        sci = item.get('ValidScientificName') or ''
+        n_results.append({
+            'taxonId': tid,
+            'taxonName': navn,
+            'scientificNameHtml': f'<i>{sci}</i>' if sci else None,
+            'speciesGroupId': gruppe_id,
+            'protectionLevelId': None,
+            'leaf': not er_underart,
+        })
+    return n_results
+
+
 def handle_species_search(search_term, dont_include_sub='true', ao_base_url='https://www.artsobservasjoner.no',
                           species_group='8'):
-    """Håndter søk etter arter via Artsobservasjoner.no.
+    """Handter søk etter artar via Artsobservasjoner.no (med strengt filtrert Artskart2 som reserve).
 
-    `species_group` er AOs artsgruppe-ID. Standard er fugler ('8'); pattedyrsiden
-    (/pattedyr.html) sender '11'. Hovedappen kaller alltid uten argumentet.
+    `species_group` er AO sin artsgruppe-ID. Standard er fuglar ('8'); pattedyr
+    sender '11'. AO /Taxon/PickerSearch går først fordi det filtrerer på både
+    artsgruppe (`speciesGroup`) og rapporterbare norske artar (`onlyReportable=true`).
     """
     if not search_term.strip():
         return []
 
     gruppe_id = _normaliser_artsgruppe(species_group)
 
-    # Prøv Nortaxa / Artsdatabanken offentleg takson-API først (utan AO2-skraping)
-    nortaxa_url = (
-        'https://artskart2.artsdatabanken.no/publicapi/api/taxon?'
-        + urlencode({'term': search_term.strip(), 'take': 20})
-    )
-    try:
-        with httpx.Client() as client:
-            n_resp = client.get(
-                nortaxa_url,
-                headers={'User-Agent': 'Kryss/1.0 (artssok)', 'Accept': 'application/json'},
-                timeout=6,
-            )
-            n_resp.raise_for_status()
-            n_data = n_resp.json()
-        if isinstance(n_data, list) and n_data:
-            n_results = []
-            for item in n_data:
-                if not isinstance(item, dict):
-                    continue
-                tid = item.get('ValidScientificNameId') or item.get('TaxonId')
-                if not tid:
-                    continue
-                navn = item.get('PrefferedPopularname') or item.get('PreferredPopularname') or item.get('ValidScientificName')
-                sci = item.get('ValidScientificName') or ''
-                n_results.append({
-                    'taxonId': tid,
-                    'taxonName': navn,
-                    'scientificNameHtml': f'<i>{sci}</i>' if sci else None,
-                    'speciesGroupId': gruppe_id,
-                    'protectionLevelId': None,
-                    'leaf': True,
-                })
-            if n_results:
-                return n_results
-    except Exception:
-        pass
-
-    # Reserve: AO2 /Taxon/PickerSearch
+    # Primærkjelde: AO /Taxon/PickerSearch (streng filtrering på artsgruppe og Noreg)
     query_params = {
         'search': search_term,
         'returnformat': 'html',
@@ -730,7 +866,7 @@ def handle_species_search(search_term, dont_include_sub='true', ao_base_url='htt
                 taxon_name = unescape(taxon_name_raw) if taxon_name_raw else None
                 scientific_raw = data.get('scientificname')
                 scientific_html = unescape(scientific_raw) if scientific_raw else None
-                
+
                 results.append({
                     'taxonId': data.get('taxonid'),
                     'taxonName': taxon_name,
@@ -740,13 +876,25 @@ def handle_species_search(search_term, dont_include_sub='true', ao_base_url='htt
                     'leaf': (data.get('leaf') == 'true'),
                 })
             except Exception:
-                # Ignorer rader vi ikke klarer å parse
+                # Ignorer rader me ikkje klarer å parse
                 continue
 
+        if gruppe_id == '8':
+            results = _filtrer_mot_norgeslisten(results, dont_include_sub)
+
         return results
-    except Exception as e:
-        logger.error(f'Feil ved henting fra Artsobservasjoner: {e}')
-        raise
+    except Exception as ao_err:
+        logger.warning(f'AO-artssøk feila ({ao_err}), prøver filtrert Artskart2-reserve')
+        try:
+            reserve = _sok_artskart2_reserve(search_term, gruppe_id, dont_include_sub)
+            if gruppe_id == '8':
+                reserve = _filtrer_mot_norgeslisten(reserve, dont_include_sub)
+            if reserve:
+                return reserve
+        except Exception as reserve_err:
+            logger.warning(f'Artskart2-reserve for artssøk feila òg: {reserve_err}')
+        logger.error(f'Feil ved henting frå Artsobservasjoner: {ao_err}')
+        raise ao_err
 
 
 def handle_reverse_geocoding(lat, lon, nominatim_base_url):

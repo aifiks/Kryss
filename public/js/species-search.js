@@ -343,11 +343,16 @@ export async function sokArter(term, options = {}) {
   };
 
   if (erFugl) {
+    // Fuglesøk skal haldast strengt til Norgeslista (norske_arter.json) —
+    // aldri falla tilbake til eksternt AO-/Artskart-søk med utanlandske artar.
     const lokale = filterOffline(await searchOfflineSpecies(q, includeSubtaxa, userLanguage));
-    if (lokale.length) {
-      return { results: lokale, source: 'offline', hasOfflineList: true };
-    }
-  } else if (speciesFile && typeof speciesOffline.searchOfflineGroupSpecies === 'function') {
+    return {
+      results: lokale,
+      source: lokale.length ? 'offline' : 'offline_empty',
+      hasOfflineList: true,
+    };
+  }
+  if (speciesFile && typeof speciesOffline.searchOfflineGroupSpecies === 'function') {
     const lokale = filterOffline(
       await speciesOffline.searchOfflineGroupSpecies(speciesGroup, q, includeSubtaxa, userLanguage, { speciesFile })
     );
@@ -465,7 +470,12 @@ export async function fetchResults(term, state, dom, callbacks) {
 
   if (res.source === 'offline_empty') {
     dom.emptyMsgEl.style.display = 'block';
-    dom.emptyMsgEl.textContent = (res.hasOfflineList ?? erFugl) ? t('species.no_offline_hits') : t('species.offline_birds_only');
+    const forceOffline = localStorage.getItem('forceOfflineSpecies') === '1';
+    if (erFugl && !forceOffline) {
+      dom.emptyMsgEl.textContent = t('species.no_norgeslisten_hits');
+    } else {
+      dom.emptyMsgEl.textContent = (res.hasOfflineList ?? erFugl) ? t('species.no_offline_hits') : t('species.offline_birds_only');
+    }
     callbacks.updateStatus('idle', t('species.ready'));
     return;
   }

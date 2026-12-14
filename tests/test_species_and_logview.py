@@ -88,28 +88,116 @@ def test_logview_monkeypatch(monkeypatch):
     srv.shutdown()
 
 
-def test_species_nortaxa_json(monkeypatch):
+def test_species_artskart2_reserve_filtrerer_gruppe_og_norge(monkeypatch):
+    """Når AO /Taxon/PickerSearch feilar, skal Artskart2-reserven berre sleppa gjennom
+    artar i rett artsgruppe — og for fugl strengt avgrensa til Norgeslista 2025
+    (aldri miltbregne, kastanjekronesanger eller cettisanger som ikkje står på lista)."""
     from src.api_handlers import handle_species_search
 
-    class FakeResp:
+    kalla_urler = []
+
+    class FakeArtskartResp:
         def raise_for_status(self):
             pass
 
         def json(self):
-            return [{
-                'ValidScientificNameId': 4372,
-                'TaxonId': 4372,
-                'PrefferedPopularname': 'kjøttmeis',
-                'ValidScientificName': 'Parus major',
-            }]
+            return [
+                # Fugleart på Norgeslista 2025 -> SKAL med
+                {
+                    'ValidScientificNameId': 154861,
+                    'TaxonId': 154861,
+                    'PrefferedPopularname': 'portugiserlire',
+                    'ValidScientificName': 'Calonectris borealis',
+                    'TaxonGroupId': 8,
+                    'ExistsInCountry': True,
+                    'CategoryValue': 22,
+                    'SubSpecies': None,
+                    'IsDeleted': False,
+                },
+                # Fugleart som ikkje står på Norgeslista 2025 -> SKAL bort
+                {
+                    'ValidScientificNameId': 154958,
+                    'TaxonId': 115649,
+                    'PrefferedPopularname': 'cettisanger',
+                    'ValidScientificName': 'Cettia cetti',
+                    'TaxonGroupId': 8,
+                    'ExistsInCountry': True,
+                    'CategoryValue': 22,
+                    'SubSpecies': None,
+                    'IsDeleted': False,
+                },
+                # Utanlandsk fugl (ikkje på Norgeslista) -> SKAL bort
+                {
+                    'ValidScientificNameId': 182800,
+                    'TaxonId': 156717,
+                    'PrefferedPopularname': 'kastanjekronesanger',
+                    'ValidScientificName': 'Cettia major',
+                    'TaxonGroupId': 8,
+                    'ExistsInCountry': False,
+                    'CategoryValue': 22,
+                    'SubSpecies': None,
+                    'IsDeleted': False,
+                },
+                # Slekt (CategoryValue < 22) -> SKAL bort
+                {
+                    'ValidScientificNameId': 154957,
+                    'TaxonId': 115648,
+                    'PrefferedPopularname': None,
+                    'ValidScientificName': 'Cettia',
+                    'TaxonGroupId': 8,
+                    'ExistsInCountry': True,
+                    'CategoryValue': 19,
+                    'SubSpecies': None,
+                    'IsDeleted': False,
+                },
+                # Karplante (miltbregne) -> SKAL bort
+                {
+                    'ValidScientificNameId': 162888,
+                    'TaxonId': 131702,
+                    'PrefferedPopularname': 'miltbregne',
+                    'ValidScientificName': 'Ceterach officinarum',
+                    'TaxonGroupId': 19,
+                    'ExistsInCountry': True,
+                    'CategoryValue': 22,
+                    'SubSpecies': None,
+                    'IsDeleted': False,
+                },
+                # Pattedyr (elg, TaxonGroupId 51) -> SKAL bort for fugl, SKAL med for pattedyr
+                {
+                    'ValidScientificNameId': 48103,
+                    'TaxonId': 48103,
+                    'PrefferedPopularname': 'elg',
+                    'ValidScientificName': 'Alces alces',
+                    'TaxonGroupId': 51,
+                    'ExistsInCountry': True,
+                    'CategoryValue': 22,
+                    'SubSpecies': None,
+                    'IsDeleted': False,
+                },
+                # Underart på Norgeslista 2025 -> berre med når dont_include_sub='false'
+                {
+                    'ValidScientificNameId': 999001,
+                    'TaxonId': 999001,
+                    'PrefferedPopularname': 'rødvingetrost, underarten coburni',
+                    'ValidScientificName': 'Turdus iliacus subsp. coburni',
+                    'TaxonGroupId': 8,
+                    'ExistsInCountry': True,
+                    'CategoryValue': 23,
+                    'SubSpecies': 'coburni',
+                    'IsDeleted': False,
+                },
+            ]
 
     class FakeClient:
         def __init__(self, **kwargs):
             pass
 
         def get(self, url, **kwargs):
+            kalla_urler.append(url)
+            if '/Taxon/PickerSearch' in url:
+                raise RuntimeError('AO2 nede (503)')
             assert 'artskart2.artsdatabanken.no/publicapi/api/taxon' in url
-            return FakeResp()
+            return FakeArtskartResp()
 
         def __enter__(self):
             return self
@@ -118,7 +206,22 @@ def test_species_nortaxa_json(monkeypatch):
             pass
 
     monkeypatch.setattr('src.api_handlers.httpx.Client', FakeClient)
-    res = handle_species_search('kjøttmeis')
-    assert len(res) == 1
-    assert res[0]['taxonId'] == 4372
-    assert res[0]['taxonName'] == 'kjøttmeis'
+
+    # Fuglesøk utan underartar: berre portugiserlire (Norgeslista 2025)
+    res_fugl = handle_species_search('portugis', dont_include_sub='true', species_group='8')
+    assert '/Taxon/PickerSearch' in kalla_urler[0]
+    assert 'artskart2.artsdatabanken.no' in kalla_urler[1]
+    assert [r['taxonName'] for r in res_fugl] == ['portugiserlire']
+    assert res_fugl[0]['taxonId'] == 154861
+    assert res_fugl[0]['speciesGroupId'] == '8'
+
+    # Fuglesøk med underartar: portugiserlire + Norgeslista-underarten coburni
+    res_med_sub = handle_species_search('portugis', dont_include_sub='false', species_group='8')
+    assert [r['taxonId'] for r in res_med_sub] == [154861, 999001]
+
+    # Pattedyrsøk (AO gruppe '11' -> Artskart2 TaxonGroupId 51): berre elg, aldri fugl/bregne
+    res_pattedyr = handle_species_search('elg', dont_include_sub='true', species_group='11')
+    assert [r['taxonName'] for r in res_pattedyr] == ['elg']
+    assert res_pattedyr[0]['speciesGroupId'] == '11'
+
+

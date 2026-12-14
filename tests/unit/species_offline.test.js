@@ -624,4 +624,37 @@ describe('enrichAoSpeciesResults', () => {
     expect(fuglSok.hasOfflineList).toBe(true);
     expect(fetchMock).not.toHaveBeenCalledWith('/data/norske_arter.json');
   });
+
+  it('held fuglesøk (speciesGroup 8) strengt til Norgeslista 2025 utan å kalla /api/species', async () => {
+    const fs = await import('fs');
+    const path = await import('path');
+    const norskeArter = JSON.parse(
+      fs.readFileSync(path.resolve(__dirname, '../../public/data/norske_arter.json'), 'utf-8')
+    );
+
+    fetchMock.mockImplementation(async (url) => {
+      if (String(url).includes('/data/norske_arter.json')) {
+        return { ok: true, json: async () => norskeArter };
+      }
+      throw new Error(`Uventa eksternt kall for fuglesøk: ${url}`);
+    });
+
+    const { sokArter } = await import('../../public/js/species-search.js');
+
+    // Art på Norgeslista 2025 skal gi treff lokalt
+    const treff = await sokArter('portugiserlire', { speciesGroup: '8', userLanguage: 'nn' });
+    expect(treff.source).toBe('offline');
+    expect(treff.results.some((r) => r.scientificName === 'Calonectris borealis')).toBe(true);
+
+    // Artar utanfor Norgeslista (cettisanger, miltbregne, kastanjekronesanger) skal gi tomt utan /api/species-kall
+    for (const term of ['cettisanger', 'Cettia', 'miltbregne', 'kastanjekronesanger']) {
+      const tomt = await sokArter(term, { speciesGroup: '8', userLanguage: 'nn' });
+      expect(tomt.results).toEqual([]);
+      expect(tomt.source).toBe('offline_empty');
+    }
+
+    const kallaUrlar = fetchMock.mock.calls.map((c) => String(c[0]));
+    expect(kallaUrlar.some((u) => u.includes('/api/species'))).toBe(false);
+  });
 });
+

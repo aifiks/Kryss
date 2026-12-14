@@ -74,10 +74,8 @@ def test_merge_species_counts_and_names_adds_seed_and_updates_counts():
     assert by_latin['erithacus rubecula']['nameNno'] == 'raudstrupe'
     assert by_latin['erithacus rubecula']['nameNob'] == 'rødstrupe'
 
-    # Sjekk at rødstrupetrost / raudstrupetrast ble lagt til automatisk hvis den manglet
-    assert 'turdus ruficollis' in by_latin
-    assert by_latin['turdus ruficollis']['nynorsk'] == RODSTRUPETROST_SEED['nynorsk']
-    assert by_latin['turdus ruficollis']['norwegian'] == RODSTRUPETROST_SEED['norwegian']
+    # Synk skal ikkje snika inn artar som ikkje står på Norgeslista (t.d. Turdus ruficollis)
+    assert 'turdus ruficollis' not in by_latin
 
 
 @patch('src.species_sync.httpx.Client')

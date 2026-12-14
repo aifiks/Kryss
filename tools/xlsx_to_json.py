@@ -5,7 +5,7 @@ from pathlib import Path
 
 # Finn prosjektroten (der denne fila ligger)
 ROOT = Path(__file__).resolve().parent.parent
-XLSX_PATH = ROOT / 'docs' / 'Norgeslisten_pr_31-12-2024_AviList_v2025.xlsx'
+XLSX_PATH = ROOT / 'docs' / 'Norgeslisten_pr_31-12-2025_AviList_v2025.xlsx'
 JSON_PATH = ROOT / 'public' / 'data' / 'norske_arter.json'
 
 # Åpne arbeidsbok og første ark

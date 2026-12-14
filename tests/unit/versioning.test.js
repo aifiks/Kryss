@@ -27,7 +27,7 @@ describe('Versjonering og endringslogg (Kryss)', () => {
     const pkg = JSON.parse(read('package.json'));
     const changelogMd = read('CHANGELOG.md');
     expect(changelogMd).toContain(`## [${pkg.version}] - `);
-    expect(changelogMd).toMatch(new RegExp(`## \\[${pkg.version.replaceAll('.', '\\.')}\\] - \\d{4}-\\d{2}-\\d{2}`));
+    expect(changelogMd).toMatch(new RegExp(`## \\[${pkg.version.replace(/\./g, '\\.')}\\] - \\d{4}-\\d{2}-\\d{2}`));
     expect(changelogMd).toContain('### Lagt til');
     expect(changelogMd).not.toContain('1.15.0');
     expect(changelogMd).not.toContain('v1.75');

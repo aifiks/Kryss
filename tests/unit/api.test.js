@@ -13,7 +13,7 @@ vi.stubGlobal('localStorage', localStorageMock);
 const fetchMock = vi.fn();
 vi.stubGlobal('fetch', fetchMock);
 
-const { searchSpecies, fetchAoSites, logPageView, loadActivities, createAoSite, fetchAndCachePrivateSites, getCachedPrivateSites, hasFreshPrivateSitesCache, loggInnMedLagretLegitimasjon, oppdaterAoTokensFraRespons } = await import('../../public/js/api.js');
+const { searchSpecies, ryddUtdatertArtscache, fetchAoSites, logPageView, loadActivities, createAoSite, fetchAndCachePrivateSites, getCachedPrivateSites, hasFreshPrivateSitesCache, loggInnMedLagretLegitimasjon, oppdaterAoTokensFraRespons } = await import('../../public/js/api.js');
 
 beforeEach(() => {
   Object.keys(store).forEach(k => delete store[k]);
@@ -185,6 +185,33 @@ describe('searchSpecies', () => {
     const result = await searchSpecies('meis');
     expect(result).toEqual([{ taxonName: 'Blåmeis' }]);
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('skal tømma gammal species_-cache éin gong utan å røra andre nøklar', () => {
+    store['species_cet::nosub'] = JSON.stringify({ data: [{ taxonName: 'miltbregne' }], ts: Date.now() });
+    store['species_11::elg::nosub'] = JSON.stringify({ data: [{ taxonName: 'Elgiva' }], ts: Date.now() });
+    store['app_language_v1'] = 'nn';
+
+    Object.defineProperty(localStorageMock, 'length', {
+      configurable: true,
+      get: () => Object.keys(store).length,
+    });
+    localStorageMock.key = vi.fn((i) => Object.keys(store)[i] ?? null);
+
+    ryddUtdatertArtscache();
+
+    expect(store['species_cet::nosub']).toBeUndefined();
+    expect(store['species_11::elg::nosub']).toBeUndefined();
+    expect(store['app_language_v1']).toBe('nn');
+    expect(store['kryss_species_cache_v2']).toBe('1');
+
+    // Neste køyring skal ikkje sletta fersk cache
+    store['species_cet::nosub'] = JSON.stringify({ data: [{ taxonName: 'cettisanger' }], ts: Date.now() });
+    ryddUtdatertArtscache();
+    expect(store['species_cet::nosub']).toBeDefined();
+
+    delete localStorageMock.length;
+    delete localStorageMock.key;
   });
 });
 

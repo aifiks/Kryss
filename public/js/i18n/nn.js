@@ -807,6 +807,7 @@ export default {
   'species.type_more': 'Skriv litt meir for å få treff.',
   'species.ready': 'Klar for søk',
   'species.no_offline_hits': 'Ingen treff i offline-lista.',
+  'species.no_norgeslisten_hits': 'Ingen treff i Norgeslista.',
   'species.searching_ao': 'Søkjer i Artsobservasjoner …',
   'species.no_ao_hits': 'Ingen treff frå Artsobservasjoner.',
   'species.non_bird_offline_err': 'Kunne ikkje søkja utan nettverk for denne artsgruppa.',

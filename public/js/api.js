@@ -9,6 +9,7 @@ import { pruneDeletedPrivateOfflineLocations } from './offline-db.js';
 // localStorage-basert cache for artssøk med 1 års TTL
 const SPECIES_CACHE_PREFIX = 'species_';
 const SPECIES_CACHE_TTL = 365 * 24 * 60 * 60 * 1000; // 1 år
+const SPECIES_CACHE_SCHEMA_KEY = 'kryss_species_cache_v2';
 
 // Cache for private lokasjoner
 const PRIVATE_SITES_KEY = 'ao_private_sites';
@@ -64,6 +65,34 @@ export function ryddGammeltPassord() {
 }
 
 ryddGammeltPassord();
+
+/**
+ * Tøm gammal artssøk-cache éin gong slik at eventuelle forureina treff
+ * (t.d. plantar og ikkje-norske artar frå ufiltrert Artskart2-oppslag i
+ * v0.5.0–v0.7.1) ikkje heng att i 1-års-cachen på eininga til brukaren.
+ */
+export function ryddUtdatertArtscache() {
+  try {
+    if (localStorage.getItem(SPECIES_CACHE_SCHEMA_KEY) === '1') return;
+    if (typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
+      const tilSletting = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith(SPECIES_CACHE_PREFIX)) {
+          tilSletting.push(key);
+        }
+      }
+      for (const key of tilSletting) {
+        localStorage.removeItem(key);
+      }
+    }
+    localStorage.setItem(SPECIES_CACHE_SCHEMA_KEY, '1');
+  } catch {
+    // localStorage utilgjengeleg
+  }
+}
+
+ryddUtdatertArtscache();
 
 function _kodeAo3CookiesHeader(cookies) {
   if (!cookies || typeof cookies !== 'object') return '';

@@ -1,8 +1,14 @@
 # Endringslogg – Kryss
 
-## [0.7.2] - 2026-12-14
+## [0.7.3] - 2026-12-14
 ### Endra
-- Gjort nedtrekksmenyen for artsgrupper rullbar på mobil med tommelvenleg treffhøgd (minst 44 px), avgrensa høgd mot skjermkanten og støtte for å opna oppover når knappen står lågt.
+- Oppdatert fuglelista til offisiell Norgesliste pr. 31.12.2025 (AviList v2025), med nye artar (`portugiserlire`, `møllparula`, `marskspurv`), nye underartar (`N. p. islandicus`, `P. o. murinus`), oppdaterte norske namn (`langnebbsvømmesnipe`, `spisstjertsnipe`, `piggstjertseiler`, `småhegre`, `ferskenamorpapitt`, `langstjertfink`) og fjerning av artar som ikkje står på Norgeslista 2025.
+- Halde fuglesøket strengt til Norgeslista både i appen og på tenaren, utan eksternt oppslag som kan henta inn artar utanfor Norgeslista.
+
+## [0.7.2] - 2026-12-14
+### Retta
+- Retta artssøket mot ekstern teneste slik at søk etter fugl (eller andre artsgrupper) ikkje lenger viser artar frå andre artsgrupper (t.d. plantar, insekt, fisk og pattedyr) eller ikkje-norske artar utanfor Norgeslista. Artsobservasjonar sitt eige gruppefiltrerte søk blir no brukt først, og Artskart2-reserven filtrerer strengt på rett artsgruppe, norsk førekomst (`ExistsInCountry`) og arts-/underartsnivå.
+- Tømer gammal lokal artssøk-cache éin gong ved oppstart slik at tidlegare mellomlagra feiltreff forsvinn automatisk frå eininga.
 
 ## [0.7.1] - 2026-12-13
 ### Retta

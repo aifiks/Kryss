@@ -92,14 +92,39 @@ def test_extended_data_model_fields_and_antall_funn():
         assert 'nameNno' in s, f'Mangler nameNno-felt: {s}'
 
     by_latin = {s['latin'].lower(): s for s in species}
-    # Sjekk at rødstrupetrost / raudstrupetrast ligger i seed-data
-    assert 'turdus ruficollis' in by_latin, 'rødstrupetrost (Turdus ruficollis) mangler i norske_arter.json'
-    ruficollis = by_latin['turdus ruficollis']
-    assert ruficollis['norwegian'] == 'rødstrupetrost'
-    assert ruficollis['nameNob'] == 'rødstrupetrost'
-    assert ruficollis['nynorsk'] == 'raudstrupetrast'
-    assert ruficollis['nameNno'] == 'raudstrupetrast'
-    assert ruficollis.get('taxonId') == 4560
+
+    # Sjekk at artslista følgjer Norgeslisten pr. 31.12.2025 (AviList v2025) strengt
+    xlsx_path = Path(__file__).resolve().parent.parent / 'docs' / 'Norgeslisten_pr_31-12-2025_AviList_v2025.xlsx'
+    assert xlsx_path.exists(), f'Manglar Norgeslisten 2025: {xlsx_path}'
+    import zipfile
+    import xml.etree.ElementTree as ET
+    with zipfile.ZipFile(xlsx_path) as zf:
+        ss = [''.join(si.itertext()) for si in ET.fromstring(zf.read('xl/sharedStrings.xml'))]
+        ns = {'m': 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+        sheet = ET.fromstring(zf.read('xl/worksheets/sheet1.xml'))
+        norgeslisten_latin = set()
+        for row in sheet.findall('.//m:sheetData/m:row', ns)[2:]:
+            vals = {}
+            for c in row.findall('m:c', ns):
+                col = ''.join(ch for ch in c.attrib.get('r', '') if ch.isalpha())
+                v = c.find('m:v', ns)
+                val = (ss[int(v.text)] if c.attrib.get('t') == 's' else v.text) if (v is not None and v.text is not None) else ''
+                vals[col] = val.strip()
+            nb, lat = vals.get('B', ''), vals.get('C', '')
+            if nb and lat and len(lat.split()) >= 2 and not lat.split()[0].endswith('.'):
+                norgeslisten_latin.add(lat.lower())
+
+    assert set(by_latin.keys()) == norgeslisten_latin, (
+        f'Avvik mot Norgeslisten 2025: manglar={norgeslisten_latin - set(by_latin)}, '
+        f'ekstra={set(by_latin) - norgeslisten_latin}'
+    )
+    assert 'calonectris borealis' in by_latin and by_latin['calonectris borealis']['norwegian'] == 'portugiserlire'
+    assert 'leiothlypis peregrina' in by_latin and by_latin['leiothlypis peregrina']['norwegian'] == 'møllparula'
+    assert 'ammospiza maritima' in by_latin and by_latin['ammospiza maritima']['norwegian'] == 'marskspurv'
+    assert by_latin['phalaropus tricolor']['norwegian'] == 'langnebbsvømmesnipe'
+    assert by_latin['butorides atricapilla']['norwegian'] == 'småhegre'
+    assert 'cettia cetti' not in by_latin
+    assert 'turdus ruficollis' not in by_latin
 
     # Sjekk at vanlige arter har vesentlig høyere antallFunn enn sjeldne arter
     assert by_latin['erithacus rubecula']['antallFunn'] > 100000  # rødstrupe / raudstrupe

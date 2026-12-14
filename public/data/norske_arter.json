@@ -2247,6 +2247,17 @@
         "latinName": "Numenius phaeopus phaeopus",
         "parentId": 3776,
         "isSub": true
+      },
+      {
+        "norwegian": "nan",
+        "latin": "N. p. islandicus",
+        "nynorsk": "småspove, underarten islandicus",
+        "antallFunn": 0,
+        "nameNob": "småspove, underarten islandicus",
+        "nameNno": "småspove, underarten islandicus",
+        "latinName": "Numenius phaeopus islandicus",
+        "parentId": 3776,
+        "isSub": true
       }
     ],
     "nynorsk": "småspove",
@@ -2519,15 +2530,15 @@
     "latinName": "Actitis macularius"
   },
   {
-    "norwegian": "hvithalesvømmesnipe",
+    "norwegian": "langnebbsvømmesnipe",
     "latin": "Phalaropus tricolor",
     "subspecies": [],
-    "nynorsk": "kvithalesymjesnipe",
+    "nynorsk": "langnebbsymjesnipe",
     "id": 3783,
     "taxonId": 3783,
     "antallFunn": 10,
-    "nameNob": "hvithalesvømmesnipe",
-    "nameNno": "kvithalesymjesnipe",
+    "nameNob": "langnebbsvømmesnipe",
+    "nameNno": "langnebbsymjesnipe",
     "latinName": "Phalaropus tricolor"
   },
   {
@@ -2805,15 +2816,15 @@
     "latinName": "Calidris pugnax"
   },
   {
-    "norwegian": "spisshalesnipe",
+    "norwegian": "spisstjertsnipe",
     "latin": "Calidris acuminata",
     "subspecies": [],
-    "nynorsk": "spisshalesnipe",
+    "nynorsk": "spisstjertsnipe",
     "id": 3730,
     "taxonId": 3730,
     "antallFunn": 10,
-    "nameNob": "spisshalesnipe",
-    "nameNno": "spisshalesnipe",
+    "nameNob": "spisstjertsnipe",
+    "nameNno": "spisstjertsnipe",
     "latinName": "Calidris acuminata"
   },
   {
@@ -4847,27 +4858,27 @@
     "latinName": "Caprimulgus europaeus"
   },
   {
-    "norwegian": "pigghaleseiler",
+    "norwegian": "piggstjertseiler",
     "latin": "Hirundapus caudacutus",
     "subspecies": [
       {
         "norwegian": "nan",
         "latin": "H. c caudacutus",
-        "nynorsk": "pigghaleseglar, underarten caudacutus",
+        "nynorsk": "piggstjertseglar, underarten caudacutus",
         "antallFunn": 0,
-        "nameNob": "pigghaleseiler, underarten caudacutus",
-        "nameNno": "pigghaleseglar, underarten caudacutus",
+        "nameNob": "piggstjertseiler, underarten caudacutus",
+        "nameNno": "piggstjertseglar, underarten caudacutus",
         "latinName": "Hirundapus caudacutus caudacutus",
         "parentId": 3550,
         "isSub": true
       }
     ],
-    "nynorsk": "pigghaleseglar",
+    "nynorsk": "piggstjertseglar",
     "id": 3550,
     "taxonId": 3550,
     "antallFunn": 2,
-    "nameNob": "pigghaleseiler",
-    "nameNno": "pigghaleseglar",
+    "nameNob": "piggstjertseiler",
+    "nameNno": "piggstjertseglar",
     "latinName": "Hirundapus caudacutus"
   },
   {
@@ -8591,7 +8602,7 @@
     "subspecies": [
       {
         "norwegian": "rødvingetrost, underarten coburni",
-        "latin": "T. t. coburni",
+        "latin": "T. i. coburni",
         "nynorsk": "raudvengtrast, underarten coburni",
         "antallFunn": 0,
         "nameNob": "rødvingetrost, underarten coburni",
@@ -9049,6 +9060,17 @@
         "nameNob": "svartrødstjert, underarten phoenicuroides/murinus",
         "nameNno": "svartraudstjert, underarten phoenicuroides/murinus",
         "latinName": "Phoenicurus ochruros phoenicuroides/murinus",
+        "parentId": 4531,
+        "isSub": true
+      },
+      {
+        "norwegian": "nan",
+        "latin": "P. o. murinus",
+        "nynorsk": "svartraudstjert, underarten murinus",
+        "antallFunn": 0,
+        "nameNob": "svartrødstjert, underarten murinus",
+        "nameNno": "svartraudstjert, underarten murinus",
+        "latinName": "Phoenicurus ochruros murinus",
         "parentId": 4531,
         "isSub": true
       }
@@ -10974,7 +10996,7 @@
     "latinName": "Pelecanus onocrotalus"
   },
   {
-    "norwegian": "krabbehegre",
+    "norwegian": "småhegre",
     "latin": "Butorides atricapilla",
     "subspecies": [
       {
@@ -10982,7 +11004,7 @@
         "latin": "B. a. amurensis",
         "nynorsk": "småhegre, underarten amurensis",
         "antallFunn": 0,
-        "nameNob": "krabbehegre, underarten amurensis",
+        "nameNob": "småhegre, underarten amurensis",
         "nameNno": "småhegre, underarten amurensis",
         "latinName": "Butorides atricapilla amurensis",
         "parentId": 297429,
@@ -10993,7 +11015,7 @@
     "id": 297429,
     "taxonId": 297429,
     "antallFunn": 0,
-    "nameNob": "krabbehegre",
+    "nameNob": "småhegre",
     "nameNno": "småhegre",
     "latinName": "Butorides atricapilla"
   },
@@ -11502,18 +11524,6 @@
     "latinName": "Pelecanus crispus"
   },
   {
-    "norwegian": "kirkeugle",
-    "latin": "Athene noctua",
-    "subspecies": [],
-    "nynorsk": "kyrkjeugle",
-    "id": 4609,
-    "taxonId": 4609,
-    "antallFunn": 0,
-    "nameNob": "kirkeugle",
-    "nameNno": "kyrkjeugle",
-    "latinName": "Athene noctua"
-  },
-  {
     "norwegian": "kalkunkondor",
     "latin": "Cathartes aura",
     "subspecies": [],
@@ -11536,18 +11546,6 @@
     "nameNob": "lammegribb",
     "nameNno": "lammegribb",
     "latinName": "Gypaetus barbatus"
-  },
-  {
-    "norwegian": "tartarfalk",
-    "latin": "Falco cherrug",
-    "subspecies": [],
-    "nynorsk": "tartarfalk",
-    "id": 3902,
-    "taxonId": 3902,
-    "antallFunn": 0,
-    "nameNob": "tartarfalk",
-    "nameNno": "tartarfalk",
-    "latinName": "Falco cherrug"
   },
   {
     "norwegian": "nymfekakadu",
@@ -11586,15 +11584,15 @@
     "latinName": "Platycercus eximius"
   },
   {
-    "norwegian": "rosenhodet dvergpapegøye",
+    "norwegian": "ferskenamorpapitt",
     "latin": "Agapornis roseicollis",
     "subspecies": [],
-    "nynorsk": "rosenhovuda dvergpapegøye",
+    "nynorsk": "ferskenamorpapitt",
     "id": null,
     "taxonId": null,
     "antallFunn": 0,
-    "nameNob": "rosenhodet dvergpapegøye",
-    "nameNno": "rosenhovuda dvergpapegøye",
+    "nameNob": "ferskenamorpapitt",
+    "nameNno": "ferskenamorpapitt",
     "latinName": "Agapornis roseicollis"
   },
   {
@@ -11694,15 +11692,15 @@
     "latinName": "Carpodacus rubicilloides"
   },
   {
-    "norwegian": "langhalefink",
+    "norwegian": "langstjertfink",
     "latin": "Carpodacus sibiricus",
     "subspecies": [],
-    "nynorsk": "langhalefink",
+    "nynorsk": "langstjertfink",
     "id": 128491,
     "taxonId": 128491,
     "antallFunn": 2,
-    "nameNob": "langhalefink",
-    "nameNno": "langhalefink",
+    "nameNob": "langstjertfink",
+    "nameNno": "langstjertfink",
     "latinName": "Carpodacus sibiricus"
   },
   {
@@ -11740,18 +11738,6 @@
     "nameNob": "savanneirisk",
     "nameNno": "savanneirisk",
     "latinName": "Crithagra mozambica"
-  },
-  {
-    "norwegian": "brunsisik",
-    "latin": "Acanthis cabaret",
-    "subspecies": [],
-    "nynorsk": "brunsisik",
-    "id": 4224,
-    "taxonId": 4224,
-    "antallFunn": 60276,
-    "nameNob": "brunsisik",
-    "nameNno": "brunsisik",
-    "latinName": "Acanthis cabaret"
   },
   {
     "norwegian": "gulhodetrupial",
@@ -11850,16 +11836,40 @@
     "latinName": "Cardinalis cardinalis"
   },
   {
-    "id": 4560,
-    "taxonId": 4560,
-    "norwegian": "rødstrupetrost",
-    "nameNob": "rødstrupetrost",
-    "nynorsk": "raudstrupetrast",
-    "nameNno": "raudstrupetrast",
-    "latin": "Turdus ruficollis",
-    "latinName": "Turdus ruficollis",
+    "norwegian": "portugiserlire",
+    "latin": "Calonectris borealis",
+    "subspecies": [],
+    "nynorsk": "portugiserlire",
+    "id": 154861,
+    "taxonId": 154861,
+    "antallFunn": 1,
+    "nameNob": "portugiserlire",
+    "nameNno": "portugiserlire",
+    "latinName": "Calonectris borealis"
+  },
+  {
+    "norwegian": "møllparula",
+    "latin": "Leiothlypis peregrina",
+    "subspecies": [],
+    "nynorsk": "møllparula",
+    "id": 184775,
+    "taxonId": 184775,
+    "antallFunn": 1,
+    "nameNob": "møllparula",
+    "nameNno": "møllparula",
+    "latinName": "Leiothlypis peregrina"
+  },
+  {
+    "norwegian": "marskspurv",
+    "latin": "Ammospiza maritima",
+    "subspecies": [],
+    "nynorsk": "marsksporv",
+    "id": 185398,
+    "taxonId": 185398,
     "antallFunn": 0,
-    "subspecies": []
+    "nameNob": "marskspurv",
+    "nameNno": "marsksporv",
+    "latinName": "Ammospiza maritima"
   },
   {
     "norwegian": "andefamilien",

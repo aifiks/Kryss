@@ -300,9 +300,14 @@ async function runSpeciesSearch(term) {
     if (!speciesResults.length) {
       els.speciesEmpty.style.display = 'block';
       if (res.source === 'offline_empty') {
-        els.speciesEmpty.textContent = (res.hasOfflineList ?? (speciesGroup === '8'))
-          ? t('species.no_offline_hits')
-          : t('species.offline_birds_only');
+        const forceOffline = localStorage.getItem('forceOfflineSpecies') === '1';
+        if (speciesGroup === '8' && !forceOffline) {
+          els.speciesEmpty.textContent = t('species.no_norgeslisten_hits');
+        } else {
+          els.speciesEmpty.textContent = (res.hasOfflineList ?? (speciesGroup === '8'))
+            ? t('species.no_offline_hits')
+            : t('species.offline_birds_only');
+        }
       } else if (res.source === 'ao') {
         els.speciesEmpty.textContent = t('species.no_ao_hits');
       } else if (res.source === 'non_bird_error') {

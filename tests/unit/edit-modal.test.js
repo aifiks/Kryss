@@ -343,32 +343,57 @@ describe('edit-modal artssøk og validering', () => {
     expect(items[0].textContent).toContain('coburni');
   });
 
-  it('faller tilbake til AO-søk (/api/species) når lokal liste ikke har treff', async () => {
+  it('held fuglesøk strengt til Norgeslista utan kall til /api/species', async () => {
+    vi.useFakeTimers();
+    const aoSpy = vi.fn(async () => [
+      { taxonId: 154958, taxonName: 'cettisanger', scientificName: 'Cettia cetti', speciesGroupId: 8 },
+    ]);
+    aoSpeciesHandler = aoSpy;
+    const obs = makeObs();
+    const list = [obs];
+
+    openEditModal(list, 0, vi.fn());
+    document.getElementById('em-species-change-btn').click();
+    const speciesInput = document.getElementById('em-species');
+    speciesInput.value = 'cett';
+    speciesInput.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(260);
+
+    expect(aoSpy).not.toHaveBeenCalled();
+    expect(document.querySelectorAll('#em-species-results .result-item')).toHaveLength(0);
+    expect(document.getElementById('em-species-empty').textContent).toContain('Norgeslist');
+  });
+
+  it('fell framleis tilbake til AO-søk (/api/species) for andre artsgrupper enn fugl', async () => {
     vi.useFakeTimers();
     aoSpeciesHandler = async () => [
-      { taxonId: 9999, taxonName: 'Sibirspurv', scientificName: 'Emberiza spodocephala', speciesGroupId: 8 },
+      { taxonId: 48103, taxonName: 'elg', scientificName: 'Alces alces', speciesGroupId: 11 },
     ];
-    const obs = makeObs();
+    const obs = {
+      ...makeObs(),
+      speciesGroupId: '11',
+      species: { taxonId: 48104, taxonName: 'rådyr', scientificName: 'Capreolus capreolus', speciesGroupId: '11' },
+    };
     const list = [obs];
     const onSaved = vi.fn();
 
     openEditModal(list, 0, onSaved);
     document.getElementById('em-species-change-btn').click();
     const speciesInput = document.getElementById('em-species');
-    speciesInput.value = 'Sibir';
+    speciesInput.value = 'elg';
     speciesInput.dispatchEvent(new Event('input', { bubbles: true }));
     await vi.advanceTimersByTimeAsync(260);
 
     const items = document.querySelectorAll('#em-species-results .result-item');
     expect(items).toHaveLength(1);
-    expect(items[0].textContent).toContain('Sibirsporv');
+    expect(items[0].textContent).toContain('elg');
 
     items[0].click();
     document.getElementById('em-form').dispatchEvent(new Event('submit', { cancelable: true }));
 
     expect(onSaved).toHaveBeenCalledTimes(1);
-    expect(list[0].species.taxonId).toBe(9999);
-    expect(list[0].species.taxonName).toBe('Sibirspurv');
+    expect(list[0].species.taxonId).toBe(48103);
+    expect(list[0].species.taxonName).toBe('elg');
   });
 
   it('lukker treffliste, avbryter artsbytte og lukker modalen trinnvis med Escape', async () => {

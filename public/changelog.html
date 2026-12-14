@@ -173,7 +173,7 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.7.2" />
+    <link rel="stylesheet" href="/style.css?v=0.7.3" />
   </head>
   <body>
     <script src="/js/theme.js"></script>
@@ -186,12 +186,25 @@
 
         <div class="version">
           <div class="version-header">
-            <span class="version-number">0.7.2</span>
+            <span class="version-number">0.7.3</span>
             <span class="version-date">2026-12-14</span>
           </div>
           <div class="section-title">Endra</div>
           <ul class="changes">
-            <li>Gjort nedtrekksmenyen for artsgrupper rullbar på mobil med tommelvenleg treffhøgd (minst 44 px), avgrensa høgd mot skjermkanten og støtte for å opna oppover når knappen står lågt.</li>
+            <li>Oppdatert fuglelista til offisiell Norgesliste pr. 31.12.2025 (AviList v2025), med nye artar (portugiserlire, møllparula, marskspurv), nye underartar (N. p. islandicus, P. o. murinus), oppdaterte norske namn og fjerning av artar som ikkje står på Norgeslista 2025.</li>
+            <li>Halde fuglesøket strengt til Norgeslista både i appen og på tenaren, utan eksternt oppslag som kan henta inn artar utanfor Norgeslista.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.7.2</span>
+            <span class="version-date">2026-12-14</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Retta artssøket slik at søk etter fugl (eller andre artsgrupper) ikkje lenger viser artar frå andre artsgrupper (t.d. plantar, insekt, fisk og pattedyr) eller ikkje-norske artar utanfor Norgeslista. Artsobservasjonar sitt eige gruppefiltrerte søk blir no brukt først, og Artskart2-reserven filtrerer strengt på rett artsgruppe, norsk førekomst og arts-/underartsnivå.</li>
+            <li>Tømer gammal lokal artssøk-cache éin gong ved oppstart slik at tidlegare mellomlagra feiltreff forsvinn automatisk.</li>
           </ul>
         </div>
 

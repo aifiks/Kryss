@@ -203,18 +203,17 @@ describe('searchSpecies – Krav frå Steg 1', () => {
 });
 
 describe('Steg 2 – Integrasjon med offline-databasen (norske_arter.json) og antallFunn', () => {
-  it('har antallFunn og raudstrupetrast/rødstrupetrost i norske_arter.json og sorterer vanlege artar øvst på "raud"', async () => {
+  it('har antallFunn og Norgeslisten 2025 i norske_arter.json og sorterer vanlege artar øvst på "raud"', async () => {
     const fs = await import('node:fs');
     const path = await import('node:path');
     const filePath = path.resolve(process.cwd(), 'public/data/norske_arter.json');
     const realSpeciesList = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
 
-    // Verifiser at rødstrupetrost / raudstrupetrast finst i offline-databasen
-    const ruficollis = realSpeciesList.find((s) => s.latin === 'Turdus ruficollis');
-    expect(ruficollis).toBeTruthy();
-    expect(ruficollis.nameNno).toBe('raudstrupetrast');
-    expect(ruficollis.nameNob).toBe('rødstrupetrost');
-    expect(typeof ruficollis.antallFunn).toBe('number');
+    // Verifiser at nye 2025-artar finst og at artar utanfor Norgeslista er borte
+    expect(realSpeciesList.find((s) => s.latin === 'Calonectris borealis')?.nameNob).toBe('portugiserlire');
+    expect(realSpeciesList.find((s) => s.latin === 'Leiothlypis peregrina')?.nameNob).toBe('møllparula');
+    expect(realSpeciesList.find((s) => s.latin === 'Turdus ruficollis')).toBeUndefined();
+    expect(realSpeciesList.find((s) => s.latin === 'Cettia cetti')).toBeUndefined();
 
     // Søk på "raud" i full offline-database skal gje vanlege artar øvst og aldri treffe isabellavarsler
     const results = searchSpecies('raud', realSpeciesList, 'nn');
@@ -227,21 +226,19 @@ describe('Steg 2 – Integrasjon med offline-databasen (norske_arter.json) og an
       expect(top5[i - 1].antallFunn).toBeGreaterThanOrEqual(top5[i].antallFunn);
     }
 
-    // Raudstilk og raudnebbterne skal liggje langt føre sjeldne artar som raudhalsgås, raudstrupesnipe og raudstrupetrast
+    // Raudstilk og raudnebbterne skal liggje langt føre sjeldne artar som raudhalsgås og raudstrupesnipe
     const namesNno = results.map((s) => s.nameNno || s.nynorsk);
     const idxRaudstrupe = namesNno.indexOf('raudstrupe');
     const idxRaudstilk = namesNno.indexOf('raudstilk');
     const idxRaudnebbterne = namesNno.indexOf('raudnebbterne');
     const idxRaudhalsgas = namesNno.indexOf('raudhalsgås');
     const idxRaudstrupesnipe = namesNno.indexOf('raudstrupesnipe');
-    const idxRaudstrupetrast = namesNno.indexOf('raudstrupetrast');
 
     expect(idxRaudstrupe).toBe(0);
     expect(idxRaudstilk).toBeGreaterThan(0);
     expect(idxRaudstilk).toBeLessThan(idxRaudhalsgas);
     expect(idxRaudnebbterne).toBeLessThan(idxRaudhalsgas);
     expect(idxRaudhalsgas).toBeLessThan(idxRaudstrupesnipe);
-    expect(idxRaudstrupesnipe).toBeLessThan(idxRaudstrupetrast);
   });
 });
 

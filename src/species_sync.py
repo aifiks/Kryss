@@ -472,21 +472,6 @@ def merge_species_counts_and_names(
             sub['nynorsk'] = sub_nno
             sub['latinName'] = full_sub_latin
 
-    # Sikre at rødstrupetrost / raudstrupetrast alltid er til stades i databasen
-    has_rodstrupetrost = any(
-        (a.get('norwegian') or a.get('nameNob') or '').strip().lower() == 'rødstrupetrost'
-        or (a.get('latin') or a.get('latinName') or '').strip().lower() == 'turdus ruficollis'
-        for a in species_list
-    )
-    if not has_rodstrupetrost:
-        seed_copy = dict(RODSTRUPETROST_SEED)
-        hit = by_latin_main.get('turdus ruficollis') or by_nob_main.get('rødstrupetrost')
-        if hit:
-            seed_copy['id'] = hit[0]
-            seed_copy['taxonId'] = hit[0]
-            seed_copy['antallFunn'] = hit[1]
-        species_list.append(seed_copy)
-
     return species_list, updated_count
 
 
