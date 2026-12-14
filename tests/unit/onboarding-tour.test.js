@@ -99,6 +99,20 @@ describe('omvisingas steg', () => {
   it('nynorsk bruker Førre, Neste og Hopp over', () => {
     expect([nn['tour.prev'], nn['tour.next'], nn['tour.skip']]).toEqual(['Førre', 'Neste', 'Hopp over']);
   });
+
+  it('bruker «Lokalitetsboksen» (ikkje pille) i steg 2 på både nynorsk og bokmål', () => {
+    expect(nn['tour.step.lokalitet.body']).toContain('Lokalitetsboksen');
+    expect(nn['tour.step.lokalitet.body']).not.toMatch(/pill[ae]/i);
+    expect(nb['tour.step.lokalitet.body']).toContain('Lokalitetsboksen');
+    expect(nb['tour.step.lokalitet.body']).not.toMatch(/pill[ae]/i);
+  });
+
+  it('forklarer at alder/kjønn tilpassar seg artsgruppa og at hurtigknappane kan få forkortingar', () => {
+    expect(nn['tour.step.alder.body']).toMatch(/artsgruppa/i);
+    expect(nb['tour.step.alder.body']).toMatch(/artsgruppen/i);
+    expect(nn['tour.step.aktivitet.body']).toMatch(/forkortingar/i);
+    expect(nb['tour.step.aktivitet.body']).toMatch(/forkortelser/i);
+  });
 });
 
 describe('startTour og navigasjon', () => {
@@ -167,9 +181,46 @@ describe('spotlight og plassering', () => {
     // Steg 1: modus-pillane og header-actions ligg tett → éi samanslått utskjering.
     expect(document.querySelectorAll('.kt-ring')).toHaveLength(1);
     click('next');
-    // Steg 2: lokalitetspilla og kartknappane ligg langt frå kvarandre → to.
+    // Steg 2: lokalitetsboksen og kartknappane ligg langt frå kvarandre → to.
     expect(document.querySelectorAll('.kt-ring')).toHaveLength(2);
     expect(document.querySelectorAll('#kt-cut rect').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('plasserer tekstboksen i steg 2 over kartet med piler mot lokalitetsboksen og kartknappane til høgre', () => {
+    startTour({ startAt: 1 });
+    const card = document.querySelector('.kt-card');
+    expect(card.dataset.place).toBe('map-overlay');
+    expect(card.dataset.arrows).toBe('svg');
+
+    const cardLeft = parseFloat(card.style.left);
+    const cardTop = parseFloat(card.style.top);
+    const cardWidth = parseFloat(card.style.width);
+    // Under lokalitetsboksen (bottom = 86 + 6 = 92) og til venstre for kartknappane (left = 323 - 6 = 317)
+    expect(cardTop).toBeGreaterThanOrEqual(92);
+    expect(cardTop).toBeLessThan(460);
+    expect(cardLeft + cardWidth).toBeLessThan(317);
+
+    const arrows = Array.from(document.querySelectorAll('.kt-arrow'));
+    expect(arrows).toHaveLength(2);
+    expect(arrows.map((a) => a.getAttribute('data-dir'))).toEqual(['up', 'right']);
+    expect(document.querySelectorAll('.kt-arrow-line')).toHaveLength(2);
+
+    // Neste steg (art) skal ikkje ha SVG-piler eller låst breidd.
+    click('next');
+    expect(card.dataset.arrows).toBeUndefined();
+    expect(card.style.width).toBe('');
+    expect(document.querySelectorAll('.kt-arrow-line')).toHaveLength(0);
+  });
+
+  it('speglar steg 2 i venstrehandsmodus når kartknappane ligg til venstre', () => {
+    document.querySelector('.felt-mini-map-controls').getBoundingClientRect = () => rect(8, 338, 60, 116);
+    startTour({ startAt: 1 });
+    const card = document.querySelector('.kt-card');
+    expect(card.dataset.place).toBe('map-overlay');
+    expect(parseFloat(card.style.left)).toBeGreaterThan(74);
+
+    const dirs = Array.from(document.querySelectorAll('.kt-arrow')).map((a) => a.getAttribute('data-dir'));
+    expect(dirs).toEqual(['up', 'left']);
   });
 
   it('set boksen over målet når det er nedst, og under når det er øvst', () => {

@@ -1458,7 +1458,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
 
     const nav = document.getElementById('felt-bottom-nav');
     const navKeys = Array.from(nav.querySelectorAll('[data-felt-nav]')).map((el) => el.dataset.feltNav);
-    expect(navKeys).toEqual(['register', 'list', 'fellestur', 'menu']);
+    expect(navKeys).toEqual(['register', 'fellestur', 'list', 'menu']);
     expect(nav.querySelector('[data-felt-nav="site"]')).toBeNull();
     expect(nav.querySelector('[data-felt-nav="send"]')).toBeNull();
     expect(nav.querySelector('[data-felt-nav-label="list"]').textContent).toBe('Liste');

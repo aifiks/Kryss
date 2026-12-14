@@ -2915,6 +2915,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       <span class="felt-nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span>
       <span class="felt-nav-lbl" data-felt-nav-label="register"></span>
     </button>
+    <a href="/fellestur.html" class="felt-nav-tab" data-felt-nav="fellestur">
+      <span class="felt-nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M6 20v-1.2A4 4 0 0 1 10 14.8h4a4 4 0 0 1 4 4V20"/><circle cx="4.5" cy="10" r="2"/><path d="M1.8 19.4v-1a3.2 3.2 0 0 1 2.4-3.1"/><circle cx="19.5" cy="10" r="2"/><path d="M22.2 19.4v-1a3.2 3.2 0 0 0-2.4-3.1"/></svg></span>
+      <span class="felt-nav-lbl" data-felt-nav-label="fellestur"></span>
+    </a>
     <button type="button" class="felt-nav-tab felt-nav-tab-list-send" data-felt-nav="list">
       <span class="felt-nav-list-send-wrap">
         <span class="felt-nav-list-send-labels">
@@ -2928,10 +2932,6 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       </span>
       <span class="felt-nav-badge" id="felt-nav-list-badge" hidden>0</span>
     </button>
-    <a href="/fellestur.html" class="felt-nav-tab" data-felt-nav="fellestur">
-      <span class="felt-nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M6 20v-1.2A4 4 0 0 1 10 14.8h4a4 4 0 0 1 4 4V20"/><circle cx="4.5" cy="10" r="2"/><path d="M1.8 19.4v-1a3.2 3.2 0 0 1 2.4-3.1"/><circle cx="19.5" cy="10" r="2"/><path d="M22.2 19.4v-1a3.2 3.2 0 0 0-2.4-3.1"/></svg></span>
-      <span class="felt-nav-lbl" data-felt-nav-label="fellestur"></span>
-    </a>
     <button type="button" class="felt-nav-tab" data-felt-nav="menu">
       <span class="felt-nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span>
       <span class="felt-nav-lbl" data-felt-nav-label="menu"></span>

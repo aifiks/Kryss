@@ -2984,7 +2984,7 @@ body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) #results.re
   box-sizing: border-box;
 }
 
-/* Speglvender botnrada i venstrehandsmodus (Meny, Fellestur, Liste/Send, Registrer) */
+/* Speglvender botnrada i venstrehandsmodus (Meny, Liste/Send, Fellestur, Registrer) */
 body.layout-tommel.page-report[data-hand="left"] .felt-bottom-nav > :nth-child(1) { order: 4; }
 body.layout-tommel.page-report[data-hand="left"] .felt-bottom-nav > :nth-child(2) { order: 3; }
 body.layout-tommel.page-report[data-hand="left"] .felt-bottom-nav > :nth-child(3) { order: 2; }

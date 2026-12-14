@@ -1,5 +1,19 @@
 # Endringslogg – Kryss
 
+## [0.8.5] - 2026-12-14
+### Endra
+- Bytta plass på «Fellestur» og «Liste / Send» i botnmenyen i høgrehandsmodus (og spegla tilsvarande i venstrehandsmodus) slik at «Liste / Send» ligg tettare på tommelen ved sida av «Meny».
+
+## [0.8.4] - 2026-12-14
+### Endra
+- Tilpassa omvisingsteksten for «Alder og kjønn» slik at han gjeld på tvers av ulike artsgrupper (alder/stadium og kjønn etter vald artsgruppe).
+- La til informasjon i omvisinga om at ein kan laga eigne forkortingar (kortnamn) på hurtigknappane for aktivitet i Innstillingar.
+
+## [0.8.3] - 2026-12-14
+### Endra
+- Plasserte omvisingsboksen i steg 2 («Lokalitet og kart») rett over minikartet med piler mot både lokalitetsboksen øvst og navigasjonsknappane på sida (speglar automatisk i venstrehandsmodus).
+- Endra ordlyden i omvisinga frå «Lokalitetspilla»/«Lokalitetspillen» til «Lokalitetsboksen» på både nynorsk og bokmål.
+
 ## [0.8.2] - 2026-12-14
 ### Endra
 - Sikra at minikartet alltid ligg tydeleg synleg rett over innskrivingsfeltet for art, også på lågare skjermar, i etterregistrering og når systemtastaturet er ope.

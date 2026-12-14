@@ -1988,6 +1988,73 @@ body.theme-light #search:disabled::placeholder {
         transform: rotate(45deg);
       }
 
+      .kt-card[data-arrows='svg']::before {
+        display: none;
+      }
+
+      /* Kompakt oppsett når boksen ligg over minikartet ved sida av kartknappane */
+      .kt-card[data-place='map-overlay'] {
+        padding: 12px 13px 10px;
+      }
+
+      .kt-card[data-place='map-overlay'] .kt-body {
+        font-size: 0.88rem;
+        line-height: 1.4;
+      }
+
+      .kt-card[data-place='map-overlay'] .kt-footer {
+        gap: 6px;
+        margin-top: 10px;
+      }
+
+      .kt-card[data-place='map-overlay'] .kt-btn {
+        min-width: 40px;
+        min-height: 40px;
+        padding: 0 10px;
+        font-size: 0.9rem;
+      }
+
+      .kt-card[data-place='map-overlay'] .kt-btn-skip {
+        padding: 0 4px;
+        font-size: 0.84rem;
+      }
+
+      /* SVG-piler frå omvisingsboksen mot fleire mål (t.d. lokalitetsboks + kartknappar) */
+      .kt-arrows {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        overflow: visible;
+        pointer-events: none;
+      }
+
+      .kt-arrow-halo {
+        fill: none;
+        stroke: rgba(2, 6, 23, 0.78);
+        stroke-width: 6;
+        stroke-linecap: round;
+      }
+
+      .kt-arrow-line {
+        fill: none;
+        stroke: #60a5fa;
+        stroke-width: 2.75;
+        stroke-linecap: round;
+        filter: drop-shadow(0 1px 4px rgba(2, 6, 23, 0.55));
+      }
+
+      .kt-arrow-dot {
+        fill: #60a5fa;
+        stroke: var(--card-bg, #111827);
+        stroke-width: 1.5;
+      }
+
+      .kt-arrowhead-path {
+        fill: #60a5fa;
+      }
+
       .kt-scroll {
         flex: 1 1 auto;
         min-height: 0;
