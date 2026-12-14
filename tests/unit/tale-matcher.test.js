@@ -369,3 +369,64 @@ describe('parseVoiceCommand (lokal kommando-parser)', () => {
   });
 });
 
+describe('artsgruppe-avgrensa talematching', () => {
+  const AMFIBIUM_OG_REPTIL = [
+    { id: 1590, norwegian: 'nordfirfisle', latin: 'Zootoca vivipara', speciesGroupId: '9', antallFunn: 42000 },
+    { id: 1580, norwegian: 'buttsnutefrosk', latin: 'Rana temporaria', speciesGroupId: '9', antallFunn: 65000 },
+    { id: 1581, norwegian: 'spissnutefrosk', latin: 'Rana arvalis', speciesGroupId: '9', antallFunn: 12000 },
+    { id: 1582, norwegian: 'nordpadde', latin: 'Bufo bufo', speciesGroupId: '9', antallFunn: 35000 },
+    { id: 1591, norwegian: 'stålorm', latin: 'Anguis fragilis', speciesGroupId: '9', antallFunn: 28000 },
+    { id: 1592, norwegian: 'hoggorm', latin: 'Vipera berus', speciesGroupId: '9', antallFunn: 55000 },
+    { id: 1570, norwegian: 'småsalamander', latin: 'Lissotriton vulgaris', speciesGroupId: '9', antallFunn: 19000 },
+    { id: 1571, norwegian: 'storsalamander', latin: 'Triturus cristatus', speciesGroupId: '9', antallFunn: 11000 },
+    // Fugl som ikkje skal få sleppa inn når me søkjer i gruppe '9'
+    { id: 3655, norwegian: 'kjøttmeis', latin: 'Parus major', speciesGroupId: '8', antallFunn: 900000 },
+  ];
+
+  it('brukar fugledialektar berre i fuglemodus og ikkje i andre artsgrupper', () => {
+    expect(normalizeNorwegianSpeech('tiur', { mode: 'species', speciesGroup: '8' }).compact)
+      .toBe(normalizeNorwegianSpeech('storfugl', { mode: 'species', speciesGroup: '8' }).compact);
+    expect(normalizeNorwegianSpeech('tiur', { mode: 'species', speciesGroup: '9' }).compact)
+      .not.toBe(normalizeNorwegianSpeech('storfugl', { mode: 'species', speciesGroup: '9' }).compact);
+    expect(normalizeNorwegianSpeech('liten salamander', { mode: 'species', speciesGroup: '9' }).compact)
+      .toBe(normalizeNorwegianSpeech('småsalamander', { mode: 'species', speciesGroup: '9' }).compact);
+  });
+
+  it('filtrerer strengt bort artar frå andre artsgrupper og finn nordfirfisle ved fonetiske feilhøyringar', () => {
+    const targets = buildAllSpeciesTargets(AMFIBIUM_OG_REPTIL, 'nn', { speciesGroupId: '9' });
+    expect(targets.some((t) => t.norwegian === 'kjøttmeis')).toBe(false);
+    expect(targets.every((t) => t.speciesGroupId === '9')).toBe(true);
+
+    for (const feil of ['nordfirfisle', 'norfirfisle', 'nord fyrfisle', 'nordvirfisle']) {
+      const res = matchSpeciesTranscript(feil, targets, {
+        lang: 'nn',
+        month: false,
+        speciesGroup: '9',
+        alwaysPickBest: false,
+        minScore: 0.45,
+      });
+      expect(res.topMatch?.label).toBe('nordfirfisle');
+      expect(res.autoSelect).toBe(true);
+    }
+
+    const salamander = matchSpeciesTranscript('liten salamander', targets, {
+      lang: 'nn',
+      month: false,
+      speciesGroup: '9',
+      alwaysPickBest: false,
+      minScore: 0.45,
+    });
+    expect(salamander.topMatch?.label).toBe('småsalamander');
+
+    // Namn frå andre artsgrupper skal gi 0 treff (ikkje falsk match)
+    const fuglIAmfibie = matchSpeciesTranscript('kjøttmeis', AMFIBIUM_OG_REPTIL, {
+      lang: 'nn',
+      month: false,
+      speciesGroup: '9',
+      alwaysPickBest: false,
+      minScore: 0.45,
+    });
+    expect(fuglIAmfibie.topMatch).toBeNull();
+    expect(fuglIAmfibie.candidates).toEqual([]);
+  });
+});

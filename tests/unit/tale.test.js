@@ -2,13 +2,15 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 const searchOfflineSpeciesMock = vi.fn();
 const loadOfflineSpeciesMock = vi.fn(async () => []);
+const loadOfflineGroupSpeciesMock = vi.fn(async () => []);
 
 vi.mock('../../public/js/species_offline.js?v=v1.75.5', () => ({
   searchOfflineSpecies: searchOfflineSpeciesMock,
   loadOfflineSpecies: loadOfflineSpeciesMock,
+  loadOfflineGroupSpecies: loadOfflineGroupSpeciesMock,
 }));
 
-const { genererTaleSoketermer, sokArtOgUnderartLokalt, initTale } = await import('../../public/js/tale.js');
+const { genererTaleSoketermer, sokArtOgUnderartLokalt, sokArtForGruppe, initTale } = await import('../../public/js/tale.js');
 const {
   WHISPER_MODEL_ID,
   WHISPER_STORAGE_KEY,
@@ -791,6 +793,96 @@ describe('initTale (NB-Whisper offline og iPadOS trykk/berøring i amfibiemodus)
 
     expect(velgArt).toHaveBeenCalledTimes(1);
     expect(state.selectedSpecies?.taxonName).toBe('nordfirfisle');
+  });
+
+  it('søkjer robust offline berre i aktuell artsgruppe (tåler feilhøyring og fôrar Whisper-prompt utan fuglenamn)', async () => {
+    const amfibieListe = [
+      { id: 1580, norwegian: 'buttsnutefrosk', latin: 'Rana temporaria', speciesGroupId: '9', antallFunn: 65000 },
+      { id: 1592, norwegian: 'hoggorm', latin: 'Vipera berus', speciesGroupId: '9', antallFunn: 55000 },
+      { id: 1590, norwegian: 'nordfirfisle', latin: 'Zootoca vivipara', speciesGroupId: '9', antallFunn: 42000 },
+      { id: 1570, norwegian: 'småsalamander', latin: 'Lissotriton vulgaris', speciesGroupId: '9', antallFunn: 19000 },
+      { id: 1595, norwegian: 'stålorm', latin: 'Anguis fragilis', speciesGroupId: '9', antallFunn: 28000 },
+    ];
+    loadOfflineGroupSpeciesMock.mockReset();
+    loadOfflineGroupSpeciesMock.mockResolvedValue(amfibieListe);
+    loadOfflineSpeciesMock.mockReset();
+    searchOfflineSpeciesMock.mockReset();
+
+    const fetchSpy = vi.fn(async () => { throw new Error('Offline'); });
+    vi.stubGlobal('fetch', fetchSpy);
+    store.network_mode_v1 = 'offline';
+
+    // 1. Feilhøyrt «norfirfisle» (manglar «d») skal framleis matcha nordfirfisle offline via gruppe '9'
+    const env = installWhisperAndRecorderMocks({ delayGetUserMediaMs: 0, transcript: 'norfirfisle' });
+    const state = {
+      selectedSpeciesGroup: '9',
+      groupMeta: {
+        id: '9',
+        nameNn: 'Amfibium og reptil',
+        speciesFile: 'arter_9.json',
+        voiceSeedNames: ['buttsnutefrosk'],
+      },
+      currentResults: [],
+      activeIndex: -1,
+      selectedSpecies: null,
+      observations: [
+        { speciesGroupId: '8', species: { taxonName: 'kjøttmeis', speciesGroupId: '8' } },
+      ],
+    };
+    const velgArt = vi.fn((item) => { state.selectedSpecies = item; });
+
+    initTale({
+      state,
+      dom: {
+        input: document.getElementById('search'),
+        placeInput: document.getElementById('place'),
+        resultsEl: document.getElementById('results'),
+        countInput: document.getElementById('count'),
+      },
+      getSpeciesGroup: () => '9',
+      speciesGroupMeta: () => state.groupMeta,
+      velgArt,
+      visResultater: vi.fn(),
+      oppdaterSkjema: vi.fn(),
+    });
+
+    const knapp = document.querySelector('.tale-knapp[data-tale-felt="art"]');
+    knapp.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    knapp.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
+    knapp.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 20));
+    env.feedSpeech();
+    knapp.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    knapp.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
+    knapp.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 40));
+
+    expect(velgArt).toHaveBeenCalledTimes(1);
+    expect(state.selectedSpecies?.taxonName).toBe('nordfirfisle');
+    expect(String(state.selectedSpecies?.speciesGroupId)).toBe('9');
+    expect(loadOfflineSpeciesMock).not.toHaveBeenCalled();
+    expect(searchOfflineSpeciesMock).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    // Whisper-prompten skal innehalda artsnamn frå arter_9.json og ingen fuglenamn
+    const transcribeMsg = env.workerMessages.find((m) => m.type === 'transcribe');
+    const prompt = transcribeMsg?.options?.initial_prompt || '';
+    expect(prompt).toContain('nordfirfisle');
+    expect(prompt).toContain('småsalamander');
+    expect(prompt).not.toContain('kjøttmeis');
+    expect(prompt).not.toContain('lauvsongar');
+
+    // 2. Eit fuglenamn («kjøttmeis») i amfibiemodus offline skal gi 0 treff utan nettverkskall
+    const fuglRes = await sokArtForGruppe(['kjøttmeis'], '9', 'nn', { speciesFile: 'arter_9.json' });
+    expect(fuglRes.source).toBe('offline_empty');
+    expect(fuglRes.hasOfflineList).toBe(true);
+    expect(fuglRes.treff).toEqual([]);
+    expect(fuglRes.match?.topMatch).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    loadOfflineGroupSpeciesMock.mockReset();
+    loadOfflineGroupSpeciesMock.mockResolvedValue([]);
+    delete store.network_mode_v1;
   });
 });
 

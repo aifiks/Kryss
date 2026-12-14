@@ -85,11 +85,14 @@ const LEADING_FILLER_RE = /^(?:det\s+er|eg\s+ser|jeg\s+ser|eg\s+høyrer|jeg\s+h�
  * samme funksjon, slik at «lauvsongar» og «løvsanger» gir identisk normalisert nøkkel.
  *
  * @param {string} rawText
- * @param {{ mode?: 'species' | 'locality' }} [options]
+ * @param {{ mode?: 'species' | 'locality', speciesGroup?: string }} [options]
  * @returns {{ normalized: string, compact: string, tokens: string[] }}
  */
 export function normalizeNorwegianSpeech(rawText, options = {}) {
     const mode = options.mode || 'species';
+    const speciesGroup = options.speciesGroup != null && String(options.speciesGroup).trim() !== ''
+        ? String(options.speciesGroup).trim()
+        : '8';
     let text = String(rawText || '')
         .toLowerCase()
         .normalize('NFC')
@@ -122,64 +125,81 @@ export function normalizeNorwegianSpeech(rawText, options = {}) {
         .replace(/fjære/g, 'fjere');
 
     if (mode === 'species') {
-        // Norske og vestlandske dialekt- og nynorsk/bokmål-varianter for fuglenavn
-        // Kjøres før generelle diftong-/ortografireduksjoner (skj->sj, au->ø, æ->e) slik at reglene alltid treffer
+        if (speciesGroup === '8') {
+            // Norske og vestlandske dialekt- og nynorsk/bokmål-varianter som berre gjeld fuglenamn
+            // Kjøres før generelle diftong-/ortografireduksjoner (skj->sj, au->ø, æ->e) slik at reglene alltid treffer
+            text = text
+                // Hele dialekt- og feltnavn for vanlige fugleartar (utvetydige)
+                // Bruker (?<![a-zæøå]) / (?![a-zæøå]) fremfor \b slik at æ, ø og å håndteres som bokstaver
+                .replace(/(?<![a-zæøå])(?:skjur|skjor|sjur|sjor|skat)[aeo]?(?:n|r|ne)?(?![a-zæøå])/g, 'skjære')
+                .replace(/skjor(?=gauk|gjøk)/g, 'skjære')
+                .replace(/(?<![a-zæøå])sysvort[ae]?n?(?![a-zæøå])/g, 'svarttrost')
+                .replace(/(?<![a-zæøå])(?:talgtit+e?n?|talgokse?n?)(?![a-zæøå])/g, 'kjøttmeis')
+                .replace(/(?<![a-zæøå])(?:tiur(?:en|ar|er)?|røy(?:a|en|er)?)(?![a-zæøå])/g, 'storfugl')
+                .replace(/(?<![a-zæøå])(?:orrhane|orrhøne|århane|århøne|årfugl)(?:n|a|r|ne)?(?![a-zæøå])/g, 'orrfugl')
+                .replace(/(?<![a-zæøå])korp(?:en|ar|er)?(?![a-zæøå])/g, 'ravn')
+                .replace(/(?<![a-zæøå])bergugl[ae]?n?(?![a-zæøå])/g, 'hubro')
+                .replace(/(?<![a-zæøå])(?:mek+regauk|mek+ergauk|horsgauk|hårsgauk)(?:en|ar|er)?(?![a-zæøå])/g, 'enkeltbekkasin')
+                .replace(/(?<![a-zæøå])kvernkall(?:en|ar|er)?(?![a-zæøå])/g, 'fossekall')
+                .replace(/(?<![a-zæøå])domherre(?:n|r)?(?![a-zæøå])/g, 'dompap')
+                .replace(/(?<![a-zæøå])(?:grasand|gressand)(?:a|en)?(?![a-zæøå])/g, 'stokkand')
+                .replace(/(?<![a-zæøå])(?:skit+trast|skit+trost)(?:en|a|ar|er)?(?![a-zæøå])/g, 'gråtrost')
+                .replace(/(?<![a-zæøå])fjerepiplerke(?:n|a)?(?![a-zæøå])/g, 'skjærpiplerke')
+                .replace(/(?<![a-zæøå])gjerdesmutt(?:en|ar|er)?(?![a-zæøå])/g, 'gjerdesmett')
+                .replace(/(?<![a-zæøå])(?:kjeld|tjell|kjell)(?:en|a|ar|er)?(?![a-zæøå])/g, 'tjeld')
+                .replace(/(?<![a-zæøå])(?:efugl|erfugl)(?:en|ar|er)?(?![a-zæøå])/g, 'ærfugl')
+                // Fuglespesifikke stammer (nynorsk, bokmål og dialekt)
+                .replace(/mås(?=[aeio]|(?![a-zæøå]))/g, 'måk')
+                .replace(/vassong/g, 'vannsang')
+                .replace(/song/g, 'sang')
+                .replace(/sporv/g, 'spurv')
+                .replace(/vengje|vinge|veng/g, 'ving')
+                .replace(/trast/g, 'trost')
+                .replace(/gauk/g, 'gjøk')
+                .replace(/stare/g, 'stær')
+                .replace(/dukk/g, 'dykk')
+                .replace(/segl/g, 'seil')
+                .replace(/symje/g, 'svømme')
+                .replace(/ramn/g, 'ravn')
+                .replace(/skrikje/g, 'skrike')
+                .replace(/(?:kyrkje|kjerk)/g, 'kirke')
+                .replace(/tjuv/g, 'tyv')
+                .replace(/skei/g, 'skje')
+                .replace(/rjup[ae]/g, 'rype')
+                .replace(/spu[ae]/g, 'spove')
+                .replace(/duv[ae]/g, 'due')
+                .replace(/ødn(?=[aeio]?n?(?![a-zæøå]))/g, 'ørn')
+                .replace(/sval(?:er|u)/g, 'svale');
+        } else if (speciesGroup === '9') {
+            // Vanlege feltnamn og nynorsk-/bokmålsvariantar for amfibium og reptil
+            text = text
+                .replace(/(?<![a-zæøå])(?:liten|lita|vesle|små)\s+salamander(?:en|ar|er)?(?![a-zæøå])/g, 'småsalamander')
+                .replace(/(?<![a-zæøå])stor\s+salamander(?:en|ar|er)?(?![a-zæøå])/g, 'storsalamander')
+                .replace(/(?<![a-zæøå])(?:vanlig|vanleg)\s+frosk(?:en|ar|er)?(?![a-zæøå])/g, 'buttsnutefrosk')
+                .replace(/(?<![a-zæøå])(?:vanlig|vanleg)\s+padde(?:n|a|r)?(?![a-zæøå])/g, 'nordpadde')
+                .replace(/(?<![a-zæøå])(?:vanlig|vanleg)\s+firfisle(?:n|a|r)?(?![a-zæøå])/g, 'nordfirfisle')
+                .replace(/skjelpadde/g, 'skilpadde')
+                .replace(/lêr/g, 'lær');
+        }
+
+        // Generelle artsstammer på tvers av artsgrupper (nynorsk, bokmål og dialekt)
         text = text
-            // Hele dialekt- og feltnavn for vanlige arter (utvetydige)
-            // Bruker (?<![a-zæøå]) / (?![a-zæøå]) fremfor \b slik at æ, ø og å håndteres som bokstaver
-            .replace(/(?<![a-zæøå])(?:skjur|skjor|sjur|sjor|skat)[aeo]?(?:n|r|ne)?(?![a-zæøå])/g, 'skjære')
-            .replace(/skjor(?=gauk|gjøk)/g, 'skjære')
-            .replace(/(?<![a-zæøå])sysvort[ae]?n?(?![a-zæøå])/g, 'svarttrost')
-            .replace(/(?<![a-zæøå])(?:talgtit+e?n?|talgokse?n?)(?![a-zæøå])/g, 'kjøttmeis')
-            .replace(/(?<![a-zæøå])(?:tiur(?:en|ar|er)?|røy(?:a|en|er)?)(?![a-zæøå])/g, 'storfugl')
-            .replace(/(?<![a-zæøå])(?:orrhane|orrhøne|århane|århøne|årfugl)(?:n|a|r|ne)?(?![a-zæøå])/g, 'orrfugl')
-            .replace(/(?<![a-zæøå])korp(?:en|ar|er)?(?![a-zæøå])/g, 'ravn')
-            .replace(/(?<![a-zæøå])bergugl[ae]?n?(?![a-zæøå])/g, 'hubro')
-            .replace(/(?<![a-zæøå])(?:mek+regauk|mek+ergauk|horsgauk|hårsgauk)(?:en|ar|er)?(?![a-zæøå])/g, 'enkeltbekkasin')
-            .replace(/(?<![a-zæøå])kvernkall(?:en|ar|er)?(?![a-zæøå])/g, 'fossekall')
-            .replace(/(?<![a-zæøå])domherre(?:n|r)?(?![a-zæøå])/g, 'dompap')
-            .replace(/(?<![a-zæøå])(?:grasand|gressand)(?:a|en)?(?![a-zæøå])/g, 'stokkand')
-            .replace(/(?<![a-zæøå])(?:skit+trast|skit+trost)(?:en|a|ar|er)?(?![a-zæøå])/g, 'gråtrost')
-            .replace(/(?<![a-zæøå])fjerepiplerke(?:n|a)?(?![a-zæøå])/g, 'skjærpiplerke')
-            .replace(/(?<![a-zæøå])gjerdesmutt(?:en|ar|er)?(?![a-zæøå])/g, 'gjerdesmett')
-            .replace(/(?<![a-zæøå])(?:kjeld|tjell|kjell)(?:en|a|ar|er)?(?![a-zæøå])/g, 'tjeld')
-            .replace(/(?<![a-zæøå])(?:efugl|erfugl)(?:en|ar|er)?(?![a-zæøå])/g, 'ærfugl')
-            // Produktive artsstammer (nynorsk, bokmål og dialekt)
             .replace(/(?:hove|høve|haud)/g, 'hode')
-            .replace(/mås(?=[aeio]|(?![a-zæøå]))/g, 'måk')
-            .replace(/vassong/g, 'vannsang')
             .replace(/vass/g, 'vann')
-            .replace(/song/g, 'sang')
-            .replace(/sporv/g, 'spurv')
-            .replace(/vengje|vinge|veng/g, 'ving')
-            .replace(/trast/g, 'trost')
-            .replace(/gauk/g, 'gjøk')
-            .replace(/stare/g, 'stær')
-            .replace(/dukk/g, 'dykk')
+            .replace(/vatn/g, 'vann')
             .replace(/fluge/g, 'flue')
-            .replace(/segl/g, 'seil')
-            .replace(/symje/g, 'svømme')
             .replace(/kross/g, 'kors')
             .replace(/(?<![a-zæøå])band(?=[a-zæøå])/g, 'bånd')
             .replace(/halsband/g, 'halsbånd')
-            .replace(/ramn/g, 'ravn')
             .replace(/tjukk/g, 'tykk')
             .replace(/(?:auge|auga|øie)/g, 'øye')
-            .replace(/skrikje/g, 'skrike')
-            .replace(/(?:kyrkje|kjerk)/g, 'kirke')
-            .replace(/tjuv/g, 'tyv')
-            .replace(/skei/g, 'skje')
-            .replace(/rjup[ae]/g, 'rype')
-            .replace(/spu[ae]/g, 'spove')
-            .replace(/duv[ae]/g, 'due')
+            .replace(/øyre/g, 'øre')
             .replace(/fesk/g, 'fisk')
             .replace(/brøst/g, 'bryst')
             .replace(/jarn/g, 'jern')
             .replace(/bjerke/g, 'bjørke')
             .replace(/skau/g, 'skog')
-            .replace(/rau(?!d)(?=[bcdfghjklmnpqrstvwxz])/g, 'raud')
-            .replace(/ødn(?=[aeio]?n?(?![a-zæøå]))/g, 'ørn')
-            .replace(/sval(?:er|u)/g, 'svale');
+            .replace(/rau(?!d)(?=[bcdfghjklmnpqrstvwxz])/g, 'raud');
     } else {
         // Vanlige geografiske etterledd i norske og vestlandske stadnamn
         text = text
@@ -542,20 +562,31 @@ function computeTokenSetScore(qTokens, tTokens) {
 }
 
 /**
- * Bygger en flat søkeliste av alle arter og underarter fra norske_arter.json
- * (ekskludert grupper med erGruppe: true).
+ * Bygger en flat søkeliste av alle arter og underarter fra lokal artsliste
+ * (ekskludert grupper med erGruppe: true). Når `options.speciesGroupId` er sett,
+ * vert artar som uttrykkeleg høyrer til ei anna artsgruppe filtrerte bort.
  *
  * @param {Array<object>} speciesList
  * @param {'nb' | 'nn'} [lang='nn']
+ * @param {{ speciesGroupId?: string, speciesGroup?: string }} [options]
  * @returns {Array<object>}
  */
-export function buildAllSpeciesTargets(speciesList, lang = 'nn') {
+export function buildAllSpeciesTargets(speciesList, lang = 'nn', options = {}) {
     if (!Array.isArray(speciesList)) return [];
 
+    const rawFilterGroup = options?.speciesGroupId ?? options?.speciesGroup ?? '';
+    const filterGroupId = String(rawFilterGroup || '').trim();
+    const normSpeciesGroup = filterGroupId || '8';
     const targets = [];
 
     for (const sp of speciesList) {
         if (!sp || sp.erGruppe) continue;
+
+        const rawSpGroup = sp.speciesGroupId != null ? String(sp.speciesGroupId).trim() : '';
+        if (filterGroupId && rawSpGroup && rawSpGroup !== filterGroupId) {
+            continue;
+        }
+        const resolvedGroupId = rawSpGroup || filterGroupId || undefined;
 
         const nbName = sp.norwegian || sp.taxonName || sp.nameNob || '';
         const nnName = sp.nynorsk || sp.nameNno || nbName;
@@ -576,7 +607,7 @@ export function buildAllSpeciesTargets(speciesList, lang = 'nn') {
             isSub: Boolean(sp.isSub),
             id: sp.id ?? sp.taxonId ?? (latinName || nbName),
             ...(sp.taxonId !== undefined ? { taxonId: sp.taxonId } : {}),
-            ...(sp.speciesGroupId !== undefined ? { speciesGroupId: sp.speciesGroupId } : {}),
+            ...(resolvedGroupId !== undefined ? { speciesGroupId: resolvedGroupId } : {}),
             ...(sp.protectionLevelId !== undefined ? { protectionLevelId: sp.protectionLevelId } : {}),
             ...(sp.scientificNameHtml !== undefined ? { scientificNameHtml: sp.scientificNameHtml } : {}),
             ...(sp.leaf !== undefined ? { leaf: sp.leaf } : {}),
@@ -590,13 +621,14 @@ export function buildAllSpeciesTargets(speciesList, lang = 'nn') {
                 norwegian: nbName,
                 nynorsk: nnName,
                 latin: latinName,
+                ...(resolvedGroupId !== undefined ? { speciesGroupId: resolvedGroupId } : {}),
                 antallFunn: typeof sp.antallFunn === 'number' ? sp.antallFunn : null,
                 isSubspecies: Boolean(sp.isSub),
                 raw: aoMainEntry,
                 variants,
                 normalizedVariants: variants.map((v) => ({
                     rawLower: v.toLowerCase(),
-                    norm: normalizeNorwegianSpeech(v, { mode: 'species' }),
+                    norm: normalizeNorwegianSpeech(v, { mode: 'species', speciesGroup: normSpeciesGroup }),
                 })),
             });
         }
@@ -654,6 +686,7 @@ export function buildAllSpeciesTargets(speciesList, lang = 'nn') {
                     source: 'offline',
                     isSub: true,
                     parentId: sub.parentId ?? sp.id ?? sp.taxonId ?? latinName ?? nbName,
+                    ...(resolvedGroupId !== undefined ? { speciesGroupId: resolvedGroupId } : {}),
                     ...(sub.id !== undefined || sub.taxonId !== undefined
                         ? { id: sub.id ?? sub.taxonId, taxonId: sub.taxonId ?? sub.id }
                         : {}),
@@ -666,6 +699,7 @@ export function buildAllSpeciesTargets(speciesList, lang = 'nn') {
                     norwegian: subNb || sub.latin,
                     nynorsk: subNn || subNb || sub.latin,
                     latin: fullLatin || sub.latin,
+                    ...(resolvedGroupId !== undefined ? { speciesGroupId: resolvedGroupId } : {}),
                     antallFunn: typeof sub.antallFunn === 'number' ? sub.antallFunn : null,
                     parentAntallFunn: typeof sp.antallFunn === 'number' ? sp.antallFunn : null,
                     isSubspecies: true,
@@ -675,7 +709,7 @@ export function buildAllSpeciesTargets(speciesList, lang = 'nn') {
                     variants: subVariants,
                     normalizedVariants: subVariants.map((v) => ({
                         rawLower: v.toLowerCase(),
-                        norm: normalizeNorwegianSpeech(v, { mode: 'species' }),
+                        norm: normalizeNorwegianSpeech(v, { mode: 'species', speciesGroup: normSpeciesGroup }),
                     })),
                 });
             }
@@ -735,6 +769,7 @@ export function computeSpeciesPriorAdjustment(antallFunn, bestScore, isSubspecie
  *   includeSubtaxa?: boolean,
  *   month?: number | null | false,
  *   seasonalContext?: object,
+ *   speciesGroup?: string,
  * }} [options]
  */
 export function matchSpeciesTranscript(transcript, speciesListOrTargets, options = {}) {
@@ -744,6 +779,10 @@ export function matchSpeciesTranscript(transcript, speciesListOrTargets, options
     const autoSelectThreshold = options.autoSelectThreshold ?? AUTO_SELECT_THRESHOLD;
     const alwaysPickBest = options.alwaysPickBest ?? true;
     const includeSubtaxa = options.includeSubtaxa ?? true;
+    const requestedGroup = options.speciesGroup != null && String(options.speciesGroup).trim() !== ''
+        ? String(options.speciesGroup).trim()
+        : '';
+    const normSpeciesGroup = requestedGroup || '8';
     const month = options.month === null || options.month === false
         ? null
         : (Number(options.month) || (new Date().getMonth() + 1));
@@ -751,7 +790,7 @@ export function matchSpeciesTranscript(transcript, speciesListOrTargets, options
 
     const rawTranscript = cleanTranscriptText(transcript);
     const rawLower = rawTranscript.toLowerCase();
-    const queryNorm = normalizeNorwegianSpeech(rawTranscript, { mode: 'species' });
+    const queryNorm = normalizeNorwegianSpeech(rawTranscript, { mode: 'species', speciesGroup: normSpeciesGroup });
 
     if (!queryNorm.compact || !Array.isArray(speciesListOrTargets) || speciesListOrTargets.length === 0) {
         return {
@@ -768,7 +807,11 @@ export function matchSpeciesTranscript(transcript, speciesListOrTargets, options
 
     const targets = speciesListOrTargets[0]?.normalizedVariants
         ? speciesListOrTargets
-        : buildAllSpeciesTargets(speciesListOrTargets, lang);
+        : buildAllSpeciesTargets(
+            speciesListOrTargets,
+            lang,
+            requestedGroup ? { speciesGroupId: requestedGroup } : {}
+        );
 
     const scoredAboveMin = [];
     const allScored = [];
@@ -776,6 +819,12 @@ export function matchSpeciesTranscript(transcript, speciesListOrTargets, options
     for (const target of targets) {
         if (!includeSubtaxa && (target.isSubspecies || target.raw?.isSub)) {
             continue;
+        }
+        if (requestedGroup) {
+            const targetGroup = target.speciesGroupId ?? target.raw?.speciesGroupId;
+            if (targetGroup != null && String(targetGroup).trim() !== '' && String(targetGroup).trim() !== requestedGroup) {
+                continue;
+            }
         }
         let textScore = 0;
         let matchedVariant = target.label;

@@ -173,7 +173,7 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.8.9" />
+    <link rel="stylesheet" href="/style.css?v=0.8.10" />
   </head>
   <body>
     <script src="/js/theme.js"></script>
@@ -183,6 +183,18 @@
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.10</span>
+            <span class="version-date">2026-12-14</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Gjorde offline talesøk meir robust ved å avgrensa fonetisk/fuzzy artsmatching og NB-Whisper sin kontekst-prompt strengt til artsnamna i aktuell artsgruppe.</li>
+            <li>Kopla dei lokale offline-artslistene for ikkje-fugl artsgrupper (t.d. amfibium og reptil, pattedyr, fisk og plantar) direkte til fuzzy-matching utan nettverkskall, og avgrensa fugledialektreglar til fuglemodus.</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">

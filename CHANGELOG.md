@@ -1,5 +1,10 @@
 # Endringslogg – Kryss
 
+## [0.8.10] - 2026-12-14
+### Endra
+- Gjorde offline talesøk meir robust ved å avgrensa fonetisk/fuzzy artsmatching og NB-Whisper sin kontekst-prompt strengt til artsnamna i aktuell artsgruppe.
+- Kopla dei lokale offline-artslistene for ikkje-fugl artsgrupper (t.d. amfibium og reptil, pattedyr, fisk og plantar) direkte til fuzzy-matching utan nettverkskall, og avgrensa fugledialektreglar til fuglemodus.
+
 ## [0.8.9] - 2026-12-14
 ### Retta
 - Fiksa offline talesøk med NB-Whisper på iPad ved å fanga WebAudio PCM parallelt med mikrofonstraumen, vekkja lydkontekst synkront før mikrofontilgang og falla attende til lineær resampling når WebKit returnerer stille nullar.
