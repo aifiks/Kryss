@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) and other AI agents 
 
 ## Project Overview
 
-**Kryss** (`ao.ifix.no`) is an offline-first Norwegian field observation Progressive Web App (PWA) designed for one-handed thumb operation on mobile phones (Android/Samsung and iOS/Safari) across all taxa groups (birds, mammals, etc.), with offline map caching, local client-side speech recognition (`nb-whisper-base-ONNX`), and direct import/CSV export to Artsobservasjoner.no.
+**Kryss** (`kryss.ifix.no`) is an offline-first Norwegian field observation Progressive Web App (PWA) designed for one-handed thumb operation on mobile phones (Android/Samsung and iOS/Safari) across all taxa groups (birds, mammals, etc.), with offline map caching, local client-side speech recognition (`nb-whisper-base-ONNX`), and direct import/CSV export to Artsobservasjoner.no.
 
-**Core Tech:** Python 3.12 + `http.server.ThreadingHTTPServer`, vanilla HTML/CSS/JS frontend (ES6 modules), Docker on Synology DS923+ NAS (32 GB RAM) behind Cloudflare (`ao.ifix.no`), optional Supabase logging.
+**Core Tech:** Python 3.12 + `http.server.ThreadingHTTPServer`, vanilla HTML/CSS/JS frontend (ES6 modules), Docker on Synology DS923+ NAS (32 GB RAM) behind Cloudflare (`kryss.ifix.no`), optional Supabase logging.
 
 ## Language & Style Convention
 
@@ -37,7 +37,7 @@ npm run test:with-mock     # Start mock + run tests
 ```
 **NB:** `npm test` means different things depending on where it is run — repo root (vitest) vs. `tests/e2e_playwright/` (Playwright). For frontend changes, run all three test types.
 
-### Docker & Deploy (Synology DS923+ NAS / `ao.ifix.no`)
+### Docker & Deploy (Synology DS923+ NAS / `kryss.ifix.no`)
 ```bash
 make build                 # Build Docker image
 make run                   # Run container on port 3000
