@@ -3313,7 +3313,11 @@ body.theme-clean .loc-pinned {
   justify-content: center;
   cursor: pointer;
   transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .tale-knapp:hover,
 .tale-knapp:focus-visible {

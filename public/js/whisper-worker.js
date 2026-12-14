@@ -70,6 +70,7 @@ export const WHISPER_DECODE_OPTIONS = Object.freeze({
 export function isDegenerateTranscript(text) {
   const trimmed = String(text || '').trim();
   if (!trimmed) return true;
+  if (/^(?:\[[^\]]+\]|\([^)]+\))(?:\s*(?:\[[^\]]+\]|\([^)]+\)))*$/.test(trimmed)) return true;
   const letters = trimmed.match(/[\p{L}\p{N}]/gu);
   if (!letters || letters.length === 0) return true;
   if (/(.)\1{5,}/u.test(trimmed)) return true;

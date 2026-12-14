@@ -9,6 +9,12 @@ vi.mock('../../public/js/species_offline.js?v=v1.75.5', () => ({
 }));
 
 const { genererTaleSoketermer, sokArtOgUnderartLokalt, initTale } = await import('../../public/js/tale.js');
+const {
+  WHISPER_MODEL_ID,
+  WHISPER_STORAGE_KEY,
+  _setWhisperWorkerFactoryForTests,
+  terminateWhisperWorker,
+} = await import('../../public/js/whisper-manager.js?v=v1.75.25');
 
 describe('genererTaleSoketermer', () => {
   it('renser tegnsetting, fjerner innledende artikkel, slår sammen særskriving og lager entallsformer', () => {
@@ -538,6 +544,253 @@ describe('initTale (artsgruppe-avgrenset talesøk for pattedyr og fremtidige gru
     await say('neslesommerfugl');
     expect(searchOfflineSpeciesMock).not.toHaveBeenCalled();
     expect(state.currentResults.map((x) => x.taxonName)).toEqual(['neslesommerfugl']);
+  });
+});
+
+describe('initTale (NB-Whisper offline og iPadOS trykk/berøring i amfibiemodus)', () => {
+  const store = {};
+  let trackStopSpy;
+
+  function makeSpeech48k() {
+    const out = new Float32Array(24000);
+    for (let i = 0; i < out.length; i++) {
+      out[i] = 0.2 * Math.sin((2 * Math.PI * 440 * i) / 48000);
+    }
+    return out;
+  }
+
+  function installWhisperAndRecorderMocks({ delayGetUserMediaMs = 0, transcript = 'nordfirfisle' } = {}) {
+    trackStopSpy = vi.fn();
+    let getUserMediaCalls = 0;
+    let processorRef = null;
+    const workerMessages = [];
+
+    class MockWorker {
+      constructor() { this.listeners = new Set(); }
+      addEventListener(type, fn) { if (type === 'message') this.listeners.add(fn); }
+      removeEventListener(type, fn) { if (type === 'message') this.listeners.delete(fn); }
+      postMessage(msg) {
+        workerMessages.push(msg);
+        queueMicrotask(() => {
+          for (const fn of this.listeners) {
+            if (msg.type === 'preload') {
+              fn({ data: { type: 'ready', id: msg.id, device: 'wasm' } });
+            } else if (msg.type === 'transcribe') {
+              fn({ data: { type: 'result', id: msg.id, text: transcript, device: 'wasm', durationMs: 12 } });
+            }
+          }
+        });
+      }
+      terminate() {}
+    }
+
+    _setWhisperWorkerFactoryForTests(() => new MockWorker());
+
+    vi.stubGlobal('navigator', {
+      mediaDevices: {
+        getUserMedia: vi.fn(async () => {
+          getUserMediaCalls += 1;
+          if (delayGetUserMediaMs > 0) {
+            await new Promise((r) => setTimeout(r, delayGetUserMediaMs));
+          }
+          return {
+            getTracks: () => [{ stop: trackStopSpy, readyState: 'live' }],
+            getAudioTracks: () => [{ stop: trackStopSpy, readyState: 'live' }],
+          };
+        }),
+      },
+    });
+
+    const speech48k = makeSpeech48k();
+    vi.stubGlobal('AudioContext', class MockAudioContext {
+      constructor() {
+        this.sampleRate = 48000;
+        this.state = 'suspended';
+        this.destination = {};
+      }
+      resume() {
+        this.state = 'running';
+        return Promise.resolve();
+      }
+      createMediaStreamSource() { return { connect: vi.fn(), disconnect: vi.fn() }; }
+      createScriptProcessor() {
+        processorRef = { onaudioprocess: null, connect: vi.fn(), disconnect: vi.fn() };
+        return processorRef;
+      }
+      createGain() { return { gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() }; }
+      async decodeAudioData() {
+        return {
+          numberOfChannels: 1,
+          sampleRate: 48000,
+          duration: 0.5,
+          length: speech48k.length,
+          getChannelData: () => speech48k,
+        };
+      }
+      close() { return Promise.resolve(); }
+    });
+
+    vi.stubGlobal('OfflineAudioContext', undefined);
+    vi.stubGlobal('MediaRecorder', class MockMediaRecorder {
+      static isTypeSupported(mime) { return mime === 'audio/mp4'; }
+      constructor() { this.state = 'inactive'; this.mimeType = 'audio/mp4'; }
+      start() { this.state = 'recording'; }
+      stop() {
+        this.state = 'inactive';
+        this.ondataavailable?.({ data: new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'audio/mp4' }) });
+        this.onstop?.();
+      }
+    });
+
+    return {
+      getCalls: () => getUserMediaCalls,
+      feedSpeech: () => {
+        processorRef?.onaudioprocess?.({ inputBuffer: { getChannelData: () => speech48k } });
+      },
+      workerMessages,
+    };
+  }
+
+  beforeEach(() => {
+    terminateWhisperWorker();
+    for (const k of Object.keys(store)) delete store[k];
+    store.app_language_v1 = 'nn';
+    store[WHISPER_STORAGE_KEY] = JSON.stringify({
+      ready: true,
+      modelId: WHISPER_MODEL_ID,
+      bytes: 80 * 1024 * 1024,
+      device: 'wasm',
+    });
+    vi.stubGlobal('localStorage', {
+      getItem: vi.fn((key) => store[key] ?? null),
+      setItem: vi.fn((key, value) => { store[key] = String(value); }),
+      removeItem: vi.fn((key) => { delete store[key]; }),
+    });
+    document.body.innerHTML = `
+      <div id="tale-boble" class="tale-boble" hidden></div>
+      <div class="input-wrap"><input type="text" id="place" value="Dammen" /></div>
+      <div class="input-wrap tale-felt-wrap">
+        <input type="text" id="search" />
+        <button type="button" class="tale-knapp" data-tale-felt="art"></button>
+      </div>
+      <input type="number" id="count" value="1" />
+      <select id="age"><option value="">Ikkje oppgjeve</option></select>
+      <select id="gender"><option value="">Ikkje oppgjeve</option></select>
+      <select id="activity"><option value="23" data-canonical-label="Stasjonær">Stasjonær</option></select>
+      <div id="results" class="results"></div>
+    `;
+  });
+
+  afterEach(() => {
+    terminateWhisperWorker();
+    _setWhisperWorkerFactoryForTests(null);
+    vi.unstubAllGlobals();
+  });
+
+  it('tåler raskt iPad-trykk medan getUserMedia ventar og finn nordfirfisle i amfibiemodus utan «Høyrde ingenting»', async () => {
+    const env = installWhisperAndRecorderMocks({ delayGetUserMediaMs: 40, transcript: 'nordfirfisle' });
+    const state = {
+      selectedSpeciesGroup: '9',
+      groupMeta: {
+        id: '9',
+        nameNn: 'Amfibium og reptil',
+        voiceSeedNames: ['nordfirfisle', 'buttsnutefrosk'],
+      },
+      currentResults: [],
+      activeIndex: -1,
+      selectedSpecies: null,
+      observations: [],
+    };
+    const velgArt = vi.fn((item) => { state.selectedSpecies = item; });
+    const sokGruppeArter = vi.fn(async (term, opts) => {
+      expect(opts.speciesGroup).toBe('9');
+      return {
+        source: 'offline',
+        hasOfflineList: true,
+        results: [
+          {
+            id: 1590,
+            taxonId: 1590,
+            taxonName: 'nordfirfisle',
+            norwegian: 'nordfirfisle',
+            latin: 'Zootoca vivipara',
+            scientificName: 'Zootoca vivipara',
+            speciesGroupId: '9',
+          },
+        ],
+      };
+    });
+
+    initTale({
+      state,
+      dom: {
+        input: document.getElementById('search'),
+        placeInput: document.getElementById('place'),
+        resultsEl: document.getElementById('results'),
+        countInput: document.getElementById('count'),
+      },
+      getSpeciesGroup: () => '9',
+      speciesGroupMeta: () => state.groupMeta,
+      sokGruppeArter,
+      velgArt,
+      visResultater: vi.fn(),
+      oppdaterSkjema: vi.fn(),
+    });
+
+    const knapp = document.querySelector('.tale-knapp[data-tale-felt="art"]');
+    const boble = document.getElementById('tale-boble');
+
+    // Simuler raskt iPad-trykk: pointerdown -> pointerup -> click før getUserMedia har svara
+    knapp.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    knapp.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
+    knapp.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    // Vent til getUserMedia har svara: skal stå i opptaksmodus, ikkje ha stoppa eller kalla getUserMedia to gonger
+    await new Promise((r) => setTimeout(r, 60));
+    expect(env.getCalls()).toBe(1);
+    expect(knapp.dataset.tilstand).toBe('opptak');
+
+    // Brukaren snakkar og trykker ein gong til for å stoppa
+    env.feedSpeech();
+    knapp.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    knapp.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
+    knapp.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    await new Promise((r) => setTimeout(r, 40));
+    expect(velgArt).toHaveBeenCalledTimes(1);
+    expect(state.selectedSpecies?.taxonName).toBe('nordfirfisle');
+    expect(boble.textContent).not.toContain('Høyrde ingenting');
+    expect(boble.textContent).toContain('nordfirfisle');
+  });
+
+  it('stoppar push-to-talk når fingeren glir utanfor knappen og slepp på document', async () => {
+    const env = installWhisperAndRecorderMocks({ delayGetUserMediaMs: 0, transcript: 'nordfirfisle' });
+    const state = { selectedSpeciesGroup: '9', currentResults: [], activeIndex: -1, selectedSpecies: null, observations: [] };
+    const velgArt = vi.fn((item) => { state.selectedSpecies = item; });
+
+    initTale({
+      state,
+      dom: { input: document.getElementById('search'), resultsEl: document.getElementById('results') },
+      getSpeciesGroup: () => '9',
+      sokGruppeArter: vi.fn(async () => ({
+        source: 'offline',
+        hasOfflineList: true,
+        results: [{ id: 1590, taxonId: 1590, taxonName: 'nordfirfisle', speciesGroupId: '9' }],
+      })),
+      velgArt,
+    });
+
+    const knapp = document.querySelector('.tale-knapp[data-tale-felt="art"]');
+    knapp.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    await new Promise((r) => setTimeout(r, 380));
+    env.feedSpeech();
+
+    // Brukaren slepper fingeren utanfor sjølve knappen (på document)
+    document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
+    await new Promise((r) => setTimeout(r, 40));
+
+    expect(velgArt).toHaveBeenCalledTimes(1);
+    expect(state.selectedSpecies?.taxonName).toBe('nordfirfisle');
   });
 });
 

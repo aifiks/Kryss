@@ -118,9 +118,12 @@ describe('whisper-manager kontekstprompter og formatering', () => {
     expect(isDegenerateTranscript('.......')).toBe(true);
     expect(isDegenerateTranscript('')).toBe(true);
     expect(isDegenerateTranscript('! ! ! a ! ! ! !')).toBe(true);
+    expect(isDegenerateTranscript('[BLANK_AUDIO]')).toBe(true);
+    expect(isDegenerateTranscript('(stillhet)')).toBe(true);
 
     // Gyldige norske fugle- og stedsnavn skal slippe gjennom
     expect(isDegenerateTranscript('lauvsongar')).toBe(false);
+    expect(isDegenerateTranscript('nordfirfisle')).toBe(false);
     expect(isDegenerateTranscript('gråsisik, ssp. cabaret')).toBe(false);
     expect(isDegenerateTranscript('Hiskjo')).toBe(false);
     expect(isDegenerateTranscript('Å')).toBe(false);

@@ -11,6 +11,7 @@ import {
   normalizeAudioVolume,
   padAudioWithSilence,
   validateRecordedAudio,
+  resampleAudioBufferTo16kHz,
   createAudioRecorder,
 } from '../../public/js/audio-recorder.js';
 
@@ -195,5 +196,122 @@ describe('createAudioRecorder livssyklus', () => {
     rec.cancel();
     expect(rec.isRecording()).toBe(false);
     expect(trackStopSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('fell attende til lineær resampling når OfflineAudioContext returnerer berre nullar på iPadOS', async () => {
+    const speech48k = makeSineWave(48000, 0.5, 0.2);
+    vi.stubGlobal('OfflineAudioContext', class SilentWebKitOfflineAudioContext {
+      constructor(ch, len, sr) {
+        this.len = len;
+      }
+      createBufferSource() {
+        return { buffer: null, connect: vi.fn(), start: vi.fn() };
+      }
+      async startRendering() {
+        const zeros = new Float32Array(this.len);
+        return { getChannelData: () => zeros };
+      }
+    });
+
+    const audioBuffer = {
+      numberOfChannels: 1,
+      sampleRate: 48000,
+      duration: 0.5,
+      length: speech48k.length,
+      getChannelData: () => speech48k,
+    };
+
+    const out = await resampleAudioBufferTo16kHz(audioBuffer);
+    expect(out.length).toBe(8000);
+    expect(computePeak(out)).toBeGreaterThan(0.15);
+    expect(computeRms(out)).toBeGreaterThan(0.1);
+  });
+
+  it('brukar direkte WebAudio PCM og vekker AudioContext synkront før getUserMedia når MediaRecorder gir taus audio/mp4', async () => {
+    const speech48k = makeSineWave(48000, 0.5, 0.08);
+    const callOrder = [];
+    const resumeSpy = vi.fn(async () => { callOrder.push('resume'); });
+
+    vi.stubGlobal('navigator', {
+      mediaDevices: {
+        getUserMedia: vi.fn(async () => {
+          callOrder.push('getUserMedia');
+          return {
+            getTracks: () => [{ stop: trackStopSpy, readyState: 'live' }],
+            getAudioTracks: () => [{ stop: trackStopSpy, readyState: 'live' }],
+          };
+        }),
+      },
+    });
+
+    let processorRef = null;
+    vi.stubGlobal('AudioContext', class IpadAudioContext {
+      constructor() {
+        this.sampleRate = 48000;
+        this.state = 'suspended';
+        this.destination = {};
+      }
+      resume() {
+        this.state = 'running';
+        return resumeSpy();
+      }
+      createMediaStreamSource() {
+        return { connect: vi.fn(), disconnect: vi.fn() };
+      }
+      createScriptProcessor() {
+        processorRef = {
+          onaudioprocess: null,
+          connect: vi.fn(),
+          disconnect: vi.fn(),
+        };
+        return processorRef;
+      }
+      createGain() {
+        return { gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() };
+      }
+      async decodeAudioData() {
+        // Simulerer taus/korrupt AAC-blob frå MediaRecorder på iPadOS
+        return {
+          numberOfChannels: 1,
+          sampleRate: 48000,
+          duration: 0.5,
+          length: 24000,
+          getChannelData: () => new Float32Array(24000),
+        };
+      }
+      close() {
+        return audioCtxCloseSpy();
+      }
+    });
+
+    vi.stubGlobal('MediaRecorder', class IpadMediaRecorder {
+      static isTypeSupported(mime) { return mime === 'audio/mp4'; }
+      constructor() {
+        this.state = 'inactive';
+        this.mimeType = 'audio/mp4';
+      }
+      start() { this.state = 'recording'; }
+      stop() {
+        this.state = 'inactive';
+        this.ondataavailable?.({ data: new Blob([], { type: 'audio/mp4' }) });
+        this.onstop?.();
+      }
+    });
+
+    const rec = createAudioRecorder();
+    await rec.start();
+    expect(callOrder[0]).toBe('resume');
+    expect(callOrder[1]).toBe('getUserMedia');
+
+    // Simuler lydrammer frå mikrofonen inn til ScriptProcessor
+    processorRef.onaudioprocess({
+      inputBuffer: { getChannelData: () => speech48k },
+    });
+
+    const result = await rec.stop();
+    expect(result.sampleRate).toBe(16000);
+    expect(computeRms(result.audio)).toBeGreaterThan(0.05);
+    expect(trackStopSpy).toHaveBeenCalledTimes(1);
+    expect(audioCtxCloseSpy).toHaveBeenCalledTimes(1);
   });
 });

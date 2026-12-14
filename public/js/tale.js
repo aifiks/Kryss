@@ -14,7 +14,7 @@
 import * as speciesOffline from './species_offline.js?v=v1.75.5';
 import { sokArter } from './species-search.js?v=v1.75.5';
 import { t } from './i18n.js?v=v1.75.5';
-import { createAudioRecorder, AudioRecorderError } from './audio-recorder.js';
+import { createAudioRecorder, AudioRecorderError } from './audio-recorder.js?v=0.8.9';
 import {
   isWhisperModelReady,
   transcribeAudioWithWhisper,
@@ -579,9 +579,11 @@ export function initTale(ctx) {
   let aktivGjenkjenning = null;
   let stoppTimer = null;
   let whisperOpptakPaagaar = false;
+  let whisperStartPending = false;
   let whisperTenker = false;
   let pointerDownAt = 0;
-  let ignorerNesteKlikk = false;
+  let pendingReleaseAction = null;
+  let ignorerKlikkTil = 0;
 
   const recorder = createAudioRecorder({
     maxDurationSec: MAKS_SEK,
@@ -1400,6 +1402,8 @@ export function initTale(ctx) {
    */
   async function behandleWhisperResultat(resultPromise, felt) {
     whisperOpptakPaagaar = false;
+    whisperStartPending = false;
+    pendingReleaseAction = null;
     whisperTenker = true;
     settTilstand('tenker');
     visBoble(t('tale.transcribing'), false, 0);
@@ -1477,15 +1481,33 @@ export function initTale(ctx) {
   }
 
   async function startWhisperOpptak() {
-    if (whisperOpptakPaagaar || whisperTenker) return;
+    if (whisperStartPending || whisperOpptakPaagaar || whisperTenker) return;
+    whisperStartPending = true;
     // Start lasting av WASM-modellen fra Cache Storage parallelt med opptaket
     void warmUpWhisperWorker();
     try {
       await recorder.start();
+      whisperStartPending = false;
+      const releaseAction = pendingReleaseAction;
+      pendingReleaseAction = null;
+
+      if (releaseAction === 'cancel') {
+        recorder.cancel();
+        whisperOpptakPaagaar = false;
+        settTilstand('klar');
+        return;
+      }
+
       whisperOpptakPaagaar = true;
       settTilstand('opptak');
       visBoble(t('tale.listening_whisper'), false, 0);
+
+      if (releaseAction === 'stop') {
+        stoppWhisperOpptak();
+      }
     } catch (err) {
+      whisperStartPending = false;
+      pendingReleaseAction = null;
       whisperOpptakPaagaar = false;
       settTilstand('klar');
       visBoble(feilmeldingForOpptak(err), true);
@@ -1710,40 +1732,99 @@ export function initTale(ctx) {
     }
   }
 
-  for (const knapp of knapper) {
-    knapp.addEventListener('mousedown', (e) => e.preventDefault());
+  const detachPointerEndListeners = () => {
+    document.removeEventListener('pointerup', onDocPointerUp, true);
+    document.removeEventListener('pointercancel', onDocPointerCancel, true);
+  };
 
-    // Push-to-talk (hold inne > 350 ms og slipp) når NB-Whisper offline er aktiv
-    knapp.addEventListener('pointerdown', () => {
-      if (!isWhisperModelReady() || whisperTenker || whisperOpptakPaagaar) return;
-      pointerDownAt = Date.now();
-      aktivKnapp = knapp;
-      aktivFelt = knapp.dataset.taleFelt || 'art';
-      void startWhisperOpptak();
-    });
+  function handlePointerEnd(isCancel) {
+    if (!pointerDownAt) return;
+    const heldMs = Date.now() - pointerDownAt;
+    pointerDownAt = 0;
+    ignorerKlikkTil = Date.now() + 450;
 
-    knapp.addEventListener('pointerup', () => {
-      if (!whisperOpptakPaagaar || !pointerDownAt) return;
-      const heldMs = Date.now() - pointerDownAt;
-      pointerDownAt = 0;
+    if (whisperStartPending) {
+      pendingReleaseAction = isCancel
+        ? 'cancel'
+        : (heldMs >= HOLD_THRESHOLD_MS ? 'stop' : 'keep');
+      return;
+    }
+
+    if (!whisperOpptakPaagaar) return;
+
+    if (isCancel) {
       if (heldMs >= HOLD_THRESHOLD_MS) {
-        ignorerNesteKlikk = true;
         stoppWhisperOpptak();
       } else {
-        // Kort trykk: la opptaket gå til brukeren trykker igjen (toggle-modus)
-        ignorerNesteKlikk = true;
+        recorder.cancel();
+        whisperOpptakPaagaar = false;
+        settTilstand('klar');
+        skjulBoble();
       }
+      return;
+    }
+
+    if (heldMs >= HOLD_THRESHOLD_MS) {
+      stoppWhisperOpptak();
+    }
+  }
+
+  function onDocPointerUp() {
+    detachPointerEndListeners();
+    handlePointerEnd(false);
+  }
+
+  function onDocPointerCancel() {
+    detachPointerEndListeners();
+    handlePointerEnd(true);
+  }
+
+  for (const knapp of knapper) {
+    knapp.addEventListener('mousedown', (e) => e.preventDefault());
+    knapp.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // Push-to-talk (hald inne > 350 ms og slepp) eller kort trykk (toggle) når NB-Whisper er aktiv
+    knapp.addEventListener('pointerdown', (e) => {
+      if (typeof e.button === 'number' && e.button !== 0) return;
+      if (!isWhisperModelReady() || whisperTenker) return;
+
+      if (whisperStartPending) {
+        ignorerKlikkTil = Date.now() + 450;
+        if (!pointerDownAt) {
+          pendingReleaseAction = 'stop';
+        }
+        return;
+      }
+
+      if (whisperOpptakPaagaar) {
+        pointerDownAt = 0;
+        pendingReleaseAction = null;
+        ignorerKlikkTil = Date.now() + 450;
+        detachPointerEndListeners();
+        stoppWhisperOpptak();
+        return;
+      }
+
+      pointerDownAt = Date.now();
+      pendingReleaseAction = null;
+      aktivKnapp = knapp;
+      aktivFelt = knapp.dataset.taleFelt || 'art';
+      ignorerKlikkTil = Date.now() + 450;
+      detachPointerEndListeners();
+      document.addEventListener('pointerup', onDocPointerUp, true);
+      document.addEventListener('pointercancel', onDocPointerCancel, true);
+      void startWhisperOpptak();
     });
 
     knapp.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
 
-      if (ignorerNesteKlikk) {
-        ignorerNesteKlikk = false;
+      if (Date.now() < ignorerKlikkTil) {
+        ignorerKlikkTil = 0;
         return;
       }
-      if (whisperTenker) return;
+      if (whisperTenker || whisperStartPending) return;
 
       if (isWhisperModelReady()) {
         if (whisperOpptakPaagaar) {

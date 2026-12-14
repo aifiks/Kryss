@@ -10,7 +10,7 @@
 export const WHISPER_SAMPLE_RATE = 16000;
 export const DEFAULT_MIN_DURATION_SEC = 0.25;
 export const DEFAULT_MAX_DURATION_SEC = 12;
-export const DEFAULT_SILENCE_RMS_THRESHOLD = 0.0025;
+export const DEFAULT_SILENCE_RMS_THRESHOLD = 0.0015;
 
 /**
  * Strukturert feilklasse for lydopptak og mikrofonhåndtering.
@@ -185,10 +185,10 @@ export function trimSilence(
  *
  * @param {Float32Array} samples
  * @param {number} [targetPeak=0.65]
- * @param {number} [maxGain=6]
+ * @param {number} [maxGain=12]
  * @returns {Float32Array}
  */
-export function normalizeAudioVolume(samples, targetPeak = 0.65, maxGain = 6) {
+export function normalizeAudioVolume(samples, targetPeak = 0.65, maxGain = 12) {
     if (!samples || samples.length === 0) return new Float32Array(0);
     const peak = computePeak(samples);
     if (peak <= 1e-6) {
@@ -274,6 +274,12 @@ export async function resampleAudioBufferTo16kHz(audioBuffer) {
         return new Float32Array(audioBuffer.getChannelData(0));
     }
 
+    const channels = [];
+    for (let ch = 0; ch < channelCount; ch++) {
+        channels.push(audioBuffer.getChannelData(ch));
+    }
+    const mono = mixToMono(channels);
+
     const OfflineCtx = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
     if (OfflineCtx && typeof OfflineCtx === 'function') {
         try {
@@ -284,17 +290,17 @@ export async function resampleAudioBufferTo16kHz(audioBuffer) {
             source.connect(offlineCtx.destination);
             source.start(0);
             const rendered = await offlineCtx.startRendering();
-            return new Float32Array(rendered.getChannelData(0));
+            const renderedSamples = new Float32Array(rendered.getChannelData(0));
+            // iPadOS/iOS WebKit kan returnere ren stillhet (alle nuller) frå 16 kHz OfflineAudioContext
+            // utan å kasta feil sjølv om inngangsbufferen har tale. Fall då attende til lineær resampling.
+            if (computePeak(renderedSamples) > 1e-6 || computePeak(mono) <= 1e-6) {
+                return renderedSamples;
+            }
         } catch {
             // Fall tilbake til ren JS-resampling under.
         }
     }
 
-    const channels = [];
-    for (let ch = 0; ch < channelCount; ch++) {
-        channels.push(audioBuffer.getChannelData(ch));
-    }
-    const mono = mixToMono(channels);
     return linearResample(mono, sourceRate, WHISPER_SAMPLE_RATE);
 }
 
@@ -302,26 +308,39 @@ export async function resampleAudioBufferTo16kHz(audioBuffer) {
  * Dekoder en opptaks-Blob (WebM/Ogg/MP4) via AudioContext og resampler til 16 kHz mono.
  *
  * @param {Blob} blob
+ * @param {{ audioContext?: AudioContext|null }} [options]
  * @returns {Promise<Float32Array>}
  */
-export async function decodeBlobTo16kHzMono(blob) {
+export async function decodeBlobTo16kHzMono(blob, options = {}) {
+    const providedCtx = options.audioContext || null;
     const AudioCtx = globalThis.AudioContext || globalThis.webkitAudioContext;
-    if (!AudioCtx) {
+    if (!providedCtx && !AudioCtx) {
         throw new AudioRecorderError('unsupported', 'Nettleseren støtter ikke AudioContext.');
     }
+
+    const closeProvidedOnExit = async () => {
+        if (!providedCtx || typeof providedCtx.close !== 'function') return;
+        try {
+            await providedCtx.close();
+        } catch {
+            // Ignorer lukkefeil
+        }
+    };
 
     let arrayBuffer;
     try {
         arrayBuffer = await blob.arrayBuffer();
     } catch (err) {
+        await closeProvidedOnExit();
         throw new AudioRecorderError('decode_failed', 'Kunne ikke lese lyddata fra opptaket.', err);
     }
 
     if (!arrayBuffer || arrayBuffer.byteLength === 0) {
+        await closeProvidedOnExit();
         throw new AudioRecorderError('too_short', 'Opptaket inneholdt ingen lyddata.');
     }
 
-    const audioCtx = new AudioCtx();
+    const audioCtx = providedCtx || new AudioCtx();
     try {
         const decoded = await audioCtx.decodeAudioData(arrayBuffer.slice(0));
         return await resampleAudioBufferTo16kHz(decoded);
@@ -329,7 +348,7 @@ export async function decodeBlobTo16kHzMono(blob) {
         throw new AudioRecorderError('decode_failed', 'Kunne ikke dekode lydopptaket.', err);
     } finally {
         try {
-            await audioCtx.close();
+            await audioCtx.close?.();
         } catch {
             // Ignorer lukkefeil
         }
@@ -359,6 +378,26 @@ function pickSupportedMimeType() {
     return '';
 }
 
+function concatFloat32Chunks(chunks) {
+    if (!Array.isArray(chunks) || chunks.length === 0) {
+        return new Float32Array(0);
+    }
+    let total = 0;
+    for (let i = 0; i < chunks.length; i++) {
+        total += chunks[i]?.length || 0;
+    }
+    if (total === 0) return new Float32Array(0);
+    const out = new Float32Array(total);
+    let offset = 0;
+    for (let i = 0; i < chunks.length; i++) {
+        const chunk = chunks[i];
+        if (!chunk || chunk.length === 0) continue;
+        out.set(chunk, offset);
+        offset += chunk.length;
+    }
+    return out;
+}
+
 /**
  * Sjekker om nettleseren støtter lokalt lydopptak via mikrofon + Web Audio.
  *
@@ -369,9 +408,15 @@ export function isAudioRecordingSupported() {
         globalThis.navigator?.mediaDevices &&
         typeof globalThis.navigator.mediaDevices.getUserMedia === 'function'
     );
-    const hasAudioCtx = Boolean(globalThis.AudioContext || globalThis.webkitAudioContext);
+    const AudioCtx = globalThis.AudioContext || globalThis.webkitAudioContext;
+    const hasAudioCtx = Boolean(AudioCtx);
     const hasMediaRecorder = typeof globalThis.MediaRecorder === 'function';
-    return hasGetUserMedia && hasAudioCtx && hasMediaRecorder;
+    const hasWebAudioCapture = Boolean(
+        AudioCtx?.prototype &&
+        typeof AudioCtx.prototype.createMediaStreamSource === 'function' &&
+        typeof AudioCtx.prototype.createScriptProcessor === 'function'
+    );
+    return hasGetUserMedia && hasAudioCtx && (hasMediaRecorder || hasWebAudioCapture);
 }
 
 /**
@@ -393,7 +438,15 @@ export function createAudioRecorder(options = {}) {
 
     let stream = null;
     let mediaRecorder = null;
+    let selectedMimeType = '';
     let chunks = [];
+    let liveAudioCtx = null;
+    let pcmSource = null;
+    let pcmProcessor = null;
+    let pcmSilenceGain = null;
+    let pcmChunks = [];
+    let pcmSampleRate = 0;
+    let hasLivePcm = false;
     let recording = false;
     let autoStopTimer = null;
     let startedAt = 0;
@@ -402,6 +455,44 @@ export function createAudioRecorder(options = {}) {
         if (autoStopTimer !== null) {
             clearTimeout(autoStopTimer);
             autoStopTimer = null;
+        }
+    }
+
+    function cleanupLivePcm() {
+        if (pcmProcessor) {
+            try {
+                pcmProcessor.onaudioprocess = null;
+                pcmProcessor.disconnect();
+            } catch {
+                // Ignorer
+            }
+            pcmProcessor = null;
+        }
+        if (pcmSource) {
+            try {
+                pcmSource.disconnect();
+            } catch {
+                // Ignorer
+            }
+            pcmSource = null;
+        }
+        if (pcmSilenceGain) {
+            try {
+                pcmSilenceGain.disconnect();
+            } catch {
+                // Ignorer
+            }
+            pcmSilenceGain = null;
+        }
+        hasLivePcm = false;
+    }
+
+    async function closeAudioCtx(ctx) {
+        if (!ctx || typeof ctx.close !== 'function') return;
+        try {
+            await ctx.close();
+        } catch {
+            // Ignorer lukkefeil
         }
     }
 
@@ -417,6 +508,15 @@ export function createAudioRecorder(options = {}) {
         }
     }
 
+    function hasLiveAudioTrack(candidateStream) {
+        if (!candidateStream || typeof candidateStream.getAudioTracks !== 'function') {
+            return true;
+        }
+        const tracks = candidateStream.getAudioTracks();
+        if (!Array.isArray(tracks) || tracks.length === 0) return false;
+        return tracks.some((track) => track?.readyState !== 'ended');
+    }
+
     async function requestMicrophoneStream() {
         const mediaDevices = globalThis.navigator?.mediaDevices;
         if (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function') {
@@ -426,7 +526,7 @@ export function createAudioRecorder(options = {}) {
         try {
             // Slå av aggressiv WebRTC noiseSuppression/echoCancellation: de behandler ofte
             // hvisking og ustemte konsonanter (kr-, gr-, sp-) som støy og kutter starten av ord.
-            return await mediaDevices.getUserMedia({
+            const primaryStream = await mediaDevices.getUserMedia({
                 audio: {
                     channelCount: 1,
                     echoCancellation: false,
@@ -434,6 +534,15 @@ export function createAudioRecorder(options = {}) {
                     autoGainControl: true,
                 },
             });
+            if (hasLiveAudioTrack(primaryStream)) {
+                return primaryStream;
+            }
+            try {
+                primaryStream.getTracks?.().forEach((t) => t.stop());
+            } catch {
+                // Ignorer
+            }
+            return await mediaDevices.getUserMedia({ audio: true });
         } catch (err) {
             if (err?.name === 'OverconstrainedError' || err?.name === 'TypeError') {
                 try {
@@ -455,26 +564,117 @@ export function createAudioRecorder(options = {}) {
         }
 
         chunks = [];
-        stream = await requestMicrophoneStream();
+        pcmChunks = [];
+        pcmSampleRate = 0;
+        hasLivePcm = false;
+        selectedMimeType = '';
 
-        try {
-            const mimeType = pickSupportedMimeType();
-            const recorderOptions = mimeType ? { mimeType } : undefined;
-            mediaRecorder = new globalThis.MediaRecorder(stream, recorderOptions);
-        } catch (err) {
-            releaseStream();
-            throw new AudioRecorderError('unsupported', 'Kunne ikke starte MediaRecorder.', err);
+        // Opprett og vekk AudioContext synkront før await getUserMedia slik at iPadOS Safari
+        // beholder brukaraktiveringa og ikkje held AudioContext i 'suspended'-tilstand.
+        const AudioCtx = globalThis.AudioContext || globalThis.webkitAudioContext;
+        if (AudioCtx) {
+            try {
+                liveAudioCtx = new AudioCtx();
+                if (typeof liveAudioCtx.resume === 'function') {
+                    Promise.resolve(liveAudioCtx.resume()).catch(() => {});
+                }
+            } catch {
+                liveAudioCtx = null;
+            }
         }
 
-        mediaRecorder.ondataavailable = (event) => {
-            if (event.data && event.data.size > 0) {
-                chunks.push(event.data);
+        try {
+            stream = await requestMicrophoneStream();
+        } catch (err) {
+            const ctxToClose = liveAudioCtx;
+            liveAudioCtx = null;
+            await closeAudioCtx(ctxToClose);
+            throw err;
+        }
+
+        if (
+            liveAudioCtx &&
+            typeof liveAudioCtx.createMediaStreamSource === 'function' &&
+            typeof liveAudioCtx.createScriptProcessor === 'function'
+        ) {
+            try {
+                if (typeof liveAudioCtx.resume === 'function' && liveAudioCtx.state === 'suspended') {
+                    Promise.resolve(liveAudioCtx.resume()).catch(() => {});
+                }
+                pcmSampleRate = Number(liveAudioCtx.sampleRate) || 48000;
+                pcmSource = liveAudioCtx.createMediaStreamSource(stream);
+                pcmProcessor = liveAudioCtx.createScriptProcessor(2048, 1, 1);
+                pcmSilenceGain = typeof liveAudioCtx.createGain === 'function' ? liveAudioCtx.createGain() : null;
+                if (pcmSilenceGain) {
+                    pcmSilenceGain.gain.value = 0;
+                }
+                pcmProcessor.onaudioprocess = (event) => {
+                    if (!recording) return;
+                    const input = event?.inputBuffer?.getChannelData?.(0);
+                    if (input && input.length > 0) {
+                        pcmChunks.push(new Float32Array(input));
+                    }
+                };
+                pcmSource.connect(pcmProcessor);
+                if (pcmSilenceGain) {
+                    pcmProcessor.connect(pcmSilenceGain);
+                    pcmSilenceGain.connect(liveAudioCtx.destination);
+                } else {
+                    pcmProcessor.connect(liveAudioCtx.destination);
+                }
+                hasLivePcm = true;
+            } catch {
+                cleanupLivePcm();
             }
-        };
+        }
+
+        if (typeof globalThis.MediaRecorder === 'function') {
+            try {
+                selectedMimeType = pickSupportedMimeType();
+                const recorderOptions = selectedMimeType ? { mimeType: selectedMimeType } : undefined;
+                mediaRecorder = new globalThis.MediaRecorder(stream, recorderOptions);
+                mediaRecorder.ondataavailable = (event) => {
+                    if (event.data && event.data.size > 0) {
+                        chunks.push(event.data);
+                    }
+                };
+            } catch (err) {
+                mediaRecorder = null;
+                if (!hasLivePcm) {
+                    const ctxToClose = liveAudioCtx;
+                    liveAudioCtx = null;
+                    cleanupLivePcm();
+                    releaseStream();
+                    await closeAudioCtx(ctxToClose);
+                    throw new AudioRecorderError('unsupported', 'Kunne ikke starte MediaRecorder.', err);
+                }
+            }
+        } else if (!hasLivePcm) {
+            const ctxToClose = liveAudioCtx;
+            liveAudioCtx = null;
+            releaseStream();
+            await closeAudioCtx(ctxToClose);
+            throw new AudioRecorderError('unsupported', 'Nettleseren støtter ikke MediaRecorder.');
+        }
 
         recording = true;
         startedAt = Date.now();
-        mediaRecorder.start();
+        if (mediaRecorder) {
+            try {
+                mediaRecorder.start();
+            } catch (err) {
+                mediaRecorder = null;
+                if (!hasLivePcm) {
+                    recording = false;
+                    const ctxToClose = liveAudioCtx;
+                    liveAudioCtx = null;
+                    cleanupLivePcm();
+                    releaseStream();
+                    await closeAudioCtx(ctxToClose);
+                    throw new AudioRecorderError('unsupported', 'Kunne ikke starte MediaRecorder.', err);
+                }
+            }
+        }
 
         if (maxDurationSec > 0) {
             autoStopTimer = setTimeout(() => {
@@ -489,8 +689,17 @@ export function createAudioRecorder(options = {}) {
         }
     }
 
+    function hasAudibleSpeech(samples) {
+        if (!samples || samples.length === 0) return false;
+        const durationSec = samples.length / WHISPER_SAMPLE_RATE;
+        if (durationSec < minDurationSec) return false;
+        const rms = computeRms(samples);
+        const peak = computePeak(samples);
+        return rms >= silenceRmsThreshold || peak >= silenceRmsThreshold * 4;
+    }
+
     async function stop() {
-        if (!recording || !mediaRecorder) {
+        if (!recording || (!mediaRecorder && !hasLivePcm)) {
             throw new AudioRecorderError('not_recording', 'Ingen aktivt opptak å stoppe.');
         }
 
@@ -498,42 +707,92 @@ export function createAudioRecorder(options = {}) {
         recording = false;
 
         const recorder = mediaRecorder;
-        const mimeType = recorder.mimeType || 'audio/webm';
+        const fallbackMime = selectedMimeType || 'audio/mp4';
+        const mimeType = recorder?.mimeType || fallbackMime;
         const elapsedSec = (Date.now() - startedAt) / 1000;
+        const capturedPcmChunks = pcmChunks;
+        const capturedSampleRate = pcmSampleRate;
+        const livePcmWasActive = hasLivePcm;
+        const ctxToReuse = liveAudioCtx;
+        liveAudioCtx = null;
 
-        const blob = await new Promise((resolve, reject) => {
-            recorder.onstop = () => {
-                resolve(new Blob(chunks, { type: mimeType }));
-            };
-            recorder.onerror = (event) => {
-                reject(new AudioRecorderError('unknown', event?.error?.message || 'Opptaksfeil.', event?.error));
-            };
+        let blob = null;
+        if (recorder) {
             try {
-                if (recorder.state !== 'inactive') {
-                    recorder.stop();
-                } else {
-                    resolve(new Blob(chunks, { type: mimeType }));
-                }
+                blob = await new Promise((resolve, reject) => {
+                    recorder.onstop = () => {
+                        resolve(new Blob(chunks, { type: mimeType }));
+                    };
+                    recorder.onerror = (event) => {
+                        reject(new AudioRecorderError('unknown', event?.error?.message || 'Opptaksfeil.', event?.error));
+                    };
+                    try {
+                        if (recorder.state !== 'inactive') {
+                            recorder.stop();
+                        } else {
+                            resolve(new Blob(chunks, { type: mimeType }));
+                        }
+                    } catch (err) {
+                        reject(new AudioRecorderError('unknown', 'Kunne ikke avslutte opptaket.', err));
+                    }
+                });
             } catch (err) {
-                reject(new AudioRecorderError('unknown', 'Kunne ikke avslutte opptaket.', err));
+                if (!livePcmWasActive) {
+                    mediaRecorder = null;
+                    chunks = [];
+                    pcmChunks = [];
+                    cleanupLivePcm();
+                    releaseStream();
+                    await closeAudioCtx(ctxToReuse);
+                    throw err;
+                }
             }
-        }).finally(() => {
-            mediaRecorder = null;
-            chunks = [];
-            releaseStream();
-        });
-
-        if (elapsedSec < minDurationSec && blob.size === 0) {
-            throw new AudioRecorderError('too_short', 'Opptaket var for kort.');
         }
 
-        const rawSamples = await decodeBlobTo16kHzMono(blob);
+        mediaRecorder = null;
+        chunks = [];
+        pcmChunks = [];
+        cleanupLivePcm();
+        releaseStream();
+
+        const rawPcm = livePcmWasActive ? concatFloat32Chunks(capturedPcmChunks) : new Float32Array(0);
+        const pcmSamples = rawPcm.length > 0
+            ? linearResample(rawPcm, capturedSampleRate || WHISPER_SAMPLE_RATE, WHISPER_SAMPLE_RATE)
+            : new Float32Array(0);
+
+        let rawSamples = null;
+        if (hasAudibleSpeech(pcmSamples)) {
+            await closeAudioCtx(ctxToReuse);
+            rawSamples = pcmSamples;
+        } else if (blob && blob.size > 0) {
+            try {
+                const decodedSamples = await decodeBlobTo16kHzMono(blob, { audioContext: ctxToReuse });
+                if (hasAudibleSpeech(decodedSamples) || decodedSamples.length >= pcmSamples.length) {
+                    rawSamples = decodedSamples;
+                } else {
+                    rawSamples = pcmSamples;
+                }
+            } catch (err) {
+                if (pcmSamples.length > 0) {
+                    rawSamples = pcmSamples;
+                } else {
+                    throw err;
+                }
+            }
+        } else {
+            await closeAudioCtx(ctxToReuse);
+            if (elapsedSec < minDurationSec && pcmSamples.length === 0) {
+                throw new AudioRecorderError('too_short', 'Opptaket var for kort.');
+            }
+            rawSamples = pcmSamples;
+        }
+
         const metrics = validateRecordedAudio(rawSamples, {
             sampleRate: WHISPER_SAMPLE_RATE,
             minDurationSec,
             silenceRmsThreshold,
         });
-        const adaptiveTrimThreshold = Math.max(0.0015, Math.min(0.006, metrics.peak * 0.08));
+        const adaptiveTrimThreshold = Math.max(0.001, Math.min(0.006, metrics.peak * 0.08));
         const trimmed = trimSilence(rawSamples, WHISPER_SAMPLE_RATE, adaptiveTrimThreshold, 0.25);
         const speechSamples = trimmed.length >= Math.round(WHISPER_SAMPLE_RATE * minDurationSec)
             ? trimmed
@@ -566,6 +825,11 @@ export function createAudioRecorder(options = {}) {
             mediaRecorder = null;
         }
         chunks = [];
+        pcmChunks = [];
+        cleanupLivePcm();
+        const ctxToClose = liveAudioCtx;
+        liveAudioCtx = null;
+        void closeAudioCtx(ctxToClose);
         releaseStream();
     }
 

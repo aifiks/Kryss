@@ -1,5 +1,10 @@
 # Endringslogg – Kryss
 
+## [0.8.9] - 2026-12-14
+### Retta
+- Fiksa offline talesøk med NB-Whisper på iPad ved å fanga WebAudio PCM parallelt med mikrofonstraumen, vekkja lydkontekst synkront før mikrofontilgang og falla attende til lineær resampling når WebKit returnerer stille nullar.
+- Retta trykk- og hald-tilstandsmaskina på mikrofonknappen slik at raske trykk eller skjelvingar medan iPad opnar mikrofonen ikkje avbryt opptaket med «Høyrde ingenting», og utvida offline-artsgruppe-reserven til å inkludera amfibium og reptil.
+
 ## [0.8.8] - 2026-12-14
 ### Endra
 - Set «Avstand» som standardval for sortering av lokalitetsforslag i lokalitetsarket.

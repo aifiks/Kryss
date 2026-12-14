@@ -173,7 +173,7 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.8.8" />
+    <link rel="stylesheet" href="/style.css?v=0.8.9" />
   </head>
   <body>
     <script src="/js/theme.js"></script>
@@ -183,6 +183,18 @@
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.9</span>
+            <span class="version-date">2026-12-14</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Fiksa offline talesøk med NB-Whisper på iPad ved å fanga lyd direkte via WebAudio samstundes med opptaket, vekkja lydkontekst før mikrofontilgang og falla attende til lineær resampling når WebKit gir stille nullar.</li>
+            <li>Retta trykkhandteringa på mikrofonknappen slik at raske trykk medan iPad opnar mikrofonen ikkje gir falsk «Høyrde ingenting», og sikra offline-støtte for amfibium og reptil i reservelista.</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">
