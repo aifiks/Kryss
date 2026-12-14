@@ -1,5 +1,10 @@
 # Endringslogg – Kryss
 
+## [0.8.7] - 2026-12-14
+### Endra
+- Når «Liste / Send» blir opna, startar visinga nedst og rullar jamt til topps slik at brukaren legg merke til at lista kan rullast (avbryt straks ved trykk/rulling og respekterer redusert rørsle).
+- Speglvendte observasjonsradene i venstrehandsmodus slik at rekkjefølgja frå venstre mot høgre blir bosspann, blyant, `±`-knappar og artsnamn til sist.
+
 ## [0.8.6] - 2026-12-14
 ### Retta
 - Fiksa tekstplasseringa på avkryssingsboksane i detalj- og redigeringsmodalen slik at «Andrehandsopplysning (ikkje observert av deg sjølv)» og AO2-merket ligg pent ved sida av boksen i staden for å bryta under han.

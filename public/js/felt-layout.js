@@ -3583,7 +3583,79 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   // ------------------------------------------------------------------
   // 8. Bunn-ark og sikker retur av ekte seksjoner
   // ------------------------------------------------------------------
+  let listScrollIntroRafId = null;
+  let cancelListScrollIntroListeners = null;
+
+  function cancelListScrollIntro() {
+    if (listScrollIntroRafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(listScrollIntroRafId);
+    }
+    listScrollIntroRafId = null;
+    if (typeof cancelListScrollIntroListeners === 'function') {
+      cancelListScrollIntroListeners();
+      cancelListScrollIntroListeners = null;
+    }
+  }
+
+  function startListScrollIntro() {
+    cancelListScrollIntro();
+    if (!sheetBody) return;
+    const maxScroll = Math.max(0, (sheetBody.scrollHeight || 0) - (sheetBody.clientHeight || 0));
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (maxScroll <= 0 || reducedMotion || typeof requestAnimationFrame !== 'function') {
+      sheetBody.scrollTop = 0;
+      return;
+    }
+
+    sheetBody.scrollTop = maxScroll;
+    const nowMs = () =>
+      typeof performance !== 'undefined' && typeof performance.now === 'function'
+        ? performance.now()
+        : Date.now();
+    const startTime = nowMs();
+    const holdMs = 120;
+    const durationMs = Math.min(950, Math.max(450, Math.round(350 + maxScroll * 0.45)));
+
+    const onUserInteract = () => cancelListScrollIntro();
+    const events = ['touchstart', 'pointerdown', 'wheel'];
+    events.forEach((evt) => sheetBody.addEventListener(evt, onUserInteract, { passive: true }));
+    cancelListScrollIntroListeners = () => {
+      events.forEach((evt) => sheetBody.removeEventListener(evt, onUserInteract));
+    };
+
+    const step = () => {
+      if (activeSheetKind !== 'list') {
+        cancelListScrollIntro();
+        return;
+      }
+      const elapsed = nowMs() - startTime;
+      if (elapsed < holdMs) {
+        sheetBody.scrollTop = maxScroll;
+        listScrollIntroRafId = requestAnimationFrame(step);
+        return;
+      }
+      const progress = Math.min(1, (elapsed - holdMs) / durationMs);
+      const eased =
+        progress < 0.5
+          ? 4 * progress * progress * progress
+          : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+      sheetBody.scrollTop = Math.round(maxScroll * (1 - eased));
+      if (progress < 1) {
+        listScrollIntroRafId = requestAnimationFrame(step);
+      } else {
+        sheetBody.scrollTop = 0;
+        cancelListScrollIntro();
+      }
+    };
+
+    listScrollIntroRafId = requestAnimationFrame(step);
+  }
+
   function restoreMountedSections() {
+    cancelListScrollIntro();
     if (locSection && locHomeParent && locSection.parentElement !== locHomeParent) {
       locHomeParent.insertBefore(locSection, locHomeNext);
     }
@@ -3676,7 +3748,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (sendSection) sheetBody.appendChild(sendSection);
     if (clearWrap) sheetBody.appendChild(clearWrap);
     sheetBackdrop.hidden = false;
-    sheetBody.scrollTop = 0;
+    startListScrollIntro();
   }
 
   function openSendSheet() {

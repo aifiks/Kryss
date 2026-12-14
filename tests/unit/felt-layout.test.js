@@ -2747,9 +2747,80 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
     expect(Number(document.querySelector('#felt-mini-map-zoom-in svg')?.getAttribute('width'))).toBeGreaterThanOrEqual(18);
     expect(Number(document.querySelector('#felt-mini-map-zoom-out svg')?.getAttribute('width'))).toBeGreaterThanOrEqual(18);
   });
+
+  it('byrjar nedst og rullar til topps når Liste / Send blir opna, og avbryt ved brukarsamhandling eller redusert rørsle', () => {
+    vi.useFakeTimers();
+    const origMatchMedia = window.matchMedia;
+    let reduceMotion = false;
+    window.matchMedia = vi.fn((query) => ({
+      matches: query.includes('prefers-reduced-motion') ? reduceMotion : false,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildReportDom();
+      initFeltLayout({ observations: [], selectedSpecies: null }, dom, {});
+
+      const listTab = document.querySelector('#felt-bottom-nav [data-felt-nav="list"]');
+      const sheetBody = document.getElementById('felt-sheet-body');
+      Object.defineProperty(sheetBody, 'scrollHeight', { configurable: true, value: 920 });
+      Object.defineProperty(sheetBody, 'clientHeight', { configurable: true, value: 420 });
+
+      // 1. Opnar Liste / Send -> startar nedst (920 - 420 = 500) og rullar opp til 0
+      listTab.click();
+      expect(sheetBody.scrollTop).toBe(500);
+
+      vi.advanceTimersByTime(250);
+      expect(sheetBody.scrollTop).toBeGreaterThan(0);
+      expect(sheetBody.scrollTop).toBeLessThan(500);
+
+      vi.advanceTimersByTime(1000);
+      expect(sheetBody.scrollTop).toBe(0);
+
+      // Lukk og opne igjen -> avbryt animasjonen umiddelbart ved wheel/touchstart
+      listTab.click();
+      listTab.click();
+      expect(sheetBody.scrollTop).toBe(500);
+      vi.advanceTimersByTime(250);
+      const midScroll = sheetBody.scrollTop;
+      expect(midScroll).toBeGreaterThan(0);
+      expect(midScroll).toBeLessThan(500);
+
+      sheetBody.dispatchEvent(new Event('touchstart', { bubbles: true }));
+      vi.advanceTimersByTime(1000);
+      expect(sheetBody.scrollTop).toBe(midScroll);
+
+      // 2. Respekterer prefers-reduced-motion: reduce (startar rett på 0)
+      reduceMotion = true;
+      listTab.click();
+      listTab.click();
+      expect(sheetBody.scrollTop).toBe(0);
+    } finally {
+      window.matchMedia = origMatchMedia;
+      vi.useRealTimers();
+    }
+  });
+
+  it('speglvender observasjonsrada i venstrehandsmodus til bosspann, blyant, ± og til sist artsnamn', () => {
+    const feltCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');
+
+    expect(feltCss).toMatch(
+      /body\.layout-tommel\.page-report\[data-hand="left"\]\s+\.section-liste\s+table\.obs-table\s+tr:not\(\.obs-group-row\)\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*row-reverse;/s
+    );
+    expect(feltCss).toMatch(
+      /body\.layout-tommel\.page-report\[data-hand="left"\]\s+\.section-liste\s+table\.obs-table\s+td\.action-td\s*\{[^}]*display:\s*inline-flex;[^}]*flex-direction:\s*row-reverse;/s
+    );
+    expect(feltCss).toMatch(
+      /body\.layout-tommel\.page-report\[data-hand="left"\]\s+\.section-liste\s+table\.obs-table\s+td\.action-td\s+\.delete-obs-btn\s*\{[^}]*margin-left:\s*0\s*!important;/s
+    );
+    expect(feltCss).toMatch(
+      /body\.layout-tommel\.page-report\[data-hand="left"\]\s+\.section-liste\s+table\.obs-table\s+td\.obs-cell-count\s*\{[^}]*display:\s*flex;/s
+    );
+    expect(feltCss).toMatch(
+      /body\.layout-tommel\.page-report\[data-hand="left"\]\s+\.section-liste\s+table\.obs-table\s+td\.obs-cell-primary\s*\{[^}]*flex:\s*1\s+1\s+0%;[^}]*min-width:\s*0;/s
+    );
+  });
 });
-
-
-
-
-
