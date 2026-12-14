@@ -30,15 +30,22 @@
   // 'dark' = ingen klasse (basetokens gjelder)
 
   function syncThemeColor() {
+    var isLight = b.classList.contains('theme-light');
+    var isReport = b.classList.contains('page-report');
+    var barColor = isLight ? '#ffffff' : '#1a1a18';
+    var rootBg = isReport ? barColor : (isLight ? '#f3f2ed' : '#111110');
+    if (document.documentElement) {
+      document.documentElement.style.colorScheme = isLight ? 'light' : 'dark';
+      document.documentElement.style.backgroundColor = rootBg;
+    }
     if (!document.head) return;
-    var color = b.classList.contains('theme-light') ? '#ffffff' : '#1a1a18';
     var meta = document.querySelector('meta[name="theme-color"]');
     if (!meta) {
       meta = document.createElement('meta');
       meta.setAttribute('name', 'theme-color');
       document.head.appendChild(meta);
     }
-    meta.setAttribute('content', color);
+    meta.setAttribute('content', barColor);
   }
   syncThemeColor();
   window.__syncThemeColor = syncThemeColor;

@@ -21,6 +21,13 @@
 html:has(body.layout-tommel.page-report) {
   height: 100%;
   overflow: hidden;
+  background-color: #1a1a18;
+  color-scheme: dark;
+}
+
+html:has(body.layout-tommel.page-report.theme-light) {
+  background-color: #ffffff;
+  color-scheme: light;
 }
 
 body.layout-tommel.page-report {
@@ -73,6 +80,10 @@ body.layout-tommel.page-report textarea {
 
 body.layout-tommel.page-report button,
 body.layout-tommel.page-report a,
+body.layout-tommel.page-report input,
+body.layout-tommel.page-report select,
+body.layout-tommel.page-report textarea,
+body.layout-tommel.page-report label,
 body.layout-tommel.page-report [role="button"] {
   -webkit-tap-highlight-color: transparent;
 }
@@ -195,7 +206,7 @@ body.layout-tommel.page-report .ao-nede-banner {
 body.layout-tommel.page-report .app-header {
   flex-shrink: 0;
   min-height: 48px;
-  padding: 5px 12px !important;
+  padding: calc(5px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px)) 5px calc(12px + env(safe-area-inset-left, 0px)) !important;
   margin: 0 !important;
   background: var(--felt-surface) !important;
   border-bottom: 1px solid var(--felt-border) !important;

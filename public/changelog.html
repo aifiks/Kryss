@@ -173,10 +173,10 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.8.12" />
+    <link rel="stylesheet" href="/style.css?v=0.8.11" />
   </head>
   <body>
-    <script src="/js/theme.js"></script>
+    <script src="/js/theme.js?v=0.8.11"></script>
     <div class="shell">
       <div class="card">
         <header>
@@ -186,25 +186,13 @@
 
         <div class="version">
           <div class="version-header">
-            <span class="version-number">0.8.12</span>
-            <span class="version-date">2026-12-14</span>
-          </div>
-          <div class="section-title">Retta</div>
-          <ul class="changes">
-            <li>Fjerna den generiske blåfargen frå <code>manifest.json</code> og <code>theme-color</code>, og la til dynamisk synkronisering av <code>theme-color</code> mellom lyst (<code>#ffffff</code>) og mørkt (<code>#1a1a18</code>) tema.</li>
-            <li>La til gjennomsiktig trykkmarkering (<code>-webkit-tap-highlight-color: transparent</code>), <code>accent-color: var(--felt-warm)</code> og fjerna uønskte fokusstriper på knappar og botnmenyflikar i feltlayout.</li>
-          </ul>
-        </div>
-
-        <div class="version">
-          <div class="version-header">
             <span class="version-number">0.8.11</span>
             <span class="version-date">2026-12-14</span>
           </div>
           <div class="section-title">Retta</div>
           <ul class="changes">
-            <li>Fjerna den stygge generiske blåfargen på Android-knapperada og temafargen, og synkroniserte dynamisk temafarge slik at Android-systemfelt og botnmeny flyt sømmenlaus i hop utan blåfarging.</li>
-            <li>La til gjennomsiktig trykkmarkering (-webkit-tap-highlight-color: transparent) og fjerna uønskte fokusstriper på knappar og nav-flikar i feltlayout.</li>
+            <li>Fjerna generisk blåfarge frå <code>manifest.json</code> og <code>theme-color</code>, la til <code>viewport-fit=cover</code> og synkroniserte både <code>theme-color</code>, <code>color-scheme</code> og rotbakgrunn (<code>html</code>) mellom lyst (<code>#ffffff</code>) og mørkt (<code>#1a1a18</code>) tema slik at Android-knapperada og botnmenyen flyt saumlaust i hop.</li>
+            <li>La til gjennomsiktig trykkmarkering (<code>-webkit-tap-highlight-color: transparent</code>), <code>accent-color: var(--felt-warm)</code> og fjerna uønskte fokusstriper på knappar og botnmenyflikar i feltlayout.</li>
           </ul>
         </div>
 

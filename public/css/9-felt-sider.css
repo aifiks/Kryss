@@ -20,6 +20,16 @@
  * element som elles ville vunne.
  */
 
+html:has(body.felt-side) {
+  background-color: #111110;
+  color-scheme: dark;
+}
+
+html:has(body.felt-side.theme-light) {
+  background-color: #f3f2ed;
+  color-scheme: light;
+}
+
 body.felt-side {
   --felt-canvas: #111110;
   --felt-surface: #1a1a18;
