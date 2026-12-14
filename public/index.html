@@ -12,7 +12,7 @@
          short_name). Uten den avleder iOS navnet fra <title> og kutter det.
          Staging overstyrer verdien server-side, se _send_env_index i server.py. -->
     <meta name="apple-mobile-web-app-title" content="Kryss" />
-    <meta name="theme-color" content="#0f172a" />
+    <meta name="theme-color" content="#ffffff" />
     <title>Kryss – rask artsregistrering til Artsobservasjoner</title>
     <meta name="description" content="Rask digital feltnotatbok for artsobservasjoner. Registrer art, antall og aktivitet på sekunder – med enhåndsmodus og offline talesøk. Publiser rett til Artsobservasjoner.no." />
     <link rel="canonical" href="https://ao.ifix.no/" />
@@ -30,7 +30,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="stylesheet" href="style.css?v=0.8.10" />
+    <link rel="stylesheet" href="style.css?v=0.8.11" />
     <script>
       // Husk valgt artsgruppe (f.eks. pattedyr) ved navigering til undersider og tilbake til /
       (function () {
@@ -666,7 +666,7 @@
       // Versjonert URL: Cloudflare overstyrer origin sin max-age=300 med 4 timer, så
       // en endret /sw.js kan bli liggende i edge-cachen og aldri nå installerte apper.
       // Bruk inline versjon her: /js/version.js kan selv være cachet i gammel versjon.
-      const VERSION = '0.8.10';
+      const VERSION = '0.8.11';
       if ('serviceWorker' in navigator) {
         const hadController = Boolean(navigator.serviceWorker.controller);
         navigator.serviceWorker.register(`/sw.js?v=${VERSION}`, { updateViaCache: 'none' }).catch(() => {});
@@ -690,9 +690,9 @@
       }
     </script>
     <footer class="footer-credit">Versjon <span id="version"></span>  |  <button type="button" id="force-update-btn" data-i18n="settings.update.btn" style="background:none;border:none;padding:0;font:inherit;font-size:inherit !important;line-height:inherit;color:var(--accent);cursor:pointer;">🔄 Hent nyeste versjon</button>  |  <a href="/om.html" style="color:var(--accent);text-decoration:none;">Om</a>  |  <a href="/changelog.html" style="color:var(--accent);text-decoration:none;">Endringslogg</a>  |  <a href="/feedback.html" data-i18n="index.feedback_link" style="color:var(--accent);text-decoration:none;">Gi tilbakemelding</a>  |  <a href="/vilkar.html" style="color:var(--accent);text-decoration:none;">Vilkår</a>  |  © 2026 Espen Bore Hollund</footer>
-    <script type="module" src="/js/force-update.js?v=0.8.10"></script>
+    <script type="module" src="/js/force-update.js?v=0.8.11"></script>
     <script type="module">
-      const VERSION = '0.8.10';
+      const VERSION = '0.8.11';
       document.getElementById('version').textContent = VERSION;
     </script>
 

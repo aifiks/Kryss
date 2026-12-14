@@ -1,5 +1,10 @@
 # Endringslogg – Kryss
 
+## [0.8.11] - 2026-12-14
+### Retta
+- Fjerna den stygge generiske blåfargen på Android-knapperada og temafargen, og synkroniserte dynamisk temafarge slik at Android-systemfelt og botnmeny flyt sømmenlaus i hop utan blåfarging.
+- La til gjennomsiktig trykkmarkering (-webkit-tap-highlight-color: transparent) og fjerna uønskte fokusstriper på knappar og nav-flikar i feltlayout.
+
 ## [0.8.10] - 2026-12-14
 ### Endra
 - Gjorde offline talesøk meir robust ved å avgrensa fonetisk/fuzzy artsmatching og NB-Whisper sin kontekst-prompt strengt til artsnamna i aktuell artsgruppe.
