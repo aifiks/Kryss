@@ -6,7 +6,7 @@ const ACTIVE_PILL_SELECTOR = '#felt-activity-grid .felt-act-btn:not(.is-register
 test.describe('Konfigurerbare Aktivitetspills', () => {
   test.beforeEach(async ({ page }) => {
     // Tøm localStorage før kvar test
-    await page.goto(BASE_URL);
+    await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
     await page.evaluate(() => {
       localStorage.clear();
     });
@@ -121,10 +121,10 @@ test.describe('Konfigurerbare Aktivitetspills', () => {
     await page.goto(`${BASE_URL}/settings.html`);
     await page.waitForSelector('#activity-pills-config', { timeout: 5000 });
 
-    // Endre første dropdown til «Song/spel» (value 52)
+    // Endre første dropdown til «Song/spel, ikkje hekking» (value 26)
     const firstSelect = await page.$('.pill-config-row select');
     if (firstSelect) {
-      await firstSelect.selectOption({ value: '52' });
+      await firstSelect.selectOption({ value: '26' });
     }
 
     await page.waitForTimeout(200);
@@ -132,8 +132,11 @@ test.describe('Konfigurerbare Aktivitetspills', () => {
     await page.goto(BASE_URL);
     await page.waitForSelector(ACTIVE_PILL_SELECTOR, { timeout: 3000 });
 
-    const firstPill = await page.$eval(ACTIVE_PILL_SELECTOR, el => (el.textContent || '').trim());
-    expect(firstPill).toBe('Song/spel');
+    const pills = await page.$$eval(ACTIVE_PILL_SELECTOR, els =>
+      els.map(el => (el.textContent || '').trim())
+    );
+    expect(pills).toContain('Song/spel, ikkje hekking');
+    expect(pills).not.toContain('Stasjonær');
   });
 
   test('0 pills - ingen pills vises', async ({ page }) => {
