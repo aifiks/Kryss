@@ -47,22 +47,6 @@ export function urlForArtsgruppe(groupId) {
   return gid === '8' ? '/' : `/arter.html?gruppe=${encodeURIComponent(gid)}`;
 }
 
-/**
- * Lag kompakt merkelapp for menyknappen når fleire artsgrupper er avhuka.
- * Døme: «Fuglar +2» eller «3 artsgrupper».
- * @param {Array<Object>} checkedGroups
- * @param {boolean} nn
- * @returns {string}
- */
-function formatMultiTriggerLabel(checkedGroups, nn) {
-  if (!Array.isArray(checkedGroups) || checkedGroups.length <= 1) return '';
-  const firstName = artsgruppeVisningsnavn(checkedGroups[0], nn);
-  const extra = checkedGroups.length - 1;
-  if (firstName && firstName.length <= 11) {
-    return `${firstName} +${extra}`;
-  }
-  return t('species_group.multi_count_label', { n: checkedGroups.length });
-}
 
 /**
  * Set opp artsgruppe-knappen i toppmenyen, nedtrekksmenyen og «Tilpass artsgrupper»-visinga.
@@ -124,16 +108,25 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
 
       if (checkedGroups.length > 1) {
         const names = checkedGroups.map((g) => artsgruppeVisningsnavn(g, nn)).join(', ');
-        const badgeText = formatMultiTriggerLabel(checkedGroups, nn);
         let badgeEl = existingBadge;
         if (!badgeEl) {
           badgeEl = document.createElement('span');
           badgeEl.className = 'species-group-multi-label';
           triggerBtn.appendChild(badgeEl);
         }
-        badgeEl.textContent = badgeText;
-        triggerBtn.classList.add('is-multi-active');
-        triggerBtn.classList.remove('is-non-bird');
+
+        if (checkedGroups.length === 2) {
+          badgeEl.className = 'species-group-multi-label is-emoji';
+          badgeEl.textContent = checkedGroups[1].icon || '🌿';
+          triggerBtn.classList.add('is-multi-active', 'is-multi-pair');
+          triggerBtn.classList.remove('is-multi-count', 'is-non-bird');
+        } else {
+          badgeEl.className = 'species-group-multi-label';
+          badgeEl.textContent = `+${checkedGroups.length - 1}`;
+          triggerBtn.classList.add('is-multi-active', 'is-multi-count');
+          triggerBtn.classList.remove('is-multi-pair', 'is-non-bird');
+        }
+
         triggerBtn.setAttribute('aria-pressed', 'true');
         const ariaLabel = t('species_group.multi_selected_aria', {
           count: checkedGroups.length,
@@ -145,7 +138,7 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
       }
 
       if (existingBadge) existingBadge.remove();
-      triggerBtn.classList.remove('is-multi-active');
+      triggerBtn.classList.remove('is-multi-active', 'is-multi-pair', 'is-multi-count');
       const isNonBird = String(primaryGroup?.id || gid) !== '8';
       triggerBtn.classList.toggle('is-non-bird', isNonBird);
       triggerBtn.setAttribute('aria-pressed', String(isNonBird));
@@ -158,7 +151,7 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
 
     // Einkeltval-modus
     if (existingBadge) existingBadge.remove();
-    triggerBtn.classList.remove('is-multi-active');
+    triggerBtn.classList.remove('is-multi-active', 'is-multi-pair', 'is-multi-count');
     if (iconEl && currentGroup && currentGroup.icon) {
       iconEl.textContent = currentGroup.icon;
     }
@@ -572,11 +565,18 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
     menuEl.appendChild(footerEl);
 
     document.body.appendChild(menuEl);
-    document.addEventListener('click', (e) => {
-      if (menuEl && menuEl.style.display !== 'none' && !menuEl.contains(e.target) && !triggerBtn.contains(e.target)) {
-        closeMenu();
-      }
-    });
+    // Fang trykk utanfor menyen i capture-fase slik at òg kart (Leaflet) og
+    // element som stoppar bobling eller manglar click-bobling på mobil lukkar menyen.
+    const handleOutsidePress = (e) => {
+      if (!menuEl || menuEl.style.display === 'none') return;
+      const rawTarget = e.target;
+      const node = rawTarget && rawTarget.nodeType === 3 ? rawTarget.parentNode : rawTarget;
+      if (node && (menuEl.contains(node) || triggerBtn.contains(node))) return;
+      closeMenu();
+    };
+    document.addEventListener('pointerdown', handleOutsidePress, true);
+    document.addEventListener('touchstart', handleOutsidePress, { capture: true, passive: true });
+    document.addEventListener('click', handleOutsidePress, true);
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         if (customizeEl) {

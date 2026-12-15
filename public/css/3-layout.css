@@ -309,20 +309,27 @@ header {
 
 .species-group-toggle.is-multi-active {
   width: auto;
-  padding: 0 9px;
-  gap: 5px;
+  min-width: 44px;
+  padding: 0 7px;
+  gap: 2px;
   background: var(--color-accent-soft);
   border-color: var(--color-accent);
-  font-size: 0.85rem;
+  font-size: 1.05rem;
   font-weight: var(--font-weight-semibold);
   white-space: nowrap;
 }
 
 .species-group-multi-label {
-  font-size: 0.78rem;
-  font-weight: var(--font-weight-semibold);
+  font-size: 0.82rem;
+  font-weight: var(--font-weight-bold, 700);
+  font-variant-numeric: tabular-nums;
   line-height: 1;
   white-space: nowrap;
+}
+
+.species-group-multi-label.is-emoji {
+  font-size: 1.05rem;
+  font-weight: 400;
 }
 
 .species-group-toggle:hover {

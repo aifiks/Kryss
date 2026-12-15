@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.9.1] - 2026-12-15
+### Endra
+- Artsgruppe-ikonet oppe til høgre viser no berre emojiar utan tekst: éin emoji ved éi vald gruppe, begge emojiane ved to valde grupper (t.d. «🦉🐸»), og éin emoji pluss tal ved tre eller fleire grupper (t.d. «🦉+2», «🦉+3»).
+### Retta
+- Trykk utanfor artsgruppemenyen lukkar no menyen pålitelig overalt på sida, inkludert når ein trykkjer på kartet eller område på mobil som ikkje boblar vanlege klikk.
+
 ## [0.9.0] - 2026-12-15
 ### Lagt til
 - Nytt val «Tilpass...» nedst i menyen for artsgrupper, som opnar visinga «Tilpass artsgrupper» med tilbake-knapp.

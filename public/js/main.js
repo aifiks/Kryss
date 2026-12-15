@@ -68,7 +68,7 @@ import {
   syncNetworkModeToServiceWorker,
 } from './offline-db.js?v=v1.75.15';
 import { hentAoMeldinger, totalAoMeldinger } from './ao-messages.js?v=v1.75.5';
-import { initArtsgruppeVelger } from './species-group-nav.js?v=0.9.0';
+import { initArtsgruppeVelger } from './species-group-nav.js?v=0.9.1';
 import { getActiveSearchGroupIds } from './species-group-prefs.js?v=0.9.0';
 import { initModalTastatur } from './modal-tastatur.js?v=v1.75.5';
 import { initTale } from './tale.js?v=0.8.16';

@@ -219,11 +219,12 @@ describe('species-group-nav – artsgruppemeny utan unødig rulling', () => {
     expect(menuItems[0].dataset.groupId).toBe('8');
   });
 
-  it('støttar fleirval i menyen utan automatisk lukking, låser siste hake og viser tydeleg indikator på menyknappen', async () => {
+  it('støttar fleirval i menyen utan automatisk lukking, låser siste hake og viser emojiar / emoji+tal på menyknappen', async () => {
     currentMockGroups = [
       { id: '8', nameNb: 'Fugler', nameNn: 'Fuglar', icon: '🦉', enabled: true },
       { id: '9', nameNb: 'Amfibier og reptiler', nameNn: 'Amfibium og reptil', icon: '🐸', enabled: true },
       { id: '1', nameNb: 'Karplanter', nameNn: 'Karplantar', icon: '🌿', enabled: true },
+      { id: '11', nameNb: 'Pattedyr', nameNn: 'Pattedyr', icon: '🦌', enabled: true },
     ];
     triggerBtn.getBoundingClientRect = () => ({
       top: 12, bottom: 56, left: 316, right: 360, width: 44, height: 44,
@@ -245,42 +246,67 @@ describe('species-group-nav – artsgruppemeny utan unødig rulling', () => {
     const menu = document.querySelector('.species-group-menu');
     expect(menu.style.display).toBe('block');
     const checkboxes = menu.querySelectorAll('input[type="checkbox"].species-group-menu-checkbox');
-    expect(checkboxes.length).toBe(3);
+    expect(checkboxes.length).toBe(4);
 
     const cb8 = menu.querySelector('input[data-group-id="8"]');
     const cb9 = menu.querySelector('input[data-group-id="9"]');
     const cb1 = menu.querySelector('input[data-group-id="1"]');
+    const cb11 = menu.querySelector('input[data-group-id="11"]');
 
-    // Berre '8' er avhuka i starten -> siste hake skal vera låst
+    // 1 vald gruppe: berre éin emoji, ingen tekst, siste hake er låst
     expect(cb8.checked).toBe(true);
     expect(cb8.disabled).toBe(true);
     expect(cb9.checked).toBe(false);
+    expect(triggerBtn.textContent.trim()).toBe('🦉');
 
-    // Huk av '9' og '1' på rad utan at menyen lukkar seg
+    // 2 valde grupper: berre dei to emojiane utan tekst, menyen held seg open
     cb9.checked = true;
     cb9.dispatchEvent(new Event('change', { bubbles: true }));
     expect(menu.style.display).toBe('block');
     expect(cb8.disabled).toBe(false);
+    expect(triggerBtn.classList.contains('is-multi-active')).toBe(true);
+    expect(triggerBtn.textContent.replace(/\s+/g, '')).toBe('🦉🐸');
 
+    // 3 valde grupper: éin emoji +2 utan tekst
     cb1.checked = true;
     cb1.dispatchEvent(new Event('change', { bubbles: true }));
     expect(menu.style.display).toBe('block');
+    expect(triggerBtn.textContent.replace(/\s+/g, '')).toBe('🦉+2');
 
-    expect(JSON.parse(localStorage.getItem(CHECKED_SPECIES_GROUPS_KEY))).toEqual(['8', '9', '1']);
-    expect(triggerBtn.classList.contains('is-multi-active')).toBe(true);
-    const badge = triggerBtn.querySelector('.species-group-multi-label');
-    expect(badge).not.toBeNull();
-    expect(badge.textContent).toBe('Fuglar +2');
+    // 4 valde grupper: éin emoji +3 utan tekst
+    cb11.checked = true;
+    cb11.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(menu.style.display).toBe('block');
+    expect(triggerBtn.textContent.replace(/\s+/g, '')).toBe('🦉+3');
+    expect(JSON.parse(localStorage.getItem(CHECKED_SPECIES_GROUPS_KEY))).toEqual(['8', '9', '1', '11']);
 
-    // Fjern haka på '8' og '1' -> '9' blir siste hake og blir låst
-    cb8.checked = false;
-    cb8.dispatchEvent(new Event('change', { bubbles: true }));
-    cb1.checked = false;
-    cb1.dispatchEvent(new Event('change', { bubbles: true }));
-    expect(cb9.checked).toBe(true);
-    expect(cb9.disabled).toBe(true);
+    // Trykk utanfor menyen på eit element som stoppar bobling (t.d. Leaflet-kart) skal lukka menyen
+    const mapStub = document.createElement('div');
+    mapStub.addEventListener('pointerdown', (e) => e.stopPropagation());
+    mapStub.addEventListener('click', (e) => e.stopPropagation());
+    document.body.appendChild(mapStub);
+    mapStub.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(menu.style.display).toBe('none');
+
+    // Opna igjen og fjern haker ned til berre '9' -> berre 🐸 og låst siste hake
+    triggerBtn.click();
+    expect(menu.style.display).toBe('block');
+    const cb8b = menu.querySelector('input[data-group-id="8"]');
+    const cb9b = menu.querySelector('input[data-group-id="9"]');
+    const cb1b = menu.querySelector('input[data-group-id="1"]');
+    const cb11b = menu.querySelector('input[data-group-id="11"]');
+
+    cb8b.checked = false;
+    cb8b.dispatchEvent(new Event('change', { bubbles: true }));
+    cb1b.checked = false;
+    cb1b.dispatchEvent(new Event('change', { bubbles: true }));
+    cb11b.checked = false;
+    cb11b.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(cb9b.checked).toBe(true);
+    expect(cb9b.disabled).toBe(true);
     expect(triggerBtn.classList.contains('is-multi-active')).toBe(false);
     expect(triggerBtn.querySelector('.species-group-multi-label')).toBeNull();
+    expect(triggerBtn.textContent.trim()).toBe('🐸');
 
     // Slå av fleirval igjen -> vanleg einkeltval-meny
     document.querySelector('.species-group-menu-customize').click();
@@ -290,7 +316,7 @@ describe('species-group-nav – artsgruppemeny utan unødig rulling', () => {
     document.querySelector('.sg-customize-back-btn').click();
 
     triggerBtn.click();
-    expect(menu.querySelectorAll('[role="menuitem"]').length).toBe(3);
+    expect(menu.querySelectorAll('[role="menuitem"]').length).toBe(4);
     expect(menu.querySelectorAll('input[type="checkbox"]').length).toBe(0);
   });
 
