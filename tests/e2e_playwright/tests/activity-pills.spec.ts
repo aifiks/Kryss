@@ -1,10 +1,11 @@
 import { test, expect } from '../fixtures';
 
 const BASE_URL = 'http://localhost:3000';
+const ACTIVE_PILL_SELECTOR = '#felt-activity-grid .felt-act-btn:not(.is-register-direct)';
 
 test.describe('Konfigurerbare Aktivitetspills', () => {
   test.beforeEach(async ({ page }) => {
-    // Tøm localStorage før hver test
+    // Tøm localStorage før kvar test
     await page.goto(BASE_URL);
     await page.evaluate(() => {
       localStorage.clear();
@@ -14,18 +15,18 @@ test.describe('Konfigurerbare Aktivitetspills', () => {
   test('ny bruker får 4 default pills', async ({ page }) => {
     await page.goto(BASE_URL);
 
-    // Vent på at pills rendres
-    await page.waitForSelector('#activity-pills', { timeout: 3000 });
+    // Vent på at synlege aktivitetspills rendrast i tommelmodus
+    await page.waitForSelector(ACTIVE_PILL_SELECTOR, { timeout: 3000 });
 
-    const pills = await page.$$eval('.activity-pill', els =>
-      els.map(el => el.textContent)
+    const pills = await page.$$eval(ACTIVE_PILL_SELECTOR, els =>
+      els.map(el => (el.textContent || '').trim())
     );
 
     expect(pills.length).toBe(4);
     expect(pills[0]).toBe('Stasjonær');
-    expect(pills[1]).toBe('Rastende');
-    expect(pills[2]).toBe('Overflygende');
-    expect(pills[3]).toBe('Næringssøkende');
+    expect(pills[1]).toBe('Rastande');
+    expect(pills[2]).toBe('Overflygande');
+    expect(pills[3]).toBe('Næringssøkjande');
   });
 
   test('migrerer fra gammelt activityPillCount=2', async ({ page }) => {
@@ -36,30 +37,27 @@ test.describe('Konfigurerbare Aktivitetspills', () => {
       localStorage.setItem('activityPillCount', '2');
     });
 
-    // Reload for å trigge migrasjon
+    // Reload for å trigga migrasjon
     await page.reload();
-    await page.waitForSelector('#activity-pills', { timeout: 3000 });
+    await page.waitForSelector(ACTIVE_PILL_SELECTOR, { timeout: 3000 });
 
-    const pills = await page.$$eval('.activity-pill', els =>
-      els.map(el => el.textContent)
+    const pills = await page.$$eval(ACTIVE_PILL_SELECTOR, els =>
+      els.map(el => (el.textContent || '').trim())
     );
 
     expect(pills.length).toBe(2);
     expect(pills[0]).toBe('Stasjonær');
-    expect(pills[1]).toBe('Rastende');
+    expect(pills[1]).toBe('Rastande');
   });
 
   test('settings-siden viser pill-konfigurasjon', async ({ page }) => {
     await page.goto(`${BASE_URL}/settings.html`);
 
-    // Vent på at settings laster
     await page.waitForSelector('#activity-pills-config', { timeout: 5000 });
 
-    // Sjekk at add-knappen finnes
     const addBtn = await page.$('#add-activity-pill');
     expect(addBtn).not.toBeNull();
 
-    // Sjekk at det finnes 4 default pills (dropdowns)
     const rows = await page.$$('.pill-config-row');
     expect(rows.length).toBe(4);
   });
@@ -68,14 +66,11 @@ test.describe('Konfigurerbare Aktivitetspills', () => {
     await page.goto(`${BASE_URL}/settings.html`);
     await page.waitForSelector('#activity-pills-config', { timeout: 5000 });
 
-    // Klikk på "Legg til aktivitet"
     await page.click('#add-activity-pill');
 
-    // Sjekk at det nå er 5 rader
     const rows = await page.$$('.pill-config-row');
     expect(rows.length).toBe(5);
 
-    // Verifiser at endringen lagres i localStorage
     const saved = await page.evaluate(() => {
       const raw = localStorage.getItem('activityPills_v1');
       return raw ? JSON.parse(raw) : null;
@@ -89,17 +84,14 @@ test.describe('Konfigurerbare Aktivitetspills', () => {
     await page.goto(`${BASE_URL}/settings.html`);
     await page.waitForSelector('#activity-pills-config', { timeout: 5000 });
 
-    // Klikk på første slett-knapp (🗑️)
     const deleteButtons = await page.$$('.pill-config-row button');
     if (deleteButtons.length > 0) {
       await deleteButtons[0].click();
     }
 
-    // Sjekk at det nå er 3 rader
     const rows = await page.$$('.pill-config-row');
     expect(rows.length).toBe(3);
 
-    // Verifiser lagring
     const saved = await page.evaluate(() => {
       const raw = localStorage.getItem('activityPills_v1');
       return raw ? JSON.parse(raw) : null;
@@ -108,65 +100,56 @@ test.describe('Konfigurerbare Aktivitetspills', () => {
     expect(saved.pills.length).toBe(3);
   });
 
-  test('maks 6 pills - knapp disables', async ({ page }) => {
+  test('maks 8 pills - knapp disables', async ({ page }) => {
     await page.goto(`${BASE_URL}/settings.html`);
     await page.waitForSelector('#activity-pills-config', { timeout: 5000 });
 
-    // Legg til 2 pills (vi har 4 default, så totalt blir 6)
-    await page.click('#add-activity-pill');
-    await page.click('#add-activity-pill');
+    // Legg til 4 pills (me har 4 default, så totalt blir 8)
+    for (let i = 0; i < 4; i++) {
+      await page.click('#add-activity-pill');
+    }
 
-    // Sjekk at knappen nå er disabled
     const addBtn = await page.$('#add-activity-pill');
     const isDisabled = await addBtn?.isDisabled();
     expect(isDisabled).toBe(true);
 
-    // Sjekk tekst
     const btnText = await addBtn?.textContent();
-    expect(btnText).toContain('Maks 6 aktiviteter');
+    expect(btnText).toMatch(/Maks 8 aktivitet(ar|er)/);
   });
 
   test('endringer i settings reflekteres på index.html', async ({ page }) => {
     await page.goto(`${BASE_URL}/settings.html`);
     await page.waitForSelector('#activity-pills-config', { timeout: 5000 });
 
-    // Endre første dropdown til "Sang/spill"
+    // Endre første dropdown til «Song/spel» (value 52)
     const firstSelect = await page.$('.pill-config-row select');
     if (firstSelect) {
-      await firstSelect.selectOption({ label: 'Sang/spill' });
+      await firstSelect.selectOption({ value: '52' });
     }
 
-    // Vent litt for at lagring skal skje
     await page.waitForTimeout(200);
 
-    // Gå til index.html
     await page.goto(BASE_URL);
-    await page.waitForSelector('#activity-pills', { timeout: 3000 });
+    await page.waitForSelector(ACTIVE_PILL_SELECTOR, { timeout: 3000 });
 
-    // Sjekk at første pill er "Sang/spill"
-    const firstPill = await page.$eval('.activity-pill', el => el.textContent);
-    expect(firstPill).toBe('Sang/spill');
+    const firstPill = await page.$eval(ACTIVE_PILL_SELECTOR, el => (el.textContent || '').trim());
+    expect(firstPill).toBe('Song/spel');
   });
 
   test('0 pills - ingen pills vises', async ({ page }) => {
     await page.goto(`${BASE_URL}/settings.html`);
     await page.waitForSelector('#activity-pills-config', { timeout: 5000 });
 
-    // Fjern alle pills
     const deleteButtons = await page.$$('.pill-config-row button');
     for (const btn of deleteButtons) {
       await btn.click();
-      await page.waitForTimeout(100); // Vent litt mellom hver
+      await page.waitForTimeout(100);
     }
 
-    // Gå til index.html
     await page.goto(BASE_URL);
+    await page.waitForSelector('#felt-activity-grid', { timeout: 3000 });
 
-    // Sjekk at container finnes men er tom
-    const container = await page.$('#activity-pills');
-    const pillCount = await page.$$eval('.activity-pill', els => els.length);
-
-    expect(container).not.toBeNull();
+    const pillCount = await page.$$eval(ACTIVE_PILL_SELECTOR, els => els.length);
     expect(pillCount).toBe(0);
   });
 });
