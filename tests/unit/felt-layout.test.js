@@ -1651,7 +1651,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     const arterHtml = fs.readFileSync(path.resolve(__dirname, '../../public/arter.html'), 'utf-8');
     const omHtml = fs.readFileSync(path.resolve(__dirname, '../../public/om.html'), 'utf-8');
     const manifestJson = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/manifest.json'), 'utf-8'));
-    expect(manifestJson.background_color).toBe('#ffffff');
+    expect(manifestJson.background_color).toBe('#1a1a18');
     expect(indexHtml).toContain('src="/img/vipe-logo.png"');
     expect(arterHtml).toContain('src="/img/vipe-logo.png"');
     expect(omHtml).toContain('src="/img/vipe-logo.png"');
