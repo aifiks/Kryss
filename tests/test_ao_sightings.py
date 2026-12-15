@@ -778,3 +778,16 @@ def test_post_count_sender_aldri_logintoken_cookie(monkeypatch):
     assert 'logintoken' not in sett['cookies']
     assert sett['cookies']['.ASPXAUTHNO'] == 'COOKIE'
 
+
+def test_nullstiller_arvet_from_og_to_date():
+    """Arva FromDate/ToDate (kort prefiks i AO2) må tømast så LastNumberOfDays gjeld."""
+    fields = [
+        ('StoredSearchCriterias.SearchCriterias.FromDate', '01.11.2026'),
+        ('StoredSearchCriterias.SearchCriterias.ToDate', '15.12.2026'),
+        (KRIT + 'LastNumberOfDays', '31'),
+    ]
+    ut = dict(_nullstill_arvede_kriterier(fields))
+
+    assert ut['StoredSearchCriterias.SearchCriterias.FromDate'] == ''
+    assert ut['StoredSearchCriterias.SearchCriterias.ToDate'] == ''
+    assert ut[KRIT + 'LastNumberOfDays'] == '31'

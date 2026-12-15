@@ -1,5 +1,10 @@
 # Endringslogg – Kryss
 
+## [0.8.15] - 2026-12-15
+### Retta
+- Retta datofilteret i «Tidlegare sende» slik at valt tal dagar (standard 2 dagar) faktisk blir respektert mot Artsobservasjonar: AO3-søket brukar no `lastNumberOfDays` i staden for feltnamn tenaren ignorerte, og arva frå-/til-dato i AO2 blir nullstilt.
+- Konverterer no AO3 sine UTC-tidspunkt for `startDate` til norsk dato (`Europe/Oslo`) slik at funn ikkje hamnar på dagen før i «Tidlegare sende».
+
 ## [0.8.14] - 2026-12-15
 ### Endra
 - Endra namnet frå «storekart» til «fullskjermkart» i omvisinga, kode og dokumentasjon.

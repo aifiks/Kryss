@@ -394,3 +394,52 @@ def test_ao3_private_lokaliteter_hentar_koordinatar_fra_geometry(monkeypatch):
     assert svar['sites'][0]['lon'] == 5.13
 
 
+def test_ao3_mine_funn_brukar_last_number_of_days_og_norsk_dato(monkeypatch):
+    """SearchAsList må senda lastNumberOfDays (ikkje startDate/endDate) og konvertera UTC-dato til norsk dato."""
+    sendt_payloads = []
+
+    def handter(req):
+        if req.url.path == '/core/SightingSearch/SearchAsList':
+            sendt_payloads.append(json.loads(req.content))
+            return httpx.Response(200, json={
+                'totalCount': 2,
+                'sightings': [
+                    {
+                        'sightingId': 9101,
+                        'taxon': {'id': 4372, 'vernacularName': {'name': 'kjøttmeis'}, 'scientificName': {'name': 'Parus major'}},
+                        'site': {'id': 10, 'name': 'Byparken'},
+                        'reporter': {'id': 17, 'userAlias': 'rep'},
+                        'observers': [{'id': 17, 'userAlias': 'rep'}],
+                        'quantity': 1,
+                        # Vintertid (CET, UTC+1): 2026-12-14T23:00:00Z = 2026-12-15 i Noreg
+                        'startDate': '2026-12-14T23:00:00Z',
+                        'startTime': '09:00',
+                        'hasImages': False,
+                    },
+                    {
+                        'sightingId': 9102,
+                        'taxon': {'id': 4372, 'vernacularName': {'name': 'kjøttmeis'}, 'scientificName': {'name': 'Parus major'}},
+                        'site': {'id': 10, 'name': 'Byparken'},
+                        'reporter': {'id': 17, 'userAlias': 'rep'},
+                        'observers': [{'id': 17, 'userAlias': 'rep'}],
+                        'quantity': 2,
+                        # Sommartid (CEST, UTC+2): 2026-06-14T22:00:00Z = 2026-06-15 i Noreg
+                        'startDate': '2026-06-14T22:00:00Z',
+                        'startTime': '10:00',
+                        'hasImages': False,
+                    },
+                ],
+            })
+        return httpx.Response(404)
+
+    _mock_klient(monkeypatch, handter)
+    res = ao3_api.hent_ao3_mine_funn({'s': 'ok'}, 17, days=2)
+
+    assert len(sendt_payloads) == 1
+    sp = sendt_payloads[0]['searchParameters']
+    assert sp == {'myObservations': True, 'lastNumberOfDays': 2}
+    assert 'startDate' not in sp
+    assert 'endDate' not in sp
+    assert 'speciesGroupIds' not in sp
+    assert res['sightings'][0]['date'] == '2026-12-15'
+    assert res['sightings'][1]['date'] == '2026-06-15'

@@ -1,6 +1,6 @@
 {
   "name": "fugleobservasjoner",
-  "version": "0.8.14",
+  "version": "0.8.15",
   "private": true,
   "scripts": {
     "dev": "(python3 -c 'import httpx, dotenv, user_agents, supabase, tzdata, pywebpush' 2>/dev/null || (PIP_BREAK_SYSTEM_PACKAGES=1 sh -c '(python3 -m pip --version >/dev/null 2>&1 || (python3 -c \"import urllib.request; urllib.request.urlretrieve(\\\"https://bootstrap.pypa.io/get-pip.py\\\", \\\"/tmp/get-pip.py\\\")\" && python3 /tmp/get-pip.py -q && rm -f /tmp/get-pip.py)) && python3 -m pip install -q -r requirements.txt')) && PORT=${DEFAULT_APP_PORT:-3000} exec python3 server.py",

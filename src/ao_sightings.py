@@ -75,7 +75,11 @@ _NEUTRALE_KRITERIER = {
     'SelectedItems': '', 'SelectedItems_Select': '-1',
     'OtherAreas': '', 'OtherAreas_Selector_Value': '', 'OtherAreas_Selector_Text': '',
     'BoundingGeometryByWkt': '',
-    # Tid utover `LastNumberOfDays`, som vi setter selv
+    # Tid utover `LastNumberOfDays`, som vi setter selv.
+    # `FromDate`/`ToDate` finst i AO2 sin rå HTML med kort prefiks
+    # (`StoredSearchCriterias.SearchCriterias.FromDate`) og overstyrer
+    # `LastNumberOfDays` dersom dei står att frå eit tidlegare søk.
+    'FromDate': '', 'ToDate': '',
     'FromYear': '', 'ToYear': '', 'FromMonth': '-1', 'ToMonth': '-1',
     'FromRegisterDate': '', 'ToRegisterDate': '', 'UsePeriodForAllYears': 'false',
     # Egenskaper ved funnet. `RuleViolationFilter=30` («vis bare funn med advarsel»)

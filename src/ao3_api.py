@@ -232,6 +232,20 @@ def _dato_utc_iso(dato_str):
     return lokal.astimezone(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
 
 
+def _iso_dato_norsk(verdi):
+    """Gjer AO3 sin startDate (t.d. '2026-12-14T23:00:00Z' eller '2026-06-01') om til norsk YYYY-MM-DD."""
+    tekst = str(verdi or '').strip()
+    if not tekst:
+        return ''
+    if 'T' in tekst and (tekst.endswith('Z') or '+' in tekst[10:] or '-' in tekst[10:]):
+        try:
+            dt = datetime.fromisoformat(tekst.replace('Z', '+00:00'))
+            return dt.astimezone(_OSLO).date().isoformat()
+        except ValueError:
+            pass
+    return tekst[:10]
+
+
 @lru_cache(maxsize=8)
 def _omvende_verdilister(gruppe_id=8):
     """Speglvending av `_verdilister` (id -> norsk tekst) for å visa detaljar frå AO3."""
@@ -471,7 +485,7 @@ def hent_ao3_artsliste(ao3_cookies, ao3_user_id, aar=None):
                         'taxonId': tid,
                         'navn': str(rad.get('vernacularName') or '').strip(),
                         'latin': str(rad.get('scientificName') or '').strip(),
-                        'dato': str(rad.get('startDate') or '')[:10],
+                        'dato': _iso_dato_norsk(rad.get('startDate')),
                     })
                 if not rader or len(arter) >= totalt or len(rader) < side_storrelse:
                     break
@@ -803,7 +817,7 @@ def _formater_sok_rad(rad, ao3_user_id):
         'scientificName': str((takson.get('scientificName') or {}).get('name') or '').strip(),
         'quantity': '' if rad.get('quantity') is None else str(rad.get('quantity')),
         'activity': '',
-        'date': str(rad.get('startDate') or '')[:10],
+        'date': _iso_dato_norsk(rad.get('startDate')),
         'time': tid_tekst,
         'siteName': str(lok.get('name') or '').strip(),
         'siteId': lok.get('id'),
@@ -829,8 +843,6 @@ def hent_ao3_mine_funn(ao3_cookies, ao3_user_id, days=DEFAULT_DAYS, limit=DEFAUL
     except Exception:
         return {'sightings': [], 'total': 0, 'truncated': False}
 
-    slutt = datetime.now(_OSLO).date()
-    start = slutt - timedelta(days=dager)
     funn = []
     totalt = None
     side = 1
@@ -840,12 +852,12 @@ def hent_ao3_mine_funn(ao3_cookies, ao3_user_id, days=DEFAULT_DAYS, limit=DEFAUL
     try:
         with _klient(ao3_cookies, timeout=20) as klient:
             while len(funn) < grense and side <= 10:
+                # AO3 SearchAsList bruker `lastNumberOfDays` (ikkje `startDate`/`endDate`,
+                # som blir ignorerte av serveren og gir alle funn tilbake i tid).
                 payload = {
                     'searchParameters': {
-                        'speciesGroupIds': [8],
                         'myObservations': True,
-                        'startDate': _dato_utc_iso(start.isoformat()),
-                        'endDate': _dato_utc_iso(slutt.isoformat()),
+                        'lastNumberOfDays': dager,
                     },
                     'pagination': {'pageNumber': side, 'pageSize': side_storrelse},
                     'sortOrder': {'sortBy': 'StartDate', 'sortDescending': True},
@@ -913,7 +925,7 @@ def hent_ao3_funn_detaljer(ao3_cookies, ao3_user_id, sighting_id):
         lok = detalj.get('site') or {}
         gruppe_id = int(takson.get('speciesGroupId') or 8)
         akt_map, ald_map, kjo_map = _omvende_verdilister(gruppe_id)
-        iso = str(detalj.get('startDate') or '')[:10]
+        iso = _iso_dato_norsk(detalj.get('startDate'))
         if len(iso) == 10 and iso.count('-') == 2:
             ar, md, dg = iso.split('-')
             dato_ddmmyyyy = f'{dg}.{md}.{ar}'
@@ -989,7 +1001,7 @@ def _gjelder_ao3_gruppe(detalj, expected_group):
     if not isinstance(expected_group, dict) or not detalj:
         return False
     rad_lik = {
-        'UniversalDate': str(detalj.get('startDate') or '')[:10],
+        'UniversalDate': _iso_dato_norsk(detalj.get('startDate')),
         'SiteId': (detalj.get('site') or {}).get('id'),
     }
     return gjelder_gruppe(rad_lik, expected_group)

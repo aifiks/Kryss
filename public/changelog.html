@@ -173,16 +173,28 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.8.14" />
+    <link rel="stylesheet" href="/style.css?v=0.8.15" />
   </head>
   <body>
-    <script src="/js/theme.js?v=0.8.14"></script>
+    <script src="/js/theme.js?v=0.8.15"></script>
     <div class="shell">
       <div class="card">
         <header>
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.15</span>
+            <span class="version-date">2026-12-15</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Retta datofilteret i «Tidlegare sende» slik at valt tal dagar (standard 2 dagar) faktisk blir respektert mot Artsobservasjonar: AO3-søket brukar no <code>lastNumberOfDays</code> i staden for feltnamn tenaren ignorerte, og arva frå-/til-dato i AO2 blir nullstilt.</li>
+            <li>Konverterer no AO3 sine UTC-tidspunkt for <code>startDate</code> til norsk dato (<code>Europe/Oslo</code>) slik at funn ikkje hamnar på dagen før i «Tidlegare sende».</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">
