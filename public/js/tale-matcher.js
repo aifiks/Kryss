@@ -245,8 +245,43 @@ export function normalizeNorwegianSpeech(rawText, options = {}) {
 
     const normalized = tokens.join(' ').trim();
     const compact = tokens.join('');
+    const charMask = computePhoneticCharMask(compact);
 
-    return { normalized, compact, tokens };
+    return { normalized, compact, tokens, charMask };
+}
+
+/**
+ * Rask 32-bits fonetisk teiknklasse-bitmaske for O(1) grovfiltrering før
+ * Levenshtein/fonetisk redigeringsavstand. Grupperer dei same konsonant-
+ * og vokalpara som phoneticEditDistance() (b/p, d/t, g/k, f/v, s/z/c, e/æ, o/å).
+ *
+ * @param {string} compact
+ * @returns {number}
+ */
+function computePhoneticCharMask(compact) {
+    let mask = 0;
+    for (let i = 0; i < compact.length; i++) {
+        const c = compact.charCodeAt(i);
+        let bit = 28;
+        if (c === 98 || c === 112) bit = 1;       // b, p
+        else if (c === 100 || c === 116) bit = 3; // d, t
+        else if (c === 103 || c === 107) bit = 6; // g, k
+        else if (c === 102 || c === 118) bit = 5; // f, v
+        else if (c === 115 || c === 122 || c === 99) bit = 18; // s, z, c
+        else if (c === 101 || c === 230) bit = 4; // e, æ
+        else if (c === 111 || c === 229) bit = 14; // o, å
+        else if (c === 248) bit = 26;             // ø
+        else if (c >= 97 && c <= 122) bit = c - 97;
+        else if (c >= 48 && c <= 57) bit = 27;
+        mask |= (1 << bit);
+    }
+    return mask;
+}
+
+function popcount32(x) {
+    x = x - ((x >>> 1) & 0x55555555);
+    x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+    return (((x + (x >>> 4)) & 0x0F0F0F0F) * 0x01010101) >>> 24;
 }
 
 /**
@@ -279,6 +314,11 @@ function stripNorwegianSuffix(word, mode) {
  * @param {string} b
  * @returns {number}
  */
+let _levPrev = new Int32Array(256);
+let _levCurr = new Int32Array(256);
+let _phonPrev = new Float64Array(256);
+let _phonCurr = new Float64Array(256);
+
 export function levenshteinDistance(a, b) {
     if (a === b) return 0;
     if (!a.length) return b.length;
@@ -292,8 +332,12 @@ export function levenshteinDistance(a, b) {
     }
 
     const bLen = b.length;
-    let prev = new Int32Array(bLen + 1);
-    let curr = new Int32Array(bLen + 1);
+    if (_levPrev.length <= bLen) {
+        _levPrev = new Int32Array(bLen + 64);
+        _levCurr = new Int32Array(bLen + 64);
+    }
+    let prev = _levPrev;
+    let curr = _levCurr;
 
     for (let j = 0; j <= bLen; j++) {
         prev[j] = j;
@@ -317,8 +361,8 @@ export function levenshteinDistance(a, b) {
     return prev[bLen];
 }
 
-const VOWELS = new Set(['a', 'e', 'i', 'o', 'u', 'y', 'æ', 'ø', 'å']);
-const PHONETIC_PAIR_COSTS = new Map([
+const VOWEL_CODES = new Set([97, 101, 105, 111, 117, 121, 230, 248, 229]); // a, e, i, o, u, y, æ, ø, å
+const PHONETIC_PAIR_CODE_COSTS = new Map([
     // Stemt / ustemt par (nesten identiske ved hvisking og svak uttale)
     ['g:k', 0.25], ['k:g', 0.25],
     ['b:p', 0.25], ['p:b', 0.25],
@@ -345,13 +389,13 @@ const PHONETIC_PAIR_COSTS = new Map([
     ['m:n', 0.45], ['n:m', 0.45],
     ['g:j', 0.50], ['j:g', 0.50],
     ['i:j', 0.40], ['j:i', 0.40],
-]);
+].map(([pair, cost]) => [(pair.charCodeAt(0) << 16) | pair.charCodeAt(2), cost]));
 
-function phoneticSubCost(a, b) {
-    if (a === b) return 0;
-    const pair = PHONETIC_PAIR_COSTS.get(`${a}:${b}`);
+function phoneticSubCostCode(ca, cb) {
+    if (ca === cb) return 0;
+    const pair = PHONETIC_PAIR_CODE_COSTS.get((ca << 16) | cb);
     if (pair !== undefined) return pair;
-    if (VOWELS.has(a) && VOWELS.has(b)) return 0.55;
+    if (VOWEL_CODES.has(ca) && VOWEL_CODES.has(cb)) return 0.55;
     return 1.0;
 }
 
@@ -369,21 +413,26 @@ export function phoneticEditDistance(a, b) {
     if (!b.length) return a.length;
 
     const bLen = b.length;
-    let prev = new Float64Array(bLen + 1);
-    let curr = new Float64Array(bLen + 1);
+    if (_phonPrev.length <= bLen) {
+        _phonPrev = new Float64Array(bLen + 64);
+        _phonCurr = new Float64Array(bLen + 64);
+    }
+    let prev = _phonPrev;
+    let curr = _phonCurr;
 
+    prev[0] = 0;
     for (let j = 1; j <= bLen; j++) {
-        prev[j] = prev[j - 1] + (b[j - 1] === 'h' ? 0.5 : 1.0);
+        prev[j] = prev[j - 1] + (b.charCodeAt(j - 1) === 104 ? 0.5 : 1.0); // 'h' = 104
     }
 
     for (let i = 1; i <= a.length; i++) {
-        const chA = a[i - 1];
-        const delCost = chA === 'h' ? 0.5 : 1.0;
+        const ca = a.charCodeAt(i - 1);
+        const delCost = ca === 104 ? 0.5 : 1.0;
         curr[0] = prev[0] + delCost;
         for (let j = 1; j <= bLen; j++) {
-            const chB = b[j - 1];
-            const insCost = chB === 'h' ? 0.5 : 1.0;
-            const sub = prev[j - 1] + phoneticSubCost(chA, chB);
+            const cb = b.charCodeAt(j - 1);
+            const insCost = cb === 104 ? 0.5 : 1.0;
+            const sub = prev[j - 1] + phoneticSubCostCode(ca, cb);
             const del = prev[j] + delCost;
             const ins = curr[j - 1] + insCost;
             curr[j] = del < ins ? (del < sub ? del : sub) : (ins < sub ? ins : sub);
@@ -457,8 +506,31 @@ export function fuzzyScore(queryNorm, targetNorm, rawQueryLower = '', rawTargetL
         return 0.99;
     }
 
+    // Rask grovfiltrering når ingen delstreng/prefiks kan slå inn:
+    // hopp over tung O(n*m) DP når lengdeforholdet eller teiknoverlappen gjer >= 0.42 umogleg.
+    const qLen = queryNorm.compact.length;
+    const tLen = targetNorm.compact.length;
+    const minLen = qLen < tLen ? qLen : tLen;
+    const maxLen = qLen > tLen ? qLen : tLen;
+    const canPhrase = qLen > tLen && tLen >= 4 && queryNorm.normalized.includes(targetNorm.normalized);
+    const canPrefix = qLen >= 4 && targetNorm.compact.startsWith(queryNorm.compact);
+    if (!canPhrase && !canPrefix) {
+        if (queryNorm.tokens.length === 1 && targetNorm.tokens.length === 1 && minLen / maxLen < 0.25) {
+            return 0;
+        }
+        if (minLen >= 4 && queryNorm.charMask && targetNorm.charMask) {
+            const shared = popcount32(queryNorm.charMask & targetNorm.charMask);
+            if (shared <= 1) {
+                return 0;
+            }
+            const qBits = popcount32(queryNorm.charMask);
+            if (qBits >= 5 && shared / qBits < 0.30) {
+                return 0;
+            }
+        }
+    }
+
     // 1. Compact Levenshtein + norsk fonetisk redigeringsavstand
-    const maxLen = Math.max(queryNorm.compact.length, targetNorm.compact.length);
     const dist = levenshteinDistance(queryNorm.compact, targetNorm.compact);
     const rawLevenshtein = Math.max(0, 1 - dist / maxLen);
 
@@ -838,6 +910,15 @@ export function matchSpeciesTranscript(transcript, speciesListOrTargets, options
             }
         }
 
+        if (textScore === 0 && !alwaysPickBest) {
+            continue;
+        }
+        // Når me har eit svakt treff (< minScore), hopp over tung sesong- og objektallokering
+        // så lenge me allereie har minst éin kandidat over minScore.
+        if (textScore < minScore && scoredAboveMin.length > 0) {
+            continue;
+        }
+
         const seasonEval = month
             ? evaluateSpeciesSeasonality(target, month, seasonalContext)
             : { multiplier: 1.0, status: 'in_season', category: 'year_round', locallyConfirmed: false };
@@ -873,8 +954,7 @@ export function matchSpeciesTranscript(transcript, speciesListOrTargets, options
 
         if (textScore >= minScore || seasonalScore >= minScore) {
             scoredAboveMin.push(entry);
-        }
-        if (alwaysPickBest) {
+        } else if (alwaysPickBest) {
             allScored.push(entry);
         }
     }
@@ -961,6 +1041,23 @@ export function matchSpeciesTranscript(transcript, speciesListOrTargets, options
     };
 }
 
+const localityNormCache = new Map();
+
+function getCachedLocalityNorm(variant) {
+    let cached = localityNormCache.get(variant);
+    if (!cached) {
+        cached = {
+            rawLower: variant.toLowerCase(),
+            norm: normalizeNorwegianSpeech(variant, { mode: 'locality' }),
+        };
+        if (localityNormCache.size > 5000) {
+            localityNormCache.clear();
+        }
+        localityNormCache.set(variant, cached);
+    }
+    return cached;
+}
+
 /**
  * Matcher en tale-transkripsjon mot aktive/nære/nedlastede lokaliteter (Modus B).
  *
@@ -1008,8 +1105,8 @@ export function matchLocalityTranscript(transcript, localities, options = {}) {
         let bestScore = 0;
         let matchedVariant = name;
         for (const variant of variants) {
-            const norm = normalizeNorwegianSpeech(variant, { mode: 'locality' });
-            const s = fuzzyScore(queryNorm, norm, rawLower, variant.toLowerCase());
+            const cached = getCachedLocalityNorm(variant);
+            const s = fuzzyScore(queryNorm, cached.norm, rawLower, cached.rawLower);
             if (s > bestScore) {
                 bestScore = s;
                 matchedVariant = variant;

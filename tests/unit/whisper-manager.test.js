@@ -143,10 +143,12 @@ describe('whisper-manager kontekstprompter og formatering', () => {
     expect(primary.max_new_tokens).toBe(WHISPER_DECODE_OPTIONS.max_new_tokens);
     expect(fallback.prompt_ids).toBeUndefined();
 
-    // q8 skal kjøre på WASM, aldri WebGPU (unngår NaN-logits -> '!' x 448)
+    // WebGPU brukar fp16 (når shader-f16) eller q4, aldri q8 (unngår NaN-logits); WASM brukar q8
     const workerSrc = readFileSync(resolve(process.cwd(), 'public/js/whisper-worker.js'), 'utf8');
-    expect(workerSrc).not.toContain("device: 'webgpu'");
-    expect(workerSrc).not.toContain("tryDevice('webgpu')");
+    expect(workerSrc).toContain("device: 'webgpu', dtype: 'fp16'");
+    expect(workerSrc).toContain("device: 'webgpu', dtype: 'q4'");
+    expect(workerSrc).toContain("device: 'wasm', dtype: 'q8'");
+    expect(workerSrc).not.toContain("device: 'webgpu', dtype: 'q8'");
   });
 });
 

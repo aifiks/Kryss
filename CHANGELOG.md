@@ -1,5 +1,12 @@
 # Endringslogg – Kryss
 
+## [0.13.0] - 2026-12-15
+### Endra
+- **Raskare lokal talegjenkjenning:** Aktivert WebGPU-akselerasjon (`fp16` på både encoder og decoder når GPU-en støttar `shader-f16`, med fallback til `q4` eller `wasm`/`q8`) for `nb-whisper-base-ONNX` utan å senka presisjonen.
+- **WASM-multithreading som fallback:** Lagt til `Cross-Origin-Opener-Policy: same-origin` og `Cross-Origin-Embedder-Policy: credentialless` i serveren, så WASM-motoren kan bruka fleire CPU-trådar når WebGPU ikkje er tilgjengeleg.
+- **Lett idle-warmup og tidsmåling:** Førehandsvarmar talemodellen med eit kort stille klipp når hovud-UI/kart er ferdig lasta (berre når modellen er lasta ned og aktivert), loggar tidsbruk per steg til konsollen, og viser aktiv backend i innstillingane.
+- **Raskare arts- og lokalitetsmatching:** Gjenbruk av DP-buffer og talnøklar i `tale-matcher.js`, grovfiltrering og caching av normaliserte lokalitetar halverer matchingtida på store artslister som sommarfuglar og biller med identisk rangering.
+
 ## [0.12.1] - 2026-12-15
 ### Endra
 - Rydda opp i repoet etter forken frå `enkel-ao`: fjerna gamle ugle-logoar, ubrukte nyheits- og reklamebilete, utdaterte deploy-oppsett og `enkel-ao`-dokumentasjon, og oppdatert alle domene- og apprereferansar til Kryss (`kryss.ifix.no`).

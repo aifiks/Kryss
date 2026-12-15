@@ -306,6 +306,8 @@ export async function getWhisperModelStatus(options = {}) {
     cachedBytes: cachedBytes || (verifiedReady ? Number(meta?.bytes) || 0 : 0),
     fileCount,
     device: verifiedReady ? (meta?.device || null) : null,
+    dtype: verifiedReady ? (meta?.dtype || null) : null,
+    numThreads: verifiedReady ? (Number(meta?.numThreads) || 1) : 1,
     downloadedAt: verifiedReady ? (meta?.downloadedAt || null) : null,
   };
 }
@@ -460,9 +462,23 @@ export function warmUpWhisperWorker() {
   if (activeWarmUpPromise) {
     return activeWarmUpPromise;
   }
-  activeWarmUpPromise = sendWorkerRequest({ type: 'preload' })
-    .then(() => {
+  activeWarmUpPromise = sendWorkerRequest({ type: 'preload', warmup: true })
+    .then((res) => {
       workerWarmedUp = true;
+      const existing = readStoredWhisperMeta();
+      if (existing && existing.ready) {
+        writeStoredWhisperMeta({
+          ...existing,
+          device: res?.device || existing.device || 'wasm',
+          dtype: res?.dtype || existing.dtype || null,
+          numThreads: Number(res?.numThreads) || existing.numThreads || 1,
+        });
+      }
+      if (res?.device) {
+        console.info(
+          `[Kryss Tale] Warmup ferdig (${res.device}${res.dtype ? `, ${res.dtype}` : ''}, ${res.numThreads || 1} tråd(ar), ${res.warmupMs || 0} ms)`
+        );
+      }
     })
     .catch(() => {
       // Ignorer forhåndslastingsfeil; vanlig transkripsjon vil håndtere eventuelle feil
@@ -478,7 +494,7 @@ export function warmUpWhisperWorker() {
  * i bakgrunnen via Web Worker.
  *
  * @param {{ onProgress?: (p: { percent: number, loadedBytes: number, totalBytes: number, loadedMB: string, totalMB: string, file: string, status: string }) => void }} [options]
- * @returns {Promise<{ device: 'webgpu'|'wasm', totalBytes: number, modelId: string }>}
+ * @returns {Promise<{ device: 'webgpu'|'wasm', dtype?: string, numThreads?: number, totalBytes: number, modelId: string }>}
  */
 export function downloadWhisperModel(options = {}) {
   if (activeDownloadPromise) {
@@ -491,7 +507,7 @@ export function downloadWhisperModel(options = {}) {
   lastDownloadProgress = { percent: 0, loadedBytes: 0, totalBytes: 0, file: '', status: 'initiate' };
   dispatchWhisperStatusChanged({ status: 'downloading' });
 
-  activeDownloadPromise = sendWorkerRequest({ type: 'preload' }, { onProgress })
+  activeDownloadPromise = sendWorkerRequest({ type: 'preload', warmup: false }, { onProgress })
     .then((res) => {
       const totalBytes = Number(res?.totalBytes) || lastDownloadProgress.totalBytes || 0;
       const meta = {
@@ -499,12 +515,16 @@ export function downloadWhisperModel(options = {}) {
         modelId: WHISPER_MODEL_ID,
         bytes: totalBytes,
         device: res?.device || 'wasm',
+        dtype: res?.dtype || null,
+        numThreads: Number(res?.numThreads) || 1,
         downloadedAt: new Date().toISOString(),
       };
       writeStoredWhisperMeta(meta);
       dispatchWhisperStatusChanged({ status: 'ready', ...meta });
       return {
         device: meta.device,
+        dtype: meta.dtype,
+        numThreads: meta.numThreads,
         totalBytes: meta.bytes,
         modelId: WHISPER_MODEL_ID,
       };
@@ -644,6 +664,8 @@ export async function transcribeAudioWithWhisper(audioFloat32Array, options = {}
   return {
     text: String(res?.text || '').trim(),
     device: res?.device || 'wasm',
+    dtype: res?.dtype || 'q8',
+    numThreads: Number(res?.numThreads) || 1,
     durationMs: Number(res?.durationMs) || 0,
     initialPrompt,
   };

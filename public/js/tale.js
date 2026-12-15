@@ -1634,7 +1634,11 @@ export function initTale(ctx) {
     visBoble(t('tale.transcribing'), false, 0);
 
     try {
+      const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
       const { audio } = await resultPromise;
+      const tResampleEnd = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const resampleMs = Math.max(0, Math.round(tResampleEnd - t0));
+
       const mode = felt === 'lokasjon' ? 'locality' : 'species';
       const localities = mode === 'locality' ? await hentLokalitetListe() : [];
       const { state, dom } = ctx || {};
@@ -1686,7 +1690,7 @@ export function initTale(ctx) {
         localSpeciesNames = fraObs;
       }
 
-      const { text } = await transcribeAudioWithWhisper(audio, {
+      const { text, device, dtype, numThreads, durationMs } = await transcribeAudioWithWhisper(audio, {
         mode,
         localities,
         month,
@@ -1701,15 +1705,24 @@ export function initTale(ctx) {
 
       const trimmed = String(text || '').trim();
       if (!trimmed) {
+        console.info(
+          `[Kryss Tale] ${device} (${dtype}, ${numThreads} tråd(ar)) | opptak/resampling: ${resampleMs} ms | inferens: ${durationMs} ms | resultat: tomt`
+        );
         visBoble(t('tale.heard_nothing'), true);
         return;
       }
 
+      const tMatchStart = typeof performance !== 'undefined' ? performance.now() : Date.now();
       if (mode === 'locality') {
         await anvendLokalitetResultat(trimmed, localities);
       } else {
         await anvendWhisperArtResultat(trimmed);
       }
+      const tMatchEnd = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const matchMs = Math.max(0, Math.round(tMatchEnd - tMatchStart));
+      console.info(
+        `[Kryss Tale] ${device} (${dtype}, ${numThreads} tråd(ar)) | opptak/resampling: ${resampleMs} ms | inferens: ${durationMs} ms | matching: ${matchMs} ms | «${trimmed}»`
+      );
     } catch (err) {
       whisperTenker = false;
       settTilstand('klar');
@@ -2109,6 +2122,27 @@ export function initTale(ctx) {
     aktivFelt = felt;
     startWebSpeechGjenkjenning();
   });
+
+  // Førehandsvarm lokal talemodell først etter at hovud-UI/kart er ferdig lasta,
+  // og berre når modellen allereie er lasta ned og talefunksjonen er aktivert.
+  if (typeof window !== 'undefined' && isWhisperModelReady()) {
+    let taleAktiv = true;
+    try { taleAktiv = localStorage.getItem('taleKommandoer_v1') !== '0'; } catch { /* */ }
+    if (taleAktiv) {
+      const startIdleWarmup = () => {
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(() => { void warmUpWhisperWorker(); }, { timeout: 2500 });
+        } else {
+          setTimeout(() => { void warmUpWhisperWorker(); }, 1500);
+        }
+      };
+      if (document.readyState === 'complete') {
+        setTimeout(startIdleWarmup, 400);
+      } else {
+        window.addEventListener('load', () => setTimeout(startIdleWarmup, 400), { once: true });
+      }
+    }
+  }
 
   settTilstand('klar');
 }

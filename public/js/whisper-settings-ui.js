@@ -74,9 +74,18 @@ export function initWhisperSettingsUI(root = document) {
 
         if (sizeInfo) {
             if (status === 'ready' && cachedBytes > 0) {
-                sizeInfo.textContent = t('settings.whisper.cached_size', {
+                const baseText = t('settings.whisper.cached_size', {
                     mb: formatMbNo(cachedBytes),
                 });
+                const dev = currentState.device;
+                const dtype = currentState.dtype;
+                const threads = currentState.numThreads;
+                const backendParts = [];
+                if (dev) {
+                    const fmt = dtype ? `${dev} (${dtype})` : dev;
+                    backendParts.push(dev === 'wasm' && threads > 1 ? `${fmt}, ${threads} trådar` : fmt);
+                }
+                sizeInfo.textContent = backendParts.length > 0 ? `${baseText} · ${backendParts[0]}` : baseText;
                 sizeInfo.style.display = 'block';
             } else {
                 sizeInfo.textContent = '';
@@ -149,6 +158,8 @@ export function initWhisperSettingsUI(root = document) {
             currentState.status = info.status === 'ready' || info.ready ? 'ready' : 'not_downloaded';
             currentState.cachedBytes = info.cachedBytes || 0;
             currentState.device = info.device || null;
+            currentState.dtype = info.dtype || null;
+            currentState.numThreads = info.numThreads || 1;
         } catch {
             currentState.status = 'not_downloaded';
             currentState.cachedBytes = 0;

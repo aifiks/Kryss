@@ -173,16 +173,30 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.12.1" />
+    <link rel="stylesheet" href="/style.css?v=0.13.0" />
   </head>
   <body>
-    <script src="/js/theme.js?v=0.12.1"></script>
+    <script src="/js/theme.js?v=0.13.0"></script>
     <div class="shell">
       <div class="card">
         <header>
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.13.0</span>
+            <span class="version-date">2026-12-15</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li><strong>Raskare lokal talegjenkjenning:</strong> Aktivert WebGPU-akselerasjon (<code>fp16</code> på både encoder og decoder når GPU-en støttar <code>shader-f16</code>, med fallback til <code>q4</code> eller <code>wasm</code>/<code>q8</code>) for <code>nb-whisper-base-ONNX</code> utan å senka presisjonen.</li>
+            <li><strong>WASM-multithreading som fallback:</strong> Lagt til <code>Cross-Origin-Opener-Policy: same-origin</code> og <code>Cross-Origin-Embedder-Policy: credentialless</code> i serveren, så WASM-motoren kan bruka fleire CPU-trådar når WebGPU ikkje er tilgjengeleg.</li>
+            <li><strong>Lett idle-warmup og tidsmåling:</strong> Førehandsvarmar talemodellen med eit kort stille klipp når hovud-UI/kart er ferdig lasta (berre når modellen er lasta ned og aktivert), loggar tidsbruk per steg til konsollen, og viser aktiv backend i innstillingane.</li>
+            <li><strong>Raskare arts- og lokalitetsmatching:</strong> Gjenbruk av DP-buffer og talnøklar i <code>tale-matcher.js</code>, grovfiltrering og caching av normaliserte lokalitetar halverer matchingtida på store artslister som sommarfuglar og biller med identisk rangering.</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">

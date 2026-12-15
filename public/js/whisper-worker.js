@@ -17,6 +17,12 @@ let transcriberPromise = null;
 let transcriberInstance = null;
 /** @type {'webgpu'|'wasm'|null} */
 let activeDevice = null;
+/** @type {string|null} */
+let activeDtype = null;
+/** @type {number} */
+let activeNumThreads = 1;
+/** @type {boolean} */
+let warmedUp = false;
 
 /**
  * Sporer nedlastede og totale byte på tvers av alle modellfiler for en jevn,
@@ -24,6 +30,30 @@ let activeDevice = null;
  * @type {Map<string, { loaded: number, total: number, done: boolean }>}
  */
 const fileProgressMap = new Map();
+
+/**
+ * Sjekkar om WebGPU er tilgjengeleg og om GPU-adapteret støttar shader-f16.
+ * @returns {Promise<{ supported: boolean, shaderF16: boolean }>}
+ */
+async function detectWebGpuCapabilities() {
+  try {
+    if (typeof navigator === 'undefined' || !navigator.gpu || typeof navigator.gpu.requestAdapter !== 'function') {
+      return { supported: false, shaderF16: false };
+    }
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) {
+      return { supported: false, shaderF16: false };
+    }
+    const shaderF16 = Boolean(
+      adapter.features &&
+      typeof adapter.features.has === 'function' &&
+      adapter.features.has('shader-f16')
+    );
+    return { supported: true, shaderF16 };
+  } catch {
+    return { supported: false, shaderF16: false };
+  }
+}
 
 /**
  * Laster @huggingface/transformers dynamisk (ES-modul fra CDN, mellomlagret av SW).
@@ -35,12 +65,12 @@ async function loadTransformers() {
   if (mod && mod.env) {
     mod.env.allowLocalModels = false;
     mod.env.useBrowserCache = true;
-    // Bruk én WASM-tråd når SharedArrayBuffer ikke er tilgjengelig (unngår feil/forsinkelse)
+    const canMultiThread = typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated;
+    const hw = typeof navigator !== 'undefined' ? (Number(navigator.hardwareConcurrency) || 4) : 1;
+    const numThreads = canMultiThread ? Math.max(1, Math.min(4, hw)) : 1;
+    activeNumThreads = numThreads;
     if (mod.env.backends?.onnx?.wasm) {
-      const canMultiThread = typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated;
-      if (!canMultiThread) {
-        mod.env.backends.onnx.wasm.numThreads = 1;
-      }
+      mod.env.backends.onnx.wasm.numThreads = numThreads;
     }
   }
   transformersModule = mod;
@@ -127,14 +157,12 @@ function aggregateProgress(progressEvent) {
 }
 
 /**
- * Initialiserer ASR-pipelinen med q8-kvantisering på WASM (CPU SIMD).
- *
- * Kjør alltid q8 på WASM fremfor WebGPU: ONNX Runtime WebGPU med q8-kvantisert
- * Whisper-dekoder kan produsere NaN-logits som dekodes som token-ID 0 («!»)
- * i opptil 448 steg uten å kaste feil.
+ * Initialiserer ASR-pipelinen.
+ * Føretrekkjer WebGPU med fp16 (både encoder og decoder) når GPU-en støttar
+ * shader-f16, med fallback til WebGPU q4 eller WASM q8 (CPU SIMD).
  *
  * @param {(info: { status: string, file: string, percent: number, loadedBytes: number, totalBytes: number }) => void} [onProgress]
- * @returns {Promise<{ transcriber: any, device: 'wasm', totalBytes: number }>}
+ * @returns {Promise<{ transcriber: any, device: 'webgpu'|'wasm', dtype: string, numThreads: number, totalBytes: number }>}
  */
 async function ensureTranscriber(onProgress) {
   if (transcriberInstance) {
@@ -143,6 +171,8 @@ async function ensureTranscriber(onProgress) {
     return {
       transcriber: transcriberInstance,
       device: activeDevice || 'wasm',
+      dtype: activeDtype || 'q8',
+      numThreads: activeNumThreads,
       totalBytes,
     };
   }
@@ -153,7 +183,10 @@ async function ensureTranscriber(onProgress) {
 
   transcriberPromise = (async () => {
     fileProgressMap.clear();
-    const { pipeline } = await loadTransformers();
+    const [{ pipeline }, gpu] = await Promise.all([
+      loadTransformers(),
+      detectWebGpuCapabilities(),
+    ]);
 
     const progressCallback = (progress) => {
       const aggregated = aggregateProgress(progress);
@@ -162,29 +195,64 @@ async function ensureTranscriber(onProgress) {
       }
     };
 
-    const instance = await pipeline(
-      'automatic-speech-recognition',
-      MODEL_ID,
-      {
-        dtype: 'q8',
-        device: 'wasm',
-        progress_callback: progressCallback,
-      },
-    );
+    /** @type {Array<{ device: 'webgpu'|'wasm', dtype: string }>} */
+    const candidates = [];
+    if (gpu.supported) {
+      if (gpu.shaderF16) {
+        candidates.push({ device: 'webgpu', dtype: 'fp16' });
+      }
+      candidates.push({ device: 'webgpu', dtype: 'q4' });
+    }
+    candidates.push({ device: 'wasm', dtype: 'q8' });
+
+    let instance = null;
+    let chosen = candidates[candidates.length - 1];
+    let lastError = null;
+
+    for (const candidate of candidates) {
+      try {
+        instance = await pipeline(
+          'automatic-speech-recognition',
+          MODEL_ID,
+          {
+            dtype: candidate.dtype,
+            device: candidate.device,
+            progress_callback: progressCallback,
+          },
+        );
+        chosen = candidate;
+        break;
+      } catch (err) {
+        lastError = err;
+        console.warn(`[Kryss Tale] Kunne ikkje lasta ${candidate.device} (${candidate.dtype}):`, err?.message || err);
+      }
+    }
+
+    if (!instance) {
+      throw lastError || new Error('Kunne ikkje initialisera talemodell');
+    }
 
     transcriberInstance = instance;
-    activeDevice = 'wasm';
+    activeDevice = chosen.device;
+    activeDtype = chosen.dtype;
 
     let totalBytes = 0;
     for (const entry of fileProgressMap.values()) {
       totalBytes += entry.total || entry.loaded;
     }
 
-    return { transcriber: instance, device: 'wasm', totalBytes };
+    return {
+      transcriber: instance,
+      device: activeDevice,
+      dtype: activeDtype,
+      numThreads: activeNumThreads,
+      totalBytes,
+    };
   })().catch((err) => {
     transcriberPromise = null;
     transcriberInstance = null;
     activeDevice = null;
+    activeDtype = null;
     throw err;
   });
 
@@ -249,7 +317,7 @@ async function runTranscription(audio, options = {}, onProgress) {
     throw new Error('Ugyldig lydbuffer for transkripsjon');
   }
 
-  const { transcriber, device } = await ensureTranscriber(onProgress);
+  const { transcriber, device, dtype, numThreads } = await ensureTranscriber(onProgress);
   const { primary, fallback } = buildWhisperOptions(transcriber, options);
 
   const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -281,12 +349,44 @@ async function runTranscription(audio, options = {}, onProgress) {
     text = '';
   }
 
+  warmedUp = true;
   const endedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
   return {
     text,
     device,
+    dtype,
+    numThreads,
     durationMs: Math.max(0, Math.round(endedAt - startedAt)),
+  };
+}
+
+/**
+ * Førehandsvarmar modellen med eit lett 0,4 s stille klipp etter innlasting,
+ * slik at shader-kompilering (WebGPU) eller WASM-JIT er ferdig før første opptak.
+ */
+async function runWarmup(onProgress) {
+  const info = await ensureTranscriber(onProgress);
+  if (warmedUp) {
+    return { ...info, warmupMs: 0 };
+  }
+  const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  try {
+    const silence = new Float32Array(6400); // 0,4 s @ 16 kHz
+    await info.transcriber(silence, {
+      ...WHISPER_DECODE_OPTIONS,
+      max_new_tokens: 1,
+      language: 'no',
+      task: 'transcribe',
+    });
+    warmedUp = true;
+  } catch (err) {
+    console.warn('[Kryss Tale] Warmup feila (ikkje kritisk):', err?.message || err);
+  }
+  const endedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  return {
+    ...info,
+    warmupMs: Math.max(0, Math.round(endedAt - startedAt)),
   };
 }
 
@@ -298,6 +398,8 @@ async function unloadTranscriber() {
   transcriberInstance = null;
   transcriberPromise = null;
   activeDevice = null;
+  activeDtype = null;
+  warmedUp = false;
   fileProgressMap.clear();
   if (inst && typeof inst.dispose === 'function') {
     try {
@@ -324,19 +426,42 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
           id,
           type: 'status',
           loaded: Boolean(transcriberInstance),
+          warmedUp,
           device: activeDevice,
+          dtype: activeDtype,
+          numThreads: activeNumThreads,
           modelId: MODEL_ID,
         });
         return;
       }
 
       if (type === 'preload') {
-        const { device, totalBytes } = await ensureTranscriber(postProgress);
+        const info = msg.warmup
+          ? await runWarmup(postProgress)
+          : await ensureTranscriber(postProgress);
         self.postMessage({
           id,
           type: 'ready',
+          device: info.device,
+          dtype: info.dtype,
+          numThreads: info.numThreads,
+          totalBytes: info.totalBytes,
+          warmupMs: info.warmupMs || 0,
+          modelId: MODEL_ID,
+        });
+        return;
+      }
+
+      if (type === 'warmup') {
+        const { device, dtype, numThreads, totalBytes, warmupMs } = await runWarmup(postProgress);
+        self.postMessage({
+          id,
+          type: 'warmed',
           device,
+          dtype,
+          numThreads,
           totalBytes,
+          warmupMs,
           modelId: MODEL_ID,
         });
         return;
