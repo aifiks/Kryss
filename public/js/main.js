@@ -46,8 +46,8 @@ import { updateSectionStates, pulseSearchFieldAndFocus, syncPairGenderOption } f
 // gang har vært versjonert. Dette var den faktiske årsaken til at Kjetil
 // testet v1.53.25 og fortsatt bare så gammel oppførsel i vanlig søk -
 // nettleseren hans hadde en cachet species-search.js fra v1.53.24.
-import { fetchResults, renderResults, chooseItem, updateSubtaxaCheckboxState } from './species-search.js?v=0.9.0';
-import { commitObservation, renderActivityPills } from './observation-commit.js?v=0.9.0';
+import { fetchResults, renderResults, chooseItem, updateSubtaxaCheckboxState } from './species-search.js?v=0.10.0';
+import { commitObservation, renderActivityPills } from './observation-commit.js?v=0.10.0';
 import { handleExport, handleCopy, handleCopyAndOpen, handleCopyAo3, handleClear, handleDirectSend, oppdaterAoKoHint, aoSendingPagar }
   from './export-operations.js?v=0.3.3';
 import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.3.3';
@@ -68,13 +68,13 @@ import {
   syncNetworkModeToServiceWorker,
 } from './offline-db.js?v=v1.75.15';
 import { hentAoMeldinger, totalAoMeldinger } from './ao-messages.js?v=v1.75.5';
-import { initArtsgruppeVelger } from './species-group-nav.js?v=0.9.1';
-import { getActiveSearchGroupIds } from './species-group-prefs.js?v=0.9.0';
+import { initArtsgruppeVelger } from './species-group-nav.js?v=0.10.0';
+import { getActiveSearchGroupIds } from './species-group-prefs.js?v=0.10.0';
 import { initModalTastatur } from './modal-tastatur.js?v=v1.75.5';
 import { initTale } from './tale.js?v=0.8.16';
 import { initAoStatus } from './ao-status.js?v=v1.75.5';
 import { aktiveEmner } from './push-varsel.js?v=v1.75.5';
-import { initFeltLayout } from './felt-layout.js?v=0.8.17';
+import { initFeltLayout } from './felt-layout.js?v=0.10.0';
 import { initOnboardingTour } from './onboarding-tour.js?v=0.8.14';
 import { berikArterMedNynorsk } from './species_offline.js?v=0.9.0';
 

@@ -14,13 +14,16 @@ import { isNynorsk } from './storage.js?v=v1.75.5';
 import { t } from './i18n.js?v=v1.75.5';
 import {
   isMultiSelectEnabled,
+  getOrderedSpeciesGroups,
   getVisibleSpeciesGroups,
   getVisibleSpeciesGroupIds,
   getCheckedSpeciesGroupIds,
   setSpeciesGroupVisibility,
   setMultiSelectEnabled,
   toggleCheckedSpeciesGroup,
-} from './species-group-prefs.js?v=0.9.0';
+  saveSpeciesGroupOrder,
+} from './species-group-prefs.js?v=0.10.0';
+import { utlosFlytteVibrasjon, FLYTT_VIBRASJON_MS } from './haptics.js?v=0.10.0';
 
 export const ACTIVE_SPECIES_GROUP_KEY = 'activeSpeciesGroup_v1';
 
@@ -91,6 +94,222 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
   let menuEl = null;
   let customizeEl = null;
 
+  // Dra-og-slepp i iPad-stil på artsgrupper i menyen (tilsvarande aktivitetssnøggknappane)
+  const MENU_LONG_PRESS_MS = 450;
+  const MENU_MOVE_TOLERANCE_PX = 8;
+  const MENU_FLIP_MS = 180;
+  const MENU_EDGE_SCROLL_PX = 36;
+  const MENU_EDGE_SCROLL_STEP_PX = 6;
+  const menuFlipAnims = new WeakMap();
+  let isMenuReordering = false;
+  let menuDragState = null;
+  let suppressNextMenuClick = false;
+  let menuAutoScrollRaf = null;
+
+  function prefersReducedMotion() {
+    return (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  }
+
+  function stopMenuAutoScroll() {
+    if (menuAutoScrollRaf !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(menuAutoScrollRaf);
+      menuAutoScrollRaf = null;
+    }
+  }
+
+  function enterMenuReorderMode() {
+    if (isMenuReordering || !menuEl) return;
+    isMenuReordering = true;
+    menuEl.classList.add('is-reordering');
+    menuEl.dataset.reordering = 'true';
+    utlosFlytteVibrasjon(FLYTT_VIBRASJON_MS);
+  }
+
+  function exitMenuReorderMode() {
+    if (menuDragState) {
+      finishMenuDrag(false);
+    }
+    if (!isMenuReordering) return;
+    isMenuReordering = false;
+    if (menuEl) {
+      menuEl.classList.remove('is-reordering');
+      delete menuEl.dataset.reordering;
+    }
+  }
+
+  function createFloatingMenuClone(itemEl) {
+    const rect = itemEl.getBoundingClientRect();
+    const stil =
+      typeof window !== 'undefined' && typeof window.getComputedStyle === 'function'
+        ? window.getComputedStyle(itemEl)
+        : null;
+    const klon = itemEl.cloneNode(true);
+    klon.classList.remove('is-reordering-drag');
+    klon.classList.add('species-group-item-floating');
+    klon.removeAttribute('id');
+    klon.removeAttribute('href');
+    klon.setAttribute('aria-hidden', 'true');
+    klon.tabIndex = -1;
+    klon.style.position = 'fixed';
+    klon.style.left = `${rect.left}px`;
+    klon.style.top = `${rect.top}px`;
+    klon.style.width = `${rect.width}px`;
+    klon.style.height = `${rect.height}px`;
+    klon.style.margin = '0';
+    klon.style.zIndex = '9999';
+    klon.style.pointerEvents = 'none';
+    klon.style.boxSizing = 'border-box';
+    if (stil) {
+      if (stil.backgroundColor && stil.backgroundColor !== 'rgba(0, 0, 0, 0)') {
+        klon.style.backgroundColor = stil.backgroundColor;
+      } else {
+        klon.style.backgroundColor = 'var(--color-card-bg, var(--card-bg, #0f172a))';
+      }
+      if (stil.color) klon.style.color = stil.color;
+      if (stil.fontSize) klon.style.fontSize = stil.fontSize;
+      if (stil.fontWeight) klon.style.fontWeight = stil.fontWeight;
+      if (stil.fontFamily) klon.style.fontFamily = stil.fontFamily;
+      if (stil.padding) klon.style.padding = stil.padding;
+      if (stil.borderRadius) klon.style.borderRadius = stil.borderRadius;
+      if (stil.lineHeight) klon.style.lineHeight = stil.lineHeight;
+    }
+    document.body.appendChild(klon);
+    return { klon, startLeft: rect.left, startTop: rect.top };
+  }
+
+  function startMenuFloatingDrag(state) {
+    if (state.active) return;
+    state.active = true;
+    const { klon, startLeft, startTop } = createFloatingMenuClone(state.itemEl);
+    state.floatingClone = klon;
+    state.cloneStartLeft = startLeft;
+    state.cloneStartTop = startTop;
+    state.itemEl.classList.add('is-reordering-drag');
+  }
+
+  function findMenuItemAtPoint(listEl, clientX, clientY, ignoreEl) {
+    const items = listEl.querySelectorAll('.species-group-menu-item[data-group-id]');
+    for (const item of items) {
+      if (item === ignoreEl) continue;
+      const r = item.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+        return item;
+      }
+    }
+    return null;
+  }
+
+  function swapMenuItemsWithFlip(listEl, draggedEl, targetEl) {
+    if (!listEl || !draggedEl || !targetEl || draggedEl === targetEl) return false;
+    const allItems = Array.from(listEl.querySelectorAll('.species-group-menu-item[data-group-id]'));
+    const draggedIdx = allItems.indexOf(draggedEl);
+    const targetIdx = allItems.indexOf(targetEl);
+    if (draggedIdx === -1 || targetIdx === -1) return false;
+
+    const beforeRects = new Map();
+    if (!prefersReducedMotion()) {
+      for (const el of allItems) {
+        if (el !== draggedEl) beforeRects.set(el, el.getBoundingClientRect());
+      }
+    }
+
+    if (draggedIdx < targetIdx) {
+      listEl.insertBefore(draggedEl, targetEl.nextSibling);
+    } else {
+      listEl.insertBefore(draggedEl, targetEl);
+    }
+
+    for (const [el, prev] of beforeRects.entries()) {
+      const running = menuFlipAnims.get(el);
+      if (running) {
+        running.cancel();
+        menuFlipAnims.delete(el);
+      }
+      const next = el.getBoundingClientRect();
+      const dx = prev.left - next.left;
+      const dy = prev.top - next.top;
+      if ((Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) && typeof el.animate === 'function') {
+        const anim = el.animate(
+          [{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }],
+          { duration: MENU_FLIP_MS, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
+        );
+        menuFlipAnims.set(el, anim);
+        anim.onfinish = () => {
+          if (menuFlipAnims.get(el) === anim) menuFlipAnims.delete(el);
+        };
+      }
+    }
+
+    return true;
+  }
+
+  function saveDomMenuOrder(listEl) {
+    if (!listEl) return;
+    const domIds = Array.from(listEl.querySelectorAll('.species-group-menu-item[data-group-id]'))
+      .map((el) => el.dataset.groupId)
+      .filter(Boolean);
+    if (!domIds.length) return;
+    saveSpeciesGroupOrder(domIds, enabledGroups, gid);
+    updateTriggerButton();
+  }
+
+  function runMenuAutoScroll() {
+    menuAutoScrollRaf = null;
+    if (!menuDragState || !menuDragState.active || !menuEl) return;
+    if (menuEl.scrollHeight <= menuEl.clientHeight) return;
+    const rect = menuEl.getBoundingClientRect();
+    let delta = 0;
+    if (menuDragState.lastClientY < rect.top + MENU_EDGE_SCROLL_PX && menuEl.scrollTop > 0) {
+      delta = -MENU_EDGE_SCROLL_STEP_PX;
+    } else if (
+      menuDragState.lastClientY > rect.bottom - MENU_EDGE_SCROLL_PX &&
+      menuEl.scrollTop + menuEl.clientHeight < menuEl.scrollHeight
+    ) {
+      delta = MENU_EDGE_SCROLL_STEP_PX;
+    }
+    if (delta !== 0) {
+      menuEl.scrollTop += delta;
+      const listEl = menuEl.querySelector('.species-group-menu-list');
+      if (listEl) {
+        const hitEl = findMenuItemAtPoint(listEl, menuDragState.lastClientX, menuDragState.lastClientY, menuDragState.itemEl);
+        if (hitEl && swapMenuItemsWithFlip(listEl, menuDragState.itemEl, hitEl)) {
+          menuDragState.changed = true;
+        }
+      }
+      if (typeof requestAnimationFrame === 'function') {
+        menuAutoScrollRaf = requestAnimationFrame(runMenuAutoScroll);
+      }
+    }
+  }
+
+  function finishMenuDrag(commitReorder) {
+    if (!menuDragState) return;
+    stopMenuAutoScroll();
+    clearTimeout(menuDragState.holdTimer);
+    const { active, changed, itemEl, floatingClone, listEl } = menuDragState;
+    if (floatingClone && floatingClone.parentNode) {
+      floatingClone.parentNode.removeChild(floatingClone);
+    }
+    itemEl.classList.remove('is-reordering-drag');
+    menuDragState = null;
+
+    if (active) {
+      suppressNextMenuClick = true;
+      setTimeout(() => {
+        suppressNextMenuClick = false;
+      }, 250);
+      if (commitReorder && changed) {
+        saveDomMenuOrder(listEl);
+        exitMenuReorderMode();
+      }
+    }
+  }
+
   function updateTriggerButton() {
     const nn = isNynorsk();
     const multi = isMultiSelectEnabled();
@@ -99,7 +318,8 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
     if (multi) {
       const checkedIds = getCheckedSpeciesGroupIds(enabledGroups, gid);
       const checkedSet = new Set(checkedIds);
-      const checkedGroups = enabledGroups.filter((g) => checkedSet.has(String(g.id)));
+      const orderedGroups = getOrderedSpeciesGroups(enabledGroups);
+      const checkedGroups = orderedGroups.filter((g) => checkedSet.has(String(g.id)));
       const primaryGroup = checkedGroups[0] || currentGroup;
 
       if (iconEl && primaryGroup && primaryGroup.icon) {
@@ -165,6 +385,7 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
   }
 
   function closeMenu() {
+    exitMenuReorderMode();
     if (!menuEl) return;
     menuEl.style.display = 'none';
     triggerBtn.setAttribute('aria-expanded', 'false');
@@ -222,6 +443,7 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
           const row = document.createElement('label');
           row.className = 'species-group-menu-item is-multi-item';
           row.dataset.groupId = itemGid;
+          row.draggable = false;
           row.setAttribute('role', 'menuitemcheckbox');
           row.setAttribute('aria-checked', String(isChecked));
           row.setAttribute('aria-disabled', isLastChecked ? 'true' : 'false');
@@ -230,6 +452,7 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
           row.style.cssText =
             'display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 10px;' +
             'box-sizing:border-box;border-radius:7px;line-height:1.2;cursor:pointer;user-select:none;' +
+            '-webkit-user-select:none;-webkit-touch-callout:none;' +
             'color:var(--color-text, var(--text, #e5e7eb));font-size:0.94rem;' +
             (isChecked ? 'background:var(--color-accent-soft, var(--accent-soft, rgba(59,130,246,0.18)));font-weight:600;' : '');
 
@@ -266,17 +489,25 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
           item.href = urlForArtsgruppe(itemGid);
           item.className = 'species-group-menu-item';
           item.dataset.groupId = itemGid;
+          item.draggable = false;
           item.setAttribute('role', 'menuitem');
           const erAktiv = itemGid === gid;
           if (erAktiv) item.classList.add('is-active');
           item.style.cssText =
             'display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 10px;' +
             'box-sizing:border-box;border-radius:7px;text-decoration:none;line-height:1.2;' +
+            'user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;' +
             'color:var(--color-text, var(--text, #e5e7eb));font-size:0.94rem;' +
             (erAktiv ? 'background:var(--color-accent-soft, var(--accent-soft, rgba(59,130,246,0.18)));font-weight:600;' : '');
           item.textContent = `${g.icon || '🌿'} ${artsgruppeVisningsnavn(g, nn)}`;
           if (erAktiv) item.setAttribute('aria-current', 'page');
-          item.addEventListener('click', () => saveActiveSpeciesGroup(itemGid));
+          item.addEventListener('click', (e) => {
+            if (isMenuReordering || suppressNextMenuClick) {
+              e.preventDefault();
+              return;
+            }
+            saveActiveSpeciesGroup(itemGid);
+          });
           listEl.appendChild(item);
         });
       }
@@ -437,7 +668,7 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
     const groupsList = document.createElement('div');
     groupsList.className = 'sg-customize-list';
 
-    enabledGroups.forEach((g) => {
+    getOrderedSpeciesGroups(enabledGroups).forEach((g) => {
       const itemGid = String(g.id);
       const isVisible = visibleSet.has(itemGid);
       const isLastVisible = isVisible && isSingleVisible;
@@ -542,6 +773,135 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
     listEl.style.cssText = 'display:grid;grid-template-columns:1fr;gap:2px;';
     menuEl.appendChild(listEl);
 
+    // Hindre lenkenavigering og avkryssing under/rett etter dra-og-slepp
+    listEl.addEventListener('click', (e) => {
+      if (isMenuReordering || suppressNextMenuClick) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+
+    listEl.addEventListener('contextmenu', (e) => {
+      if (e.target.closest('.species-group-menu-item')) {
+        e.preventDefault();
+      }
+    });
+
+    listEl.addEventListener('dragstart', (e) => {
+      if (e.target.closest('.species-group-menu-item')) {
+        e.preventDefault();
+      }
+    });
+
+    listEl.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+      const itemEl = e.target.closest('.species-group-menu-item[data-group-id]');
+      if (!itemEl || !listEl.contains(itemEl)) return;
+      // Må ha minst to synlege grupper for å kunna endra rekkjefølgje
+      if (listEl.querySelectorAll('.species-group-menu-item[data-group-id]').length < 2) return;
+
+      menuDragState = {
+        pointerId: e.pointerId,
+        pointerType: e.pointerType || 'mouse',
+        itemEl,
+        listEl,
+        startX: e.clientX,
+        startY: e.clientY,
+        lastClientX: e.clientX,
+        lastClientY: e.clientY,
+        active: false,
+        changed: false,
+        floatingClone: null,
+        cloneStartLeft: 0,
+        cloneStartTop: 0,
+        holdTimer: null,
+      };
+
+      if (isMenuReordering) {
+        e.preventDefault();
+        startMenuFloatingDrag(menuDragState);
+        try { listEl.setPointerCapture?.(e.pointerId); } catch { /* ignorer */ }
+      } else {
+        menuDragState.holdTimer = setTimeout(() => {
+          if (!menuDragState) return;
+          enterMenuReorderMode();
+          startMenuFloatingDrag(menuDragState);
+          try { listEl.setPointerCapture?.(menuDragState.pointerId); } catch { /* ignorer */ }
+        }, MENU_LONG_PRESS_MS);
+      }
+    });
+
+    // Tastaturstøtte (Pil opp/ned) i omsorteringsmodus
+    listEl.addEventListener('keydown', (e) => {
+      if (!isMenuReordering) return;
+      const itemEl = e.target && typeof e.target.closest === 'function'
+        ? e.target.closest('.species-group-menu-item[data-group-id]')
+        : null;
+      if (!itemEl || !listEl.contains(itemEl)) return;
+      if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+        const prev = itemEl.previousElementSibling;
+        if (prev && prev.classList.contains('species-group-menu-item')) {
+          e.preventDefault();
+          listEl.insertBefore(itemEl, prev);
+          saveDomMenuOrder(listEl);
+          itemEl.focus();
+        }
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+        const next = itemEl.nextElementSibling;
+        if (next && next.classList.contains('species-group-menu-item')) {
+          e.preventDefault();
+          listEl.insertBefore(itemEl, next.nextSibling);
+          saveDomMenuOrder(listEl);
+          itemEl.focus();
+        }
+      }
+    });
+
+    window.addEventListener('touchmove', (e) => {
+      if (menuDragState && menuDragState.active) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!menuDragState || e.pointerId !== menuDragState.pointerId) return;
+      menuDragState.lastClientX = e.clientX;
+      menuDragState.lastClientY = e.clientY;
+      const dx = e.clientX - menuDragState.startX;
+      const dy = e.clientY - menuDragState.startY;
+      if (!menuDragState.active) {
+        if (Math.hypot(dx, dy) > MENU_MOVE_TOLERANCE_PX) {
+          clearTimeout(menuDragState.holdTimer);
+          menuDragState.holdTimer = null;
+        }
+        return;
+      }
+
+      e.preventDefault();
+      if (menuDragState.floatingClone) {
+        menuDragState.floatingClone.style.left = `${menuDragState.cloneStartLeft + dx}px`;
+        menuDragState.floatingClone.style.top = `${menuDragState.cloneStartTop + dy}px`;
+      }
+
+      const hitEl = findMenuItemAtPoint(menuDragState.listEl, e.clientX, e.clientY, menuDragState.itemEl);
+      if (hitEl && swapMenuItemsWithFlip(menuDragState.listEl, menuDragState.itemEl, hitEl)) {
+        menuDragState.changed = true;
+      }
+
+      if (menuAutoScrollRaf === null && typeof requestAnimationFrame === 'function' && menuEl) {
+        const rect = menuEl.getBoundingClientRect();
+        if (
+          menuEl.scrollHeight > menuEl.clientHeight &&
+          (e.clientY < rect.top + MENU_EDGE_SCROLL_PX || e.clientY > rect.bottom - MENU_EDGE_SCROLL_PX)
+        ) {
+          menuAutoScrollRaf = requestAnimationFrame(runMenuAutoScroll);
+        }
+      }
+    });
+
+    window.addEventListener('pointerup', () => finishMenuDrag(true));
+    window.addEventListener('pointercancel', () => finishMenuDrag(false));
+
     const footerEl = document.createElement('div');
     footerEl.className = 'species-group-menu-footer';
     footerEl.style.cssText =
@@ -581,6 +941,8 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
       if (e.key === 'Escape') {
         if (customizeEl) {
           closeCustomizeView();
+        } else if (isMenuReordering) {
+          exitMenuReorderMode();
         } else {
           closeMenu();
         }

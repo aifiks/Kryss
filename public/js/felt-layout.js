@@ -48,6 +48,7 @@ import { getAllOfflineLocations, isOfflineMode, fetchLocationsWithNetworkMode } 
 import { initRullehint, oppdaterRullehint } from './pill-rullehint.js?v=v1.75.5';
 import { setupPillsDragToScroll } from './observation-commit.js?v=v1.75.5';
 import { showOfflineNotAvailableDialog } from './ui.js?v=v1.75.13';
+import { utlosFlytteVibrasjon } from './haptics.js?v=0.10.0';
 
 const FELT_DEFAULT_MAP_CENTER = { lat: 59.7963, lon: 5.1995 };
 let leafletLoadPromise = null;
@@ -3852,9 +3853,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     isPillReordering = true;
     activityGrid.classList.add('is-reordering');
     activityGrid.dataset.reordering = 'true';
-    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-      try { navigator.vibrate(45); } catch { /* ignorer */ }
-    }
+    utlosFlytteVibrasjon(45);
   }
 
   function exitPillReorderMode() {
@@ -4108,7 +4107,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     return true;
   }
 
+  let lastPointerType = 'mouse';
+
   activityGrid.addEventListener('pointerdown', (e) => {
+    lastPointerType = e.pointerType || 'mouse';
     const btn = e.target.closest('.felt-act-btn');
     if (!btn || btn.classList.contains('is-register-direct')) return;
     const fromIdx = Number(btn.dataset.feltActIdx);
@@ -4116,7 +4118,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
     dragState = {
       pointerId: e.pointerId,
-      pointerType: e.pointerType || 'mouse',
+      pointerType: lastPointerType,
       fromIdx,
       startX: e.clientX,
       startY: e.clientY,
@@ -4149,7 +4151,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
   });
 
-  activityGrid.addEventListener('pointermove', (e) => {
+  window.addEventListener('touchmove', (e) => {
+    if (dragState && dragState.active) {
+      e.preventDefault();
+    }
+  }, { passive: false });
+
+  window.addEventListener('pointermove', (e) => {
     if (!dragState || e.pointerId !== dragState.pointerId) return;
     const dx = e.clientX - dragState.startX;
     const dy = e.clientY - dragState.startY;
@@ -4206,8 +4214,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
   }
 
-  activityGrid.addEventListener('pointerup', () => finishPillDrag(true));
-  activityGrid.addEventListener('pointercancel', () => finishPillDrag(false));
+  window.addEventListener('pointerup', () => finishPillDrag(true));
+  window.addEventListener('pointercancel', () => finishPillDrag(false));
 
   // Trykk utenfor aktivitetspillene avslutter ristende omsorteringsmodus
   document.addEventListener('pointerdown', (e) => {
@@ -4220,7 +4228,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   let html5DragFrom = null;
   let html5DragFromRow = 0;
   activityGrid.addEventListener('dragstart', (e) => {
-    if (dragState && dragState.pointerType && dragState.pointerType !== 'mouse') {
+    if (
+      (dragState && dragState.pointerType && dragState.pointerType !== 'mouse') ||
+      lastPointerType !== 'mouse'
+    ) {
       e.preventDefault();
       return;
     }

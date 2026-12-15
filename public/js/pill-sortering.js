@@ -11,10 +11,11 @@
  */
 
 import { saveActivityPills } from './storage.js?v=v1.75.5';
+import { utlosFlytteVibrasjon, FLYTT_VIBRASJON_MS } from './haptics.js?v=0.10.0';
 
 export const LANG_TRYKK_MS = 450;
 export const BEVEGELSE_TERSKEL_PX = 8;
-export const VIBRASJON_MS = 25;
+export const VIBRASJON_MS = FLYTT_VIBRASJON_MS;
 const KANT_RULL_PX = 36;
 const KANT_RULL_STEG_PX = 6;
 const KLIKK_ETTER_DRA_MS = 250;
@@ -145,13 +146,7 @@ export function flyttPilleMotPunkt(container, draggedPill, clientX) {
 }
 
 function giVibrasjon() {
-  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-    try {
-      navigator.vibrate(VIBRASJON_MS);
-    } catch {
-      // Ignorer nettlesere som blokkerer vibrasjon uten brukerinteraksjon
-    }
-  }
+  utlosFlytteVibrasjon(VIBRASJON_MS);
 }
 
 function lagFlytendeKlon(pill) {

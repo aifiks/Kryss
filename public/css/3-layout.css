@@ -353,6 +353,47 @@ header {
   outline: none;
 }
 
+.species-group-menu.is-reordering .species-group-menu-item {
+  cursor: grab;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  transform-origin: center center;
+  animation: activity-pill-jiggle 0.25s ease-in-out infinite alternate;
+}
+
+.species-group-menu.is-reordering .species-group-menu-item:nth-child(even) {
+  animation-delay: -0.12s;
+  animation-direction: alternate-reverse;
+}
+
+.species-group-menu.is-reordering .species-group-menu-item.is-reordering-drag,
+.species-group-menu-item.is-reordering-drag {
+  animation: none !important;
+  transform: none !important;
+  opacity: 0.25;
+  outline: 1.5px dashed var(--felt-warm, var(--color-accent));
+  outline-offset: -1.5px;
+  box-shadow: none;
+}
+
+.species-group-item-floating {
+  animation: none !important;
+  transform: scale(1.04);
+  border: 1.5px solid var(--felt-warm, var(--color-accent)) !important;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.38);
+  opacity: 0.96;
+  cursor: grabbing;
+  will-change: left, top;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .species-group-menu.is-reordering .species-group-menu-item {
+    animation: none;
+    outline: 1.5px dashed var(--border-color-medium);
+    outline-offset: -1.5px;
+  }
+}
+
 .species-group-menu-item.is-last-checked {
   cursor: default;
 }

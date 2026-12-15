@@ -21,7 +21,7 @@ import { sjeldenhetsgruppe } from './species-matcher.js?v=v1.75.5';
 import { getCachedRarity, resolveRarityDate } from './rarity.js';
 import { isOfflineMode as isAppOfflineMode } from './offline-db.js';
 import { t } from './i18n.js?v=v1.75.5';
-import { getActiveSearchGroupIds } from './species-group-prefs.js?v=0.9.0';
+import { getActiveSearchGroupIds } from './species-group-prefs.js?v=0.10.0';
 
 export { searchSpecies };
 

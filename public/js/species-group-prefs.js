@@ -10,6 +10,7 @@
 export const VISIBLE_SPECIES_GROUPS_KEY = 'speciesGroupsVisible_v1';
 export const MULTI_SELECT_SPECIES_GROUPS_KEY = 'speciesGroupsMultiSelect_v1';
 export const CHECKED_SPECIES_GROUPS_KEY = 'speciesGroupsChecked_v1';
+export const ORDER_SPECIES_GROUPS_KEY = 'speciesGroupsOrder_v1';
 
 /**
  * Hent gyldige artsgruppe-ID-ar i kanonisk rekkjefølgje.
@@ -28,6 +29,107 @@ function canonicalGroupIds(allGroups) {
     ids.push(gid);
   }
   return ids;
+}
+
+/**
+ * Returner artsgrupper i brukaren si lagra rekkjefølgje (fallback til kanonisk rekkjefølgje).
+ * Nye artsgrupper som ikkje finst i lagra liste blir lagde til nedst.
+ * @param {Array<Object>} allGroups
+ * @returns {Array<Object>}
+ */
+export function getOrderedSpeciesGroups(allGroups) {
+  if (!Array.isArray(allGroups) || !allGroups.length) return [];
+  const storedOrder = readIdArray(ORDER_SPECIES_GROUPS_KEY);
+  if (!storedOrder || !storedOrder.length) {
+    return allGroups.slice();
+  }
+
+  const byId = new Map();
+  for (const g of allGroups) {
+    if (!g || g.id == null) continue;
+    const gid = String(g.id).trim();
+    if (gid && !byId.has(gid)) byId.set(gid, g);
+  }
+
+  const ordered = [];
+  const placed = new Set();
+  for (const id of storedOrder) {
+    if (byId.has(id) && !placed.has(id)) {
+      ordered.push(byId.get(id));
+      placed.add(id);
+    }
+  }
+  for (const g of allGroups) {
+    if (!g || g.id == null) continue;
+    const gid = String(g.id).trim();
+    if (gid && !placed.has(gid)) {
+      ordered.push(g);
+      placed.add(gid);
+    }
+  }
+  return ordered;
+}
+
+/**
+ * Lagra ny rekkjefølgje på synlege (eller alle) artsgrupper i localStorage.
+ * Skjulte artsgrupper beheld plassen sin relativt til resten av lista.
+ *
+ * @param {Array<string|number>} orderedSubsetIds - Ny rekkjefølgje frå menyen
+ * @param {Array<Object>} allGroups
+ * @param {string|number} [currentGroupId='8']
+ * @returns {{ changed: boolean, orderIds: string[], visibleIds: string[], checkedIds: string[], multiSelect: boolean }}
+ */
+export function saveSpeciesGroupOrder(orderedSubsetIds, allGroups, currentGroupId = '8') {
+  const orderedGroups = getOrderedSpeciesGroups(allGroups);
+  const fullIds = canonicalGroupIds(orderedGroups);
+  const subsetClean = Array.isArray(orderedSubsetIds)
+    ? [...new Set(orderedSubsetIds.map((x) => String(x ?? '').trim()).filter((id) => fullIds.includes(id)))]
+    : [];
+
+  if (!fullIds.length || !subsetClean.length) {
+    return {
+      changed: false,
+      orderIds: fullIds,
+      visibleIds: getVisibleSpeciesGroupIds(allGroups),
+      checkedIds: getCheckedSpeciesGroupIds(allGroups, currentGroupId),
+      multiSelect: isMultiSelectEnabled(),
+    };
+  }
+
+  // Flett ny rekkjefølgje på delmengda (t.d. synlege grupper) inn i eksisterande plassar
+  const subsetSet = new Set(subsetClean);
+  let cursor = 0;
+  const nextFullOrder = fullIds.map((id) => (subsetSet.has(id) ? subsetClean[cursor++] : id));
+
+  const changed = nextFullOrder.some((id, idx) => id !== fullIds[idx]);
+  writeIdArray(ORDER_SPECIES_GROUPS_KEY, nextFullOrder);
+
+  // Hald lagra synlege og avhuka lister i same rekkjefølgje
+  const visibleStored = readIdArray(VISIBLE_SPECIES_GROUPS_KEY);
+  if (visibleStored !== null) {
+    const visSet = new Set(visibleStored);
+    writeIdArray(VISIBLE_SPECIES_GROUPS_KEY, nextFullOrder.filter((id) => visSet.has(id)));
+  }
+  const checkedStored = readIdArray(CHECKED_SPECIES_GROUPS_KEY);
+  if (checkedStored !== null) {
+    const chkSet = new Set(checkedStored);
+    const nextCheckedStored = nextFullOrder.filter((id) => chkSet.has(id));
+    if (nextCheckedStored.length > 0) {
+      writeIdArray(CHECKED_SPECIES_GROUPS_KEY, nextCheckedStored);
+    }
+  }
+
+  const result = {
+    changed,
+    orderIds: nextFullOrder,
+    visibleIds: getVisibleSpeciesGroupIds(allGroups),
+    checkedIds: getCheckedSpeciesGroupIds(allGroups, currentGroupId),
+    multiSelect: isMultiSelectEnabled(),
+  };
+  if (changed) {
+    notifySpeciesGroupsChanged(result);
+  }
+  return result;
 }
 
 /**
@@ -84,7 +186,8 @@ export function isMultiSelectEnabled() {
  * @returns {string[]}
  */
 export function getVisibleSpeciesGroupIds(allGroups) {
-  const allIds = canonicalGroupIds(allGroups);
+  const orderedGroups = getOrderedSpeciesGroups(allGroups);
+  const allIds = canonicalGroupIds(orderedGroups);
   if (!allIds.length) return [];
 
   const stored = readIdArray(VISIBLE_SPECIES_GROUPS_KEY);
@@ -108,9 +211,10 @@ export function getVisibleSpeciesGroupIds(allGroups) {
  * @returns {Array<Object>}
  */
 export function getVisibleSpeciesGroups(allGroups) {
-  if (!Array.isArray(allGroups) || !allGroups.length) return [];
+  const orderedGroups = getOrderedSpeciesGroups(allGroups);
+  if (!orderedGroups.length) return [];
   const visibleSet = new Set(getVisibleSpeciesGroupIds(allGroups));
-  return allGroups.filter((g) => g && visibleSet.has(String(g.id).trim()));
+  return orderedGroups.filter((g) => g && visibleSet.has(String(g.id).trim()));
 }
 
 /**
@@ -221,7 +325,8 @@ function notifySpeciesGroupsChanged(detail) {
  */
 export function setSpeciesGroupVisibility(groupId, visible, allGroups, currentGroupId = '8') {
   const gid = String(groupId ?? '').trim();
-  const allIds = canonicalGroupIds(allGroups);
+  const orderedGroups = getOrderedSpeciesGroups(allGroups);
+  const allIds = canonicalGroupIds(orderedGroups);
   const currentVisible = getVisibleSpeciesGroupIds(allGroups);
   const currentChecked = getCheckedSpeciesGroupIds(allGroups, currentGroupId);
   const multiSelect = isMultiSelectEnabled();

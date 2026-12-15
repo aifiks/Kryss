@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.10.0] - 2026-12-15
+### Lagt til
+- Dra-og-slepp for å endra rekkjefølgja på artsgruppene i artsgruppemenyen: hald inne ei artsgruppe (450 ms) for å aktivera ristande flyttemodus med mjuk gliding og lagring mellom økter, tilsvarande aktivitetssnøggknappane.
+### Retta
+- Betra vibrasjon idet flyttemodus blir aktivert for både artsgrupper og aktivitetssnøggknappar på mobil, og hindra at nettlesaren sin eigen touch-dra avbryt langt trykk på snøggknappane.
+
 ## [0.9.1] - 2026-12-15
 ### Endra
 - Artsgruppe-ikonet oppe til høgre viser no berre emojiar utan tekst: éin emoji ved éi vald gruppe, begge emojiane ved to valde grupper (t.d. «🦉🐸»), og éin emoji pluss tal ved tre eller fleire grupper (t.d. «🦉+2», «🦉+3»).

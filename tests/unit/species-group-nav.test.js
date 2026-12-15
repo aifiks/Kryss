@@ -51,7 +51,9 @@ import {
   VISIBLE_SPECIES_GROUPS_KEY,
   MULTI_SELECT_SPECIES_GROUPS_KEY,
   CHECKED_SPECIES_GROUPS_KEY,
+  ORDER_SPECIES_GROUPS_KEY,
 } from '../../public/js/species-group-prefs.js';
+import { utlosFlytteVibrasjon, FLYTT_VIBRASJON_MS } from '../../public/js/haptics.js';
 
 describe('species-group-nav – artsgruppemeny utan unødig rulling', () => {
   let triggerBtn;
@@ -344,6 +346,116 @@ describe('species-group-nav – artsgruppemeny utan unødig rulling', () => {
     // '9' skal mista haka, og første synlege gruppe ('8') skal automatisk bli huka av
     expect(JSON.parse(localStorage.getItem(VISIBLE_SPECIES_GROUPS_KEY))).toEqual(['8', '1']);
     expect(JSON.parse(localStorage.getItem(CHECKED_SPECIES_GROUPS_KEY))).toEqual(['8']);
+  });
+
+  it('støttar dra-og-slepp med langt trykk, vibrasjon og lagra rekkjefølgje i artsgruppemenyen', async () => {
+    vi.useFakeTimers();
+    try {
+      const vibrateMock = vi.fn(() => true);
+      Object.defineProperty(navigator, 'vibrate', { value: vibrateMock, configurable: true });
+
+      currentMockGroups = [
+        { id: '8', nameNb: 'Fugler', nameNn: 'Fuglar', icon: '🦉', enabled: true },
+        { id: '9', nameNb: 'Amfibier og reptiler', nameNn: 'Amfibium og reptil', icon: '🐸', enabled: true },
+        { id: '1', nameNb: 'Karplanter', nameNn: 'Karplantar', icon: '🌿', enabled: true },
+      ];
+      localStorage.setItem(MULTI_SELECT_SPECIES_GROUPS_KEY, '1');
+      localStorage.setItem(CHECKED_SPECIES_GROUPS_KEY, JSON.stringify(['8', '9']));
+
+      triggerBtn.getBoundingClientRect = () => ({
+        top: 12, bottom: 56, left: 316, right: 360, width: 44, height: 44,
+      });
+
+      await initArtsgruppeVelger({ currentGroupId: '8', triggerBtn, iconEl });
+      expect(triggerBtn.textContent.replace(/\s+/g, '')).toBe('🦉🐸');
+
+      triggerBtn.click();
+      const menu = document.querySelector('.species-group-menu');
+      const items = menu.querySelectorAll('.species-group-menu-item[data-group-id]');
+      expect(Array.from(items).map((el) => el.dataset.groupId)).toEqual(['8', '9', '1']);
+
+      items[0].getBoundingClientRect = () => ({ left: 10, right: 200, top: 60, bottom: 104, width: 190, height: 44 });
+      items[1].getBoundingClientRect = () => ({ left: 10, right: 200, top: 106, bottom: 150, width: 190, height: 44 });
+      items[2].getBoundingClientRect = () => ({ left: 10, right: 200, top: 152, bottom: 196, width: 190, height: 44 });
+
+      // Kort trykk skal ikkje aktivera flyttemodus eller vibrera
+      const shortDown = new Event('pointerdown', { bubbles: true });
+      shortDown.clientX = 50;
+      shortDown.clientY = 120;
+      shortDown.pointerId = 1;
+      items[1].dispatchEvent(shortDown);
+      vi.advanceTimersByTime(200);
+      window.dispatchEvent(new Event('pointerup', { bubbles: true }));
+      expect(menu.classList.contains('is-reordering')).toBe(false);
+      expect(vibrateMock).not.toHaveBeenCalled();
+
+      // Langt trykk (450 ms) på Amfibium ('9') -> vibrerer + ristande flyttemodus + flytande klon
+      const longDown = new Event('pointerdown', { bubbles: true });
+      longDown.clientX = 50;
+      longDown.clientY = 120;
+      longDown.pointerId = 2;
+      items[1].dispatchEvent(longDown);
+      vi.advanceTimersByTime(460);
+
+      expect(vibrateMock).toHaveBeenCalledTimes(1);
+      expect(vibrateMock).toHaveBeenCalledWith(FLYTT_VIBRASJON_MS);
+      expect(menu.classList.contains('is-reordering')).toBe(true);
+      expect(document.querySelector('.species-group-item-floating')).not.toBeNull();
+      expect(items[1].classList.contains('is-reordering-drag')).toBe(true);
+
+      // Dra '9' opp forbi '8' og slepp -> lagrar ny rekkjefølgje og oppdaterer ikon-rekkjefølgje (🐸🦉)
+      const moveEv = new Event('pointermove', { bubbles: true, cancelable: true });
+      moveEv.clientX = 50;
+      moveEv.clientY = 75;
+      moveEv.pointerId = 2;
+      window.dispatchEvent(moveEv);
+      window.dispatchEvent(new Event('pointerup', { bubbles: true }));
+
+      expect(document.querySelector('.species-group-item-floating')).toBeNull();
+      expect(menu.classList.contains('is-reordering')).toBe(false);
+      expect(JSON.parse(localStorage.getItem(ORDER_SPECIES_GROUPS_KEY))).toEqual(['9', '8', '1']);
+      expect(triggerBtn.textContent.replace(/\s+/g, '')).toBe('🐸🦉');
+
+      // Ny oppstart skal hugsa den lagra rekkjefølgja
+      menu.remove();
+      document.body.innerHTML = `
+        <button type="button" id="species-group-trigger">
+          <span id="species-group-icon">🦉</span>
+        </button>
+      `;
+      const trigger2 = document.getElementById('species-group-trigger');
+      const icon2 = document.getElementById('species-group-icon');
+      trigger2.getBoundingClientRect = () => ({
+        top: 12, bottom: 56, left: 316, right: 360, width: 44, height: 44,
+      });
+      await initArtsgruppeVelger({ currentGroupId: '8', triggerBtn: trigger2, iconEl: icon2 });
+      expect(trigger2.textContent.replace(/\s+/g, '')).toBe('🐸🦉');
+      trigger2.click();
+      const reorderedItems = document.querySelectorAll('.species-group-menu .species-group-menu-item[data-group-id]');
+      expect(Array.from(reorderedItems).map((el) => el.dataset.groupId)).toEqual(['9', '8', '1']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('prøver vibrasjon på nytt ved neste peikarbevegelse dersom nettlesaren avviser vibrate i setTimeout', () => {
+    const vibrateMock = vi.fn()
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
+    Object.defineProperty(navigator, 'vibrate', { value: vibrateMock, configurable: true });
+
+    const firstOk = utlosFlytteVibrasjon(45);
+    expect(firstOk).toBe(false);
+    expect(vibrateMock).toHaveBeenCalledTimes(1);
+    expect(vibrateMock).toHaveBeenCalledWith(45);
+
+    document.dispatchEvent(new Event('pointermove', { bubbles: true }));
+    expect(vibrateMock).toHaveBeenCalledTimes(2);
+    expect(vibrateMock).toHaveBeenLastCalledWith(45);
+
+    // Skal berre prøva på nytt éin gong
+    document.dispatchEvent(new Event('pointermove', { bubbles: true }));
+    expect(vibrateMock).toHaveBeenCalledTimes(2);
   });
 
   it('held avkryssingsboks og tekst på same rad for Andrehandsopplysning i både index.html og arter.html', () => {
