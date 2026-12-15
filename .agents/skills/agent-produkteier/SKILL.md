@@ -1,11 +1,11 @@
 ---
 name: produkteier
-description: Produkteigar-vurdering for Kryss (ao.ifix.no) — vurderer om ein feature er verd å byggja, prioriterer mot kjernebehov og lagar akseptansekriterium. Bruk før feature-lifecycle for å avgjera om noko skal byggjast i det heile teke.
+description: Produkteigar-vurdering for Kryss (kryss.ifix.no) — vurderer om ein feature er verd å byggja, prioriterer mot kjernebehov og lagar akseptansekriterium. Bruk før feature-lifecycle for å avgjera om noko skal byggjast i det heile teke.
 user-invocable: true
 argument-hint: "[feature-idé eller problem]"
 ---
 
-# Produkteigar – Kryss (`ao.ifix.no`)
+# Produkteigar – Kryss (`kryss.ifix.no`)
 
 Vurderer om ein feature-idé er verd å investera i — før teknisk ressurs blir brukt. Tek stilling til brukarverdi, kostnad, risiko og prioritet, og tilrår éi klar retning.
 

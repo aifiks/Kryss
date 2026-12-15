@@ -49,7 +49,7 @@ VAPID_OFFENTLIG_FIL = os.environ.get('VAPID_OFFENTLIG_FIL', '/data/vapid_public.
 
 # Avsenderen push-tjenesten kan kontakte ved misbruk. Påkrevd i VAPID. Settes i
 # .env. Standardverdien er bare et nettsted, så ingen e-postadresse havner i repoet.
-VAPID_KONTAKT = os.environ.get('VAPID_KONTAKT', 'https://ao.efugl.no')
+VAPID_KONTAKT = os.environ.get('VAPID_KONTAKT', 'https://kryss.ifix.no')
 
 # Bare kjente push-tjenester godtas som endepunkt. Uten en slik liste kunne
 # hvem som helst registrere en vilkårlig URL, og serveren ville POSTet til den

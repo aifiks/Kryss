@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) and other AI agents when working with **Kryss** (`ao.ifix.no`, forked from `enkel-ao`).
+This file provides guidance to Claude Code (claude.ai/code) and other AI agents when working with **Kryss** (`kryss.ifix.no`, forked from `enkel-ao`).
 
 ## Project Overview
 
@@ -43,7 +43,7 @@ make build                 # Build Docker image
 make run                   # Run container on port 3000
 docker-compose up --build  # Run with mock Nominatim (safe for load testing)
 
-# Deploy to Synology DS923+ NAS (primary production at ao.ifix.no)
+# Deploy to Synology DS923+ NAS (primary production at kryss.ifix.no)
 # Run pytest + npm test (vitest) manually first, then deploy via Git/Docker script on NAS
 ```
 

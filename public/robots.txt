@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://ao.ifix.no/sitemap.xml
+Sitemap: https://kryss.ifix.no/sitemap.xml

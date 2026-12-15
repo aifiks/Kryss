@@ -1,15 +1,15 @@
 ---
 name: feature-lifecycle
-description: Orkestrerer heile feature-livssyklusen for Kryss (ao.ifix.no) — analyse, fasa implementering, code-review, test og deploy til Synology NAS. Bruk for nye features som krev fleire steg.
+description: Orkestrerer heile feature-livssyklusen for Kryss (kryss.ifix.no) — analyse, fasa implementering, code-review, test og deploy til Synology NAS. Bruk for nye features som krev fleire steg.
 user-invocable: true
 argument-hint: "[feature-skildring]"
 ---
 
-# Feature-livssyklus – Kryss (`ao.ifix.no`)
+# Feature-livssyklus – Kryss (`kryss.ifix.no`)
 
 Orkestrerer heile livssyklusen for ein ny feature — frå analyse via fasa implementering til deploya kode. Koordinerer code-review og test i rett rekkjefølgje og sikrar at ingenting blir hoppa over.
 
-Prosjektet er **Kryss** (forka frå `enkel-ao`) — Python 3.12 ThreadingHTTPServer backend, vanilla JS ES6-modular, Docker på Synology DS923+ NAS bak Cloudflare (`ao.ifix.no`). Offline-first PWA for einhands tommelregistrering av alle artsgrupper i felt, inkludert offline kartcaching og lokal taleattkjenning (`nb-whisper-base-ONNX`). Ver konservativ med endringar i kjerneflyten (registrering, offline-kø, AO-sending).
+Prosjektet er **Kryss** (forka frå `enkel-ao`) — Python 3.12 ThreadingHTTPServer backend, vanilla JS ES6-modular, Docker på Synology DS923+ NAS bak Cloudflare (`kryss.ifix.no`). Offline-first PWA for einhands tommelregistrering av alle artsgrupper i felt, inkludert offline kartcaching og lokal taleattkjenning (`nb-whisper-base-ONNX`). Ver konservativ med endringar i kjerneflyten (registrering, offline-kø, AO-sending).
 
 ---
 
@@ -112,7 +112,7 @@ For KVAR fase, gjenta dette mønsteret:
   - Service Worker, offline-cache eller PWA-manifest
   - AO-innloggingsflyt eller direkteimport
   - Kjerneregistreringsflyt eller ONNX-taleattkjenning
-2. **Deploy til Docker på Synology NAS (`ao.ifix.no`)** via Git- og Docker-oppdateringsskriptet på NAS-en når testane er grøne og brukaren har godkjent.
+2. **Deploy til Docker på Synology NAS (`kryss.ifix.no`)** via Git- og Docker-oppdateringsskriptet på NAS-en når testane er grøne og brukaren har godkjent.
 3. **Verifiser i produksjon:** Sjekk at ny SW-versjon lastast inn reint på mobil og at Cloudflare-cache ikkje serverer gammal HTML/JS.
 
 ### Steg 6: Commit

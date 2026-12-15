@@ -1,10 +1,10 @@
-# Bidrag til Kryss (`ao.ifix.no`)
+# Bidrag til Kryss (`kryss.ifix.no`)
 
 Takk for at du vurderer å bidra til dette prosjektet!
 
 ## Om prosjektet
 
-**Kryss** (`ao.ifix.no`, vidareutvikla frå `enkel-ao`) er eit **personleg prosjekt** utvikla primært for eigen bruk i felt og delt for transparens. Prosjektet er open kjeldekode under MIT-lisens, men det er viktig å ha realistiske forventningar.
+**Kryss** (`kryss.ifix.no`, vidareutvikla frå `enkel-ao`) er eit **personleg prosjekt** utvikla primært for eigen bruk i felt og delt for transparens. Prosjektet er open kjeldekode under MIT-lisens, men det er viktig å ha realistiske forventningar.
 
 ## Korleis bidra
 
@@ -45,7 +45,7 @@ Men eg set stor pris på all tilbakemelding! Sjølv om eg ikkje alltid rekk å s
 - **Frontend:** Vanilla JavaScript (ES6-modular), HTML, CSS — ingen rammeverk, ingen byggjesteg
 - **Design og ergonomi:** Offline-first PWA laga for einhands tommelbruk i felt (inkl. innebygd tommeltastatur, offline kartcaching og lokal taleattkjenning via `nb-whisper-base-ONNX`)
 - **API:** Proxyer Artsobservasjoner.no, Artsdatabanken, Kartverket og OpenStreetMap Nominatim
-- **Drift:** Docker på Synology DS923+ NAS bak Cloudflare (`ao.ifix.no`)
+- **Drift:** Docker på Synology DS923+ NAS bak Cloudflare (`kryss.ifix.no`)
 
 ---
 
@@ -134,7 +134,7 @@ cd tests/e2e_playwright && npm test  # E2E, krev server på :3000
 2. Køyr `pytest` + `vitest`
 3. Opna PR med kort skildring: kva er endra, kvifor, og korleis det er testa
 4. **Oppdater versjon og endringslogg ved kvar kodeendring.** Følg Semantic Versioning (`0.1.0`+): auk `MINOR` ved ny funksjonalitet/artsgrupper og `PATCH` ved feilrettingar/UI-justeringar (aldri `MAJOR` automatisk). Synkroniser `package.json`, `public/js/version.js`, HTML/SW-referansar (`CACHE_NAME` i `public/sw.js`), og legg ny oppføring på **nynorsk (a-infinitiv)** øvst i `CHANGELOG.md` og `public/changelog.html`.
-5. Verifiser lokalt/på staging før deploy til produksjon på Synology NAS (`ao.ifix.no`), som krev eksplisitt godkjenning frå eigaren.
+5. Verifiser lokalt/på staging før deploy til produksjon på Synology NAS (`kryss.ifix.no`), som krev eksplisitt godkjenning frå eigaren.
 
 ## Eit par feller som har bite før
 

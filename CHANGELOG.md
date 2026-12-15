@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.12.1] - 2026-12-15
+### Endra
+- Rydda opp i repoet etter forken frå `enkel-ao`: fjerna gamle ugle-logoar, ubrukte nyheits- og reklamebilete, utdaterte deploy-oppsett og `enkel-ao`-dokumentasjon, og oppdatert alle domene- og apprereferansar til Kryss (`kryss.ifix.no`).
+
 ## [0.12.0] - 2026-12-15
 ### Lagt til
 - Ny «Snakk»-knapp med mikrofon-ikon i botnmenyen. På hovudskjermen og andre visingar startar ho taleregistrering for art (og lukkar først andre visingar enn Lokalitet). På «Lokalitet»-skjermen startar ho talegjenkjenning for lokalitetsnamn utan å lukka visinga. Knappen viser tydeleg aktiv/pulserande tilstand under opptak, og eit nytt trykk stoppar opptaket.

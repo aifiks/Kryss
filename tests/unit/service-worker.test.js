@@ -47,9 +47,7 @@ it('er gyldig JavaScript og installerer appskallet', async () => {
   expect(await cache.match('/js/offline-db.js')).toBeDefined();
   expect(await cache.match('/img/vipe-logo.png')).toBeDefined();
   expect(await cache.match('/img/kryss-splash.png')).toBeDefined();
-  expect(await cache.match('/img/nyhet-nynorsk.jpg')).toBeDefined();
-  expect(await cache.match('/img/nyhet-offline-kart.jpg')).toBeUndefined();
-  expect(await cache.match('/img/espen.jpg')).toBeUndefined();
+  expect(await cache.match('/img/nyhet-raskt-kart.jpg')).toBeDefined();
 });
 
 it.each(['hybrid', 'online'])('gjenbruker eksakte versjoner av appfiler i %s', async mode => {

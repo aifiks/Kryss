@@ -5,7 +5,7 @@ user-invocable: true
 argument-hint: "[artsgruppe eller speciesGroupId]"
 ---
 
-# Legg til ny artsgruppe – Kryss (`ao.ifix.no`)
+# Legg til ny artsgruppe – Kryss (`kryss.ifix.no`)
 
 Steg-for-steg-guide for å leggja til ei ny artsgruppe i **Kryss** utan å røra fugleflyten (`index.html`/`main.js`) eller duplisera frontend-/backend-kode.
 
@@ -98,7 +98,7 @@ Legg til ei ny oppføring i `groups`-lista i `public/data/artsgrupper/index.json
 
 ---
 
-## Steg 5: Verifisering før aktivering og deploy til Synology NAS (`ao.ifix.no`)
+## Steg 5: Verifisering før aktivering og deploy til Synology NAS (`kryss.ifix.no`)
 
 1. **Automatiske testar:**
    ```bash

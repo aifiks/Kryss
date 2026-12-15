@@ -286,7 +286,7 @@ _ALLE_RATE_HITS = (
 # frå same opphav, og då treng nettlesaren ingen CORS-header i det heile.
 # Tidlegare sende me `Access-Control-Allow-Origin: *`, som lét kva nettstad som
 # helst bruka besøkjaren sin nettlesar mot AO-proxyen og lesa svara.
-# Kommaseparert, t.d. `https://ao.ifix.no,https://staging.ifix.no`. Tom = berre
+# Kommaseparert, t.d. `https://kryss.ifix.no,https://staging.ifix.no`. Tom = berre
 # same opphav.
 _CORS_OPPHAV = frozenset(
     o.strip().rstrip('/').lower()
@@ -2345,7 +2345,7 @@ class Handler(SimpleHTTPRequestHandler):
         IKKE stå alene: bak en proxy er Host ikke nødvendigvis den verten
         brukeren skrev inn. Målt i prod 13.11.2026 så serveren
         `Host: ao-pi.efugl.no` mens nettleseren sendte
-        `Origin: https://ao.efugl.no` — hver eneste POST (innlogging, lagring,
+        `Origin: https://kryss.ifix.no` — hver eneste POST (innlogging, lagring,
         sletting) ble avvist med 403, mens GET-ene slapp gjennom fordi
         nettlesere ikke sender Origin på dem. Funksjonen så derfor levende ut
         helt til man trykket «Bruk AO-innlogging».

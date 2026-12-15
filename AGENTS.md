@@ -1,4 +1,4 @@
-# Instruksjonar for AI-agentar – Kryss (`ao.ifix.no`)
+# Instruksjonar for AI-agentar – Kryss (`kryss.ifix.no`)
 
 Denne fila er inngangen for AI-kodeverktøy som les `AGENTS.md` frå rota —
 Antigravity, Gemini CLI, Codex, Cursor, Jules, Copilot-agentar, Aider og andre.
@@ -45,7 +45,7 @@ peikar.
   offline-flyt, lokal kartcache, lokal taleattkjenning eller
   tommelplassering.
 - **Lokal / staging-test før deploy til NAS:** Appen køyrer i Docker på
-  Synology DS923+ NAS bak Cloudflare (`ao.ifix.no`). Deploy til produksjon på
+  Synology DS923+ NAS bak Cloudflare (`kryss.ifix.no`). Deploy til produksjon på
   NAS-en krev eksplisitt godkjenning frå eigaren.
 - **Automatisk versjonering og endringslogg ved kvar kodeendring.** Følg
   Semantic Versioning (`MAJOR.MINOR.PATCH`, start på `0.1.0`) — sjå `GEMINI.md`
