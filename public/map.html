@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
   <meta name="color-scheme" content="light dark" />
+  <meta name="darkreader-lock" />
+  <script>
+    if (document.documentElement && /SamsungBrowser/i.test(navigator.userAgent || '')) {
+      document.documentElement.classList.add('samsung-browser');
+    }
+  </script>
   <title>Kart – Kryss</title>
   <link rel="icon" href="/favicon.png" type="image/png" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
@@ -45,13 +51,16 @@
 
     #map,
     #map.leaflet-container,
+    #map .leaflet-pane,
     #map .leaflet-tile-pane,
     #map .leaflet-overlay-pane,
     #map .leaflet-tile-pane img,
-    #map .leaflet-overlay-pane svg,
-    #map .leaflet-overlay-pane canvas {
+    #map .leaflet-tile-pane canvas,
+    #map .leaflet-pane svg,
+    #map .leaflet-pane canvas {
       color-scheme: only light;
       forced-color-adjust: none;
+      print-color-adjust: exact;
     }
 
     #map {
@@ -61,6 +70,23 @@
       right: 0;
       bottom: 0;
       z-index: 1;
+      isolation: isolate;
+    }
+
+    html.samsung-browser #map,
+    html.samsung-browser #map.leaflet-container {
+      background: #e8ecef !important;
+      color-scheme: only light !important;
+      forced-color-adjust: none !important;
+      isolation: isolate;
+    }
+
+    html.samsung-browser #map .leaflet-tile-pane,
+    html.samsung-browser #map .leaflet-tile-pane img,
+    html.samsung-browser #map .leaflet-tile-pane canvas,
+    html.samsung-browser #map .leaflet-pane svg,
+    html.samsung-browser #map .leaflet-pane canvas {
+      filter: none !important;
     }
 
     .back-btn {
@@ -1413,7 +1439,7 @@
        egen HTTP-cache holde fast på en utdatert map.js i opptil 4 timer etter deploy,
        selv om siden lastes på nytt — helt til noe endrer selve URL-en. Samme mønster
        som main.js i index.html. -->
-  <script type="module" src="/js/map.js?v=0.8.12"></script>
+  <script type="module" src="/js/map.js?v=0.8.13"></script>
   <script>
     (function() {
       var banner = document.getElementById('map-species-group-banner');

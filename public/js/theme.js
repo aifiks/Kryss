@@ -29,6 +29,10 @@
   }
   // 'dark' = ingen klasse (basetokens gjelder)
 
+  if (document.documentElement && typeof navigator !== 'undefined' && /SamsungBrowser/i.test(navigator.userAgent || '')) {
+    document.documentElement.classList.add('samsung-browser');
+  }
+
   function syncThemeColor() {
     var isLight = b.classList.contains('theme-light');
     var isReport = b.classList.contains('page-report');

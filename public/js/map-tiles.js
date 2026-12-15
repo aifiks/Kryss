@@ -34,6 +34,14 @@ export const MAP_BASELAYER_ORDER = [
   'Kartverket Gråtone',
 ];
 
+/**
+ * Oppdagar Samsung Internet (SamsungBrowser), som har ein aggressiv innebygd
+ * mørk-modus-motor som dimmar <img>-kartfliser og inverterer inline <svg>-strekar.
+ */
+export function isSamsungBrowser(userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : '') {
+  return /SamsungBrowser/i.test(String(userAgent || ''));
+}
+
 const FALLBACK_MIN_ZOOM = 8;
 const FALLBACK_MAX_ZOOM = 19;
 const FALLBACK_MAX_UNDERZOOM_SCALE = 8; // 8×8 = 64 barnefliser
@@ -300,15 +308,53 @@ export function createCachedTileLayer(L, urlTemplate, options = {}, hooks = {}) 
 
   const CachedTileLayer = L.TileLayer.extend({
     createTile(coords, done) {
-      const tile = document.createElement('img');
-      L.DomEvent.on(tile, 'load', L.Util.bind(this._tileOnLoad, this, done, tile));
-      L.DomEvent.on(tile, 'error', L.Util.bind(this._tileOnError, this, done, tile));
-
+      const img = document.createElement('img');
       if (this.options.crossOrigin || this.options.crossOrigin === '') {
-        tile.crossOrigin = this.options.crossOrigin === true ? '' : this.options.crossOrigin;
+        img.crossOrigin = this.options.crossOrigin === true ? '' : this.options.crossOrigin;
       }
-      tile.alt = '';
-      tile.setAttribute('role', 'presentation');
+      img.alt = '';
+      img.setAttribute('role', 'presentation');
+
+      // I Samsung Internet dimmar den innebygde mørk-modus-motoren <img>-fliser i DOM.
+      // Ved å teikna flisa over på ein ugjennomsiktig <canvas> held kartfargane seg ekte.
+      let domTile = img;
+      let canvasCtx = null;
+      if (isSamsungBrowser()) {
+        const size = typeof this.getTileSize === 'function' ? this.getTileSize() : { x: TILE_PX, y: TILE_PX };
+        const canvas = document.createElement('canvas');
+        canvas.width = size.x || TILE_PX;
+        canvas.height = size.y || TILE_PX;
+        const ctx = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+        if (ctx) {
+          canvas.complete = false;
+          canvas.setAttribute('role', 'presentation');
+          canvas._backingImg = img;
+          domTile = canvas;
+          canvasCtx = ctx;
+        }
+      }
+
+      if (canvasCtx) {
+        L.DomEvent.on(img, 'load', () => {
+          try {
+            if (img.src === BLANK_TILE_DATA_URL) {
+              canvasCtx.clearRect(0, 0, domTile.width, domTile.height);
+            } else {
+              canvasCtx.fillStyle = '#f2efe9';
+              canvasCtx.fillRect(0, 0, domTile.width, domTile.height);
+              canvasCtx.drawImage(img, 0, 0, domTile.width, domTile.height);
+            }
+          } catch {
+            // Ignorer eventuell teiknefeil og fullfør flisa
+          }
+          domTile.complete = true;
+          this._tileOnLoad(done, domTile);
+        });
+        L.DomEvent.on(img, 'error', L.Util.bind(this._tileOnError, this, done, domTile));
+      } else {
+        L.DomEvent.on(img, 'load', L.Util.bind(this._tileOnLoad, this, done, img));
+        L.DomEvent.on(img, 'error', L.Util.bind(this._tileOnError, this, done, img));
+      }
 
       try {
         const url = this.getTileUrl(coords);
@@ -335,8 +381,8 @@ export function createCachedTileLayer(L, urlTemplate, options = {}, hooks = {}) 
               if (blob && blob.size > 0) {
                 const objectUrl = URL.createObjectURL(blob);
                 const revoke = () => URL.revokeObjectURL(objectUrl);
-                tile.addEventListener('load', revoke, { once: true });
-                tile.addEventListener('error', revoke, { once: true });
+                img.addEventListener('load', revoke, { once: true });
+                img.addEventListener('error', revoke, { once: true });
                 return objectUrl;
               }
             }
@@ -353,28 +399,28 @@ export function createCachedTileLayer(L, urlTemplate, options = {}, hooks = {}) 
 
         // Online uten Cache API: last flisa normalt
         if (!hasCaches) {
-          settFlisKilde(tile, url);
-          return tile;
+          settFlisKilde(img, url);
+          return domTile;
         }
 
         // Online-modus: last ferskeste flis fra nettverket først; fall tilbake til
         // nedlastet offline-cache hvis nettverket svikter (f.eks. manglende dekning).
         if (mode === 'online') {
-          tile.addEventListener(
+          img.addEventListener(
             'error',
             async () => {
               try {
                 const cache = await window.caches.open(MAP_TILE_CACHE_NAME);
                 const resolved = await resolveFromCache(cache);
-                if (resolved) settFlisKilde(tile, resolved);
+                if (resolved) settFlisKilde(img, resolved);
               } catch {
                 // Flis forblir tom
               }
             },
             { once: true },
           );
-          settFlisKilde(tile, url);
-          return tile;
+          settFlisKilde(img, url);
+          return domTile;
         }
 
         window.caches.open(MAP_TILE_CACHE_NAME).then(async (cache) => {
@@ -385,42 +431,49 @@ export function createCachedTileLayer(L, urlTemplate, options = {}, hooks = {}) 
             if (exactSelected) {
               const resolved = await resolveFromCache(cache);
               if (resolved) {
-                settFlisKilde(tile, resolved);
+                settFlisKilde(img, resolved);
                 return;
               }
             }
-            tile.addEventListener(
+            img.addEventListener(
               'error',
               async () => {
                 try {
                   const resolved = await resolveFromCache(cache);
-                  if (resolved) settFlisKilde(tile, resolved);
+                  if (resolved) settFlisKilde(img, resolved);
                 } catch {
                   /* flis blir stående tom */
                 }
               },
               { once: true },
             );
-            settFlisKilde(tile, url);
+            settFlisKilde(img, url);
             return;
           }
 
           // Offline-modus (cache-only): aldri nettverk. Ingenting brukbart = tom flis.
-          settFlisKilde(tile, (await resolveFromCache(cache)) || BLANK_TILE_DATA_URL);
+          settFlisKilde(img, (await resolveFromCache(cache)) || BLANK_TILE_DATA_URL);
         }).catch(() => {
           // Cache API feilet. Offline: tom flis; ellers last normalt.
-          settFlisKilde(tile, mode === 'offline' ? BLANK_TILE_DATA_URL : url);
+          settFlisKilde(img, mode === 'offline' ? BLANK_TILE_DATA_URL : url);
         });
       } catch (err) {
         console.error('Kritisk feil under opptegning av flis:', err);
-        setTimeout(() => this._tileOnError(done, tile, err), 0);
+        setTimeout(() => this._tileOnError(done, domTile, err), 0);
       }
 
-      return tile;
+      return domTile;
     },
   });
 
-  return new CachedTileLayer(urlTemplate, options);
+  const layer = new CachedTileLayer(urlTemplate, options);
+  if (typeof layer.on === 'function') {
+    layer.on('tileunload', (ev) => {
+      const backing = ev?.tile?._backingImg;
+      if (backing) backing.src = '';
+    });
+  }
+  return layer;
 }
 
 /**

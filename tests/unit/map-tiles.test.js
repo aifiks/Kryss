@@ -13,6 +13,7 @@ const {
   BLANK_TILE_DATA_URL,
   MAP_TILE_CACHE_NAME,
   createCachedTileLayer,
+  isSamsungBrowser,
   resolveInitialBaseLayerName,
   savePreferredBaseLayerName,
   loadPreferredBaseLayerName,
@@ -130,6 +131,47 @@ describe('map-tiles.js (delt kartgrunnlag og offline flis-cache)', () => {
       expect(onTileResult).toHaveBeenCalledWith(false);
     } finally {
       window.caches = origCaches;
+    }
+  });
+
+  it('oppdagar SamsungBrowser og teiknar kartfliser på ugjennomsiktig canvas for å unngå mørk-modus-dimming', () => {
+    expect(isSamsungBrowser('Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/25.0 Chrome/121.0.0.0 Mobile Safari/537.36')).toBe(true);
+    expect(isSamsungBrowser('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/121.0.0.0 Mobile Safari/537.36')).toBe(false);
+
+    const origUA = navigator.userAgent;
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    const fakeCtx = {
+      fillStyle: '',
+      fillRect: vi.fn(),
+      drawImage: vi.fn(),
+      clearRect: vi.fn(),
+    };
+    Object.defineProperty(navigator, 'userAgent', {
+      value: 'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 SamsungBrowser/25.0 Chrome/121.0.0.0 Mobile Safari/537.36',
+      configurable: true,
+    });
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => fakeCtx);
+    localStorage.setItem('network_mode_v1', 'online');
+
+    try {
+      const fakeL = createFakeLeafletWithExtend();
+      const layer = createCachedTileLayer(fakeL, KARTVERKET_TOPO_URL_TEMPLATE, { crossOrigin: 'anonymous' });
+      const done = vi.fn();
+      const tile = layer.createTile({ z: 15, x: 16856, y: 9512 }, done);
+
+      expect(tile.tagName).toBe('CANVAS');
+      expect(tile.width).toBe(256);
+      expect(tile.height).toBe(256);
+      expect(tile._backingImg).toBeTruthy();
+
+      tile._backingImg.dispatchEvent(new Event('load'));
+      expect(fakeCtx.fillRect).toHaveBeenCalledWith(0, 0, 256, 256);
+      expect(fakeCtx.drawImage).toHaveBeenCalledWith(tile._backingImg, 0, 0, 256, 256);
+      expect(tile.complete).toBe(true);
+      expect(done).toHaveBeenCalledWith(null, tile);
+    } finally {
+      Object.defineProperty(navigator, 'userAgent', { value: origUA, configurable: true });
+      HTMLCanvasElement.prototype.getContext = origGetContext;
     }
   });
 });

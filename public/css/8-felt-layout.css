@@ -678,14 +678,17 @@ body.layout-tommel.page-report.felt-kb-open .felt-mini-map-card {
 }
 
 body.layout-tommel.page-report .felt-mini-map-canvas,
-body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-container,
+body.layout-tommel.page-report .felt-mini-map-canvas.leaflet-container,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-pane,
 body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-tile-pane,
 body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-overlay-pane,
 body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-tile-pane img,
-body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-overlay-pane svg,
-body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-overlay-pane canvas {
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-tile-pane canvas,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-pane svg,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-pane canvas {
   color-scheme: only light;
   forced-color-adjust: none;
+  print-color-adjust: exact;
 }
 
 body.layout-tommel.page-report .felt-mini-map-canvas {
@@ -695,10 +698,27 @@ body.layout-tommel.page-report .felt-mini-map-canvas {
   height: 100%;
   z-index: 1;
   background: var(--felt-subtle);
+  isolation: isolate;
 }
 
-body.layout-tommel.page-report:not(.theme-light) .felt-mini-map-canvas .leaflet-tile-pane {
+html:not(.samsung-browser) body.layout-tommel.page-report:not(.theme-light) .felt-mini-map-canvas .leaflet-tile-pane {
   filter: brightness(0.86) contrast(1.05);
+}
+
+html.samsung-browser body.layout-tommel.page-report .felt-mini-map-canvas,
+html.samsung-browser body.layout-tommel.page-report .felt-mini-map-canvas.leaflet-container {
+  background: #e8ecef !important;
+  color-scheme: only light !important;
+  forced-color-adjust: none !important;
+  isolation: isolate;
+}
+
+html.samsung-browser body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-tile-pane,
+html.samsung-browser body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-tile-pane img,
+html.samsung-browser body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-tile-pane canvas,
+html.samsung-browser body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-pane svg,
+html.samsung-browser body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-pane canvas {
+  filter: none !important;
 }
 
 body.layout-tommel.page-report .felt-mini-map-controls {

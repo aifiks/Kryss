@@ -68,9 +68,10 @@ import {
   KARTVERKET_GRAYSCALE_URL_TEMPLATE,
   clearFallbackTileMemo,
   createCachedTileLayer as createSharedCachedTileLayer,
+  isSamsungBrowser,
   loadPreferredBaseLayerName,
   savePreferredBaseLayerName,
-} from './map-tiles.js?v=v1.75.5';
+} from './map-tiles.js?v=0.8.13';
 
 // Hent data fra localStorage — fall tilbake til Svortland, Bømlo dersom mapData mangler
 let data = {};
@@ -329,6 +330,7 @@ function initMap(centerPosition) {
     maxZoom: 19,
     zoomControl: false,
     attributionControl: false,
+    preferCanvas: isSamsungBrowser(),
   }).setView([centerLat, centerLon], initialZoom);
 
   if (L.control && typeof L.control.attribution === 'function') {

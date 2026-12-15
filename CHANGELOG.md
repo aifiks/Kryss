@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.8.13] - 2026-12-15
+### Retta
+- Vernar no både minikartet og storekartet mot mørk modus i Samsung Browser ved å teikna kartfliser og lokalitetslag på ugjennomsiktig canvas (`preferCanvas`), slå av ekstra dimming og låsa alle kartlag med `color-scheme: only light` og `forced-color-adjust: none`.
+
 ## [0.8.12] - 2026-12-14
 ### Lagt til
 - Sparsame og sjeldne artar blir no markerte med blå `i` eller gul trekant (som i Artsobservasjonar) lengst til høgre på same linje som artsnamnet når artslista dukkar opp under skriving.

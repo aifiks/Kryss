@@ -66,4 +66,37 @@ describe('Android temafarge, knapperad og trykkmarkering', () => {
     expect(siderCss).toContain('accent-color: var(--felt-warm);');
     expect(siderCss).toContain('body.felt-side .felt-side-back:focus:not(:focus-visible)');
   });
+
+  it('vernar både minikart og storekart mot mørk modus i Samsung Browser', () => {
+    const feltCss = read('public/css/8-felt-layout.css');
+    const mapHtml = read('public/map.html');
+    const feltJs = read('public/js/felt-layout.js');
+    const mapJs = read('public/js/map.js');
+
+    expect(feltCss).toContain('.felt-mini-map-canvas.leaflet-container');
+    expect(feltCss).toContain('html.samsung-browser body.layout-tommel.page-report .felt-mini-map-canvas');
+    expect(feltCss).toContain('html:not(.samsung-browser) body.layout-tommel.page-report:not(.theme-light) .felt-mini-map-canvas .leaflet-tile-pane');
+    expect(mapHtml).toContain('html.samsung-browser #map');
+    expect(mapHtml).toContain('SamsungBrowser');
+    expect(mapHtml).toContain('<meta name="darkreader-lock" />');
+    expect(read('public/index.html')).toContain('<meta name="darkreader-lock" />');
+    expect(read('public/arter.html')).toContain('<meta name="color-scheme" content="light dark" />');
+    expect(read('public/arter.html')).toContain('<meta name="darkreader-lock" />');
+    expect(feltJs).toContain('preferCanvas: isSamsungBrowser()');
+    expect(mapJs).toContain('preferCanvas: isSamsungBrowser()');
+
+    const origUA = navigator.userAgent;
+    Object.defineProperty(navigator, 'userAgent', {
+      value: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 SamsungBrowser/25.0 Chrome/121.0.0.0 Mobile Safari/537.36',
+      configurable: true,
+    });
+    document.documentElement.classList.remove('samsung-browser');
+    try {
+      eval(read('public/js/theme.js'));
+      expect(document.documentElement.classList.contains('samsung-browser')).toBe(true);
+    } finally {
+      Object.defineProperty(navigator, 'userAgent', { value: origUA, configurable: true });
+      document.documentElement.classList.remove('samsung-browser');
+    }
+  });
 });
