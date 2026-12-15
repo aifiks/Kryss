@@ -86,7 +86,7 @@ python3 tools/load_test.py --mode gentle --requests 100 --concurrency 10
 ### Request Routing (`server.py`)
 The `Handler` class routes requests:
 - `/` → `public/index.html` (Birds, `speciesGroupId = "8"`, optimized one-handed thumb keyboard + public/private AO sites)
-- `/arter.html?gruppe=<ID>` → Data-driven form for all non-bird species groups (`speciesGroupId != "8"`), strictly using private sites (`current_private_place_v1`) and shared observation list (`fugleobservasjoner_v1`)
+- `/arter.html?gruppe=<ID>` → Data-driven form for all non-bird species groups (`speciesGroupId != "8"`), strictly requiring private sites while sharing the selected location (`current_place_v1`, reset only when switching from a public site) and observation list (`fugleobservasjoner_v1`)
 - `/api/species?search=X` → proxies to artsobservasjoner.no (HTML scraping + JSON extraction), strictly filtered by active `speciesGroupId`
 - `/api/reverse?lat=X&lon=Y` → proxies to Nominatim for reverse geocoding
 - `/api/tale-kommando` (POST) → server-side speech command fallback (`src/tale.py`, requires `GEMINI_API_KEY`, quota 60/10 min per IP). Note: Primary speech recognition in **Kryss** runs locally client-side via `@huggingface/transformers` and `onnx-community/nb-whisper-base-ONNX` with seasonal species probability weighting and group-specific `voiceSeedNames`.

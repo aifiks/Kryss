@@ -1016,6 +1016,13 @@ function resolveSelectedSiteCoords() {
     const rawPlace = localStorage.getItem('current_place_v1');
     if (rawPlace) {
       const parsed = JSON.parse(rawPlace);
+      if (parsed?.cleared === true) return null;
+      const isMine = parsed?.isMine === true || parsed?.coords?.isMine === true;
+      const isPrivate = parsed?.isPrivate === true || parsed?.coords?.isPrivate === true;
+      const isExplicitlyPublic = parsed?.isPrivate === false || parsed?.coords?.isPrivate === false;
+      if (onlyOwnPrivateSites && !isMine && (isExplicitlyPublic || !isPrivate)) {
+        return null;
+      }
       if (
         parsed?.coords &&
         typeof parsed.coords.lat === 'number' &&

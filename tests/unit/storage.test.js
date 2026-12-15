@@ -19,7 +19,9 @@ const {
   ACTIVITY_NYNORSK_MAP, activityDisplayName, activityBokmalName,
   genderDisplayName, genderBokmalName, ageDisplayName, ageBokmalName,
   unitDisplayName, unitBokmalName, discoveryMethodDisplayName, discoveryMethodBokmalName,
-  saveCurrentPlace, loadCurrentPlace,
+  saveCurrentPlace, loadCurrentPlace, clearCurrentPlace, isCurrentPlaceCleared,
+  isPrivatePlace, resolveCurrentPlaceForSpeciesGroup,
+  saveCurrentPrivatePlace, loadCurrentPrivatePlace, clearCurrentPrivatePlace,
   loadLocationSortMode, saveLocationSortMode,
 } = await import('../../public/js/storage.js');
 
@@ -328,7 +330,7 @@ describe('lastKnownPosition', () => {
   });
 });
 
-describe('saveCurrentPlace / loadCurrentPlace', () => {
+describe('saveCurrentPlace / loadCurrentPlace og felles lokalitet ved byte av artsgruppe', () => {
   it('bevarer isMine, isPrivate og isSuper på coords ved lagring og lasting', () => {
     saveCurrentPlace('Min private lokalitet', 12345, {
       lat: 59.7912,
@@ -342,6 +344,8 @@ describe('saveCurrentPlace / loadCurrentPlace', () => {
     expect(loaded).not.toBeNull();
     expect(loaded.placeName).toBe('Min private lokalitet');
     expect(loaded.placeId).toBe(12345);
+    expect(loaded.isMine).toBe(true);
+    expect(loaded.isPrivate).toBe(true);
     expect(loaded.coords).toEqual({
       lat: 59.7912,
       lon: 5.2045,
@@ -350,6 +354,139 @@ describe('saveCurrentPlace / loadCurrentPlace', () => {
       isPrivate: true,
       isSuper: false,
     });
+  });
+
+  it('Tilfelle 1 (ålmenn → anna gruppe → vel privat → fugl): nullstiller ålmenn ved byte til anna gruppe og beheld ny privat tilbake til fugl', () => {
+    // 1. Brukaren vel ålmenn (grøn) lokalitet på fugl
+    saveCurrentPlace(
+      'Østensjøvannet',
+      100,
+      { lat: 59.89, lon: 10.83, isMine: false, isPrivate: false },
+      { isMine: false, isPrivate: false }
+    );
+    expect(resolveCurrentPlaceForSpeciesGroup('8').place?.placeName).toBe('Østensjøvannet');
+
+    // 2–3. Brukaren byter til ei anna artsgruppe (pattedyr, 11) som krev privat lokalitet -> nullstill
+    const afterSwitchToMammals = resolveCurrentPlaceForSpeciesGroup('11');
+    expect(afterSwitchToMammals).toEqual({ place: null, cleared: true });
+    expect(loadCurrentPlace()).toBeNull();
+    expect(isCurrentPlaceCleared()).toBe(true);
+
+    // 4. Brukaren vel ein privat lokalitet på pattedyr
+    saveCurrentPlace(
+      'Skogteigen min',
+      501,
+      { lat: 59.85, lon: 5.31, acc: 100 },
+      { isMine: true, isPrivate: true }
+    );
+    expect(isCurrentPlaceCleared()).toBe(false);
+
+    // 5. Brukaren byter tilbake til fugl -> same private lokalitet skal framleis vera vald
+    const backToBirds = resolveCurrentPlaceForSpeciesGroup('8');
+    expect(backToBirds.cleared).toBe(false);
+    expect(backToBirds.place).toMatchObject({
+      placeName: 'Skogteigen min',
+      placeId: 501,
+      isMine: true,
+      isPrivate: true,
+    });
+  });
+
+  it('Tilfelle 1b (ålmenn → anna gruppe → tilbake til fugl utan nytt val): held lokaliteten nullstilt', () => {
+    saveCurrentPlace('Østensjøvannet', 100, { lat: 59.89, lon: 10.83 }, { isMine: false, isPrivate: false });
+    const onMammals = resolveCurrentPlaceForSpeciesGroup('11');
+    expect(onMammals).toEqual({ place: null, cleared: true });
+    expect(isCurrentPlaceCleared()).toBe(true);
+
+    const backToBirds = resolveCurrentPlaceForSpeciesGroup('8');
+    expect(backToBirds).toEqual({ place: null, cleared: false });
+    expect(isCurrentPlaceCleared()).toBe(true);
+  });
+
+  it('Tilfelle 2 (fugl på privat → anna gruppe): beheld same private lokalitet utan å nullstilla', () => {
+    // Med koordinatar
+    saveCurrentPlace(
+      'Hytta mi',
+      502,
+      { lat: 59.86, lon: 5.32, isMine: true, isPrivate: true },
+      { isMine: true, isPrivate: true }
+    );
+    const onMammals = resolveCurrentPlaceForSpeciesGroup('11');
+    expect(onMammals.cleared).toBe(false);
+    expect(onMammals.place).toMatchObject({
+      placeName: 'Hytta mi',
+      placeId: 502,
+      isMine: true,
+      isPrivate: true,
+    });
+
+    // Også ved byte vidare til enda ei anna artsgruppe (t.d. karplantar, 1)
+    const onPlants = resolveCurrentPlaceForSpeciesGroup('1');
+    expect(onPlants.cleared).toBe(false);
+    expect(onPlants.place?.placeName).toBe('Hytta mi');
+  });
+
+  it('beheld eigen privat lokalitet ved byte frå fugl til anna gruppe sjølv utan koordinatar eller via cached privat-ID / negativ offline-ID', () => {
+    // Utan koordinatar, men med isMine-flagg på toppnivå
+    saveCurrentPlace('Løa bak huset', 777, null, { isMine: true, isPrivate: true });
+    expect(resolveCurrentPlaceForSpeciesGroup('11').place).toMatchObject({
+      placeName: 'Løa bak huset',
+      placeId: 777,
+      isMine: true,
+      isPrivate: true,
+    });
+
+    // Utan eksplisitte flagg, men ID ligg i brukaren sine eigne private lokalitetar
+    saveCurrentPlace('Gammal lagra privat', 888, null);
+    expect(resolveCurrentPlaceForSpeciesGroup('11', ['888']).place?.placeName).toBe('Gammal lagra privat');
+
+    // Usend lokal nyoppretta privat lokalitet (negativ ID)
+    saveCurrentPlace('Ny offline skog', -1700000111, null);
+    expect(resolveCurrentPlaceForSpeciesGroup('11').place?.placeName).toBe('Ny offline skog');
+  });
+
+  it('nullstiller andres private lokalitet (isMine: false) ved byte til artsgruppe som krev eigen privat lokalitet', () => {
+    saveCurrentPlace(
+      'Andres hage',
+      999,
+      { lat: 59.88, lon: 5.34, isMine: false, isPrivate: true },
+      { isMine: false, isPrivate: true }
+    );
+    expect(isPrivatePlace(loadCurrentPlace())).toBe(false);
+    const res = resolveCurrentPlaceForSpeciesGroup('11');
+    expect(res).toEqual({ place: null, cleared: true });
+  });
+
+  it('bakoverkompatible wrapperar bruker felles current_place_v1 og ryddar gammal separat nøkkel', () => {
+    store['current_private_place_v1'] = JSON.stringify({
+      placeName: 'Gammal nøkkel',
+      placeId: 404,
+      timestamp: Date.now(),
+    });
+    // Migrerings-fallback når berre gammal nøkkel finst
+    expect(loadCurrentPlace()).toMatchObject({ placeName: 'Gammal nøkkel', placeId: 404, isMine: true, isPrivate: true });
+
+    // saveCurrentPrivatePlace skriv til felles current_place_v1 og fjernar gammal nøkkel
+    saveCurrentPrivatePlace('Skogteigen min', 501, { lat: 59.85, lon: 5.31, acc: 100 });
+    expect(store['current_private_place_v1']).toBeUndefined();
+    expect(loadCurrentPlace()).toMatchObject({ placeName: 'Skogteigen min', placeId: 501, isMine: true, isPrivate: true });
+    expect(loadCurrentPrivatePlace()).toMatchObject({ placeName: 'Skogteigen min', placeId: 501 });
+
+    clearCurrentPrivatePlace();
+    expect(loadCurrentPlace()).toBeNull();
+    expect(loadCurrentPrivatePlace()).toBeNull();
+    expect(isCurrentPlaceCleared()).toBe(true);
+  });
+
+  it('arter.js og main.js brukar felles lokalitetslagring utan separat privat nøkkel', () => {
+    const arterJs = readFileSync(resolve('public/js/arter.js'), 'utf8');
+    const mainJs = readFileSync(resolve('public/js/main.js'), 'utf8');
+    expect(arterJs).toContain('resolveCurrentPlaceForSpeciesGroup');
+    expect(arterJs).toContain('saveCurrentPlace(');
+    expect(arterJs).not.toContain('saveCurrentPrivatePlace');
+    expect(arterJs).not.toContain('loadCurrentPrivatePlace');
+    expect(mainJs).toContain('isCurrentPlaceCleared');
+    expect(mainJs).toContain('saveCurrentPlace(');
   });
 });
 

@@ -19,7 +19,7 @@ import { logPageView, loadActivities, fetchAoSites, ensureAoPrivateSites, getCac
 // altså hele appen, se samme fallgruve for map.js/location.js (v1.53.15) og
 // sjekklisten i CLAUDE.md. Bump SAMTIDIG som index.html sin egen ?v=-tag for
 // main.js, hver gang storage.js får en ny eksport main.js begynner å bruke.
-import { loadObservations, saveObservations, loadAoSearchRadius, saveAoSearchRadius, loadLocationSortMode, saveLocationSortMode, loadAoDirectAutoClear, saveAoDirectAutoClear, saveLastKnownPosition, loadLastKnownPosition, saveCurrentPlace, loadCurrentPlace, clearCurrentPlace, activityDisplayName, speciesDisplayName, lesArbeidslisteForOverforing, loadAllowUnknownCount, loadAllowEstimatedCount, leggTilMedobservatorer } from './storage.js?v=0.8.9';
+import { loadObservations, saveObservations, loadAoSearchRadius, saveAoSearchRadius, loadLocationSortMode, saveLocationSortMode, loadAoDirectAutoClear, saveAoDirectAutoClear, saveLastKnownPosition, loadLastKnownPosition, saveCurrentPlace, loadCurrentPlace, clearCurrentPlace, isCurrentPlaceCleared, activityDisplayName, speciesDisplayName, lesArbeidslisteForOverforing, loadAllowUnknownCount, loadAllowEstimatedCount, leggTilMedobservatorer } from './storage.js?v=0.10.1';
 import { setStatus, setLocationStatus, showToast, showOfflineNotAvailableDialog, haversine, MODE_SPLASH_DURATION_MS } from './ui.js?v=v1.75.13';
 import { t, applyTranslations } from './i18n.js?v=v1.75.5';
 import { DEFAULT_MAP_CENTER, setAoSiteSuggestions, initLocation, openMap, openMapPage, updateCreateSiteBtnVisibility, initCreateSite } from './location.js?v=v1.75.5';
@@ -74,7 +74,7 @@ import { initModalTastatur } from './modal-tastatur.js?v=v1.75.5';
 import { initTale } from './tale.js?v=0.8.16';
 import { initAoStatus } from './ao-status.js?v=v1.75.5';
 import { aktiveEmner } from './push-varsel.js?v=v1.75.5';
-import { initFeltLayout } from './felt-layout.js?v=0.10.0';
+import { initFeltLayout } from './felt-layout.js?v=0.10.1';
 import { initOnboardingTour } from './onboarding-tour.js?v=0.8.14';
 import { berikArterMedNynorsk } from './species_offline.js?v=0.9.0';
 
@@ -335,10 +335,15 @@ function apneGruppeRedigeringForBesok(visitKey, utkast = null) {
           || ((appState.currentPlaceName || '').trim().toLowerCase() === String(sted.navn || '').trim().toLowerCase()
             ? appState.currentPlaceCoords
             : null);
+        const erEgenPrivat = Boolean(preservedCoords?.isMine) || erIdEgenPrivat(sted.id ?? null);
+        const erPrivat = erEgenPrivat || Boolean(preservedCoords?.isPrivate);
         appState.currentPlaceName = sted.navn;
         appState.currentPlaceId = sted.id ?? null;
         if (preservedCoords) appState.currentPlaceCoords = preservedCoords;
-        saveCurrentPlace(sted.navn, appState.currentPlaceId, preservedCoords);
+        saveCurrentPlace(sted.navn, appState.currentPlaceId, preservedCoords, {
+          isMine: erEgenPrivat,
+          isPrivate: erPrivat,
+        });
         if (dom.placeInput) {
           dom.placeInput.value = sted.navn;
           dom.placeInput.dataset.autofilled = 'true';
@@ -374,13 +379,15 @@ function loadState() {
   loaded.forEach(o => appState.observations.push(o));
   berikObservasjonerMedNynorsk();
 
-  const last = appState.observations[appState.observations.length - 1];
-  if (last && last.placeName) {
-    appState.currentPlaceName = last.placeName;
-    appState.currentPlaceId = last.placeId || null;
-    if (dom.placeInput) {
-      dom.placeInput.value = appState.currentPlaceName;
-      dom.placeInput.dataset.autofilled = 'false';
+  if (!isCurrentPlaceCleared()) {
+    const last = appState.observations[appState.observations.length - 1];
+    if (last && last.placeName) {
+      appState.currentPlaceName = last.placeName;
+      appState.currentPlaceId = last.placeId || null;
+      if (dom.placeInput) {
+        dom.placeInput.value = appState.currentPlaceName;
+        dom.placeInput.dataset.autofilled = 'false';
+      }
     }
   }
 }
@@ -951,8 +958,17 @@ function extractSiteCoords(site) {
   return coords;
 }
 
+function erIdEgenPrivat(siteId) {
+  if (siteId == null || siteId === '') return false;
+  const numId = Number(siteId);
+  if (Number.isFinite(numId) && numId < 0) return true;
+  const targetId = String(siteId);
+  return getCachedPrivateSites().some((s) => s && s.id != null && String(s.id) === targetId);
+}
+
 function findSiteCoordsInState(name, siteId) {
-  const pools = [appState.currentAoSites, appState.lastBboxSites, appState.unfilteredAoSites];
+  const cachedPrivate = getCachedPrivateSites().map((s) => ({ ...s, isMine: true, isPrivate: true }));
+  const pools = [appState.currentAoSites, appState.lastBboxSites, appState.unfilteredAoSites, cachedPrivate];
   const targetId = siteId != null && siteId !== '' ? String(siteId) : null;
   const targetName = typeof name === 'string' ? name.trim().toLowerCase() : '';
   if (targetId) {
@@ -983,14 +999,16 @@ function makeSetCurrentPlaceAndUpdate() {
   return (name, siteId = null, isMine = false, siteObj = null) => {
     avsluttEtterregistrering();
     const coords = extractSiteCoords(siteObj) || findSiteCoordsInState(name, siteId);
-    if (coords && isMine) {
+    const erEgenPrivat = Boolean(isMine || siteObj?.isMine || coords?.isMine || erIdEgenPrivat(siteId));
+    const erPrivat = erEgenPrivat || Boolean(coords?.isPrivate || siteObj?.isPrivate);
+    if (coords && erEgenPrivat) {
       coords.isMine = true;
       if (coords.isPrivate !== false) coords.isPrivate = true;
     }
     appState.currentPlaceName = name;
     appState.currentPlaceId = siteId;
     appState.currentPlaceCoords = coords;
-    saveCurrentPlace(name, siteId, coords);
+    saveCurrentPlace(name, siteId, coords, { isMine: erEgenPrivat, isPrivate: erPrivat });
     if (dom.placeInput) {
       dom.placeInput.value = name;
       dom.placeInput.dataset.autofilled = 'true';
@@ -1240,6 +1258,30 @@ function setupEventListeners() {
     if (e.persisted) {
       hentOgFjernVentendeKartvalg();
       hentOgFjernVentendeEditKartvalg();
+      const gjeldende = loadCurrentPlace();
+      if (gjeldende) {
+        appState.currentPlaceName = gjeldende.placeName;
+        appState.currentPlaceId = gjeldende.placeId;
+        appState.currentPlaceCoords = gjeldende.coords || null;
+        if (dom.placeInput) {
+          dom.placeInput.value = gjeldende.placeName;
+          dom.placeInput.dataset.autofilled = 'true';
+        }
+        collapseLocation();
+        updateSectionStates(appState, dom);
+        varsleLokalitetValgt();
+      } else if (isCurrentPlaceCleared()) {
+        appState.currentPlaceName = '';
+        appState.currentPlaceId = null;
+        appState.currentPlaceCoords = null;
+        if (dom.placeInput) {
+          dom.placeInput.value = '';
+          dom.placeInput.dataset.autofilled = 'false';
+        }
+        expandLocation();
+        updateSectionStates(appState, dom);
+        document.dispatchEvent(new CustomEvent('lokalitet:valgt'));
+      }
     }
   });
 
@@ -1251,10 +1293,15 @@ function setupEventListeners() {
       || ((appState.currentPlaceName || '').trim().toLowerCase() === placeName.toLowerCase()
         ? appState.currentPlaceCoords
         : null);
+    const erEgenPrivat = Boolean(preservedCoords?.isMine) || erIdEgenPrivat(placeId);
+    const erPrivat = erEgenPrivat || Boolean(preservedCoords?.isPrivate);
     appState.currentPlaceName = placeName;
     appState.currentPlaceId = placeId;
     if (preservedCoords) appState.currentPlaceCoords = preservedCoords;
-    saveCurrentPlace(placeName, appState.currentPlaceId, preservedCoords);
+    saveCurrentPlace(placeName, appState.currentPlaceId, preservedCoords, {
+      isMine: erEgenPrivat,
+      isPrivate: erPrivat,
+    });
     if (dom.placeInput) {
       dom.placeInput.value = placeName;
       dom.placeInput.dataset.autofilled = 'true';
@@ -1309,7 +1356,7 @@ function setupEventListeners() {
       clearTimeout(placeInputSaveTimer);
       const name = appState.currentPlaceName;
       placeInputSaveTimer = setTimeout(() => {
-        if (name.trim()) saveCurrentPlace(name, null);
+        if (name.trim()) saveCurrentPlace(name, null, null, { isMine: false, isPrivate: false });
         else clearCurrentPlace();
       }, 400);
       updateSectionStates(appState, dom);
@@ -1581,16 +1628,19 @@ async function init() {
   let editKartvalg = null;
   if (selectedLocation) {
     const selectedLocationId = localStorage.getItem('selectedLocationId');
+    const selectedLocationIsMine = localStorage.getItem('selectedLocationIsMine') === '1';
     const valgtId = selectedLocationId ? parseInt(selectedLocationId, 10) || selectedLocationId : null;
     let valgtCoords = null;
     try {
       const rawCoords = localStorage.getItem('selectedLocationCoords');
       if (rawCoords) valgtCoords = extractSiteCoords(JSON.parse(rawCoords));
-      if (valgtCoords && localStorage.getItem('selectedLocationIsMine') === '1') {
-        valgtCoords.isMine = true;
-        valgtCoords.isPrivate = true;
-      }
     } catch (_) {}
+    const erEgenPrivat = selectedLocationIsMine || Boolean(valgtCoords?.isMine) || erIdEgenPrivat(valgtId);
+    const erPrivat = erEgenPrivat || Boolean(valgtCoords?.isPrivate);
+    if (valgtCoords && erEgenPrivat) {
+      valgtCoords.isMine = true;
+      valgtCoords.isPrivate = true;
+    }
     if (ventendeEdit && appState.observations[ventendeEdit.index]) {
       editKartvalg = { ...ventendeEdit, placeName: selectedLocation, placeId: valgtId };
     } else if (ventendeGruppe && visitExists(appState.observations, ventendeGruppe.visitKey)) {
@@ -1604,7 +1654,10 @@ async function init() {
         dom.placeInput.value = selectedLocation;
         dom.placeInput.dataset.autofilled = 'true';
       }
-      saveCurrentPlace(selectedLocation, appState.currentPlaceId, valgtCoords);
+      saveCurrentPlace(selectedLocation, appState.currentPlaceId, valgtCoords, {
+        isMine: erEgenPrivat,
+        isPrivate: erPrivat,
+      });
     }
     localStorage.removeItem('selectedLocation');
     localStorage.removeItem('selectedLocationId');
@@ -1618,13 +1671,28 @@ async function init() {
     if (gjeldende) {
       appState.currentPlaceName = gjeldende.placeName;
       appState.currentPlaceId = gjeldende.placeId;
-      if (gjeldende.coords) {
-        appState.currentPlaceCoords = gjeldende.coords;
-      }
+      appState.currentPlaceCoords = gjeldende.coords || null;
       if (dom.placeInput) {
         dom.placeInput.value = gjeldende.placeName;
         dom.placeInput.dataset.autofilled = 'true';
       }
+    } else if (isCurrentPlaceCleared()) {
+      appState.currentPlaceName = '';
+      appState.currentPlaceId = null;
+      appState.currentPlaceCoords = null;
+      if (dom.placeInput) {
+        dom.placeInput.value = '';
+        dom.placeInput.dataset.autofilled = 'false';
+      }
+    } else if (appState.currentPlaceName) {
+      const fallbackCoords = findSiteCoordsInState(appState.currentPlaceName, appState.currentPlaceId);
+      const erEgenPrivat = Boolean(fallbackCoords?.isMine) || erIdEgenPrivat(appState.currentPlaceId);
+      const erPrivat = erEgenPrivat || Boolean(fallbackCoords?.isPrivate);
+      if (fallbackCoords) appState.currentPlaceCoords = fallbackCoords;
+      saveCurrentPlace(appState.currentPlaceName, appState.currentPlaceId, fallbackCoords, {
+        isMine: erEgenPrivat,
+        isPrivate: erPrivat,
+      });
     }
   }
 
@@ -1665,10 +1733,16 @@ async function init() {
               isSuper: Boolean(stateCoords.isSuper || dsCoords?.isSuper),
             }
           : dsCoords;
+        const erEgenPrivat = Boolean(isMine || stateCoords?.isMine || erIdEgenPrivat(id));
+        const erPrivat = erEgenPrivat || Boolean(coords?.isPrivate || dom.placeInput.dataset.selectedIsPrivate === '1');
+        if (coords && erEgenPrivat) {
+          coords.isMine = true;
+          coords.isPrivate = true;
+        }
         appState.currentPlaceName = name;
         appState.currentPlaceId = id;
         appState.currentPlaceCoords = coords;
-        saveCurrentPlace(name, id, coords);
+        saveCurrentPlace(name, id, coords, { isMine: erEgenPrivat, isPrivate: erPrivat });
         dom.placeInput.dataset.autofilled = 'true';
         updateSectionStates(appState, dom);
         collapseLocation();

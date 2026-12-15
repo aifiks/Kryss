@@ -1207,24 +1207,40 @@ export function loadLastKnownPosition() {
 export const CURRENT_PLACE_TTL = 6 * 60 * 60 * 1000; // 6 timer
 
 /**
- * Lagre hvilken lokasjon brukeren har valgt akkurat nå, uavhengig av om det
- * allerede ligger en observasjon på den i arbeidslista.
+ * Lagra kva lokalitet brukaren har valt akkurat no, felles på tvers av alle
+ * artsgrupper (fugl og andre grupper), uavhengig av om det allereie ligg ei
+ * observasjon på lokaliteten i arbeidslista.
  *
- * Uten dette finnes `currentPlaceName`/`currentPlaceId` i main.js kun i
- * minnet — en reload (vanlig på Mac, uten GPS, der lokasjon ofte må velges
- * manuelt) mistet da valget helt frem til brukeren hadde lagt til minst én
- * observasjon, siden den gamle gjenopprettingen bare leste placeName/placeId
- * fra SISTE lagrede observasjon.
+ * `isMine` og `isPrivate` blir lagra både på toppnivå og i `coords` (når
+ * koordinatar finst), slik at byte til ei artsgruppe som krev privat lokalitet
+ * kan avgjera om lokaliteten skal haldast eller nullstillast — sjølv utan GPS
+ * eller koordinatobjekt.
+ *
  * @param {string} placeName
- * @param {string|number|null} placeId
+ * @param {string|number|null} [placeId=null]
+ * @param {object|null} [placeCoords=null]
+ * @param {{isMine?: boolean, isPrivate?: boolean}|null} [options=null]
  * @returns {boolean}
  */
-export function saveCurrentPlace(placeName, placeId = null, placeCoords = null) {
+export function saveCurrentPlace(placeName, placeId = null, placeCoords = null, options = null) {
   const name = typeof placeName === 'string' ? placeName.trim() : '';
   if (!name) return false;
 
   try {
     const payload = { placeName: name, placeId: placeId ?? null, timestamp: Date.now() };
+    const optMine = options && typeof options.isMine === 'boolean' ? options.isMine : undefined;
+    const optPriv = options && typeof options.isPrivate === 'boolean' ? options.isPrivate : undefined;
+    const coordMine = placeCoords && typeof placeCoords.isMine === 'boolean' ? placeCoords.isMine : undefined;
+    const coordPriv = placeCoords && typeof placeCoords.isPrivate === 'boolean' ? placeCoords.isPrivate : undefined;
+
+    const isMine = optMine !== undefined ? optMine : coordMine;
+    const isPrivate = optPriv !== undefined
+      ? optPriv
+      : (coordPriv !== undefined ? coordPriv : (isMine === true ? true : undefined));
+
+    if (typeof isMine === 'boolean') payload.isMine = isMine;
+    if (typeof isPrivate === 'boolean') payload.isPrivate = isPrivate;
+
     if (
       placeCoords &&
       typeof placeCoords === 'object' &&
@@ -1241,11 +1257,11 @@ export function saveCurrentPlace(placeName, placeId = null, placeCoords = null) 
       if (Array.isArray(placeCoords.polygon) && placeCoords.polygon.length >= 3) {
         coords.polygon = placeCoords.polygon;
       }
-      if (typeof placeCoords.isMine === 'boolean') {
-        coords.isMine = placeCoords.isMine;
+      if (typeof isMine === 'boolean') {
+        coords.isMine = isMine;
       }
-      if (typeof placeCoords.isPrivate === 'boolean') {
-        coords.isPrivate = placeCoords.isPrivate;
+      if (typeof isPrivate === 'boolean') {
+        coords.isPrivate = isPrivate;
       }
       if (typeof placeCoords.isSuper === 'boolean') {
         coords.isSuper = placeCoords.isSuper;
@@ -1253,62 +1269,118 @@ export function saveCurrentPlace(placeName, placeId = null, placeCoords = null) 
       payload.coords = coords;
     }
     window.localStorage.setItem(CURRENT_PLACE_KEY, JSON.stringify(payload));
+    // Rydd bort gammal separat nøkkel slik at éi felles kjelde alltid gjeld
+    try { window.localStorage.removeItem(CURRENT_PRIVATE_PLACE_KEY); } catch (_) {}
     return true;
   } catch (e) {
-    console.warn('Kunne ikke lagre gjeldende lokasjon til localStorage', e);
+    console.warn('Kunne ikkje lagra gjeldande lokalitet til localStorage', e);
     return false;
   }
 }
 
 /**
- * Fjern lagret "gjeldende lokasjon" (brukeren har tømt/byttet bort den aktivt).
+ * Fjern lagra «gjeldande lokalitet» (t.d. når brukaren tømmer feltet aktivt
+ * eller byter frå ålmenn lokalitet til ei artsgruppe som krev privat lokalitet).
+ * Skriv ein tidsstempla nullstillingsmarkør slik at fallbacks ikkje vekkjer til
+ * live ein gammal lokalitet frå siste observasjon ved byte tilbake.
  */
 export function clearCurrentPlace() {
   try {
-    window.localStorage.removeItem(CURRENT_PLACE_KEY);
+    window.localStorage.setItem(
+      CURRENT_PLACE_KEY,
+      JSON.stringify({ cleared: true, timestamp: Date.now() })
+    );
+    window.localStorage.removeItem(CURRENT_PRIVATE_PLACE_KEY);
   } catch (_) {}
 }
 
 /**
- * Hent sist lagrede "gjeldende lokasjon", eller null hvis ingen finnes eller
- * den er eldre enn CURRENT_PLACE_TTL.
- * @returns {{placeName: string, placeId: string|number|null, coords?: {lat: number, lon: number, acc?: number, polygon?: Array, isMine?: boolean, isPrivate?: boolean, isSuper?: boolean}}|null}
+ * Returnerer true dersom gjeldande lokalitet vart aktivt nullstilt innanfor
+ * CURRENT_PLACE_TTL (t.d. ved byte frå ålmenn lokalitet til artsgruppe som
+ * krev privat lokalitet, eller når brukaren tømde lokalitetsfeltet).
+ * @returns {boolean}
+ */
+export function isCurrentPlaceCleared() {
+  if (typeof window === 'undefined' || !window.localStorage) return false;
+  try {
+    const raw = window.localStorage.getItem(CURRENT_PLACE_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || parsed.cleared !== true) return false;
+    return typeof parsed.timestamp === 'number' && Date.now() - parsed.timestamp <= CURRENT_PLACE_TTL;
+  } catch (_) {
+    return false;
+  }
+}
+
+function parseStoredPlacePayload(parsed, { forcePrivate = false } = {}) {
+  if (!parsed || typeof parsed !== 'object' || parsed.cleared === true) return null;
+  const name = typeof parsed.placeName === 'string' ? parsed.placeName.trim() : '';
+  if (!name) return null;
+  if (typeof parsed.timestamp !== 'number' || Date.now() - parsed.timestamp > CURRENT_PLACE_TTL) return null;
+
+  const isMine = forcePrivate
+    ? true
+    : (typeof parsed.isMine === 'boolean'
+        ? parsed.isMine
+        : (typeof parsed.coords?.isMine === 'boolean' ? parsed.coords.isMine : undefined));
+  const isPrivate = forcePrivate
+    ? true
+    : (typeof parsed.isPrivate === 'boolean'
+        ? parsed.isPrivate
+        : (typeof parsed.coords?.isPrivate === 'boolean' ? parsed.coords.isPrivate : undefined));
+
+  const res = {
+    placeName: name,
+    placeId: parsed.placeId ?? null,
+    ...(typeof isMine === 'boolean' ? { isMine } : {}),
+    ...(typeof isPrivate === 'boolean' ? { isPrivate } : {}),
+  };
+
+  if (
+    parsed.coords &&
+    typeof parsed.coords === 'object' &&
+    Number.isFinite(Number(parsed.coords.lat)) &&
+    Number.isFinite(Number(parsed.coords.lon))
+  ) {
+    res.coords = {
+      lat: Number(parsed.coords.lat),
+      lon: Number(parsed.coords.lon),
+      ...(Number.isFinite(Number(parsed.coords.acc)) && Number(parsed.coords.acc) > 0
+        ? { acc: Number(parsed.coords.acc) }
+        : {}),
+      ...(Array.isArray(parsed.coords.polygon) && parsed.coords.polygon.length >= 3
+        ? { polygon: parsed.coords.polygon }
+        : {}),
+      ...(typeof isMine === 'boolean' ? { isMine } : {}),
+      ...(typeof isPrivate === 'boolean' ? { isPrivate } : {}),
+      ...(typeof parsed.coords.isSuper === 'boolean' ? { isSuper: parsed.coords.isSuper } : {}),
+    };
+  }
+  return res;
+}
+
+/**
+ * Hent felles sist lagra «gjeldande lokalitet», eller null dersom ingen finst,
+ * lokaliteten er nullstilt, eller ho er eldre enn CURRENT_PLACE_TTL.
+ * @returns {{placeName: string, placeId: string|number|null, isMine?: boolean, isPrivate?: boolean, coords?: {lat: number, lon: number, acc?: number, polygon?: Array, isMine?: boolean, isPrivate?: boolean, isSuper?: boolean}}|null}
  */
 export function loadCurrentPlace() {
   if (typeof window === 'undefined' || !window.localStorage) return null;
 
   try {
     const raw = window.localStorage.getItem(CURRENT_PLACE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return null;
-    const name = typeof parsed.placeName === 'string' ? parsed.placeName.trim() : '';
-    if (!name) return null;
-    if (typeof parsed.timestamp !== 'number' || Date.now() - parsed.timestamp > CURRENT_PLACE_TTL) return null;
-    const res = { placeName: name, placeId: parsed.placeId ?? null };
-    if (
-      parsed.coords &&
-      typeof parsed.coords === 'object' &&
-      Number.isFinite(Number(parsed.coords.lat)) &&
-      Number.isFinite(Number(parsed.coords.lon))
-    ) {
-      res.coords = {
-        lat: Number(parsed.coords.lat),
-        lon: Number(parsed.coords.lon),
-        ...(Number.isFinite(Number(parsed.coords.acc)) && Number(parsed.coords.acc) > 0
-          ? { acc: Number(parsed.coords.acc) }
-          : {}),
-        ...(Array.isArray(parsed.coords.polygon) && parsed.coords.polygon.length >= 3
-          ? { polygon: parsed.coords.polygon }
-          : {}),
-        ...(typeof parsed.coords.isMine === 'boolean' ? { isMine: parsed.coords.isMine } : {}),
-        ...(typeof parsed.coords.isPrivate === 'boolean' ? { isPrivate: parsed.coords.isPrivate } : {}),
-        ...(typeof parsed.coords.isSuper === 'boolean' ? { isSuper: parsed.coords.isSuper } : {}),
-      };
+    if (raw) {
+      return parseStoredPlacePayload(JSON.parse(raw));
     }
-    return res;
+    // Migrerings-fallback dersom ein tidlegare versjon berre skreiv til gammal nøkkel
+    const legacyRaw = window.localStorage.getItem(CURRENT_PRIVATE_PLACE_KEY);
+    if (legacyRaw) {
+      return parseStoredPlacePayload(JSON.parse(legacyRaw), { forcePrivate: true });
+    }
+    return null;
   } catch (e) {
-    console.warn('Kunne ikke lese gjeldende lokasjon fra localStorage', e);
+    console.warn('Kunne ikkje lesa gjeldande lokalitet frå localStorage', e);
     return null;
   }
 }
@@ -1316,96 +1388,105 @@ export function loadCurrentPlace() {
 const CURRENT_PRIVATE_PLACE_KEY = 'current_private_place_v1';
 
 /**
- * Lagre valgt privat lokalitet for ikke-fugl-artsgrupper.
- * Holdes adskilt fra fuglelokaliteten (current_place_v1) slik at veksling
- * mellom fugl og andre artsgrupper aldri overskriver fuglelokaliteten.
+ * Avgjer om ein vald lokalitet er ein privat lokalitet som kan behaldast ved
+ * byte til ei artsgruppe som krev privat lokalitet (alle grupper utanom fugl).
+ *
+ * @param {object|null} place - Lokalitetsobjekt (t.d. frå loadCurrentPlace())
+ * @param {Iterable<string|number>|Set<string>|null} [ownPrivateSiteIds=null] - Kjende ID-ar for brukaren sine eigne private lokalitetar
+ * @returns {boolean}
+ */
+export function isPrivatePlace(place, ownPrivateSiteIds = null) {
+  if (!place || typeof place !== 'object') return false;
+  const name = typeof place.placeName === 'string' ? place.placeName.trim() : '';
+  if (!name) return false;
+
+  const isMine = typeof place.isMine === 'boolean'
+    ? place.isMine
+    : (typeof place.coords?.isMine === 'boolean' ? place.coords.isMine : undefined);
+  const isPrivate = typeof place.isPrivate === 'boolean'
+    ? place.isPrivate
+    : (typeof place.coords?.isPrivate === 'boolean' ? place.coords.isPrivate : undefined);
+
+  if (isMine === true) return true;
+
+  // Nyoppretta lokalitet lokalt (negativ mellombels ID) er alltid eigen privat lokalitet
+  const numId = place.placeId != null && place.placeId !== '' ? Number(place.placeId) : NaN;
+  if (Number.isFinite(numId) && numId < 0) return true;
+
+  // Slå opp mot cacha liste over brukaren sine eigne private lokalitetar
+  if (place.placeId != null && place.placeId !== '' && ownPrivateSiteIds) {
+    const targetId = String(place.placeId);
+    const idSet = ownPrivateSiteIds instanceof Set
+      ? ownPrivateSiteIds
+      : new Set(Array.from(ownPrivateSiteIds, (id) => String(id)));
+    if (idSet.has(targetId)) return true;
+  }
+
+  // Eksplisitt merkt privat (og ikkje eksplisitt «andres» via isMine: false)
+  if (isPrivate === true && isMine !== false) return true;
+
+  return false;
+}
+
+/**
+ * Hent felles vald lokalitet for ei gitt artsgruppe etter hovudregelen:
+ * - Fugl ('8'): behald alltid gjeldande lokalitet (både ålmenn og privat).
+ * - Andre artsgrupper (krev privat lokalitet):
+ *   - Behald gjeldande lokalitet uendra dersom ho er privat.
+ *   - Nullstill lokalitetsvalet dersom gjeldande lokalitet er ålmenn (grøn)
+ *     eller ikkje privat, slik at ingen lokalitet er vald i GUI før brukaren
+ *     vel ein privat lokalitet.
+ *
+ * @param {string|number} [speciesGroupId='8']
+ * @param {Iterable<string|number>|Set<string>|null} [ownPrivateSiteIds=null]
+ * @returns {{ place: object|null, cleared: boolean }}
+ */
+export function resolveCurrentPlaceForSpeciesGroup(speciesGroupId = '8', ownPrivateSiteIds = null) {
+  const gid = String(speciesGroupId || '8').trim() || '8';
+  const current = loadCurrentPlace();
+  if (!current) {
+    return { place: null, cleared: false };
+  }
+  if (gid === '8') {
+    return { place: current, cleared: false };
+  }
+  if (isPrivatePlace(current, ownPrivateSiteIds)) {
+    return { place: current, cleared: false };
+  }
+  clearCurrentPlace();
+  return { place: null, cleared: true };
+}
+
+/**
+ * Bakoverkompatibel wrapper: lagrar no til den felles lokalitetsnøkkelen
+ * (`current_place_v1`) med privat-flagg slik at same private lokalitet blir
+ * med vidare ved byte tilbake til fugl eller andre artsgrupper.
  * @param {string} placeName
- * @param {string|number|null} placeId
- * @param {object|null} [placeCoords]
+ * @param {string|number|null} [placeId=null]
+ * @param {object|null} [placeCoords=null]
  * @returns {boolean}
  */
 export function saveCurrentPrivatePlace(placeName, placeId = null, placeCoords = null) {
-  const name = typeof placeName === 'string' ? placeName.trim() : '';
-  if (!name) return false;
-
-  try {
-    const payload = { placeName: name, placeId: placeId ?? null, timestamp: Date.now() };
-    if (
-      placeCoords &&
-      typeof placeCoords === 'object' &&
-      Number.isFinite(Number(placeCoords.lat)) &&
-      Number.isFinite(Number(placeCoords.lon))
-    ) {
-      const coords = {
-        lat: Number(placeCoords.lat),
-        lon: Number(placeCoords.lon),
-        isMine: true,
-        isPrivate: true,
-      };
-      if (Number.isFinite(Number(placeCoords.acc)) && Number(placeCoords.acc) > 0) {
-        coords.acc = Number(placeCoords.acc);
-      }
-      if (Array.isArray(placeCoords.polygon) && placeCoords.polygon.length >= 3) {
-        coords.polygon = placeCoords.polygon;
-      }
-      payload.coords = coords;
-    }
-    window.localStorage.setItem(CURRENT_PRIVATE_PLACE_KEY, JSON.stringify(payload));
-    return true;
-  } catch (e) {
-    console.warn('Kunne ikke lagre gjeldende privat lokasjon til localStorage', e);
-    return false;
-  }
+  return saveCurrentPlace(placeName, placeId, placeCoords, { isMine: true, isPrivate: true });
 }
 
 /**
- * Fjern lagret privat lokalitet for ikke-fugl-artsgrupper.
+ * Bakoverkompatibel wrapper: tømmer felles vald lokalitet.
  */
 export function clearCurrentPrivatePlace() {
-  try {
-    window.localStorage.removeItem(CURRENT_PRIVATE_PLACE_KEY);
-  } catch (_) {}
+  clearCurrentPlace();
 }
 
 /**
- * Hent sist lagrede private lokalitet for ikke-fugl-artsgrupper, eller null hvis utløpt.
- * @returns {{placeName: string, placeId: string|number|null, coords?: {lat: number, lon: number, acc?: number, polygon?: Array, isMine?: boolean, isPrivate?: boolean}}|null}
+ * Bakoverkompatibel wrapper: hentar felles vald lokalitet berre dersom ho er
+ * ein privat lokalitet (returnerer null for ålmenne lokalitetar utan å sletta).
+ * @param {Iterable<string|number>|Set<string>|null} [ownPrivateSiteIds=null]
+ * @returns {object|null}
  */
-export function loadCurrentPrivatePlace() {
-  if (typeof window === 'undefined' || !window.localStorage) return null;
-
-  try {
-    const raw = window.localStorage.getItem(CURRENT_PRIVATE_PLACE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return null;
-    const name = typeof parsed.placeName === 'string' ? parsed.placeName.trim() : '';
-    if (!name) return null;
-    if (typeof parsed.timestamp !== 'number' || Date.now() - parsed.timestamp > CURRENT_PLACE_TTL) return null;
-    const res = { placeName: name, placeId: parsed.placeId ?? null };
-    if (
-      parsed.coords &&
-      typeof parsed.coords === 'object' &&
-      Number.isFinite(Number(parsed.coords.lat)) &&
-      Number.isFinite(Number(parsed.coords.lon))
-    ) {
-      res.coords = {
-        lat: Number(parsed.coords.lat),
-        lon: Number(parsed.coords.lon),
-        isMine: true,
-        isPrivate: true,
-        ...(Number.isFinite(Number(parsed.coords.acc)) && Number(parsed.coords.acc) > 0
-          ? { acc: Number(parsed.coords.acc) }
-          : {}),
-        ...(Array.isArray(parsed.coords.polygon) && parsed.coords.polygon.length >= 3
-          ? { polygon: parsed.coords.polygon }
-          : {}),
-      };
-    }
-    return res;
-  } catch (e) {
-    console.warn('Kunne ikke lese gjeldende privat lokasjon fra localStorage', e);
-    return null;
-  }
+export function loadCurrentPrivatePlace(ownPrivateSiteIds = null) {
+  const current = loadCurrentPlace();
+  if (!current || !isPrivatePlace(current, ownPrivateSiteIds)) return null;
+  return current;
 }
+
 

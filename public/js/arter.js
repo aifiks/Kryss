@@ -23,16 +23,16 @@ import {
   saveLastKnownPosition,
   loadLastKnownPosition,
   clearLastKnownPosition,
-  saveCurrentPrivatePlace,
-  loadCurrentPrivatePlace,
-  clearCurrentPrivatePlace,
+  saveCurrentPlace,
+  clearCurrentPlace,
+  resolveCurrentPlaceForSpeciesGroup,
   lesArbeidslisteForOverforing,
   loadAllowUnknownCount,
   loadAllowEstimatedCount,
   leggTilMedobservatorer,
   isNynorsk,
   speciesDisplayName,
-} from './storage.js?v=v1.75.5';
+} from './storage.js?v=0.10.1';
 import {
   setStatus,
   setLocationStatus,
@@ -87,7 +87,7 @@ import { fyllArtsgruppeSkjema, artsgruppeVisningsnavn } from './gruppe-skjema.js
 import { initArtsgruppeVelger, urlForArtsgruppe } from './species-group-nav.js?v=0.10.0';
 import { getActiveSearchGroupIds } from './species-group-prefs.js?v=0.10.0';
 import { initTale } from './tale.js?v=0.8.16';
-import { initFeltLayout } from './felt-layout.js?v=0.10.0';
+import { initFeltLayout } from './felt-layout.js?v=0.10.1';
 import { initOnboardingTour } from './onboarding-tour.js?v=0.8.14';
 import { hentAktivFellestur, forlatFellestur } from './fellestur-client.js';
 import { lastSpeil } from './fellestur-sync.js';
@@ -216,8 +216,16 @@ function queryDom() {
 // ============================================================
 // Hjelpere for private lokaliteter (alle ikke-fugl-artsgrupper)
 // ============================================================
+function hentEgnePrivateIder() {
+  return getCachedPrivateSites()
+    .map((s) => (s && s.id != null ? String(s.id) : null))
+    .filter(Boolean);
+}
+
 function erIdEgenPrivat(siteId) {
   if (siteId == null || siteId === '') return false;
+  const numId = Number(siteId);
+  if (Number.isFinite(numId) && numId < 0) return true;
   const targetId = String(siteId);
   return getCachedPrivateSites().some((s) => s && s.id != null && String(s.id) === targetId);
 }
@@ -327,7 +335,7 @@ function settValgtPrivatLokalitet(name, siteId = null, isMine = true, siteObj = 
     : null;
   appState.currentPlaceIsMine = Boolean(isMine) || erIdEgenPrivat(siteId);
   if (appState.currentPlaceIsMine) {
-    saveCurrentPrivatePlace(name, siteId, coords);
+    saveCurrentPlace(name, siteId, coords, { isMine: true, isPrivate: true });
   }
   if (dom.placeInput) {
     dom.placeInput.value = name;
@@ -585,9 +593,17 @@ function apneGruppeRedigeringForBesok(visitKey, utkast = null) {
     },
     etterLagring: ({ nyVisitKey, sted }) => {
       if (sted && (erEtterreg || erApentBesokHer)) {
+        const coords = findPrivateSiteCoordsInState(sted.navn, sted.id ?? null);
         appState.currentPlaceName = sted.navn;
         appState.currentPlaceId = sted.id ?? null;
-        saveCurrentPrivatePlace(sted.navn, appState.currentPlaceId);
+        if (coords) {
+          appState.currentPlaceCoords = {
+            ...coords,
+            _placeName: String(sted.navn || '').trim().toLowerCase(),
+            _placeId: sted.id != null ? String(sted.id) : null,
+          };
+        }
+        saveCurrentPlace(sted.navn, appState.currentPlaceId, coords, { isMine: true, isPrivate: true });
         if (dom.placeInput) {
           dom.placeInput.value = sted.navn;
           dom.placeInput.dataset.autofilled = 'true';
@@ -755,7 +771,7 @@ function setupEventListeners() {
       appState.currentPlaceName = dom.placeInput.value;
       dom.placeInput.dataset.autofilled = 'false';
       if (!appState.currentPlaceName.trim()) {
-        clearCurrentPrivatePlace();
+        clearCurrentPlace();
       }
       oppdaterPrivatLokalitetVarsel();
       updateSectionStates(appState, dom);
@@ -898,6 +914,37 @@ function setupEventListeners() {
     if (e.persisted) {
       hentOgFjernVentendeKartvalg();
       hentOgFjernVentendeEditKartvalg();
+      const { place: lagretPrivat } = resolveCurrentPlaceForSpeciesGroup(
+        appState.selectedSpeciesGroup,
+        hentEgnePrivateIder()
+      );
+      if (lagretPrivat) {
+        const coords = lagretPrivat.coords || findPrivateSiteCoordsInState(lagretPrivat.placeName, lagretPrivat.placeId);
+        appState.currentPlaceName = lagretPrivat.placeName;
+        appState.currentPlaceId = lagretPrivat.placeId;
+        appState.currentPlaceCoords = coords
+          ? { ...coords, isMine: true, isPrivate: true, _placeName: lagretPrivat.placeName.trim().toLowerCase(), _placeId: lagretPrivat.placeId != null ? String(lagretPrivat.placeId) : null }
+          : null;
+        appState.currentPlaceIsMine = true;
+        if (dom.placeInput) {
+          dom.placeInput.value = lagretPrivat.placeName;
+          dom.placeInput.dataset.autofilled = 'true';
+        }
+        collapseLocation();
+      } else {
+        appState.currentPlaceName = '';
+        appState.currentPlaceId = null;
+        appState.currentPlaceCoords = null;
+        appState.currentPlaceIsMine = false;
+        if (dom.placeInput) {
+          dom.placeInput.value = '';
+          dom.placeInput.dataset.autofilled = 'false';
+        }
+        expandLocation();
+      }
+      oppdaterPrivatLokalitetVarsel();
+      updateSectionStates(appState, dom);
+      varsleLokalitetValgt();
     }
     applyTranslations(document);
     oppdaterAoStatus();
@@ -977,7 +1024,7 @@ function setupEventListeners() {
       : null;
     appState.currentPlaceIsMine = true;
     appState.etterregVisitKey = (e.detail && e.detail.visitKey) || null;
-    saveCurrentPrivatePlace(placeName, placeId, coords);
+    saveCurrentPlace(placeName, placeId, coords, { isMine: true, isPrivate: true });
     if (dom.placeInput) {
       dom.placeInput.value = placeName;
       dom.placeInput.dataset.autofilled = 'true';
@@ -1096,7 +1143,12 @@ async function init() {
     } else if (ventendeGruppe && visitExists(appState.observations, ventendeGruppe.visitKey)) {
       gruppeKartvalg = { ...ventendeGruppe, sted: { navn: selectedLocation, id: parsedId } };
     } else if (selectedLocationIsMine === '1' || erIdEgenPrivat(parsedId)) {
-      const coords = findPrivateSiteCoordsInState(selectedLocation, parsedId);
+      let mapCoords = null;
+      try {
+        const rawCoords = localStorage.getItem('selectedLocationCoords');
+        if (rawCoords) mapCoords = extractPrivateSiteCoords(JSON.parse(rawCoords));
+      } catch (_) {}
+      const coords = mapCoords || findPrivateSiteCoordsInState(selectedLocation, parsedId);
       appState.currentPlaceName = selectedLocation;
       appState.currentPlaceId = parsedId;
       appState.currentPlaceCoords = coords
@@ -1104,7 +1156,7 @@ async function init() {
         : null;
       appState.currentPlaceIsMine = true;
       autoOpenSearch = true;
-      saveCurrentPrivatePlace(selectedLocation, parsedId, coords);
+      saveCurrentPlace(selectedLocation, parsedId, coords, { isMine: true, isPrivate: true });
       if (dom.placeInput) {
         dom.placeInput.value = selectedLocation;
         dom.placeInput.dataset.autofilled = 'true';
@@ -1113,11 +1165,16 @@ async function init() {
     localStorage.removeItem('selectedLocation');
     localStorage.removeItem('selectedLocationId');
     localStorage.removeItem('selectedLocationIsMine');
+    localStorage.removeItem('selectedLocationCoords');
   } else if (ventendeEdit && appState.observations[ventendeEdit.index]) {
     editKartvalg = ventendeEdit;
   }
   if (!selectedLocation || gruppeKartvalg || editKartvalg) {
-    const lagretPrivat = loadCurrentPrivatePlace();
+    // Behald vald lokalitet dersom ho er privat; nullstill berre dersom ho er ålmenn (grøn)
+    const { place: lagretPrivat } = resolveCurrentPlaceForSpeciesGroup(
+      appState.selectedSpeciesGroup,
+      hentEgnePrivateIder()
+    );
     if (lagretPrivat) {
       const coords = lagretPrivat.coords || findPrivateSiteCoordsInState(lagretPrivat.placeName, lagretPrivat.placeId);
       appState.currentPlaceName = lagretPrivat.placeName;
@@ -1129,6 +1186,15 @@ async function init() {
       if (dom.placeInput) {
         dom.placeInput.value = lagretPrivat.placeName;
         dom.placeInput.dataset.autofilled = 'true';
+      }
+    } else {
+      appState.currentPlaceName = '';
+      appState.currentPlaceId = null;
+      appState.currentPlaceCoords = null;
+      appState.currentPlaceIsMine = false;
+      if (dom.placeInput) {
+        dom.placeInput.value = '';
+        dom.placeInput.dataset.autofilled = 'false';
       }
     }
   }

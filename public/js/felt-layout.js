@@ -29,10 +29,11 @@ import {
   loadAllowUnknownCount,
   loadMedobs,
   loadCurrentPlace,
-  loadCurrentPrivatePlace,
+  clearCurrentPlace,
+  isPrivatePlace,
   loadLastKnownPosition,
   saveLastKnownPosition,
-} from './storage.js?v=v1.75.5';
+} from './storage.js?v=0.10.1';
 import * as apiModule from './api.js?v=v1.75.5';
 import { chooseItem } from './species-search.js?v=v1.75.5';
 import {
@@ -725,8 +726,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         }
       }
 
-      // 3. Lagret gjeldende lokalitet fra localStorage (privat nøkkel for ikke-fugl)
-      const savedPlace = isPrivateOnlySpeciesGroup() ? loadCurrentPrivatePlace() : loadCurrentPlace();
+      // 3. Felles lagra gjeldande lokalitet frå localStorage
+      const rawSavedPlace = loadCurrentPlace();
+      const savedPlace = rawSavedPlace && (!isPrivateOnlySpeciesGroup() || isPrivatePlace(rawSavedPlace))
+        ? rawSavedPlace
+        : null;
       if (
         savedPlace &&
         savedPlace.coords &&
@@ -1542,6 +1546,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     appState.currentPlaceName = '';
     appState.currentPlaceId = null;
     appState.currentPlaceCoords = null;
+    clearCurrentPlace();
     if (dom.placeInput) {
       dom.placeInput.value = '';
     }

@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.10.1] - 2026-12-15
+### Endra
+- Vald lokalitet blir no lagra felles på tvers av alle artsgrupper. Ein privat lokalitet blir alltid behalden ved byte mellom fugl og andre artsgrupper, og lokalitetsvalet blir berre nullstilt dersom gjeldande lokalitet er ålmenn (grøn) og du byter til ei artsgruppe som krev privat lokalitet.
+
 ## [0.10.0] - 2026-12-15
 ### Lagt til
 - Dra-og-slepp for å endra rekkjefølgja på artsgruppene i artsgruppemenyen: hald inne ei artsgruppe (450 ms) for å aktivera ristande flyttemodus med mjuk gliding og lagring mellom økter, tilsvarande aktivitetssnøggknappane.
