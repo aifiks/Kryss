@@ -41,10 +41,9 @@ import {
   clearFallbackTileMemo,
   createBaseMapLayers,
   getBaseLayerAttributionHtml,
-  isSamsungBrowser,
   resolveInitialBaseLayerName,
   savePreferredBaseLayerName,
-} from './map-tiles.js?v=0.8.13';
+} from './map-tiles.js?v=0.8.14';
 import { getAllOfflineLocations, isOfflineMode, fetchLocationsWithNetworkMode } from './offline-db.js?v=v1.75.15';
 import { initRullehint, oppdaterRullehint } from './pill-rullehint.js?v=v1.75.5';
 import { setupPillsDragToScroll } from './observation-commit.js?v=v1.75.5';
@@ -1811,7 +1810,6 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           maxZoom: 19,
           zoomControl: false,
           attributionControl: false,
-          preferCanvas: isSamsungBrowser(),
           center: [initialGeo.lat, initialGeo.lon],
           zoom: initialGeo.isSite ? 15 : 13,
         });

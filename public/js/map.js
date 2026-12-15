@@ -68,10 +68,9 @@ import {
   KARTVERKET_GRAYSCALE_URL_TEMPLATE,
   clearFallbackTileMemo,
   createCachedTileLayer as createSharedCachedTileLayer,
-  isSamsungBrowser,
   loadPreferredBaseLayerName,
   savePreferredBaseLayerName,
-} from './map-tiles.js?v=0.8.13';
+} from './map-tiles.js?v=0.8.14';
 
 // Hent data fra localStorage — fall tilbake til Svortland, Bømlo dersom mapData mangler
 let data = {};
@@ -310,7 +309,7 @@ if (missingLocationBanner) {
 }
 
 const GEOLOCATION_ZOOM_LEVEL = 17;
-// Storekartet skal ikkje panorera automatisk til GPS ved innlasting — det beheld
+// Fullskjermkartet skal ikkje panorera automatisk til GPS ved innlasting — det beheld
 // sentreringa frå minikartet (eller sist kjende utsnitt). Brukaren kan trykkja
 // GPS-knappen for å panorera manuelt til eigen posisjon.
 let userHasMovedMap = false;
@@ -330,7 +329,6 @@ function initMap(centerPosition) {
     maxZoom: 19,
     zoomControl: false,
     attributionControl: false,
-    preferCanvas: isSamsungBrowser(),
   }).setView([centerLat, centerLon], initialZoom);
 
   if (L.control && typeof L.control.attribution === 'function') {

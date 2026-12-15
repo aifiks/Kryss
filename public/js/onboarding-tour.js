@@ -16,7 +16,7 @@
  *  - Elementet og tekstboksen blir haldne synlege: me scrollar element og
  *    scrollbare foreldre, og vel sida (over/under) som har plass til boksen.
  */
-import { t } from './i18n.js?v=v1.75.27';
+import { t } from './i18n.js?v=0.8.14';
 
 export const ONBOARDING_STORAGE_KEY = 'kryss_onboarding_done';
 export const TOUR_START_EVENT = 'kryss:start-tour';

@@ -1,8 +1,13 @@
 # Endringslogg – Kryss
 
+## [0.8.14] - 2026-12-15
+### Endra
+- Endra namnet frå «storekart» til «fullskjermkart» i omvisinga, kode og dokumentasjon.
+- Rydda bort canvas-omveien for kartfliser i Samsung Browser (nettsider kan ikkje overstyra Samsung Browser sin tvinga mørke modus utan at brukaren vel «Vis lyse nettsteder»), medan standard CSS-vern (`color-scheme: only light` og `forced-color-adjust: none`) blir behalde.
+
 ## [0.8.13] - 2026-12-15
 ### Retta
-- Vernar no både minikartet og storekartet mot mørk modus i Samsung Browser ved å teikna kartfliser og lokalitetslag på ugjennomsiktig canvas (`preferCanvas`), slå av ekstra dimming og låsa alle kartlag med `color-scheme: only light` og `forced-color-adjust: none`.
+- Vernar no både minikartet og fullskjermkartet mot mørk modus i Samsung Browser ved å teikna kartfliser og lokalitetslag på ugjennomsiktig canvas (`preferCanvas`), slå av ekstra dimming og låsa alle kartlag med `color-scheme: only light` og `forced-color-adjust: none`.
 
 ## [0.8.12] - 2026-12-14
 ### Lagt til
@@ -107,7 +112,7 @@
 
 ## [0.6.3] - 2026-12-13
 ### Retta
-- Samordna synkronisering og opprydding av sletta private lokalitetar mellom storekartet (`map.js`) og minikartet (`felt-layout.js` / `location.js`): sletta lokalitetar (`id > 0`) blir no fjerna frå både `localStorage`, IndexedDB (`offline_locations`) og minne-cache, og minikartet tømer og teiknar opp laga på nytt straks (òg ved tilbake-navigering og fane-aktivering).
+- Samordna synkronisering og opprydding av sletta private lokalitetar mellom fullskjermkartet (`map.js`) og minikartet (`felt-layout.js` / `location.js`): sletta lokalitetar (`id > 0`) blir no fjerna frå både `localStorage`, IndexedDB (`offline_locations`) og minne-cache, og minikartet tømer og teiknar opp laga på nytt straks (òg ved tilbake-navigering og fane-aktivering).
 
 ## [0.6.2] - 2026-12-13
 ### Retta

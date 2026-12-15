@@ -100,11 +100,15 @@ describe('omvisingas steg', () => {
     expect([nn['tour.prev'], nn['tour.next'], nn['tour.skip']]).toEqual(['Førre', 'Neste', 'Hopp over']);
   });
 
-  it('bruker «Lokalitetsboksen» (ikkje pille) i steg 2 på både nynorsk og bokmål', () => {
+  it('bruker «Lokalitetsboksen» (ikkje pille) og «Fullskjermkart-knappen» (ikkje storekart) i steg 2 på både nynorsk og bokmål', () => {
     expect(nn['tour.step.lokalitet.body']).toContain('Lokalitetsboksen');
     expect(nn['tour.step.lokalitet.body']).not.toMatch(/pill[ae]/i);
+    expect(nn['tour.step.lokalitet.body']).toContain('Fullskjermkart-knappen');
+    expect(nn['tour.step.lokalitet.body']).not.toMatch(/storkart|storekart/i);
     expect(nb['tour.step.lokalitet.body']).toContain('Lokalitetsboksen');
     expect(nb['tour.step.lokalitet.body']).not.toMatch(/pill[ae]/i);
+    expect(nb['tour.step.lokalitet.body']).toContain('Fullskjermkart-knappen');
+    expect(nb['tour.step.lokalitet.body']).not.toMatch(/storkart|storekart/i);
   });
 
   it('forklarer at alder/kjønn tilpassar seg artsgruppa og at hurtigknappane kan få forkortingar', () => {

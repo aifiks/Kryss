@@ -67,11 +67,9 @@ describe('Android temafarge, knapperad og trykkmarkering', () => {
     expect(siderCss).toContain('body.felt-side .felt-side-back:focus:not(:focus-visible)');
   });
 
-  it('vernar både minikart og storekart mot mørk modus i Samsung Browser', () => {
+  it('vernar både minikart og fullskjermkart med color-scheme: only light og forced-color-adjust: none', () => {
     const feltCss = read('public/css/8-felt-layout.css');
     const mapHtml = read('public/map.html');
-    const feltJs = read('public/js/felt-layout.js');
-    const mapJs = read('public/js/map.js');
 
     expect(feltCss).toContain('.felt-mini-map-canvas.leaflet-container');
     expect(feltCss).toContain('html.samsung-browser body.layout-tommel.page-report .felt-mini-map-canvas');
@@ -82,8 +80,6 @@ describe('Android temafarge, knapperad og trykkmarkering', () => {
     expect(read('public/index.html')).toContain('<meta name="darkreader-lock" />');
     expect(read('public/arter.html')).toContain('<meta name="color-scheme" content="light dark" />');
     expect(read('public/arter.html')).toContain('<meta name="darkreader-lock" />');
-    expect(feltJs).toContain('preferCanvas: isSamsungBrowser()');
-    expect(mapJs).toContain('preferCanvas: isSamsungBrowser()');
 
     const origUA = navigator.userAgent;
     Object.defineProperty(navigator, 'userAgent', {

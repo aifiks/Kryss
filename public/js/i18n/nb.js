@@ -1529,7 +1529,7 @@ export default {
   'tour.step.modus.title': 'Modus og toppmeny',
   'tour.step.modus.body': 'Felt/Etterreg. velger hvordan du registrerer, og Hybrid styrer nettverket (Online, Hybrid eller Offline). Øverst til høyre ser du status og innlogging mot Artsobservasjoner, og snarveier for tommelgrep, tema og artsgruppe.',
   'tour.step.lokalitet.title': 'Lokalitet og kart',
-  'tour.step.lokalitet.body': 'Lokalitetsboksen på kartet viser hvor du registrerer – trykk på den for å velge eller bytte lokalitet. Storkart-knappen åpner kartet i fullskjerm, og GPS-knappen sentrerer kartet på posisjonen din.',
+  'tour.step.lokalitet.body': 'Lokalitetsboksen på kartet viser hvor du registrerer – trykk på den for å velge eller bytte lokalitet. Fullskjermkart-knappen åpner kartet i fullskjerm, og GPS-knappen sentrerer kartet på posisjonen din.',
   'tour.step.art.title': 'Artssøk og stemme',
   'tour.step.art.body': 'Skriv artsnavnet i søkefeltet. «ua.» tar med underarter i søket. Mikrofonen lar deg si navnet i stedet – talegjenkjenningen kjører på enheten og fungerer offline etter at talemodellen er lastet ned i Innstillinger.',
   'tour.step.antal.title': 'Antall og detaljer',

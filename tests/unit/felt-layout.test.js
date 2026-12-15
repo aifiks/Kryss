@@ -2001,7 +2001,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     }
   });
 
-  it('lagrar gjeldande sentrering og zoom frå minikartet i appState.miniMapView når ein panorerer og opnar storekartet', async () => {
+  it('lagrar gjeldande sentrering og zoom frå minikartet i appState.miniMapView når ein panorerer og opnar fullskjermkartet', async () => {
     const handlers = {};
     let currentCenter = { lat: 59.79, lng: 5.20 };
     let currentZoom = 15;

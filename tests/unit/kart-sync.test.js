@@ -11,7 +11,7 @@ vi.stubGlobal('localStorage', {
 import { saveOpportunisticOfflineLocations, getAllOfflineLocations, pruneDeletedPrivateOfflineLocations } from '../../public/js/offline-db.js';
 import { mergeAoSitesWithPrivateCache } from '../../public/js/location.js';
 
-describe('Kartsynkronisering: rydding av sletta private lokalitetar i storekart og minikart', () => {
+describe('Kartsynkronisering: rydding av sletta private lokalitetar i fullskjermkart og minikart', () => {
   beforeEach(() => {
     storageMap.clear();
   });

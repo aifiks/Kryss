@@ -173,10 +173,10 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.8.13" />
+    <link rel="stylesheet" href="/style.css?v=0.8.14" />
   </head>
   <body>
-    <script src="/js/theme.js?v=0.8.13"></script>
+    <script src="/js/theme.js?v=0.8.14"></script>
     <div class="shell">
       <div class="card">
         <header>
@@ -186,12 +186,24 @@
 
         <div class="version">
           <div class="version-header">
+            <span class="version-number">0.8.14</span>
+            <span class="version-date">2026-12-15</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Endra namnet frå «storekart» til «fullskjermkart» i omvisinga, kode og dokumentasjon.</li>
+            <li>Rydda bort canvas-omveien for kartfliser i Samsung Browser (nettsider kan ikkje overstyra Samsung Browser sin tvinga mørke modus utan at brukaren vel «Vis lyse nettsteder»), medan standard CSS-vern (<code>color-scheme: only light</code> og <code>forced-color-adjust: none</code>) blir behalde.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
             <span class="version-number">0.8.13</span>
             <span class="version-date">2026-12-15</span>
           </div>
           <div class="section-title">Retta</div>
           <ul class="changes">
-            <li>Vernar no både minikartet og storekartet mot mørk modus i Samsung Browser ved å teikna kartfliser og lokalitetslag på ugjennomsiktig canvas (<code>preferCanvas</code>), slå av ekstra dimming og låsa alle kartlag med <code>color-scheme: only light</code> og <code>forced-color-adjust: none</code>.</li>
+            <li>Vernar no både minikartet og fullskjermkartet mot mørk modus i Samsung Browser ved å teikna kartfliser og lokalitetslag på ugjennomsiktig canvas (<code>preferCanvas</code>), slå av ekstra dimming og låsa alle kartlag med <code>color-scheme: only light</code> og <code>forced-color-adjust: none</code>.</li>
           </ul>
         </div>
 
@@ -434,7 +446,7 @@
           </div>
           <div class="section-title">Retta</div>
           <ul class="changes">
-            <li>Samordna synkronisering og opprydding av sletta private lokalitetar mellom storekartet og minikartet: sletta lokalitetar blir fjerna frå både <code>localStorage</code>, IndexedDB og minne-cache, og minikartet teiknar opp på nytt straks (òg ved tilbake-navigering).</li>
+            <li>Samordna synkronisering og opprydding av sletta private lokalitetar mellom fullskjermkartet og minikartet: sletta lokalitetar blir fjerna frå både <code>localStorage</code>, IndexedDB og minne-cache, og minikartet teiknar opp på nytt straks (òg ved tilbake-navigering).</li>
           </ul>
         </div>
 
