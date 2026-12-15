@@ -173,16 +173,31 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.13.0" />
+    <link rel="stylesheet" href="/style.css?v=0.13.1" />
   </head>
   <body>
-    <script src="/js/theme.js?v=0.13.0"></script>
+    <script src="/js/theme.js?v=0.13.1"></script>
     <div class="shell">
       <div class="card">
         <header>
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.13.1</span>
+            <span class="version-date">2026-12-15</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li><strong>Fiksa talegjenkjenning på iPad (Safari) og Android (Samsung S25):</strong> Fjerna <code>fp16</code> på WebGPU (som gav numerisk overflow/tom eller feil utdata) og sett <strong>CPU (<code>WASM · q8</code> med multithreading)</strong> tilbake som standard på alle einingar.</li>
+          </ul>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li><strong>Talemotor-veljar og diagnose i innstillingane:</strong> Du kan no velja mellom <strong>CPU (WASM – anbefalt)</strong> og <strong>GPU (WebGPU – eksperimentell)</strong> (<code>fp32</code> på encoder, <code>q4</code> på decoder, med automatisk fallback til WASM <code>q8</code>). Innstillingane viser òg aktiv motor, <code>dtype</code>, antal trådar, siste målte inferenstid (ms) og siste råtranskripsjon frå Whisper.</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">

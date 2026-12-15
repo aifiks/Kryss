@@ -157,15 +157,33 @@ function aggregateProgress(progressEvent) {
 }
 
 /**
+ * Formaterer dtype (streng eller per-modell-objekt) til lesbar tekst.
+ * @param {string | Record<string, string> | null} dtype
+ * @returns {string}
+ */
+function formatDtypeLabel(dtype) {
+  if (!dtype) return 'q8';
+  if (typeof dtype === 'string') return dtype;
+  const enc = dtype.encoder_model || 'fp32';
+  const dec = dtype.decoder_model_merged || dtype.decoder_model || 'q4';
+  return enc === dec ? enc : `${enc}/${dec}`;
+}
+
+/**
  * Initialiserer ASR-pipelinen.
- * Føretrekkjer WebGPU med fp16 (både encoder og decoder) når GPU-en støttar
- * shader-f16, med fallback til WebGPU q4 eller WASM q8 (CPU SIMD).
+ * Standard er alltid CPU (WASM q8 med multithreading når crossOriginIsolated === true).
+ * Dersom brukaren manuelt vel 'webgpu' i innstillingane, blir WebGPU brukt med
+ * fp32 på encoder og q4 på decoder (aldri fp16, som gir numerisk overflow på
+ * Adreno/Apple GPU), med automatisk fallback til WASM q8.
  *
  * @param {(info: { status: string, file: string, percent: number, loadedBytes: number, totalBytes: number }) => void} [onProgress]
+ * @param {'wasm'|'webgpu'} [preferredDevice='wasm']
  * @returns {Promise<{ transcriber: any, device: 'webgpu'|'wasm', dtype: string, numThreads: number, totalBytes: number }>}
  */
-async function ensureTranscriber(onProgress) {
-  if (transcriberInstance) {
+async function ensureTranscriber(onProgress, preferredDevice = 'wasm') {
+  const wanted = preferredDevice === 'webgpu' ? 'webgpu' : 'wasm';
+
+  if (transcriberInstance && activeDevice === wanted) {
     let totalBytes = 0;
     for (const entry of fileProgressMap.values()) totalBytes += entry.total || entry.loaded;
     return {
@@ -177,6 +195,10 @@ async function ensureTranscriber(onProgress) {
     };
   }
 
+  if (transcriberInstance && activeDevice !== wanted) {
+    await unloadTranscriber();
+  }
+
   if (transcriberPromise) {
     return transcriberPromise;
   }
@@ -185,7 +207,7 @@ async function ensureTranscriber(onProgress) {
     fileProgressMap.clear();
     const [{ pipeline }, gpu] = await Promise.all([
       loadTransformers(),
-      detectWebGpuCapabilities(),
+      wanted === 'webgpu' ? detectWebGpuCapabilities() : Promise.resolve({ supported: false, shaderF16: false }),
     ]);
 
     const progressCallback = (progress) => {
@@ -195,13 +217,14 @@ async function ensureTranscriber(onProgress) {
       }
     };
 
-    /** @type {Array<{ device: 'webgpu'|'wasm', dtype: string }>} */
+    /** @type {Array<{ device: 'webgpu'|'wasm', dtype: string | Record<string, string> }>} */
     const candidates = [];
-    if (gpu.supported) {
-      if (gpu.shaderF16) {
-        candidates.push({ device: 'webgpu', dtype: 'fp16' });
-      }
-      candidates.push({ device: 'webgpu', dtype: 'q4' });
+    if (wanted === 'webgpu' && gpu.supported) {
+      candidates.push({
+        device: 'webgpu',
+        dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' },
+      });
+      candidates.push({ device: 'webgpu', dtype: 'fp32' });
     }
     candidates.push({ device: 'wasm', dtype: 'q8' });
 
@@ -224,7 +247,7 @@ async function ensureTranscriber(onProgress) {
         break;
       } catch (err) {
         lastError = err;
-        console.warn(`[Kryss Tale] Kunne ikkje lasta ${candidate.device} (${candidate.dtype}):`, err?.message || err);
+        console.warn(`[Kryss Tale] Kunne ikkje lasta ${candidate.device} (${formatDtypeLabel(candidate.dtype)}):`, err?.message || err);
       }
     }
 
@@ -234,7 +257,7 @@ async function ensureTranscriber(onProgress) {
 
     transcriberInstance = instance;
     activeDevice = chosen.device;
-    activeDtype = chosen.dtype;
+    activeDtype = formatDtypeLabel(chosen.dtype);
 
     let totalBytes = 0;
     for (const entry of fileProgressMap.values()) {
@@ -317,7 +340,8 @@ async function runTranscription(audio, options = {}, onProgress) {
     throw new Error('Ugyldig lydbuffer for transkripsjon');
   }
 
-  const { transcriber, device, dtype, numThreads } = await ensureTranscriber(onProgress);
+  const preferredDevice = options.preferredDevice === 'webgpu' ? 'webgpu' : 'wasm';
+  let { transcriber, device, dtype, numThreads } = await ensureTranscriber(onProgress, preferredDevice);
   const { primary, fallback } = buildWhisperOptions(transcriber, options);
 
   const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -328,9 +352,14 @@ async function runTranscription(audio, options = {}, onProgress) {
   } catch (err) {
     // Hvis prompt_ids/initial_prompt ikke støttes av en spesifikk runtime-versjon, prøv uten prompt
     if (primary !== fallback) {
-      const retryOutput = await transcriber(audio, fallback);
-      text = extractTranscriptText(retryOutput);
-    } else {
+      try {
+        const retryOutput = await transcriber(audio, fallback);
+        text = extractTranscriptText(retryOutput);
+      } catch (retryErr) {
+        if (device !== 'webgpu') throw retryErr;
+        text = '';
+      }
+    } else if (device !== 'webgpu') {
       throw err;
     }
   }
@@ -342,6 +371,28 @@ async function runTranscription(audio, options = {}, onProgress) {
       text = extractTranscriptText(retryOutput);
     } catch {
       // Behold opprinnelig utdata og filtrer under
+    }
+  }
+
+  // Dersom eksperimentell WebGPU gav tom eller degenerert utdata, fall automatisk tilbake til WASM q8
+  if (device === 'webgpu' && isDegenerateTranscript(text)) {
+    console.warn('[Kryss Tale] WebGPU gav tom/ugyldig utdata — fell automatisk tilbake til WASM q8.');
+    const wasmInfo = await ensureTranscriber(onProgress, 'wasm');
+    transcriber = wasmInfo.transcriber;
+    device = wasmInfo.device;
+    dtype = wasmInfo.dtype;
+    numThreads = wasmInfo.numThreads;
+    const wasmOpts = buildWhisperOptions(transcriber, options);
+    try {
+      const out = await transcriber(audio, wasmOpts.primary);
+      text = extractTranscriptText(out);
+      if (isDegenerateTranscript(text) && wasmOpts.primary !== wasmOpts.fallback) {
+        const retryOut = await transcriber(audio, wasmOpts.fallback);
+        text = extractTranscriptText(retryOut);
+      }
+    } catch {
+      const retryOut = await transcriber(audio, wasmOpts.fallback);
+      text = extractTranscriptText(retryOut);
     }
   }
 
@@ -365,8 +416,8 @@ async function runTranscription(audio, options = {}, onProgress) {
  * Førehandsvarmar modellen med eit lett 0,4 s stille klipp etter innlasting,
  * slik at shader-kompilering (WebGPU) eller WASM-JIT er ferdig før første opptak.
  */
-async function runWarmup(onProgress) {
-  const info = await ensureTranscriber(onProgress);
+async function runWarmup(onProgress, preferredDevice = 'wasm') {
+  const info = await ensureTranscriber(onProgress, preferredDevice);
   if (warmedUp) {
     return { ...info, warmupMs: 0 };
   }
@@ -436,9 +487,10 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
       }
 
       if (type === 'preload') {
+        const preferredDevice = msg.preferredDevice === 'webgpu' ? 'webgpu' : 'wasm';
         const info = msg.warmup
-          ? await runWarmup(postProgress)
-          : await ensureTranscriber(postProgress);
+          ? await runWarmup(postProgress, preferredDevice)
+          : await ensureTranscriber(postProgress, preferredDevice);
         self.postMessage({
           id,
           type: 'ready',
@@ -453,7 +505,8 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
       }
 
       if (type === 'warmup') {
-        const { device, dtype, numThreads, totalBytes, warmupMs } = await runWarmup(postProgress);
+        const preferredDevice = msg.preferredDevice === 'webgpu' ? 'webgpu' : 'wasm';
+        const { device, dtype, numThreads, totalBytes, warmupMs } = await runWarmup(postProgress, preferredDevice);
         self.postMessage({
           id,
           type: 'warmed',

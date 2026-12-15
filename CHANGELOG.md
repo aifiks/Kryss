@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.13.1] - 2026-12-15
+### Retta
+- **Fiksa talegjenkjenning på iPad (Safari) og Android (Samsung S25):** Fjerna `fp16` på WebGPU (som gav numerisk overflow/tom eller feil utdata) og sett **CPU (`WASM · q8` med multithreading)** tilbake som standard på alle einingar.
+### Lagt til
+- **Talemotor-veljar og diagnose i innstillingane:** Du kan no velja mellom **CPU (WASM – anbefalt)** og **GPU (WebGPU – eksperimentell)** (`fp32` på encoder, `q4` på decoder, med automatisk fallback til WASM `q8`). Innstillingane viser òg aktiv motor, `dtype`, antal trådar, siste målte inferenstid (ms) og siste råtranskripsjon frå Whisper.
+
 ## [0.13.0] - 2026-12-15
 ### Endra
 - **Raskare lokal talegjenkjenning:** Aktivert WebGPU-akselerasjon (`fp16` på både encoder og decoder når GPU-en støttar `shader-f16`, med fallback til `q4` eller `wasm`/`q8`) for `nb-whisper-base-ONNX` utan å senka presisjonen.

@@ -12,6 +12,10 @@ import {
     downloadWhisperModel,
     deleteWhisperModel,
     formatBytesToMB,
+    getPreferredWhisperBackend,
+    setPreferredWhisperBackend,
+    warmUpWhisperWorker,
+    readLastWhisperDiagnostics,
 } from './whisper-manager.js';
 
 const TALE_KEY = 'taleKommandoer_v1';
@@ -24,6 +28,16 @@ const TALE_KEY = 'taleKommandoer_v1';
  */
 function formatMbNo(bytes) {
     return formatBytesToMB(bytes).replace(/\s*MB$/i, '');
+}
+
+function formatBackendSummary(device, dtype, numThreads) {
+    if (!device) return '';
+    if (device === 'webgpu') {
+        return `GPU (WebGPU · ${dtype || 'fp32/q4'})`;
+    }
+    const threads = Number(numThreads) || 1;
+    const threadLabel = threads === 1 ? '1 tråd' : `${threads} trådar`;
+    return `CPU (WASM · ${dtype || 'q8'} · ${threadLabel})`;
 }
 
 /**
@@ -39,6 +53,8 @@ export function initWhisperSettingsUI(root = document) {
     const statusBadge = section.querySelector('#whisper-status-badge');
     const statusText = section.querySelector('#whisper-status-text');
     const sizeInfo = section.querySelector('#whisper-size-info');
+    const diagInfo = section.querySelector('#whisper-diag-info');
+    const backendSelect = section.querySelector('#whisper-backend-select');
     const progressWrap = section.querySelector('#whisper-progress-wrap');
     const progressBar = section.querySelector('#whisper-progress-bar');
     const progressText = section.querySelector('#whisper-progress-text');
@@ -53,6 +69,8 @@ export function initWhisperSettingsUI(root = document) {
         totalBytes: 0,
         cachedBytes: 0,
         device: null,
+        dtype: null,
+        numThreads: 1,
         errorMessage: '',
     };
 
@@ -77,20 +95,31 @@ export function initWhisperSettingsUI(root = document) {
                 const baseText = t('settings.whisper.cached_size', {
                     mb: formatMbNo(cachedBytes),
                 });
-                const dev = currentState.device;
-                const dtype = currentState.dtype;
-                const threads = currentState.numThreads;
-                const backendParts = [];
-                if (dev) {
-                    const fmt = dtype ? `${dev} (${dtype})` : dev;
-                    backendParts.push(dev === 'wasm' && threads > 1 ? `${fmt}, ${threads} trådar` : fmt);
-                }
-                sizeInfo.textContent = backendParts.length > 0 ? `${baseText} · ${backendParts[0]}` : baseText;
+                const summary = formatBackendSummary(currentState.device, currentState.dtype, currentState.numThreads);
+                sizeInfo.textContent = summary ? `${baseText} · ${summary}` : baseText;
                 sizeInfo.style.display = 'block';
             } else {
                 sizeInfo.textContent = '';
                 sizeInfo.style.display = 'none';
             }
+        }
+
+        if (diagInfo) {
+            const diag = readLastWhisperDiagnostics();
+            if (status === 'ready' && diag && typeof diag.durationMs === 'number') {
+                const rawLabel = diag.rawText ? `«${diag.rawText}»` : '(tom)';
+                const diagBackend = formatBackendSummary(diag.device, diag.dtype, diag.numThreads);
+                diagInfo.textContent = `Siste måling: ${diag.durationMs} ms · ${rawLabel}${diagBackend ? ` · ${diagBackend}` : ''}`;
+                diagInfo.style.display = 'block';
+            } else {
+                diagInfo.textContent = '';
+                diagInfo.style.display = 'none';
+            }
+        }
+
+        if (backendSelect) {
+            backendSelect.value = getPreferredWhisperBackend();
+            backendSelect.disabled = status === 'downloading';
         }
 
         if (progressWrap) {
@@ -165,6 +194,18 @@ export function initWhisperSettingsUI(root = document) {
             currentState.cachedBytes = 0;
         }
         render();
+    }
+
+    if (backendSelect) {
+        backendSelect.addEventListener('change', () => {
+            const chosen = setPreferredWhisperBackend(backendSelect.value);
+            currentState.device = chosen;
+            currentState.dtype = chosen === 'webgpu' ? 'fp32/q4' : 'q8';
+            render();
+            if (currentState.status === 'ready') {
+                void warmUpWhisperWorker().then(() => refresh());
+            }
+        });
     }
 
     if (downloadBtn) {

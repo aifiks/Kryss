@@ -11,6 +11,8 @@ import { buildSeasonalSpeciesSeedNames } from './species-phenology.js?v=v1.75.25
 
 export const WHISPER_MODEL_ID = 'onnx-community/nb-whisper-base-ONNX';
 export const WHISPER_STORAGE_KEY = 'kryss_whisper_model_v1';
+export const WHISPER_BACKEND_KEY = 'kryss_whisper_backend_v1';
+export const WHISPER_DIAG_KEY = 'kryss_whisper_last_diag_v1';
 export const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
 export const WHISPER_RUNTIME_CACHE_NAME = 'kryss-whisper-runtime-v1';
 export const WHISPER_APPROX_SIZE_MB = 180;
@@ -214,6 +216,74 @@ function writeStoredWhisperMeta(meta) {
     } else {
       localStorage.setItem(WHISPER_STORAGE_KEY, JSON.stringify(meta));
     }
+  } catch {
+    // Ignorer localStorage-feil
+  }
+}
+
+/**
+ * Returnerer føretrekt talemotor ('wasm' som standard, eller 'webgpu').
+ * @returns {'wasm'|'webgpu'}
+ */
+export function getPreferredWhisperBackend() {
+  try {
+    if (typeof localStorage === 'undefined') return 'wasm';
+    return localStorage.getItem(WHISPER_BACKEND_KEY) === 'webgpu' ? 'webgpu' : 'wasm';
+  } catch {
+    return 'wasm';
+  }
+}
+
+/**
+ * Lagrar føretrekt talemotor og nullstiller workeren slik at neste bruk (eller warmup)
+ * lastar inn med den nye motoren.
+ * @param {'wasm'|'webgpu'} backend
+ * @returns {'wasm'|'webgpu'}
+ */
+export function setPreferredWhisperBackend(backend) {
+  const chosen = backend === 'webgpu' ? 'webgpu' : 'wasm';
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(WHISPER_BACKEND_KEY, chosen);
+    }
+  } catch {
+    // Ignorer localStorage-feil
+  }
+  terminateWhisperWorker();
+  const existing = readStoredWhisperMeta();
+  if (existing && existing.ready) {
+    writeStoredWhisperMeta({
+      ...existing,
+      device: chosen,
+      dtype: chosen === 'webgpu' ? 'fp32/q4' : 'q8',
+    });
+  }
+  return chosen;
+}
+
+/**
+ * Leser siste lagra diagnose frå Whisper-transkripsjon (motor, dtype, trådar, ms, råtekst).
+ * @returns {{ device?: string, dtype?: string, numThreads?: number, durationMs?: number, rawText?: string, at?: string } | null}
+ */
+export function readLastWhisperDiagnostics() {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(WHISPER_DIAG_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLastWhisperDiagnostics(diag) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(WHISPER_DIAG_KEY, JSON.stringify({
+      ...diag,
+      at: new Date().toISOString(),
+    }));
   } catch {
     // Ignorer localStorage-feil
   }
@@ -462,7 +532,8 @@ export function warmUpWhisperWorker() {
   if (activeWarmUpPromise) {
     return activeWarmUpPromise;
   }
-  activeWarmUpPromise = sendWorkerRequest({ type: 'preload', warmup: true })
+  const preferredDevice = getPreferredWhisperBackend();
+  activeWarmUpPromise = sendWorkerRequest({ type: 'preload', warmup: true, preferredDevice })
     .then((res) => {
       workerWarmedUp = true;
       const existing = readStoredWhisperMeta();
@@ -507,7 +578,8 @@ export function downloadWhisperModel(options = {}) {
   lastDownloadProgress = { percent: 0, loadedBytes: 0, totalBytes: 0, file: '', status: 'initiate' };
   dispatchWhisperStatusChanged({ status: 'downloading' });
 
-  activeDownloadPromise = sendWorkerRequest({ type: 'preload', warmup: false }, { onProgress })
+  const preferredDevice = getPreferredWhisperBackend();
+  activeDownloadPromise = sendWorkerRequest({ type: 'preload', warmup: false, preferredDevice }, { onProgress })
     .then((res) => {
       const totalBytes = Number(res?.totalBytes) || lastDownloadProgress.totalBytes || 0;
       const meta = {
@@ -644,6 +716,7 @@ export async function transcribeAudioWithWhisper(audioFloat32Array, options = {}
   // Kopier bufferen dersom den er delt, slik at overføring (transferable) aldri gjør kallet utrygt
   const audioCopy = new Float32Array(audioFloat32Array);
 
+  const preferredDevice = getPreferredWhisperBackend();
   const res = await sendWorkerRequest(
     {
       type: 'transcribe',
@@ -653,6 +726,7 @@ export async function transcribeAudioWithWhisper(audioFloat32Array, options = {}
         task: options.task || 'transcribe',
         initial_prompt: initialPrompt,
         mode,
+        preferredDevice,
       },
     },
     {
@@ -661,7 +735,7 @@ export async function transcribeAudioWithWhisper(audioFloat32Array, options = {}
     },
   );
 
-  return {
+  const result = {
     text: String(res?.text || '').trim(),
     device: res?.device || 'wasm',
     dtype: res?.dtype || 'q8',
@@ -669,4 +743,14 @@ export async function transcribeAudioWithWhisper(audioFloat32Array, options = {}
     durationMs: Number(res?.durationMs) || 0,
     initialPrompt,
   };
+
+  writeLastWhisperDiagnostics({
+    device: result.device,
+    dtype: result.dtype,
+    numThreads: result.numThreads,
+    durationMs: result.durationMs,
+    rawText: result.text,
+  });
+
+  return result;
 }

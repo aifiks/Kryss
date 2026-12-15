@@ -121,7 +121,7 @@ describe('whisper-settings-ui (Offline taleattkjenning)', () => {
 
     expect(statusText.textContent).toBe('Klar til bruk offline');
     expect(sizeInfo.textContent).toContain('Lagra lokalt: ca. 80,0 MB');
-    expect(sizeInfo.textContent).toContain('wasm');
+    expect(sizeInfo.textContent).toContain('CPU (WASM');
     expect(deleteBtn.style.display).toBe('');
     expect(deleteBtn.textContent).toBe('Slett modell');
     expect(downloadBtn.style.display).toBe('none');
