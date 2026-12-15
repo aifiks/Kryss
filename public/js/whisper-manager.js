@@ -289,6 +289,40 @@ function writeLastWhisperDiagnostics(diag) {
   }
 }
 
+export const WHISPER_REC_DIAG_KEY = 'kryss_whisper_rec_diag_v1';
+
+/**
+ * Leser siste lagra opptaksdiagnose (varigheit før/etter trim, peak, rms, ev. feil).
+ * @returns {{ rawDurationMs?: number, trimmedDurationMs?: number, peak?: number, rms?: number, blobSize?: number, pcmSamples?: number, source?: string, ctxState?: string, mimeType?: string, error?: string, at?: string } | null}
+ */
+export function readLastRecordingDiagnostics() {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(WHISPER_REC_DIAG_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Lagrar opptaksdiagnose til localStorage så ein kan feilsøka mikrofon/opptak på mobil utan konsoll.
+ * @param {Record<string, any>} diag
+ */
+export function writeLastRecordingDiagnostics(diag) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(WHISPER_REC_DIAG_KEY, JSON.stringify({
+      ...(diag && typeof diag === 'object' ? diag : {}),
+      at: new Date().toISOString(),
+    }));
+  } catch {
+    // Ignorer localStorage-feil
+  }
+}
+
 function dispatchWhisperStatusChanged(detail) {
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
     window.dispatchEvent(new CustomEvent('whisper:status-changed', { detail }));

@@ -11,7 +11,7 @@
  */
 
 import { saveActivityPills } from './storage.js?v=v1.75.5';
-import { utlosFlytteVibrasjon, FLYTT_VIBRASJON_MS } from './haptics.js?v=0.13.1';
+import { utlosFlytteVibrasjon, FLYTT_VIBRASJON_MS } from './haptics.js?v=0.13.2';
 
 export const LANG_TRYKK_MS = 450;
 export const BEVEGELSE_TERSKEL_PX = 8;

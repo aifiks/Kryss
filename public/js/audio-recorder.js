@@ -414,7 +414,21 @@ export async function decodeBlobTo16kHzMono(blob, options = {}) {
         throw new AudioRecorderError('too_short', 'Opptaket inneholdt ingen lyddata.');
     }
 
-    const audioCtx = providedCtx || new AudioCtx();
+    let audioCtx = providedCtx && providedCtx.state !== 'closed' ? providedCtx : new AudioCtx();
+    if (audioCtx.state === 'suspended' && typeof audioCtx.resume === 'function') {
+        try {
+            await Promise.race([
+                audioCtx.resume(),
+                new Promise((resolve) => setTimeout(resolve, 250)),
+            ]);
+        } catch {
+            // Ignorer resume-feil
+        }
+        if (audioCtx.state === 'suspended') {
+            await closeProvidedOnExit();
+            audioCtx = new AudioCtx();
+        }
+    }
     try {
         const decoded = await audioCtx.decodeAudioData(arrayBuffer.slice(0));
         return await resampleAudioBufferTo16kHz(decoded);
@@ -774,7 +788,10 @@ export function createAudioRecorder(options = {}) {
         ) {
             try {
                 if (typeof liveAudioCtx.resume === 'function' && liveAudioCtx.state === 'suspended') {
-                    Promise.resolve(liveAudioCtx.resume()).catch(() => {});
+                    await Promise.race([
+                        Promise.resolve(liveAudioCtx.resume()).catch(() => {}),
+                        new Promise((resolve) => setTimeout(resolve, 250)),
+                    ]);
                 }
                 pcmSampleRate = Number(liveAudioCtx.sampleRate) || 48000;
                 pcmSource = liveAudioCtx.createMediaStreamSource(stream);
@@ -836,17 +853,21 @@ export function createAudioRecorder(options = {}) {
         startedAt = Date.now();
         if (mediaRecorder) {
             try {
-                mediaRecorder.start();
-            } catch (err) {
-                mediaRecorder = null;
-                if (!hasLivePcm) {
-                    recording = false;
-                    const ctxToClose = liveAudioCtx;
-                    liveAudioCtx = null;
-                    cleanupLivePcm();
-                    releaseStream();
-                    await closeAudioCtx(ctxToClose);
-                    throw new AudioRecorderError('unsupported', 'Kunne ikke starte MediaRecorder.', err);
+                mediaRecorder.start(250);
+            } catch {
+                try {
+                    mediaRecorder.start();
+                } catch (err) {
+                    mediaRecorder = null;
+                    if (!hasLivePcm) {
+                        recording = false;
+                        const ctxToClose = liveAudioCtx;
+                        liveAudioCtx = null;
+                        cleanupLivePcm();
+                        releaseStream();
+                        await closeAudioCtx(ctxToClose);
+                        throw new AudioRecorderError('unsupported', 'Kunne ikke starte MediaRecorder.', err);
+                    }
                 }
             }
         }
@@ -932,37 +953,73 @@ export function createAudioRecorder(options = {}) {
         cleanupLivePcm();
         releaseStream();
 
+        const ctxStateAtStop = ctxToReuse?.state || 'none';
         const rawPcm = livePcmWasActive ? concatFloat32Chunks(capturedPcmChunks) : new Float32Array(0);
         const pcmSamples = rawPcm.length > 0
             ? linearResample(rawPcm, capturedSampleRate || WHISPER_SAMPLE_RATE, WHISPER_SAMPLE_RATE)
             : new Float32Array(0);
 
         let rawSamples = null;
+        let audioSource = 'none';
         if (hasAudibleSpeech(pcmSamples)) {
             await closeAudioCtx(ctxToReuse);
             rawSamples = pcmSamples;
+            audioSource = 'pcm';
         } else if (blob && blob.size > 0) {
             try {
                 const decodedSamples = await decodeBlobTo16kHzMono(blob, { audioContext: ctxToReuse });
                 if (hasAudibleSpeech(decodedSamples) || decodedSamples.length >= pcmSamples.length) {
                     rawSamples = decodedSamples;
+                    audioSource = 'blob';
                 } else {
                     rawSamples = pcmSamples;
+                    audioSource = 'pcm';
                 }
             } catch (err) {
                 if (pcmSamples.length > 0) {
                     rawSamples = pcmSamples;
+                    audioSource = 'pcm';
                 } else {
+                    if (err && typeof err === 'object') {
+                        err.diag = {
+                            rawDurationMs: Math.round(elapsedSec * 1000),
+                            trimmedDurationMs: 0,
+                            peak: 0,
+                            rms: 0,
+                            blobSize: blob?.size || 0,
+                            pcmSamples: pcmSamples.length,
+                            source: 'blob_error',
+                            ctxState: ctxStateAtStop,
+                            mimeType,
+                        };
+                    }
                     throw err;
                 }
             }
         } else {
             await closeAudioCtx(ctxToReuse);
             if (elapsedSec < minDurationSec && pcmSamples.length === 0) {
-                throw new AudioRecorderError('too_short', 'Opptaket var for kort.');
+                const shortErr = new AudioRecorderError('too_short', 'Opptaket var for kort.');
+                shortErr.diag = {
+                    rawDurationMs: Math.round(elapsedSec * 1000),
+                    trimmedDurationMs: 0,
+                    peak: 0,
+                    rms: 0,
+                    blobSize: blob?.size || 0,
+                    pcmSamples: 0,
+                    source: 'empty',
+                    ctxState: ctxStateAtStop,
+                    mimeType,
+                };
+                throw shortErr;
             }
             rawSamples = pcmSamples;
+            audioSource = pcmSamples.length > 0 ? 'pcm' : 'empty';
         }
+
+        const rawDurationMs = Math.round(((rawSamples?.length || 0) / WHISPER_SAMPLE_RATE) * 1000);
+        const preValidatePeak = computePeak(rawSamples);
+        const preValidateRms = computeRms(rawSamples);
 
         let metrics;
         try {
@@ -972,12 +1029,28 @@ export function createAudioRecorder(options = {}) {
                 silenceRmsThreshold,
             });
         } catch (err) {
+            const diagPayload = {
+                rawDurationMs,
+                trimmedDurationMs: 0,
+                peak: preValidatePeak,
+                rms: preValidateRms,
+                blobSize: blob?.size || 0,
+                pcmSamples: pcmSamples.length,
+                source: audioSource,
+                ctxState: ctxStateAtStop,
+                mimeType,
+            };
             if (err instanceof AudioRecorderError && err.code === 'silence' && wasBluetoothMic) {
-                throw new AudioRecorderError(
+                const btErr = new AudioRecorderError(
                     'bluetooth_silence',
                     'Høyrde ingenting frå Bluetooth/handsfree.',
                     err
                 );
+                btErr.diag = diagPayload;
+                throw btErr;
+            }
+            if (err && typeof err === 'object') {
+                err.diag = diagPayload;
             }
             throw err;
         }
@@ -986,6 +1059,7 @@ export function createAudioRecorder(options = {}) {
         const speechSamples = trimmed.length >= Math.round(WHISPER_SAMPLE_RATE * minDurationSec)
             ? trimmed
             : rawSamples;
+        const trimmedDurationMs = Math.round((speechSamples.length / WHISPER_SAMPLE_RATE) * 1000);
         const normalizedAudio = normalizeAudioVolume(speechSamples);
         const paddedAudio = padAudioWithSilence(normalizedAudio, WHISPER_SAMPLE_RATE, 0.25);
 
@@ -994,6 +1068,18 @@ export function createAudioRecorder(options = {}) {
             sampleRate: WHISPER_SAMPLE_RATE,
             durationSec: metrics.durationSec,
             rms: metrics.rms,
+            peak: metrics.peak,
+            diag: {
+                rawDurationMs,
+                trimmedDurationMs,
+                peak: metrics.peak,
+                rms: metrics.rms,
+                blobSize: blob?.size || 0,
+                pcmSamples: pcmSamples.length,
+                source: audioSource,
+                ctxState: ctxStateAtStop,
+                mimeType,
+            },
         };
     }
 

@@ -19,6 +19,7 @@ import {
   isWhisperModelReady,
   transcribeAudioWithWhisper,
   warmUpWhisperWorker,
+  writeLastRecordingDiagnostics,
 } from './whisper-manager.js?v=v1.75.25';
 import {
   buildAllSpeciesTargets,
@@ -753,10 +754,12 @@ function feilmeldingForOpptak(err) {
       return t('tale.heard_nothing');
     case 'bluetooth_silence':
       return t('tale.bluetooth_silence');
+    case 'decode_failed':
+      return err?.message || t('tale.failed');
     case 'unsupported':
       return t('tale.unsupported');
     default:
-      return t('tale.failed');
+      return err?.message ? String(err.message) : t('tale.failed');
   }
 }
 
@@ -1635,7 +1638,11 @@ export function initTale(ctx) {
 
     try {
       const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      const { audio } = await resultPromise;
+      const recResult = await resultPromise;
+      const { audio, diag: recDiag } = recResult;
+      if (recDiag) {
+        writeLastRecordingDiagnostics({ ...recDiag, error: '' });
+      }
       const tResampleEnd = typeof performance !== 'undefined' ? performance.now() : Date.now();
       const resampleMs = Math.max(0, Math.round(tResampleEnd - t0));
 
@@ -1726,6 +1733,12 @@ export function initTale(ctx) {
     } catch (err) {
       whisperTenker = false;
       settTilstand('klar');
+      const errMsg = err?.code ? `${err.code}: ${err.message || ''}` : (err?.message || String(err || 'ukjend feil'));
+      writeLastRecordingDiagnostics({
+        ...(err?.diag && typeof err.diag === 'object' ? err.diag : {}),
+        error: errMsg,
+      });
+      console.warn('[Kryss Tale] Opptak/transkripsjon feila:', errMsg, err?.diag || '');
       visBoble(feilmeldingForOpptak(err), true);
     }
   }
@@ -1760,6 +1773,8 @@ export function initTale(ctx) {
       pendingReleaseAction = null;
       whisperOpptakPaagaar = false;
       settTilstand('klar');
+      const errMsg = err?.code ? `${err.code}: ${err.message || ''}` : (err?.message || String(err || 'ukjend feil'));
+      writeLastRecordingDiagnostics({ error: `start(${errMsg})` });
       visBoble(feilmeldingForOpptak(err), true);
     }
   }

@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.13.2] - 2026-12-15
+### Retta
+- **iPad / Safari PWA-opptak:** Vekkjer `AudioContext` trygt med `await resume()` etter mikrofontilgang, brukar `250 ms` timeslice på `MediaRecorder.start(250)` for `audio/mp4`, og sørgjer for at `decodeAudioData` aldri brukar ein suspendert `AudioContext`. Ekte dekodings- og worker-feil blir no viste tydeleg i staden for å bli skjulte.
+### Lagt til
+- **Opptaksdiagnose i innstillingane:** Viser varigheit før og etter stille-trimming (ms), toppnivå (`peak`), `RMS`, lydkjelde (`pcm`/`blob`) og eventuell feilmelding for siste opptak under «Offline taleattkjenning».
+
 ## [0.13.1] - 2026-12-15
 ### Retta
 - **Fiksa talegjenkjenning på iPad (Safari) og Android (Samsung S25):** Fjerna `fp16` på WebGPU (som gav numerisk overflow/tom eller feil utdata) og sett **CPU (`WASM · q8` med multithreading)** tilbake som standard på alle einingar.

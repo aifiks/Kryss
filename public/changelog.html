@@ -173,16 +173,31 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.13.1" />
+    <link rel="stylesheet" href="/style.css?v=0.13.2" />
   </head>
   <body>
-    <script src="/js/theme.js?v=0.13.1"></script>
+    <script src="/js/theme.js?v=0.13.2"></script>
     <div class="shell">
       <div class="card">
         <header>
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.13.2</span>
+            <span class="version-date">2026-12-15</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li><strong>iPad / Safari PWA-opptak:</strong> Vekkjer <code>AudioContext</code> trygt med <code>await resume()</code> etter mikrofontilgang, brukar <code>250 ms</code> timeslice på <code>MediaRecorder.start(250)</code> for <code>audio/mp4</code>, og sørgjer for at <code>decodeAudioData</code> aldri brukar ein suspendert <code>AudioContext</code>. Ekte dekodings- og worker-feil blir no viste tydeleg i staden for å bli skjulte.</li>
+          </ul>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li><strong>Opptaksdiagnose i innstillingane:</strong> Viser varigheit før og etter stille-trimming (ms), toppnivå (<code>peak</code>), <code>RMS</code>, lydkjelde (<code>pcm</code>/<code>blob</code>) og eventuell feilmelding for siste opptak under «Offline taleattkjenning».</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">

@@ -16,6 +16,7 @@ import {
     setPreferredWhisperBackend,
     warmUpWhisperWorker,
     readLastWhisperDiagnostics,
+    readLastRecordingDiagnostics,
 } from './whisper-manager.js';
 
 const TALE_KEY = 'taleKommandoer_v1';
@@ -54,6 +55,7 @@ export function initWhisperSettingsUI(root = document) {
     const statusText = section.querySelector('#whisper-status-text');
     const sizeInfo = section.querySelector('#whisper-size-info');
     const diagInfo = section.querySelector('#whisper-diag-info');
+    const recDiagInfo = section.querySelector('#whisper-rec-diag-info');
     const backendSelect = section.querySelector('#whisper-backend-select');
     const progressWrap = section.querySelector('#whisper-progress-wrap');
     const progressBar = section.querySelector('#whisper-progress-bar');
@@ -114,6 +116,30 @@ export function initWhisperSettingsUI(root = document) {
             } else {
                 diagInfo.textContent = '';
                 diagInfo.style.display = 'none';
+            }
+        }
+
+        if (recDiagInfo) {
+            const rec = readLastRecordingDiagnostics();
+            if (status === 'ready' && rec) {
+                const parts = [];
+                if (typeof rec.rawDurationMs === 'number') {
+                    parts.push(`${rec.rawDurationMs} ms → ${rec.trimmedDurationMs ?? 0} ms`);
+                }
+                if (typeof rec.peak === 'number' || typeof rec.rms === 'number') {
+                    parts.push(`peak ${(rec.peak ?? 0).toFixed(4)} / rms ${(rec.rms ?? 0).toFixed(4)}`);
+                }
+                if (rec.source) {
+                    parts.push(`${rec.source}${rec.blobSize ? ` (${rec.blobSize} B)` : ''}`);
+                }
+                if (rec.error) {
+                    parts.push(`Feil: ${rec.error}`);
+                }
+                recDiagInfo.textContent = parts.length > 0 ? `Siste opptak: ${parts.join(' · ')}` : '';
+                recDiagInfo.style.display = parts.length > 0 ? 'block' : 'none';
+            } else {
+                recDiagInfo.textContent = '';
+                recDiagInfo.style.display = 'none';
             }
         }
 

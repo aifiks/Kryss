@@ -23,7 +23,7 @@ import {
   toggleCheckedSpeciesGroup,
   saveSpeciesGroupOrder,
 } from './species-group-prefs.js?v=0.10.0';
-import { utlosFlytteVibrasjon, FLYTT_VIBRASJON_MS } from './haptics.js?v=0.13.1';
+import { utlosFlytteVibrasjon, FLYTT_VIBRASJON_MS } from './haptics.js?v=0.13.2';
 
 export const ACTIVE_SPECIES_GROUP_KEY = 'activeSpeciesGroup_v1';
 
