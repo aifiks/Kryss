@@ -1,5 +1,10 @@
 # Endringslogg – Kryss
 
+## [0.8.16] - 2026-12-15
+### Retta
+- Føretrekkjer no telefonen sin interne mikrofon framfor Bluetooth/handsfree ved lokalt talesøk når nettlesaren listar opp separate lydinngangar (t.d. i bil).
+- Viser tydeleg melding med tips dersom bilens Bluetooth/handsfree likevel overstyrer lydopptaket og berre sender stillheit.
+
 ## [0.8.15] - 2026-12-15
 ### Retta
 - Retta datofilteret i «Tidlegare sende» slik at valt tal dagar (standard 2 dagar) faktisk blir respektert mot Artsobservasjonar: AO3-søket brukar no `lastNumberOfDays` i staden for feltnamn tenaren ignorerte, og arva frå-/til-dato i AO2 blir nullstilt.

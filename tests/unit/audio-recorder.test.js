@@ -13,6 +13,8 @@ import {
   validateRecordedAudio,
   resampleAudioBufferTo16kHz,
   createAudioRecorder,
+  isBluetoothOrHandsfreeLabel,
+  pickInternalMicrophoneDeviceId,
 } from '../../public/js/audio-recorder.js';
 
 function makeSineWave(sampleRate, durationSec, amplitude = 0.25, freq = 440) {
@@ -313,5 +315,166 @@ describe('createAudioRecorder livssyklus', () => {
     expect(computeRms(result.audio)).toBeGreaterThan(0.05);
     expect(trackStopSpy).toHaveBeenCalledTimes(1);
     expect(audioCtxCloseSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('vel intern mikrofon (Speakerphone / iPhone Microphone) framfor Bluetooth/handsfree', () => {
+    expect(isBluetoothOrHandsfreeLabel('Bluetooth headset')).toBe(true);
+    expect(isBluetoothOrHandsfreeLabel('VOLVO Hands-Free')).toBe(true);
+    expect(isBluetoothOrHandsfreeLabel('Speakerphone')).toBe(false);
+
+    // Android Chrome i bil
+    expect(
+      pickInternalMicrophoneDeviceId([
+        { kind: 'audioinput', deviceId: 'default', label: 'Default' },
+        { kind: 'audioinput', deviceId: 'bt-1', label: 'Bluetooth headset' },
+        { kind: 'audioinput', deviceId: 'spk-1', label: 'Speakerphone' },
+      ])
+    ).toBe('spk-1');
+
+    // iPhone Safari i bil med ukjent bilnamn
+    expect(
+      pickInternalMicrophoneDeviceId([
+        { kind: 'audioinput', deviceId: 'car-1', label: 'MEDIA-NAV' },
+        { kind: 'audioinput', deviceId: 'iphone-1', label: 'iPhone Microphone' },
+      ])
+    ).toBe('iphone-1');
+
+    // Kabla headset utan Bluetooth skal ikkje overstyrast
+    expect(
+      pickInternalMicrophoneDeviceId([
+        { kind: 'audioinput', deviceId: 'default', label: 'Default' },
+        { kind: 'audioinput', deviceId: 'wired-1', label: 'Wired headset' },
+        { kind: 'audioinput', deviceId: 'spk-1', label: 'Speakerphone' },
+      ])
+    ).toBeNull();
+
+    // Desktop med berre USB-mikrofon held standard
+    expect(
+      pickInternalMicrophoneDeviceId([
+        { kind: 'audioinput', deviceId: 'default', label: 'Default - Yeti USB' },
+        { kind: 'audioinput', deviceId: 'usb-1', label: 'Yeti USB Microphone' },
+      ])
+    ).toBeNull();
+  });
+
+  it('opnar intern mikrofon med exact deviceId når Bluetooth handsfree er tilkopla', async () => {
+    const mockStream = {
+      getTracks: () => [{ stop: trackStopSpy, readyState: 'live', label: 'Speakerphone' }],
+      getAudioTracks: () => [{ stop: trackStopSpy, readyState: 'live', label: 'Speakerphone' }],
+    };
+    const getUserMedia = vi.fn().mockResolvedValue(mockStream);
+    vi.stubGlobal('navigator', {
+      mediaDevices: {
+        enumerateDevices: vi.fn().mockResolvedValue([
+          { kind: 'audioinput', deviceId: 'default', label: 'Default' },
+          { kind: 'audioinput', deviceId: 'bt-1', label: 'Bluetooth headset' },
+          { kind: 'audioinput', deviceId: 'spk-1', label: 'Speakerphone' },
+        ]),
+        getUserMedia,
+      },
+    });
+
+    const rec = createAudioRecorder();
+    await rec.start();
+    expect(getUserMedia).toHaveBeenCalledWith({
+      audio: {
+        channelCount: 1,
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: true,
+        deviceId: { exact: 'spk-1' },
+      },
+    });
+
+    const result = await rec.stop();
+    expect(result.sampleRate).toBe(16000);
+    expect(trackStopSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('byter til intern mikrofon etter fyrste løyve når etikettar først var tomme', async () => {
+    const firstStopSpy = vi.fn();
+    const internalStopSpy = vi.fn();
+    const firstStream = {
+      getTracks: () => [{ stop: firstStopSpy, readyState: 'live', label: 'Bluetooth headset', getSettings: () => ({ deviceId: 'bt-1' }) }],
+      getAudioTracks: () => [{ stop: firstStopSpy, readyState: 'live', label: 'Bluetooth headset', getSettings: () => ({ deviceId: 'bt-1' }) }],
+    };
+    const internalStream = {
+      getTracks: () => [{ stop: internalStopSpy, readyState: 'live', label: 'Speakerphone', getSettings: () => ({ deviceId: 'spk-1' }) }],
+      getAudioTracks: () => [{ stop: internalStopSpy, readyState: 'live', label: 'Speakerphone', getSettings: () => ({ deviceId: 'spk-1' }) }],
+    };
+
+    const enumerateDevices = vi.fn()
+      .mockResolvedValueOnce([{ kind: 'audioinput', deviceId: '', label: '' }])
+      .mockResolvedValueOnce([
+        { kind: 'audioinput', deviceId: 'bt-1', label: 'Bluetooth headset' },
+        { kind: 'audioinput', deviceId: 'spk-1', label: 'Speakerphone' },
+      ]);
+    const getUserMedia = vi.fn()
+      .mockResolvedValueOnce(firstStream)
+      .mockResolvedValueOnce(internalStream);
+
+    vi.stubGlobal('navigator', {
+      mediaDevices: { enumerateDevices, getUserMedia },
+    });
+
+    const rec = createAudioRecorder();
+    await rec.start();
+    expect(firstStopSpy).toHaveBeenCalledTimes(1);
+    expect(getUserMedia).toHaveBeenCalledTimes(2);
+    expect(getUserMedia).toHaveBeenLastCalledWith({
+      audio: {
+        channelCount: 1,
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: true,
+        deviceId: { exact: 'spk-1' },
+      },
+    });
+
+    await rec.stop();
+    expect(internalStopSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('kastar bluetooth_silence når opptak fell attende til Bluetooth/handsfree og gir berre stillheit', async () => {
+    const silent48k = new Float32Array(24000);
+    const btStream = {
+      getTracks: () => [{ stop: trackStopSpy, readyState: 'live', label: 'Bluetooth headset' }],
+      getAudioTracks: () => [{ stop: trackStopSpy, readyState: 'live', label: 'Bluetooth headset' }],
+    };
+
+    vi.stubGlobal('navigator', {
+      mediaDevices: {
+        enumerateDevices: vi.fn().mockResolvedValue([
+          { kind: 'audioinput', deviceId: 'default', label: 'Default' },
+          { kind: 'audioinput', deviceId: 'bt-1', label: 'Bluetooth headset' },
+        ]),
+        getUserMedia: vi.fn().mockResolvedValue(btStream),
+      },
+    });
+
+    vi.stubGlobal('AudioContext', class SilentBtAudioContext {
+      async decodeAudioData() {
+        return {
+          numberOfChannels: 1,
+          sampleRate: 48000,
+          duration: 0.5,
+          length: silent48k.length,
+          getChannelData: () => silent48k,
+        };
+      }
+      close() {
+        return audioCtxCloseSpy();
+      }
+    });
+
+    const rec = createAudioRecorder();
+    await rec.start();
+    try {
+      await rec.stop();
+      expect.fail('Burde kasta bluetooth_silence');
+    } catch (err) {
+      expect(err).toBeInstanceOf(AudioRecorderError);
+      expect(err.code).toBe('bluetooth_silence');
+    }
   });
 });

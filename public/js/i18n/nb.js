@@ -1395,6 +1395,7 @@ export default {
   'tale.no_microphone': 'Fant ingen mikrofon på enheten',
   'tale.too_short': 'Opptaket var for kort — prøv igjen',
   'tale.heard_nothing': 'Hørte ingenting',
+  'tale.bluetooth_silence': 'Hørte ingenting fra Bluetooth/handsfree — prøv å slå av samtalelyd for bilen i Bluetooth-innstillingene',
   'tale.listening': 'Lytter … si art eller underart',
   'tale.listening_whisper': 'Tar opp … slipp eller trykk igjen for å tolke',
   'tale.transcribing': 'Tolker tale lokalt …',

@@ -14,7 +14,7 @@
 import * as speciesOffline from './species_offline.js?v=v1.75.5';
 import { sokArter } from './species-search.js?v=v1.75.5';
 import { t } from './i18n.js?v=v1.75.5';
-import { createAudioRecorder, AudioRecorderError } from './audio-recorder.js?v=0.8.9';
+import { createAudioRecorder, AudioRecorderError } from './audio-recorder.js?v=0.8.16';
 import {
   isWhisperModelReady,
   transcribeAudioWithWhisper,
@@ -751,6 +751,8 @@ function feilmeldingForOpptak(err) {
       return t('tale.too_short');
     case 'silence':
       return t('tale.heard_nothing');
+    case 'bluetooth_silence':
+      return t('tale.bluetooth_silence');
     case 'unsupported':
       return t('tale.unsupported');
     default:
