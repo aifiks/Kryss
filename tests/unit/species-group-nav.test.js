@@ -438,24 +438,30 @@ describe('species-group-nav – artsgruppemeny utan unødig rulling', () => {
     }
   });
 
-  it('prøver vibrasjon på nytt ved neste peikarbevegelse dersom nettlesaren avviser vibrate i setTimeout', () => {
+  it('held prøv-igjen aktiv over peikarrørsle til nettlesaren godtek vibrate ved fullført trykk', () => {
     const vibrateMock = vi.fn()
+      .mockReturnValueOnce(false)
       .mockReturnValueOnce(false)
       .mockReturnValueOnce(true);
     Object.defineProperty(navigator, 'vibrate', { value: vibrateMock, configurable: true });
 
-    const firstOk = utlosFlytteVibrasjon(45);
+    const firstOk = utlosFlytteVibrasjon(FLYTT_VIBRASJON_MS);
     expect(firstOk).toBe(false);
     expect(vibrateMock).toHaveBeenCalledTimes(1);
-    expect(vibrateMock).toHaveBeenCalledWith(45);
+    expect(vibrateMock).toHaveBeenCalledWith(FLYTT_VIBRASJON_MS);
 
+    // pointermove som framleis returnerer false skal IKKJE avbryta lyttaren
     document.dispatchEvent(new Event('pointermove', { bubbles: true }));
     expect(vibrateMock).toHaveBeenCalledTimes(2);
-    expect(vibrateMock).toHaveBeenLastCalledWith(45);
 
-    // Skal berre prøva på nytt éin gong
-    document.dispatchEvent(new Event('pointermove', { bubbles: true }));
-    expect(vibrateMock).toHaveBeenCalledTimes(2);
+    // touchend som lukkast skal vibrera og rydda opp lyttarane
+    document.dispatchEvent(new Event('touchend', { bubbles: true }));
+    expect(vibrateMock).toHaveBeenCalledTimes(3);
+    expect(vibrateMock).toHaveBeenLastCalledWith(FLYTT_VIBRASJON_MS);
+
+    // Etter vellukka vibrasjon skal ikkje fleire hendingar utløysa nye kall
+    document.dispatchEvent(new Event('click', { bubbles: true }));
+    expect(vibrateMock).toHaveBeenCalledTimes(3);
   });
 
   it('held avkryssingsboks og tekst på same rad for Andrehandsopplysning i både index.html og arter.html', () => {

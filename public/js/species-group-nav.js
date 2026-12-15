@@ -23,7 +23,7 @@ import {
   toggleCheckedSpeciesGroup,
   saveSpeciesGroupOrder,
 } from './species-group-prefs.js?v=0.10.0';
-import { utlosFlytteVibrasjon, FLYTT_VIBRASJON_MS } from './haptics.js?v=0.10.0';
+import { utlosFlytteVibrasjon, FLYTT_VIBRASJON_MS } from './haptics.js?v=0.10.2';
 
 export const ACTIVE_SPECIES_GROUP_KEY = 'activeSpeciesGroup_v1';
 
@@ -452,7 +452,7 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
           row.style.cssText =
             'display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 10px;' +
             'box-sizing:border-box;border-radius:7px;line-height:1.2;cursor:pointer;user-select:none;' +
-            '-webkit-user-select:none;-webkit-touch-callout:none;' +
+            '-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y;' +
             'color:var(--color-text, var(--text, #e5e7eb));font-size:0.94rem;' +
             (isChecked ? 'background:var(--color-accent-soft, var(--accent-soft, rgba(59,130,246,0.18)));font-weight:600;' : '');
 
@@ -496,7 +496,7 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
           item.style.cssText =
             'display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 10px;' +
             'box-sizing:border-box;border-radius:7px;text-decoration:none;line-height:1.2;' +
-            'user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;' +
+            'user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y;' +
             'color:var(--color-text, var(--text, #e5e7eb));font-size:0.94rem;' +
             (erAktiv ? 'background:var(--color-accent-soft, var(--accent-soft, rgba(59,130,246,0.18)));font-weight:600;' : '');
           item.textContent = `${g.icon || '🌿'} ${artsgruppeVisningsnavn(g, nn)}`;
@@ -870,7 +870,8 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
       const dx = e.clientX - menuDragState.startX;
       const dy = e.clientY - menuDragState.startY;
       if (!menuDragState.active) {
-        if (Math.hypot(dx, dy) > MENU_MOVE_TOLERANCE_PX) {
+        const tol = menuDragState.pointerType === 'touch' ? 10 : MENU_MOVE_TOLERANCE_PX;
+        if (Math.hypot(dx, dy) > tol) {
           clearTimeout(menuDragState.holdTimer);
           menuDragState.holdTimer = null;
         }

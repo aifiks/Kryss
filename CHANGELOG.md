@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.10.2] - 2026-12-15
+### Retta
+- Forbetra vibrasjon på Android/Chrome PWA (t.d. Samsung Galaxy S25) ved aktivering av dra-og-slepp for artsgrupper og aktivitetssnøggknappar: tydelegare vibrasjonspuls (65 ms), prøv-igjen-mekanisme som ikkje blir avbroten av peikarrørsle før første fullførte trykk, og fjerning av nettlesaren sin eigen touch-dra på snøggknappane.
+
 ## [0.10.1] - 2026-12-15
 ### Endra
 - Vald lokalitet blir no lagra felles på tvers av alle artsgrupper. Ein privat lokalitet blir alltid behalden ved byte mellom fugl og andre artsgrupper, og lokalitetsvalet blir berre nullstilt dersom gjeldande lokalitet er ålmenn (grøn) og du byter til ei artsgruppe som krev privat lokalitet.

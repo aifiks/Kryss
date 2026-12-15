@@ -2,16 +2,17 @@
  * Haptisk tilbakemelding (vibrasjon) ved aktivering av dra-og-slepp på mobil.
  *
  * - Android / Chrome / Samsung Internet: brukar `navigator.vibrate(ms)`.
- *   Dersom nettlesaren avviser kallet (`false`) inne i ein asynkron `setTimeout`
- *   (t.d. før første fullførte trykk har aktivert brukargest), armerer me ein
- *   eingongs-prøv-igjen på neste aktive peikar-/touch-hending slik at
- *   vibrasjonen blir utløyst med ein gong fingeren rører seg eller slepp.
+ *   På Android Chrome gir ikkje `pointerdown`/`touchstart` åleine «sticky user
+ *   activation» før første fullførte trykk (`touchend`/`pointerup`/`click`).
+ *   Dersom nettlesaren avviser kallet (`false`) inne i `setTimeout`, held me
+ *   prøv-igjen-lyttaren aktiv over både peikarrørsle og fullført trykk heilt
+ *   til `navigator.vibrate` faktisk returnerer `true` (eller tidsvindauget går ut).
  * - iOS Safari (der `navigator.vibrate` ikkje finst): prøver diskret native
  *   `<input type="checkbox" switch>`-klikk som reserve for iOS 17.4–18.
  */
 
-export const FLYTT_VIBRASJON_MS = 45;
-const RETRY_VINDUGE_MS = 3000;
+export const FLYTT_VIBRASJON_MS = 65;
+const RETRY_VINDUGE_MS = 4000;
 
 let pendingRetryCleanup = null;
 let iosSwitchLabel = null;
@@ -71,7 +72,7 @@ function armerGestRetry(fn) {
   avbrytVentandeRetry();
   if (typeof document === 'undefined') return;
 
-  const events = ['pointermove', 'touchmove', 'pointerup', 'touchend', 'click'];
+  const events = ['pointerup', 'touchend', 'click', 'pointerdown', 'touchstart', 'pointermove', 'touchmove'];
   let ferdig = false;
   const cleanup = () => {
     if (ferdig) return;
@@ -82,8 +83,12 @@ function armerGestRetry(fn) {
   };
 
   const onGest = () => {
-    cleanup();
-    fn();
+    const ok = fn();
+    // Ikkje avslutt på t.d. pointermove dersom nettlesaren framleis blokkerer
+    // før første fullførte trykk (touchend/pointerup/click).
+    if (ok !== false) {
+      cleanup();
+    }
   };
 
   const utlopsTimer = setTimeout(cleanup, RETRY_VINDUGE_MS);
@@ -104,14 +109,14 @@ export function utlosFlytteVibrasjon(durationMs = FLYTT_VIBRASJON_MS) {
   if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
     try {
       const ok = navigator.vibrate(ms);
-      // I nettlesarar som returnerer false når vibrasjon er blokkert i setTimeout,
-      // prøver me éin gong til på neste aktive peikar-/touch-hending.
+      // I nettlesarar som returnerer false når vibrasjon er blokkert i setTimeout
+      // (t.d. før første fullførte trykk), held me prøv-igjen aktiv til eit kall lukkast.
       if (ok === false) {
         armerGestRetry(() => {
           try {
-            navigator.vibrate(ms);
+            return navigator.vibrate(ms) !== false;
           } catch {
-            // Ignorer
+            return false;
           }
         });
         return false;
@@ -128,6 +133,7 @@ export function utlosFlytteVibrasjon(durationMs = FLYTT_VIBRASJON_MS) {
     provIosSwitchHaptikk();
     armerGestRetry(() => {
       provIosSwitchHaptikk();
+      return true;
     });
     return true;
   }

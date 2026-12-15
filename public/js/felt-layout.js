@@ -49,7 +49,7 @@ import { getAllOfflineLocations, isOfflineMode, fetchLocationsWithNetworkMode } 
 import { initRullehint, oppdaterRullehint } from './pill-rullehint.js?v=v1.75.5';
 import { setupPillsDragToScroll } from './observation-commit.js?v=v1.75.5';
 import { showOfflineNotAvailableDialog } from './ui.js?v=v1.75.13';
-import { utlosFlytteVibrasjon } from './haptics.js?v=0.10.0';
+import { utlosFlytteVibrasjon, FLYTT_VIBRASJON_MS } from './haptics.js?v=0.10.2';
 
 const FELT_DEFAULT_MAP_CENTER = { lat: 59.7963, lon: 5.1995 };
 let leafletLoadPromise = null;
@@ -3858,7 +3858,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     isPillReordering = true;
     activityGrid.classList.add('is-reordering');
     activityGrid.dataset.reordering = 'true';
-    utlosFlytteVibrasjon(45);
+    utlosFlytteVibrasjon(FLYTT_VIBRASJON_MS);
   }
 
   function exitPillReorderMode() {
@@ -4114,10 +4114,18 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
   let lastPointerType = 'mouse';
 
+  activityGrid.addEventListener('touchstart', (e) => {
+    const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.felt-act-btn') : null;
+    if (btn && !btn.classList.contains('is-register-direct')) {
+      btn.draggable = false;
+    }
+  }, { passive: true });
+
   activityGrid.addEventListener('pointerdown', (e) => {
     lastPointerType = e.pointerType || 'mouse';
     const btn = e.target.closest('.felt-act-btn');
     if (!btn || btn.classList.contains('is-register-direct')) return;
+    btn.draggable = lastPointerType === 'mouse';
     const fromIdx = Number(btn.dataset.feltActIdx);
     if (!Number.isFinite(fromIdx)) return;
 
@@ -4167,7 +4175,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const dx = e.clientX - dragState.startX;
     const dy = e.clientY - dragState.startY;
     if (!dragState.active) {
-      if (Math.hypot(dx, dy) > PILL_MOVE_TOLERANCE_PX) {
+      const tol = dragState.pointerType === 'touch' ? 10 : PILL_MOVE_TOLERANCE_PX;
+      if (Math.hypot(dx, dy) > tol) {
         clearTimeout(dragState.holdTimer);
         dragState.holdTimer = null;
       }

@@ -716,7 +716,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       downEv.pointerId = 1;
       firstPill.dispatchEvent(downEv);
       vi.advanceTimersByTime(460);
-      expect(vibrateMock).toHaveBeenCalledWith(45);
+      expect(vibrateMock).toHaveBeenCalledWith(65);
       expect(grid.classList.contains('is-reordering')).toBe(true);
       expect(document.querySelector('.activity-pill-floating')).not.toBeNull();
 
