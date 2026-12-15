@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
+  <meta name="color-scheme" content="light dark" />
   <title>Kart – Kryss</title>
   <link rel="icon" href="/favicon.png" type="image/png" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
@@ -40,6 +41,17 @@
       background: var(--bg);
       color: var(--text);
       overflow: hidden;
+    }
+
+    #map,
+    #map.leaflet-container,
+    #map .leaflet-tile-pane,
+    #map .leaflet-overlay-pane,
+    #map .leaflet-tile-pane img,
+    #map .leaflet-overlay-pane svg,
+    #map .leaflet-overlay-pane canvas {
+      color-scheme: only light;
+      forced-color-adjust: none;
     }
 
     #map {

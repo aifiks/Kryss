@@ -39,6 +39,16 @@
       document.documentElement.style.backgroundColor = rootBg;
     }
     if (!document.head) return;
+    var schemeContent = isLight ? 'only light' : 'only dark';
+    var schemeMeta = document.querySelector('meta[name="color-scheme"]');
+    if (!schemeMeta) {
+      schemeMeta = document.createElement('meta');
+      schemeMeta.setAttribute('name', 'color-scheme');
+      schemeMeta.setAttribute('content', schemeContent);
+      document.head.appendChild(schemeMeta);
+    } else if (schemeMeta.getAttribute('content') !== schemeContent) {
+      schemeMeta.setAttribute('content', schemeContent);
+    }
     var meta = document.querySelector('meta[name="theme-color"]');
     if (!meta) {
       meta = document.createElement('meta');

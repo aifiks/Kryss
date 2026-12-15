@@ -677,6 +677,17 @@ body.layout-tommel.page-report.felt-kb-open .felt-mini-map-card {
   min-height: 0;
 }
 
+body.layout-tommel.page-report .felt-mini-map-canvas,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-container,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-tile-pane,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-overlay-pane,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-tile-pane img,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-overlay-pane svg,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-overlay-pane canvas {
+  color-scheme: only light;
+  forced-color-adjust: none;
+}
+
 body.layout-tommel.page-report .felt-mini-map-canvas {
   position: absolute;
   inset: 0;
