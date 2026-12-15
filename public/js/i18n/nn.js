@@ -321,6 +321,7 @@ export default {
   'felt.nav.list': 'Liste',
   'felt.nav.send': 'Send inn',
   'felt.nav.send_short': 'Send',
+  'felt.nav.snakk': 'Snakk',
   'felt.nav.menu': 'Meny',
   'felt.site.none': 'Ingen lokalitet vald',
   'felt.site.none_private': 'Ingen privat lokalitet vald',

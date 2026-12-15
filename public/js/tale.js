@@ -986,6 +986,9 @@ export function initTale(ctx) {
         : t('tale.btn_species_aria');
       knapp.setAttribute('aria-label', tilstand === 'opptak' ? t('tale.btn_stop_aria') : standardLabel);
     }
+    document.dispatchEvent(new CustomEvent('tale:tilstand', {
+      detail: { tilstand: tilstandNavn, felt: aktivFelt },
+    }));
   }
 
   function velgArtKandidat(item, label) {
@@ -2082,6 +2085,30 @@ export function initTale(ctx) {
       startWebSpeechGjenkjenning();
     });
   }
+
+  document.addEventListener('tale:toggle', (e) => {
+    const felt = e.detail?.felt === 'lokasjon' ? 'lokasjon' : 'art';
+    if (whisperTenker || whisperStartPending) return;
+
+    if (isWhisperModelReady()) {
+      if (whisperOpptakPaagaar) {
+        stoppWhisperOpptak();
+        return;
+      }
+      aktivKnapp = knapper.find((k) => (k.dataset.taleFelt || 'art') === felt) || knapper[0];
+      aktivFelt = felt;
+      void startWhisperOpptak();
+      return;
+    }
+
+    if (aktivGjenkjenning) {
+      try { aktivGjenkjenning.stop(); } catch { /* */ }
+      return;
+    }
+    aktivKnapp = knapper.find((k) => (k.dataset.taleFelt || 'art') === felt) || knapper[0];
+    aktivFelt = felt;
+    startWebSpeechGjenkjenning();
+  });
 
   settTilstand('klar');
 }

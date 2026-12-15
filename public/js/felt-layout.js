@@ -49,7 +49,7 @@ import { getAllOfflineLocations, isOfflineMode, fetchLocationsWithNetworkMode } 
 import { initRullehint, oppdaterRullehint } from './pill-rullehint.js?v=v1.75.5';
 import { setupPillsDragToScroll } from './observation-commit.js?v=v1.75.5';
 import { showOfflineNotAvailableDialog } from './ui.js?v=v1.75.13';
-import { utlosFlytteVibrasjon, FLYTT_VIBRASJON_MS } from './haptics.js?v=0.11.0';
+import { utlosFlytteVibrasjon, FLYTT_VIBRASJON_MS } from './haptics.js?v=0.12.0';
 
 const FELT_DEFAULT_MAP_CENTER = { lat: 59.7963, lon: 5.1995 };
 let leafletLoadPromise = null;
@@ -2931,10 +2931,6 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   bottomNav.className = 'felt-bottom-nav';
   bottomNav.id = 'felt-bottom-nav';
   bottomNav.innerHTML = `
-    <button type="button" class="felt-nav-tab is-active" data-felt-nav="register">
-      <span class="felt-nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span>
-      <span class="felt-nav-lbl" data-felt-nav-label="register"></span>
-    </button>
     <a href="/fellestur.html" class="felt-nav-tab" data-felt-nav="fellestur">
       <span class="felt-nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M6 20v-1.2A4 4 0 0 1 10 14.8h4a4 4 0 0 1 4 4V20"/><circle cx="4.5" cy="10" r="2"/><path d="M1.8 19.4v-1a3.2 3.2 0 0 1 2.4-3.1"/><circle cx="19.5" cy="10" r="2"/><path d="M22.2 19.4v-1a3.2 3.2 0 0 0-2.4-3.1"/></svg></span>
       <span class="felt-nav-lbl" data-felt-nav-label="fellestur"></span>
@@ -2952,6 +2948,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       </span>
       <span class="felt-nav-badge" id="felt-nav-list-badge" hidden>0</span>
     </button>
+    <button type="button" class="felt-nav-tab felt-nav-tab-snakk" data-felt-nav="snakk" aria-pressed="false">
+      <span class="felt-nav-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4M8 21h8"/></svg></span>
+      <span class="felt-nav-lbl" data-felt-nav-label="snakk"></span>
+    </button>
     <button type="button" class="felt-nav-tab" data-felt-nav="menu">
       <span class="felt-nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span>
       <span class="felt-nav-lbl" data-felt-nav-label="menu"></span>
@@ -2959,6 +2959,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   `;
   document.body.appendChild(bottomNav);
 
+  const snakkNavTab = bottomNav.querySelector('[data-felt-nav="snakk"]');
   const fellesturNavTab = bottomNav.querySelector('[data-felt-nav="fellestur"]');
   if (fellesturNavTab) {
     fellesturNavTab.addEventListener('click', (e) => {
@@ -3688,7 +3689,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (clearWrap && clearHomeParent && clearWrap.parentElement !== clearHomeParent) {
       clearHomeParent.insertBefore(clearWrap, clearHomeNext);
     }
-    sheetEl.classList.remove('is-tall', 'is-list');
+    sheetEl.classList.remove('is-tall', 'is-list', 'is-site');
     if (sheetHeader && sheetClose.parentElement !== sheetHeader) {
       sheetHeader.appendChild(sheetClose);
     }
@@ -3697,7 +3698,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
   function setActiveTab(name) {
     bottomNav.querySelectorAll('.felt-nav-tab').forEach((btn) => {
-      btn.classList.toggle('is-active', btn.dataset.feltNav === name);
+      btn.classList.toggle('is-active', Boolean(name) && btn.dataset.feltNav === name);
     });
   }
 
@@ -3708,7 +3709,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     sheetBody.innerHTML = '';
     sheetBackdrop.hidden = true;
     activeSheetKind = null;
-    setActiveTab('register');
+    setActiveTab(null);
     syncAll();
   }
 
@@ -3733,8 +3734,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     restoreMountedSections();
     activeSheetKind = 'site';
     setActiveTab('site');
+    sheetEl.classList.add('is-site');
     sheetTitle.textContent = t('felt.sheet.site_title');
     sheetClose.textContent = t('felt.sheet.done');
+    if (sheetFooter) {
+      sheetFooter.appendChild(sheetClose);
+      sheetFooter.hidden = false;
+    }
     sheetBody.innerHTML = '';
     if (locSection) {
       sheetBody.appendChild(locSection);
@@ -4324,10 +4330,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   }
 
   function syncNavAndLabels() {
-    bottomNav.querySelector('[data-felt-nav-label="register"]').textContent = t('felt.nav.register');
+    bottomNav.querySelector('[data-felt-nav-label="fellestur"]').textContent = t('main.nav.fellestur');
     bottomNav.querySelector('[data-felt-nav-label="list"]').textContent = t('felt.nav.list');
     bottomNav.querySelector('[data-felt-nav-label="send_short"]').textContent = t('felt.nav.send_short');
-    bottomNav.querySelector('[data-felt-nav-label="fellestur"]').textContent = t('main.nav.fellestur');
+    const snakkLbl = bottomNav.querySelector('[data-felt-nav-label="snakk"]');
+    if (snakkLbl) snakkLbl.textContent = t('felt.nav.snakk');
     if (fellesturNavTab) {
       const offline = typeof isOfflineMode === 'function' && isOfflineMode();
       const navn = t('main.nav.fellestur');
@@ -5352,22 +5359,38 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const tab = e.target.closest('[data-felt-nav]');
     if (!tab) return;
     const target = tab.dataset.feltNav;
-    if (target === 'register') {
-      closeSheet();
-      if (!(dom.placeInput && dom.placeInput.value.trim())) {
-        openSiteSheet();
-      } else if (isThumbKbEnabled()) {
-        openThumbKeyboard();
-      } else {
-        userWantsOsKb = true;
-        dom.input?.focus();
-        updateKeyboardViewport();
+    if (target === 'snakk') {
+      const erOpptak = snakkNavTab?.dataset.tilstand === 'opptak';
+      if (erOpptak) {
+        const felt = activeSheetKind === 'site' ? 'lokasjon' : 'art';
+        document.dispatchEvent(new CustomEvent('tale:toggle', { detail: { felt } }));
+        return;
       }
+      if (activeSheetKind === 'site') {
+        document.dispatchEvent(new CustomEvent('tale:toggle', { detail: { felt: 'lokasjon' } }));
+        return;
+      }
+      if (activeSheetKind) {
+        closeSheet();
+      }
+      document.dispatchEvent(new CustomEvent('tale:toggle', { detail: { felt: 'art' } }));
     } else if (target === 'list') {
       openListSheet();
     } else if (target === 'menu') {
       openMenuSheet();
     }
+  });
+
+  document.addEventListener('tale:tilstand', (e) => {
+    if (!snakkNavTab) return;
+    const tilstand = e.detail?.tilstand || 'klar';
+    const erOpptak = tilstand === 'opptak';
+    const erTenker = tilstand === 'tenker';
+    snakkNavTab.dataset.tilstand = tilstand;
+    snakkNavTab.classList.toggle('is-recording', erOpptak);
+    snakkNavTab.classList.toggle('is-thinking', erTenker);
+    snakkNavTab.setAttribute('aria-pressed', erOpptak ? 'true' : 'false');
+    snakkNavTab.setAttribute('aria-label', erOpptak ? t('tale.btn_stop_aria') : t('felt.nav.snakk'));
   });
 
   // Lukk bunn-ark (Ferdig-knapp, trykk utenfor kortet, dra ned på kortet eller Escape)

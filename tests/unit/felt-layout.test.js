@@ -586,8 +586,9 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
 
     document.getElementById('loc-change-btn').click();
     expect(locSection.parentElement).toBe(sheetBody);
-    expect(sheetClose.parentElement).toBe(sheetHeader);
-    expect(sheetFooter.hidden).toBe(true);
+    expect(sheetEl.classList.contains('is-site')).toBe(true);
+    expect(sheetClose.parentElement).toBe(sheetFooter);
+    expect(sheetFooter.hidden).toBe(false);
     expect(expandLocation).toHaveBeenCalledTimes(1);
 
     document.querySelector('[data-felt-nav="list"]').click();
@@ -1458,11 +1459,13 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
 
     const nav = document.getElementById('felt-bottom-nav');
     const navKeys = Array.from(nav.querySelectorAll('[data-felt-nav]')).map((el) => el.dataset.feltNav);
-    expect(navKeys).toEqual(['register', 'fellestur', 'list', 'menu']);
+    expect(navKeys).toEqual(['fellestur', 'list', 'snakk', 'menu']);
+    expect(nav.querySelector('[data-felt-nav="register"]')).toBeNull();
     expect(nav.querySelector('[data-felt-nav="site"]')).toBeNull();
     expect(nav.querySelector('[data-felt-nav="send"]')).toBeNull();
     expect(nav.querySelector('[data-felt-nav-label="list"]').textContent).toBe('Liste');
     expect(nav.querySelector('[data-felt-nav-label="send_short"]').textContent).toBe('Send');
+    expect(nav.querySelector('[data-felt-nav-label="snakk"]').textContent).toBe('Snakk');
     const listSendIcons = Array.from(nav.querySelectorAll('.felt-nav-list-send-icons svg')).map(
       (svg) => svg.dataset.feltIcon
     );
@@ -1471,6 +1474,40 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       nav.querySelector('.felt-nav-list-send-icons')
     );
     expect(nav.querySelector('[data-felt-nav="fellestur"]').getAttribute('href')).toBe('/fellestur.html');
+
+    // Kontekstavhengig Snakk-knapp:
+    const taleToggles = [];
+    document.addEventListener('tale:toggle', (e) => taleToggles.push(e.detail?.felt));
+    const snakkBtn = nav.querySelector('[data-felt-nav="snakk"]');
+
+    // 1) På hovudskjermen -> art
+    snakkBtn.click();
+    expect(taleToggles).toEqual(['art']);
+
+    // 2) På Lokalitet-visinga -> ikkje lukk, start lokalitet
+    document.getElementById('loc-change-btn').click();
+    const sheetBackdrop = document.getElementById('felt-sheet-backdrop');
+    expect(sheetBackdrop.hidden).toBe(false);
+    snakkBtn.click();
+    expect(sheetBackdrop.hidden).toBe(false);
+    expect(taleToggles).toEqual(['art', 'lokasjon']);
+
+    // Aktiv tilstand på Snakk-knappen medan opptaket går, og nytt trykk stoppar utan å lukka Lokalitet
+    document.dispatchEvent(new CustomEvent('tale:tilstand', { detail: { tilstand: 'opptak', felt: 'lokasjon' } }));
+    expect(snakkBtn.classList.contains('is-recording')).toBe(true);
+    expect(snakkBtn.getAttribute('aria-pressed')).toBe('true');
+    snakkBtn.click();
+    expect(sheetBackdrop.hidden).toBe(false);
+    expect(taleToggles).toEqual(['art', 'lokasjon', 'lokasjon']);
+    document.dispatchEvent(new CustomEvent('tale:tilstand', { detail: { tilstand: 'klar', felt: 'lokasjon' } }));
+    expect(snakkBtn.classList.contains('is-recording')).toBe(false);
+
+    // 3) På andre visingar (t.d. Liste) -> lukk visinga og start art
+    nav.querySelector('[data-felt-nav="list"]').click();
+    expect(sheetBackdrop.hidden).toBe(false);
+    snakkBtn.click();
+    expect(sheetBackdrop.hidden).toBe(true);
+    expect(taleToggles).toEqual(['art', 'lokasjon', 'lokasjon', 'art']);
 
     // Opne menyen
     nav.querySelector('[data-felt-nav="menu"]').click();

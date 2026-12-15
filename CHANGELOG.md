@@ -1,5 +1,12 @@
 # Endringslogg – Kryss
 
+## [0.12.0] - 2026-12-15
+### Lagt til
+- Ny «Snakk»-knapp med mikrofon-ikon i botnmenyen. På hovudskjermen og andre visingar startar ho taleregistrering for art (og lukkar først andre visingar enn Lokalitet). På «Lokalitet»-skjermen startar ho talegjenkjenning for lokalitetsnamn utan å lukka visinga. Knappen viser tydeleg aktiv/pulserande tilstand under opptak, og eit nytt trykk stoppar opptaket.
+### Endra
+- Fjerna den ubrukte «Registrer»-knappen frå botnmenyen og ordna knappane i rekkjefølgja Fellestur, Liste / Send, Snakk og Meny.
+- Flytta «Ferdig»-knappen i «Lokalitet»-visinga ned til høgre hjørne rett over botnmenyen, med fast synleg plassering over lista og ekstra botn-padding så den siste lokaliteten ikkje blir dekt til.
+
 ## [0.11.0] - 2026-12-15
 ### Lagt til
 - Ny nedtrekksmeny «Maks lengd» (1–5) ved «Føreslå forkortingar» i innstillingane. Valet blir hugsa mellom økter og styrer kor mange teikn dei føreslåtte forkortingane får.
