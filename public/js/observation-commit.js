@@ -225,7 +225,7 @@ export function commitObservation(state, dom, callbacks) {
     return;
   }
 
-  const speciesGroupId = Number(state.selectedSpeciesGroup || (state.selectedSpecies && state.selectedSpecies.speciesGroupId) || 8);
+  const speciesGroupId = Number((state.selectedSpecies && state.selectedSpecies.speciesGroupId) || state.selectedSpeciesGroup || 8);
   const unit = speciesGroupId !== 8 && dom.unitSelect ? unitBokmalName(dom.unitSelect.value || '') : '';
   const discoveryMethod = speciesGroupId !== 8 && dom.discoveryMethodSelect ? discoveryMethodBokmalName(dom.discoveryMethodSelect.value || '') : '';
 

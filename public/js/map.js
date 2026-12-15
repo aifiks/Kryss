@@ -560,6 +560,25 @@ if (layersSlot && typeof layersCtrl.getContainer === 'function') {
   layersSlot.appendChild(layersCtrl.getContainer());
 }
 
+function syncTopLeftBannersPosition() {
+  const bannersWrap = document.getElementById('map-top-left-banners');
+  if (!bannersWrap) return;
+  const cornerAttr = document.getElementById('map-corner-attribution');
+  const leafletAttr = map.getContainer()?.querySelector('.leaflet-control-attribution');
+  const activeAttr =
+    cornerAttr && window.getComputedStyle(cornerAttr).display !== 'none'
+      ? cornerAttr
+      : (leafletAttr && window.getComputedStyle(leafletAttr).display !== 'none' ? leafletAttr : null);
+  if (!activeAttr) {
+    bannersWrap.style.removeProperty('top');
+    return;
+  }
+  const rect = activeAttr.getBoundingClientRect();
+  if (rect.bottom > 0) {
+    bannersWrap.style.top = `${Math.round(rect.bottom + 6)}px`;
+  }
+}
+
 function updateMapAttribution(activeLayerName) {
   const cornerAttr = document.getElementById('map-corner-attribution');
   const leafletAttr = map.getContainer()?.querySelector('.leaflet-control-attribution');
@@ -573,7 +592,12 @@ function updateMapAttribution(activeLayerName) {
     }
     if (leafletAttr) leafletAttr.style.display = 'none';
   }
+  requestAnimationFrame(syncTopLeftBannersPosition);
 }
+
+window.addEventListener('resize', () => {
+  requestAnimationFrame(syncTopLeftBannersPosition);
+});
 
 map.on('baselayerchange', (e) => {
   updateMapAttribution(e.name);
@@ -1865,31 +1889,15 @@ let isBoxDragging = false, boxDragStartLatLng = null, boxDragStartCenter = null;
 let isDownloadingArea = false;
 
 /**
- * Justerer plasseringa slik at offline-panelet og "Din posisjon er ikke tilgjengelig"-banneret
- * aldri overlappar kvarandre, samtidig som horisontal midtstilling (translateX(-50%)) bevares.
+ * Sørger for at meldinga under kartkrediteringa er rett posisjonert og at offline-panelet
+ * nedst ikkje blir forskyvt (sidan manglande-posisjon-meldinga no ligg oppe til venstre).
  */
 function updateBannerAndOfflinePanelLayout() {
-  if (!missingLocationBanner || !offlinePanel) return;
-
-  const isBannerVisible =
-    missingLocationBanner.style.display !== 'none' &&
-    window.getComputedStyle(missingLocationBanner).display !== 'none';
-
-  if (offlineSelectMode && isBannerVisible) {
-    requestAnimationFrame(() => {
-      const bannerRect = missingLocationBanner.getBoundingClientRect();
-      const bannerHeight = bannerRect.height || 40;
-
-      // Flytt kun med translateY (ikkje både margin-bottom og transform, som gav +60px dobbel effekt)
-      // og behold translateX(-50%) slik at boksen held seg midtstilt.
-      const liftPx = Math.max(8, Math.round(bannerHeight + 8));
-      offlinePanel.style.removeProperty('margin-bottom');
-      offlinePanel.style.setProperty('transform', `translate(-50%, -${liftPx}px)`, 'important');
-    });
-  } else {
+  if (offlinePanel) {
     offlinePanel.style.removeProperty('margin-bottom');
     offlinePanel.style.removeProperty('transform');
   }
+  requestAnimationFrame(syncTopLeftBannersPosition);
 }
 
 function updateOfflineMarkersVisibility(visible) {

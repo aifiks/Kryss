@@ -41,7 +41,7 @@ import {
   MODE_SPLASH_DURATION_MS,
 } from './ui.js?v=v1.75.5';
 import { t, applyTranslations } from './i18n.js?v=v1.75.5';
-import { berikArterMedNynorsk } from './species_offline.js?v=v1.75.5';
+import { berikArterMedNynorsk } from './species_offline.js?v=0.9.0';
 import {
   DEFAULT_MAP_CENTER,
   setAoSiteSuggestions,
@@ -60,8 +60,8 @@ import {
   renderResults,
   chooseItem,
   updateSubtaxaCheckboxState,
-} from './species-search.js?v=0.8.12';
-import { commitObservation, renderActivityPills } from './observation-commit.js?v=v1.75.5';
+} from './species-search.js?v=0.9.0';
+import { commitObservation, renderActivityPills } from './observation-commit.js?v=0.9.0';
 import {
   handleCopyAndOpen,
   handleCopyAo3,
@@ -84,9 +84,10 @@ import {
 import { hentAoMeldinger, totalAoMeldinger } from './ao-messages.js?v=v1.75.5';
 import { checkRarity } from './rarity.js';
 import { fyllArtsgruppeSkjema, artsgruppeVisningsnavn } from './gruppe-skjema.js?v=v1.75.5';
-import { initArtsgruppeVelger, urlForArtsgruppe } from './species-group-nav.js?v=0.8.6';
+import { initArtsgruppeVelger, urlForArtsgruppe } from './species-group-nav.js?v=0.9.0';
+import { getActiveSearchGroupIds } from './species-group-prefs.js?v=0.9.0';
 import { initTale } from './tale.js?v=0.8.16';
-import { initFeltLayout } from './felt-layout.js?v=0.8.14';
+import { initFeltLayout } from './felt-layout.js?v=0.8.17';
 import { initOnboardingTour } from './onboarding-tour.js?v=0.8.14';
 import { hentAktivFellestur, forlatFellestur } from './fellestur-client.js';
 import { lastSpeil } from './fellestur-sync.js';
@@ -97,6 +98,7 @@ import { lukkInnhentetListe } from './arbeidsliste-lokal.js';
 // ============================================================
 const appState = {
   selectedSpeciesGroup: '11',
+  enabledSpeciesGroups: null,
   groupMeta: null,
   groupLists: null,
   searchPlaceholder: '',
@@ -517,6 +519,7 @@ function berikObservasjonerMedNynorsk() {
 function getCallbacks() {
   return {
     getSpeciesGroup: () => appState.selectedSpeciesGroup,
+    getSpeciesGroups: () => getActiveSearchGroupIds(appState.selectedSpeciesGroup, appState.enabledSpeciesGroups),
     updateStatus: (mode, text, html) => setStatus(dom.statusDot, dom.statusText, mode, text, html),
     updateLocationStatus: (mode, text) => setLocationStatus(dom.locDot, dom.locText, mode, text),
     renderResults: () => renderResults(appState, dom),
@@ -806,6 +809,12 @@ function setupEventListeners() {
     });
   }
 
+  document.addEventListener('species-groups:changed', () => {
+    if (dom.input && dom.input.value.trim() && !appState.selectedSpecies) {
+      fetchResults(dom.input.value, appState, dom, callbacks);
+    }
+  });
+
   if (dom.countInput) {
     dom.countInput.addEventListener('input', () => updateSectionStates(appState, dom));
     dom.countInput.addEventListener('keydown', (e) => {
@@ -1032,11 +1041,12 @@ async function init() {
 
   applyTranslations(document);
 
-  await initArtsgruppeVelger({
+  const { groups: enabledGroups } = await initArtsgruppeVelger({
     currentGroupId: appState.selectedSpeciesGroup,
     triggerBtn: document.getElementById('species-group-trigger'),
     iconEl: document.getElementById('species-group-icon'),
   });
+  appState.enabledSpeciesGroups = enabledGroups;
 
   // Fyll datadrevet skjema for valgt artsgruppe
   const lister = await loadSpeciesGroupLists(appState.selectedSpeciesGroup);

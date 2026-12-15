@@ -400,6 +400,23 @@ body.layout-tommel.page-report .header-actions > .species-group-toggle.is-non-bi
   border-color: var(--felt-warm-border) !important;
 }
 
+body.layout-tommel.page-report .header-actions > .species-group-toggle.is-multi-active {
+  width: auto !important;
+  padding: 0 8px !important;
+  gap: 4px;
+  background: var(--felt-warm-soft) !important;
+  border-color: var(--felt-warm-border) !important;
+  color: var(--felt-ink) !important;
+  font-size: 13px !important;
+}
+
+body.layout-tommel.page-report .header-actions > .species-group-toggle.is-multi-active .species-group-multi-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--felt-ink);
+  white-space: nowrap;
+}
+
 @media (max-width: 390px) {
   body.layout-tommel.page-report .app-header {
     padding: 5px 8px !important;
@@ -426,6 +443,15 @@ body.layout-tommel.page-report .header-actions > .species-group-toggle.is-non-bi
   body.layout-tommel.page-report .felt-top-btn {
     width: 30px !important;
     height: 30px !important;
+  }
+
+  body.layout-tommel.page-report .header-actions > .species-group-toggle.is-multi-active {
+    width: auto !important;
+    padding: 0 7px !important;
+  }
+
+  body.layout-tommel.page-report .header-actions > .species-group-toggle.is-multi-active .species-group-multi-label {
+    font-size: 11px;
   }
 }
 
@@ -866,6 +892,48 @@ body.layout-tommel.page-report:not(.theme-light) .felt-mini-map-attr {
 body.layout-tommel.page-report .felt-mini-map-attr a {
   color: var(--felt-ink-secondary);
   text-decoration: none;
+}
+
+body.layout-tommel.page-report .felt-mini-map-scale {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  z-index: 1000;
+  pointer-events: none;
+}
+
+body.layout-tommel.page-report .felt-mini-map-scale .leaflet-control-scale {
+  position: static !important;
+  transform: none !important;
+  margin: 0 !important;
+  float: none !important;
+  clear: none !important;
+  pointer-events: none;
+}
+
+body.layout-tommel.page-report .felt-mini-map-scale .leaflet-control-scale-line {
+  box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.88) !important;
+  border: 2px solid #0f172a !important;
+  border-top: none !important;
+  color: #0f172a !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  padding: 1px 6px !important;
+  border-radius: 0 0 4px 4px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: none !important;
+}
+
+body.layout-tommel.page-report:not(.theme-light) .felt-mini-map-scale .leaflet-control-scale-line {
+  background: rgba(21, 20, 18, 0.82) !important;
+  border-color: rgba(248, 250, 252, 0.9) !important;
+  color: #f8fafc !important;
 }
 
 /* Behagelig pulserende markør og lokalitetsform på minikartet */

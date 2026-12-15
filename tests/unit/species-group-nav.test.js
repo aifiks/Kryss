@@ -32,13 +32,33 @@ vi.mock('../../public/js/i18n.js?v=v1.75.5', () => ({
   t: (key, vars) => `${key}:${vars?.name || vars?.group || ''}`,
 }));
 
+const localStore = {};
+vi.stubGlobal('localStorage', {
+  getItem: vi.fn((key) => (key in localStore ? localStore[key] : null)),
+  setItem: vi.fn((key, value) => {
+    localStore[key] = String(value);
+  }),
+  removeItem: vi.fn((key) => {
+    delete localStore[key];
+  }),
+  clear: vi.fn(() => {
+    for (const k of Object.keys(localStore)) delete localStore[k];
+  }),
+});
+
 import { initArtsgruppeVelger } from '../../public/js/species-group-nav.js';
+import {
+  VISIBLE_SPECIES_GROUPS_KEY,
+  MULTI_SELECT_SPECIES_GROUPS_KEY,
+  CHECKED_SPECIES_GROUPS_KEY,
+} from '../../public/js/species-group-prefs.js';
 
 describe('species-group-nav – artsgruppemeny utan unødig rulling', () => {
   let triggerBtn;
   let iconEl;
 
   beforeEach(() => {
+    localStorage.clear();
     currentMockGroups = makeGroups(22);
     document.body.innerHTML = `
       <button type="button" id="species-group-trigger">
@@ -150,6 +170,154 @@ describe('species-group-nav – artsgruppemeny utan unødig rulling', () => {
     expect(menu.style.display).toBe('block');
     document.body.click();
     expect(menu.style.display).toBe('none');
+  });
+
+  it('viser «Tilpass...» nedst i menyen og opnar «Tilpass artsgrupper»-visinga med tilbake-knapp og synlegheitsbrytarar', async () => {
+    currentMockGroups = [
+      { id: '8', nameNb: 'Fugler', nameNn: 'Fuglar', icon: '🦉', enabled: true },
+      { id: '9', nameNb: 'Amfibier og reptiler', nameNn: 'Amfibium og reptil', icon: '🐸', enabled: true },
+      { id: '1', nameNb: 'Karplanter', nameNn: 'Karplantar', icon: '🌿', enabled: true },
+    ];
+    triggerBtn.getBoundingClientRect = () => ({
+      top: 12, bottom: 56, left: 316, right: 360, width: 44, height: 44,
+    });
+
+    await initArtsgruppeVelger({ currentGroupId: '8', triggerBtn, iconEl });
+    triggerBtn.click();
+
+    const customizeBtn = document.querySelector('.species-group-menu-customize');
+    expect(customizeBtn).not.toBeNull();
+    customizeBtn.click();
+
+    const dialog = document.querySelector('.sg-customize-view');
+    expect(dialog).not.toBeNull();
+    expect(dialog.querySelector('#sg-multi-select-toggle')).not.toBeNull();
+    expect(dialog.querySelectorAll('[data-action="back"]').length).toBeGreaterThanOrEqual(1);
+
+    // Skjul Amfibium og reptil ('9') og Karplantar ('1')
+    const toggle9 = dialog.querySelector('input[data-visible-group-id="9"]');
+    const toggle1 = dialog.querySelector('input[data-visible-group-id="1"]');
+    const toggle8 = dialog.querySelector('input[data-visible-group-id="8"]');
+
+    toggle9.checked = false;
+    toggle9.dispatchEvent(new Event('change'));
+    toggle1.checked = false;
+    toggle1.dispatchEvent(new Event('change'));
+
+    // Siste synlege gruppe ('8') skal vera låst (disabled) så minst éi alltid er synleg
+    expect(toggle8.checked).toBe(true);
+    expect(toggle8.disabled).toBe(true);
+    expect(JSON.parse(localStorage.getItem(VISIBLE_SPECIES_GROUPS_KEY))).toEqual(['8']);
+
+    // Tilbake-knapp lukkar visinga og menyen viser berre synlege artsgrupper
+    dialog.querySelector('.sg-customize-back-btn').click();
+    expect(document.querySelector('.sg-customize-view')).toBeNull();
+
+    triggerBtn.click();
+    const menuItems = document.querySelectorAll('.species-group-menu [role="menuitem"]');
+    expect(menuItems.length).toBe(1);
+    expect(menuItems[0].dataset.groupId).toBe('8');
+  });
+
+  it('støttar fleirval i menyen utan automatisk lukking, låser siste hake og viser tydeleg indikator på menyknappen', async () => {
+    currentMockGroups = [
+      { id: '8', nameNb: 'Fugler', nameNn: 'Fuglar', icon: '🦉', enabled: true },
+      { id: '9', nameNb: 'Amfibier og reptiler', nameNn: 'Amfibium og reptil', icon: '🐸', enabled: true },
+      { id: '1', nameNb: 'Karplanter', nameNn: 'Karplantar', icon: '🌿', enabled: true },
+    ];
+    triggerBtn.getBoundingClientRect = () => ({
+      top: 12, bottom: 56, left: 316, right: 360, width: 44, height: 44,
+    });
+
+    await initArtsgruppeVelger({ currentGroupId: '8', triggerBtn, iconEl });
+    triggerBtn.click();
+    document.querySelector('.species-group-menu-customize').click();
+
+    // Slå på fleirval
+    const multiSwitch = document.querySelector('#sg-multi-select-toggle');
+    multiSwitch.checked = true;
+    multiSwitch.dispatchEvent(new Event('change'));
+    expect(localStorage.getItem(MULTI_SELECT_SPECIES_GROUPS_KEY)).toBe('1');
+    document.querySelector('.sg-customize-back-btn').click();
+
+    // Opna menyen — kvar synleg artsgruppe skal ha avkryssingsboks
+    triggerBtn.click();
+    const menu = document.querySelector('.species-group-menu');
+    expect(menu.style.display).toBe('block');
+    const checkboxes = menu.querySelectorAll('input[type="checkbox"].species-group-menu-checkbox');
+    expect(checkboxes.length).toBe(3);
+
+    const cb8 = menu.querySelector('input[data-group-id="8"]');
+    const cb9 = menu.querySelector('input[data-group-id="9"]');
+    const cb1 = menu.querySelector('input[data-group-id="1"]');
+
+    // Berre '8' er avhuka i starten -> siste hake skal vera låst
+    expect(cb8.checked).toBe(true);
+    expect(cb8.disabled).toBe(true);
+    expect(cb9.checked).toBe(false);
+
+    // Huk av '9' og '1' på rad utan at menyen lukkar seg
+    cb9.checked = true;
+    cb9.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(menu.style.display).toBe('block');
+    expect(cb8.disabled).toBe(false);
+
+    cb1.checked = true;
+    cb1.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(menu.style.display).toBe('block');
+
+    expect(JSON.parse(localStorage.getItem(CHECKED_SPECIES_GROUPS_KEY))).toEqual(['8', '9', '1']);
+    expect(triggerBtn.classList.contains('is-multi-active')).toBe(true);
+    const badge = triggerBtn.querySelector('.species-group-multi-label');
+    expect(badge).not.toBeNull();
+    expect(badge.textContent).toBe('Fuglar +2');
+
+    // Fjern haka på '8' og '1' -> '9' blir siste hake og blir låst
+    cb8.checked = false;
+    cb8.dispatchEvent(new Event('change', { bubbles: true }));
+    cb1.checked = false;
+    cb1.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(cb9.checked).toBe(true);
+    expect(cb9.disabled).toBe(true);
+    expect(triggerBtn.classList.contains('is-multi-active')).toBe(false);
+    expect(triggerBtn.querySelector('.species-group-multi-label')).toBeNull();
+
+    // Slå av fleirval igjen -> vanleg einkeltval-meny
+    document.querySelector('.species-group-menu-customize').click();
+    const multiSwitchOff = document.querySelector('#sg-multi-select-toggle');
+    multiSwitchOff.checked = false;
+    multiSwitchOff.dispatchEvent(new Event('change'));
+    document.querySelector('.sg-customize-back-btn').click();
+
+    triggerBtn.click();
+    expect(menu.querySelectorAll('[role="menuitem"]').length).toBe(3);
+    expect(menu.querySelectorAll('input[type="checkbox"]').length).toBe(0);
+  });
+
+  it('fjernar haka når ei avhuka gruppe blir skjult, og hukar automatisk av første synlege gruppe dersom ingen står att', async () => {
+    currentMockGroups = [
+      { id: '8', nameNb: 'Fugler', nameNn: 'Fuglar', icon: '🦉', enabled: true },
+      { id: '9', nameNb: 'Amfibier og reptiler', nameNn: 'Amfibium og reptil', icon: '🐸', enabled: true },
+      { id: '1', nameNb: 'Karplanter', nameNn: 'Karplantar', icon: '🌿', enabled: true },
+    ];
+    localStorage.setItem(MULTI_SELECT_SPECIES_GROUPS_KEY, '1');
+    localStorage.setItem(CHECKED_SPECIES_GROUPS_KEY, JSON.stringify(['9']));
+    triggerBtn.getBoundingClientRect = () => ({
+      top: 12, bottom: 56, left: 316, right: 360, width: 44, height: 44,
+    });
+
+    await initArtsgruppeVelger({ currentGroupId: '8', triggerBtn, iconEl });
+    triggerBtn.click();
+    document.querySelector('.species-group-menu-customize').click();
+
+    // Skjul den einaste avhuka gruppa ('9')
+    const toggle9 = document.querySelector('input[data-visible-group-id="9"]');
+    toggle9.checked = false;
+    toggle9.dispatchEvent(new Event('change'));
+
+    // '9' skal mista haka, og første synlege gruppe ('8') skal automatisk bli huka av
+    expect(JSON.parse(localStorage.getItem(VISIBLE_SPECIES_GROUPS_KEY))).toEqual(['8', '1']);
+    expect(JSON.parse(localStorage.getItem(CHECKED_SPECIES_GROUPS_KEY))).toEqual(['8']);
   });
 
   it('held avkryssingsboks og tekst på same rad for Andrehandsopplysning i både index.html og arter.html', () => {

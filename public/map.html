@@ -140,13 +140,25 @@
       pointer-events: none;
     }
 
+    /* Midtstilt stabel like under høgda til kartkrediteringa (OSM/Kartverket) */
+    .map-top-left-banners {
+      position: fixed;
+      top: calc(38px + env(safe-area-inset-top, 0px));
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: calc(100vw - 20px);
+      z-index: 1005;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+    }
+
     .map-species-group-banner {
       display: none;
-      position: absolute;
-      top: calc(40px + env(safe-area-inset-top, 0px));
-      left: 10px;
-      max-width: calc(100vw - 20px);
-      z-index: 1000;
+      position: static;
+      max-width: 100%;
       box-sizing: border-box;
       background: rgba(15, 23, 42, 0.92);
       color: #fef08a;
@@ -1072,23 +1084,23 @@
       transform: none;
     }
 
-    /* Banner ved manglende GPS-posisjon — plassert over indikatoren for målestokk med litt avstand */
+    /* Banner ved manglande GPS-posisjon — plassert like under kartkrediteringa (OSM/Kartverket) */
     .missing-location-banner {
       display: none;
-      position: fixed;
-      bottom: 48px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 1100;
+      position: static;
+      box-sizing: border-box;
+      max-width: 100%;
       background: #fef3c7;
       color: #92400e;
-      border: 2px solid #f59e0b;
-      border-radius: 8px;
-      padding: 8px 16px;
-      font-size: 14px;
+      border: 1.5px solid #f59e0b;
+      border-radius: 7px;
+      padding: 5px 10px;
+      font-size: 12px;
       font-weight: 600;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-      white-space: nowrap;
+      line-height: 1.3;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+      text-align: center;
+      white-space: normal;
       pointer-events: none;
     }
 
@@ -1270,8 +1282,6 @@
     })();
   </script>
 
-  <!-- Fallback-banner når brukerens GPS-posisjon ikke er tilgjengelig -->
-  <div class="missing-location-banner" id="missing-location-banner" role="status" aria-live="polite" data-i18n="map.html_pos_unavailable">Din posisjon er ikke tilgjengelig</div>
   <div class="map-sites-status" id="map-sites-status" role="status"></div>
 
   <!-- Sentrert modal-dialog med tilbakemelding på antall nedlastede lokaliteter -->
@@ -1302,7 +1312,11 @@
     </div>
   </div>
 
-  <button type="button" class="map-species-group-banner" id="map-species-group-banner" aria-haspopup="dialog"></button>
+  <!-- Meldingar like under kartkrediteringa (OSM/Kartverket) oppe til venstre -->
+  <div class="map-top-left-banners" id="map-top-left-banners">
+    <div class="missing-location-banner" id="missing-location-banner" role="status" aria-live="polite" data-i18n="map.html_pos_unavailable">Din posisjon er ikke tilgjengelig</div>
+    <button type="button" class="map-species-group-banner" id="map-species-group-banner" aria-haspopup="dialog"></button>
+  </div>
   <div class="map-top-left-bar">
     <div id="map-slot-scale" class="map-scale-slot"></div>
   </div>
@@ -1439,7 +1453,7 @@
        egen HTTP-cache holde fast på en utdatert map.js i opptil 4 timer etter deploy,
        selv om siden lastes på nytt — helt til noe endrer selve URL-en. Samme mønster
        som main.js i index.html. -->
-  <script type="module" src="/js/map.js?v=0.8.16"></script>
+  <script type="module" src="/js/map.js?v=0.9.0"></script>
   <script>
     (function() {
       var banner = document.getElementById('map-species-group-banner');

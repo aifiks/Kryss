@@ -109,6 +109,19 @@ describe('Map features: default OSM, dynamic attribution, zoom 15, and GPS recen
     expect(updateUserPosMatch[0]).not.toContain('map.setView');
     expect(updateUserPosMatch[0]).not.toContain('map.flyTo');
   });
+
+  it('9. plasserer meldinga «Din posisjon er ikkje tilgjengeleg» midtjustert like under kartkrediteringa (OSM/Kartverket)', () => {
+    expect(mapHtml).toMatch(
+      /<div class="map-top-left-banners" id="map-top-left-banners">[\s\S]*?<div class="missing-location-banner" id="missing-location-banner"/
+    );
+    expect(mapHtml).toMatch(
+      /\.map-top-left-banners\s*\{[^}]*top:\s*calc\(38px[^}]*left:\s*50%;[^}]*transform:\s*translateX\(-50%\);[^}]*align-items:\s*center;/s
+    );
+    expect(mapHtml).toMatch(/\.missing-location-banner\s*\{[^}]*text-align:\s*center;/s);
+    expect(mapHtml).not.toMatch(/\.missing-location-banner\s*\{[^}]*bottom:\s*48px;/s);
+    expect(mapJs).toContain('function syncTopLeftBannersPosition()');
+    expect(mapJs).toContain('requestAnimationFrame(syncTopLeftBannersPosition);');
+  });
 });
 
 

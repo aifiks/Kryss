@@ -237,7 +237,7 @@ function searchCandidateList(list, term, includeSubtaxa = false, userLanguage = 
 
 export async function searchOfflineSpecies(term, includeSubtaxa = false, userLanguage = undefined) {
   const list = await loadOfflineSpecies();
-  return searchCandidateList(list, term, includeSubtaxa, userLanguage);
+  return searchCandidateList(list, term, includeSubtaxa, userLanguage, '8');
 }
 
 /**

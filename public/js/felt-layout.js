@@ -450,6 +450,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       </div>
     </div>
     <div class="felt-mini-map-toast" id="felt-mini-map-toast" role="status" aria-live="polite" hidden></div>
+    <div class="felt-mini-map-scale" id="felt-mini-map-scale" aria-hidden="true"></div>
     <div class="felt-mini-map-attr" id="felt-mini-map-attr">
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
     </div>
@@ -461,6 +462,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   const miniMapZoomInBtn = miniMapCard.querySelector('#felt-mini-map-zoom-in');
   const miniMapZoomOutBtn = miniMapCard.querySelector('#felt-mini-map-zoom-out');
   const miniMapToast = miniMapCard.querySelector('#felt-mini-map-toast');
+  const miniMapScaleSlot = miniMapCard.querySelector('#felt-mini-map-scale');
   const miniMapAttr = miniMapCard.querySelector('#felt-mini-map-attr');
 
   // Samlet lokalitet + kart-kort (uten mellomrom og dobbel ramme mellom dem)
@@ -1813,6 +1815,18 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           center: [initialGeo.lat, initialGeo.lon],
           zoom: initialGeo.isSite ? 15 : 13,
         });
+        if (typeof L.control?.scale === 'function') {
+          const miniScaleControl = L.control
+            .scale({ metric: true, imperial: false, maxWidth: 96, position: 'bottomleft' })
+            .addTo(miniMap);
+          if (miniMapScaleSlot && typeof miniScaleControl?.getContainer === 'function') {
+            const scaleContainer = miniScaleControl.getContainer();
+            if (scaleContainer) {
+              miniMapScaleSlot.innerHTML = '';
+              miniMapScaleSlot.appendChild(scaleContainer);
+            }
+          }
+        }
         miniMapBaseLayers = createBaseMapLayers(L);
         setMiniMapBaseLayer(resolveInitialBaseLayerName(), { persist: false });
         if (typeof miniMap.createPane === 'function') {

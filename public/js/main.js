@@ -46,8 +46,8 @@ import { updateSectionStates, pulseSearchFieldAndFocus, syncPairGenderOption } f
 // gang har vært versjonert. Dette var den faktiske årsaken til at Kjetil
 // testet v1.53.25 og fortsatt bare så gammel oppførsel i vanlig søk -
 // nettleseren hans hadde en cachet species-search.js fra v1.53.24.
-import { fetchResults, renderResults, chooseItem, updateSubtaxaCheckboxState } from './species-search.js?v=0.8.12';
-import { commitObservation, renderActivityPills } from './observation-commit.js?v=v1.75.5';
+import { fetchResults, renderResults, chooseItem, updateSubtaxaCheckboxState } from './species-search.js?v=0.9.0';
+import { commitObservation, renderActivityPills } from './observation-commit.js?v=0.9.0';
 import { handleExport, handleCopy, handleCopyAndOpen, handleCopyAo3, handleClear, handleDirectSend, oppdaterAoKoHint, aoSendingPagar }
   from './export-operations.js?v=0.3.3';
 import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.3.3';
@@ -68,14 +68,15 @@ import {
   syncNetworkModeToServiceWorker,
 } from './offline-db.js?v=v1.75.15';
 import { hentAoMeldinger, totalAoMeldinger } from './ao-messages.js?v=v1.75.5';
-import { initArtsgruppeVelger } from './species-group-nav.js?v=0.8.6';
+import { initArtsgruppeVelger } from './species-group-nav.js?v=0.9.0';
+import { getActiveSearchGroupIds } from './species-group-prefs.js?v=0.9.0';
 import { initModalTastatur } from './modal-tastatur.js?v=v1.75.5';
 import { initTale } from './tale.js?v=0.8.16';
 import { initAoStatus } from './ao-status.js?v=v1.75.5';
 import { aktiveEmner } from './push-varsel.js?v=v1.75.5';
-import { initFeltLayout } from './felt-layout.js?v=0.8.14';
+import { initFeltLayout } from './felt-layout.js?v=0.8.17';
 import { initOnboardingTour } from './onboarding-tour.js?v=0.8.14';
-import { berikArterMedNynorsk } from './species_offline.js?v=v1.75.5';
+import { berikArterMedNynorsk } from './species_offline.js?v=0.9.0';
 
 // ============================================================
 // Applikasjonstilstand (fugl = '8'; andre artsgrupper lever i arter.html)
@@ -86,6 +87,7 @@ const appState = {
   debounceTimer: null,
   selectedSpecies: null,
   selectedSpeciesGroup: '8',
+  enabledSpeciesGroups: null,
   searchPulseTimeout: null,
   observations: [],
   currentPosition: null,
@@ -201,6 +203,7 @@ const callbacks = {
   lesLagretListe: lesArbeidslisteForOverforing,
   renderResults: () => renderResults(appState, dom),
   getSpeciesGroup: () => appState.selectedSpeciesGroup,
+  getSpeciesGroups: () => getActiveSearchGroupIds(appState.selectedSpeciesGroup, appState.enabledSpeciesGroups),
   expandLocation: () => expandLocation(),
   selectLocation: (...args) => makeSetCurrentPlaceAndUpdate()(...args),
   doCommit: () => commitFromActivity(),
@@ -1409,6 +1412,12 @@ function setupEventListeners() {
     }
   });
 
+  document.addEventListener('species-groups:changed', () => {
+    if (dom.input && dom.input.value.trim() && !appState.selectedSpecies) {
+      fetchResults(dom.input.value, appState, dom, callbacks);
+    }
+  });
+
   dom.countInput.addEventListener('keydown', (e) => {
     // Tillat kun sifre, navigasjon og kontrolltaster
     const allowed = ['Backspace', 'Delete', 'Tab', 'Enter', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
@@ -1623,7 +1632,11 @@ async function init() {
     currentGroupId: '8',
     triggerBtn: document.getElementById('species-group-trigger'),
     iconEl: document.getElementById('species-group-icon'),
-  }).catch(() => {});
+  })
+    .then(({ groups }) => {
+      appState.enabledSpeciesGroups = groups;
+    })
+    .catch(() => {});
 
   setupEventListeners();
 

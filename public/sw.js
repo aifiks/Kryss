@@ -2,7 +2,7 @@
  * Service Worker for Kryss (PWA app-shell og kartflis-cache).
  */
 
-const CACHE_NAME = 'kryss-v398';
+const CACHE_NAME = 'kryss-v402';
 const MAP_TILE_CACHE_NAME = 'kryss-kartverket-tiles-v1';
 const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
 const WHISPER_RUNTIME_CACHE_NAME = 'kryss-whisper-runtime-v1';
@@ -51,6 +51,7 @@ const STATIC_ASSETS = [
 '/js/force-update.js',
 '/js/gruppe-skjema.js',
 '/js/species-group-nav.js',
+'/js/species-group-prefs.js',
 '/js/medobs-modal.js',
 '/js/extra-fields-modal.js',
 '/js/header-plass.js',

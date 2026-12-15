@@ -1,22 +1,32 @@
 /**
- * Delt artsgruppe-velger i toppmenyen for både index.html (fugl) og arter.html (andre grupper).
+ * Delt artsgruppe-veljar i toppmenyen for både index.html (fugl) og arter.html (andre grupper).
  *
- * - Med 2 aktiverte grupper (fugl + pattedyr): ett trykk bytter direkte mellom / og /arter.html?gruppe=11,
- *   slik at brukeren opplever appen som én sømløs side.
- * - Med 3+ aktiverte grupper i public/data/artsgrupper/index.json: trykk åpner en kompakt meny
- *   med alle aktiverte grupper, helt uten kodeendring i HTML-sidene.
+ * Støttar:
+ *  - Einkeltval av éi artsgruppe om gongen (standard når fleirval er AV)
+ *  - Fleirval med avkryssingsboksar (haker) i menyen for søk i fleire artsgrupper samtidig
+ *  - Valet «Tilpass...» nedst i menyen, som opnar visinga «Tilpass artsgrupper»
+ *    der brukaren kan velja synlege artsgrupper og slå av/på fleirval i søk.
  */
 
 import { loadSpeciesGroupsIndex } from './api.js?v=v1.75.5';
 import { artsgruppeVisningsnavn } from './gruppe-skjema.js?v=v1.75.5';
 import { isNynorsk } from './storage.js?v=v1.75.5';
 import { t } from './i18n.js?v=v1.75.5';
+import {
+  isMultiSelectEnabled,
+  getVisibleSpeciesGroups,
+  getVisibleSpeciesGroupIds,
+  getCheckedSpeciesGroupIds,
+  setSpeciesGroupVisibility,
+  setMultiSelectEnabled,
+  toggleCheckedSpeciesGroup,
+} from './species-group-prefs.js?v=0.9.0';
 
 export const ACTIVE_SPECIES_GROUP_KEY = 'activeSpeciesGroup_v1';
 
 /**
- * Lagre aktiv artsgruppe i localStorage slik at navigering til undersider
- * (AO, innstillinger, profil m.m.) og tilbake husker valgt artsgruppe.
+ * Lagra aktiv artsgruppe i localStorage slik at navigering til undersider
+ * (AO, innstillingar, profil m.m.) og tilbake hugsar vald artsgruppe.
  * @param {string|number} groupId
  */
 export function saveActiveSpeciesGroup(groupId) {
@@ -28,7 +38,7 @@ export function saveActiveSpeciesGroup(groupId) {
 }
 
 /**
- * Returner URL for valgt artsgruppe.
+ * Returner URL for vald artsgruppe.
  * @param {string|number} groupId
  * @returns {string}
  */
@@ -38,20 +48,37 @@ export function urlForArtsgruppe(groupId) {
 }
 
 /**
- * Sett opp artsgruppe-knappen i toppmenyen.
+ * Lag kompakt merkelapp for menyknappen når fleire artsgrupper er avhuka.
+ * Døme: «Fuglar +2» eller «3 artsgrupper».
+ * @param {Array<Object>} checkedGroups
+ * @param {boolean} nn
+ * @returns {string}
+ */
+function formatMultiTriggerLabel(checkedGroups, nn) {
+  if (!Array.isArray(checkedGroups) || checkedGroups.length <= 1) return '';
+  const firstName = artsgruppeVisningsnavn(checkedGroups[0], nn);
+  const extra = checkedGroups.length - 1;
+  if (firstName && firstName.length <= 11) {
+    return `${firstName} +${extra}`;
+  }
+  return t('species_group.multi_count_label', { n: checkedGroups.length });
+}
+
+/**
+ * Set opp artsgruppe-knappen i toppmenyen, nedtrekksmenyen og «Tilpass artsgrupper»-visinga.
  * @param {Object} opts
- * @param {string} opts.currentGroupId - Aktiv artsgruppe-ID på denne siden ('8', '11', ...)
+ * @param {string} opts.currentGroupId - Aktiv artsgruppe-ID på denne sida ('8', '11', ...)
  * @param {HTMLElement|null} opts.triggerBtn - Knappen (#species-group-trigger)
  * @param {HTMLElement|null} opts.iconEl - Ikon-elementet inni knappen (#species-group-icon)
+ * @param {(url: string) => void} [opts.navigate] - Valfritt navigasjonskall (for testing)
  * @returns {Promise<{groups: Array<Object>, currentGroup: Object|null}>}
  */
-export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, iconEl }) {
+export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, iconEl, navigate = null }) {
   const index = await loadSpeciesGroupsIndex();
   const enabledGroups = (index.groups || []).filter((g) => g && g.enabled);
   const gid = String(currentGroupId || '8');
   saveActiveSpeciesGroup(gid);
   const currentGroup = enabledGroups.find((g) => String(g.id) === gid) || enabledGroups[0] || null;
-  const nn = isNynorsk();
 
   if (iconEl && currentGroup && currentGroup.icon) {
     iconEl.textContent = currentGroup.icon;
@@ -61,51 +88,443 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
     return { groups: enabledGroups, currentGroup };
   }
 
-  const isNonBird = gid !== '8';
-  triggerBtn.classList.toggle('is-non-bird', isNonBird);
-  triggerBtn.setAttribute('aria-pressed', String(isNonBird));
-
   if (enabledGroups.length <= 1) {
     triggerBtn.style.display = 'none';
     return { groups: enabledGroups, currentGroup };
   }
 
-  const currentName = artsgruppeVisningsnavn(currentGroup, nn);
+  const doNavigate = (url) => {
+    if (typeof navigate === 'function') {
+      navigate(url);
+    } else {
+      window.location.href = url;
+    }
+  };
 
-  // Med nøyaktig 2 grupper (fugl + pattedyr): ett trykk bytter direkte
-  if (enabledGroups.length === 2) {
-    const nextGroup = enabledGroups.find((g) => String(g.id) !== gid) || enabledGroups[0];
-    const nextName = artsgruppeVisningsnavn(nextGroup, nn);
-    triggerBtn.title = t('index.species_group.trigger_title', {
-      group: currentName,
-      next: nextName.toLowerCase(),
-    });
-    triggerBtn.setAttribute(
-      'aria-label',
-      t('index.species_group.trigger_aria', {
-        group: currentName,
-        next: nextName.toLowerCase(),
-      })
-    );
-    triggerBtn.addEventListener('click', () => {
-      saveActiveSpeciesGroup(nextGroup.id);
-      window.location.href = urlForArtsgruppe(nextGroup.id);
-    });
-    return { groups: enabledGroups, currentGroup };
-  }
-
-  // Med 3+ grupper: åpne en kompakt artsgruppe-meny under knappen
   triggerBtn.setAttribute('aria-haspopup', 'menu');
   triggerBtn.setAttribute('aria-expanded', 'false');
-  triggerBtn.title = t('species_group.switch_title', { name: currentName });
-  triggerBtn.setAttribute('aria-label', triggerBtn.title);
 
   let menuEl = null;
+  let customizeEl = null;
+
+  function updateTriggerButton() {
+    const nn = isNynorsk();
+    const multi = isMultiSelectEnabled();
+    const existingBadge = triggerBtn.querySelector('.species-group-multi-label');
+
+    if (multi) {
+      const checkedIds = getCheckedSpeciesGroupIds(enabledGroups, gid);
+      const checkedSet = new Set(checkedIds);
+      const checkedGroups = enabledGroups.filter((g) => checkedSet.has(String(g.id)));
+      const primaryGroup = checkedGroups[0] || currentGroup;
+
+      if (iconEl && primaryGroup && primaryGroup.icon) {
+        iconEl.textContent = primaryGroup.icon;
+      }
+
+      if (checkedGroups.length > 1) {
+        const names = checkedGroups.map((g) => artsgruppeVisningsnavn(g, nn)).join(', ');
+        const badgeText = formatMultiTriggerLabel(checkedGroups, nn);
+        let badgeEl = existingBadge;
+        if (!badgeEl) {
+          badgeEl = document.createElement('span');
+          badgeEl.className = 'species-group-multi-label';
+          triggerBtn.appendChild(badgeEl);
+        }
+        badgeEl.textContent = badgeText;
+        triggerBtn.classList.add('is-multi-active');
+        triggerBtn.classList.remove('is-non-bird');
+        triggerBtn.setAttribute('aria-pressed', 'true');
+        const ariaLabel = t('species_group.multi_selected_aria', {
+          count: checkedGroups.length,
+          names,
+        });
+        triggerBtn.title = ariaLabel;
+        triggerBtn.setAttribute('aria-label', ariaLabel);
+        return;
+      }
+
+      if (existingBadge) existingBadge.remove();
+      triggerBtn.classList.remove('is-multi-active');
+      const isNonBird = String(primaryGroup?.id || gid) !== '8';
+      triggerBtn.classList.toggle('is-non-bird', isNonBird);
+      triggerBtn.setAttribute('aria-pressed', String(isNonBird));
+      const singleName = artsgruppeVisningsnavn(primaryGroup, nn);
+      const titleText = t('species_group.switch_title', { name: singleName });
+      triggerBtn.title = titleText;
+      triggerBtn.setAttribute('aria-label', titleText);
+      return;
+    }
+
+    // Einkeltval-modus
+    if (existingBadge) existingBadge.remove();
+    triggerBtn.classList.remove('is-multi-active');
+    if (iconEl && currentGroup && currentGroup.icon) {
+      iconEl.textContent = currentGroup.icon;
+    }
+    const isNonBird = gid !== '8';
+    triggerBtn.classList.toggle('is-non-bird', isNonBird);
+    triggerBtn.setAttribute('aria-pressed', String(isNonBird));
+    const currentName = artsgruppeVisningsnavn(currentGroup, nn);
+    const titleText = t('species_group.switch_title', { name: currentName });
+    triggerBtn.title = titleText;
+    triggerBtn.setAttribute('aria-label', titleText);
+  }
 
   function closeMenu() {
     if (!menuEl) return;
     menuEl.style.display = 'none';
     triggerBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  function syncMultiMenuCheckboxes() {
+    if (!menuEl) return;
+    const checkedIds = getCheckedSpeciesGroupIds(enabledGroups, gid);
+    const checkedSet = new Set(checkedIds);
+    const isSingleChecked = checkedIds.length <= 1;
+
+    const rows = menuEl.querySelectorAll('.species-group-menu-item[data-group-id]');
+    rows.forEach((row) => {
+      const rowGid = row.dataset.groupId;
+      const isChecked = checkedSet.has(rowGid);
+      const isLastChecked = isChecked && isSingleChecked;
+      row.setAttribute('aria-checked', String(isChecked));
+      row.classList.toggle('is-active', isChecked);
+      row.classList.toggle('is-last-checked', isLastChecked);
+      row.setAttribute('aria-disabled', isLastChecked ? 'true' : 'false');
+      row.style.background = isChecked
+        ? 'var(--color-accent-soft, var(--accent-soft, rgba(59,130,246,0.18)))'
+        : '';
+      row.style.fontWeight = isChecked ? '600' : '';
+
+      const cb = row.querySelector('input[type="checkbox"]');
+      if (cb) {
+        cb.checked = isChecked;
+        cb.disabled = isLastChecked;
+      }
+    });
+  }
+
+  function renderMenuItems() {
+    if (!menuEl) return;
+    const nn = isNynorsk();
+    const multi = isMultiSelectEnabled();
+    const visibleGroups = getVisibleSpeciesGroups(enabledGroups);
+    const listEl = menuEl.querySelector('.species-group-menu-list');
+    const customizeBtn = menuEl.querySelector('.species-group-menu-customize');
+
+    if (listEl) {
+      listEl.innerHTML = '';
+
+      if (multi) {
+        const checkedIds = getCheckedSpeciesGroupIds(enabledGroups, gid);
+        const checkedSet = new Set(checkedIds);
+        const isSingleChecked = checkedIds.length <= 1;
+
+        visibleGroups.forEach((g) => {
+          const itemGid = String(g.id);
+          const isChecked = checkedSet.has(itemGid);
+          const isLastChecked = isChecked && isSingleChecked;
+
+          const row = document.createElement('label');
+          row.className = 'species-group-menu-item is-multi-item';
+          row.dataset.groupId = itemGid;
+          row.setAttribute('role', 'menuitemcheckbox');
+          row.setAttribute('aria-checked', String(isChecked));
+          row.setAttribute('aria-disabled', isLastChecked ? 'true' : 'false');
+          if (isChecked) row.classList.add('is-active');
+          if (isLastChecked) row.classList.add('is-last-checked');
+          row.style.cssText =
+            'display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 10px;' +
+            'box-sizing:border-box;border-radius:7px;line-height:1.2;cursor:pointer;user-select:none;' +
+            'color:var(--color-text, var(--text, #e5e7eb));font-size:0.94rem;' +
+            (isChecked ? 'background:var(--color-accent-soft, var(--accent-soft, rgba(59,130,246,0.18)));font-weight:600;' : '');
+
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.className = 'species-group-menu-checkbox';
+          cb.checked = isChecked;
+          cb.disabled = isLastChecked;
+          cb.dataset.groupId = itemGid;
+
+          cb.addEventListener('change', (e) => {
+            e.stopPropagation();
+            const res = toggleCheckedSpeciesGroup(itemGid, enabledGroups, gid);
+            if (!res.changed) {
+              // Siste hake kan ikkje fjernast
+              cb.checked = true;
+            }
+            syncMultiMenuCheckboxes();
+            updateTriggerButton();
+          });
+
+          const textSpan = document.createElement('span');
+          textSpan.className = 'species-group-menu-label';
+          textSpan.textContent = `${g.icon || '🌿'} ${artsgruppeVisningsnavn(g, nn)}`;
+
+          row.appendChild(cb);
+          row.appendChild(textSpan);
+          listEl.appendChild(row);
+        });
+      } else {
+        visibleGroups.forEach((g) => {
+          const itemGid = String(g.id);
+          const item = document.createElement('a');
+          item.href = urlForArtsgruppe(itemGid);
+          item.className = 'species-group-menu-item';
+          item.dataset.groupId = itemGid;
+          item.setAttribute('role', 'menuitem');
+          const erAktiv = itemGid === gid;
+          if (erAktiv) item.classList.add('is-active');
+          item.style.cssText =
+            'display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 10px;' +
+            'box-sizing:border-box;border-radius:7px;text-decoration:none;line-height:1.2;' +
+            'color:var(--color-text, var(--text, #e5e7eb));font-size:0.94rem;' +
+            (erAktiv ? 'background:var(--color-accent-soft, var(--accent-soft, rgba(59,130,246,0.18)));font-weight:600;' : '');
+          item.textContent = `${g.icon || '🌿'} ${artsgruppeVisningsnavn(g, nn)}`;
+          if (erAktiv) item.setAttribute('aria-current', 'page');
+          item.addEventListener('click', () => saveActiveSpeciesGroup(itemGid));
+          listEl.appendChild(item);
+        });
+      }
+    }
+
+    if (customizeBtn) {
+      customizeBtn.textContent = `⚙️ ${t('species_group.customize_menu_item')}`;
+    }
+  }
+
+  function closeCustomizeView() {
+    if (!customizeEl) return;
+    customizeEl.remove();
+    customizeEl = null;
+    updateTriggerButton();
+
+    // Dersom me er i einkeltval-modus og gjeldande artsgruppe nettopp vart skjult,
+    // send brukaren vidare til første synlege artsgruppe.
+    if (!isMultiSelectEnabled()) {
+      const visibleIds = getVisibleSpeciesGroupIds(enabledGroups);
+      if (visibleIds.length > 0 && !visibleIds.includes(gid)) {
+        const nextId = visibleIds[0];
+        saveActiveSpeciesGroup(nextId);
+        doNavigate(urlForArtsgruppe(nextId));
+        return;
+      }
+    }
+
+    if (typeof triggerBtn.focus === 'function') {
+      triggerBtn.focus();
+    }
+  }
+
+  function syncCustomizeSwitches() {
+    if (!customizeEl) return;
+    const visibleIds = getVisibleSpeciesGroupIds(enabledGroups);
+    const visibleSet = new Set(visibleIds);
+    const isSingleVisible = visibleIds.length <= 1;
+
+    const multiInput = customizeEl.querySelector('#sg-multi-select-toggle');
+    if (multiInput) {
+      multiInput.checked = isMultiSelectEnabled();
+    }
+
+    const groupInputs = customizeEl.querySelectorAll('input[data-visible-group-id]');
+    groupInputs.forEach((input) => {
+      const itemGid = input.dataset.visibleGroupId;
+      const isVisible = visibleSet.has(itemGid);
+      const isLastVisible = isVisible && isSingleVisible;
+      input.checked = isVisible;
+      input.disabled = isLastVisible;
+      const row = input.closest('.sg-customize-row');
+      if (row) {
+        row.classList.toggle('is-locked', isLastVisible);
+      }
+    });
+  }
+
+  function openCustomizeView() {
+    closeMenu();
+    if (customizeEl) {
+      syncCustomizeSwitches();
+      return;
+    }
+
+    const nn = isNynorsk();
+    const visibleSet = new Set(getVisibleSpeciesGroupIds(enabledGroups));
+    const isSingleVisible = visibleSet.size <= 1;
+
+    customizeEl = document.createElement('div');
+    customizeEl.className = 'sg-customize-view';
+    customizeEl.setAttribute('role', 'dialog');
+    customizeEl.setAttribute('aria-modal', 'true');
+    customizeEl.setAttribute('aria-labelledby', 'sg-customize-title');
+
+    const inner = document.createElement('div');
+    inner.className = 'sg-customize-shell';
+
+    // Topplinje med tilbake-knapp og tittel
+    const header = document.createElement('header');
+    header.className = 'sg-customize-header';
+
+    const topBackBtn = document.createElement('button');
+    topBackBtn.type = 'button';
+    topBackBtn.className = 'sg-customize-back-btn';
+    topBackBtn.dataset.action = 'back';
+    topBackBtn.textContent = t('species_group.customize.back');
+    topBackBtn.addEventListener('click', closeCustomizeView);
+
+    const title = document.createElement('h1');
+    title.id = 'sg-customize-title';
+    title.className = 'sg-customize-title';
+    title.textContent = t('species_group.customize.title');
+
+    header.appendChild(topBackBtn);
+    header.appendChild(title);
+    inner.appendChild(header);
+
+    // Kort 1: Fleirval i søk (brytar)
+    const multiCard = document.createElement('section');
+    multiCard.className = 'sg-customize-card';
+
+    const multiLabel = document.createElement('label');
+    multiLabel.className = 'sg-customize-row sg-customize-multi-row';
+    multiLabel.setAttribute('for', 'sg-multi-select-toggle');
+
+    const multiTextWrap = document.createElement('span');
+    multiTextWrap.className = 'sg-customize-text';
+
+    const multiTitle = document.createElement('span');
+    multiTitle.className = 'sg-customize-row-title';
+    multiTitle.textContent = t('species_group.customize.multi_title');
+
+    const multiDesc = document.createElement('span');
+    multiDesc.className = 'sg-customize-row-desc';
+    multiDesc.textContent = t('species_group.customize.multi_desc');
+
+    multiTextWrap.appendChild(multiTitle);
+    multiTextWrap.appendChild(multiDesc);
+
+    const multiSwitchWrap = document.createElement('span');
+    multiSwitchWrap.className = 'sg-switch';
+
+    const multiInput = document.createElement('input');
+    multiInput.type = 'checkbox';
+    multiInput.id = 'sg-multi-select-toggle';
+    multiInput.setAttribute('role', 'switch');
+    multiInput.checked = isMultiSelectEnabled();
+    multiInput.addEventListener('change', () => {
+      setMultiSelectEnabled(multiInput.checked, enabledGroups, gid);
+      updateTriggerButton();
+    });
+
+    const multiSlider = document.createElement('span');
+    multiSlider.className = 'sg-switch-slider';
+    multiSlider.setAttribute('aria-hidden', 'true');
+
+    multiSwitchWrap.appendChild(multiInput);
+    multiSwitchWrap.appendChild(multiSlider);
+
+    multiLabel.appendChild(multiTextWrap);
+    multiLabel.appendChild(multiSwitchWrap);
+    multiCard.appendChild(multiLabel);
+    inner.appendChild(multiCard);
+
+    // Kort 2: Velja synlege artsgrupper
+    const visibleCard = document.createElement('section');
+    visibleCard.className = 'sg-customize-card';
+
+    const visibleHeading = document.createElement('h2');
+    visibleHeading.className = 'sg-customize-section-title';
+    visibleHeading.textContent = t('species_group.customize.visible_title');
+
+    const visibleDesc = document.createElement('p');
+    visibleDesc.className = 'sg-customize-section-desc';
+    visibleDesc.textContent = t('species_group.customize.visible_desc');
+
+    const groupsList = document.createElement('div');
+    groupsList.className = 'sg-customize-list';
+
+    enabledGroups.forEach((g) => {
+      const itemGid = String(g.id);
+      const isVisible = visibleSet.has(itemGid);
+      const isLastVisible = isVisible && isSingleVisible;
+      const inputId = `sg-visible-${itemGid}`;
+
+      const row = document.createElement('label');
+      row.className = 'sg-customize-row';
+      row.setAttribute('for', inputId);
+      if (isLastVisible) row.classList.add('is-locked');
+
+      const nameWrap = document.createElement('span');
+      nameWrap.className = 'sg-customize-group-name';
+
+      const iconSpan = document.createElement('span');
+      iconSpan.className = 'sg-customize-group-icon';
+      iconSpan.setAttribute('aria-hidden', 'true');
+      iconSpan.textContent = g.icon || '🌿';
+
+      const textSpan = document.createElement('span');
+      textSpan.textContent = artsgruppeVisningsnavn(g, nn);
+
+      nameWrap.appendChild(iconSpan);
+      nameWrap.appendChild(textSpan);
+
+      const switchWrap = document.createElement('span');
+      switchWrap.className = 'sg-switch';
+
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.id = inputId;
+      input.setAttribute('role', 'switch');
+      input.dataset.visibleGroupId = itemGid;
+      input.checked = isVisible;
+      input.disabled = isLastVisible;
+
+      input.addEventListener('change', () => {
+        const res = setSpeciesGroupVisibility(itemGid, input.checked, enabledGroups, gid);
+        if (!res.changed) {
+          input.checked = true;
+        }
+        syncCustomizeSwitches();
+        updateTriggerButton();
+      });
+
+      const slider = document.createElement('span');
+      slider.className = 'sg-switch-slider';
+      slider.setAttribute('aria-hidden', 'true');
+
+      switchWrap.appendChild(input);
+      switchWrap.appendChild(slider);
+
+      row.appendChild(nameWrap);
+      row.appendChild(switchWrap);
+      groupsList.appendChild(row);
+    });
+
+    visibleCard.appendChild(visibleHeading);
+    visibleCard.appendChild(visibleDesc);
+    visibleCard.appendChild(groupsList);
+    inner.appendChild(visibleCard);
+
+    // Tommelvenleg botnlinje med Attende-knapp (same ergonomi som resten av Kryss)
+    const bottomNav = document.createElement('div');
+    bottomNav.className = 'sg-customize-bottom-nav';
+
+    const bottomBackBtn = document.createElement('button');
+    bottomBackBtn.type = 'button';
+    bottomBackBtn.className = 'sg-customize-bottom-back';
+    bottomBackBtn.dataset.action = 'back';
+    bottomBackBtn.textContent = t('species_group.customize.back');
+    bottomBackBtn.addEventListener('click', closeCustomizeView);
+
+    bottomNav.appendChild(bottomBackBtn);
+    customizeEl.appendChild(inner);
+    customizeEl.appendChild(bottomNav);
+
+    document.body.appendChild(customizeEl);
+    if (typeof topBackBtn.focus === 'function') {
+      topBackBtn.focus();
+    }
   }
 
   function ensureMenu() {
@@ -114,35 +533,43 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
     menuEl.className = 'species-group-menu';
     menuEl.setAttribute('role', 'menu');
     menuEl.style.cssText =
-      'display:none;position:fixed;z-index:2000;min-width:190px;max-width:calc(100vw - 16px);' +
+      'display:none;position:fixed;z-index:2000;min-width:210px;max-width:calc(100vw - 16px);' +
       'overflow-y:auto;overscroll-behavior:contain;' +
       '-webkit-overflow-scrolling:touch;padding:6px;border-radius:10px;box-sizing:border-box;' +
       'background:var(--color-card-bg, var(--card-bg, #0f172a));' +
       'border:1px solid var(--border-color-medium, var(--border, rgba(148,163,184,0.28)));' +
       'box-shadow:var(--shadow-md, 0 12px 28px rgba(0,0,0,0.45));';
 
+    menuEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+    });
+
     const listEl = document.createElement('div');
     listEl.className = 'species-group-menu-list';
     listEl.style.cssText = 'display:grid;grid-template-columns:1fr;gap:2px;';
     menuEl.appendChild(listEl);
 
-    enabledGroups.forEach((g) => {
-      const item = document.createElement('a');
-      item.href = urlForArtsgruppe(g.id);
-      item.className = 'species-group-menu-item';
-      item.setAttribute('role', 'menuitem');
-      const erAktiv = String(g.id) === gid;
-      if (erAktiv) item.classList.add('is-active');
-      item.style.cssText =
-        'display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 10px;' +
-        'box-sizing:border-box;border-radius:7px;text-decoration:none;line-height:1.2;' +
-        'color:var(--color-text, var(--text, #e5e7eb));font-size:0.94rem;' +
-        (erAktiv ? 'background:var(--color-accent-soft, var(--accent-soft, rgba(59,130,246,0.18)));font-weight:600;' : '');
-      item.textContent = `${g.icon || '🌿'} ${artsgruppeVisningsnavn(g, nn)}`;
-      if (erAktiv) item.setAttribute('aria-current', 'page');
-      item.addEventListener('click', () => saveActiveSpeciesGroup(g.id));
-      listEl.appendChild(item);
+    const footerEl = document.createElement('div');
+    footerEl.className = 'species-group-menu-footer';
+    footerEl.style.cssText =
+      'margin-top:6px;padding-top:6px;' +
+      'border-top:1px solid var(--border-color-medium, var(--border, rgba(148,163,184,0.24)));';
+
+    const customizeBtn = document.createElement('button');
+    customizeBtn.type = 'button';
+    customizeBtn.className = 'species-group-menu-customize';
+    customizeBtn.style.cssText =
+      'display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 10px;' +
+      'box-sizing:border-box;border:0;border-radius:7px;background:transparent;cursor:pointer;' +
+      'text-align:left;font:inherit;font-size:0.92rem;font-weight:500;' +
+      'color:var(--color-muted, var(--muted, #94a3b8));';
+    customizeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openCustomizeView();
     });
+
+    footerEl.appendChild(customizeBtn);
+    menuEl.appendChild(footerEl);
 
     document.body.appendChild(menuEl);
     document.addEventListener('click', (e) => {
@@ -151,10 +578,29 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
       }
     });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeMenu();
+      if (e.key === 'Escape') {
+        if (customizeEl) {
+          closeCustomizeView();
+        } else {
+          closeMenu();
+        }
+      }
     });
     return menuEl;
   }
+
+  updateTriggerButton();
+
+  document.addEventListener('i18n:language-changed', () => {
+    updateTriggerButton();
+    if (menuEl && menuEl.style.display !== 'none') {
+      renderMenuItems();
+    }
+    if (customizeEl) {
+      closeCustomizeView();
+      openCustomizeView();
+    }
+  });
 
   triggerBtn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -163,6 +609,9 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
       closeMenu();
       return;
     }
+    renderMenuItems();
+
+    const visibleCount = getVisibleSpeciesGroups(enabledGroups).length;
     const rect = triggerBtn.getBoundingClientRect();
     const vh = window.innerHeight || document.documentElement?.clientHeight || 667;
     const vw = window.innerWidth || document.documentElement?.clientWidth || 375;
@@ -174,8 +623,9 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
 
     // Bruk all tilgjengeleg høgde i synsfeltet og byt til to kolonnar ved behov
     // slik at brukaren slepp å rulla i artsgruppelista så langt det er mogleg.
-    const estimatedSingleColH = enabledGroups.length * 46 + 14;
-    const useTwoCols = estimatedSingleColH > availableH && enabledGroups.length >= 6 && vw >= 320;
+    const footerReserveH = 58;
+    const estimatedSingleColH = visibleCount * 46 + 14 + footerReserveH;
+    const useTwoCols = estimatedSingleColH > availableH && visibleCount >= 6 && vw >= 320;
     const listEl = menu.querySelector('.species-group-menu-list');
     if (listEl) {
       listEl.style.gridTemplateColumns = useTwoCols ? 'repeat(2, minmax(0, 1fr))' : '1fr';
@@ -196,7 +646,7 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
     menu.style.display = 'block';
     triggerBtn.setAttribute('aria-expanded', 'true');
 
-    const activeItem = menu.querySelector('[aria-current="page"]');
+    const activeItem = menu.querySelector('[aria-current="page"], .is-active');
     if (activeItem && typeof activeItem.scrollIntoView === 'function') {
       activeItem.scrollIntoView({ block: 'nearest' });
     }

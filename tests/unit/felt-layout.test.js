@@ -2840,5 +2840,69 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       expect(dropdownPos).toBeGreaterThan(inputPos);
     }
   });
+
+  it('viser metrisk målestokk i midten nedst på minikartet', async () => {
+    const scaleContainer = document.createElement('div');
+    scaleContainer.className = 'leaflet-control-scale leaflet-control';
+    const scaleLine = document.createElement('div');
+    scaleLine.className = 'leaflet-control-scale-line';
+    scaleLine.textContent = '200 m';
+    scaleContainer.appendChild(scaleLine);
+
+    const scaleAddTo = vi.fn(() => ({
+      getContainer: () => scaleContainer,
+    }));
+    const scaleFactory = vi.fn(() => ({ addTo: scaleAddTo }));
+    const prevL = window.L;
+    window.L = {
+      map: vi.fn(() => ({
+        setView: vi.fn(),
+        invalidateSize: vi.fn(),
+        removeLayer: vi.fn(),
+      })),
+      control: { scale: scaleFactory },
+      tileLayer: vi.fn(() => ({ addTo: vi.fn(() => ({})), redraw: vi.fn() })),
+      layerGroup: vi.fn(() => ({ addTo: vi.fn(() => ({ clearLayers: vi.fn() })) })),
+      circleMarker: vi.fn(() => ({ addTo: vi.fn() })),
+      marker: vi.fn(() => ({ addTo: vi.fn() })),
+      divIcon: vi.fn((opts) => opts),
+      circle: vi.fn(() => ({ addTo: vi.fn() })),
+      polygon: vi.fn(() => ({ addTo: vi.fn(() => ({ getBounds: vi.fn() })) })),
+    };
+
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildReportDom();
+      const state = {
+        observations: [],
+        selectedSpecies: null,
+        currentPlaceName: 'Svortland-Søri',
+        currentPlaceId: 42,
+        currentAoSites: [{ id: 42, name: 'Svortland-Søri', lat: 59.7912, lon: 5.2045 }],
+      };
+
+      initFeltLayout(state, dom, {});
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(scaleFactory).toHaveBeenCalledWith(
+        expect.objectContaining({ metric: true, imperial: false })
+      );
+      expect(scaleAddTo).toHaveBeenCalledTimes(1);
+
+      const scaleSlot = document.getElementById('felt-mini-map-scale');
+      expect(scaleSlot).not.toBeNull();
+      expect(scaleSlot.contains(scaleContainer)).toBe(true);
+      expect(scaleSlot.textContent).toContain('200 m');
+
+      const feltCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');
+      expect(feltCss).toMatch(
+        /body\.layout-tommel\.page-report\s+\.felt-mini-map-scale\s*\{[^}]*bottom:\s*6px;[^}]*left:\s*50%;[^}]*transform:\s*translateX\(-50%\);/s
+      );
+      expect(feltCss).toContain('.felt-mini-map-scale .leaflet-control-scale-line');
+    } finally {
+      window.L = prevL;
+    }
+  });
 });
 

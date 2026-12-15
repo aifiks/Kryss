@@ -990,6 +990,15 @@ export default {
   'species_group.private_only_notice': '{name} kan berre rapporterast på dine eigne private lokalitetar.',
   'species_group.search_placeholder_generic': 'Skriv namn på {name} …',
   'species_group.register_legend': '{icon} ② Registrer {name}',
+  'species_group.customize_menu_item': 'Tilpass...',
+  'species_group.multi_count_label': '{n} artsgrupper',
+  'species_group.multi_selected_aria': 'Valde artsgrupper ({count}): {names}',
+  'species_group.customize.title': 'Tilpass artsgrupper',
+  'species_group.customize.back': '← Attende',
+  'species_group.customize.multi_title': 'Fleirval i søk',
+  'species_group.customize.multi_desc': 'Vis avkryssingsboksar i artsgruppemenyen slik at du kan søkja i fleire artsgrupper samtidig.',
+  'species_group.customize.visible_title': 'Synlege artsgrupper',
+  'species_group.customize.visible_desc': 'Vel kva artsgrupper som skal visast i menyen. Minst éi må alltid vera synleg.',
 
   // Modus og hovudside (main.js, arter.js, index.html, arter.html)
   'main.mode.field': 'Felt',

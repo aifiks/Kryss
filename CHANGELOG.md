@@ -1,5 +1,24 @@
 # Endringslogg – Kryss
 
+## [0.9.0] - 2026-12-15
+### Lagt til
+- Nytt val «Tilpass...» nedst i menyen for artsgrupper, som opnar visinga «Tilpass artsgrupper» med tilbake-knapp.
+- Kan no velja kva artsgrupper som skal visast i artsgruppemenyen (minst éi gruppe må alltid vera synleg).
+- Brytar for «Fleirval i søk» som legg til avkryssingsboksar i artsgruppemenyen, slik at du kan søkja på tvers av fleire artsgrupper samtidig utan at menyen lukkar seg mellom kvart val.
+- Tydeleg indikator på artsgruppe-knappen (t.d. «Fuglar +2» eller «3 artsgrupper») når fleire artsgrupper er valde, og automatisk lagring av synlege grupper, fleirval og avhuka grupper mellom økter.
+
+## [0.8.19] - 2026-12-15
+### Endra
+- Midtjusterte meldinga «Din posisjon er ikkje tilgjengeleg» under kartkrediteringa i fullskjermkartet.
+
+## [0.8.18] - 2026-12-15
+### Endra
+- Flytta meldinga «Din posisjon er ikkje tilgjengeleg» i fullskjermkartet til like under kartkrediteringa (OpenStreetMap / Kartverket) oppe til venstre.
+
+## [0.8.17] - 2026-12-15
+### Lagt til
+- Lagt til metrisk målestokk-visar midt nedst på minikartet (tilpassa både lyst og mørkt tema).
+
 ## [0.8.16] - 2026-12-15
 ### Retta
 - Føretrekkjer no telefonen sin interne mikrofon framfor Bluetooth/handsfree ved lokalt talesøk når nettlesaren listar opp separate lydinngangar (t.d. i bil).

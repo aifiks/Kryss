@@ -21,6 +21,7 @@ import { sjeldenhetsgruppe } from './species-matcher.js?v=v1.75.5';
 import { getCachedRarity, resolveRarityDate } from './rarity.js';
 import { isOfflineMode as isAppOfflineMode } from './offline-db.js';
 import { t } from './i18n.js?v=v1.75.5';
+import { getActiveSearchGroupIds } from './species-group-prefs.js?v=0.9.0';
 
 export { searchSpecies };
 
@@ -290,9 +291,24 @@ async function resolveOfflineSpeciesFile(speciesGroup) {
       return meta.speciesFile;
     }
   } catch {
-    // Ingen lokal artsfil registrert for denne gruppen
+    // Ingen lokal artsfil registrert for denne gruppa
   }
   return null;
+}
+
+async function resolveSpeciesGroupMetaMap() {
+  const map = new Map();
+  try {
+    const index = await loadSpeciesGroupsIndex();
+    for (const g of index?.groups || []) {
+      if (g && g.id != null) {
+        map.set(String(g.id).trim(), g);
+      }
+    }
+  } catch {
+    // Ignorer dersom index.json ikkje er tilgjengeleg i testmiljø
+  }
+  return map;
 }
 
 export function updateSubtaxaCheckboxState() {
@@ -333,6 +349,17 @@ export function buildSpeciesResultItem(item, isSelected, onSelect, state = null)
 
   const row = document.createElement('div');
   row.className = 'result-name-row';
+
+  if (item._showGroupIcon && item._groupIcon) {
+    const groupSpan = document.createElement('span');
+    groupSpan.className = 'result-group-icon';
+    groupSpan.setAttribute('aria-hidden', 'true');
+    groupSpan.textContent = item._groupIcon;
+    if (item._groupName) {
+      groupSpan.title = item._groupName;
+    }
+    row.appendChild(groupSpan);
+  }
 
   const nameSpan = document.createElement('span');
   nameSpan.className = 'result-name';
@@ -660,10 +687,76 @@ function withTimeout(promise, ms) {
   ]);
 }
 
+const MAX_MULTI_GROUP_ARTSTREFF = 25;
+const MIN_PER_GROUP_IN_MULTI = 2;
+
 /**
- * Felles artssøk-motor for både vanlig rapportering og redigeringsmodaler:
- * søker lokal artsliste først (for fugl), faller tilbake til Artsobservasjoner ved behov,
- * oversetter nynorske søketermer og beriker/rangerer resultatene likt.
+ * Kombiner, avdupliser og ranger søkeresultat på tvers av fleire artsgrupper.
+ * Sikrar at alle artsgrupper med treff kjem med sjølv om éi gruppe har mange artar.
+ *
+ * @param {string} q
+ * @param {Array<object>} combined
+ * @param {string} userLanguage
+ * @returns {Array<object>}
+ */
+function combineAndRankMultiGroupResults(q, combined, userLanguage) {
+  if (!combined.length) return [];
+
+  const deduped = [];
+  const seen = new Set();
+  for (const item of combined) {
+    if (!item) continue;
+    const gid = String(item.speciesGroupId || '');
+    const key = `${gid}::${item.taxonId ?? item.id ?? (item.scientificName || item.taxonName || '').toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    deduped.push(item);
+  }
+
+  const ranked = searchSpecies(q, deduped, userLanguage);
+  const artstreff = ranked.filter((x) => !x.erGruppe);
+  const grupper = ranked.filter((x) => x.erGruppe);
+
+  let valdeArter;
+  if (artstreff.length <= MAX_MULTI_GROUP_ARTSTREFF) {
+    valdeArter = artstreff;
+  } else {
+    valdeArter = artstreff.slice(0, MAX_MULTI_GROUP_ARTSTREFF);
+    const valdeSet = new Set(valdeArter);
+    // Sikra at kvar artsgruppe som faktisk gav treff får med minst dei beste treffa sine
+    const treffPerGruppe = new Map();
+    for (const item of artstreff) {
+      const gid = String(item.speciesGroupId || '');
+      if (!treffPerGruppe.has(gid)) treffPerGruppe.set(gid, []);
+      treffPerGruppe.get(gid).push(item);
+    }
+    const ekstra = [];
+    for (const [, gruppeTreff] of treffPerGruppe) {
+      const allereieMed = gruppeTreff.filter((x) => valdeSet.has(x)).length;
+      if (allereieMed < MIN_PER_GROUP_IN_MULTI) {
+        for (const kandidat of gruppeTreff) {
+          if (valdeSet.has(kandidat)) continue;
+          ekstra.push(kandidat);
+          valdeSet.add(kandidat);
+          if (gruppeTreff.filter((x) => valdeSet.has(x)).length >= MIN_PER_GROUP_IN_MULTI) break;
+        }
+      }
+    }
+    if (ekstra.length) {
+      valdeArter = searchSpecies(q, [...valdeArter, ...ekstra], userLanguage);
+    }
+  }
+
+  const ubestemte = grupper.filter((x) => x.gruppeType === 'ubestemt').slice(0, 2);
+  const familiar = grupper.filter((x) => x.gruppeType !== 'ubestemt').slice(0, 1);
+  return [...valdeArter, ...ubestemte, ...familiar];
+}
+
+/**
+ * Felles artssøk-motor for både vanleg rapportering og redigeringsmodalar:
+ * søkjer lokal artsliste først (for fugl og grupper med lokal liste), fell tilbake til
+ * Artsobservasjoner ved behov, omset nynorske søketermer og berikar/rangerer resultata likt.
+ * Støttar søk i fleire artsgrupper samtidig via `options.speciesGroups`.
  *
  * @param {string} term
  * @param {object} [options]
@@ -671,9 +764,10 @@ function withTimeout(promise, ms) {
  * @param {boolean} [options.forceOffline]
  * @param {'nb'|'nn'} [options.userLanguage]
  * @param {string} [options.speciesGroup='8']
+ * @param {string[]} [options.speciesGroups]
  * @param {() => void} [options.onAoStart]
  * @param {(item: object) => boolean} [options.offlineFilter]
- * @returns {Promise<{results: Array<object>, source: 'short'|'offline'|'offline_empty'|'ao'|'offline_fallback'|'non_bird_error', error?: Error}>}
+ * @returns {Promise<{results: Array<object>, source: 'short'|'offline'|'offline_empty'|'ao'|'offline_fallback'|'non_bird_error', error?: Error, multiGroup?: boolean}>}
  */
 export async function sokArter(term, options = {}) {
   const q = (term || '').trim();
@@ -687,16 +781,78 @@ export async function sokArter(term, options = {}) {
       ? Boolean(options.forceOffline)
       : localStorage.getItem('forceOfflineSpecies') === '1';
   const userLanguage = options.userLanguage || (loadNynorskArtsnavn() ? 'nn' : 'nb');
-  const speciesGroup = String(options.speciesGroup || '8');
-  const erFugl = speciesGroup === '8';
-  const speciesFile = erFugl ? '/data/norske_arter.json' : await resolveOfflineSpeciesFile(speciesGroup);
-  const hasOfflineList = Boolean(speciesFile);
   const offlineFilter = typeof options.offlineFilter === 'function' ? options.offlineFilter : null;
 
   const filterOffline = (rawList) => {
     const mapped = mapOfflineResults(rawList);
     return offlineFilter ? mapped.filter(offlineFilter) : mapped;
   };
+
+  // Normaliser fleirval-artsgrupper dersom fleire er oppgitt
+  const normalizedGroups = Array.isArray(options.speciesGroups)
+    ? [...new Set(options.speciesGroups.map((g) => String(g ?? '').trim()).filter(Boolean))]
+    : null;
+
+  if (normalizedGroups && normalizedGroups.length > 1) {
+    const groupMetaMap = await resolveSpeciesGroupMetaMap();
+    const nn = userLanguage === 'nn';
+
+    const perGroupResults = await Promise.all(
+      normalizedGroups.map(async (gid) => {
+        const meta = groupMetaMap.get(gid) || null;
+        const groupIcon = meta?.icon || (gid === '8' ? '🦉' : '');
+        const groupName = meta ? (nn ? (meta.nameNn || meta.nameNb) : (meta.nameNb || meta.nameNn)) : '';
+        const tagItem = (item) => ({
+          ...item,
+          speciesGroupId: String(item.speciesGroupId || gid),
+          ...(groupIcon ? { _groupIcon: groupIcon, _groupName: groupName, _showGroupIcon: true } : {}),
+        });
+
+        try {
+          if (gid === '8') {
+            const birds = filterOffline(await searchOfflineSpecies(q, includeSubtaxa, userLanguage));
+            return birds.map(tagItem);
+          }
+
+          const gFile = meta?.hasOfflineSpecies && meta?.speciesFile
+            ? meta.speciesFile
+            : await resolveOfflineSpeciesFile(gid);
+
+          if (gFile && typeof speciesOffline.searchOfflineGroupSpecies === 'function') {
+            const localHits = filterOffline(
+              await speciesOffline.searchOfflineGroupSpecies(gid, q, includeSubtaxa, userLanguage, { speciesFile: gFile })
+            );
+            return localHits.map(tagItem);
+          }
+
+          if (!forceOffline && q.length >= 2) {
+            const aoData = await withTimeout(fetchAoSpecies(q, includeSubtaxa, gid), 10000);
+            const enriched = await enrichAoSpeciesResults(aoData, { speciesGroup: gid });
+            return enriched.map(tagItem);
+          }
+        } catch {
+          // Éi gruppe som feilar skal aldri stoppa søk i dei andre gruppene
+        }
+        return [];
+      })
+    );
+
+    const combined = perGroupResults.flat();
+    const ranked = combineAndRankMultiGroupResults(q, combined, userLanguage);
+    return {
+      results: ranked,
+      source: ranked.length ? 'offline' : 'offline_empty',
+      hasOfflineList: true,
+      multiGroup: true,
+    };
+  }
+
+  const speciesGroup = (normalizedGroups && normalizedGroups.length === 1)
+    ? normalizedGroups[0]
+    : String(options.speciesGroup || '8');
+  const erFugl = speciesGroup === '8';
+  const speciesFile = erFugl ? '/data/norske_arter.json' : await resolveOfflineSpeciesFile(speciesGroup);
+  const hasOfflineList = Boolean(speciesFile);
 
   if (erFugl) {
     // Fuglesøk skal haldast strengt til Norgeslista (norske_arter.json) —
@@ -796,12 +952,19 @@ export async function fetchResults(term, state, dom, callbacks) {
   dom.emptyMsgEl.style.display = 'none';
 
   const includeSubtaxa = Boolean(document.getElementById('include-subtaxa')?.checked);
-  const speciesGroup = String((callbacks.getSpeciesGroup && callbacks.getSpeciesGroup()) || '8');
-  const erFugl = speciesGroup === '8';
+  const pageSpeciesGroup = String((callbacks.getSpeciesGroup && callbacks.getSpeciesGroup()) || '8');
+  const activeGroups = typeof callbacks.getSpeciesGroups === 'function'
+    ? callbacks.getSpeciesGroups()
+    : getActiveSearchGroupIds(pageSpeciesGroup);
+  const speciesGroup = (Array.isArray(activeGroups) && activeGroups.length === 1)
+    ? String(activeGroups[0])
+    : pageSpeciesGroup;
+  const erFugl = (!Array.isArray(activeGroups) || activeGroups.length <= 1) && speciesGroup === '8';
 
   const res = await sokArter(q, {
     includeSubtaxa,
     speciesGroup,
+    ...(Array.isArray(activeGroups) && activeGroups.length > 0 ? { speciesGroups: activeGroups } : {}),
     onAoStart: () => {
       callbacks.updateStatus('loading', t('species.searching_ao'));
     },
@@ -827,7 +990,9 @@ export async function fetchResults(term, state, dom, callbacks) {
   if (res.source === 'offline_empty') {
     dom.emptyMsgEl.style.display = 'block';
     const forceOffline = localStorage.getItem('forceOfflineSpecies') === '1';
-    if (erFugl && !forceOffline) {
+    if (res.multiGroup) {
+      dom.emptyMsgEl.textContent = t('species.no_offline_hits');
+    } else if (erFugl && !forceOffline) {
       dom.emptyMsgEl.textContent = t('species.no_norgeslisten_hits');
     } else {
       dom.emptyMsgEl.textContent = (res.hasOfflineList ?? erFugl) ? t('species.no_offline_hits') : t('species.offline_birds_only');
