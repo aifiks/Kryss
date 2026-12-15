@@ -67,7 +67,9 @@ lov til å slette noe brukeren alt ser.
 - [storage.js:loadMedobs], [storage.js:saveMedobs],
   [storage.js:defaultCoObservers] — medobservatører.
 - [storage.js:saveActivityPills] / [storage.js:loadActivityPills] med
-  [storage.js:ACTIVITY_SHORT_SUGGESTIONS] — konfigurerbare aktivitetspills.
+  [storage.js:suggestActivityShort] / [storage.js:isAutoSuggestedShort] /
+  [storage.js:loadShortMaxLen] — konfigurerbare aktivitetspills og forslag til
+  kortnamn (maks 1–5 teikn).
 - [storage.js:saveAoSearchRadius] / [storage.js:loadAoSearchRadius],
   [storage.js:saveLocationSortMode] / [storage.js:loadLocationSortMode],
   [storage.js:saveAoDirectAutoClear] / [storage.js:loadAoDirectAutoClear],

@@ -49,7 +49,7 @@ import { getAllOfflineLocations, isOfflineMode, fetchLocationsWithNetworkMode } 
 import { initRullehint, oppdaterRullehint } from './pill-rullehint.js?v=v1.75.5';
 import { setupPillsDragToScroll } from './observation-commit.js?v=v1.75.5';
 import { showOfflineNotAvailableDialog } from './ui.js?v=v1.75.13';
-import { utlosFlytteVibrasjon, FLYTT_VIBRASJON_MS } from './haptics.js?v=0.10.2';
+import { utlosFlytteVibrasjon, FLYTT_VIBRASJON_MS } from './haptics.js?v=0.11.0';
 
 const FELT_DEFAULT_MAP_CENTER = { lat: 59.7963, lon: 5.1995 };
 let leafletLoadPromise = null;

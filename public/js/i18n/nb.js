@@ -1358,6 +1358,7 @@ export default {
   'settings.storage.sync_error': '❌ Kunne ikke synkronisere offline-områder: {msg}',
   'settings.storage.cleared': '✅ Alle nedlastede lokaliteter og kartfliser er slettet.',
   'settings.storage.clear_error': '❌ Feil ved sletting av offline-data: {msg}',
+  'settings.pills.short_max_label': 'Maks lengde',
   'settings.pills.short_placeholder': 'Kort',
   'settings.pills.short_title': 'Kort navn på knappen (maks 5 tegn). Tomt = fullt navn.',
   'settings.pills.remove_title': 'Fjern aktivitet',

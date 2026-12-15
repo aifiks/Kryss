@@ -173,16 +173,33 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.10.2" />
+    <link rel="stylesheet" href="/style.css?v=0.11.0" />
   </head>
   <body>
-    <script src="/js/theme.js?v=0.10.2"></script>
+    <script src="/js/theme.js?v=0.11.0"></script>
     <div class="shell">
       <div class="card">
         <header>
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.11.0</span>
+            <span class="version-date">2026-12-15</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li>Ny nedtrekksmeny «Maks lengd» (1–5) ved «Føreslå forkortingar» i innstillingane. Valet blir hugsa mellom økter og styrer kor mange teikn dei føreslåtte forkortingane får.</li>
+          </ul>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>«Føreslå forkortingar» lagar no forkortingar med store bokstavar etter faste reglar: aktivitetar på eitt ord får berre 1 bokstav (t.d. Rastande → R), og aktivitetar på fleire ord får første bokstav frå kvart ord, opp til vald maks lengd. Spesialreglar gjeld for «Trekkjande mot &lt;retning&gt;» (t.d. TSA), «Lokkelyd, andre lydar» (L), «Song/spel i hekketid og passande hekkebiotop» (SIH), «Song/spel, ikkje hekking» (SSI) og «Revir, ikkje hekking» (RIH).</li>
+            <li>Knappen byter no ut tidlegare automatiske forslag når du endrar maks lengd, men kortnamn du har skrive sjølv blir aldri overskrivne.</li>
+            <li>Rydda opp i innstillingane: fjerna boksar inni boksar, slik at skjermbreidda blir betre utnytta på mobil. Seksjonane er no flate og skilde med overskrifter og tynne skiljelinjer.</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">

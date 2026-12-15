@@ -86,7 +86,10 @@ Rastende
 Pill-knappene kan vise et kort navn i stedet for fullt aktivitetsnavn:
 - Kortnavnet er **kun visning** – klikk matcher fortsatt på fullt `label` mot `<select>`.
 - Ved forkortelse settes `title` = fullt navn (tooltip).
-- I innstillinger finnes en **«Foreslå forkortelser»**-knapp som fyller inn kuraterte kortnavn for standard-aktivitetene (`ACTIVITY_SHORT_SUGGESTIONS` i `storage.js`, nøklet på `value`). Den fyller kun **tomme** felt, så egne kortnavn overskrives ikke.
+- I innstillinger finnes en **«Foreslå forkortelser»**-knapp med ein nedtrekksmeny for **maks lengde** (1–5 tegn, standard 3, husket mellom økter). Forslagene lages av `suggestActivityShort()` i `storage.js` og er alltid med store bokstaver:
+  - **Grunnregel:** aktiviteter på ett ord får alltid 1 bokstav (Rastende → `R`). Aktiviteter på flere ord får første bokstav fra hvert ord (delt på mellomrom og `/`, komma og andre skilletegn ignoreres), avkortet til valgt maks lengde.
+  - **Spesialregler:** «Trekkende mot `<retning>`» utelater «mot» og beholder hele retningen (`TSØ`/`TSA`, avkortet kun hvis maks lengde < 3). «Lokkelyd, øvrige lyder» blir alltid `L`. «Sang/spill i hekketid og passende hekkebiotop» blir `SIH` ved maks lengde 3. «Sang/spill, ikke hekking» (`SSI`) og «Revir, ikke hekking» (`RIH`) følger grunnregelen.
+  - Knappen fyller **tomme** felt og bytter ut tidligere automatiske forslag (`isAutoSuggestedShort()`), men egne kortnavn overskrives aldri.
 - Brukeren kan når som helst redigere eller skrive egne kortnavn.
 
 ### Migrering

@@ -1,5 +1,13 @@
 # Endringslogg – Kryss
 
+## [0.11.0] - 2026-12-15
+### Lagt til
+- Ny nedtrekksmeny «Maks lengd» (1–5) ved «Føreslå forkortingar» i innstillingane. Valet blir hugsa mellom økter og styrer kor mange teikn dei føreslåtte forkortingane får.
+### Endra
+- «Føreslå forkortingar» lagar no forkortingar med store bokstavar etter faste reglar: aktivitetar på eitt ord får berre 1 bokstav (t.d. Rastande → R), og aktivitetar på fleire ord får første bokstav frå kvart ord, opp til vald maks lengd. Spesialreglar gjeld for «Trekkjande mot <retning>» (t.d. TSA), «Lokkelyd, andre lydar» (L), «Song/spel i hekketid og passande hekkebiotop» (SIH), «Song/spel, ikkje hekking» (SSI) og «Revir, ikkje hekking» (RIH).
+- Knappen byter no ut tidlegare automatiske forslag når du endrar maks lengd, men kortnamn du har skrive sjølv blir aldri overskrivne.
+- Rydda opp i innstillingane: fjerna boksar inni boksar, slik at skjermbreidda blir betre utnytta på mobil. Seksjonane er no flate og skilde med overskrifter og tynne skiljelinjer.
+
 ## [0.10.2] - 2026-12-15
 ### Retta
 - Forbetra vibrasjon på Android/Chrome PWA (t.d. Samsung Galaxy S25) ved aktivering av dra-og-slepp for artsgrupper og aktivitetssnøggknappar: tydelegare vibrasjonspuls (65 ms), prøv-igjen-mekanisme som ikkje blir avbroten av peikarrørsle før første fullførte trykk, og fjerning av nettlesaren sin eigen touch-dra på snøggknappane.

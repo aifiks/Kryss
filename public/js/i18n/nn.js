@@ -1357,6 +1357,7 @@ export default {
   'settings.storage.sync_error': '❌ Kunne ikkje synkronisera offline-område: {msg}',
   'settings.storage.cleared': '✅ Alle nedlasta lokalitetar og kartfliser er sletta.',
   'settings.storage.clear_error': '❌ Feil ved sletting av offline-data: {msg}',
+  'settings.pills.short_max_label': 'Maks lengd',
   'settings.pills.short_placeholder': 'Kort',
   'settings.pills.short_title': 'Kort namn på knappen (maks 5 teikn). Tomt = fullt namn.',
   'settings.pills.remove_title': 'Fjern aktivitet',

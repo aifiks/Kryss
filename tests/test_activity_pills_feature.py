@@ -58,7 +58,8 @@ def test_settings_imports_correct_modules():
 
     assert 'loadActivityPills' in content
     assert 'saveActivityPills' in content
-    assert 'ACTIVITY_SHORT_SUGGESTIONS' in content
+    assert 'suggestActivityShort' in content
+    assert 'short-max-len' in content
     assert re.search(r'import\s*\{[^}]*loadActivities[^}]*\}\s*from', content) is not None
 
 

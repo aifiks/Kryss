@@ -979,23 +979,114 @@ export function discoveryMethodBokmalName(label) {
 }
 
 /**
- * Kuraterte forkortelses-forslag for standard-aktivitetene, nøklet på value.
- * Brukes av «Foreslå forkortelser»-knappen i innstillinger. Maks 5 tegn.
+ * Gamle, kuraterte forkortelses-forslag (nøkla på value, inntil 5 tegn).
+ * Blir ikkje lenger foreslått, men vert brukt til å kjenna att kortnamn som
+ * eit tidlegare forslag har fylt inn, slik at «Foreslå forkortelser» kan
+ * byta dei ut utan å overskriva kortnamn brukaren har skrive sjølv.
  */
-export const ACTIVITY_SHORT_SUGGESTIONS = {
-  '': 'Ingen',   // Ikke oppgitt
-  '23': 'Stasj', // Stasjonær
-  '22': 'Rast',  // Rastende
-  '24': 'Overf', // Overflygende
-  '25': 'Nær',   // Næringssøkende
-  '32': 'Trekk', // Trekkende
-  '52': 'Sang',  // Sang/spill
-  '57': 'Svøm',  // Svømmende
-  '86': 'Hvil',  // Hvilende
-  '80': 'Drek',  // Drektig hunn
-  '85': 'Unge',  // Hunn med unge(r)
-  '27': 'Lyd'    // Lokkelyd, øvrige lyder
+const LEGACY_ACTIVITY_SHORT_SUGGESTIONS = {
+  '': 'Ingen', '23': 'Stasj', '22': 'Rast', '24': 'Overf', '25': 'Nær',
+  '32': 'Trekk', '52': 'Sang', '57': 'Svøm', '86': 'Hvil', '80': 'Drek',
+  '85': 'Unge', '27': 'Lyd'
 };
+
+export const ACTIVITY_SHORT_MAX_DEFAULT = 3;
+export const ACTIVITY_SHORT_MAX_LIMIT = 5;
+const ACTIVITY_SHORT_MAX_KEY = 'activityShortMaxLen_v1';
+
+function clampShortMax(n) {
+  const v = parseInt(n, 10);
+  if (!Number.isFinite(v)) return ACTIVITY_SHORT_MAX_DEFAULT;
+  return Math.min(ACTIVITY_SHORT_MAX_LIMIT, Math.max(1, v));
+}
+
+/**
+ * Foreslår kortnamn (alltid store bokstavar) for ein aktivitet.
+ *
+ * Grunnregel: Aktivitetar på eitt ord får berre 1 bokstav. Aktivitetar på
+ * fleire ord får første bokstav frå kvart ord (delt på mellomrom og «/»,
+ * komma og andre skiljeteikn vert ignorerte), avkorta til `maxLen`.
+ *
+ * Spesialreglar (overstyrer grunnregelen):
+ * - «Trekkande mot <retning>»: «mot» vert utelate og heile retninga vert
+ *   behalden (t.d. «TSA», «TNV»), avkorta til `maxLen`.
+ * - «Lokkelyd, øvrige/andre lydar»: alltid «L».
+ * - «Song/spel i hekketid og passande hekkebiotop»: «Song/spel» tel som eitt
+ *   ord, slik at ein får «SIH» ved maks lengd 3.
+ *
+ * Grunnregelen gir elles «SSI» for «Song/spel, ikkje hekking» og «RIH» for
+ * «Revir, ikkje hekking» ved maks lengd 3.
+ *
+ * @param {string} label - Visningsnamn (nynorsk eller bokmål) på aktiviteten.
+ * @param {number|string} [maxLen=3] - Maks tal teikn (1–5).
+ * @param {string} [value=''] - AO-aktivitetskode, brukt til sikrare treff på spesialreglar.
+ * @returns {string}
+ */
+export function suggestActivityShort(label, maxLen = ACTIVITY_SHORT_MAX_DEFAULT, value = '') {
+  const max = clampShortMax(maxLen);
+  const text = String(label ?? '').trim();
+  if (!text) return '';
+  const code = String(value ?? '').trim();
+  const upper = (str) => str.toLocaleUpperCase('nb');
+
+  if (code === '27' || /^lokkelyd/i.test(text)) return 'L';
+
+  const direction = text.match(/^trekk\S*\s+mot\s+(\S+)/i);
+  if (direction) {
+    const dir = direction[1].replace(/[^\p{L}]/gu, '');
+    return upper('T' + dir).slice(0, max);
+  }
+
+  const letters = text
+    .split(/[\s/]+/)
+    .map((word) => (word.match(/\p{L}/u) || [''])[0])
+    .filter(Boolean);
+
+  if (code === '19' || /^(sang|song)\/(spill|spel)\s+i\s+hekketid/i.test(text)) {
+    letters.splice(1, 1); // «Sang/spill» tel som eitt ord
+  }
+
+  if (letters.length === 0) return '';
+  if (letters.length === 1) return upper(letters[0]);
+  return upper(letters.join('')).slice(0, max);
+}
+
+/**
+ * Er gjeldande kortnamn tomt eller eit tidlegare automatisk forslag (for ein
+ * av maks lengdene 1–5, eller det gamle kuraterte forslaget)? Då kan eit nytt
+ * forslag trygt byta det ut. Eigne kortnamn gir `false`.
+ * @param {string} current
+ * @param {string} label
+ * @param {string} [value='']
+ * @returns {boolean}
+ */
+export function isAutoSuggestedShort(current, label, value = '') {
+  const cur = String(current ?? '').trim();
+  if (!cur) return true;
+  if (cur === LEGACY_ACTIVITY_SHORT_SUGGESTIONS[String(value ?? '')]) return true;
+  for (let n = 1; n <= ACTIVITY_SHORT_MAX_LIMIT; n++) {
+    if (suggestActivityShort(label, n, value) === cur) return true;
+  }
+  return false;
+}
+
+/** Les valt maks lengd (1–5) for «Foreslå forkortelser». Standard er 3. */
+export function loadShortMaxLen() {
+  try {
+    return clampShortMax(localStorage.getItem(ACTIVITY_SHORT_MAX_KEY));
+  } catch (e) {
+    return ACTIVITY_SHORT_MAX_DEFAULT;
+  }
+}
+
+/** Lagre valt maks lengd (1–5) for «Foreslå forkortelser». */
+export function saveShortMaxLen(n) {
+  try {
+    localStorage.setItem(ACTIVITY_SHORT_MAX_KEY, String(clampShortMax(n)));
+  } catch (e) {
+    console.warn('Kunne ikke lagre maks lengde for forkortelser', e);
+  }
+}
 
 const ACTIVITY_PILLS_MAMMALS_KEY = 'activityPills_mammals_v1';
 

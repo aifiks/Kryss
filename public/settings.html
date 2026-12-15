@@ -10,23 +10,43 @@
     <link rel="manifest" href="/manifest.json">
     <link rel="stylesheet" href="style.css?v=0.5.0" />
       <style>
+        /* Flat layout: éi ytre ramme på desktop, ingen boksar inni boksar.
+           Seksjonane vert skilde av overskrifter og tynne skiljelinjer. */
         .settings-card {
-          background: var(--card-bg, #111827);
-          border-radius: 16px;
-          padding: 24px 18px 18px 18px;
           max-width: 680px;
-          width: calc(100% - 32px);
-          margin: 32px auto 0 auto;
-          box-shadow: 0 8px 32px rgba(30,40,60,0.13);
+          width: 100%;
+          box-sizing: border-box;
+          margin: 12px auto 0 auto;
+          padding: 8px 20px 20px 20px;
+          overflow: visible;
         }
         body.theme-light {
           background: #ffffff !important;
           color: #1a1a1a !important;
         }
+        body .settings-card,
+        body.felt-side .settings-card,
         body.theme-light .settings-card {
-          background: #ffffff !important;
-          border: 1px solid #e2e8f0 !important;
-          box-shadow: 0 4px 12px rgba(0,0,0,0.08) !important;
+          background: transparent !important;
+          border: none !important;
+          border-radius: 0 !important;
+          box-shadow: none !important;
+          backdrop-filter: none !important;
+          -webkit-backdrop-filter: none !important;
+        }
+        @media (min-width: 720px) {
+          body .settings-card,
+          body.felt-side .settings-card,
+          body.theme-light .settings-card {
+            border: 1px solid rgba(148,163,184,0.18) !important;
+            border-radius: 12px !important;
+          }
+        }
+        @media (max-width: 719px) {
+          .settings-card {
+            margin-top: 4px;
+            padding: 4px 14px 20px 14px;
+          }
         }
         body.theme-light input[type="text"],
         body.theme-light input[type="password"],
@@ -42,7 +62,18 @@
           display: flex;
           align-items: center;
           justify-content: space-between;
-          margin-bottom: 18px;
+          margin-bottom: 8px;
+          padding: 14px 0 0 0;
+          border-top: 1px solid rgba(148,163,184,0.14);
+        }
+        body.felt-side .settings-row,
+        body.theme-light .settings-row {
+          background: transparent !important;
+          border: none !important;
+          border-top: 1px solid rgba(148,163,184,0.14) !important;
+          border-radius: 0 !important;
+          padding: 14px 0 0 0 !important;
+          margin-bottom: 8px !important;
         }
         .settings-label {
           font-size: 1.08em;
@@ -136,9 +167,9 @@
           gap: 8px;
           align-items: center;
           width: 100%;
-          padding: 4px;
+          padding: 2px 0;
           border-radius: 8px;
-          background: rgba(255, 255, 255, 0.02);
+          background: transparent;
           border: 1px solid transparent;
           transition: background 0.15s, border-color 0.15s, transform 0.15s, box-shadow 0.15s;
         }
@@ -186,15 +217,9 @@
         }
         /* Offline taleattkjenning (NB-Whisper) */
         .whisper-box {
-          margin: 0 0 20px 0;
-          padding: 14px 16px;
-          border-radius: 10px;
-          background: rgba(148, 163, 184, 0.08);
-          border: 1px solid rgba(148, 163, 184, 0.18);
-        }
-        body.theme-light .whisper-box {
-          background: #f8fafc;
-          border-color: #e2e8f0;
+          margin: 0 0 12px 0;
+          padding: 14px 0 6px 0;
+          border-top: 1px solid rgba(148, 163, 184, 0.14);
         }
         .whisper-header {
           display: flex;
@@ -317,7 +342,7 @@
   </head>
   <body style="margin:0;min-height:100vh;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:radial-gradient(circle at top,#1f2937 0,#020617 55%);color:var(--text,#e5e7eb);padding:6px 0 0 0;">
     <script src="/js/theme.js"></script>
-    <div class="settings-card" style="background:linear-gradient(145deg,rgba(15,23,42,0.96),rgba(15,23,42,0.92));border-radius:10px;border:1px solid rgba(148,163,184,0.12);box-shadow:0 12px 28px rgba(15,23,42,0.72),0 0 0 1px rgba(15,23,42,0.9);padding:24px 32px 24px 32px;overflow:visible;backdrop-filter:blur(14px);">
+    <div class="settings-card">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
         <h2 style="margin:0;" data-i18n="settings.title">Innstillinger</h2>
         <a href="/" style="color:#3b82f6;text-decoration:none;font-size:0.9rem;padding:6px 12px;border-radius:8px;" data-i18n="settings.back_link">← Tilbake</a>
@@ -388,7 +413,7 @@
             <span class="slider"></span>
           </label>
         </div>
-        <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:18px;" data-i18n="settings.thumb_kb.desc">
+        <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:12px;" data-i18n="settings.thumb_kb.desc">
           Viser appens eget tommeltastatur ved artssøk i Tommel-layout. Slå av for å bruke telefonens eget tastatur.
         </div>
       </div>
@@ -400,7 +425,7 @@
           <span class="slider"></span>
         </label>
       </div>
-      <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:18px;" data-i18n="settings.private_sites.desc">
+      <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:12px;" data-i18n="settings.private_sites.desc">
         Viser andres private lokasjoner på kartet og i lokasjonsforslaget. Av som standard – i tettbygde strøk blir det ellers uoversiktlig. Dine egne lokaliteter vises alltid.
       </div>
 
@@ -408,14 +433,14 @@
         <a href="/varsler.html" style="color:#3b82f6;text-decoration:underline;font-size:0.95em;" data-i18n="settings.notifications_link">🔔 Varsler — få beskjed på telefonen når det kommer nyheter</a>
       </div>
 
-      <div id="storage-management-section" style="margin-top:8px;margin-bottom:22px;padding:16px 0;border-top:1px solid rgba(148,163,184,0.12);border-bottom:1px solid rgba(148,163,184,0.12);">
+      <div id="storage-management-section" style="margin-top:8px;margin-bottom:12px;padding:14px 0;border-top:1px solid rgba(148,163,184,0.14);border-bottom:1px solid rgba(148,163,184,0.14);">
         <h3 style="margin:0 0 4px 0;font-size:1em;color:var(--text,#e5e7eb);" data-i18n="settings.storage.heading">Lagring / Offline-data</h3>
         <p style="font-size:0.82em;color:var(--muted,#aaa);margin:0 0 10px 0;" data-i18n="settings.storage.desc">
           Oversikt over lagrede lokaliteter og kartfliser på denne enheten. Du kan oppdatere dine lagrede
           offline-områder med ferske lokaliteter og manglende kartfliser, eller tømme alt offline-innhold.
         </p>
         <div id="offline-storage-stats" data-i18n="settings.storage.loading"
-          style="margin-bottom:12px;padding:10px 12px;border-radius:8px;background:rgba(148,163,184,0.1);border:1px solid rgba(148,163,184,0.22);font-size:0.88em;color:var(--text,#e5e7eb);">
+          style="margin-bottom:12px;font-size:0.88em;color:var(--text,#e5e7eb);">
           Laster lagringsoversikt …
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -455,6 +480,16 @@
                   style="padding: 8px 16px; background: var(--accent); color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 0.95em;">
             + Legg til aktivitet
           </button>
+          <label for="short-max-len" data-i18n="settings.pills.short_max_label"
+                 style="align-self: center; font-size: 0.95em; color: var(--text);">Maks lengde</label>
+          <select id="short-max-len" aria-label="Maks lengde på forkortelser" data-i18n-attr="aria-label:settings.pills.short_max_label"
+                  style="align-self: center; width: 64px; padding: 8px; border-radius: 6px; border: 1px solid rgba(148,163,184,0.45); background: rgba(15,23,42,0.95); color: var(--text); font-size: 1em;">
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3" selected>3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+          </select>
           <button id="suggest-short-names" data-i18n="settings.pills.suggest_btn"
                   style="padding: 8px 16px; background: transparent; color: var(--text); border: 1px solid var(--accent); border-radius: 6px; cursor: pointer; font-size: 0.95em;">
             Foreslå forkortelser
@@ -477,7 +512,7 @@
           <span class="slider"></span>
         </label>
       </div>
-      <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:18px;" data-i18n="settings.force_offline.desc">
+      <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:12px;" data-i18n="settings.force_offline.desc">
         Når denne er på, brukes kun den lokale artslisten (ingen søk mot Artsobservasjoner).
       </div>
 
@@ -488,7 +523,7 @@
           <span class="slider"></span>
         </label>
       </div>
-      <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:18px;" data-i18n="settings.allow_estimated_count.desc">
+      <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:12px;" data-i18n="settings.allow_estimated_count.desc">
         Viser en avkrysningsboks «ca» rett under antall-feltet, som legger kommentaren «Estimert antal» på registreringen. Av som standard.
       </div>
 
@@ -499,7 +534,7 @@
           <span class="slider"></span>
         </label>
       </div>
-      <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:18px;" data-i18n="settings.round_time_5.desc">
+      <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:12px;" data-i18n="settings.round_time_5.desc">
         Når du registrerer i felt, får funnet klokkeslettet rundet opp eller ned til nærmeste 5 minutter, for eksempel 14:32 til 14:30. Klokkeslett du skriver inn selv ved etterregistrering, endres ikke. Av som standard.
       </div>
 
@@ -510,11 +545,11 @@
           <span class="slider"></span>
         </label>
       </div>
-      <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:18px;" data-i18n="settings.allow_unknown_count.desc">
+      <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:12px;" data-i18n="settings.allow_unknown_count.desc">
         Viser en avkrysningsboks «Ukjent antall» rett under antall-feltet, slik at antall-feltet kan stå tomt. Nyttig for gamle funn uten kjent antall, eller automatiske lyttestasjoner. Av som standard.
       </div>
 
-      <div style="margin-top:24px;padding-top:18px;border-top:1px solid rgba(148,163,184,0.12);">
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid rgba(148,163,184,0.14);">
         <h3 style="margin:0 0 4px 0;font-size:1em;color:var(--text,#e5e7eb);" data-i18n="settings.backup.heading">Sikkerhetskopi</h3>
         <p style="font-size:0.82em;color:var(--muted,#aaa);margin:0 0 14px 0;" data-i18n-html="settings.backup.desc">
           Observasjonene dine lagres bare i denne nettleseren. Last ned en sikkerhetskopi (JSON-fil)
@@ -538,7 +573,7 @@
         <div id="backup-status" style="display:none;margin-top:8px;padding:10px;border-radius:8px;font-size:0.85em;"></div>
       </div>
 
-      <div style="margin-top:24px;padding-top:20px;border-top:1px solid rgba(148,163,184,0.12);">
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid rgba(148,163,184,0.14);">
         <h3 style="margin:0 0 4px 0;font-size:1em;color:var(--text,#e5e7eb);" data-i18n="settings.feedback.heading">Tilbakemelding</h3>
         <p style="margin:0 0 10px 0;color:var(--muted,#9ca3af);font-size:0.85em;" data-i18n="settings.feedback.desc">Fant du en feil, eller har du et ønske? Vi vil gjerne høre fra deg.</p>
         <a href="/feedback.html" data-i18n="settings.feedback.btn"
@@ -576,7 +611,7 @@
     <script type="module">
       import { fjernOverforingssesjon } from './js/arbeidsliste-sesjon.js';
       import { apneInnhentetListe, lagreInnhentetKopi, lesInnhentetListe, lukkInnhentetListe } from './js/arbeidsliste-lokal.js';
-      import { loadActivityPills, saveActivityPills, ACTIVITY_SHORT_SUGGESTIONS, activityDisplayName, activityBokmalName } from './js/storage.js?v=v1.75.5';
+      import { loadActivityPills, saveActivityPills, suggestActivityShort, isAutoSuggestedShort, loadShortMaxLen, saveShortMaxLen, activityDisplayName, activityBokmalName } from './js/storage.js?v=v1.75.5';
       import { loadActivities, loadSpeciesGroupsIndex, loadSpeciesGroupLists, fetchAoSitesByBounds, hasActiveAoLogin, ensureAoTokens, getCachedPrivateSites } from './js/api.js?v=v1.75.5';
       import { shouldShowOthersPrivateSites } from './js/location.js?v=v1.75.5';
       import {
@@ -912,15 +947,27 @@
           return activities.find((a) => a.selected) || activities[0];
         }
 
-        // «Foreslå forkortelser»: fyll inn kuraterte kortnavn for standard-aktiviteter.
-        // Fyller kun tomme felt, så egne kortnavn ikke overskrives.
+        // Maks lengde for forslag (1–5). Valet blir husket mellom økter.
+        const shortMaxSelect = document.getElementById('short-max-len');
+        shortMaxSelect.value = String(loadShortMaxLen());
+        shortMaxSelect.addEventListener('change', () => {
+          saveShortMaxLen(parseInt(shortMaxSelect.value, 10));
+        });
+
+        // «Foreslå forkortelser»: lag kortnavn (store bokstavar) etter reglane i
+        // suggestActivityShort() og valt maks lengde. Tomme felt og tidlegare
+        // automatiske forslag blir fylte inn/bytte ut, men kortnamn du har
+        // skrive sjølv blir aldri overskrivne.
         document.getElementById('suggest-short-names').addEventListener('click', () => {
+          const maxLen = parseInt(shortMaxSelect.value, 10) || 3;
           container.querySelectorAll('.pill-config-row').forEach(row => {
             const select = row.querySelector('select');
             const shortInput = row.querySelector('.pill-short-input');
-            const value = select.options[select.selectedIndex].value;
-            const suggestion = ACTIVITY_SHORT_SUGGESTIONS[value];
-            if (suggestion && !shortInput.value.trim()) {
+            const option = select.options[select.selectedIndex];
+            const label = option.textContent;
+            const value = option.value;
+            const suggestion = suggestActivityShort(label, maxLen, value);
+            if (suggestion && isAutoSuggestedShort(shortInput.value, label, value)) {
               shortInput.value = suggestion;
             }
           });
@@ -1057,7 +1104,7 @@
         shortInput.maxLength = 5;
         shortInput.placeholder = t('settings.pills.short_placeholder');
         shortInput.title = t('settings.pills.short_title');
-        shortInput.style.cssText = 'width: 72px; flex-shrink: 0; padding: 8px; border-radius: 6px; border: 1px solid rgba(148,163,184,0.45); background: rgba(15,23,42,0.95); color: var(--text); font-size: 1em;';
+        shortInput.style.cssText = 'width: 84px; flex-shrink: 0; padding: 8px; border-radius: 6px; border: 1px solid rgba(148,163,184,0.45); background: rgba(15,23,42,0.95); color: var(--text); font-size: 1em;';
         if (pill && pill.short) {
           shortInput.value = pill.short;
         }
