@@ -20,7 +20,8 @@ describe('Android temafarge, knapperad og trykkmarkering', () => {
   it('manifest.json og HTML-sider brukar ikkje generisk blå theme-color og støttar edge-to-edge', () => {
     const manifest = JSON.parse(read('public/manifest.json'));
     const pkg = JSON.parse(read('package.json'));
-    expect(manifest.theme_color).toBe('#ffffff');
+    expect(manifest.background_color).toBe('#1a1a18');
+    expect(manifest.theme_color).toBe('#1a1a18');
 
     for (const htmlFile of ['public/index.html', 'public/arter.html']) {
       const html = read(htmlFile);
