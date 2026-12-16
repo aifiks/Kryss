@@ -464,6 +464,64 @@ describe('species-group-nav – artsgruppemeny utan unødig rulling', () => {
     expect(vibrateMock).toHaveBeenCalledTimes(3);
   });
 
+  it('spegler ugle-emojien (is-flipped / is-bird) når fugl er vald, men ikkje for andre artsgrupper', async () => {
+    currentMockGroups = [
+      { id: '8', nameNb: 'Fugler', nameNn: 'Fuglar', icon: '🦉', enabled: true },
+      { id: '11', nameNb: 'Pattedyr', nameNn: 'Pattedyr', icon: '🦌', enabled: true },
+      { id: '9', nameNb: 'Amfibier og reptiler', nameNn: 'Amfibium og reptil', icon: '🐸', enabled: true },
+    ];
+
+    // 1. Init med fugl ('8')
+    await initArtsgruppeVelger({ currentGroupId: '8', triggerBtn, iconEl });
+    expect(iconEl.textContent).toBe('🦉');
+    expect(iconEl.classList.contains('is-flipped')).toBe(true);
+    expect(triggerBtn.classList.contains('is-bird')).toBe(true);
+    expect(triggerBtn.classList.contains('is-non-bird')).toBe(false);
+
+    // 2. Init med pattedyr ('11') -> ikkje spegvend
+    await initArtsgruppeVelger({ currentGroupId: '11', triggerBtn, iconEl });
+    expect(iconEl.textContent).toBe('🦌');
+    expect(iconEl.classList.contains('is-flipped')).toBe(false);
+    expect(triggerBtn.classList.contains('is-bird')).toBe(false);
+    expect(triggerBtn.classList.contains('is-non-bird')).toBe(true);
+
+    // 3. Multi-modus med Fugl som primær og Pattedyr som sekundær (🦉 + 🦌)
+    localStorage.setItem(MULTI_SELECT_SPECIES_GROUPS_KEY, '1');
+    localStorage.setItem(CHECKED_SPECIES_GROUPS_KEY, JSON.stringify(['8', '11']));
+    await initArtsgruppeVelger({ currentGroupId: '8', triggerBtn, iconEl });
+    expect(iconEl.textContent).toBe('🦉');
+    expect(iconEl.classList.contains('is-flipped')).toBe(true);
+    let badgeEl = triggerBtn.querySelector('.species-group-multi-label.is-emoji');
+    expect(badgeEl).not.toBeNull();
+    expect(badgeEl.textContent).toBe('🦌');
+    expect(badgeEl.classList.contains('is-flipped')).toBe(false);
+
+    // 4. Multi-modus med Pattedyr som primær og Fugl som sekundær (🦌 + 🦉)
+    localStorage.setItem(ORDER_SPECIES_GROUPS_KEY, JSON.stringify(['11', '8', '9']));
+    localStorage.setItem(CHECKED_SPECIES_GROUPS_KEY, JSON.stringify(['11', '8']));
+    await initArtsgruppeVelger({ currentGroupId: '11', triggerBtn, iconEl });
+    expect(iconEl.textContent).toBe('🦌');
+    expect(iconEl.classList.contains('is-flipped')).toBe(false);
+    badgeEl = triggerBtn.querySelector('.species-group-multi-label.is-emoji');
+    expect(badgeEl).not.toBeNull();
+    expect(badgeEl.textContent).toBe('🦉');
+    expect(badgeEl.classList.contains('is-flipped')).toBe(true);
+
+    // 5. Byt attende til Fugl i enkeltval
+    localStorage.removeItem(MULTI_SELECT_SPECIES_GROUPS_KEY);
+    localStorage.removeItem(ORDER_SPECIES_GROUPS_KEY);
+    await initArtsgruppeVelger({ currentGroupId: '8', triggerBtn, iconEl });
+    expect(iconEl.textContent).toBe('🦉');
+    expect(iconEl.classList.contains('is-flipped')).toBe(true);
+    expect(triggerBtn.classList.contains('is-bird')).toBe(true);
+    expect(triggerBtn.classList.contains('is-non-bird')).toBe(false);
+
+    // 6. CSS-regel for transform: scaleX(-1) finst i 3-layout.css
+    const css = fs.readFileSync(path.resolve(__dirname, '../../public/css/3-layout.css'), 'utf-8');
+    expect(css).toContain('transform: scaleX(-1)');
+    expect(css).toContain('.species-group-toggle:not(.is-non-bird) #species-group-icon');
+  });
+
   it('held avkryssingsboks og tekst på same rad for Andrehandsopplysning i både index.html og arter.html', () => {
     for (const rel of ['../../public/index.html', '../../public/arter.html']) {
       const html = fs.readFileSync(path.resolve(__dirname, rel), 'utf-8');

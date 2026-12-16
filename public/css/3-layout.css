@@ -345,6 +345,32 @@ header {
   pointer-events: none;
 }
 
+#species-group-icon {
+  display: inline-block;
+  line-height: 1;
+  transform: none;
+  transition: transform var(--transition-fast, 120ms ease);
+}
+
+/* Spegvend ugle-emojien oppe til høgre når artsgruppe fugl er valt, slik at ugla ser inn mot senter i staden for ut mot skjermkanten */
+.species-group-toggle:not(.is-non-bird) #species-group-icon,
+.species-group-toggle.is-bird #species-group-icon,
+.species-group-toggle #species-group-icon.is-flipped,
+.species-group-toggle .species-group-multi-label.is-emoji.is-flipped {
+  display: inline-block;
+  transform: scaleX(-1);
+}
+
+.species-group-toggle.is-non-bird #species-group-icon:not(.is-flipped) {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #species-group-icon {
+    transition: none !important;
+  }
+}
+
 .species-group-menu-item:hover,
 .species-group-menu-item:focus-visible,
 .species-group-menu-customize:hover,
