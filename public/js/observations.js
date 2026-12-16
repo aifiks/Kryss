@@ -299,6 +299,13 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
         sendtMerke.title = t('obs.already_sent');
         sendtMerke.setAttribute('aria-label', t('obs.already_sent'));
         primaryLine.appendChild(sendtMerke);
+      } else if (obs.ao3PendingConfirm) {
+        const ventarMerke = document.createElement('span');
+        ventarMerke.className = 'obs-ao3-pending-badge';
+        ventarMerke.textContent = '⏳';
+        ventarMerke.title = 'Sendt til AO3 – ventar på stadfesting';
+        ventarMerke.setAttribute('aria-label', 'Sendt til AO3 – ventar på stadfesting');
+        primaryLine.appendChild(ventarMerke);
       }
       // Viser at det er lagt inn en kommentar (offentlig og/eller privat) —
       // ellers er det usynlig i lista at noen har skrevet noe via blyant-ikonet.
@@ -641,10 +648,10 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
   if (buttons.exportBtn) buttons.exportBtn.disabled = false;
   if (buttons.copyBtn) buttons.copyBtn.disabled = false;
   if (buttons.copyOpenBtn) buttons.copyOpenBtn.disabled = false;
-  if (buttons.copyAo3Btn) buttons.copyAo3Btn.disabled = false;
+  if (buttons.copyAo3Btn) buttons.copyAo3Btn.disabled = buttons.copyAo3Btn.dataset?.ao3Blocked === 'true';
   if (buttons.shareBtn) buttons.shareBtn.disabled = false;
   if (buttons.clearBtn) buttons.clearBtn.disabled = false;
-  if (buttons.aoDirectBtn) buttons.aoDirectBtn.disabled = false;
+  if (buttons.aoDirectBtn) buttons.aoDirectBtn.disabled = buttons.aoDirectBtn.dataset?.ao3Blocked === 'true';
   if (buttons.obsListToolbar) buttons.obsListToolbar.style.display = 'flex';
   if (buttons.showAllOnMapBtn) buttons.showAllOnMapBtn.disabled = false;
 }

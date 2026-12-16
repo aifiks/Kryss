@@ -48,7 +48,7 @@ import { updateSectionStates, pulseSearchFieldAndFocus, syncPairGenderOption } f
 // nettleseren hans hadde en cachet species-search.js fra v1.53.24.
 import { fetchResults, renderResults, chooseItem, updateSubtaxaCheckboxState } from './species-search.js?v=0.15.1';
 import { commitObservation, renderActivityPills } from './observation-commit.js?v=0.15.1';
-import { handleExport, handleCopy, handleCopyAndOpen, handleCopyAo3, handleClear, handleDirectSend, oppdaterAoKoHint, aoSendingPagar }
+import { handleExport, handleCopy, handleCopyAndOpen, handleCopyAo3, handleClear, handleDirectSend, oppdaterAoKoHint, aoSendingPagar, maybeRunAo3PreflightOnView, syncAo3PendingConfirmBanner }
   from './export-operations.js?v=0.15.1';
 import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.3.3';
 import { openShareDialog } from './share.js';
@@ -414,6 +414,8 @@ function doRenderObservations() {
   oppdaterListeTeller();
   oppdaterSendTomHint();
   oppdaterOverforingsknapper?.();
+  syncAo3PendingConfirmBanner(appState.observations, dom, { ...callbacks, showToast });
+  maybeRunAo3PreflightOnView(appState.observations, dom);
 }
 
 /**
@@ -1556,7 +1558,7 @@ function setupEventListeners() {
   if (dom.exportBtn) dom.exportBtn.addEventListener('click', () => handleExport(appState.observations, dom));
   if (dom.copyBtn) dom.copyBtn.addEventListener('click', () => handleCopy(appState.observations, dom));
   if (dom.copyOpenBtn) dom.copyOpenBtn.addEventListener('click', () => handleCopyAndOpen(appState.observations, dom));
-  if (dom.copyAo3Btn) dom.copyAo3Btn.addEventListener('click', () => handleCopyAo3(appState.observations, dom));
+  if (dom.copyAo3Btn) dom.copyAo3Btn.addEventListener('click', () => handleCopyAo3(appState.observations, dom, callbacks));
   if (dom.shareBtn) dom.shareBtn.addEventListener('click', () => openShareDialog(appState.observations));
   kobleAo2HjelpeKnapper();
   if (dom.clearBtn) dom.clearBtn.addEventListener('click', () => handleClear(appState.observations, dom, callbacks));

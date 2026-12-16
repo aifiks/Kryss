@@ -69,6 +69,8 @@ import {
   handleDirectSend,
   oppdaterAoKoHint,
   aoSendingPagar,
+  maybeRunAo3PreflightOnView,
+  syncAo3PendingConfirmBanner,
 } from './export-operations.js?v=0.15.1';
 import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.3.3';
 import { openShareDialog } from './share.js';
@@ -512,6 +514,8 @@ function doRenderObservations() {
     dom.sendEmptyHint.style.display = tom ? 'block' : 'none';
   }
   oppdaterOverforingsknapper?.();
+  syncAo3PendingConfirmBanner(appState.observations, dom, { ...getCallbacks(), showToast });
+  maybeRunAo3PreflightOnView(appState.observations, dom);
 }
 
 function berikObservasjonerMedNynorsk() {
@@ -871,7 +875,7 @@ function setupEventListeners() {
   }
 
   if (dom.copyAo3Btn) {
-    dom.copyAo3Btn.addEventListener('click', () => handleCopyAo3(appState.observations, dom));
+    dom.copyAo3Btn.addEventListener('click', () => handleCopyAo3(appState.observations, dom, getCallbacks()));
   }
   kobleAo2HjelpeKnapper();
 

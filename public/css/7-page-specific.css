@@ -1971,6 +1971,9 @@ body.theme-light #search:disabled::placeholder {
         display: flex;
         flex-direction: column;
         width: min(360px, calc(100% - 16px));
+        max-height: calc(100vh - 16px);
+        max-height: calc(100dvh - 16px);
+        overflow: hidden;
         padding: 14px 16px 12px;
         border: 1px solid rgba(59, 130, 246, 0.6);
         border-radius: 14px;
@@ -2084,6 +2087,7 @@ body.theme-light #search:disabled::placeholder {
         flex: 1 1 auto;
         min-height: 0;
         overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
         overscroll-behavior: contain;
         touch-action: pan-y;
       }

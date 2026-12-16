@@ -65,6 +65,7 @@ const STATIC_ASSETS = [
 '/js/whisper-worker.js',
 '/js/whisper-settings-ui.js',
 '/js/ao-status.js',
+'/js/ao3-health.js',
 '/img/nyhet-raskt-kart.jpg',
 '/img/ao-favicon.png',
 '/img/vipe-logo.png',
