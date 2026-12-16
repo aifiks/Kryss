@@ -787,26 +787,55 @@ describe('omvisingas 20 steg og i18n', () => {
     expect(counter()).toBe('1/20');
   });
 
-  it('steg 10: lyser berre opp rullekroppen i fase A og berre Lat att-knappen i fase B, aldri botnmenyen', () => {
+  it('steg 10: held kortet øvst og heile dialogboksen udimma i fase A og fase B, med ring på rullekropp og Lat att, og ryddar stilar', () => {
     vi.useFakeTimers();
     const adapter = createMockAdapter();
+    const extraModal = document.getElementById('extra-fields-modal');
+    const extraDialog = document.querySelector('#extra-fields-modal > div');
+    extraModal.style.alignItems = 'center';
+    extraDialog.style.maxHeight = '85vh';
+
     startTour({ startAt: 9, adapter });
     expect(counter()).toBe('10/20');
 
-    // Fase A: kortet øvst med data-place="above", 1 ring rundt #extra-fields-scroll-body (under kortet)
+    const maskCoversDialog = () => {
+      const dr = extraDialog.getBoundingClientRect();
+      const cuts = Array.from(document.querySelectorAll('#kt-cut rect[fill="#000"]')).map((el) => ({
+        left: parseFloat(el.getAttribute('x')),
+        top: parseFloat(el.getAttribute('y')),
+        right: parseFloat(el.getAttribute('x')) + parseFloat(el.getAttribute('width')),
+        bottom: parseFloat(el.getAttribute('y')) + parseFloat(el.getAttribute('height')),
+      }));
+      return cuts.some((c) => c.left <= dr.left && c.top <= dr.top && c.right >= dr.right && c.bottom >= dr.bottom);
+    };
+
+    // Fase A: kortet øvst med data-place="above", dialogen plassert under kortet og udimma i SVG-maska
     const card = document.querySelector('.kt-card');
     expect(card.dataset.place).toBe('above');
+    expect(parseFloat(card.style.top)).toBe(8);
+    expect(extraModal.style.alignItems).toBe('flex-start');
+    expect(parseFloat(extraDialog.style.marginTop)).toBeGreaterThanOrEqual(190);
+    expect(parseFloat(extraDialog.style.maxHeight)).toBeGreaterThan(140);
+    expect(maskCoversDialog()).toBe(true);
+
     const ringsA = Array.from(document.querySelectorAll('.kt-ring'));
     expect(ringsA).toHaveLength(1);
     const ringATop = parseFloat(ringsA[0].style.top);
     const ringABottom = ringATop + parseFloat(ringsA[0].style.height);
     expect(ringABottom).toBeLessThan(786); // Ikkje botnmenyen
 
-    // Rull til botn -> Fase B: berre 1 ring rundt #extra-fields-close-btn (764..806), ikkje botnmenyen
+    // Rull til botn -> Fase B: kortet held seg øvst, heile dialogen framleis udimma og klikkbar, berre 1 ring rundt Lat att
     const scrollBody = document.getElementById('extra-fields-scroll-body');
     scrollBody.scrollTop = 800;
     scrollBody.dispatchEvent(new Event('scroll'));
     vi.advanceTimersByTime(50);
+
+    expect(card.dataset.place).toBe('above');
+    expect(parseFloat(card.style.top)).toBe(8);
+    expect(maskCoversDialog()).toBe(true);
+
+    const blockersB = Array.from(document.querySelectorAll('.kt-blocker'));
+    expect(blockersB.some((b) => parseFloat(b.style.top) === 0 && parseFloat(b.style.height) <= 24)).toBe(true);
 
     const ringsB = Array.from(document.querySelectorAll('.kt-ring'));
     expect(ringsB).toHaveLength(1);
@@ -814,6 +843,14 @@ describe('omvisingas 20 steg og i18n', () => {
     const ringBHeight = parseFloat(ringsB[0].style.height);
     expect(ringBTop).toBeGreaterThanOrEqual(750);
     expect(ringBHeight).toBeLessThan(80);
+
+    // Lukking av dialogen gjenopprettar inline-stilane på modal og dialogboks
+    document.getElementById('extra-fields-close-btn').click();
+    vi.advanceTimersByTime(200);
+    expect(counter()).toBe('11/20');
+    expect(extraModal.style.alignItems).toBe('center');
+    expect(extraDialog.style.marginTop).toBe('');
+    expect(extraDialog.style.maxHeight).toBe('85vh');
   });
 
   it('steg 9 -> 10 -> Førre tilbake til steg 9 held seg på 9/20 sjølv når datoen alt er sett', () => {
@@ -828,6 +865,7 @@ describe('omvisingas 20 steg og i18n', () => {
     clickBtn('prev');
     vi.advanceTimersByTime(300);
     expect(counter()).toBe('9/20');
+    expect(document.querySelector('#extra-fields-modal > div').style.marginTop).toBe('');
   });
 
   it('held Liste/Send og Meny opne gjennom alle stega (med toggle-simulering som i felt-layout) og ryddar ved Førre', () => {
