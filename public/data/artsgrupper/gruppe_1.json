@@ -1,0 +1,114 @@
+{
+  "speciesGroupId": 1,
+  "name": "Karplanter",
+  "activities": [],
+  "stages": [
+    {
+      "value": "34",
+      "label": "Hvilestadium"
+    },
+    {
+      "value": "35",
+      "label": "Knoppskyting"
+    },
+    {
+      "value": "36",
+      "label": "Fullt utviklede blad"
+    },
+    {
+      "value": "37",
+      "label": "Blomsterknopper"
+    },
+    {
+      "value": "38",
+      "label": "Blomstring"
+    },
+    {
+      "value": "39",
+      "label": "Avblomstret"
+    },
+    {
+      "value": "40",
+      "label": "I frukt"
+    },
+    {
+      "value": "54",
+      "label": "Frukt-/frøspredning"
+    },
+    {
+      "value": "41",
+      "label": "Gulnende løv/blad"
+    },
+    {
+      "value": "42",
+      "label": "Bladfelling, visner"
+    },
+    {
+      "value": "43",
+      "label": "Vinterstander"
+    }
+  ],
+  "genders": [
+    {
+      "value": "1",
+      "label": "Hann"
+    },
+    {
+      "value": "2",
+      "label": "Hunn"
+    },
+    {
+      "value": "6",
+      "label": "Tvekjønnet"
+    }
+  ],
+  "units": [
+    {
+      "value": "1",
+      "label": "Planter"
+    },
+    {
+      "value": "19",
+      "label": "Tuer"
+    },
+    {
+      "value": "2",
+      "label": "Skudd/stilker/strå"
+    },
+    {
+      "value": "15",
+      "label": "Busker"
+    },
+    {
+      "value": "18",
+      "label": "Trær"
+    },
+    {
+      "value": "6",
+      "label": "m2"
+    },
+    {
+      "value": "7",
+      "label": "dm2"
+    },
+    {
+      "value": "8",
+      "label": "cm2"
+    }
+  ],
+  "discoveryMethods": [],
+  "determinationMethods": [
+    {
+      "value": "1",
+      "label": "Mikroskopert"
+    },
+    {
+      "value": "2",
+      "label": "Gensekvensering"
+    },
+    {
+      "value": "3",
+      "label": "Miljø-DNA"
+    }
+  ]
+}

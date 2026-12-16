@@ -1,0 +1,82 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = path.resolve(__dirname, '../..');
+const helpHtml = fs.readFileSync(path.join(ROOT, 'public/help.html'), 'utf-8');
+const swJs = fs.readFileSync(path.join(ROOT, 'public/sw.js'), 'utf-8');
+const feltCss = fs.readFileSync(path.join(ROOT, 'public/css/8-felt-layout.css'), 'utf-8');
+const nbJs = fs.readFileSync(path.join(ROOT, 'public/js/i18n/nb.js'), 'utf-8');
+const nnJs = fs.readFileSync(path.join(ROOT, 'public/js/i18n/nn.js'), 'utf-8');
+
+describe('Hjelpesida (public/help.html)', () => {
+  it('viser farga vipe-logo frilagd i mørk modus og forskyve litt til venstre i både bokmål og nynorsk og mellomlagrar han i Service Worker', () => {
+    const matches = helpHtml.match(/src="\/assets\/aistudio\/Kryss-vipe_b967cb90\.png"/g) || [];
+    expect(matches).toHaveLength(2);
+    expect(helpHtml).toMatch(/\.help-logo\s*\{[^}]*background:\s*transparent;[^}]*transform:\s*translateX\(-20px\);/);
+    expect(helpHtml).not.toMatch(/\.help-logo\s*\{[^}]*background:\s*#ffffff;/);
+    expect(helpHtml).toMatch(/\.help-logo-wrap\s*\{[^}]*linear-gradient\(to bottom/);
+    expect(helpHtml).toMatch(/\.help-logo-wrap\s*\{[^}]*radial-gradient/);
+    expect(helpHtml).not.toContain('/img/vipe-logo.png');
+    expect(helpHtml).not.toContain('image_c6967b99');
+    expect(swJs).toContain("'/assets/aistudio/Kryss-vipe_b967cb90.png'");
+  });
+
+  it('sikrar leseleg kontrast for nøytrale tasteknappar i lyst/reint tema og held inline-lenkjer/ikon på éi linje i kom-i-gang-stega', () => {
+    expect(helpHtml).toMatch(/body\.theme-light code\s*\{[^}]*color:\s*#141412;/);
+    expect(helpHtml).toMatch(/body\.theme-light\.theme-clean code\s*\{[^}]*color:\s*#111827;/);
+    expect(helpHtml).toContain('.qs-step > div > strong:first-child');
+    expect(helpHtml).not.toMatch(/^\s*\.qs-step strong\s*\{/m);
+  });
+
+  it('viser berre den samla modus-/nettverkskapselen (9px hjørne) og rett farge for etterregistrering', () => {
+    const capsuleMatches = helpHtml.match(/class="help-mode-capsule"/g) || [];
+    expect(capsuleMatches).toHaveLength(2);
+    expect(helpHtml).toMatch(/\.help-mode-pill\s*\{[^}]*border-radius:\s*9px 0 0 9px;/);
+    expect(helpHtml).toContain('Etterreg. (gul/oransje)');
+    expect(helpHtml).not.toContain('Etterreg. (gul)');
+  });
+
+  it('brukar appen sitt eige ikonsett og samsvarar med GUI-plasseringar', () => {
+    expect(helpHtml).toContain('ic-detaljer-grid');
+    expect(helpHtml).toContain('ic-list-send');
+    expect(helpHtml).toContain('ic-login-demo');
+    expect(helpHtml).not.toContain('Detaljer ▾');
+    expect(helpHtml).not.toContain('Detaljar ▾');
+    expect(helpHtml).not.toContain('🕐');
+    expect(helpHtml).not.toContain('oppe til venstre på kartet');
+    expect(helpHtml).not.toContain('☰ Meny');
+  });
+
+  it('forklarer private lokalitetar med eigne lokalitetar og andre artsgrupper i både bokmål og nynorsk', () => {
+    expect(helpHtml).toContain('Hvorfor private lokaliteter?');
+    expect(helpHtml).toContain('Kvifor private lokalitetar?');
+    expect(helpHtml).toContain('andre artsgrupper enn fugl');
+    expect(helpHtml).not.toContain('Denne funksjonaliteten vart fjerna');
+  });
+
+  it('skildrar begge vegane for å oppretta ny lokalitet i samsvar med GUI og held bokmål fritt for Detaljar', () => {
+    const bokmalDel = helpHtml.split('<template id="help-card-nn">')[0];
+    expect(bokmalDel).not.toContain('Detaljar');
+    expect(bokmalDel).not.toContain('⋯-menyen');
+    expect(helpHtml).toContain('Punktobservasjon');
+    expect(helpHtml).toContain('25–500 m');
+  });
+});
+
+describe('Innloggingsmerke i toppheader og lenkje på Tidlegare sende', () => {
+  it('viser #ao-status-dot i tommel-layout med liten grøn sirkel for pålogga brukar', () => {
+    expect(feltCss).not.toMatch(/body\.layout-tommel\.page-report\s+#ao-status-dot\s*\{\s*display:\s*none/m);
+    expect(feltCss).toMatch(/body\.layout-tommel\.page-report\s+\.app-header\s+#ao-status-dot\s*\{[^}]*display:\s*inline-flex;/);
+    expect(feltCss).toMatch(/body\.layout-tommel\.page-report\s+\.app-header\s+#ao-status-dot\.online\s*\{[^}]*background:\s*var\(--felt-positive\);/);
+  });
+
+  it('lenkjer sendt.not_logged_in til innloggingssida (/profil.html) på både bokmål og nynorsk', () => {
+    const nbLine = nbJs.match(/'sendt\.not_logged_in':[^\n]+/)?.[0] || '';
+    const nnLine = nnJs.match(/'sendt\.not_logged_in':[^\n]+/)?.[0] || '';
+    expect(nbLine).toContain('href="/profil.html"');
+    expect(nnLine).toContain('href="/profil.html"');
+    expect(nbLine).not.toContain('/settings.html');
+    expect(nnLine).not.toContain('/settings.html');
+  });
+});

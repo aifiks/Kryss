@@ -1,0 +1,1442 @@
+<!doctype html>
+<html lang="nb">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Innstillinger – Kryss</title>
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="style.css?v=0.5.0" />
+      <style>
+        /* Flat layout: éi ytre ramme på desktop, ingen boksar inni boksar.
+           Seksjonane vert skilde av overskrifter og tynne skiljelinjer. */
+        .settings-card {
+          max-width: 680px;
+          width: 100%;
+          box-sizing: border-box;
+          margin: 12px auto 0 auto;
+          padding: 8px 20px 20px 20px;
+          overflow: visible;
+        }
+        body.theme-light {
+          background: #ffffff !important;
+          color: #1a1a1a !important;
+        }
+        body .settings-card,
+        body.felt-side .settings-card,
+        body.theme-light .settings-card {
+          background: transparent !important;
+          border: none !important;
+          border-radius: 0 !important;
+          box-shadow: none !important;
+          backdrop-filter: none !important;
+          -webkit-backdrop-filter: none !important;
+        }
+        @media (min-width: 720px) {
+          body .settings-card,
+          body.felt-side .settings-card,
+          body.theme-light .settings-card {
+            border: 1px solid rgba(148,163,184,0.18) !important;
+            border-radius: 12px !important;
+          }
+        }
+        @media (max-width: 719px) {
+          .settings-card {
+            margin-top: 4px;
+            padding: 4px 14px 20px 14px;
+          }
+        }
+        body.theme-light input[type="text"],
+        body.theme-light input[type="password"],
+        body.theme-light select {
+          background: #ffffff !important;
+          color: #1a1a1a !important;
+          border-color: #cbd5e1 !important;
+        }
+        body.theme-light .settings-label {
+          color: #1a1a1a !important;
+        }
+        .settings-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin-bottom: 8px;
+          padding: 14px 0 0 0;
+          border-top: 1px solid rgba(148,163,184,0.14);
+        }
+        body.felt-side .settings-row,
+        body.theme-light .settings-row {
+          background: transparent !important;
+          border: none !important;
+          border-top: 1px solid rgba(148,163,184,0.14) !important;
+          border-radius: 0 !important;
+          padding: 14px 0 0 0 !important;
+          margin-bottom: 8px !important;
+        }
+        .settings-label {
+          font-size: 1.08em;
+          color: var(--text, #e5e7eb);
+        }
+        .switch {
+          position: relative;
+          display: inline-block;
+          width: 48px;
+          height: 28px;
+        }
+        .switch input { display: none; }
+        .slider {
+          position: absolute;
+          cursor: pointer;
+          top: 0; left: 0; right: 0; bottom: 0;
+          border-radius: 28px;
+          transition: background 0.2s;
+        }
+        .slider:before {
+          position: absolute;
+          content: "";
+          height: 22px;
+          width: 22px;
+          left: 3px;
+          bottom: 3px;
+          background: #fff;
+          border-radius: 50%;
+          transition: transform 0.2s;
+        }
+        input:checked + .slider {
+          background: #3b82f6;
+        }
+        input:not(:checked) + .slider {
+          background: #6b7280;
+        }
+        input:checked + .slider:before {
+          transform: translateX(20px);
+        }
+        /* Segmentert tema-velger */
+        .theme-seg {
+          display: flex;
+          width: 100%;
+          max-width: 360px;
+          border: 1px solid var(--border-color-medium, rgba(148,163,184,0.35));
+          border-radius: 10px;
+          overflow: hidden;
+        }
+        .theme-seg-btn {
+          flex: 1;
+          padding: 11px 8px;
+          font-size: 0.95em;
+          font-family: inherit;
+          background: transparent;
+          color: var(--color-text, #e5e7eb);
+          border: none;
+          border-right: 1px solid var(--border-color-medium, rgba(148,163,184,0.35));
+          cursor: pointer;
+          transition: background 0.15s, color 0.15s;
+          -webkit-tap-highlight-color: transparent;
+        }
+        .theme-seg-btn:last-child { border-right: none; }
+        .theme-seg-btn[aria-checked="true"] {
+          background: var(--color-accent, #3b82f6);
+          color: #fff;
+          font-weight: 600;
+        }
+        .theme-seg-btn:not([aria-checked="true"]):hover {
+          background: var(--color-accent-soft, rgba(59,130,246,0.15));
+        }
+        #pills-species-group-seg {
+          flex-wrap: wrap;
+          max-width: 100%;
+          gap: 6px;
+          border: none;
+          border-radius: 0;
+          overflow: visible;
+        }
+        #pills-species-group-seg .theme-seg-btn {
+          flex: 1 1 auto;
+          min-height: 44px;
+          padding: 9px 12px;
+          border: 1px solid var(--border-color-medium, rgba(148,163,184,0.35));
+          border-radius: 10px;
+          white-space: nowrap;
+        }
+
+        /* Dra-og-slepp for aktivitetsknapper */
+        .pill-config-row {
+          display: flex;
+          gap: 8px;
+          align-items: center;
+          width: 100%;
+          padding: 2px 0;
+          border-radius: 8px;
+          background: transparent;
+          border: 1px solid transparent;
+          transition: background 0.15s, border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+        }
+        .pill-config-row.is-dragging {
+          opacity: 0.45;
+          background: rgba(59, 130, 246, 0.15);
+          border: 1px dashed #3b82f6;
+        }
+        .pill-config-row.is-touch-dragging {
+          opacity: 0.96;
+          background: #1e293b;
+          border: 1px solid #3b82f6;
+          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+          transform: scale(1.02);
+          z-index: 100;
+        }
+        body.theme-light .pill-config-row.is-touch-dragging {
+          background: #ffffff;
+          border-color: #3b82f6;
+          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+        }
+        .pill-drag-handle {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 32px;
+          height: 38px;
+          font-size: 1.35em;
+          color: var(--muted, #94a3b8);
+          cursor: grab;
+          user-select: none;
+          -webkit-user-select: none;
+          touch-action: none;
+          border-radius: 6px;
+          flex-shrink: 0;
+          transition: color 0.15s, background 0.15s;
+        }
+        .pill-drag-handle:hover,
+        .pill-drag-handle:active {
+          color: #3b82f6;
+          background: rgba(59, 130, 246, 0.12);
+        }
+        .pill-drag-handle:active {
+          cursor: grabbing;
+        }
+        /* Offline taleattkjenning (NB-Whisper) */
+        .whisper-box {
+          margin: 0 0 12px 0;
+          padding: 14px 0 6px 0;
+          border-top: 1px solid rgba(148, 163, 184, 0.14);
+        }
+        .whisper-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          flex-wrap: wrap;
+          margin-bottom: 6px;
+        }
+        .whisper-heading {
+          margin: 0;
+          font-size: 0.98em;
+          font-weight: 600;
+          color: var(--text, #e5e7eb);
+        }
+        body.theme-light .whisper-heading {
+          color: #0f172a;
+        }
+        .whisper-status-badge {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          font-size: 0.8em;
+          font-weight: 600;
+          padding: 3px 9px;
+          border-radius: 6px;
+          background: rgba(148, 163, 184, 0.16);
+          color: var(--muted, #94a3b8);
+        }
+        .whisper-status-dot {
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background: currentColor;
+          flex-shrink: 0;
+        }
+        .whisper-status-badge[data-status="downloading"] {
+          background: rgba(59, 130, 246, 0.16);
+          color: #60a5fa;
+        }
+        body.theme-light .whisper-status-badge[data-status="downloading"] {
+          color: #1d4ed8;
+        }
+        .whisper-status-badge[data-status="ready"] {
+          background: rgba(34, 197, 94, 0.16);
+          color: #4ade80;
+        }
+        body.theme-light .whisper-status-badge[data-status="ready"] {
+          color: #15803d;
+        }
+        .whisper-progress-track {
+          width: 100%;
+          height: 8px;
+          border-radius: 999px;
+          background: rgba(148, 163, 184, 0.22);
+          overflow: hidden;
+          margin-top: 10px;
+        }
+        .whisper-progress-fill {
+          height: 100%;
+          width: 0%;
+          background: linear-gradient(90deg, #3b82f6, #60a5fa);
+          border-radius: 999px;
+          transition: width 0.2s ease;
+        }
+        .whisper-progress-text {
+          margin-top: 6px;
+          font-size: 0.82em;
+          font-variant-numeric: tabular-nums;
+          color: var(--muted, #94a3b8);
+        }
+        .whisper-actions {
+          display: flex;
+          gap: 8px;
+          flex-wrap: wrap;
+          margin-top: 12px;
+        }
+        .whisper-btn-primary {
+          padding: 9px 15px;
+          border-radius: 8px;
+          border: none;
+          background: #3b82f6;
+          color: #ffffff;
+          font-size: 0.92em;
+          font-weight: 500;
+          cursor: pointer;
+        }
+        .whisper-btn-primary:disabled {
+          opacity: 0.6;
+          cursor: wait;
+        }
+        .whisper-btn-danger {
+          padding: 9px 15px;
+          border-radius: 8px;
+          border: 1px solid rgba(239, 68, 68, 0.45);
+          background: transparent;
+          color: #ef4444;
+          font-size: 0.92em;
+          font-weight: 500;
+          cursor: pointer;
+        }
+        .whisper-btn-danger:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+        }
+        .whisper-error {
+          display: none;
+          margin-top: 10px;
+          padding: 9px 11px;
+          border-radius: 8px;
+          background: rgba(239, 68, 68, 0.12);
+          border: 1px solid rgba(239, 68, 68, 0.35);
+          color: #f87171;
+          font-size: 0.84em;
+        }
+        body.theme-light .whisper-error {
+          color: #b91c1c;
+        }
+      </style>
+  </head>
+  <body style="margin:0;min-height:100vh;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:radial-gradient(circle at top,#1f2937 0,#020617 55%);color:var(--text,#e5e7eb);padding:6px 0 0 0;">
+    <script src="/js/theme.js"></script>
+    <div class="settings-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <h2 style="margin:0;" data-i18n="settings.title">Innstillinger</h2>
+        <a href="/" style="color:#3b82f6;text-decoration:none;font-size:0.9rem;padding:6px 12px;border-radius:8px;" data-i18n="settings.back_link">← Tilbake</a>
+      </div>
+
+      <div style="margin-bottom:18px;">
+        <a href="/profil.html" style="color:#3b82f6;text-decoration:underline;font-size:0.88em;" data-i18n="settings.profile_link">👤 AO-innlogging ligger nå på profilsiden</a>
+      </div>
+
+      <div class="settings-row">
+        <span class="settings-label" data-i18n="settings.tale.label">🎙️ Talesøk etter art og underart</span>
+        <label class="switch">
+          <input type="checkbox" id="tale-kommandoer" />
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:14px;" data-i18n="settings.tale.desc">
+        Viser mikrofonknapp i arts- og lokalitetsfeltet. Si et artsnavn, en underart eller en lokalitet for å søke lokalt og offline.
+      </div>
+
+      <section id="whisper-settings-section" class="whisper-box" aria-labelledby="whisper-heading">
+        <div class="whisper-header">
+          <h3 id="whisper-heading" class="whisper-heading" data-i18n="settings.whisper.heading">Offline talegjenkjenning</h3>
+          <span id="whisper-status-badge" class="whisper-status-badge" data-status="not_downloaded" role="status" aria-live="polite">
+            <span class="whisper-status-dot" aria-hidden="true"></span>
+            <span id="whisper-status-text" data-i18n="settings.whisper.status_not_downloaded">Ikke lastet ned</span>
+          </span>
+        </div>
+        <p style="margin:0;font-size:0.86em;line-height:1.45;color:var(--muted,#94a3b8);" data-i18n="settings.whisper.desc">
+          Last ned Nasjonalbibliotekets norske talemodell (NB-Whisper, ~180 MB) til enheten. Gir offline talegjenkjenning for norske dialekter, nynorsk og bokmål for både fuglearter og lokaliteter – uten internett eller serverkostnad.
+        </p>
+        <div id="whisper-size-info" style="display:none;margin-top:6px;font-size:0.8em;color:var(--muted,#94a3b8);"></div>
+        <div id="whisper-diag-info" style="display:none;margin-top:4px;font-size:0.78em;color:var(--muted,#94a3b8);"></div>
+        <div id="whisper-rec-diag-info" style="display:none;margin-top:4px;font-size:0.78em;color:var(--muted,#94a3b8);"></div>
+        <div id="whisper-models-list" class="whisper-models-list" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;"></div>
+        <div id="whisper-progress-wrap" style="display:none;" aria-live="polite">
+          <div class="whisper-progress-track">
+            <div id="whisper-progress-bar" class="whisper-progress-fill" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+          </div>
+          <div id="whisper-progress-text" class="whisper-progress-text"></div>
+        </div>
+        <div id="whisper-error-box" class="whisper-error" role="alert"></div>
+      </section>
+
+      <div class="settings-row" id="language-setting-row" style="flex-direction: column; align-items: flex-start; gap: 10px; display: flex;">
+        <span class="settings-label" data-i18n="settings.language.label">Språk</span>
+        <div class="theme-seg" id="lang-seg" role="radiogroup" aria-label="Språk" data-i18n-attr="aria-label:settings.language.label"></div>
+      </div>
+
+      <div class="settings-row" id="hand-setting-row" style="flex-direction: column; align-items: flex-start; gap: 10px; display: flex;">
+        <span class="settings-label" data-i18n="settings.hand.label">Tommelgrep (for Tommel-layout)</span>
+        <div class="theme-seg" id="hand-seg" role="radiogroup" aria-label="Tommelgrep" data-i18n-attr="aria-label:settings.hand.label">
+          <button type="button" class="theme-seg-btn" data-hand-value="left" role="radio" aria-checked="false" data-i18n="settings.hand.left">Venstre hånd</button>
+          <button type="button" class="theme-seg-btn" data-hand-value="right" role="radio" aria-checked="false" data-i18n="settings.hand.right">Høyre hånd</button>
+        </div>
+      </div>
+
+      <div id="thumb-kb-setting-wrap" style="display: none;">
+        <div class="settings-row">
+          <span class="settings-label" data-i18n="settings.thumb_kb.label">Tommeltastatur</span>
+          <label class="switch">
+            <input type="checkbox" id="thumb-kb-toggle" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:12px;" data-i18n="settings.thumb_kb.desc">
+          Viser appens eget tommeltastatur ved artssøk i Tommel-layout. Slå av for å bruke telefonens eget tastatur.
+        </div>
+      </div>
+
+      <div class="settings-row">
+        <span class="settings-label" data-i18n="settings.private_sites.label">Vis andres private lokasjoner</span>
+        <label class="switch">
+          <input type="checkbox" id="show-private-sites-on-map" />
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:12px;" data-i18n="settings.private_sites.desc">
+        Viser andres private lokasjoner på kartet og i lokasjonsforslaget. Av som standard – i tettbygde strøk blir det ellers uoversiktlig. Dine egne lokaliteter vises alltid.
+      </div>
+
+      <div style="margin-bottom:18px;">
+        <a href="/varsler.html" style="color:#3b82f6;text-decoration:underline;font-size:0.95em;" data-i18n="settings.notifications_link">🔔 Varsler — få beskjed på telefonen når det kommer nyheter</a>
+      </div>
+
+      <div id="storage-management-section" style="margin-top:8px;margin-bottom:12px;padding:14px 0;border-top:1px solid rgba(148,163,184,0.14);border-bottom:1px solid rgba(148,163,184,0.14);">
+        <h3 style="margin:0 0 4px 0;font-size:1em;color:var(--text,#e5e7eb);" data-i18n="settings.storage.heading">Lagring / Offline-data</h3>
+        <p style="font-size:0.82em;color:var(--muted,#aaa);margin:0 0 10px 0;" data-i18n="settings.storage.desc">
+          Oversikt over lagrede lokaliteter og kartfliser på denne enheten. Du kan oppdatere dine lagrede
+          offline-områder med ferske lokaliteter og manglende kartfliser, eller tømme alt offline-innhold.
+        </p>
+        <div id="offline-storage-stats" data-i18n="settings.storage.loading"
+          style="margin-bottom:12px;font-size:0.88em;color:var(--text,#e5e7eb);">
+          Laster lagringsoversikt …
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="sync-offline-areas-btn" data-i18n="settings.storage.sync_btn"
+            style="padding:10px 16px;border-radius:8px;border:none;background:#3b82f6;color:white;font-size:0.95em;cursor:pointer;">
+            🔄 Synkroniser offline-områder
+          </button>
+          <button type="button" id="clear-offline-data-btn" data-i18n="settings.storage.clear_btn"
+            style="padding:10px 16px;border-radius:8px;border:1px solid rgba(239,68,68,0.45);background:transparent;color:#ef4444;font-size:0.95em;cursor:pointer;">
+            🗑️ Slett offline-data
+          </button>
+        </div>
+        <div id="offline-sync-progress" role="status" aria-live="polite"
+          style="display:none;margin-top:10px;padding:10px 12px;border-radius:8px;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.3);font-size:0.85em;color:var(--text,#e5e7eb);">
+        </div>
+        <div id="offline-storage-status" style="display:none;margin-top:8px;padding:10px;border-radius:8px;font-size:0.85em;"></div>
+      </div>
+
+      <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 12px;">
+        <span class="settings-label" data-i18n="settings.pills.heading">Aktivitets-hurtigknapper (0-8)</span>
+        <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:8px;" data-i18n="settings.pills.desc">
+          Velg hvilke aktiviteter som vises som hurtigknapper. Maks 8. Dra i symbolet ⠿ for å endre rekkefølgen.
+          Skriv eventuelt et kort navn (maks 5 tegn) i «Kort»-feltet for mer kompakte knapper – tomt felt viser fullt navn.
+        </div>
+
+        <div class="theme-seg" id="pills-species-group-seg" role="radiogroup" aria-label="Artsgruppe for hurtigknapper" data-i18n-attr="aria-label:settings.pills.group_aria" style="width:100%;">
+          <button type="button" class="theme-seg-btn" data-pills-group="8" role="radio" aria-checked="true" data-i18n="settings.pills.group_birds">🦉 Fugl</button>
+          <button type="button" class="theme-seg-btn" data-pills-group="11" role="radio" aria-checked="false" data-i18n="settings.pills.group_mammals">🦌 Pattedyr</button>
+        </div>
+
+        <div id="activity-pills-config" style="width: 100%; display: flex; flex-direction: column; gap: 8px;">
+          <!-- Genereres dynamisk via JavaScript -->
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+          <button id="add-activity-pill" data-i18n="settings.pills.add_btn"
+                  style="padding: 8px 16px; background: var(--accent); color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 0.95em;">
+            + Legg til aktivitet
+          </button>
+          <label for="short-max-len" data-i18n="settings.pills.short_max_label"
+                 style="align-self: center; font-size: 0.95em; color: var(--text);">Maks lengde</label>
+          <select id="short-max-len" aria-label="Maks lengde på forkortelser" data-i18n-attr="aria-label:settings.pills.short_max_label"
+                  style="align-self: center; width: 64px; padding: 8px; border-radius: 6px; border: 1px solid rgba(148,163,184,0.45); background: rgba(15,23,42,0.95); color: var(--text); font-size: 1em;">
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3" selected>3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+          </select>
+          <button id="suggest-short-names" data-i18n="settings.pills.suggest_btn"
+                  style="padding: 8px 16px; background: transparent; color: var(--text); border: 1px solid var(--accent); border-radius: 6px; cursor: pointer; font-size: 0.95em;">
+            Foreslå forkortelser
+          </button>
+          <button id="save-activity-pills" data-i18n="settings.pills.save_btn"
+                  style="padding: 8px 16px; background: var(--accent); color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 0.95em;">
+            💾 Lagre
+          </button>
+          <span id="pills-saved-indicator" data-i18n="settings.pills.saved_indicator"
+                style="align-self: center; font-size: 0.9em; color: #22c55e; opacity: 0; transition: opacity 0.25s;">
+            ✓ Lagret
+          </span>
+        </div>
+      </div>
+
+      <div class="settings-row">
+        <span class="settings-label" data-i18n="settings.force_offline.label">Tving offline arts-søk</span>
+        <label class="switch">
+          <input type="checkbox" id="force-offline-species" />
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:12px;" data-i18n="settings.force_offline.desc">
+        Når denne er på, brukes kun den lokale artslisten (ingen søk mot Artsobservasjoner).
+      </div>
+
+      <div class="settings-row">
+        <span class="settings-label" data-i18n="settings.allow_estimated_count.label">Tillat estimert antall</span>
+        <label class="switch">
+          <input type="checkbox" id="allow-estimated-count" />
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:12px;" data-i18n="settings.allow_estimated_count.desc">
+        Viser en avkrysningsboks «ca» rett under antall-feltet, som legger kommentaren «Estimert antal» på registreringen. Av som standard.
+      </div>
+
+      <div class="settings-row">
+        <span class="settings-label" data-i18n="settings.round_time_5.label">Rund klokkeslett til nærmeste 5 minutter</span>
+        <label class="switch">
+          <input type="checkbox" id="round-time-5" />
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:12px;" data-i18n="settings.round_time_5.desc">
+        Når du registrerer i felt, får funnet klokkeslettet rundet opp eller ned til nærmeste 5 minutter, for eksempel 14:32 til 14:30. Klokkeslett du skriver inn selv ved etterregistrering, endres ikke. Av som standard.
+      </div>
+
+      <div class="settings-row">
+        <span class="settings-label"><span data-i18n="settings.allow_unknown_count.label">Tillat ukjent antall</span> <span class="ao2-tag-wrap"><span class="ao2-badge" data-i18n="ao2.badge">AO2</span><button type="button" class="ao2-help-btn" data-ao2-help="unknownCount" data-i18n-attr="aria-label:ao2.help_aria" aria-label="Mer informasjon om AO2-felt">?</button></span></span>
+        <label class="switch">
+          <input type="checkbox" id="allow-unknown-count" />
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:12px;" data-i18n="settings.allow_unknown_count.desc">
+        Viser en avkrysningsboks «Ukjent antall» rett under antall-feltet, slik at antall-feltet kan stå tomt. Nyttig for gamle funn uten kjent antall, eller automatiske lyttestasjoner. Av som standard.
+      </div>
+
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid rgba(148,163,184,0.14);">
+        <h3 style="margin:0 0 4px 0;font-size:1em;color:var(--text,#e5e7eb);" data-i18n="settings.backup.heading">Sikkerhetskopi</h3>
+        <p style="font-size:0.82em;color:var(--muted,#aaa);margin:0 0 14px 0;" data-i18n-html="settings.backup.desc">
+          Observasjonene dine lagres bare i denne nettleseren. Last ned en sikkerhetskopi (JSON-fil)
+          før du tømmer nettleserdata eller bytter enhet – og gjenopprett den ved behov.
+          Gjenoppretting <strong>erstatter</strong> lista som ligger i appen nå.
+        </p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="backup-download" data-i18n="settings.backup.download_btn"
+            style="padding:10px 16px;border-radius:8px;border:none;background:#3b82f6;color:white;font-size:0.95em;cursor:pointer;">
+            ⬇️ Last ned sikkerhetskopi
+          </button>
+          <button type="button" id="backup-innhentet" class="btn" style="display:none;" data-i18n="settings.backup.innhentet_btn">
+            Last ned innhentet liste
+          </button>
+          <button type="button" id="backup-restore" data-i18n="settings.backup.restore_btn"
+            style="padding:10px 16px;border-radius:8px;border:1px solid rgba(148,163,184,0.3);background:transparent;color:var(--text,#e5e7eb);font-size:0.95em;cursor:pointer;">
+            ⬆️ Gjenopprett fra fil
+          </button>
+          <input type="file" id="backup-file" accept="application/json,.json" style="display:none;" />
+        </div>
+        <div id="backup-status" style="display:none;margin-top:8px;padding:10px;border-radius:8px;font-size:0.85em;"></div>
+      </div>
+
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid rgba(148,163,184,0.14);">
+        <h3 style="margin:0 0 4px 0;font-size:1em;color:var(--text,#e5e7eb);" data-i18n="settings.feedback.heading">Tilbakemelding</h3>
+        <p style="margin:0 0 10px 0;color:var(--muted,#9ca3af);font-size:0.85em;" data-i18n="settings.feedback.desc">Fant du en feil, eller har du et ønske? Vi vil gjerne høre fra deg.</p>
+        <a href="/feedback.html" data-i18n="settings.feedback.btn"
+          style="display:inline-block;padding:10px 16px;border-radius:8px;border:1px solid rgba(148,163,184,0.3);background:transparent;color:var(--text,#e5e7eb);font-size:0.95em;text-decoration:none;">💬 Gi tilbakemelding</a>
+      </div>
+
+      <div style="margin-top:32px;text-align:center;">
+        <a href="/" style="color:#3b82f6;text-decoration:none;font-size:1.05em;" data-i18n="settings.back_link">← Tilbake</a>
+      </div>
+    </div>
+
+    <!-- Bekreftelsesmodal for sletting av offline-data -->
+    <div id="clear-offline-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="clear-offline-confirm-title"
+      style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.75);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;">
+      <div style="background:var(--card-bg,#0f172a);color:var(--text,#e5e7eb);border:1px solid rgba(239,68,68,0.45);border-radius:14px;max-width:420px;width:100%;padding:22px 20px;box-shadow:0 20px 40px rgba(0,0,0,0.45);">
+        <h3 id="clear-offline-confirm-title" data-i18n="settings.storage.clear_title" style="margin:0 0 10px 0;font-size:1.08em;color:#ef4444;">
+          ⚠️ Slett offline-data?
+        </h3>
+        <p id="clear-offline-confirm-text" data-i18n="settings.storage.clear_body" style="margin:0 0 18px 0;font-size:0.95em;line-height:1.45;color:var(--text,#e5e7eb);">
+          Er du sikker på at du vil slette alle nedlastede lokaliteter og kartlag? Dette kan ikke angres.
+        </p>
+        <div style="display:flex;gap:10px;justify-content:flex-end;">
+          <button type="button" id="clear-offline-cancel-btn" data-i18n="common.cancel"
+            style="padding:10px 16px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:transparent;color:var(--text,#e5e7eb);font-size:0.95em;cursor:pointer;">
+            Avbryt
+          </button>
+          <button type="button" id="clear-offline-confirm-btn" data-i18n="settings.storage.clear_confirm_btn"
+            style="padding:10px 16px;border-radius:8px;border:none;background:#ef4444;color:white;font-weight:600;font-size:0.95em;cursor:pointer;">
+            Ja, slett offline-data
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module">
+      import { fjernOverforingssesjon } from './js/arbeidsliste-sesjon.js';
+      import { apneInnhentetListe, lagreInnhentetKopi, lesInnhentetListe, lukkInnhentetListe } from './js/arbeidsliste-lokal.js';
+      import { loadActivityPills, saveActivityPills, suggestActivityShort, isAutoSuggestedShort, loadShortMaxLen, saveShortMaxLen, activityDisplayName, activityBokmalName } from './js/storage.js?v=v1.75.5';
+      import { loadActivities, loadSpeciesGroupsIndex, loadSpeciesGroupLists, fetchAoSitesByBounds, hasActiveAoLogin, ensureAoTokens, getCachedPrivateSites } from './js/api.js?v=v1.75.5';
+      import { shouldShowOthersPrivateSites } from './js/location.js?v=v1.75.5';
+      import {
+        getOfflineStorageStats,
+        syncOfflineAreas,
+        clearAllOfflineData,
+        clearAppCachesPreservingMapTiles,
+      } from './js/offline-db.js?v=v1.75.5';
+      import { t, applyTranslations, getLanguage, setLanguage, getAvailableLanguages } from './js/i18n.js?v=v1.75.5';
+      import { initWhisperSettingsUI } from './js/whisper-settings-ui.js';
+      initWhisperSettingsUI();
+
+      // Service Worker registreres og modus synkroniseres av offline-db.js (importert over).
+      if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+        const isDevHost = location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.hostname.startsWith('ais-dev-') || location.hostname.startsWith('ais-pre-');
+        if (isDevHost) {
+          let reloaded = false;
+          navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (reloaded) return;
+            reloaded = true;
+            window.location.reload();
+          });
+        }
+      }
+
+      applyTranslations();
+      document.documentElement.lang = getLanguage();
+      document.title = t('settings.page_title');
+
+      // Språkveljar (nn / nb)
+      const langSeg = document.getElementById('lang-seg');
+      function renderLangSetting() {
+        if (!langSeg) return;
+        const activeLang = getLanguage();
+        langSeg.innerHTML = '';
+        getAvailableLanguages().forEach(({ code, label }) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'theme-seg-btn';
+          btn.dataset.langValue = code;
+          btn.setAttribute('role', 'radio');
+          btn.setAttribute('aria-checked', code === activeLang ? 'true' : 'false');
+          btn.textContent = label;
+          btn.addEventListener('click', () => {
+            if (getLanguage() !== code) {
+              setLanguage(code);
+            }
+          });
+          langSeg.appendChild(btn);
+        });
+      }
+      renderLangSetting();
+      document.addEventListener('i18n:language-changed', () => {
+        document.documentElement.lang = getLanguage();
+        document.title = t('settings.page_title');
+        renderLangSetting();
+      });
+
+      // --- Lagring / Offline-data ---
+      const storageStatsEl = document.getElementById('offline-storage-stats');
+      const syncOfflineBtn = document.getElementById('sync-offline-areas-btn');
+      const clearOfflineBtn = document.getElementById('clear-offline-data-btn');
+      const syncProgressEl = document.getElementById('offline-sync-progress');
+      const storageStatusEl = document.getElementById('offline-storage-status');
+      const clearConfirmModal = document.getElementById('clear-offline-confirm-modal');
+      const clearCancelBtn = document.getElementById('clear-offline-cancel-btn');
+      const clearConfirmBtn = document.getElementById('clear-offline-confirm-btn');
+
+      function showOfflineStorageStatus(msg, isError = false) {
+        if (!storageStatusEl) return;
+        const l = document.body.classList.contains('theme-light');
+        const color = isError ? (l ? '#dc2626' : '#fca5a5') : (l ? '#16a34a' : '#86efac');
+        const bg = isError ? 'rgba(239,68,68,0.1)' : 'rgba(34,197,94,0.1)';
+        const bd = isError ? 'rgba(239,68,68,0.3)' : 'rgba(34,197,94,0.3)';
+        storageStatusEl.style.cssText = `display:block;margin-top:8px;padding:10px;border-radius:8px;font-size:0.85em;background:${bg};border:1px solid ${bd};color:${color};`;
+        storageStatusEl.textContent = msg;
+      }
+
+      async function refreshOfflineStorageStats() {
+        if (!storageStatsEl) return;
+        try {
+          const stats = await getOfflineStorageStats();
+          const areaOrd = stats.areasCount === 1 ? t('settings.storage.area_word_singular') : t('settings.storage.area_word_plural');
+          const areaPart = stats.areasCount > 0 ? t('settings.storage.area_part', { count: stats.areasCount, ord: areaOrd }) : '';
+          storageStatsEl.textContent = t('settings.storage.stats', { n: stats.locationsCount, area: areaPart, tiles: stats.tilesCount });
+        } catch {
+          storageStatsEl.textContent = t('settings.storage.stats_empty');
+        }
+      }
+
+      if (syncOfflineBtn) {
+        syncOfflineBtn.addEventListener('click', async () => {
+          syncOfflineBtn.disabled = true;
+          if (clearOfflineBtn) clearOfflineBtn.disabled = true;
+          if (storageStatusEl) storageStatusEl.style.display = 'none';
+          if (syncProgressEl) {
+            syncProgressEl.style.display = 'block';
+            syncProgressEl.textContent = t('settings.storage.sync_start');
+          }
+
+          try {
+            const summary = await syncOfflineAreas({
+              fetchSitesByBounds: fetchAoSitesByBounds,
+              checkLoggedIn: hasActiveAoLogin,
+              ensureTokens: ensureAoTokens,
+              getShowOthersPrivate: shouldShowOthersPrivateSites,
+              getPrivateSitesCache: getCachedPrivateSites,
+              onProgress: ({ areaIndex, totalAreas, phase, completedTiles, totalTiles }) => {
+                if (!syncProgressEl) return;
+                if (phase === 'locations') {
+                  syncProgressEl.textContent = t('settings.storage.sync_locations', { i: areaIndex, total: totalAreas });
+                } else {
+                  syncProgressEl.textContent = t('settings.storage.sync_tiles', { i: areaIndex, total: totalAreas, done: completedTiles, totalTiles });
+                }
+              },
+            });
+
+            await refreshOfflineStorageStats();
+
+            if (summary.syncedAreas === 0) {
+              showOfflineStorageStatus(t('settings.storage.sync_none'), false);
+            } else {
+              const ord = summary.syncedAreas === 1 ? t('settings.storage.area_word_singular') : t('settings.storage.area_word_plural');
+              showOfflineStorageStatus(
+                t('settings.storage.sync_done', { n: summary.syncedAreas, ord, locations: summary.totalLocations, tiles: summary.totalTilesCached }),
+                false,
+              );
+            }
+          } catch (err) {
+            showOfflineStorageStatus(t('settings.storage.sync_error', { msg: err.message || t('location.create_unknown_error') }), true);
+          } finally {
+            if (syncProgressEl) syncProgressEl.style.display = 'none';
+            syncOfflineBtn.disabled = false;
+            if (clearOfflineBtn) clearOfflineBtn.disabled = false;
+          }
+        });
+      }
+
+      function openClearOfflineModal() {
+        if (!clearConfirmModal) return;
+        clearConfirmModal.style.display = 'flex';
+        if (clearCancelBtn) clearCancelBtn.focus();
+      }
+
+      function closeClearOfflineModal() {
+        if (!clearConfirmModal) return;
+        clearConfirmModal.style.display = 'none';
+      }
+
+      if (clearOfflineBtn) {
+        // Sletter INGENTING direkte — viser alltid sikkerhetsmodal først
+        clearOfflineBtn.addEventListener('click', openClearOfflineModal);
+      }
+
+      if (clearCancelBtn) {
+        clearCancelBtn.addEventListener('click', closeClearOfflineModal);
+      }
+
+      if (clearConfirmModal) {
+        clearConfirmModal.addEventListener('click', (e) => {
+          if (e.target === clearConfirmModal) closeClearOfflineModal();
+        });
+      }
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && clearConfirmModal && clearConfirmModal.style.display === 'flex') {
+          closeClearOfflineModal();
+        }
+      });
+
+      if (clearConfirmBtn) {
+        clearConfirmBtn.addEventListener('click', async () => {
+          clearConfirmBtn.disabled = true;
+          try {
+            await clearAllOfflineData();
+            closeClearOfflineModal();
+            await refreshOfflineStorageStats();
+            showOfflineStorageStatus(t('settings.storage.cleared'), false);
+          } catch (err) {
+            closeClearOfflineModal();
+            showOfflineStorageStatus(t('settings.storage.clear_error', { msg: err.message || t('location.create_unknown_error') }), true);
+          } finally {
+            clearConfirmBtn.disabled = false;
+          }
+        });
+      }
+
+      refreshOfflineStorageStats();
+
+      let availableActivities = []; // Lastes inn ved init / gruppebytte
+      let activePillsGroup = '8';
+      const activitiesByGroup = {};
+      const defaultPillsByGroup = {};
+      let isInitializing = true;    // Undertrykk «✓ Lagret» under første render
+      let draggedRow = null;
+
+      async function getActivitiesForGroup(groupId) {
+        const gruppe = String(groupId || '8').trim();
+        if (!activitiesByGroup[gruppe]) {
+          if (gruppe !== '8') {
+            const lister = await loadSpeciesGroupLists(gruppe);
+            activitiesByGroup[gruppe] = Array.isArray(lister.activities) ? lister.activities : [];
+          } else {
+            activitiesByGroup[gruppe] = await loadActivities();
+          }
+        }
+        return activitiesByGroup[gruppe];
+      }
+
+      function updatePillsGroupLabels() {
+        const groupSeg = document.getElementById('pills-species-group-seg');
+        if (!groupSeg) return;
+        const nn = getLanguage() === 'nn';
+        groupSeg.querySelectorAll('[data-pills-group]').forEach((btn) => {
+          if (!btn.dataset.nameNb && !btn.dataset.nameNn) return;
+          const label = (nn ? btn.dataset.nameNn : btn.dataset.nameNb) || btn.dataset.nameNb || `Artsgruppe ${btn.dataset.pillsGroup}`;
+          btn.textContent = `${btn.dataset.icon || '🌿'} ${label}`;
+        });
+      }
+
+      async function initActivityPillsConfig() {
+        const container = document.getElementById('activity-pills-config');
+        const addBtn = document.getElementById('add-activity-pill');
+        const groupSeg = document.getElementById('pills-species-group-seg');
+
+        // Bygg artsgruppe-knapper dynamisk fra artsgruppe-registeret (kun grupper som har aktiviteter)
+        if (groupSeg) {
+          const index = await loadSpeciesGroupsIndex();
+          const enabledGroups = (index.groups || []).filter((g) => g && g.enabled);
+          const groupsWithActivities = [];
+          for (const g of enabledGroups) {
+            const gid = String(g.id);
+            const acts = await getActivitiesForGroup(gid);
+            if (acts.length > 0) groupsWithActivities.push(g);
+          }
+          if (groupsWithActivities.length > 0) {
+            groupSeg.innerHTML = '';
+            groupsWithActivities.forEach((g) => {
+              const gid = String(g.id);
+              if (Array.isArray(g.defaultPills)) defaultPillsByGroup[gid] = g.defaultPills;
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'theme-seg-btn';
+              btn.setAttribute('role', 'radio');
+              btn.setAttribute('aria-checked', String(gid === activePillsGroup));
+              btn.dataset.pillsGroup = gid;
+              btn.dataset.nameNb = g.nameNb || '';
+              btn.dataset.nameNn = g.nameNn || '';
+              btn.dataset.icon = g.icon || '🌿';
+              btn.addEventListener('click', () => {
+                if (gid !== activePillsGroup) renderPillsForGroup(gid);
+              });
+              groupSeg.appendChild(btn);
+            });
+            if (!groupsWithActivities.some((g) => String(g.id) === activePillsGroup)) {
+              activePillsGroup = String(groupsWithActivities[0].id);
+            }
+            updatePillsGroupLabels();
+          }
+        }
+
+        async function renderPillsForGroup(groupId) {
+          const gruppe = String(groupId || '8').trim();
+          activePillsGroup = gruppe;
+          if (groupSeg) {
+            groupSeg.querySelectorAll('[data-pills-group]').forEach(btn => {
+              btn.setAttribute('aria-checked', String(btn.dataset.pillsGroup === gruppe));
+            });
+          }
+          isInitializing = true;
+          availableActivities = await getActivitiesForGroup(gruppe);
+          container.innerHTML = '';
+          const savedPills = loadActivityPills(gruppe, defaultPillsByGroup[gruppe] || null);
+          savedPills.forEach(pill => {
+            addPillRow(container, pill);
+          });
+          isInitializing = false;
+          updateAddButtonState(addBtn, container);
+        }
+
+        // Drag & drop-støtte på beholderen (for desktop mus)
+        container.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          if (!draggedRow) return;
+          e.dataTransfer.dropEffect = 'move';
+          const targetRow = e.target.closest('.pill-config-row');
+          if (targetRow && targetRow !== draggedRow && targetRow.parentNode === container) {
+            const rect = targetRow.getBoundingClientRect();
+            const midY = rect.top + rect.height / 2;
+            if (e.clientY < midY) {
+              container.insertBefore(draggedRow, targetRow);
+            } else {
+              container.insertBefore(draggedRow, targetRow.nextSibling);
+            }
+          }
+        });
+
+        container.addEventListener('drop', (e) => {
+          e.preventDefault();
+          if (draggedRow) {
+            draggedRow.classList.remove('is-dragging');
+            draggedRow = null;
+            savePillsFromUI(container);
+          }
+        });
+
+        await renderPillsForGroup('8');
+
+        // Oppdater add-knapp state
+        updateAddButtonState(addBtn, container);
+
+        // Add-knapp event: velg automatisk neste ubrukte aktivitet fra menyen
+        addBtn.addEventListener('click', () => {
+          if (container.children.length < 8) {
+            const existingValues = Array.from(
+              container.querySelectorAll('.pill-config-row select'),
+              (sel) => sel.value
+            );
+            const next = nextActivityForPill(availableActivities, existingValues);
+            const initialPill = next ? { value: next.value } : null;
+            addPillRow(container, initialPill);
+            updateAddButtonState(addBtn, container);
+          }
+        });
+
+        function nextActivityForPill(activities, existingValues) {
+          if (!Array.isArray(activities) || activities.length === 0) {
+            return null;
+          }
+          const used = new Set(Array.from(existingValues || [], (v) => String(v ?? '')));
+          const next = activities.find((a) => !used.has(String(a.value ?? '')));
+          if (next) return next;
+          return activities.find((a) => a.selected) || activities[0];
+        }
+
+        // Maks lengde for forslag (1–5). Valet blir husket mellom økter.
+        const shortMaxSelect = document.getElementById('short-max-len');
+        shortMaxSelect.value = String(loadShortMaxLen());
+        shortMaxSelect.addEventListener('change', () => {
+          saveShortMaxLen(parseInt(shortMaxSelect.value, 10));
+        });
+
+        // «Foreslå forkortelser»: lag kortnavn (store bokstavar) etter reglane i
+        // suggestActivityShort() og valt maks lengde. Tomme felt og tidlegare
+        // automatiske forslag blir fylte inn/bytte ut, men kortnamn du har
+        // skrive sjølv blir aldri overskrivne.
+        document.getElementById('suggest-short-names').addEventListener('click', () => {
+          const maxLen = parseInt(shortMaxSelect.value, 10) || 3;
+          container.querySelectorAll('.pill-config-row').forEach(row => {
+            const select = row.querySelector('select');
+            const shortInput = row.querySelector('.pill-short-input');
+            const option = select.options[select.selectedIndex];
+            const label = option.textContent;
+            const value = option.value;
+            const suggestion = suggestActivityShort(label, maxLen, value);
+            if (suggestion && isAutoSuggestedShort(shortInput.value, label, value)) {
+              shortInput.value = suggestion;
+            }
+          });
+          savePillsFromUI(container);
+        });
+
+        // Eksplisitt «Lagre»-knapp. Autolagring skjer allerede løpende, men
+        // knappen gir en tydelig manuell bekreftelse for de som vil ha det.
+        document.getElementById('save-activity-pills').addEventListener('click', () => {
+          savePillsFromUI(container);
+        });
+      }
+
+      function addPillRow(container, pill) {
+        const row = document.createElement('div');
+        row.className = 'pill-config-row';
+        row.style.cssText = 'display: flex; gap: 8px; align-items: center; width: 100%;';
+        row.draggable = true;
+
+        // Dra-håndtak (⠿)
+        const dragHandle = document.createElement('div');
+        dragHandle.className = 'pill-drag-handle';
+        dragHandle.textContent = '⠿';
+        dragHandle.title = 'Dra for å endre rekkefølge (eller bruk piltaster)';
+        dragHandle.setAttribute('aria-label', 'Dra for å endre rekkefølge');
+        dragHandle.setAttribute('role', 'button');
+        dragHandle.setAttribute('tabindex', '0');
+
+        // Tastaturtilgjengelighet for å flytte opp/ned med piltaster
+        dragHandle.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            const prev = row.previousElementSibling;
+            if (prev) {
+              container.insertBefore(row, prev);
+              savePillsFromUI(container);
+              dragHandle.focus();
+            }
+          } else if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            const next = row.nextElementSibling;
+            if (next) {
+              container.insertBefore(row, next.nextElementSibling);
+              savePillsFromUI(container);
+              dragHandle.focus();
+            }
+          }
+        });
+
+        // Desktop HTML5 drag-hendelser
+        row.addEventListener('dragstart', (e) => {
+          draggedRow = row;
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', '');
+          requestAnimationFrame(() => {
+            row.classList.add('is-dragging');
+          });
+        });
+        row.addEventListener('dragend', () => {
+          row.classList.remove('is-dragging');
+          draggedRow = null;
+          savePillsFromUI(container);
+        });
+
+        // Mobil touch-hendelser på dra-håndtaket
+        let isTouching = false;
+        dragHandle.addEventListener('touchstart', (e) => {
+          if (e.touches.length !== 1) return;
+          isTouching = true;
+          row.classList.add('is-touch-dragging');
+        }, { passive: false });
+
+        dragHandle.addEventListener('touchmove', (e) => {
+          if (!isTouching || e.touches.length !== 1) return;
+          e.preventDefault(); // Forhindre sidescrolling under flytting
+          const touch = e.touches[0];
+          const elUnder = document.elementFromPoint(touch.clientX, touch.clientY);
+          const targetRow = elUnder ? elUnder.closest('.pill-config-row') : null;
+          if (targetRow && targetRow !== row && targetRow.parentNode === container) {
+            const rect = targetRow.getBoundingClientRect();
+            const midY = rect.top + rect.height / 2;
+            if (touch.clientY < midY) {
+              container.insertBefore(row, targetRow);
+            } else {
+              container.insertBefore(row, targetRow.nextSibling);
+            }
+          }
+        }, { passive: false });
+
+        const finishTouch = () => {
+          if (isTouching) {
+            isTouching = false;
+            row.classList.remove('is-touch-dragging');
+            savePillsFromUI(container);
+          }
+        };
+
+        dragHandle.addEventListener('touchend', finishTouch);
+        dragHandle.addEventListener('touchcancel', finishTouch);
+
+        // Dropdown for aktivitet
+        const select = document.createElement('select');
+        select.style.cssText = 'flex: 1; min-width: 0; padding: 8px; border-radius: 6px; border: 1px solid rgba(148,163,184,0.45); background: rgba(15,23,42,0.95); color: var(--text); font-size: 1em;';
+
+        // Samme mønster som hovedskjemaet og rediger-modalen: «Ikke oppgitt»
+        // (value="") først, slik at ingen aktivitet også kan velges som hurtigpill.
+        const noneOpt = document.createElement('option');
+        noneOpt.value = '';
+        noneOpt.textContent = t('index.common.not_specified');
+        if (pill && pill.value === '') {
+          noneOpt.selected = true;
+        }
+        select.appendChild(noneOpt);
+
+        availableActivities.forEach(activity => {
+          const option = document.createElement('option');
+          option.value = activity.value;
+          option.textContent = activityDisplayName(activity.label);
+          if (pill && pill.value === activity.value) {
+            option.selected = true;
+          } else if (!pill && activity.selected) {
+            // Ny, tom rad (ingen lagret pill): behold gammel default
+            // (Stasjonær) i stedet for at «Ikke oppgitt» - nå først i
+            // listen - blir valgt bare fordi den står øverst i DOM-en.
+            option.selected = true;
+          }
+          select.appendChild(option);
+        });
+
+        // Kortnavn-felt (valgfritt, maks 5 tegn)
+        const shortInput = document.createElement('input');
+        shortInput.type = 'text';
+        shortInput.className = 'pill-short-input';
+        shortInput.maxLength = 5;
+        shortInput.placeholder = t('settings.pills.short_placeholder');
+        shortInput.title = t('settings.pills.short_title');
+        shortInput.style.cssText = 'width: 84px; flex-shrink: 0; padding: 8px; border-radius: 6px; border: 1px solid rgba(148,163,184,0.45); background: rgba(15,23,42,0.95); color: var(--text); font-size: 1em;';
+        if (pill && pill.short) {
+          shortInput.value = pill.short;
+        }
+        shortInput.addEventListener('input', () => {
+          savePillsFromUI(container);
+        });
+
+        // Slett-knapp
+        const deleteBtn = document.createElement('button');
+        deleteBtn.textContent = '🗑️';
+        deleteBtn.title = t('settings.pills.remove_title');
+        deleteBtn.style.cssText = 'padding: 8px 10px; background: transparent; border: 1px solid var(--border, rgba(100,116,139,0.3)); border-radius: 6px; cursor: pointer; font-size: 1em; flex-shrink: 0; opacity: 0.6; transition: opacity 0.2s;';
+        deleteBtn.addEventListener('click', () => {
+          row.remove();
+          savePillsFromUI(container);
+          updateAddButtonState(document.getElementById('add-activity-pill'), container);
+        });
+
+        // Change event for å lagre
+        select.addEventListener('change', () => {
+          savePillsFromUI(container);
+        });
+
+        row.appendChild(dragHandle);
+        row.appendChild(select);
+        row.appendChild(shortInput);
+        row.appendChild(deleteBtn);
+        container.appendChild(row);
+
+        // Lagre umiddelbart når ny rad legges til
+        savePillsFromUI(container);
+      }
+
+      function savePillsFromUI(container) {
+        const rows = container.querySelectorAll('.pill-config-row');
+        const pills = Array.from(rows).map(row => {
+          const select = row.querySelector('select');
+          const shortInput = row.querySelector('.pill-short-input');
+          const selectedOption = select.options[select.selectedIndex];
+          const pill = {
+            label: activityBokmalName(selectedOption.textContent),
+            value: selectedOption.value
+          };
+          const short = (shortInput.value || '').trim().slice(0, 5);
+          if (short) pill.short = short;
+          return pill;
+        });
+
+        saveActivityPills(pills, activePillsGroup);
+        flashSaved();
+      }
+
+      // Diskret «✓ Lagret»-bekreftelse. Debounces slik at rask skriving
+      // i kortnavn-feltet ikke blinker – indikatoren holdes synlig og
+      // fader først ut ~1,2s etter siste lagring.
+      let savedTimer = null;
+      function flashSaved() {
+        if (isInitializing) return; // Ikke blink ved sidelasting
+        const el = document.getElementById('pills-saved-indicator');
+        if (!el) return;
+        el.style.opacity = '1';
+        if (savedTimer) clearTimeout(savedTimer);
+        savedTimer = setTimeout(() => { el.style.opacity = '0'; }, 1200);
+      }
+
+      function updateAddButtonState(addBtn, container) {
+        const count = container.children.length;
+        if (count >= 8) {
+          addBtn.disabled = true;
+          addBtn.style.opacity = '0.5';
+          addBtn.style.cursor = 'not-allowed';
+          addBtn.textContent = t('settings.pills.max_reached');
+        } else {
+          addBtn.disabled = false;
+          addBtn.style.opacity = '1';
+          addBtn.style.cursor = 'pointer';
+          addBtn.textContent = t('settings.pills.add_btn');
+        }
+      }
+
+      // <option>-tekstene i select-ene er ikke statisk data-i18n-markup (de
+      // bygges fra activities.json ved innlasting) - oversett dem på nytt ved
+      // språkbytte. Bevisst IKKE et nytt kall til initActivityPillsConfig():
+      // den er en engangs-initialisering (legger til rader FRA LAGRING uten
+      // å tømme beholderen først, og fester dragover/drop/klikk-lytrene på
+      // nytt hver gang) - et andre kall dobler radene og listenerne, og siden
+      // addPillRow lagrer underveis, forsterket det seg for hvert språkbytte
+      // (meldt fra Kjetil: nær 20 piller i stedet for 4-8, 13.11.2026).
+      function relabelActivityPillOptions(container) {
+        const labelByValue = new Map(availableActivities.map((a) => [a.value, a.label]));
+        container.querySelectorAll('.pill-config-row select').forEach((select) => {
+          Array.from(select.options).forEach((opt) => {
+            if (opt.value === '') {
+              // «Ikke oppgitt» finnes ikke i activities.json - egen i18n-nøkkel.
+              opt.textContent = t('index.common.not_specified');
+              return;
+            }
+            const nbLabel = labelByValue.get(opt.value);
+            if (nbLabel) opt.textContent = activityDisplayName(nbLabel);
+          });
+        });
+      }
+
+      // Kjør init når siden lastes
+      initActivityPillsConfig();
+      document.addEventListener('i18n:language-changed', () => {
+        relabelActivityPillOptions(document.getElementById('activity-pills-config'));
+        updatePillsGroupLabels();
+        refreshOfflineStorageStats();
+      });
+    </script>
+    <script type="module">
+      // Egen modul-blokk (ikke den over): bruker t() og innhentet-liste-funksjonene,
+      // som alle er navngitte modul-eksporter og derfor ikke synlige fra en vanlig
+      // <script> uten egen import. Nøyaktig det som manglet her og ga «ReferenceError»
+      // på sikkerhetskopi-knappene (rapportert 14.11.2026, v1.60.19). AO-innlogging
+      // flyttet til egen profilside i v1.60.21.
+      import { t } from './js/i18n.js?v=v1.75.5';
+      import { apneInnhentetListe, lagreInnhentetKopi, lesInnhentetListe, lukkInnhentetListe } from './js/arbeidsliste-lokal.js';
+      import { loadAllowUnknownCount, saveAllowUnknownCount, loadAllowEstimatedCount, saveAllowEstimatedCount, loadRoundTime5, saveRoundTime5 } from './js/storage.js?v=v1.75.5';
+      import { kobleAo2HjelpeKnapper } from './js/ao2-fields.js?v=0.3.3';
+      kobleAo2HjelpeKnapper();
+
+      // Tema-avhengig statusfarge. Brukt av statusboksene i denne modulen («Hent nyeste
+      // versjon», sikkerhetskopi). Fantes i AO-innlogging-blokken før den flyttet til egen
+      // profilside i v1.60.21, men ble ikke tatt med hit — begge kallstedene under kastet
+      // siden en stille ReferenceError. For «Hent nyeste versjon» (lagt til i v1.60.24) kom
+      // feilen FØR cache-ryddingen i det hele tatt startet: dialogen åpnet seg som planlagt,
+      // men frøs permanent der, med service worker og cache urørt (rapportert i felt
+      // 17.11.2026, reprodusert og rotårsak bekreftet med instrumentering).
+      function _sc(type) {
+        const l = document.body.classList.contains('theme-light');
+        return { info: l ? '#2563eb' : '#93c5fd', success: l ? '#16a34a' : '#86efac', error: l ? '#dc2626' : '#fca5a5' }[type];
+      }
+
+      // Tommelgrep (right / left) + tommeltastatur
+      const handSeg = document.getElementById('hand-seg');
+      const handBtns = handSeg ? handSeg.querySelectorAll('.theme-seg-btn') : [];
+      const thumbKbWrap = document.getElementById('thumb-kb-setting-wrap');
+      const thumbKbCb = document.getElementById('thumb-kb-toggle');
+
+      function currentHand() {
+        const val = localStorage.getItem('ao_hand_v1');
+        return val === 'left' ? 'left' : 'right';
+      }
+      function applyHandSetting(val) {
+        handBtns.forEach(btn => {
+          btn.setAttribute('aria-checked', btn.dataset.handValue === val ? 'true' : 'false');
+        });
+      }
+      handBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.handValue;
+          localStorage.setItem('ao_hand_v1', val);
+          applyHandSetting(val);
+        });
+      });
+      if (thumbKbWrap) thumbKbWrap.style.display = 'block';
+      if (thumbKbCb) {
+        thumbKbCb.checked = localStorage.getItem('ao_thumb_kb_v2') !== 'off';
+        thumbKbCb.addEventListener('change', () => {
+          localStorage.setItem('ao_thumb_kb_v2', thumbKbCb.checked ? 'on' : 'off');
+        });
+      }
+      applyHandSetting(currentHand());
+
+      // Offline arts-søk
+      const key = 'forceOfflineSpecies';
+      const cb = document.getElementById('force-offline-species');
+      cb.checked = localStorage.getItem(key) === '1';
+      cb.addEventListener('change', () => {
+        if(cb.checked) localStorage.setItem(key, '1');
+        else localStorage.removeItem(key);
+      });
+
+      // Talekommandoer (beta): på som standard, kan slås av her (taleKommandoer_v1 = '0')
+      const taleCb = document.getElementById('tale-kommandoer');
+      taleCb.checked = localStorage.getItem('taleKommandoer_v1') !== '0';
+      taleCb.addEventListener('change', () => {
+        localStorage.setItem('taleKommandoer_v1', taleCb.checked ? '1' : '0');
+      });
+
+      // Tillat estimert antall (viser «ca»-avkrysning i hovedskjemaet)
+      const allowEstimatedCountCb = document.getElementById('allow-estimated-count');
+      allowEstimatedCountCb.checked = loadAllowEstimatedCount();
+      allowEstimatedCountCb.addEventListener('change', () => {
+        saveAllowEstimatedCount(allowEstimatedCountCb.checked);
+      });
+
+      // Rund klokkeslett ved feltregistrering til nærmeste 5 minutter
+      const roundTime5Cb = document.getElementById('round-time-5');
+      roundTime5Cb.checked = loadRoundTime5();
+      roundTime5Cb.addEventListener('change', () => {
+        saveRoundTime5(roundTime5Cb.checked);
+      });
+
+      // Tillat ukjent antall (viser sticky avkrysning i hovedskjemaet)
+      const allowUnknownCountCb = document.getElementById('allow-unknown-count');
+      allowUnknownCountCb.checked = loadAllowUnknownCount();
+      allowUnknownCountCb.addEventListener('change', () => {
+        saveAllowUnknownCount(allowUnknownCountCb.checked);
+      });
+
+      // Vis private lokasjoner på kart
+      const privateSitesKey = 'showPrivateSitesOnMap';
+      const privateSitesCb = document.getElementById('show-private-sites-on-map');
+      privateSitesCb.checked = localStorage.getItem(privateSitesKey) === '1'; // av som standard
+      privateSitesCb.addEventListener('change', () => {
+        if(privateSitesCb.checked) localStorage.setItem(privateSitesKey, '1');
+        else localStorage.removeItem(privateSitesKey);
+      });
+
+      // Sikkerhetskopi (backup/gjenoppretting av observasjoner)
+      const OBS_KEY = 'fugleobservasjoner_v1';
+      const backupDownloadBtn = document.getElementById('backup-download');
+      const backupInnhentetBtn = document.getElementById('backup-innhentet');
+      const backupRestoreBtn = document.getElementById('backup-restore');
+      const backupFileInput = document.getElementById('backup-file');
+      const backupStatus = document.getElementById('backup-status');
+
+      function showBackupStatus(msg, type) {
+        const bg = { info: 'rgba(59,130,246,0.1)', success: 'rgba(34,197,94,0.1)', error: 'rgba(239,68,68,0.1)' }[type];
+        const bd = { info: 'rgba(59,130,246,0.3)', success: 'rgba(34,197,94,0.3)', error: 'rgba(239,68,68,0.3)' }[type];
+        backupStatus.style.cssText = `display:block;margin-top:8px;padding:10px;border-radius:8px;font-size:0.85em;background:${bg};border:1px solid ${bd};color:${_sc(type)};`;
+        backupStatus.textContent = msg;
+      }
+
+      function currentObsCount() {
+        try {
+          const p = JSON.parse(localStorage.getItem(OBS_KEY) || '{}');
+          return Array.isArray(p.observations) ? p.observations.length : 0;
+        } catch (e) { return 0; }
+      }
+
+      function lastNedBackup(payload) {
+        const backup = {
+          app: 'kryss',
+          type: 'observations-backup',
+          exportedAt: new Date().toISOString(),
+          data: payload,
+        };
+        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const d = new Date();
+        const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `kryss-backup-${stamp}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        const n = payload.observations.length;
+        const nOrd = n === 1 ? t('observations.word_singular') : t('observations.word_plural');
+        showBackupStatus(t('settings.backup.downloaded', { n, ord: nOrd }), 'success');
+      }
+
+      backupDownloadBtn.addEventListener('click', () => {
+        try {
+          const payload = JSON.parse(localStorage.getItem(OBS_KEY) || '{"version":1,"observations":[]}');
+          if (!Array.isArray(payload?.observations)) throw new Error();
+          lastNedBackup(payload);
+        } catch {
+          showBackupStatus(t('settings.backup.cannot_read_local'), 'error');
+        }
+      });
+
+      function oppdaterBackupInnhentet() {
+        try {
+          backupInnhentetBtn.style.display = lesInnhentetListe() ? '' : 'none';
+        } catch {
+          backupInnhentetBtn.style.display = 'none';
+        }
+      }
+      oppdaterBackupInnhentet();
+      window.addEventListener('pageshow', oppdaterBackupInnhentet);
+      window.addEventListener('storage', oppdaterBackupInnhentet);
+      backupInnhentetBtn.addEventListener('click', () => {
+        try {
+          const { observations, ...overforing } = lesInnhentetListe();
+          lastNedBackup({ version: 1, observations, overforing });
+        } catch {
+          showBackupStatus(t('settings.backup.cannot_read_innhentet'), 'error');
+        }
+      });
+
+      backupRestoreBtn.addEventListener('click', () => backupFileInput.click());
+
+      backupFileInput.addEventListener('change', () => {
+        const file = backupFileInput.files && backupFileInput.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            // Godta både vårt backup-format og rått payload-format
+            let payload = null;
+            if (parsed && parsed.type === 'observations-backup' && parsed.data) payload = parsed.data;
+            else if (parsed && Array.isArray(parsed.observations)) payload = parsed;
+            if (!payload || !Array.isArray(payload.observations)) {
+              showBackupStatus(t('settings.backup.invalid_file'), 'error');
+              return;
+            }
+            const count = payload.observations.length;
+            if (payload.overforing) {
+              const { eier, kopiId, lagretTs } = payload.overforing;
+              if (!/^ao:[1-9][0-9]{0,19}$/.test(eier) || !/^[a-f0-9]{32}$/.test(kopiId)
+                  || !Number.isFinite(lagretTs) || !count) {
+                showBackupStatus(t('settings.backup.invalid_account_info'), 'error');
+                return;
+              }
+              if (!confirm(t('settings.backup.confirm_restore_innhentet', { count }))) return;
+              try {
+                await apneInnhentetListe(() => lagreInnhentetKopi({ id: kopiId, lagretTs }, payload.observations, eier));
+                lukkInnhentetListe();
+                oppdaterBackupInnhentet();
+                showBackupStatus(t('settings.backup.restored_innhentet'), 'success');
+              } catch (feil) {
+                showBackupStatus(feil.message, 'error');
+              }
+              return;
+            }
+            const existing = currentObsCount();
+            const countOrd = count === 1 ? t('observations.word_singular') : t('observations.word_plural');
+            if (!confirm(t('settings.backup.confirm_restore', { count, ord: countOrd, existing }))) {
+              return;
+            }
+            localStorage.setItem(OBS_KEY, JSON.stringify({ version: 1, observations: payload.observations }));
+            showBackupStatus(t('settings.backup.restored', { count, ord: countOrd }), 'success');
+          } catch (e) {
+            showBackupStatus(t('settings.backup.cannot_read_file'), 'error');
+          } finally {
+            backupFileInput.value = ''; // tillat ny gjenoppretting av samme fil
+          }
+        };
+        reader.readAsText(file);
+      });
+    </script>
+  </body>
+</html>

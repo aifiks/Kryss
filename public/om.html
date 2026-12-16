@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="nn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>Kryss – registrer fugl på Artsobservasjoner frå mobilen</title>
+    <meta name="description" content="Kryss er ein gratis app for å registrera fugleobservasjonar i felt og senda dei rett til Artsobservasjoner.no. Rask i bruk, verkar utan dekning, og nyttar din vanlege AO-konto." />
+    <link rel="canonical" href="https://kryss.ifix.no/om.html" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Kryss" />
+    <meta property="og:locale" content="nn_NO" />
+    <meta property="og:url" content="https://kryss.ifix.no/om.html" />
+    <meta property="og:title" content="Kryss – registrer artar på Artsobservasjoner frå mobilen" />
+    <meta property="og:description" content="Gratis app for å registrera artar i felt og senda funna rett til Artsobservasjoner.no. Verkar utan dekning." />
+    <meta property="og:image" content="https://kryss.ifix.no/img/og-image.png?v=kryss-1" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Kva er Kryss?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Kryss er ein gratis nettapp for å registrera fugleobservasjonar i felt og senda dei rett til Artsobservasjoner.no med din eigen AO-konto." }
+          },
+          {
+            "@type": "Question",
+            "name": "Er Kryss laga av Artsdatabanken?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Nei. Kryss er eit uavhengig hobbyprosjekt som vert drive av Espen Bore Hollund. Artsobservasjoner.no vert drifta av Artsdatabanken, og funna du sender hamnar der på same måten som om du hadde registrert dei på nettsida." }
+          },
+          {
+            "@type": "Question",
+            "name": "Treng eg ein konto på Artsobservasjoner?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Ja, for å senda inn funn. Du kan registrera i appen utan konto, men innsending krev ein brukar på Artsobservasjoner.no. Den opprettar du gratis på login.artsobservasjoner.no." }
+          },
+          {
+            "@type": "Question",
+            "name": "Verkar appen utan mobildekning?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Ja. Registreringane vert lagra på telefonen, og du sender dei til Artsobservasjoner når du har nett att. Kart og lokalitetar kan lastast ned på førehand." }
+          }
+        ]
+      }
+    </script>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --accent: #3b82f6;
+        --text: #e5e7eb;
+        --muted: #9ca3af;
+        --border: #1f2937;
+        --card-bg: #111827;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        background: radial-gradient(circle at top, #1f2937 0, #020617 55%);
+        color: var(--text);
+        padding: 16px;
+        line-height: 1.6;
+      }
+      main { max-width: 640px; margin: 0 auto; padding: 8px 8px 48px; }
+      h1 { font-size: 1.7rem; line-height: 1.25; margin: 16px 0 8px; }
+      h2 { font-size: 1.2rem; margin: 32px 0 8px; }
+      h3 { font-size: 1rem; margin: 20px 0 4px; }
+      p, li { color: var(--text); }
+      .ingress { color: var(--muted); font-size: 1.05rem; }
+      a { color: var(--accent); }
+      .cta {
+        display: inline-block;
+        margin: 16px 0 8px;
+        padding: 12px 20px;
+        border-radius: 10px;
+        background: var(--accent);
+        color: #fff;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .kort {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 4px 16px;
+        margin: 12px 0;
+      }
+      .app-info-kort {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 14px 16px;
+        margin: 16px 0 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .app-info-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .version-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 11px;
+        border-radius: 8px;
+        border: 1px solid rgba(59, 130, 246, 0.35);
+        background: rgba(59, 130, 246, 0.12);
+        color: var(--text);
+        text-decoration: none;
+        font-size: 0.92rem;
+        font-weight: 600;
+      }
+      .version-link:hover {
+        border-color: var(--accent);
+      }
+      .version-sub {
+        color: var(--accent);
+        font-weight: 500;
+        font-size: 0.85em;
+      }
+      .update-btn {
+        align-self: flex-start;
+        padding: 10px 14px;
+        border-radius: 9px;
+        border: 1px solid rgba(59, 130, 246, 0.4);
+        background: rgba(59, 130, 246, 0.14);
+        color: var(--text);
+        font: inherit;
+        font-size: 0.92rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      ul { padding-left: 20px; }
+      footer { color: var(--muted); font-size: 0.85rem; margin-top: 40px; }
+    </style>
+    <link rel="stylesheet" href="/style.css?v=0.5.0" />
+  </head>
+  <body>
+    <script src="/js/theme.js"></script>
+    <main>
+      <header style="display:flex;align-items:center;gap:10px;">
+        <span style="display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;flex-shrink:0;"><img src="/img/vipe-logo.png" alt="Kryss" style="width:100%;height:100%;object-fit:contain;display:block;filter:drop-shadow(0 0 0.9px rgba(248,250,252,0.95)) drop-shadow(0 0 2.2px rgba(248,250,252,0.5)) brightness(1.15);" /></span>
+        <strong>Kryss</strong>
+      </header>
+
+      <h1>Registrer fugl på Artsobservasjoner – raskt, frå mobilen</h1>
+      <p class="ingress">
+        Kryss er ein gratis app for deg som rapporterer fugl til
+        <a href="https://www.artsobservasjoner.no" rel="noopener">Artsobservasjoner.no</a>.
+        Skriv inn art og antal på nokre sekund medan fuglen framleis er der, og send
+        funna til Artsobservasjoner når det passar deg.
+      </p>
+      <a class="cta" href="/">Opna Kryss</a>
+
+      <section class="app-info-kort" aria-label="App-informasjon">
+        <div class="app-info-row">
+          <a href="/changelog.html" id="om-version-link" class="version-link" title="Sjå endringslogg" data-i18n-attr="title:om.version_title">
+            <span data-i18n="om.version_label">Versjon</span>
+            <span id="version"></span>
+            <span class="version-sub">· <span data-i18n="om.changelog_hint">Endringslogg</span> ↗</span>
+          </a>
+          <a href="/vilkar.html" data-i18n="om.terms_link">Vilkår og personvern</a>
+        </div>
+        <button type="button" id="force-update-btn" class="update-btn" data-i18n="settings.update.btn">🔄 Hent nyaste versjon</button>
+      </section>
+
+      <h2>Kvifor ein eigen app for Artsobservasjoner?</h2>
+      <p>
+        Nettsida til Artsobservasjoner er laga for å registrera grundig ved ein skjerm.
+        Ute i felt treng du noko anna: få trykk, store knappar og ein app som ikkje
+        mistar registreringa når dekninga forsvinn. Kryss er ei feltnotatbok som
+        sender funna rett inn i Artsobservasjoner med din eigen konto. Der ser dei ut
+        akkurat som om du hadde registrert dei på nettsida.
+      </p>
+
+      <h2>Dette kan du gjera</h2>
+      <div class="kort">
+        <h3>Registrera på sekund</h3>
+        <p>Artssøket finn rett art etter eit par bokstavar, og aktiviteten vel du med eitt trykk.</p>
+        <h3>Finna lokaliteten automatisk</h3>
+        <p>Appen nyttar GPS og viser lokalitetane frå Artsobservasjoner i nærleiken, både offentlege og dine eigne private. Du kan òg oppretta ein ny lokalitet rett frå kartet.</p>
+        <h3>Bruka han utan dekning</h3>
+        <p>Registreringane vert lagra på telefonen. Kart og lokalitetar kan lastast ned på førehand.</p>
+        <h3>Senda alt til Artsobservasjoner</h3>
+        <p>Når du er ferdig, sender du heile lista med eitt trykk. Du kan leggja ved bilete, og du får beskjed dersom Artsobservasjoner vurderer eit funn som sjeldant.</p>
+        <h3>Retta og supplera etterpå</h3>
+        <p>Under «Tidlegare sendt» ser du funna dine frå Artsobservasjoner. Der kan du leggja til bilete og endra funn du alt har sendt.</p>
+        <h3>Telja saman i gruppe</h3>
+        <p>Med Fellestur fører fleire personar éi felles liste frå kvar sin telefon.</p>
+      </div>
+
+      <h2>Slik kjem du i gang</h2>
+      <ol>
+        <li>Opna <a href="/">Kryss</a> på mobilen og legg appen til på heimskjermen.</li>
+        <li>Logg inn med brukarnamnet og passordet du har på Artsobservasjoner.
+          Har du ikkje konto, opprettar du ein gratis på
+          <a href="https://login.artsobservasjoner.no/account/register" target="_blank" rel="noopener">login.artsobservasjoner.no</a>.</li>
+        <li>Registrer det du ser, og send til Artsobservasjoner når du er klar.</li>
+      </ol>
+
+      <h2>Vanlege spørsmål</h2>
+      <h3>Kven står bak Kryss?</h3>
+      <p>
+        Kryss vert driven og vidareutvikla av <strong>Espen Bore Hollund</strong> som eit
+        uavhengig hobbyprosjekt. Appen er ikkje tilknytt Artsdatabanken – Artsobservasjoner.no
+        vert drifta av Artsdatabanken, og funna du sender hamnar der på same måten som når du
+        registrerer på nettsida.
+      </p>
+      <h3>Kostar det noko?</h3>
+      <p>Nei. Appen er gratis og har ingen reklame.</p>
+      <h3>Treng eg ein konto på Artsobservasjoner?</h3>
+      <p>Ja, for å senda inn funn. Du kan registrera utan konto, men innsending krev ein brukar på Artsobservasjoner.</p>
+      <h3>Verkar han på iPhone og Android?</h3>
+      <p>Ja. Kryss er ein nettapp, så han verkar i nettlesaren på båe og kan leggjast på heimskjermen som ein vanleg app. Du treng ikkje App Store eller Google Play.</p>
+      <h3>Kva artar kan eg registrera?</h3>
+      <p>I Kryss kan du registrera dei same artsgruppene som du kan på Artsobservasjoner.</p>
+      <h3>Kreditering og kjeldekode</h3>
+      <p>
+        Kryss byggjer vidare på open kjeldekode (MIT-lisens) frå
+        <a href="https://github.com/kjetil-salo/enkel-ao" rel="noopener">Kjetil Salomonsen</a>.
+      </p>
+
+      <p style="margin-top:32px;">
+        Les meir i <a href="/help.html">hjelpesidene</a>, sjå kva som er nytt i
+        <a href="/changelog.html">endringsloggen</a>, eller les
+        <a href="/vilkar.html">vilkår og personvern</a>.
+      </p>
+      <a class="cta" href="/">Opna Kryss</a>
+
+      <footer>Appen er ikkje knytt til Artsdatabanken. © 2026 Espen Bore Hollund</footer>
+    </main>
+    <script type="module">
+      import { VERSION } from '/js/version.js';
+      import { applyTranslations } from '/js/i18n.js?v=v1.75.5';
+      import { initForceUpdate } from '/js/force-update.js';
+
+      const versionEl = document.getElementById('version');
+      if (versionEl) versionEl.textContent = VERSION;
+      applyTranslations();
+      initForceUpdate(document.getElementById('force-update-btn'));
+    </script>
+  </body>
+</html>

@@ -1,0 +1,2107 @@
+<!doctype html>
+<html lang="nb">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Tidligere sendt</title>
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="/style.css" />
+    <style>
+      body { font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+             background: var(--bg, #0f172a); color: var(--text, #e5e7eb); padding: 16px; margin: 0; }
+      .shell { max-width: 640px; margin: 0 auto; }
+      header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+      h1 { font-size: 1.25rem; margin: 0; }
+      h2 { font-size: 1rem; margin: 18px 0 6px; }
+      .back-link { color: var(--accent, #3b82f6); text-decoration: none; font-size: 0.9rem; }
+      .ingress { color: var(--muted, #9ca3af); font-size: 0.85rem; line-height: 1.4; margin: 0 0 10px; }
+      .seksjon-info { color: var(--muted, #9ca3af); font-size: 0.8rem; line-height: 1.4; margin: 0 0 8px; }
+      #ao-status:empty { display: none; }
+      .batch { background: rgba(255,255,255,0.04); border: 1px solid rgba(148,163,184,0.15);
+               border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+      .batch-head { display: flex; justify-content: space-between; align-items: baseline;
+                    gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+      .batch-tid { font-weight: 600; }
+      .batch-meta { color: var(--muted, #9ca3af); font-size: 0.85rem; }
+      .sted { color: #93c5fd; font-size: 0.9rem; margin: 10px 0 4px; }
+      ul { list-style: none; margin: 0; padding: 0; }
+      li { padding: 5px 0; font-size: 0.92rem; border-bottom: 1px solid rgba(148,163,184,0.1); }
+      li:last-child { border-bottom: none; }
+      .antall { color: #86efac; font-weight: 600; }
+      .detalj { color: var(--muted, #9ca3af); font-size: 0.85rem; }
+      .knapper { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+      .btn-liten { padding: 10px 14px; border-radius: 8px; font-size: 0.85rem; cursor: pointer;
+                   min-height: 44px; border: 1px solid rgba(148,163,184,0.25);
+                   background: transparent; color: var(--text, #e5e7eb); }
+      .btn-liten.primar { background: var(--accent, #3b82f6); border-color: transparent; color: #fff; }
+      .btn-liten:disabled { opacity: 0.55; cursor: default; }
+      .tom { text-align: center; color: var(--muted, #9ca3af); padding: 40px 16px; line-height: 1.5; }
+
+      /* Hentingen fra AO tar typisk 5–12 sekunder (tre kall i kjede mot et tregt
+         ASP.NET-grid). Uten en bevegelig indikator ser siden ut som om den har
+         hengt seg — teksten alene er ikke nok når ventetiden er så lang. */
+      /* `display: flex` slår ut `hidden`, som bare setter `display: none` på
+         nettleserens standardnivå. Uten denne blir «Åpner funnet …» stående
+         under skjemaet i endringsmodalen. */
+      .laster[hidden] { display: none; }
+      .laster { display: flex; flex-direction: column; align-items: center; gap: 14px;
+                padding: 40px 16px; color: var(--muted, #9ca3af); text-align: center;
+                line-height: 1.5; }
+      .spinner { width: 28px; height: 28px; border-radius: 50%;
+                 border: 3px solid rgba(148,163,184,0.25);
+                 border-top-color: var(--accent, #3b82f6);
+                 animation: spinn 0.9s linear infinite; }
+      @keyframes spinn { to { transform: rotate(360deg); } }
+      .laster-hint { font-size: 0.8rem; opacity: 0.75; }
+
+      /* Respekter at noen slår av bevegelse i systemet — da pulserer den i stedet. */
+      @media (prefers-reduced-motion: reduce) {
+        .spinner { animation: pulser 1.6s ease-in-out infinite;
+                   border-top-color: rgba(148,163,184,0.25);
+                   background: var(--accent, #3b82f6); }
+        @keyframes pulser { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+      }
+      footer { margin-top: 24px; text-align: center; color: var(--muted, #9ca3af); font-size: 0.8rem; line-height: 1.5; }
+      footer a { color: var(--accent, #3b82f6); }
+
+      /* AO-seksjonen */
+      .ao-topp { display: flex; align-items: center; gap: 10px;
+                 flex-wrap: wrap; margin-bottom: 4px; }
+      /* style.css gir alle select-er width:100% — her skal den dele linje med
+         Oppdater-knappen, ikke dytte den ned på egen rad. */
+      .ao-dager { width: auto; flex: 0 1 auto; font-size: 16px; padding: 8px 32px 8px 12px;
+                  min-height: 44px; border-radius: 8px; background: transparent;
+                  color: var(--text, #e5e7eb); border: 1px solid rgba(148,163,184,0.25); }
+      /* Kompakt: mange funn skal kunne skummes uten å scrolle i det uendelige —
+         samme informasjon, mindre luft rundt hver rad. */
+      .funn { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+              align-items: center; column-gap: 8px; padding: 7px 10px;
+              border-top: 1px solid var(--border-color); }
+      /* Kolonne, ikke rad: `justify-content:space-between` presset lang(e)
+         artsnavn og "klokkeslett · aktivitet" mot hver sin kant på samme linje,
+         og raden ble unødig bred på smale skjermer (feltmelding). Meta-linjen
+         hører naturlig under artsnavnet, ikke ved siden av det. */
+      .funn-hode { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+      /* Rollemerket (👤/👥) deler linje med artsnavnet — egen rad ville kostet
+         nøyaktig den vertikale plassen kompakteringen skal spare. */
+      .funn-linje1 { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+      .funn-art { font-weight: 600; overflow-wrap: anywhere; }
+      .funn-meta { color: var(--muted, #9ca3af); font-size: 0.8rem; }
+      .funn-handling { display: flex; gap: 2px; align-items: center; }
+      .ikonknapp { display: inline-flex; align-items: center; justify-content: center;
+                    min-width: 44px; min-height: 44px; padding: 4px; border: 0;
+                    border-radius: 8px; background: transparent; color: var(--color-accent);
+                    font: inherit; font-size: 0.95rem; cursor: pointer; text-decoration: none; }
+      .ikonknapp:hover { background: var(--color-accent-soft); }
+      .funn-handling .btn-liten { padding: 6px 8px; }
+      .funn-lenke { color: var(--accent, #3b82f6); text-decoration: none; font-size: 0.85rem;
+                    padding: 10px 4px; min-height: 44px; display: inline-flex; align-items: center; }
+      .funn-lenke.endre { color: var(--muted, #9ca3af); }
+      .rapportert-av { font-style: italic; }
+      /* Hvem står ansvarlig for raden, og dermed hva du kan gjøre med den:
+         bare rapportøren kan endre, alle kan legge til bilde. Et ikon alene
+         er for utydelig til å bære det skillet — derfor et tydelig ord også. */
+      .funn-rolle { flex: none; display: inline-flex; align-items: center; gap: 4px;
+                    font-size: 0.72rem; font-weight: 600; white-space: nowrap;
+                    padding: 1px 8px; border-radius: 999px; }
+      .funn-rolle.egen { background: rgba(59,130,246,0.14); color: #93c5fd; }
+      .funn-rolle.med { background: rgba(234,179,8,0.14); color: #facc15; }
+      body.theme-light .funn-rolle.egen { background: #dbeafe !important; color: #1d4ed8 !important; }
+      body.theme-light .funn-rolle.med { background: #fef3c7 !important; color: #92400e !important; }
+      .har-bilde { display: inline-flex; align-items: center; justify-content: center;
+                   min-width: 32px; min-height: 44px; font-size: 1rem; }
+      .advarsel { grid-column: 1 / -1; margin-top: 6px; padding: 7px 9px; border-radius: 8px; font-size: 0.85rem;
+                  background: rgba(234,179,8,0.1); border: 1px solid rgba(234,179,8,0.4); }
+      .rad-status { grid-column: 1 / -1; font-size: 0.85rem; margin-top: 6px; }
+      .rad-status:empty { margin-top: 0; }
+      .rad-status.feil { color: #fca5a5; }
+      .rad-status.ok { color: #86efac; }
+      .beskjed { padding: 14px 16px; border-radius: 12px; line-height: 1.5; font-size: 0.9rem;
+                 background: rgba(255,255,255,0.04); border: 1px solid rgba(148,163,184,0.15); }
+      .beskjed a { color: var(--accent, #3b82f6); }
+
+      /* ---- Gruppering av en lang liste ---- */
+      /* En aktiv observatør får fort hundre rader. Uten inndeling er det en vegg
+         av tekst, og det er umulig å se hvor en dag slutter og neste begynner. */
+      .liste-topp { display: flex; align-items: center; justify-content: space-between;
+                    gap: 4px 12px; flex-wrap: wrap; margin-bottom: 4px; }
+      .sammendrag { color: var(--muted, #9ca3af); font-size: 0.85rem; margin: 0; }
+      .fold-knapper { display: flex; gap: 4px; }
+      .tekstknapp { background: transparent; border: 0; color: var(--color-accent);
+                    min-height: 44px; padding: 6px 8px; font: inherit; font-size: 0.82rem; cursor: pointer; }
+      button:focus-visible, summary:focus-visible, a:focus-visible {
+        outline: 2px solid var(--color-accent); outline-offset: 2px; }
+      .filter-pille { display: inline-flex; align-items: center; gap: 7px;
+                      padding: 0 12px; min-height: 44px; border-radius: 999px;
+                      border: 1px solid rgba(148,163,184,0.25); font-size: 0.85rem;
+                      cursor: pointer; user-select: none; margin: 0; }
+      .filter-pille input { width: 16px; height: 16px; accent-color: var(--accent, #3b82f6); }
+      .filter-pille:has(input:checked) { border-color: var(--accent, #3b82f6);
+                                         background: rgba(59,130,246,0.1); }
+
+      .dato-gruppe { margin-bottom: 14px; }
+      /* Klebrig datooverskrift: når man scroller gjennom en lang liste er det
+         lett å miste hvilken dag man ser på. */
+      .dato-overskrift { position: sticky; top: 0; z-index: 2;
+                         display: flex; justify-content: space-between; align-items: baseline;
+                         gap: 10px; margin: 0 0 4px; padding: 8px 0;
+                         background: var(--bg, #0f172a); font-size: 0.95rem; }
+      .dato-antall { color: var(--muted, #9ca3af); font-size: 0.8rem; font-weight: 400; }
+      .sted-gruppe { margin-bottom: 8px; border: 1px solid var(--border-color-medium);
+                     border-radius: 10px; background: var(--color-obs-row-bg); position: relative; }
+      .sted-ramme { position: relative; }
+      .sted-overskrift { display: flex; align-items: center; gap: 8px; min-height: 48px;
+                         padding: 6px 56px 6px 10px; cursor: pointer; list-style: none; }
+      .sted-handlinger { position: absolute; right: 4px; top: 2px; }
+      summary::-webkit-details-marker { display: none; }
+      .sted-overskrift::before, .lokal-overskrift::before {
+        content: '›'; flex: none; font-size: 1.2rem; color: var(--color-muted); }
+      .sted-gruppe[open] > .sted-overskrift::before,
+      .lokal-logg[open] > .lokal-overskrift::before { transform: rotate(90deg); }
+      .sted-navn { flex: 1; min-width: 0; font-size: 0.9rem; font-weight: 600; overflow-wrap: anywhere; }
+      .sted-tall { color: var(--color-muted); font-size: 0.75rem; text-align: right; }
+      .sted-uten-bilde { display: block; }
+      .sted-varsel { color: var(--color-warning); }
+      .ikonknapp-farlig { color: var(--color-error); }
+      .ikonknapp-farlig:disabled { opacity: 0.55; cursor: wait; }
+      .lokal-logg { margin-top: 20px; border-top: 1px solid var(--border-color-medium); }
+      .lokal-overskrift { display: flex; gap: 8px; align-items: center; min-height: 48px;
+                           padding: 8px 0; font-size: 0.95rem; font-weight: 600; cursor: pointer; list-style: none; }
+      .lokal-antall { color: var(--color-muted); font-size: 0.8rem; font-weight: 400; margin-left: auto; }
+      dialog.gruppe-modal { width: calc(100% - 24px); max-width: 560px; max-height: calc(100dvh - 24px);
+        overflow-y: auto; padding: 16px; border-radius: 14px;
+        border: 1px solid var(--border-color-medium); background: var(--color-card-bg);
+        color: var(--color-text); box-shadow: var(--shadow-lg); }
+      dialog.gruppe-modal::backdrop { background: rgba(var(--color-card-shadow-rgb), 0.55); }
+      .gruppe-modal [hidden] { display: none; }
+      .gruppe-modal .em-rad-par[hidden] { display: none; }
+      .gruppe-advarsel { border-left: 3px solid var(--color-warning); padding: 8px 12px;
+                         background: var(--color-warning-soft); font-size: 0.85rem; }
+      .gruppe-resultater { padding-left: 24px; font-size: 0.85rem; overflow-wrap: anywhere; }
+      .gruppe-modal .btn-liten.farlig { background: var(--color-error); }
+      .gruppe-medobs-liste { margin: 8px 0 14px; }
+      .gruppe-medobs-liste label { min-height: 44px; text-transform: none; letter-spacing: normal; }
+      .gruppe-medobs-sok { display: flex; gap: 8px; align-items: start; }
+      .gruppe-modal .medobs-ac-wrap { position: relative; flex: 1; min-width: 0; }
+      .gruppe-modal .medobs-ac-list { display: none; position: absolute; left: 0; right: 0; top: 100%;
+        z-index: 5; background: var(--color-card-bg); border: 1px solid var(--border-color-medium);
+        border-radius: 8px; box-shadow: var(--shadow-md); max-height: 220px; overflow-y: auto; }
+      .gruppe-modal .medobs-ac-list.show { display: block; }
+      .gruppe-modal .medobs-ac-item { padding: 10px; min-height: 44px; font-size: 0.85rem; cursor: pointer; }
+      .gruppe-modal .medobs-ac-item:hover, .gruppe-modal .medobs-ac-item.active { background: var(--color-accent-soft); }
+      .gruppe-modal .medobs-ac-spinner { padding: 10px; color: var(--color-muted); font-size: 0.85rem; }
+      .gruppe-modal .ac-city { color: var(--color-muted); margin-left: 6px; }
+      @media (max-width: 380px) {
+        body { padding: 12px; }
+        .funn-rolle { padding: 1px 5px; }
+        .funn-handling .btn-liten { padding: 6px; font-size: 0.8rem; }
+        .rapportert-av { display: block; }
+        .funn-handling { display: grid; grid-template-columns: repeat(2, 44px); }
+      }
+
+      /* ---- Bildemodal ---- */
+      .modal-bakgrunn { position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+                        display: flex; align-items: center; justify-content: center;
+                        padding: 16px; z-index: 50; overflow-y: auto; }
+      .modal-bakgrunn[hidden] { display: none; }
+      .modal { background: var(--bg, #0f172a); color: var(--text, #e5e7eb);
+               border: 1px solid rgba(148,163,184,0.25); border-radius: 14px;
+               padding: 16px; width: 100%; max-width: 620px; margin: auto; }
+      .modal-topp { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+      .modal-topp h2 { font-size: 1.05rem; margin: 0; }
+      .lukk { background: transparent; border: none; color: var(--muted, #9ca3af);
+              font-size: 1.2rem; cursor: pointer; min-width: 44px; min-height: 44px; }
+      .modal-funn { color: var(--muted, #9ca3af); font-size: 0.85rem; margin: 2px 0 14px; }
+
+      .dropsone { border: 2px dashed rgba(148,163,184,0.35); border-radius: 12px;
+                  padding: 26px 16px; text-align: center; transition: border-color .15s, background .15s; }
+      .dropsone.drar-over { border-color: var(--accent, #3b82f6); background: rgba(59,130,246,0.08); }
+      .dropsone-ikon { font-size: 1.8rem; margin-bottom: 8px; }
+      .dropsone-eller { color: var(--muted, #9ca3af); font-size: 0.85rem; margin: 10px 0; }
+      .dropsone-knapper { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+      .dropsone-hint { color: var(--muted, #9ca3af); font-size: 0.8rem; margin: 12px 0 0; }
+      .skjult { display: none; }
+
+      /* Dra-og-slipp og tastatur-innliming finnes ikke på mobil — skjul det som
+         bare forvirrer der, i stedet for å love noe som ikke virker. */
+      @media (pointer: coarse) { .bare-mus { display: none; } }
+
+      .lerret-ramme { display: flex; justify-content: center; margin: 4px 0 10px; }
+      /* `height: auto` er ikke pynt: uten den beholder lerretet høyden sin når
+         `max-width` krymper bredden på en smal telefon, og bildet blir både
+         forvrengt og umulig å treffe med fingeren. */
+      #bm-lerret { max-width: 100%; height: auto; border-radius: 8px;
+                   touch-action: none; background: #000; display: block; }
+      /* Ett grid om begge sliderne, slik at navn, slider og tall står i samme tre
+         kolonner på begge radene. En fast em-bredde på navnet ville sprukket så
+         snart en tekst ble lengre enn gjetningen — «Mørke partier» er bredere enn
+         «Eksponering». `max-content` måler dem i stedet. */
+      .skyv { display: grid; grid-template-columns: max-content 1fr max-content;
+              align-items: center; column-gap: 10px; row-gap: 6px; margin: 10px 0;
+              font-size: 0.85rem; color: var(--muted, #9ca3af); }
+      .skyv label { white-space: nowrap; }
+      .skyv input[type=range] { min-height: 44px; min-width: 0; }
+      /* 4ch: eksponeringen kan vise «-100», og tallet skal ikke dytte på slideren. */
+      .skyv output { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
+      .modal-verktoy { display: flex; gap: 8px; flex-wrap: wrap; }
+      .kvittering { text-align: center; padding: 22px 16px; }
+      .kvittering-ikon { font-size: 1.8rem; margin-bottom: 8px; }
+      .kvittering p { margin: 0 0 14px; line-height: 1.5; }
+      .modal-status { font-size: 0.85rem; margin: 12px 0 0; min-height: 1.2em; }
+      .modal-status.feil { color: #fca5a5; }
+      .modal-bunn { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
+
+      body.theme-light { background: #ffffff !important; color: #1a1a1a !important; }
+      /* ---- Endringsmodal ---- */
+      .em-rad { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+      .em-rad label { font-size: 0.8rem; color: var(--muted, #9ca3af); }
+      .em-rad input, .em-rad select, .em-rad textarea {
+        font-size: 16px; padding: 8px 10px; border-radius: 8px;
+        border: 1px solid var(--border, #334155);
+        background: var(--bg, #0f172a); color: var(--text, #e5e7eb); width: 100%;
+        font-family: inherit; resize: vertical; }
+      body.theme-light .em-rad input, body.theme-light .em-rad select, body.theme-light .em-rad textarea {
+        background: #ffffff !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
+      .em-fast { font-size: 0.8rem; color: var(--muted, #9ca3af); margin: 0 0 14px;
+                 padding-top: 10px; border-top: 1px solid var(--border, #334155); }
+      .em-rad-par { display: flex; gap: 8px; }
+      .em-rad-par .em-rad { flex: 1; }
+
+      /* Artssøk: inputfelt med trefliste under. */
+      .em-art-boks { position: relative; }
+      .em-treff { position: absolute; left: 0; right: 0; top: 100%; z-index: 5;
+                  background: var(--bg, #0f172a); border: 1px solid var(--border, #334155);
+                  border-radius: 8px; margin-top: 2px; max-height: 210px; overflow-y: auto;
+                  box-shadow: 0 8px 20px rgba(0,0,0,0.35); }
+      .em-treff[hidden] { display: none; }
+      body.theme-light .em-treff { background: #ffffff !important; border-color: #cbd5e1 !important; }
+      .em-treff button { display: block; width: 100%; text-align: left; border: 0;
+                         background: none; color: inherit; padding: 9px 11px;
+                         font-size: 0.9rem; cursor: pointer; }
+      .em-treff button:hover, .em-treff button:focus, .em-treff button[aria-selected="true"] { background: rgba(59,130,246,0.18); outline: none; }
+      .em-treff .vit { color: var(--muted, #9ca3af); font-size: 0.8rem; font-style: italic; }
+      .em-treff .tom { padding: 9px 11px; color: var(--muted, #9ca3af); font-size: 0.85rem; }
+
+      /* Valgt art vises som en «brikke» med mulighet for å angre. */
+      .em-art-valgt { display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+                      font-size: 0.9rem; }
+      .em-art-ny { color: #fbbf24; font-weight: 600; }
+      body.theme-light .em-art-ny { color: #b45309 !important; }
+
+      /* Sjeldenhetsvarsel på den NYE arten. */
+      .em-sjelden { border: 1px solid #a16207; background: rgba(161, 98, 7, 0.14);
+                    border-radius: 8px; padding: 10px 12px; margin: 0 0 12px;
+                    font-size: 0.85rem; line-height: 1.45; }
+      .em-sjelden[hidden] { display: none; }
+      .em-sjelden strong { display: block; margin-bottom: 3px; }
+      body.theme-light .em-sjelden { background: #fffbeb !important; border-color: #ca8a04 !important; }
+      .em-bekreftet { border: 1px solid #15803d; background: rgba(21, 128, 61, 0.12);
+                      border-radius: 8px; padding: 10px 12px; font-size: 0.85rem; }
+      body.theme-light .em-bekreftet { background: #f0fdf4 !important; border-color: #16a34a !important; }
+      /* «Vi vet ikke» og «avvik» er IKKE suksess, og skal ikke se grønne ut.
+         Rapportert fra felt 27.10.2026: en advarsel sto i grønn ramme. */
+      .em-bekreftet.uvisst { border-color: #a16207; background: rgba(161, 98, 7, 0.12); }
+      body.theme-light .em-bekreftet.uvisst { background: #fffbeb !important; border-color: #ca8a04 !important; }
+      .em-bekreftet.avvik { border-color: #b91c1c; background: rgba(185, 28, 28, 0.12); }
+      body.theme-light .em-bekreftet.avvik { background: #fef2f2 !important; border-color: #dc2626 !important; }
+
+      /* Spinner i statuslinja mens vi lagrer — lagringen tar flere sekunder,
+         og en stillestående tekst ser ut som at ingenting skjer. */
+      .modal-status.jobber { display: flex; align-items: center; gap: 8px; }
+      .modal-status.jobber::before {
+        content: ''; width: 14px; height: 14px; border-radius: 50%; flex: none;
+        border: 2px solid var(--border, #334155); border-top-color: var(--accent, #3b82f6);
+        animation: spinn 0.9s linear infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        .modal-status.jobber::before { animation: pulser 1.6s ease-in-out infinite; }
+      }
+
+      /* Kø-varsel øverst på siden: funn som ligger usynlige hos AO. */
+      .ko-varsel { border: 1px solid #b91c1c; background: rgba(185, 28, 28, 0.12);
+                   border-radius: 8px; padding: 12px 14px; margin: 0 0 16px;
+                   font-size: 0.9rem; display: flex; gap: 10px; align-items: center;
+                   flex-wrap: wrap; }
+      /* Som .laster: `display: flex` ville ellers vist varselet permanent. */
+      .ko-varsel[hidden] { display: none; }
+      .ko-varsel .ko-tekst { flex: 1; min-width: 200px; }
+      body.theme-light .ko-varsel { background: #fef2f2 !important; border-color: #dc2626 !important; }
+
+      body.theme-light .modal { background: #ffffff !important; border-color: #e2e8f0 !important; }
+      body.theme-light .modal-status.feil { color: #b91c1c !important; }
+      body.theme-light .batch,
+      body.theme-light .beskjed { background: #f8fafc !important; border-color: #e2e8f0 !important; }
+      body.theme-light .sted { color: #1d4ed8 !important; }
+      body.theme-light .dato-overskrift { background: #ffffff !important; }
+      body.theme-light .antall { color: #16a34a !important; }
+      body.theme-light .har-bilde,
+      body.theme-light .rad-status.ok { color: #16a34a !important; }
+      body.theme-light .rad-status.feil { color: #b91c1c !important; }
+      /* `:not(.primar)` er nødvendig: «clean» setter BÅDE .theme-light og
+         .theme-clean, og .theme-clean gjør aksenten monokrom (--accent: #111111).
+         Uten unntaket traff mørk tekst en nesten-svart knapp, og «Legg til bilde»,
+         «Del disse» og «Lagre og publiser» ble uleselige. Meldt fra felt 27.10.2026. */
+      body.theme-light .ao-dager,
+      body.theme-light .btn-liten:not(.primar) { color: #1a1a1a !important; }
+
+      /* Primærknappen skal alltid ha lesbar tekst mot sin egen aksentfarge,
+         uansett hvor mørk temaet gjør den. */
+      body.theme-light .btn-liten.primar,
+      body.theme-clean .btn-liten.primar { color: #fff !important; }
+    </style>
+  </head>
+  <body>
+    <script src="/js/theme.js"></script>
+    <div class="shell">
+      <header>
+        <h1 data-i18n="sendt.heading">📤 Tidligere sendt</h1>
+        <a href="/" class="back-link" data-i18n="settings.back_link">← Tilbake</a>
+      </header>
+      <p class="ingress" data-i18n="sendt.ingress">
+        Funnene dine hos Artsobservasjoner, og kvitteringen for det du har publisert
+        fra denne enheten.
+      </p>
+
+      <h2 data-i18n="sendt.ao_heading">🔭 Mine funn på Artsobservasjoner</h2>
+      <p class="seksjon-info" data-i18n-html="sendt.ao_info">
+        Alt du er med på hos Artsobservasjoner, hentet derfra — så lista er lik på alle
+        enhetene dine. <a href="/help.html#tidligere-sendt">Slik virker den</a>.
+      </p>
+      <div class="ao-topp">
+        <select id="ao-dager" class="ao-dager" aria-label="Hvor langt tilbake" data-i18n-attr="aria-label:sendt.days_aria">
+          <option value="2" selected data-i18n="sendt.days_2">Siste 2 dager</option>
+          <option value="7" data-i18n="sendt.days_7">Siste 7 dager</option>
+          <option value="14" data-i18n="sendt.days_14">Siste 14 dager</option>
+          <option value="30" data-i18n="sendt.days_30">Siste 30 dager</option>
+          <option value="60" data-i18n="sendt.days_60">Siste 60 dager</option>
+        </select>
+        <button id="ao-oppdater" class="btn-liten" data-i18n="sendt.update_btn">↻ Oppdater</button>
+        <label class="filter-pille">
+          <input type="checkbox" id="ao-bare-uten-bilde" />
+          <span data-i18n="sendt.only_without_image">Bare uten bilde</span>
+        </label>
+      </div>
+      <div id="ko-varsel" class="ko-varsel" hidden></div>
+      <p id="ao-status" class="seksjon-info" role="status" aria-live="polite"></p>
+      <div id="ao-liste"></div>
+
+      <details class="lokal-logg">
+      <summary class="lokal-overskrift"><span data-i18n="sendt.local_heading">📱 Sendt fra denne enheten</span><span id="lokal-antall" class="lokal-antall"></span></summary>
+      <p class="seksjon-info" data-i18n="sendt.local_info">
+        Lokal kvittering for det du har publisert de siste 7 dagene. Virker uten nett
+        og uten innlogging.
+      </p>
+      <div id="liste"></div>
+      </details>
+
+      <footer data-i18n-html="sendt.footer">
+        Skal du rette et funn, gjør du det på
+        <a href="https://www.artsobservasjoner.no/User/MyPages" target="_blank" rel="noopener">Mine sider hos Artsobservasjoner</a>.
+      </footer>
+    </div>
+
+    <!-- Endringsmodal. Samme mønster som bildemodalen: hvilket funn den gjelder
+         står i `data-funn`. Funnet forblir publisert og synlig for andre gjennom
+         hele tiden brukeren står her — åpne+lagre+publiser skjer i ett
+         sammenhengende serverkall (ao_edit.rediger_atomisk()), se kommentaren
+         ved emModal i scriptet under. -->
+    <div id="endre-modal" class="modal-bakgrunn" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="em-tittel">
+        <div class="modal-topp">
+          <h2 id="em-tittel" data-i18n="sendt.edit_sighting">Endre funn</h2>
+          <button type="button" class="lukk" id="em-lukk" aria-label="Lukk" data-i18n-attr="aria-label:common.close">✕</button>
+        </div>
+        <p class="modal-funn" id="em-funn"></p>
+
+        <div id="em-laster" class="laster">
+          <div class="spinner" role="status" aria-label="Henter" data-i18n-attr="aria-label:sendt.loading_aria"></div>
+          <div id="em-laster-tekst" data-i18n="sendt.em_loading">Henter funnets detaljer …</div>
+        </div>
+
+        <div id="em-skjema" hidden>
+          <div class="em-rad em-art-boks">
+            <label for="em-art" data-i18n="index.em.species_label">Art</label>
+            <div class="em-art-valgt" id="em-art-valgt">
+              <span id="em-art-navn"></span>
+              <button type="button" class="btn-liten" id="em-art-bytt" data-i18n="sendt.change_species">Bytt art</button>
+            </div>
+            <input type="text" id="em-art" placeholder="Søk etter art …" data-i18n-attr="placeholder:sendt.em_search_placeholder"
+                   autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                   aria-autocomplete="list" aria-controls="em-art-treff" hidden />
+            <div class="em-treff" id="em-art-treff" role="listbox" hidden></div>
+          </div>
+
+          <div class="em-sjelden" id="em-sjelden" hidden role="alert"></div>
+
+          <div class="em-rad">
+            <label for="em-antall" data-i18n="index.em.count_label">Antall</label>
+            <input type="number" id="em-antall" min="1" step="1" inputmode="numeric" />
+          </div>
+
+          <div class="em-rad">
+            <label for="em-aktivitet" data-i18n="felt.activity.heading">Aktivitet</label>
+            <select id="em-aktivitet"></select>
+          </div>
+
+          <div class="em-rad-par">
+            <div class="em-rad">
+              <label for="em-alder" data-i18n="index.field.age">Alder</label>
+              <select id="em-alder"></select>
+            </div>
+            <div class="em-rad">
+              <label for="em-kjonn" data-i18n="index.field.gender">Kjønn</label>
+              <select id="em-kjonn"></select>
+            </div>
+          </div>
+          <p id="em-kjonn-par-hint" style="display:none;margin:4px 0 0;font-size:0.78em;color:#f59e0b;line-height:1.3;" role="status" aria-live="polite"></p>
+
+          <div class="em-rad">
+            <label for="em-kommentar" data-i18n="sendt.em_open_comment">Åpen kommentar (synlig for andre)</label>
+            <textarea id="em-kommentar" rows="2"></textarea>
+          </div>
+
+          <div class="em-rad">
+            <span class="em-etikett" data-i18n="sendt.em_medobs_heading">Medobservatører</span>
+            <div id="em-medobs-liste" class="gruppe-medobs-liste"></div>
+            <label for="em-medobs-sok" data-i18n="sendt.em_medobs_search_label">Søk etter en observatør hos AO</label>
+            <div class="gruppe-medobs-sok">
+              <input id="em-medobs-sok" type="text" placeholder="Navn eller AO-alias" data-i18n-attr="placeholder:sendt_actions.medobs_search_placeholder" autocomplete="off">
+              <button id="em-medobs-legg-til" type="button" class="btn-liten" data-i18n="common.add">Legg til</button>
+            </div>
+          </div>
+
+          <p class="em-fast" id="em-fast"></p>
+        </div>
+
+        <div id="em-kvittering" hidden>
+          <div class="em-bekreftet" id="em-bekreftet-tekst"></div>
+        </div>
+
+        <p class="modal-status" id="em-status"></p>
+
+        <div class="modal-bunn">
+          <button type="button" class="btn-liten" id="em-avbryt" data-i18n="common.cancel">Avbryt</button>
+          <button type="button" class="btn-liten primar" id="em-lagre" disabled data-i18n="sendt.save_and_publish">Lagre og publiser</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bildemodal. Én modal for hele lista; hvilket funn den gjelder står i
+         `data-funn` på selve modalen. -->
+    <div id="bilde-modal" class="modal-bakgrunn" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="bm-tittel">
+        <div class="modal-topp">
+          <h2 id="bm-tittel" data-i18n="sendt.bm_title">Legg til bilde</h2>
+          <button type="button" class="lukk" id="bm-lukk" aria-label="Lukk" data-i18n-attr="aria-label:common.close">✕</button>
+        </div>
+        <p class="modal-funn" id="bm-funn"></p>
+
+        <!-- Steg 1: velg bilde -->
+        <div id="bm-velg">
+          <div class="dropsone" id="bm-drop">
+            <div class="dropsone-ikon">🖼️</div>
+            <div class="bare-mus"><strong data-i18n="sendt.bm_drag_here">Dra bildet hit</strong></div>
+            <div class="bare-mus dropsone-eller" data-i18n="sendt.bm_or">eller</div>
+            <div class="dropsone-knapper">
+              <button type="button" class="btn-liten primar" id="bm-fil" data-i18n="sendt.pick_file">📷 Velg bilde</button>
+              <button type="button" class="btn-liten skjult" id="bm-lim" data-i18n="index.common.paste">📋 Lim inn</button>
+            </div>
+            <p class="dropsone-hint bare-mus" data-i18n="sendt.bm_paste_hint">Du kan også lime inn med ⌘V / Ctrl+V</p>
+          </div>
+          <input type="file" id="bm-fil-input" accept="image/*" style="display:none" />
+          <!-- initPhotoPicker krever en forhåndsvisning; her går bildet rett videre
+               inn i editoren, så den holdes skjult. -->
+          <div id="bm-preview-wrap" style="display:none"><img id="bm-preview" alt="" /></div>
+        </div>
+
+        <!-- Steg 2: beskjær og juster -->
+        <div id="bm-rediger" hidden>
+          <div class="lerret-ramme"><canvas id="bm-lerret"></canvas></div>
+          <p class="dropsone-hint" data-i18n="sendt.bm_crop_hint">Dra i hjørnene for å beskjære, eller inni for å flytte utsnittet. Visningen zoomer inn på utsnittet når du slipper.</p>
+          <div class="skyv">
+            <label for="bm-eksponering" data-i18n="sendt.bm_exposure">Eksponering</label>
+            <input type="range" id="bm-eksponering" min="-100" max="100" value="0" step="5" />
+            <output id="bm-eksponering-verdi" for="bm-eksponering">0</output>
+            <!-- Egen slider, ikke en del av eksponeringen: en fugl mot lys himmel
+                 trenger at BARE det mørke løftes. Skrur man i stedet opp
+                 eksponeringen, brenner himmelen ut før fuglen er synlig. -->
+            <label for="bm-skygger" data-i18n="sendt.bm_shadows">Mørke partier</label>
+            <input type="range" id="bm-skygger" min="0" max="100" value="0" step="5" />
+            <output id="bm-skygger-verdi" for="bm-skygger">0</output>
+          </div>
+          <div class="modal-verktoy">
+            <!-- Vises først når det faktisk er beskåret noe å zoome inn på. -->
+            <button type="button" class="btn-liten" id="bm-zoom" hidden data-i18n="sendt.view_full_image">⤢ Vis hele bildet</button>
+            <button type="button" class="btn-liten" id="bm-nullstill" data-i18n="sendt.reset_image">↺ Tilbakestill</button>
+            <button type="button" class="btn-liten" id="bm-bytt" data-i18n="sendt.change_image">🔄 Bytt bilde</button>
+          </div>
+        </div>
+
+        <!-- Steg 3: kvittering, med mulighet for å legge på enda et bilde -->
+        <div id="bm-kvittering" hidden>
+          <div class="kvittering">
+            <div class="kvittering-ikon">🖼️</div>
+            <p id="bm-kvittering-tekst"></p>
+            <button type="button" class="btn-liten primar" id="bm-en-til" data-i18n="sendt.add_one_more">➕ Legg til ett til</button>
+          </div>
+        </div>
+
+        <div class="modal-status" id="bm-status"></div>
+        <div class="modal-bunn">
+          <button type="button" class="btn-liten" id="bm-avbryt" data-i18n="common.cancel">Avbryt</button>
+          <button type="button" class="btn-liten primar" id="bm-send" disabled data-i18n="sendt.upload_to_ao">Last opp til AO</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module">
+      import { loadSentBatches, loadObservations, saveObservations, SENT_MAX_DAYS, activityDisplayName, activityBokmalName, ageDisplayName, genderDisplayName, genderBokmalName, unitDisplayName, discoveryMethodDisplayName, speciesDisplayName } from '/js/storage.js';
+      import { openShareDialog } from '/js/share.js';
+      import { isValidPairCount, syncPairGenderOption } from '/js/form-state.js';
+      import { initAoStatus } from '/js/ao-status.js?v=v1.75.5';
+      initAoStatus();
+      // Alias tr (ikke t): denne filen har allerede en lokal `const t = hentTokens();`
+      // inne i lastAoFunn() - et import med samme navn ville vært forvirrende å lese,
+      // selv om selve skoperingen er trygg.
+      import { t as tr, applyTranslations } from '/js/i18n.js?v=v1.75.5';
+
+      applyTranslations();
+      document.title = tr('sendt.title');
+      Array.from(document.querySelectorAll('#ao-dager option')).forEach((opt) => {
+        opt.textContent = tr('sendt.days_option', { n: opt.value });
+      });
+      document.addEventListener('i18n:language-changed', () => {
+        document.title = tr('sendt.title');
+        Array.from(document.querySelectorAll('#ao-dager option')).forEach((opt) => {
+          opt.textContent = tr('sendt.days_option', { n: opt.value });
+        });
+        fyllAlderOgKjonnValg();
+      });
+      // Importene er versjonert: photo-picker.js har fått ny dropZone-støtte, og
+      // bilde-editor.js har fått `settSkygger` og `settZoom`/`vedVisningsendring`
+      // (v1.59.7). En cachet gammel kopi ville gitt TypeError i det slideren eller
+      // zoomen brukes — eller SyntaxError som stopper hele denne modulen. Se
+      // «Versjonering» i CLAUDE.md (v1.53.15).
+      import { initPhotoPicker } from '/js/photo-picker.js?v=v1.75.5';
+      import { lagBildeEditor } from '/js/bilde-editor.js?v=v1.75.5';
+      import { aoAuthBody, aoAuthHeaders, hasActiveAoLogin, loggInnMedLagretLegitimasjon, loadActivities, oppdaterAoTokensFraRespons } from '/js/api.js?v=v1.75.5';
+      import { sokArter } from '/js/species-search.js?v=v1.75.5';
+      import { initSendtHandlinger, visSentArtNavn, berikFunnMedArtsnavn } from '/js/sendt-handlinger.js?v=v1.75.5';
+      import { initCoObserverPicker } from '/js/coobserver-picker.js';
+
+      const MND = ['januar', 'februar', 'mars', 'april', 'mai', 'juni',
+        'juli', 'august', 'september', 'oktober', 'november', 'desember'];
+
+      // Samme faste vokabular som index.html sine #age/#gender-selects for NYE
+      // observasjoner (holdt i synk manuelt — ikke en delt modul, for å unngå å
+      // røre kjerneregistreringsflyten i index.html bare for denne gjenbruken).
+      // Teksten sendes direkte til AO som Stage/Gender-navn ved lagring
+      // (ao_edit.finn_option_id slår opp AOs egen ID mot AKKURAT denne teksten).
+      const ALDER_VALG = ['Adult', 'Egg', 'Pulli',
+        '1K', '1K+', '2K', '2K+', '2K-', '3K', '3K+', '3K-', '4K', '4K+', '4K-',
+        '5K', '5K+', '5K-', '6K', '6K+', '6K-', '7K', '7K+', '7K-'];
+      const KJONN_VALG = ['Hann', 'Hunn', 'Hunnfarget', 'I par'];
+
+      function formatSendt(iso) {
+        const d = new Date(iso);
+        if (isNaN(d)) return '';
+        const klokke = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        const idag = new Date();
+        const sammeDag = d.toDateString() === idag.toDateString();
+        if (sammeDag) return `${tr('sendt.today')} kl. ${klokke}`;
+        return `${d.getDate()}. ${MND[d.getMonth()]} kl. ${klokke}`;
+      }
+
+      function tekst(v) {
+        const el = document.createElement('span');
+        el.textContent = v == null ? '' : String(v);
+        return el.innerHTML;
+      }
+
+      // tekst() escaper IKKE anførselstegn (textContent→innerHTML gjør ikke det), og
+      // duger derfor bare mellom tagger. Alt som havner inne i et attributt må hit,
+      // ellers kan en verdi med " bryte ut av attributtet og injisere markup.
+      function attr(v) {
+        return String(v == null ? '' : v)
+          .replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+          .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+
+      function tryggHttpsUrl(v) {
+        return typeof v === 'string' && /^https:\/\//i.test(v.trim()) ? v.trim() : '';
+      }
+
+      // ===================================================================
+      // Mine funn på Artsobservasjoner
+      // ===================================================================
+
+      const aoListeEl = document.getElementById('ao-liste');
+      const dagerEl = document.getElementById('ao-dager');
+      const oppdaterEl = document.getElementById('ao-oppdater');
+      let funnCache = [];
+      const aapneSteder = new Map();
+      const fjernerFunn = new Set();
+      const fjernedeFunn = new Set();
+      const endredeFunn = new Map();
+      let endringsSeq = 0;
+      let harAapnetFoersteSted = false;
+      // Teller som forkaster svar fra en eldre, tregere henting når en nyere
+      // allerede har tegnet. Uten den kan et 60-dagers svar lande etter at
+      // brukeren har byttet til 7 dager, og lista beskriver feil tidsrom.
+      // Samme mønster som `fetchSeq` i map.js.
+      let hentSeq = 0;
+      let gjeldendeVia = null;
+
+      function hentTokens() {
+        try {
+          return JSON.parse(localStorage.getItem('ao_tokens') || '{}');
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function formatDato(iso) {
+        const [aar, mnd, dag] = String(iso || '').split('-');
+        if (!dag) return iso || '';
+        return `${Number(dag)}. ${MND[Number(mnd) - 1]}`;
+      }
+
+      // Delt mellom renderFunn() og oppdaterFunnEtterEndring() — begge skriver til
+      // samme `.funn-meta`-element etter at F1 slo sammen detaljer og rapportør i
+      // én linje, og må derfor bygge rapportør-biten likt for ikke å rive bort
+      // hverandres markup.
+      function rapportorHtml(funn) {
+        return funn.isReporter || !funn.reporter ? ''
+          : `<span class="rapportert-av">${tekst(tr('sendt.reported_by', { name: funn.reporter }))}</span>`;
+      }
+
+      // Rollemerke: om DU står som rapportør avgjør om «Endre» finnes nedenfor
+      // eller ikke, og det er lett å overse hvorfor en rad bare har bildeknapp.
+      // Et synlig merke på HVER rad gjør skillet synlig i et blikk nedover
+      // lista, i stedet for noe man må legge merke til er fraværende.
+      function rolleHtml(funn) {
+        if (funn.isReporter !== true && funn.canRemoveSelf !== true) {
+          return `<span class="funn-rolle" title="${attr(tr('sendt.role_unknown_title'))}">${tekst(tr('sendt.role_unknown'))}</span>`;
+        }
+        return funn.isReporter === true
+          ? `<span class="funn-rolle egen" title="${attr(tr('sendt.role_own_title'))}">${tr('sendt.role_own')}</span>`
+          : `<span class="funn-rolle med" title="${attr(tr('sendt.role_with_title'))}">${tr('sendt.role_with')}</span>`;
+      }
+
+      // Linje-ikoner (Lucide/Feather-stil, stroke="currentColor") i stedet for
+      // kamera-emoji — emojiens utseende varierer mellom OS/nettleser og ga et
+      // utydelig pluss-merke. Pluss-badgen er tegnet INN i selve SVG-en (ikke et
+      // separat DOM-element med absolute positioning som før), så den alltid
+      // sitter riktig uansett skriftstørrelse. Designforslag: docs/forslag-bilde-ikoner.md
+      const ICON_HAR_BILDE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20"
+             fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"
+             aria-hidden="true" focusable="false">
+          <path d="M9 4h6l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h3z"/>
+          <circle cx="12" cy="13" r="3.5"/>
+        </svg>`;
+      const ICON_LEGG_TIL_BILDE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20"
+             fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"
+             aria-hidden="true" focusable="false">
+          <path d="M22 11.5V9a2 2 0 0 0-2-2h-3l-2-3H9L7 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h7.5"/>
+          <circle cx="12" cy="13" r="3.5"/>
+          <path fill="currentColor" stroke="none" fill-rule="evenodd"
+                d="M23 18.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0Z
+                   M17.75 16.25h1.5v1.5h1.5v1.5h-1.5v1.5h-1.5v-1.5h-1.5v-1.5h1.5Z"/>
+        </svg>`;
+
+      function renderFunn(funn) {
+        const detaljer = [funn.time, activityDisplayName(funn.activity)].filter(Boolean).join(' · ');
+        const advarsel = funn.triggeredRules
+          ? `<div class="advarsel">⚠️ ${tekst(tr('sendt.ao_warning_prefix'))}
+             ${tekst(funn.triggeredRules)}</div>`
+          : '';
+        // To faste, atskilte ikoner i stedet for ett som bytter mening: et
+        // bilde-merke (ren indikator, ikke klikkbar) forteller at det ALLEREDE
+        // ligger noe der, og en egen leggTil-knapp er alltid tilgjengelig —
+        // AO tillater inntil 10 bilder per funn, og en fugl fortjener gjerne
+        // både nærbilde og habitatbilde. Før lå leggTil-knappen gjemt i
+        // ⋯-menyen når det allerede fantes ett bilde, med en annen tekst enn
+        // den synlige knappen — samme handling så ut som to ulike.
+        const harMerke = funn.hasImage
+          ? `<span class="har-bilde" role="img" aria-label="${attr(tr('sendt.has_image'))}" title="${attr(tr('sendt.has_image'))}">${ICON_HAR_BILDE}</span>` : '';
+        const leggTilTekst = funn.hasImage ? tr('sendt.add_one_more') : tr('sendt.add_image');
+        const leggTilBilde = `<button class="ikonknapp" data-bilde="${attr(funn.sightingId)}"
+               aria-label="${attr(leggTilTekst)}" title="${attr(leggTilTekst)}">${ICON_LEGG_TIL_BILDE}</button>`;
+
+        // Bilder kan alle involverte legge til, men bare rapportøren kan endre
+        // funnet. AO skjuler selv «Endre» for andre, så vi speiler den regelen i
+        // stedet for å tilby noe som ville blitt avvist.
+        const endre = funn.isReporter === true
+          ? `<button class="ikonknapp" data-endre="${attr(funn.sightingId)}"
+               aria-label="${attr(tr('sendt.edit_sighting'))}" title="${attr(tr('sendt.edit_sighting'))}">✎</button>`
+          : '';
+        const rapportor = rapportorHtml(funn);
+        // `canRemoveSelf` og `isReporter` er gjensidig utelukkende (se
+        // ao_sightings.py) — det er aldri mer enn én ⚠️-handling per funn, så
+        // en ⋯-meny med ett eneste valg var et unødvendig ekstra klikk. Begge
+        // vises derfor som en direkte søppelbøtte-knapp; bekreftelsen ligger
+        // allerede i fjernMeg()/handlinger.slettFunn().
+        const fjern = funn.canRemoveSelf === true
+          ? `<button class="ikonknapp ikonknapp-farlig" data-fjern-meg="${attr(funn.sightingId)}"
+               ${fjernerFunn.has(String(funn.sightingId)) ? 'disabled' : ''}
+               aria-label="${attr(tr('sendt.remove_me'))}" title="${attr(tr('sendt.remove_me'))}">🗑</button>` : '';
+        const slett = funn.isReporter === true
+          ? `<button class="ikonknapp ikonknapp-farlig" data-slett="${attr(funn.sightingId)}"
+               aria-label="${attr(tr('sendt.delete_sighting'))}" title="${attr(tr('sendt.delete_sighting'))}">🗑</button>` : '';
+
+        return `
+          <div class="funn" id="funn-${attr(funn.sightingId)}">
+            <div class="funn-hode">
+              <div class="funn-linje1">
+                <span class="funn-art">${funn.quantity ? `<span class="antall">${tekst(funn.quantity)}</span> ` : ''}${tekst(visSentArtNavn(funn))}</span>
+                ${rolleHtml(funn)}
+              </div>
+              <span class="funn-meta">${[tekst(detaljer), rapportor].filter(Boolean).join(' · ')}</span>
+            </div>
+            <div class="funn-handling">
+              ${harMerke}
+              ${leggTilBilde}
+              ${endre}
+              ${tryggHttpsUrl(funn.url) ? `<a class="ikonknapp" href="${attr(tryggHttpsUrl(funn.url))}" target="_blank" rel="noopener"
+                 aria-label="${attr(tr('sendt.open_on_ao_aria'))}" title="${attr(tr('sendt.view_on_ao_short'))}">AO ↗</a>` : ''}
+              ${fjern}
+              ${slett}
+            </div>
+            ${advarsel}
+            <div class="rad-status" data-status="${attr(funn.sightingId)}" role="status"></div>
+          </div>`;
+      }
+
+      async function lastAoFunn() {
+        huskAapneSteder();
+        document.getElementById('ao-status').textContent = '';
+        const t = hentTokens();
+        if (!hasActiveAoLogin()) {
+          try { localStorage.removeItem('ao_password'); } catch {}
+          gjeldendeVia = null;
+          aoListeEl.innerHTML = `<div class="beskjed">${tr('sendt.not_logged_in')}</div>`;
+          return;
+        }
+
+        const minSeq = ++hentSeq;
+        const endringerVedStart = endringsSeq;
+        aoListeEl.innerHTML = `<div class="laster">
+          <div class="spinner" role="status" aria-label="${attr(tr('sendt.loading_aria'))}"></div>
+          <div>${tekst(tr('sendt.loading_sightings'))}</div>
+          <div class="laster-hint">${tekst(tr('sendt.loading_hint'))}</div>
+        </div>`;
+        oppdaterEl.disabled = true;
+        dagerEl.disabled = true;
+
+        async function hent(tokens) {
+          const r = await fetch('/api/ao-my-sightings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              ...aoAuthBody(tokens),
+              days: Number(dagerEl.value) || 14,
+            }),
+          });
+          const svar = await r.json();
+          oppdaterAoTokensFraRespons(svar);
+          if (svar && svar.via) gjeldendeVia = svar.via;
+          else if (svar && !svar.needsLogin && !svar.error) gjeldendeVia = 'ao2';
+          return svar;
+        }
+
+        let data;
+        try {
+          data = await hent(t);
+
+          // Utløpt sesjon skal repareres her, ikke sendes brukeren på rundtur.
+          // «Test innlogging» i Innstillinger lagret ikke tokenene, så den veien
+          // var en blindgate — og å måtte innom kartet for å få en fungerende
+          // sesjon er ingen forklaring et menneske skal trenge å kjenne til.
+          if (data.needsLogin && await loggInnMedLagretLegitimasjon('needs-login')) {
+            data = await hent(hentTokens());
+          }
+          // Forbigående AO-glipp på første lasting: prøv én gang til stille før
+          // vi gir feilmelding, i stedet for å påstå 0 funn.
+          if (!data.needsLogin && data.error) {
+            await new Promise((resolve) => setTimeout(resolve, 250));
+            data = await hent(hentTokens());
+          }
+        } catch (e) {
+          if (minSeq !== hentSeq) return;
+          aoListeEl.innerHTML = `<div class="beskjed">
+            ${tekst(tr('sendt.server_error'))}
+          </div>`;
+          oppdaterEl.disabled = false;
+          dagerEl.disabled = false;
+          return;
+        }
+
+        // En nyere henting har overtatt — ikke tegn over den med et gammelt svar.
+        if (minSeq !== hentSeq) return;
+        oppdaterEl.disabled = false;
+        dagerEl.disabled = false;
+
+        if (data.needsLogin) {
+          // Hit kommer vi bare når den automatiske fornyelsen over ikke nådde fram —
+          // altså når det ikke finnes lagret passord, eller AO avviste det.
+          aoListeEl.innerHTML = `<div class="beskjed">
+            ${tr('sendt.login_expired')}
+          </div>`;
+          return;
+        }
+
+        if (data.error) {
+          aoListeEl.innerHTML = `<div class="beskjed">
+            ${tekst(tr('sendt.server_error'))}
+          </div>`;
+          return;
+        }
+
+        // Et hentesvar kan være eldre enn en fjerning som nettopp ble bekreftet.
+        funnCache = Array.isArray(data.sightings)
+          ? data.sightings.filter((f) => !fjernedeFunn.has(String(f.sightingId)))
+            .map((f) => {
+              const endring = endredeFunn.get(String(f.sightingId));
+              return { ...f, ...(endring?.seq > endringerVedStart ? endring.patch : {}) };
+            }) : [];
+
+        if (!funnCache.length) {
+          aoListeEl.innerHTML = `<div class="tom">
+            ${tekst(tr('sendt.no_sightings_days', { days: dagerEl.value }))}
+          </div>`;
+          return;
+        }
+
+        await berikFunnMedArtsnavn(funnCache);
+        if (minSeq !== hentSeq) return;
+
+        avkortetMelding = data.truncated
+          ? `<p class="seksjon-info">${tekst(tr('sendt.truncated_notice', { shown: funnCache.length, total: data.total }))}</p>`
+          : '';
+        tegnListe();
+      }
+
+      let avkortetMelding = '';
+
+      function datoOverskrift(iso) {
+        const idag = new Date();
+        const igar = new Date(Date.now() - 86400000);
+        const somIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        if (iso === somIso(idag)) return `${tr('sendt.today')} · ${formatDato(iso)}`;
+        if (iso === somIso(igar)) return `${tr('sendt.yesterday')} · ${formatDato(iso)}`;
+        return formatDato(iso);
+      }
+
+      /**
+       * Grupper på dato, og innenfor hver dato på lokalitet.
+       *
+       * AO sorterer nyeste først, og vi beholder den rekkefølgen — `Map` husker
+       * innsettingsrekkefølgen, så vi slipper å sortere på nytt og risikere å
+       * gjøre det annerledes enn AO.
+       */
+      function grupper(funn) {
+        const datoer = new Map();
+        for (const f of funn) {
+          if (!datoer.has(f.date)) datoer.set(f.date, new Map());
+          const steder = datoer.get(f.date);
+          const sted = String(f.siteId || f.siteName || '');
+          if (!steder.has(sted)) steder.set(sted, []);
+          steder.get(sted).push(f);
+        }
+        return datoer;
+      }
+
+      function tegnListe() {
+        huskAapneSteder();
+        const bareUtenBilde = document.getElementById('ao-bare-uten-bilde').checked;
+        const utenBilde = funnCache.filter((f) => !f.hasImage).length;
+        const synlige = bareUtenBilde ? funnCache.filter((f) => !f.hasImage) : funnCache;
+
+        const sammendrag = `<div class="liste-topp"><p class="sammendrag">${tekst(tr('sendt.sighting_count', { n: funnCache.length }))}
+          ${utenBilde ? `· <strong>${utenBilde}</strong> ${tr('sendt.without_image')}` : tr('sendt.all_have_image')}</p>`;
+        const foldKnapper = synlige.length
+          ? `<div class="fold-knapper"><button class="tekstknapp" data-fold="aapne">${tr('sendt.show_all')}</button>
+               <button class="tekstknapp" data-fold="lukk">${tr('sendt.hide_all')}</button></div></div>`
+          : '</div>';
+
+        if (!synlige.length) {
+          aoListeEl.innerHTML = sammendrag + foldKnapper + avkortetMelding + `<div class="tom">
+            ${funnCache.length ? tr('sendt.all_in_period_have_image') : tr('sendt.no_sightings')}
+          </div>`;
+          return;
+        }
+
+        const grupper_ = grupper(synlige);
+        const deler = [];
+        for (const [dato, steder] of grupper_) {
+          const antall = [...steder.values()].reduce((n, liste) => n + liste.length, 0);
+          const seksjoner = [...steder].map(([sted, liste]) => {
+            const noekkel = JSON.stringify([dato, sted]);
+            if (!aapneSteder.has(noekkel)) {
+              aapneSteder.set(noekkel, !harAapnetFoersteSted);
+              harAapnetFoersteSted = true;
+            }
+            return `<div class="sted-ramme"><details class="sted-gruppe" data-sted="${attr(noekkel)}" ${aapneSteder.get(noekkel) ? 'open' : ''}>
+              <summary class="sted-overskrift">
+                <span class="sted-navn">${tekst(liste[0].siteName || tr('sendt.no_site'))}</span>
+                <span class="sted-tall">${stedTall(liste)}</span>
+              </summary>
+              ${liste.map(renderFunn).join('')}
+            </details>${Number(liste[0].siteId) > 0 ? `<button class="ikonknapp sted-handlinger" data-sted-handlinger="${attr(noekkel)}"
+                aria-label="${attr(tr('sendt.site_actions_aria', { site: liste[0].siteName }))}" title="${attr(tr('sendt.site_actions_title'))}">⋯</button>` : ''}</div>`;
+          }).join('');
+          deler.push(`
+            <div class="dato-gruppe">
+              <h3 class="dato-overskrift">
+                <span>${tekst(datoOverskrift(dato))}</span>
+                <span class="dato-antall">${tekst(tr('sendt.sighting_count', { n: antall }))}</span>
+              </h3>
+              ${seksjoner}
+            </div>`);
+        }
+
+        aoListeEl.innerHTML = sammendrag + foldKnapper + avkortetMelding + deler.join('');
+      }
+
+      function stedTall(liste) {
+        const utenBilde = liste.filter((f) => !f.hasImage).length;
+        const merknader = liste.filter((f) => f.triggeredRules).length;
+        return tekst(tr('sendt.sighting_count', { n: liste.length }))
+          + (utenBilde ? `<span class="sted-uten-bilde">${utenBilde} ${tr('sendt.without_image')}</span>` : '')
+          + (merknader ? `<span class="sted-uten-bilde sted-varsel">⚠ ${tekst(tr('sendt.warning_count', { n: merknader }))}</span>` : '');
+      }
+
+      function huskAapneSteder() {
+        for (const sted of aoListeEl.querySelectorAll('.sted-gruppe')) {
+          aapneSteder.set(sted.dataset.sted, sted.open);
+        }
+      }
+
+      aoListeEl.addEventListener('click', (e) => {
+        const knapp = e.target.closest('[data-fold]');
+        if (!knapp) return;
+        for (const sted of aoListeEl.querySelectorAll('.sted-gruppe')) {
+          sted.open = knapp.dataset.fold === 'aapne';
+          aapneSteder.set(sted.dataset.sted, sted.open);
+        }
+      });
+
+      /**
+       * Oppdater bare tellelinja etter en opplasting.
+       *
+       * Raden blir bevisst stående, også når «bare uten bilde» er på: at en rad
+       * forsvinner under hendene på deg i det du er ferdig med den, er mer
+       * forvirrende enn nyttig. Men tallet skal stemme.
+       */
+      function oppdaterSammendrag() {
+        const el = aoListeEl.querySelector('.sammendrag');
+        if (!el) return;
+        const utenBilde = funnCache.filter((f) => !f.hasImage).length;
+        el.innerHTML = `${tekst(tr('sendt.sighting_count', { n: funnCache.length }))} ${utenBilde
+          ? `· <strong>${utenBilde}</strong> ${tr('sendt.without_image')}` : tr('sendt.all_have_image')}`;
+        for (const sted of aoListeEl.querySelectorAll('.sted-gruppe')) {
+          const ids = new Set([...sted.querySelectorAll('.funn')].map((rad) => rad.id));
+          sted.querySelector('.sted-tall').innerHTML = stedTall(funnCache.filter((f) => ids.has(`funn-${f.sightingId}`)));
+        }
+      }
+
+      function settStatus(sightingId, melding, type) {
+        const sid = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+          ? CSS.escape(String(sightingId)) : String(sightingId).replace(/["\\]/g, '\\$&');
+        const el = aoListeEl.querySelector(`[data-status="${sid}"]`);
+        if (!el) return;
+        el.className = `rad-status${type ? ' ' + type : ''}`;
+        el.textContent = melding;
+      }
+
+      // ===================================================================
+      // Bildemodal: velg → beskjær/juster → last opp
+      // ===================================================================
+
+      const modal = document.getElementById('bilde-modal');
+      const bmFunn = document.getElementById('bm-funn');
+      const bmVelg = document.getElementById('bm-velg');
+      const bmRediger = document.getElementById('bm-rediger');
+      const bmStatus = document.getElementById('bm-status');
+      const bmSend = document.getElementById('bm-send');
+      const bmEksp = document.getElementById('bm-eksponering');
+      const bmKvittering = document.getElementById('bm-kvittering');
+      const bmKvitteringTekst = document.getElementById('bm-kvittering-tekst');
+      const bmEnTil = document.getElementById('bm-en-til');
+      const bmEkspVerdi = document.getElementById('bm-eksponering-verdi');
+      const bmSkygger = document.getElementById('bm-skygger');
+      const bmSkyggerVerdi = document.getElementById('bm-skygger-verdi');
+      const bmZoom = document.getElementById('bm-zoom');
+
+      const editor = lagBildeEditor(document.getElementById('bm-lerret'));
+
+      // Knappen speiler editorens egen tilstand i stedet for å føre en kopi av
+      // den her — da kan de to ikke komme ut av takt når editoren zoomer selv.
+      editor.vedVisningsendring(({ zoomet, kanZoome }) => {
+        bmZoom.hidden = !kanZoome;
+        bmZoom.textContent = zoomet ? tr('sendt.view_full_image') : tr('sendt.bm_zoom_crop');
+        bmZoom.dataset.zoomet = zoomet ? '1' : '';
+      });
+
+      bmZoom.addEventListener('click', () => {
+        editor.settZoom(!bmZoom.dataset.zoomet);
+      });
+
+      // AOs egen grense, speilet her bare for å kunne si «3 av 10» og for å slutte
+      // å tilby flere. Serveren håndhever den uansett.
+      const MAKS_BILDER = 10;
+
+      // Fil, utklippstavle og dra-og-slipp kommer fra den delte velgeren — samme
+      // oppførsel som registreringsmodalen i appen, inkludert ⌘V og alle
+      // feilmeldingene som allerede er finslipt der.
+      const velger = initPhotoPicker({
+        fileInput: document.getElementById('bm-fil-input'),
+        pickBtn: document.getElementById('bm-fil'),
+        pasteBtn: document.getElementById('bm-lim'),
+        dropZone: document.getElementById('bm-drop'),
+        previewWrap: document.getElementById('bm-preview-wrap'),
+        previewImg: document.getElementById('bm-preview'),
+        removeBtn: document.getElementById('bm-bytt'),
+      }, () => !modal.hidden, async (dataUrl) => {
+        if (!dataUrl) { visSteg('velg'); return; }
+        try {
+          await editor.settBilde(dataUrl);
+          // Editoren nullstiller seg selv ved nytt bilde; sliderne må følge, ellers
+          // viser de en justering som ikke lenger er i bruk.
+          bmEksp.value = 0;
+          bmEkspVerdi.textContent = '0';
+          bmSkygger.value = 0;
+          bmSkyggerVerdi.textContent = '0';
+          visSteg('rediger');
+        } catch (e) {
+          settModalStatus(tr('photo_picker.read_error'), 'feil');
+        }
+      });
+
+      function oppdaterRad(sightingId) {
+        const funn = funnCache.find((f) => String(f.sightingId) === String(sightingId));
+        const rad = document.getElementById(`funn-${sightingId}`);
+        if (!funn || !rad) return;
+        rad.outerHTML = renderFunn(funn);
+      }
+
+      // Etter en vellykket opplasting står modalen igjen åpen: den vanlige
+      // fortsettelsen er å legge på enda et bilde av samme fugl.
+      function visKvittering(melding, erFull) {
+        settModalStatus('');   // «Laster opp …» skal ikke bli stående under kvitteringen
+        bmVelg.hidden = true;
+        bmRediger.hidden = true;
+        bmKvittering.hidden = false;
+        bmKvitteringTekst.textContent = melding;
+        bmEnTil.hidden = erFull;
+        bmSend.hidden = true;
+        document.getElementById('bm-avbryt').textContent = tr('sendt.done_btn');
+      }
+
+      function visSteg(steg) {
+        const redigerer = steg === 'rediger';
+        bmKvittering.hidden = true;
+        bmVelg.hidden = redigerer;
+        bmRediger.hidden = !redigerer;
+        bmSend.hidden = false;
+        bmSend.disabled = !redigerer;
+        document.getElementById('bm-avbryt').textContent = tr('common.cancel');
+      }
+
+      function settModalStatus(melding, type) {
+        bmStatus.className = `modal-status${type ? ' ' + type : ''}`;
+        bmStatus.textContent = melding || '';
+      }
+
+      function apneModal(funn) {
+        modal.dataset.funn = funn.sightingId;
+        bmFunn.textContent = `${[funn.quantity, visSentArtNavn(funn)].filter(Boolean).join(' ')} · ${funn.siteName} · ${formatDato(funn.date)}`;
+        velger.resetToUntouched();
+        visSteg('velg');
+        settModalStatus('');
+        modal.hidden = false;
+        document.body.style.overflow = 'hidden';
+        document.getElementById('bm-fil').focus();
+      }
+
+      function lukkModal() {
+        modal.hidden = true;
+        delete modal.dataset.funn;
+        document.body.style.overflow = '';
+        velger.resetToUntouched();
+        settModalStatus('');
+      }
+
+      // ===================================================================
+      // Kø-varsel: funn som ligger usynlige hos AO
+      // ===================================================================
+      // Advarselen i endringsmodalen hjelper ikke om strømmen går eller telefonen
+      // dør. Dette er veien tilbake — og den fanger også funn brukeren har
+      // etterlatt ved å redigere på AOs egne sider.
+
+      const koVarselEl = document.getElementById('ko-varsel');
+
+      function visKoVarsel(antall, via) {
+        if (!antall) { koVarselEl.hidden = true; return; }
+        const t = hentTokens();
+        const erAo3 = (via || gjeldendeVia) === 'ao3' || (!t.loginToken && Boolean(t.ao3Cookies && t.ao3UserId));
+        const koUrl = erAo3
+          ? 'https://mobil.artsobservasjoner.no/contribute/unpublished-sightings'
+          : 'https://www.artsobservasjoner.no/ReviewSighting';
+        koVarselEl.innerHTML = `
+          <span class="ko-tekst">${tr('sendt.queue_warning', { n: tekst(antall) })}</span>
+          <a class="btn-liten primar" href="${koUrl}"
+             target="_blank" rel="noopener">${tr('sendt.queue_publish_btn')}</a>`;
+        koVarselEl.hidden = false;
+      }
+
+      async function sjekkKo() {
+        const t = hentTokens();
+        if (!((t.loginToken && t.authCookie) || (t.ao3Cookies && t.ao3UserId))) return;
+        try {
+          const r = await fetch('/api/ao-queue-count', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(aoAuthBody(t)),
+          }).then((x) => x.json());
+          // `null` betyr «vet ikke», ikke «tom» — da viser vi ingenting heller enn
+          // å påstå at alt er i orden. Samme regel som oppdaterAoKoHint().
+          if (typeof r.count === 'number' && r.count > 0) visKoVarsel(r.count, r.via);
+          else koVarselEl.hidden = true;
+        } catch (e) { /* rent opplysende — en feil her skal ikke forstyrre lista */ }
+      }
+
+      // ===================================================================
+      // Endringsmodal: åpne → endre → lagre og publiser
+      // ===================================================================
+      // `/api/ao-sighting-details` er rent lesende — funnet forblir publisert
+      // og synlig gjennom hele tiden brukeren står i modalen. Åpning, lagring
+      // og publisering skjer i ÉTT serverkall (`/api/ao-sighting-save`), se
+      // `ao_edit.rediger_atomisk()`. Det finnes derfor ingen upublisert
+      // mellomtilstand å rydde opp fra klienten — «Avbryt» og «✕» er nå bare
+      // en lukkeknapp.
+
+      const emModal = document.getElementById('endre-modal');
+      const emFunn = document.getElementById('em-funn');
+      const emLaster = document.getElementById('em-laster');
+      const emSkjema = document.getElementById('em-skjema');
+      const emKvittering = document.getElementById('em-kvittering');
+      const emBekreftet = document.getElementById('em-bekreftet-tekst');
+      const emAntall = document.getElementById('em-antall');
+      const emAktivitet = document.getElementById('em-aktivitet');
+      const emAlder = document.getElementById('em-alder');
+      const emKjonn = document.getElementById('em-kjonn');
+      const emKjonnParHint = document.getElementById('em-kjonn-par-hint');
+      const emKommentar = document.getElementById('em-kommentar');
+      const emFast = document.getElementById('em-fast');
+      // Medobservatører: dagens liste forhåndsvelges. Endres den, sendes hele
+      // den nye lista som «erstatt» — det du ser i vinduet er det som lagres.
+      const emMedobs = initCoObserverPicker({
+        container: document.getElementById('em-medobs-liste'),
+        newNameInput: document.getElementById('em-medobs-sok'),
+        addBtn: document.getElementById('em-medobs-legg-til'),
+      });
+      const emMedobsSok = document.getElementById('em-medobs-sok');
+      const aliasNokkel = (liste) => liste
+        .map((p) => (p && typeof p === 'object' ? p.alias : '').trim().toLowerCase())
+        .sort().join('|');
+
+      function fyllAlderOgKjonnValg() {
+        const prevAlder = emAlder.value;
+        const prevKjonn = emKjonn.value;
+        emAlder.innerHTML = `<option value="">${tekst(tr('index.common.not_specified'))}</option>`
+          + ALDER_VALG.map((v) => `<option value="${attr(v)}">${tekst(ageDisplayName(v))}</option>`).join('');
+        emKjonn.innerHTML = `<option value="">${tekst(tr('index.common.not_specified'))}</option>`
+          + KJONN_VALG.map((v) => `<option value="${attr(v)}">${tekst(genderDisplayName(v))}</option>`).join('');
+        emAlder.value = prevAlder;
+        emKjonn.value = prevKjonn;
+        syncPairGenderOption(emKjonn, emAntall ? emAntall.value : '', { hintEl: emKjonnParHint });
+      }
+
+      // Statisk vokabular — fylles én gang, ikke per åpning av modalen (og ved språkbytte).
+      fyllAlderOgKjonnValg();
+
+      // Satt av faktisk brukerinteraksjon, IKKE av value-sammenligning mot
+      // forhåndsutfylt verdi — se begrunnelse der emOkt.opprinneligAlder settes.
+      let emAlderRort = false;
+      let emKjonnRort = false;
+      emAlder.addEventListener('change', () => { emAlderRort = true; });
+      emKjonn.addEventListener('change', () => {
+        emKjonnRort = true;
+        if (emKjonnParHint && emKjonn.value) {
+          emKjonnParHint.textContent = '';
+          emKjonnParHint.style.display = 'none';
+        }
+      });
+      emAntall.addEventListener('input', () => {
+        const res = syncPairGenderOption(emKjonn, emAntall.value, { hintEl: emKjonnParHint });
+        if (res.cleared) emKjonnRort = true;
+      });
+      const emStatus = document.getElementById('em-status');
+      const emLagre = document.getElementById('em-lagre');
+      const emAvbryt = document.getElementById('em-avbryt');
+
+      // Alt som trengs for å lagre, OG for å rydde opp hvis noe går galt.
+      let emOkt = null;
+
+      // --- Artssøk -------------------------------------------------------
+      const emArt = document.getElementById('em-art');
+      const emArtTreff = document.getElementById('em-art-treff');
+      const emArtValgt = document.getElementById('em-art-valgt');
+      const emArtNavn = document.getElementById('em-art-navn');
+      const emSjelden = document.getElementById('em-sjelden');
+
+      let artSok = null;        // debounce-timer
+      let artSeq = 0;           // race-vakt: bare siste søk får tegne
+      let artAktivIdx = -1;     // tastaturnavigasjon i artslista
+      let sjeldenSeq = 0;       // samme for sjeldenhetssjekken
+
+      function visValgtArt() {
+        const ny = emOkt && emOkt.nyArt;
+        const opprinneligNavn = emOkt
+          ? (emOkt.opprinneligFunn ? visSentArtNavn(emOkt.opprinneligFunn) : emOkt.opprinneligArtNavn)
+          : '';
+        emArtNavn.innerHTML = ny
+          ? `<span class="em-art-ny">${tekst(visSentArtNavn(ny))}</span>
+             <span class="vit">${tekst(tr('sendt.em_was_species', { species: opprinneligNavn }))}</span>`
+          : tekst(opprinneligNavn);
+        emArtValgt.hidden = false;
+        emArt.hidden = true;
+        emArtTreff.hidden = true;
+      }
+
+      function startArtsbytte() {
+        clearTimeout(artSok);
+        artSeq++;
+        artAktivIdx = -1;
+        emArtValgt.hidden = true;
+        emArt.hidden = false;
+        emArt.value = '';
+        emArt.focus();
+        emArtTreff.innerHTML = '';
+        emArtTreff._liste = [];
+        emArtTreff.hidden = true;
+      }
+
+      /**
+       * Sjeldenhetssjekk på den NYE arten.
+       *
+       * Bytter man til noe sjeldent, bør AOs egen vurdering komme FØR man
+       * bekrefter — ikke som en overraskelse etterpå. Samme endepunkt som
+       * registreringsskjemaet bruker (`rarity.js`).
+       */
+      async function sjekkSjeldenhet(taxonId) {
+        const minSeq = ++sjeldenSeq;
+        emSjelden.hidden = true;
+        if (!taxonId || !emOkt) return;
+        const f = emOkt.funn || {};
+        if (!f.site_id || !f.dato) return;
+
+        // AO vil ha ISO-dato; `funn.dato` er DD.MM.YYYY.
+        const d = String(f.dato).split('.');
+        if (d.length !== 3) return;
+        const iso = `${d[2]}-${d[1]}-${d[0]}`;
+
+        const t = hentTokens();
+        if (!((t.loginToken && t.authCookie) || (t.ao3Cookies && t.ao3UserId))) return;   // uinnlogget = stille no-op, som i rarity.js
+        try {
+          const url = `/api/ao-rarity?taxonId=${encodeURIComponent(taxonId)}`
+            + `&siteId=${encodeURIComponent(f.site_id)}&date=${encodeURIComponent(iso)}`;
+          const r = await fetch(url, {
+            headers: aoAuthHeaders(t),
+          });
+          if (minSeq !== sjeldenSeq) return;   // brukeren byttet art igjen
+          if (!r.ok) return;
+          const data = await r.json();
+          if (minSeq !== sjeldenSeq || !data.warning) return;
+          const w = data.warning;
+          emSjelden.innerHTML = `<strong>⚠️ ${tekst(w.header || w.Header || tr('sendt.em_rare_header'))}</strong>`
+            + tekst(w.body || w.Body || '');
+          emSjelden.hidden = false;
+        } catch (e) {
+          // Stille no-op, jf. konvensjonen for eksterne API-feil.
+        }
+      }
+
+      function velgArt(treff) {
+        emOkt.nyArt = {
+          id: treff.taxonId,
+          navn: treff.taxonName,
+          taxonName: treff.taxonName,
+          nynorsk: treff.nynorsk || treff.nameNno || null,
+          nameNno: treff.nameNno || treff.nynorsk || null,
+          nameNob: treff.nameNob || treff.taxonName,
+          visningsnavn: speciesDisplayName(treff) || treff.taxonName,
+        };
+        visValgtArt();
+        sjekkSjeldenhet(treff.taxonId);
+      }
+
+      // Appen rapporterer fugler, og `bygg_save_body()` setter artsgruppe 8 fast.
+      // Et treff fra en annen gruppe ville blitt sendt med feil gruppe-ID, så de
+      // filtreres bort her framfor å feile hos AO. I tillegg krever AO-lagring en
+      // ekte numerisk taxon_id — innslag i lokal liste uten ID hoppes over her
+      // slik at søket faller tilbake til AO ved behov.
+      const FUGLER_GRUPPE = '8';
+      const harGyldigTaxonId = (a) => a && a.taxonId != null
+        && /^\d+$/.test(String(a.taxonId)) && Number(a.taxonId) > 0;
+
+      function oppdaterAktivtTreff() {
+        const knapper = emArtTreff.querySelectorAll('button[data-i]');
+        knapper.forEach((btn, idx) => {
+          btn.setAttribute('aria-selected', idx === artAktivIdx ? 'true' : 'false');
+        });
+        const aktiv = knapper[artAktivIdx];
+        if (aktiv && typeof aktiv.scrollIntoView === 'function') {
+          aktiv.scrollIntoView({ block: 'nearest' });
+        }
+      }
+
+      function tegnArtstreff(raaListe) {
+        const liste = raaListe.filter((a) =>
+          harGyldigTaxonId(a)
+          && (a.source === 'offline' || a.speciesGroupId === undefined || String(a.speciesGroupId) === FUGLER_GRUPPE)
+        );
+        const filtrertBortAndreGrupper = raaListe.filter(
+          (a) => a && a.speciesGroupId !== undefined && String(a.speciesGroupId) !== FUGLER_GRUPPE
+        ).length;
+        if (!liste.length) {
+          artAktivIdx = -1;
+          emArtTreff._liste = [];
+          emArtTreff.innerHTML = filtrertBortAndreGrupper
+            ? `<div class="tom">${tekst(tr('sendt.em_birds_only'))}</div>`
+            : `<div class="tom">${tekst(tr('sendt.em_no_hits'))}</div>`;
+          emArtTreff.hidden = false;
+          return;
+        }
+        const viste = liste.slice(0, 12);
+        artAktivIdx = 0;
+        emArtTreff.innerHTML = viste.map((a, i) => {
+          const visning = speciesDisplayName(a) || a.taxonName;
+          const rawVit = a.scientificName || (a.scientificNameHtml || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+          const vit = rawVit ? tekst(rawVit) : '';
+          return `<button type="button" role="option" data-i="${i}" aria-selected="${i === 0 ? 'true' : 'false'}">${tekst(visning)}
+             <span class="vit">${vit}</span></button>`;
+        }).join('');
+        emArtTreff.hidden = false;
+        emArtTreff._liste = viste;
+      }
+
+      async function kjorArtSok(q) {
+        const minSeq = ++artSeq;
+        try {
+          const res = await sokArter(q, {
+            includeSubtaxa: false,
+            offlineFilter: harGyldigTaxonId,
+          });
+          if (minSeq !== artSeq) return;   // et nyere søk har gått ut
+          tegnArtstreff(res.results || []);
+        } catch (e) {
+          if (minSeq === artSeq) emArtTreff.hidden = true;
+        }
+      }
+
+      emArt.addEventListener('input', () => {
+        const q = emArt.value.trim();
+        clearTimeout(artSok);
+        if (q.length < 2) {
+          artSeq++;
+          artAktivIdx = -1;
+          emArtTreff.hidden = true;
+          emArtTreff.innerHTML = '';
+          emArtTreff._liste = [];
+          return;
+        }
+        artSok = setTimeout(() => kjorArtSok(q), 250);
+      });
+
+      emArtTreff.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-i]');
+        if (!b || !emArtTreff._liste) return;
+        velgArt(emArtTreff._liste[Number(b.dataset.i)]);
+      });
+
+      emArt.addEventListener('keydown', (e) => {
+        const knapper = emArtTreff.querySelectorAll('button[data-i]');
+        if (e.key === 'ArrowDown' && knapper.length) {
+          e.preventDefault();
+          artAktivIdx = (artAktivIdx + 1) % knapper.length;
+          oppdaterAktivtTreff();
+        } else if (e.key === 'ArrowUp' && knapper.length) {
+          e.preventDefault();
+          artAktivIdx = (artAktivIdx - 1 + knapper.length) % knapper.length;
+          oppdaterAktivtTreff();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          clearTimeout(artSok);
+          artSeq++;
+          emArtTreff.hidden = true;
+          visValgtArt();
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          const valgt = knapper[artAktivIdx] || knapper[0];
+          if (valgt) {
+            valgt.click();
+          } else if (emArt.value.trim().length >= 2) {
+            clearTimeout(artSok);
+            kjorArtSok(emArt.value.trim());
+          }
+        }
+      });
+
+      document.getElementById('em-art-bytt').addEventListener('click', startArtsbytte);
+
+      function emSettStatus(melding, type) {
+        emStatus.className = `modal-status${type ? ' ' + type : ''}`;
+        emStatus.textContent = melding || '';
+      }
+
+      /** Status med spinner — for de stegene som tar flere sekunder. */
+      function emJobber(melding) {
+        emSettStatus(melding, 'jobber');
+      }
+
+      function emLukkUi() {
+        clearTimeout(artSok);
+        artSeq++;
+        artAktivIdx = -1;
+        emArt.value = '';
+        emArtTreff.innerHTML = '';
+        emArtTreff._liste = [];
+        emArtTreff.hidden = true;
+        emModal.hidden = true;
+        document.body.style.overflow = '';
+        emOkt = null;
+        emSettStatus('');
+      }
+
+      // Statisk aktivitetsvokabular (AOs egne numeriske ID-er), samme fil som
+      // `edit-modal.js` sin `loadActivitiesOnce()` bruker for hovedflyten.
+      // Lastes én gang og caches — ikke per åpning av modalen.
+      let aktiviteterPromise = null;
+      function lastAktiviteter() {
+        if (!aktiviteterPromise) {
+          aktiviteterPromise = loadActivities()
+            .catch((e) => { console.error('Kunne ikke laste aktiviteter:', e); return []; });
+        }
+        return aktiviteterPromise;
+      }
+
+      async function emApne(funn) {
+        emModal.dataset.funn = funn.sightingId;
+        emFunn.textContent = `${[funn.quantity, visSentArtNavn(funn)].filter(Boolean).join(' ')} · ${funn.siteName} · ${formatDato(funn.date)}`;
+        emLaster.hidden = false;
+        emSkjema.hidden = true;
+        emKvittering.hidden = true;
+        emSjelden.hidden = true;
+        clearTimeout(artSok);
+        artSeq++;
+        artAktivIdx = -1;
+        emArt.value = '';
+        emArtTreff.innerHTML = '';
+        emArtTreff._liste = [];
+        emArtTreff.hidden = true;
+        emLagre.hidden = false;
+        emLagre.disabled = true;
+        emAvbryt.textContent = tr('common.cancel');
+        emSettStatus('');
+        emModal.hidden = false;
+        document.body.style.overflow = 'hidden';
+
+        const t = hentTokens();
+        let res;
+        try {
+          res = await fetch('/api/ao-sighting-details', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              ...aoAuthBody(t),
+              sightingId: funn.sightingId,
+            }),
+          }).then((x) => x.json());
+        } catch (e) {
+          emLaster.hidden = true;
+          emSettStatus(tr('sendt.em_no_contact'), 'feil');
+          emLagre.hidden = true;
+          return;
+        }
+
+        emLaster.hidden = true;
+
+        if (!res.ok) {
+          emLagre.hidden = true;
+          emAvbryt.textContent = tr('common.close');
+          if (res.needsLogin) {
+            emSettStatus(tr('sendt.em_session_expired'), 'feil');
+          } else {
+            emSettStatus(res.error || tr('sendt.em_fetch_failed'), 'feil');
+          }
+          return;
+        }
+
+        // Funnet er fortsatt publisert — `/api/ao-sighting-details` er rent lesende.
+        const f0 = res.funn || {};
+        emOkt = {
+          id: funn.sightingId, funn: f0,
+          opprinneligAntall: f0.quantity, opprinneligAktivitetNavn: f0.activity_navn,
+          opprinneligArt: f0.taxon_id, opprinneligArtNavn: visSentArtNavn(funn), opprinneligFunn: funn,
+          opprinneligAlder: f0.age_navn || '', opprinneligKjonn: f0.gender_navn || '',
+          opprinneligKommentar: f0.comment || '',
+          opprinneligMedobs: aliasNokkel(res.coobservers || []),
+          nyArt: null,
+        };
+        emMedobs.setSelected(res.coobservers || []);
+        emMedobsSok.value = '';
+        visValgtArt();
+
+        emAntall.value = f0.quantity || '';
+        const aktiviteter = await lastAktiviteter();
+        emAktivitet.innerHTML = aktiviteter
+          .map((a) => `<option value="${attr(a.value)}">${tekst(activityDisplayName(a.label))}</option>`).join('');
+        if (f0.activity_navn) {
+          // Bokmål-kanonisk sammenligning, samme mønster som `edit-modal.js`
+          // sin `populateActivitySelect()` — teksten kan vises på nynorsk.
+          const targetNb = activityBokmalName(String(f0.activity_navn).trim());
+          for (let i = 0; i < emAktivitet.options.length; i++) {
+            if (activityBokmalName(emAktivitet.options[i].textContent.trim()) === targetNb) {
+              emAktivitet.selectedIndex = i;
+              break;
+            }
+          }
+        }
+
+        // Alder/kjønn: forhåndsvelg nåværende verdi, men ALDRI stol på
+        // value-sammenligning for å avgjøre om brukeren faktisk endret noe —
+        // AOs tekst (f0.age_navn/gender_navn) kan i prinsippet avvike fra vårt
+        // faste vokabular (ulik skriving av samme verdi hos AO), og da ville
+        // `select.value = ...` stille feile uten at noen la merke til det. Et
+        // 'change'-lytter-flagg er den eneste sikre måten å vite om brukeren
+        // faktisk rørte feltet — se emAlderRort/emKjonnRort under.
+        // Et slikt avvik vises da som «Ikke oppgitt» i modalen selv om AO har
+        // en reell verdi — en visningsfeil, IKKE et lagringsproblem: selve
+        // lagringen slår opp funnets ekte `age_navn`/`gender_navn` på nytt
+        // (ao_edit.bygg_save_body), ikke det denne select-en viser.
+        emAlder.value = emOkt.opprinneligAlder;
+        emKjonn.value = emOkt.opprinneligKjonn;
+        emAlderRort = false;
+        emKjonnRort = false;
+        if (emKjonnParHint) {
+          emKjonnParHint.textContent = '';
+          emKjonnParHint.style.display = 'none';
+        }
+        syncPairGenderOption(emKjonn, emAntall.value, { hintEl: emKjonnParHint });
+        emKommentar.value = emOkt.opprinneligKommentar;
+
+        // Det vi IKKE endrer her skal stå synlig, så ingen tror det er glemt.
+        emFast.textContent = tr('sendt.em_fixed_fields', {
+          date: f0.dato || '',
+          time: funn.time || '',
+          site: funn.siteName || '',
+        });
+
+        emSkjema.hidden = false;
+        emLagre.disabled = false;
+        emAntall.focus();
+        emAntall.select();
+      }
+
+      async function emLagreEndring() {
+        if (!emOkt) return;
+        if (!emArt.hidden) {
+          const msg = tr('sendt.pick_species_from_list');
+          emSettStatus(
+            msg === 'sendt.pick_species_from_list'
+              ? 'Velg en art fra trefflisten før du lagrer, eller trykk Escape for å beholde opprinnelig art.'
+              : msg,
+            'feil',
+          );
+          emArt.focus();
+          return;
+        }
+        const antall = String(emAntall.value || '').trim();
+        if (!antall || Number(antall) < 1) {
+          emSettStatus(tr('sendt.count_min_1'), 'feil');
+          emAntall.focus();
+          return;
+        }
+        if (genderBokmalName(emKjonn.value || '') === 'I par' && !isValidPairCount(antall)) {
+          emSettStatus(tr('observations.pair_requires_even'), 'feil');
+          emAntall.focus();
+          return;
+        }
+
+        const endringer = {};
+        if (emOkt.nyArt && String(emOkt.nyArt.id) !== String(emOkt.opprinneligArt)) {
+          endringer.taxon_id = String(emOkt.nyArt.id);
+        }
+        if (antall !== String(emOkt.opprinneligAntall)) endringer.quantity = antall;
+        // Navnet avgjør endring (bokmål-kanonisk, uansett visningsspråk) — samme
+        // sammenligning som `emApne()` brukte til å forhåndsvelge select-en.
+        const aktivitetNavn = emAktivitet.value
+          ? activityBokmalName(emAktivitet.options[emAktivitet.selectedIndex].textContent.trim())
+          : '';
+        if (aktivitetNavn && aktivitetNavn !== activityBokmalName(String(emOkt.opprinneligAktivitetNavn || ''))) {
+          endringer.activity_id = emAktivitet.value;
+          // Navnet sendes med så serveren kan BEKREFTE endringen mot AO etterpå.
+          endringer.activity_navn = aktivitetNavn;
+        }
+        // Kun med hvis brukeren faktisk rørte feltet (ikke value-sammenligning,
+        // se forhåndsutfyllingen i emApne()). Tom streng = eksplisitt «ikke
+        // oppgitt», fraværende nøkkel = urørt/behold nåværende AO-verdi.
+        if (emAlderRort) endringer.age_navn = emAlder.value;
+        if (emKjonnRort) endringer.gender_navn = emKjonn.value;
+        // Fri tekst — samme mønster som antall: verdi-sammenligning holder,
+        // ingen lookup-ambiguitet som for alder/kjønn.
+        // Begge sider normaliseres likt: AO kan ha lagret kommentaren med
+        // linjeskift foran (\r\n), mens tekstfeltet gir \n og vi trimmer. Uten
+        // dette ble en urørt kommentar sendt med som «endret» ved hver lagring.
+        const normKommentar = (s) => String(s || '').replace(/\r\n?/g, '\n').trim();
+        const kommentar = normKommentar(emKommentar.value);
+        if (kommentar !== normKommentar(emOkt.opprinneligKommentar)) endringer.comment = kommentar;
+        if (emMedobsSok.value.trim()) {
+          emSettStatus(tr('sendt.em_medobs_pending_input'), 'feil');
+          emMedobsSok.focus();
+          return;
+        }
+        const medobs = emMedobs.getSelected();
+        if (aliasNokkel(medobs) !== emOkt.opprinneligMedobs) {
+          // Navn alene kan tilhøre flere AO-kontoer. Bare alias sendes.
+          if (medobs.some((p) => typeof p !== 'object' || !p.alias?.trim())) {
+            emSettStatus(tr('sendt.em_medobs_missing_alias'), 'feil');
+            return;
+          }
+          endringer.coobservers = { mode: 'replace', aliases: medobs.map((p) => p.alias.trim()) };
+        }
+
+        emLagre.disabled = true;
+        emAvbryt.disabled = true;
+        emJobber(Object.keys(endringer).length
+          ? tr('sendt.em_saving')
+          : tr('sendt.em_publishing_back'));
+
+        const t = hentTokens();
+        let res;
+        try {
+          res = await fetch('/api/ao-sighting-save', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              ...aoAuthBody(t),
+              sightingId: emOkt.id, endringer,
+            }),
+          }).then((x) => x.json());
+        } catch (e) {
+          emLagre.disabled = false;
+          emAvbryt.disabled = false;
+          // Åpne+lagre+publiser skjer i ett serverkall (rediger_atomisk) — når
+          // svaret ikke når klienten vet vi ikke om det kallet fullførte før
+          // kontakten gikk, bare at VI ikke fikk vite utfallet.
+          emSettStatus(tr('sendt.em_lost_connection'), 'feil');
+          return;
+        }
+
+        emAvbryt.disabled = false;
+
+        if (!res.ok) {
+          emLagre.disabled = false;
+          emSettStatus(res.error || tr('sendt.em_rejected'), 'feil');
+          // Køen var ikke tom: vis det samme varselet som ved sidelast, slik at
+          // brukeren har en vei videre i stedet for bare en feilmelding.
+          if (res.queueNotEmpty) visKoVarsel(res.queueCount, res.via);
+          return;
+        }
+
+        oppdaterFunnEtterEndring(emOkt.id, res.ao, endringer);
+        sjekkKo();   // scoped publisering kan ha latt andre funn ligge igjen
+
+        // Undertittelen i modalen viste verdiene fra før endringen — forvirrende
+        // å lese «3 gråspurv» rett over «bekrefter: 5 individer».
+        const oppdatert = funnCache.find((f) => String(f.sightingId) === String(emOkt.id));
+        if (oppdatert) {
+          emFunn.textContent = `${[oppdatert.quantity, visSentArtNavn(oppdatert)].filter(Boolean).join(' ')} · `
+            + `${oppdatert.siteName} · ${formatDato(oppdatert.date)}`;
+        }
+
+        emSkjema.hidden = true;
+        emLagre.hidden = true;
+        emAvbryt.textContent = tr('sendt.done_btn');
+        emKvittering.hidden = false;
+        emSettStatus('');
+
+        const ao = res.ao || {};
+        const lenkeUrl = (res.via === 'ao3' || gjeldendeVia === 'ao3' || !t.loginToken)
+          ? `https://mobil.artsobservasjoner.no/sighting/${attr(emOkt.id)}`
+          : `https://www.artsobservasjoner.no/Sighting/${attr(emOkt.id)}`;
+        const lenke = `<a href="${lenkeUrl}" `
+          + `target="_blank" rel="noopener">${tekst(tr('sendt.em_view_on_ao'))}</a>`;
+
+        if (res.bekreftet === true) {
+          const deler = [];
+          if (endringer.taxon_id && emOkt.nyArt) deler.push(visSentArtNavn(emOkt.nyArt));
+          if (ao.Quantity) deler.push(tr('sendt.em_individuals', { n: ao.Quantity }));
+          if (ao.ActivityName) deler.push(activityDisplayName(ao.ActivityName).toLowerCase());
+          if (endringer.coobservers) {
+            const n = endringer.coobservers.aliases.length;
+            deler.push(n === 0
+              ? tr('sendt.em_medobs_none')
+              : n === 1
+                ? tr('sendt.em_medobs_one')
+                : tr('sendt.em_medobs_many', { n }));
+          }
+          emBekreftet.className = 'em-bekreftet';
+          emBekreftet.textContent = tr('sendt.em_confirmed', { details: deler.join(', ') });
+        } else if (res.bekreftet === false) {
+          // Et ekte avvik: AO svarte, og svaret er noe annet enn vi ba om.
+          emBekreftet.className = 'em-bekreftet avvik';
+          emBekreftet.innerHTML = tr('sendt.em_mismatch', {
+            diff: tekst((res.avvik || []).join('; ')),
+            link: lenke,
+          });
+        } else {
+          // «Vet ikke» — typisk at AOs liste ikke er oppdatert ennå. Endringen er
+          // som regel lagret; vi fikk bare ikke lest den tilbake. Teksten må ikke
+          // få det til å høres ut som at noe gikk galt.
+          emBekreftet.className = 'em-bekreftet uvisst';
+          emBekreftet.innerHTML = tr('sendt.em_saved_unverified', { link: lenke });
+        }
+      }
+
+      /** Oppdater lista uten å hente alt på nytt — en henting tar 5-12 sekunder. */
+      function oppdaterFunnEtterEndring(sightingId, ao, endringer) {
+        const funn = funnCache.find((f) => String(f.sightingId) === String(sightingId));
+        if (!funn) return;
+        if (ao && ao.Quantity) funn.quantity = ao.Quantity;
+        else if (endringer.quantity) funn.quantity = endringer.quantity;
+        if (ao && ao.ActivityName) funn.activity = ao.ActivityName;
+        else if (endringer.activity_navn) funn.activity = endringer.activity_navn;
+        if (endringer.taxon_id && emOkt && emOkt.nyArt) {
+          funn.taxonName = emOkt.nyArt.navn;
+          funn.taxonId = emOkt.nyArt.id;
+          funn.nynorsk = emOkt.nyArt.nynorsk || null;
+          funn.nameNno = emOkt.nyArt.nameNno || emOkt.nyArt.nynorsk || null;
+          funn.nameNob = emOkt.nyArt.nameNob || emOkt.nyArt.navn;
+        }
+
+        const rad = document.getElementById(`funn-${sightingId}`);
+        if (!rad) return;
+        const antallEl = rad.querySelector('.antall');
+        if (antallEl) antallEl.textContent = funn.quantity;
+        const artEl = rad.querySelector('.funn-art');
+        if (artEl) {
+          artEl.innerHTML = `${funn.quantity ? `<span class="antall">${tekst(funn.quantity)}</span> ` : ''}`
+            + tekst(visSentArtNavn(funn));
+        }
+        const metaEl = rad.querySelector('.funn-meta');
+        if (metaEl) {
+          const detaljer = [funn.time, activityDisplayName(funn.activity)].filter(Boolean).join(' · ');
+          metaEl.innerHTML = [tekst(detaljer), rapportorHtml(funn)].filter(Boolean).join(' · ');
+        }
+      }
+
+      // Funnet forblir publisert gjennom hele modalen (se kommentaren ved
+      // `emModal` over) — «Avbryt» og «✕» er nå rene lukkeknapper, og siden
+      // kan trygt lukkes eller lastes på nytt uten noe sikkerhetsnett.
+      emAvbryt.addEventListener('click', emLukkUi);
+
+      document.getElementById('em-lukk').addEventListener('click', emLukkUi);
+
+      emModal.addEventListener('click', (e) => {
+        if (e.target === emModal) emLukkUi();
+      });
+
+      emLagre.addEventListener('click', emLagreEndring);
+
+      const handlinger = initSendtHandlinger({
+        hentTokens,
+        erOpptatt: () => fjernerFunn.size > 0 || !emModal.hidden || !modal.hidden,
+        onFjernet(id) {
+          fjernedeFunn.add(String(id));
+          funnCache = funnCache.filter((f) => String(f.sightingId) !== String(id));
+          tegnListe();
+        },
+        onEndring(id, endringer, ao) {
+          const patch = {};
+          if (endringer.activity_navn) patch.activity = ao?.ActivityName || endringer.activity_navn;
+          if (endringer.time_from) patch.time = endringer.time_from === endringer.time_to
+            ? endringer.time_from : `${endringer.time_from}-${endringer.time_to}`;
+          if (Object.keys(patch).length) endredeFunn.set(String(id), { seq: ++endringsSeq, patch });
+          const funn = funnCache.find((f) => String(f.sightingId) === String(id));
+          if (funn) Object.assign(funn, patch);
+          tegnListe();
+        },
+      });
+
+      async function fjernMeg(funn, knapp) {
+        const id = String(funn.sightingId);
+        if (!funn.canRemoveSelf || fjernerFunn.has(id)) return;
+        if (!confirm(tr('sendt.remove_confirm', {
+          count: funn.quantity, species: visSentArtNavn(funn),
+          site: funn.siteName, date: formatDato(funn.date),
+        }))) return;
+
+        fjernerFunn.add(id);
+        knapp.disabled = true;
+        settStatus(id, tr('sendt.removing_me'));
+        let svar;
+        try {
+          const t = hentTokens();
+          svar = await fetch('/api/ao-remove-me', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sightingId: funn.sightingId, ...aoAuthBody(t) }),
+          }).then((r) => r.json());
+        } catch (e) {
+          // AO har en toggle, så ikke gjenta et kall som kan ha nådd frem.
+          svar = { ok: false };
+        } finally {
+          fjernerFunn.delete(id);
+          knapp.disabled = false;
+          const gjeldendeKnapp = document.getElementById(`funn-${id}`)?.querySelector('[data-fjern-meg]');
+          if (gjeldendeKnapp) gjeldendeKnapp.disabled = false;
+        }
+        if (svar.ok !== true || svar.verified !== true) {
+          settStatus(id, svar.error || tr('sendt.remove_failed'), 'feil');
+          return;
+        }
+        const stedNoekkel = document.getElementById(`funn-${id}`)?.closest('.sted-gruppe')?.dataset.sted;
+        fjernedeFunn.add(id);
+        funnCache = funnCache.filter((f) => String(f.sightingId) !== id);
+        tegnListe();
+        document.getElementById('ao-status').textContent = tr('sendt.removed_me', { species: visSentArtNavn(funn) });
+        const sted = [...aoListeEl.querySelectorAll('.sted-gruppe')].find((el) => el.dataset.sted === stedNoekkel);
+        (sted?.querySelector('summary') || aoListeEl.querySelector('[data-fold]') || oppdaterEl).focus();
+      }
+
+      aoListeEl.addEventListener('click', (e) => {
+        const stedKnapp = e.target.closest('[data-sted-handlinger]');
+        if (stedKnapp) {
+          const [dato, sted] = JSON.parse(stedKnapp.dataset.stedHandlinger);
+          const funn = funnCache.filter((f) => f.date === dato && String(f.siteId || f.siteName || '') === sted);
+          if (funn.length) handlinger.aapneGruppe(funn, {
+            tittel: `${funn[0].siteName} · ${dato}`, expectedGroup: { date: dato, siteId: funn[0].siteId },
+            avkortet: Boolean(avkortetMelding),
+          }, stedKnapp);
+          return;
+        }
+        const slettKnapp = e.target.closest('[data-slett]');
+        if (slettKnapp) {
+          const f = funnCache.find((x) => String(x.sightingId) === slettKnapp.dataset.slett);
+          if (f?.isReporter === true) handlinger.slettFunn(f, { tittel: `${f.siteName} · ${f.date}` }, slettKnapp);
+          return;
+        }
+        const fjernKnapp = e.target.closest('[data-fjern-meg]');
+        if (fjernKnapp) {
+          const f = funnCache.find((x) => String(x.sightingId) === fjernKnapp.dataset.fjernMeg);
+          if (f) fjernMeg(f, fjernKnapp);
+          return;
+        }
+        const endreKnapp = e.target.closest('[data-endre]');
+        if (endreKnapp) {
+          const f = funnCache.find((x) => String(x.sightingId) === endreKnapp.dataset.endre);
+          if (f) emApne(f);
+          return;
+        }
+        const knapp = e.target.closest('[data-bilde]');
+        if (!knapp) return;
+        const funn = funnCache.find((f) => String(f.sightingId) === knapp.dataset.bilde);
+        if (funn) apneModal(funn);
+      });
+
+      bmEnTil.addEventListener('click', () => {
+        velger.resetToUntouched();
+        visSteg('velg');
+        settModalStatus('');
+        document.getElementById('bm-fil').focus();
+      });
+
+      document.getElementById('bm-lukk').addEventListener('click', lukkModal);
+      document.getElementById('bm-avbryt').addEventListener('click', lukkModal);
+      modal.addEventListener('click', (e) => { if (e.target === modal) lukkModal(); });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !modal.hidden) lukkModal();
+      });
+
+      bmEksp.addEventListener('input', () => {
+        bmEkspVerdi.textContent = bmEksp.value;
+        editor.settEksponering(bmEksp.value);
+      });
+
+      bmSkygger.addEventListener('input', () => {
+        bmSkyggerVerdi.textContent = bmSkygger.value;
+        editor.settSkygger(bmSkygger.value);
+      });
+
+      document.getElementById('bm-nullstill').addEventListener('click', () => {
+        editor.tilbakestill();
+        bmEksp.value = 0;
+        bmEkspVerdi.textContent = '0';
+        bmSkygger.value = 0;
+        bmSkyggerVerdi.textContent = '0';
+      });
+
+      bmSend.addEventListener('click', async () => {
+        const sightingId = modal.dataset.funn;
+        if (!sightingId || !editor.harBilde()) return;
+
+        bmSend.disabled = true;
+        settModalStatus(tr('sendt.bm_uploading'));
+
+        try {
+          const photo = editor.hentResultat();
+          const t = hentTokens();
+          const r = await fetch('/api/ao-upload-image', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              sightingId: Number(sightingId),
+              photo,
+              ...aoAuthBody(t),
+            }),
+          });
+          const svar = await r.json();
+
+          if (!svar.ok) {
+            settModalStatus(tr('sendt.bm_add_failed', { reason: svar.error || tr('sendt.bm_unknown_reason') }), 'feil');
+            bmSend.disabled = false;
+            return;
+          }
+
+          // Oppdater raden lokalt i stedet for å hente hele lista på nytt — en full
+          // henting tar 5-12 sekunder, og blir uutholdelig når flere bilder legges
+          // til etter tur.
+          const funn = funnCache.find((f) => String(f.sightingId) === String(sightingId));
+          if (funn) funn.hasImage = true;
+          oppdaterRad(sightingId);
+          oppdaterSammendrag();
+
+          // Serveren skiller mellom «bekreftet hos AO» og «sendt, men vi fikk ikke
+          // talt bildene før og etter». Det siste skal ikke presenteres som en
+          // kvittering — da ville vi lovet noe vi ikke har dekning for.
+          const bekreftet = svar.verified !== false;
+          settStatus(sightingId, bekreftet
+            ? tr('sendt.bm_added')
+            : tr('sendt.bm_added_unverified'),
+            bekreftet ? 'ok' : '');
+
+          // Ikke lukk: de fleste som legger på ett bilde vil legge på flere. Hvor
+          // mange som ligger der nå kommer fra AO, ikke fra vår egen telling.
+          const antall = svar.imageCount;
+          visKvittering(antall
+            ? tr('sendt.bm_added_count', { count: antall, max: MAKS_BILDER })
+            : tr('sendt.bm_added_short'),
+            antall ? antall >= MAKS_BILDER : false);
+        } catch (e) {
+          settModalStatus(tr('sendt.bm_upload_failed', { msg: e.message }), 'feil');
+          bmSend.disabled = false;
+        }
+      });
+
+      // Filteret tegner på nytt fra det vi alt har hentet — et nytt AO-kall tar
+      // 5-12 sekunder, og det er helt unødvendig for å skjule noen rader.
+      document.getElementById('ao-bare-uten-bilde').addEventListener('change', tegnListe);
+      dagerEl.addEventListener('change', lastAoFunn);
+      oppdaterEl.addEventListener('click', lastAoFunn);
+      // Kjører kø-sjekken etter at lastAoFunn er ferdig slik at AO-økten ikke får
+      // samtidige kall og eventuelle fornyede tokens fra lastAoFunn er lagret først.
+      lastAoFunn().finally(() => { sjekkKo(); });
+      // AO-lista er allerede hentet og ligger i funnCache - en ny AO-tur for
+      // bare et språkbytte ville vært unødvendig tregt (5-12 sek, se over).
+      document.addEventListener('i18n:language-changed', () => {
+        if (funnCache.length) tegnListe();
+      });
+
+      // ===================================================================
+      // Lokal sendt-logg (uendret oppførsel)
+      // ===================================================================
+
+      function renderBatch(batch, idx) {
+        const obs = batch.obs || [];
+        const arter = new Set(obs.map(o => (o.species && o.species.taxonName || '').toLowerCase()).filter(Boolean));
+
+        // Grupper på lokalitet, i den rekkefølgen de dukker opp
+        const steder = [...new Set(obs.map(o => o.placeName || ''))];
+        const seksjoner = steder.map(sted => {
+          const iGruppe = obs.filter(o => (o.placeName || '') === sted);
+          const rader = iGruppe.map(o => {
+            const navn = visSentArtNavn(o.species);
+            const tid = (o.timestamp || '').slice(11, 16);
+            const detaljer = [activityDisplayName(o.activity), unitDisplayName(o.unit), ageDisplayName(o.age), genderDisplayName(o.gender), discoveryMethodDisplayName(o.discoveryMethod)].filter(Boolean).join(' · ');
+            return `<li><span class="antall">${tekst(o.count || '')}</span> ${tekst(navn)}
+              <span class="detalj">${tid ? ' – ' + tekst(tid) : ''}${detaljer ? ' · ' + tekst(detaljer) : ''}</span></li>`;
+          }).join('');
+          const stedHtml = steder.length > 1 && sted ? `<div class="sted">${tekst(sted)}</div>` : '';
+          return stedHtml + `<ul>${rader}</ul>`;
+        }).join('');
+
+        const stedTekst = steder.filter(Boolean).length === 1 ? ` · ${tekst(steder.filter(Boolean)[0])}` : '';
+
+        return `
+          <div class="batch">
+            <div class="batch-head">
+              <span class="batch-tid">${tekst(formatSendt(batch.ts))}</span>
+              <span class="batch-meta">${obs.length} obs · ${tekst(tr(arter.size === 1 ? 'sendt.batch_species_one' : 'sendt.batch_species_many', { n: arter.size }))}${stedTekst}</span>
+            </div>
+            ${seksjoner}
+            <div class="knapper">
+              <button class="btn-liten primar" data-del="${idx}">${tr('sendt.share_these')}</button>
+              <button class="btn-liten" data-kopier="${idx}">${tr('sendt.copy_to_list')}</button>
+            </div>
+          </div>`;
+      }
+
+      const batches = loadSentBatches();
+      const listeEl = document.getElementById('liste');
+      document.getElementById('lokal-antall').textContent = batches.length;
+
+      // Egen funksjon (ikke bare kjørt rett ned) slik at et språkbytte kan
+      // tegne listen på nytt uten å feste klikk-lytteren en gang til.
+      function tegnLokalListe() {
+        if (!batches.length) {
+          // Loggen kan ikke fylles bakover — funn sendt før denne funksjonen fantes
+          // ble aldri lagret. Si det, i stedet for å påstå at ingenting er sendt.
+          listeEl.innerHTML = `<div class="tom">${tr('sendt.no_receipts_yet', { days: SENT_MAX_DAYS })}</div>`;
+        } else {
+          listeEl.innerHTML = batches.map(renderBatch).join('');
+        }
+      }
+      tegnLokalListe();
+      document.addEventListener('i18n:language-changed', tegnLokalListe);
+      const lokaleArter = batches.flatMap((b) => (b.obs || []).map((o) => o.species).filter(Boolean));
+      if (lokaleArter.length) {
+        berikFunnMedArtsnavn(lokaleArter).then((endret) => {
+          if (endret) tegnLokalListe();
+        });
+      }
+
+      if (batches.length) {
+        listeEl.addEventListener('click', (e) => {
+          const delIdx = e.target.dataset && e.target.dataset.del;
+          const kopierIdx = e.target.dataset && e.target.dataset.kopier;
+
+          if (delIdx != null) {
+            openShareDialog(batches[Number(delIdx)].obs || []);
+            return;
+          }
+
+          if (kopierIdx != null) {
+            const obs = batches[Number(kopierIdx)].obs || [];
+            if (!obs.length) return;
+            if (!confirm(tr(obs.length === 1 ? 'sendt.copy_back_confirm_one' : 'sendt.copy_back_confirm_many', { n: obs.length }))) return;
+
+            // Nytt besøk: fjern visit-koblingen så de ikke smelter sammen med gamle grupper.
+            // sentTs må også bort — kopien er ment å sendes, og skal ikke utløse
+            // dublett-advarselen eller vises som «✓ sendt».
+            const kopier = obs.map(o => {
+              const kopi = JSON.parse(JSON.stringify(o));
+              delete kopi.visitId;
+              delete kopi.visitLocked;
+              delete kopi.sentTs;
+              return kopi;
+            });
+            saveObservations([...kopier, ...loadObservations()]);
+            window.location.href = '/';
+          }
+        });
+      }
+    </script>
+  </body>
+</html>

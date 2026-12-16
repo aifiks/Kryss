@@ -1,0 +1,225 @@
+{
+  "defaultGroupId": "8",
+  "groups": [
+    {
+      "id": "8",
+      "nameNb": "Fugler",
+      "nameNn": "Fuglar",
+      "icon": "🦉",
+      "enabled": true,
+      "requiresPrivateSite": false,
+      "hasOfflineSpecies": true,
+      "csvTemplate": "bird",
+      "listsFile": "/data/activities.json",
+      "defaultPills": [
+        { "label": "Stasjonær", "value": "23" },
+        { "label": "Overflygende", "value": "24" },
+        { "label": "Næringssøkende", "value": "25" },
+        { "label": "Syngende", "value": "26" }
+      ]
+    },
+    {
+      "id": "11",
+      "nameNb": "Pattedyr",
+      "nameNn": "Pattedyr",
+      "icon": "🦌",
+      "enabled": true,
+      "requiresPrivateSite": true,
+      "hasOfflineSpecies": true,
+      "csvTemplate": "standard",
+      "speciesFile": "/data/artsgrupper/arter_11.json",
+      "listsFile": "/data/artsgrupper/gruppe_11.json",
+      "defaultPills": [
+        { "label": "Stasjonær", "value": "23" },
+        { "label": "Næringssøkende", "value": "25" },
+        { "label": "Spor", "value": "61" },
+        { "label": "Ekskrementer", "value": "62" },
+        { "label": "Død", "value": "74" }
+      ],
+      "voiceSeedNames": [
+        "elg", "rådyr", "hjort", "rødrev", "ekorn", "hare", "grevling", "gaupe",
+        "ulv", "jerv", "brunbjørn", "oter", "bever", "piggsvin", "flaggermus",
+        "steinkobbe", "havert", "nise", "mink", "røyskatt", "mår", "snømus",
+        "lemen", "markmus", "skogmus", "spissmus", "rein", "moskus", "villsvin", "ilder"
+      ]
+    },
+    {
+      "id": "9",
+      "nameNb": "Amfibier og reptiler",
+      "nameNn": "Amfibium og reptil",
+      "icon": "🐸",
+      "enabled": true,
+      "requiresPrivateSite": true,
+      "hasOfflineSpecies": true,
+      "csvTemplate": "standard",
+      "speciesFile": "/data/artsgrupper/arter_9.json",
+      "listsFile": "/data/artsgrupper/gruppe_9.json",
+      "defaultPills": [
+        { "label": "Næringssøkende", "value": "25" },
+        { "label": "Hvilende", "value": "86" },
+        { "label": "Soling", "value": "97" },
+        { "label": "I vann", "value": "89" },
+        { "label": "Sang/spill", "value": "52" },
+        { "label": "Funnet død", "value": "124" }
+      ],
+      "voiceSeedNames": [
+        "buttsnutefrosk", "spissnutefrosk", "nordpadde", "damfrosk",
+        "liten salamander", "stor salamander", "hoggorm", "buorm",
+        "slettsnok", "stålorm", "nordfirfisle", "frosk", "padde",
+        "salamander", "firfisle", "orm", "snok"
+      ]
+    },
+    {
+      "id": "14",
+      "nameNb": "Fisk",
+      "nameNn": "Fisk",
+      "icon": "🐟",
+      "enabled": true,
+      "requiresPrivateSite": true,
+      "hasOfflineSpecies": true,
+      "csvTemplate": "standard",
+      "speciesFile": "/data/artsgrupper/arter_14.json",
+      "listsFile": "/data/artsgrupper/gruppe_14.json",
+      "defaultPills": [
+        { "label": "Næringssøkende", "value": "25" },
+        { "label": "Gyting", "value": "82" },
+        { "label": "Vandrende", "value": "67" },
+        { "label": "I lekdrakt", "value": "88" },
+        { "label": "Funnet død", "value": "124" }
+      ],
+      "voiceSeedNames": [
+        "ørret", "laks", "røye", "abbor", "gjedde", "sik", "harr", "lake",
+        "mort", "ørekyt", "ål", "torsk", "sei", "hyse", "lyr", "makrell",
+        "sild", "kveite", "rødspette", "skrubbe", "breiflabb", "steinbit",
+        "brosme", "lange", "uer", "pigghå", "berggylte", "bergnebb", "ulke", "horngjel"
+      ]
+    },
+    {
+      "id": "7",
+      "nameNb": "Virvelløse dyr",
+      "nameNn": "Virvellause dyr",
+      "icon": "🦋",
+      "enabled": true,
+      "requiresPrivateSite": true,
+      "hasOfflineSpecies": true,
+      "csvTemplate": "standard",
+      "speciesFile": "/data/artsgrupper/arter_7.json",
+      "listsFile": "/data/artsgrupper/gruppe_7.json",
+      "defaultPills": [
+        { "label": "Næringssøkende", "value": "25" },
+        { "label": "Frittflygende", "value": "56" },
+        { "label": "Hvilende", "value": "86" },
+        { "label": "Frittspringende/krypende", "value": "55" },
+        { "label": "Paring (eller seremonier)", "value": "125" }
+      ],
+      "voiceSeedNames": [
+        "sitronsommerfugl", "neslesommerfugl", "dagpåfugløye", "admiral",
+        "tistelsommerfugl", "sørgekåpe", "aurorasommerfugl", "rapssommerfugl",
+        "kålsommerfugl", "blåvinge", "perlemorvinge", "randøye", "gullvinge",
+        "jordhumle", "steinhumle", "trehumle", "honningbie", "stikkveps",
+        "blålibelle", "vannymfe", "øyenstikker", "tordivel", "marihøne",
+        "skogflått", "korsedderkopp", "brunsnegle", "vinbergsnegle",
+        "blåskjell", "strandkrabbe", "gresshoppe"
+      ]
+    },
+    {
+      "id": "1",
+      "nameNb": "Karplanter",
+      "nameNn": "Karplantar",
+      "icon": "🌿",
+      "enabled": true,
+      "requiresPrivateSite": true,
+      "hasOfflineSpecies": true,
+      "csvTemplate": "standard",
+      "speciesFile": "/data/artsgrupper/arter_1.json",
+      "listsFile": "/data/artsgrupper/gruppe_1.json",
+      "defaultPills": [],
+      "voiceSeedNames": [
+        "hvitveis", "blåveis", "løvetann", "blåbær", "tyttebær", "røsslyng",
+        "bjørk", "gran", "furu", "rogn", "selje", "osp", "or", "eik", "ask",
+        "alm", "lind", "lønn", "hegg", "einer", "geitrams", "mjødurt",
+        "hundekjeks", "rødkløver", "hvitkløver", "prestekrage", "blåklokke",
+        "liljekonvall", "gulveis", "markjordbær", "bringebær", "molte",
+        "gullris", "rød jonsokblom", "marikåpe"
+      ]
+    },
+    {
+      "id": "4",
+      "nameNb": "Sopp",
+      "nameNn": "Sopp",
+      "icon": "🍄",
+      "enabled": true,
+      "requiresPrivateSite": true,
+      "hasOfflineSpecies": true,
+      "csvTemplate": "standard",
+      "speciesFile": "/data/artsgrupper/arter_4.json",
+      "listsFile": "/data/artsgrupper/gruppe_4.json",
+      "defaultPills": [],
+      "voiceSeedNames": [
+        "kantarell", "traktkantarell", "steinsopp", "rødskrubb", "brunskrubb",
+        "blek piggsopp", "gul piggsopp", "granmatriske", "furumatriske",
+        "rød fluesopp", "hvit fluesopp", "grønn fluesopp", "fåresopp",
+        "smørsopp", "sandsopp", "røyksopp", "sjampinjong", "østerssopp",
+        "knuskkjuke", "rødrandkjuke", "bjørkekjuke", "korallsopp", "kremle",
+        "slørsopp", "vokssopp", "morkel", "blekksopp", "honningsopp"
+      ]
+    },
+    {
+      "id": "2",
+      "nameNb": "Moser",
+      "nameNn": "Mosar",
+      "icon": "🌱",
+      "enabled": true,
+      "requiresPrivateSite": true,
+      "hasOfflineSpecies": true,
+      "csvTemplate": "standard",
+      "speciesFile": "/data/artsgrupper/arter_2.json",
+      "listsFile": "/data/artsgrupper/gruppe_2.json",
+      "defaultPills": [],
+      "voiceSeedNames": [
+        "etasjemose", "furumose", "fjærmose", "torvmose", "storbjørnemose",
+        "vanlig bjørnemose", "sigdmose", "heigråmose", "kystkransmose",
+        "storkransmose", "fakkeltvebladmose", "kildemose", "spriketorvmose",
+        "rusttorvmose", "putevrimose", "veggmose", "skogfagermose", "lundmose",
+        "bekkevrangmose", "gullmose"
+      ]
+    },
+    {
+      "id": "3",
+      "nameNb": "Lav",
+      "nameNn": "Lav",
+      "icon": "🪨",
+      "enabled": true,
+      "requiresPrivateSite": true,
+      "hasOfflineSpecies": true,
+      "csvTemplate": "standard",
+      "speciesFile": "/data/artsgrupper/arter_3.json",
+      "listsFile": "/data/artsgrupper/gruppe_3.json",
+      "defaultPills": [],
+      "voiceSeedNames": [
+        "kvitkrull", "lys reinlav", "grå reinlav", "islandslav",
+        "vanlig lungenever", "gubbeskjegg", "strylav", "vanlig kvistlav",
+        "papirlav", "gul kartlav", "vanlig messinglav", "navlelav",
+        "skålelav", "begerlav", "rødtopp", "elghornslav", "skjellav", "bikkjenever"
+      ]
+    },
+    {
+      "id": "5",
+      "nameNb": "Alger",
+      "nameNn": "Algar",
+      "icon": "🌊",
+      "enabled": true,
+      "requiresPrivateSite": true,
+      "hasOfflineSpecies": true,
+      "csvTemplate": "standard",
+      "speciesFile": "/data/artsgrupper/arter_5.json",
+      "listsFile": "/data/artsgrupper/gruppe_5.json",
+      "defaultPills": [],
+      "voiceSeedNames": [
+        "blæretang", "grisetang", "sagtang", "sukkertare", "stortare",
+        "fingretare", "butare", "havsalat", "søl", "vortetang",
+        "kulealge", "kransalge", "martaum", "gaffeltang", "sauetang", "kjerringhår"
+      ]
+    }
+  ]
+}

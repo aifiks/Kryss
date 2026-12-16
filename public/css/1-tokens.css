@@ -1,0 +1,152 @@
+/**
+ * Design Tokens
+ *
+ * Single source of truth for farger, spacing, typography.
+ * Endre her → endres overalt.
+ */
+
+:root {
+  /* === Color System === */
+  color-scheme: light dark;
+
+  --color-bg: #0f172a;
+  --color-card-bg: #111827;
+  --color-border: #1f2937;
+  --color-accent: #3b82f6;
+  --color-accent-soft: rgba(59, 130, 246, 0.15);
+  --color-text: #e5e7eb;
+  --color-muted: #b0b8c1;
+  --color-success: #22c55e;
+  --color-success-soft: rgba(34, 197, 94, 0.2);
+  --color-error: #ef4444;
+  --color-error-soft: rgba(239, 68, 68, 0.2);
+  --color-warning: #eab308;
+  --color-warning-soft: rgba(234, 179, 8, 0.15);
+
+  /* === Spacing System === */
+  --space-xs: 0.25rem;   /* 4px */
+  --space-sm: 0.5rem;    /* 8px */
+  --space-md: 1rem;      /* 16px */
+  --space-lg: 1.5rem;    /* 24px */
+  --space-xl: 2rem;      /* 32px */
+  --space-2xl: 3rem;     /* 48px */
+
+  /* === Typography === */
+  --font-xs: 0.72rem;    /* ~11.5px */
+  --font-sm: 0.78rem;    /* ~12.5px */
+  --font-base: 0.9rem;   /* ~14.4px */
+  --font-md: 1.05rem;    /* ~16.8px */
+  --font-lg: 1.25rem;    /* 20px */
+  --font-xl: 1.5rem;     /* 24px */
+
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --letter-spacing-tight: 0.02em;
+  --letter-spacing-normal: 0.05em;
+  --letter-spacing-wide: 0.11em;
+
+  /* === Borders & Radius === */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 18px;
+  --radius-full: 999px;
+
+  --border-width: 1px;
+  --border-color: rgba(148, 163, 184, 0.12);
+  --border-color-medium: rgba(148, 163, 184, 0.35);
+  --border-color-strong: rgba(148, 163, 184, 0.45);
+
+  /* === Shadows === */
+  --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.3);
+  --shadow-md: 0 12px 28px rgba(15, 23, 42, 0.72);
+  --shadow-lg: 0 22px 65px rgba(15, 23, 42, 0.85);
+  --shadow-glow-success: 0 0 0 6px rgba(34, 197, 94, 0.16);
+  --shadow-glow-accent: 0 0 0 4px rgba(59, 130, 246, 0.15);
+  --shadow-glow-accent-strong: 0 0 0 4px rgba(59, 130, 246, 0.25);
+
+  /* === Light theme input bg (used in gradients) === */
+  --color-input-bg: rgba(15, 23, 42, 0.95);
+  --color-input-bg-light: rgba(248, 250, 252, 0.06);
+  --color-card-gradient-from: rgba(15, 23, 42, 0.96);
+  --color-card-gradient-to: rgba(15, 23, 42, 0.92);
+  --color-card-shadow-rgb: 15, 23, 42;
+  --color-obs-row-bg: rgba(15, 23, 42, 0.5);
+  --color-obs-row-hover: rgba(15, 23, 42, 0.8);
+
+  /* === Transitions === */
+  --transition-fast: 120ms ease;
+  --transition-base: 200ms ease;
+  --transition-slow: 300ms ease;
+
+  /* === Z-index layers === */
+  --z-dropdown: 10;
+  --z-sticky: 20;
+  --z-modal: 30;
+  --z-toast: 40;
+}
+
+/* === Light Theme === */
+body.theme-light {
+  --color-bg: #ffffff;
+  --color-card-bg: #ffffff;
+  --color-border: #e2e8f0;
+  --color-accent: #2563eb;
+  --color-accent-soft: rgba(37, 99, 235, 0.1);
+  --color-text: #1a1a1a;
+  --color-muted: #64748b;
+  --color-success: #16a34a;
+  --color-success-soft: rgba(22, 163, 74, 0.1);
+  --color-error: #dc2626;
+  --color-error-soft: rgba(220, 38, 38, 0.1);
+  --color-warning: #b45309;
+  --color-warning-soft: rgba(180, 83, 9, 0.1);
+
+  --border-color: rgba(0, 0, 0, 0.1);
+  --border-color-medium: rgba(0, 0, 0, 0.2);
+  --border-color-strong: rgba(0, 0, 0, 0.25);
+
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.12);
+  --shadow-glow-success: 0 0 0 4px rgba(22, 163, 74, 0.12);
+  --shadow-glow-accent: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  --shadow-glow-accent-strong: 0 0 0 4px rgba(37, 99, 235, 0.18);
+
+  --color-input-bg: #ffffff;
+  --color-input-bg-light: rgba(0, 0, 0, 0.02);
+  --color-card-gradient-from: rgba(255, 255, 255, 0.98);
+  --color-card-gradient-to: rgba(255, 255, 255, 0.95);
+  --color-card-shadow-rgb: 0, 0, 0;
+  --color-obs-row-bg: rgba(0, 0, 0, 0.02);
+  --color-obs-row-hover: rgba(0, 0, 0, 0.05);
+}
+
+/* === Clean Theme (ren monokrom) ===
+   Clean bærer også .theme-light, så den arver hele lys-familien og
+   overstyrer kun det som skal være monokromt: blå aksent → nær-svart,
+   flate skygger, tekst i rent svart. Semantiske farger (grønn = gyldig,
+   rød = fare) beholdes fra lys-familien fordi de bærer mening.
+   Må stå ETTER .theme-light for å vinne på kildeorden (lik spesifisitet). */
+body.theme-clean {
+  --color-accent: #111111;
+  --color-accent-soft: rgba(0, 0, 0, 0.05);
+  --color-text: #000000;
+
+  --border-color: rgba(0, 0, 0, 0.12);
+  --border-color-medium: rgba(0, 0, 0, 0.22);
+  --border-color-strong: rgba(0, 0, 0, 0.30);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 2px 6px rgba(0, 0, 0, 0.07);
+  --shadow-lg: 0 4px 12px rgba(0, 0, 0, 0.09);
+  --shadow-glow-success: 0 0 0 3px rgba(0, 0, 0, 0.08);
+  --shadow-glow-accent: 0 0 0 3px rgba(0, 0, 0, 0.08);
+  --shadow-glow-accent-strong: 0 0 0 4px rgba(0, 0, 0, 0.12);
+
+  --color-card-gradient-from: #ffffff;
+  --color-card-gradient-to: #ffffff;
+  --color-card-shadow-rgb: 0, 0, 0;
+}

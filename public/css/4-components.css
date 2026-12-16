@@ -1,0 +1,1271 @@
+/**
+ * Components
+ *
+ * Gjenbrukbare UI-komponenter: buttons, pills, inputs, dropdowns.
+ */
+
+/* ============================================================================
+   BUTTONS
+   ========================================================================= */
+
+.btn {
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-full);
+  border: var(--border-width) solid var(--border-color);
+  background: var(--color-card-bg);
+  color: var(--color-text);
+  font-size: 16px !important; /* iOS zoom prevention */
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: all var(--transition-base);
+  white-space: nowrap;
+}
+
+.btn:hover {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* «Tøm liste» er bevisst nedtonet - den skal ikke konkurrere med
+   Publiser/Del om oppmerksomheten. Men dempingen må ligge HER og ikke som
+   inline `opacity` på elementet: en inline-verdi slår .btn:disabled, og da
+   ble av- og på-tilstanden identiske. Resultatet var en knapp som så helt
+   vanlig ut, men ikke reagerte på trykk - meldt som «Tøm liste virker ikke».
+   Den er deaktivert både når lista er tom og under en aktiv fellestur
+   (se oppdaterInnsendingssperreForFellestur i main.js), så tilstanden er
+   ikke en sjeldenhet. Forskjellen må være synlig på en telefon i sollys,
+   derfor et tydelig sprang og ikke 0,6 mot 0,5. */
+#clear-btn {
+  margin-right: 0 !important;
+  opacity: 0.75;
+}
+
+#clear-btn:disabled {
+  opacity: 0.25;
+}
+
+/* Icon buttons */
+.icon-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-sm);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  cursor: pointer;
+  transition: all var(--transition-base);
+}
+
+.icon-btn:hover {
+  background: var(--color-accent);
+  transform: translateY(-1px);
+}
+
+/* ============================================================================
+   PILLS
+   ========================================================================= */
+
+.pill {
+  display: inline-block;
+  padding: 3px var(--space-sm);
+  border-radius: var(--radius-full);
+  border: var(--border-width) solid var(--border-color-medium);
+  font-size: 0.7rem;
+  color: var(--color-muted);
+  background: radial-gradient(circle at top left, var(--color-input-bg-light), var(--color-input-bg));
+}
+
+.mode-pill {
+  margin-left: var(--space-sm);
+  font-weight: var(--font-weight-semibold);
+  transition: all var(--transition-base);
+  user-select: none;
+  cursor: pointer;
+  /* Er et ekte <button> nå (var <span> med klikk-handler): tastaturfokus,
+     Enter/Space og korrekt rolle gratis. Arver derfor .pill-flatene i stedet
+     for nettleserens standard knappestil. */
+  font-size: 0.7rem;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+/* Bytte-ikonet signaliserer at pillen er en klikkbar modus-bryter.
+   Var tidligere ⇄ via ::after. Det tegnet renderes tynt og med ulik
+   grunnlinje på tvers av plattformer, og i 0.7rem-pillen forsvant det nesten
+   — selve signalet om at pillen i det hele tatt er trykkbar. To tykke,
+   motsatte piler tegnet selv leser i samme størrelse, og arver currentColor
+   så ikonet følger grønn/gul-skiftet med modusen. */
+.mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: inherit;
+  line-height: 1.4;
+}
+
+.mode-pill-swap {
+  flex-shrink: 0;
+}
+
+.mode-pill.field-mode {
+  background: var(--color-success-soft);
+  border-color: var(--color-success);
+  color: #4ade80;
+}
+
+body.theme-light .mode-pill.field-mode {
+  color: #16a34a;
+}
+
+/* Gul, ikke rød. Rødt leses som «noe er galt», men etterregistrering er en
+   helt normal modus brukeren selv har valgt — nøyaktig samme resonnement som
+   .ao-status-dot rett under fikk da den sluttet å bruke en rød prikk for
+   «ikke innlogget». Gult skiller seg fortsatt tydelig fra den grønne
+   feltmodus-pillen, men varsler i stedet for å anklage. */
+.mode-pill.after-mode {
+  background: var(--color-warning-soft);
+  border-color: var(--color-warning);
+  color: #facc15;
+}
+
+body.theme-light .mode-pill.after-mode {
+  color: #b45309;
+}
+
+.mode-pill:hover {
+  transform: scale(1.05);
+  opacity: 0.8;
+}
+
+.offline-toggle-pill {
+  margin-left: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.4;
+  cursor: pointer;
+  user-select: none;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: transform var(--transition-base), opacity var(--transition-base);
+}
+
+.offline-toggle-pill:not([data-network-mode]) {
+  visibility: hidden;
+}
+
+.offline-toggle-pill::before {
+  content: '';
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  background-color: currentColor;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
+.offline-toggle-pill[data-network-mode='online']::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M3.6 9h16.8M3.6 15h16.8'/%3E%3Cpath d='M12 3a13.5 13.5 0 0 0 0 18M12 3a13.5 13.5 0 0 1 0 18'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M3.6 9h16.8M3.6 15h16.8'/%3E%3Cpath d='M12 3a13.5 13.5 0 0 0 0 18M12 3a13.5 13.5 0 0 1 0 18'/%3E%3C/svg%3E");
+}
+
+.offline-toggle-pill[data-network-mode='hybrid']::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a9 9 0 0 0-15.5-6.3L3 8'/%3E%3Cpath d='M3 3v5h5'/%3E%3Cpath d='M3 12a9 9 0 0 0 15.5 6.3L21 16'/%3E%3Cpath d='M16 16h5v5'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a9 9 0 0 0-15.5-6.3L3 8'/%3E%3Cpath d='M3 3v5h5'/%3E%3Cpath d='M3 12a9 9 0 0 0 15.5 6.3L21 16'/%3E%3Cpath d='M16 16h5v5'/%3E%3C/svg%3E");
+}
+
+.offline-toggle-pill[data-network-mode='offline']::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 2l20 20'/%3E%3Cpath d='M8.5 16.5a5 5 0 0 1 7 0'/%3E%3Cpath d='M2 8.82a15 15 0 0 1 4.17-2.65'/%3E%3Cpath d='M10.66 5c4.01-.36 8.14.9 11.34 3.76'/%3E%3Cpath d='M16.85 11.25a10 10 0 0 1 2.22 1.68'/%3E%3Cpath d='M5 13a10 10 0 0 1 5.24-2.76'/%3E%3Ccircle cx='12' cy='20' r='1' fill='%23000' stroke='none'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 2l20 20'/%3E%3Cpath d='M8.5 16.5a5 5 0 0 1 7 0'/%3E%3Cpath d='M2 8.82a15 15 0 0 1 4.17-2.65'/%3E%3Cpath d='M10.66 5c4.01-.36 8.14.9 11.34 3.76'/%3E%3Cpath d='M16.85 11.25a10 10 0 0 1 2.22 1.68'/%3E%3Cpath d='M5 13a10 10 0 0 1 5.24-2.76'/%3E%3Ccircle cx='12' cy='20' r='1' fill='%23000' stroke='none'/%3E%3C/svg%3E");
+}
+
+.offline-toggle-pill.is-online {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: #10b981;
+  color: #34d399;
+}
+
+body.theme-light .offline-toggle-pill.is-online,
+body.theme-clean .offline-toggle-pill.is-online {
+  color: #047857;
+}
+
+.offline-toggle-pill.is-hybrid {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: #3b82f6;
+  color: #60a5fa;
+}
+
+body.theme-light .offline-toggle-pill.is-hybrid,
+body.theme-clean .offline-toggle-pill.is-hybrid {
+  color: #1d4ed8;
+}
+
+.offline-toggle-pill.is-offline {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: #ef4444;
+  color: #f87171;
+}
+
+body.theme-light .offline-toggle-pill.is-offline,
+body.theme-clean .offline-toggle-pill.is-offline {
+  color: #b91c1c;
+}
+
+.offline-toggle-pill:hover {
+  transform: scale(1.05);
+  opacity: 0.88;
+}
+
+/* Badge i header som viser AO-innloggingsstatus: "logg inn"-tekst når ikke
+   innlogget (i stedet for en rød prikk — rødt leses som feil, men dette er
+   appens normale starttilstand), grønne initialer når innlogget. */
+.ao-status-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent-soft);
+  color: var(--color-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.ao-status-dot.online {
+  width: 20px;
+  padding: 0;
+  background: var(--color-success);
+  color: #ffffff;
+}
+
+/* Hint om uleste meldinger/varsler hos Artsobservasjoner i toppmenyen (se
+   docs/ao-meldinger.md). Lenken selv skjules/vises fra main.js — denne
+   styler kun telleboblen oppå ikonet. Blå, ikke rød — rødt er reservert for
+   feiltilstander andre steder i appen, og dette er en nøytral opplysning. */
+.header-mail-link {
+  position: relative;
+}
+
+.header-mail-badge {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: #ffffff;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--color-card-bg);
+}
+
+/* Activity Pills - Klikkbare hurtigknapper */
+.activity-pills {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  gap: 10px;
+  margin-bottom: var(--space-xs);
+  margin-top: var(--space-sm);
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.4) transparent;
+  touch-action: pan-x pan-y;
+  cursor: grab;
+  user-select: none;
+}
+
+.activity-pills.is-dragging-scroll {
+  cursor: grabbing;
+  scroll-behavior: auto;
+}
+
+/* Rullehint (TODO 51): kanten tones ut der det finnes flere pills utenfor
+   skjermen. Attributtene settes av js/pill-rullehint.js, og bare når raden
+   faktisk flyter over. En maske — ikke et farget overlegg — så det virker likt
+   i lyst og mørkt tema, og pillen under kan fortsatt trykkes. */
+.activity-pills[data-mer-hoyre] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent);
+}
+
+.activity-pills[data-mer-venstre] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 44px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 44px), transparent);
+}
+
+.activity-pills[data-mer-venstre][data-mer-hoyre] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent);
+}
+
+.activity-pills::-webkit-scrollbar {
+  height: 5px;
+}
+
+.activity-pills::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.activity-pills::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.4);
+  border-radius: 4px;
+}
+
+.activity-pills::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.7);
+}
+
+.activity-pill {
+  position: relative;
+  z-index: 10;
+  font-size: 0.8em;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid rgba(255, 255, 255, 0.5);
+  background: var(--color-card-bg);
+  color: var(--color-text);
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  pointer-events: auto !important;
+  flex-shrink: 0;
+}
+
+.activity-pill:hover {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+  transform: scale(1.05);
+}
+
+.activity-pill:active {
+  transform: scale(0.98);
+}
+
+/* Badge i obs-lista for funn som er skjult til en dato (Skjul funn til dato). */
+.obs-hide-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 2px 6px;
+  border-radius: var(--radius-full);
+  font-size: 0.72em;
+  font-weight: var(--font-weight-medium);
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.14);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+body.theme-light .obs-hide-badge {
+  color: #b45309;
+  background: rgba(180, 83, 9, 0.12);
+}
+
+/* Allerede publisert til AO — dempet, det er en opplysning og ikke en advarsel */
+.obs-sent-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 2px 6px;
+  border-radius: var(--radius-full);
+  font-size: 0.72em;
+  font-weight: var(--font-weight-medium);
+  color: #86efac;
+  background: rgba(134, 239, 172, 0.14);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+body.theme-light .obs-sent-badge {
+  color: #15803d;
+  background: rgba(21, 128, 61, 0.12);
+}
+
+/* Merke for at en kommentar (offentlig og/eller privat) er lagt inn på obsen */
+.obs-comment-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  font-size: 0.8em;
+  background: rgba(96, 165, 250, 0.16);
+  vertical-align: middle;
+  cursor: default;
+}
+
+/* Ren emoji uten bakgrunn druknet i lyst tema — gi den samme synlige
+   pille-stilen som de andre merkene (✓ sendt, øye = skjult) i stedet. */
+body.theme-light .obs-comment-badge {
+  background: rgba(29, 78, 216, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(29, 78, 216, 0.18);
+}
+
+/* AO-prosjekt på obsen (project-picker.js) — samme pille-form som kommentarmerket */
+.obs-project-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  font-size: 0.8em;
+  background: rgba(245, 158, 11, 0.16);
+  vertical-align: middle;
+  cursor: default;
+}
+
+body.theme-light .obs-project-badge {
+  background: rgba(180, 83, 9, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(180, 83, 9, 0.18);
+}
+
+/* Prosjektvelgeren i «✎ Flere felt» og «✎ Rediger observasjon» */
+.prosjekt-felt { position: relative; }
+.prosjekt-rad { display: flex; gap: 6px; margin-top: 4px; }
+.prosjekt-rad input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.15);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--text);
+  font-size: 16px; /* under 16px zoomer iOS inn */
+  box-sizing: border-box;
+}
+.prosjekt-rad input.prosjekt-valgt { border-color: rgba(245, 158, 11, 0.6); }
+.prosjekt-fjern { min-width: 44px; }
+.prosjekt-liste {
+  list-style: none;
+  margin: 4px 0 0 0;
+  padding: 4px;
+  max-height: 220px;
+  overflow-y: auto;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card-bg);
+}
+.prosjekt-liste li { margin: 0; }
+.prosjekt-treff {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  text-align: left;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.95em;
+  cursor: pointer;
+}
+.prosjekt-treff:hover, .prosjekt-treff:focus-visible { background: rgba(148, 163, 184, 0.14); }
+.prosjekt-melding { padding: 8px; color: var(--muted); font-size: 0.85em; }
+
+/* Sjeldenhetsvarsel fanget ved registrering (se .rarity-warning for selve boksen) */
+.obs-rarity-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  font-size: 0.85em;
+  vertical-align: middle;
+  cursor: default;
+}
+
+/* === Sjelden-fugl-feiring (fyrverkeri ved registrering av Warning-art) ===
+   Sjelden nok (langt fra hver registrering) til å fortjene noe stort — hele
+   skjermen, ikke bare en liten pulsering på en knapp. */
+.rarity-celebration {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  overflow: hidden;
+}
+
+.rarity-celebration-piece {
+  position: absolute;
+  top: -10vh;
+  will-change: transform, opacity;
+  animation: rarity-confetti-fall var(--rarity-duration, 2.2s) ease-in var(--rarity-delay, 0s) forwards;
+}
+
+.rarity-celebration-banner {
+  position: fixed;
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 9999;
+  pointer-events: none;
+  text-align: center;
+  font-size: clamp(1.1rem, 4.5vw, 1.9rem);
+  font-weight: var(--font-weight-bold);
+  color: #1a1206;
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  padding: 16px 28px;
+  border-radius: var(--radius-lg);
+  border: 2px solid #fff7d6;
+  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(0, 0, 0, 0.05);
+  animation: rarity-banner-pop 2.6s ease forwards;
+  white-space: nowrap;
+  max-width: 92vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rarity-celebration {
+    display: none;
+  }
+  .rarity-celebration-banner {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* ============================================================================
+   INPUTS
+   ========================================================================= */
+
+.input-wrap {
+  position: relative;
+}
+
+input[type="text"],
+input[type="number"],
+select {
+  width: 100%;
+  padding: 7px 34px 7px 28px;
+  border-radius: var(--radius-full);
+  border: var(--border-width) solid var(--border-color-strong);
+  background: radial-gradient(circle at top left, var(--color-input-bg-light), var(--color-input-bg));
+  color: var(--color-text);
+  font-size: 16px !important; /* iOS zoom prevention */
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color var(--transition-base);
+}
+
+input[type="text"]:focus,
+select:focus {
+  border-color: var(--color-accent);
+}
+
+/* Spesialfall: Art-søkefeltet (større) */
+#search {
+  font-size: var(--font-lg) !important;
+  padding: var(--space-sm) calc(var(--space-lg) * 2) var(--space-sm) calc(var(--space-xl));
+}
+
+/* Count input (smalere) */
+.count-container {
+  width: 80px;
+  flex-shrink: 0;
+}
+
+.count-container input {
+  padding: 7px var(--space-sm);
+  text-align: center;
+}
+
+/* Search icon */
+.search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--font-md);
+  color: rgba(148, 163, 184, 0.9);
+  pointer-events: none;
+}
+
+/* Valgt art styling */
+input[type="text"].species-selected {
+  border-color: rgba(34, 197, 94, 0.9);
+  background: radial-gradient(circle at top left, rgba(34, 197, 94, 0.15), var(--color-input-bg));
+  color: #4ade80;
+  font-weight: var(--font-weight-medium);
+}
+
+body.theme-light input[type="text"].species-selected {
+  color: #16a34a;
+}
+
+.chosen {
+  overflow: visible;
+}
+
+/* ============================================================================
+   ACTIVITY INPUT ROW
+   ========================================================================= */
+
+.activity-input-row {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.activity-input-row select {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+
+.activity-submit-btn {
+  border-radius: var(--radius-full);
+  border: var(--border-width) solid rgba(22, 163, 74, 1);
+  background: var(--color-success);
+  color: #ffffff;
+  font-size: 1em;
+  padding: 0 var(--space-sm);
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all var(--transition-base);
+  position: relative;
+  margin: 0 var(--space-sm);
+}
+
+/* Større touch-target uten å endre visuell størrelse */
+.activity-submit-btn::after {
+  content: '';
+  position: absolute;
+  top: -8px;
+  right: -12px;
+  bottom: -8px;
+  left: -12px;
+}
+
+.activity-submit-btn:hover {
+  background: #16a34a;
+  transform: scale(1.05);
+}
+
+/* ============================================================================
+   AUTOCOMPLETE / RESULTS
+   ========================================================================= */
+
+.results {
+  margin-top: var(--space-sm);
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 2px 0 0;
+  pointer-events: none;
+}
+
+/* Trefflista flyter oppå innholdet under i stedet for å dytte det ned,
+   slik at layouten står stille mens man søker. Ankeret er 0 høyt i flyten. */
+.results-anchor {
+  position: relative;
+}
+
+#results:not(:empty),
+#em-species-results:not([hidden]):not(:empty) {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  right: 0;
+  z-index: var(--z-sticky);
+  margin-top: 0;
+  padding: 4px;
+  background: var(--color-card-bg);
+  border: var(--border-width) solid var(--border-color-medium);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  pointer-events: auto;
+}
+
+.em-modal-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--card-bg);
+  border-bottom: 1px solid var(--border);
+  border-radius: 12px 12px 0 0;
+}
+
+.em-modal-title {
+  margin: 0;
+  font-size: 1.05em;
+  line-height: 1.2;
+  color: var(--text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.em-modal-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.em-header-save-btn {
+  padding: 7px 14px;
+  min-height: 36px;
+  border: 1px solid #3b82f6;
+  border-radius: 8px;
+  background: #3b82f6;
+  color: #ffffff;
+  font-size: 0.9em;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.em-header-save-btn:hover {
+  background: #2563eb;
+  border-color: #2563eb;
+}
+
+.em-header-close-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.em-header-close-btn:hover {
+  background: rgba(148, 163, 184, 0.14);
+}
+
+.em-modal-body {
+  padding: 6px 20px 20px 20px;
+}
+
+.em-species-field {
+  position: relative;
+}
+
+.em-species-selected-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(255, 255, 255, 0.03);
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+.em-species-selected-row[hidden],
+#em-species-search-wrap[hidden] {
+  display: none;
+}
+
+.em-species-display {
+  font-size: 0.95rem;
+  color: var(--text);
+  min-width: 0;
+  word-break: break-word;
+}
+
+.em-species-new {
+  color: #fbbf24;
+  font-weight: 600;
+}
+
+.em-species-prev {
+  color: var(--muted);
+  font-size: 0.85em;
+  font-style: italic;
+}
+
+.em-species-change-btn {
+  flex-shrink: 0;
+  min-height: 36px;
+  font-size: 0.85rem;
+}
+
+.em-species-input {
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.15);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--text);
+  box-sizing: border-box;
+  font-size: 16px;
+}
+
+.em-species-input.em-species-invalid {
+  border-color: #ef4444 !important;
+}
+
+.em-species-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+
+.em-subtaxa-label {
+  font-size: 0.75em;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  user-select: none;
+  margin: 0;
+  min-height: 28px;
+  cursor: pointer;
+}
+
+.em-subtaxa-label input[type="checkbox"] {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+}
+
+.em-species-status {
+  font-size: 0.75em;
+  color: var(--muted);
+}
+
+#em-species-results:not([hidden]):not(:empty) {
+  z-index: 30;
+  max-height: 220px;
+}
+
+.em-species-results .result-item {
+  min-height: 44px;
+  justify-content: center;
+}
+
+.em-species-error {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 0.85em;
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+}
+
+.em-place-field {
+  position: relative;
+}
+
+.em-place-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.em-place-input-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.em-place-input {
+  width: 100%;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.15);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--text);
+  box-sizing: border-box;
+  font-size: 16px;
+}
+
+.em-place-icon-btn {
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: var(--accent-soft, rgba(59, 130, 246, 0.12));
+  color: var(--text);
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.em-place-icon-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.em-place-status {
+  margin-top: 4px;
+  font-size: 0.78em;
+  color: var(--muted);
+}
+
+.em-place-gps-dropdown {
+  margin-top: 4px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.result-item {
+  padding: var(--space-sm) 10px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  border: var(--border-width) solid transparent;
+  pointer-events: auto;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.result-name-row {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  row-gap: 2px;
+}
+
+.result-confidence {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: 0.85rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.species-rarity-badge {
+  flex-shrink: 0;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+}
+
+.result-confidence + .species-rarity-badge {
+  margin-left: 4px;
+}
+
+.result-item:hover,
+.result-item[aria-selected="true"] {
+  background: radial-gradient(circle at left, var(--color-accent-soft), var(--color-input-bg));
+  border-color: var(--color-accent);
+}
+
+.result-item .taxon-name {
+  font-weight: var(--font-weight-medium);
+  font-size: 0.95rem;
+}
+
+.result-item .vernacular-name {
+  font-size: var(--font-sm);
+  color: var(--color-muted);
+}
+
+/* ============================================================================
+   TOGGLE SWITCH
+   ========================================================================= */
+
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 24px;
+}
+
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #6b7280;
+  transition: var(--transition-base);
+  border-radius: var(--radius-full);
+}
+
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 18px;
+  width: 18px;
+  left: 3px;
+  bottom: 3px;
+  background: white;
+  transition: var(--transition-base);
+  border-radius: 50%;
+}
+
+input:checked + .slider {
+  background: var(--color-accent) !important;
+}
+
+input:not(:checked) + .slider {
+  background: #6b7280;
+}
+
+input:checked + .slider:before {
+  transform: translateX(20px);
+}
+
+.slider.disabled {
+  background: #6b7280 !important;
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* === Sjeldenhetsvarsel (AO ValidateTaxonAndArea) === */
+.rarity-warning {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: flex-start;
+  margin-top: 10px;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--color-warning-soft);
+  border: 1px solid var(--color-warning);
+  color: var(--color-text);
+}
+
+.rarity-warning-icon {
+  flex-shrink: 0;
+  font-size: var(--font-md);
+  line-height: 1.3;
+}
+
+.rarity-warning-text {
+  min-width: 0;
+  font-size: var(--font-sm);
+  line-height: 1.35;
+}
+
+.rarity-warning-text strong {
+  display: block;
+  color: var(--color-warning);
+  margin-bottom: 2px;
+}
+
+/* === Deaktiverte handlinger i offline-modus === */
+.is-offline-disabled {
+  opacity: 0.38 !important;
+  cursor: not-allowed !important;
+}
+
+.is-offline-disabled svg,
+.is-offline-disabled * {
+  pointer-events: none;
+}
+
+/* === Topplogo uten bakgrunn, tilpasset både lys og mørk modus === */
+.app-logo-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.app-logo-badge img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+body:not(.theme-light) .app-logo-badge img {
+  filter: drop-shadow(0 0 0.85px rgba(248, 250, 252, 0.95))
+          drop-shadow(0 0 2px rgba(248, 250, 252, 0.5))
+          brightness(1.15);
+}
+
+/* === Oppstartssplash ved åpning fra hjemskjerm på telefon === */
+.kryss-launch-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+/* === AO2-merke og hjelpemodal for felt som ikkje er støtta direkte i AO3 === */
+.ao2-tag-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.ao2-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  font-size: 0.72rem;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-tight);
+  color: var(--color-warning);
+  background: var(--color-warning-soft);
+  border: 1px solid var(--color-warning);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.ao2-help-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-color-medium);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  font-size: 0.72rem;
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.ao2-help-btn:hover,
+.ao2-help-btn:focus-visible {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #ffffff;
+  outline: none;
+}
+
+.ao2-help-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-md);
+}
+
+.ao2-help-modal-card {
+  background: var(--color-card-bg);
+  color: var(--color-text);
+  border: 1px solid var(--border-color-medium);
+  border-radius: var(--radius-md);
+  padding: var(--space-md);
+  max-width: 380px;
+  width: 100%;
+  box-shadow: var(--shadow-lg);
+}
+
+.ao2-help-modal-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+}
+
+.ao2-help-modal-title {
+  margin: 0;
+  font-size: var(--font-md);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
+}
+
+.ao2-help-modal-body {
+  margin: 0 0 var(--space-md) 0;
+  font-size: var(--font-base);
+  line-height: 1.45;
+  color: var(--color-muted);
+}
+
+.ao2-help-modal-close {
+  width: 100%;
+}

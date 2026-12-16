@@ -1,0 +1,97 @@
+/**
+ * Base Styles
+ *
+ * Reset + grunnleggende HTML-element styling.
+ * Ingen klasser her - kun element-selectorer.
+ */
+
+html {
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: radial-gradient(circle at top, #1f2937 0, #020617 55%);
+  color: var(--color-text);
+  padding: var(--space-sm) 0 0 0;
+  line-height: 1.6;
+}
+
+body.theme-light {
+  background: #ffffff;
+}
+
+/* === Form Elements === */
+/* KRITISK: 16px minimum for å unngå iOS zoom */
+input,
+select,
+textarea {
+  font-size: 16px;
+}
+
+label {
+  display: block;
+  font-size: var(--font-sm);
+  text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-wide);
+  color: var(--color-muted);
+  margin-bottom: var(--space-sm);
+  cursor: pointer;
+}
+
+/* Versaler er riktig for korte feltetiketter over en input («ART», «ANTALL»),
+   men avkryssingsetiketter er hele setninger («Tøm listen automatisk ved
+   vellykket sending»). Versalsatt setningstekst leses merkbart saktere og
+   veier visuelt tyngre enn knappene den står ved siden av. Faller trygt
+   tilbake til dagens versaler i nettlesere uten :has(). */
+label:has(input[type='checkbox']),
+label:has(input[type='radio']) {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+/* === Links === */
+a {
+  color: var(--color-accent);
+  text-decoration: none;
+  transition: opacity var(--transition-fast);
+}
+
+a:hover {
+  opacity: 0.8;
+}
+
+/* === Buttons (ingen tekstmerking / iOS-langtrykkmeny) === */
+button,
+[role="button"],
+input[type="button"],
+input[type="submit"],
+input[type="reset"],
+.btn,
+.btn-liten,
+.btn-ghost,
+.valg-btn,
+.update-btn,
+.avbryt,
+.fb-submit,
+.bekreft,
+.cta,
+.icon-btn,
+.felt-nav-tab,
+.felt-option-btn,
+.felt-side-back,
+.back-link,
+.ao-status-dot {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+

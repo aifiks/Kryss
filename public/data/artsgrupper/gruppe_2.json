@@ -1,0 +1,70 @@
+{
+  "speciesGroupId": 2,
+  "name": "Moser",
+  "activities": [],
+  "stages": [
+    {
+      "value": "44",
+      "label": "Med kapsel"
+    },
+    {
+      "value": "45",
+      "label": "Uten kapsel"
+    },
+    {
+      "value": "46",
+      "label": "Med grokorn"
+    }
+  ],
+  "genders": [
+    {
+      "value": "1",
+      "label": "Hann"
+    },
+    {
+      "value": "2",
+      "label": "Hunn"
+    }
+  ],
+  "units": [
+    {
+      "value": "19",
+      "label": "Tuer"
+    },
+    {
+      "value": "17",
+      "label": "Kapsler"
+    },
+    {
+      "value": "1",
+      "label": "Planter"
+    },
+    {
+      "value": "6",
+      "label": "m2"
+    },
+    {
+      "value": "7",
+      "label": "dm2"
+    },
+    {
+      "value": "8",
+      "label": "cm2"
+    }
+  ],
+  "discoveryMethods": [],
+  "determinationMethods": [
+    {
+      "value": "1",
+      "label": "Mikroskopert"
+    },
+    {
+      "value": "2",
+      "label": "Gensekvensering"
+    },
+    {
+      "value": "3",
+      "label": "Miljø-DNA"
+    }
+  ]
+}

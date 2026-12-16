@@ -1,0 +1,70 @@
+# Ignorer miljøvariablar og lokale løyndomar
+.env
+/deploy.env
+
+# Fellestur-føderasjon: eige inbound-secret og peer-config.
+# Prod/staging lagrar desse på /data (Docker-volum) uansett, ikkje i
+# repo-mappa — men ekskludert her òg i tilfelle nokon køyrer lokalt
+# utan env-override og filene hamnar i repo-rota.
+.fellestur_peer_secret
+fellestur_peer_secret.txt
+fellestur_peer_providers.json
+
+# Lokale SQLite-databasar (DB_PATH / LOCATION_DB_PATH ved lokal utvikling).
+# I drift ligg desse på Docker-volumet /data (Synology NAS), aldri i repo-mappa.
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# IDE / venv / caches
+.venv
+*.pyc
+__pycache__/
+.coverage
+coverage.json
+.pytest_cache/
+test-results/
+.DS_Store
+
+# .claude/ er lokal som hovudregel (økter, settings.local.json,
+# prod-/deploy-skills). Unntaket er dei tre som skildrar sjølve APPEN og
+# som bidragsytarar treng — dei blir delte i repoet.
+# NB: unntaka må gjerast nivå for nivå; git traverserer ikkje inn i ein
+# katalog som er ignorert i sin heilskap, så `.claude/` kan ikkje stå åleine.
+# NB2: har du `.claude/` i din eigen globale gitignore, overstyrer ho desse
+# unntaka for NYE filer — dei tre vart difor lagde til med `git add -f` éin
+# gong. Spora filer blir ikkje påverka av gitignore, så dei blir oppdaterte normalt.
+.claude/*
+!.claude/agents/
+!.claude/skills/
+.claude/agents/*
+!.claude/agents/test.md
+.claude/skills/*
+!.claude/skills/agent-software-developer/
+!.claude/skills/agent-solution-architect/
+
+.codex/
+.codex-tmp/
+
+# Arbeidsmapper frå andre AI-verktøy (Google AI Studio, Antigravity, Cursor, Copilot-agentar).
+# Planar og mellomnotat frå eit verktøy er ikkje ein del av appen og skal ikkje
+# følgja med i ein commit/PR — sjå AGENTS.md.
+.aistudio/
+.antigravity/
+.cursor/
+.gemini/
+
+# Node.js
+node_modules/
+dist/
+*.log
+
+# Lokale Playwright-hjelpeskript
+tests/e2e_playwright/*debug*.js
+tests/e2e_playwright/screenshot-staging*.js
+tests/e2e_playwright/samsung-*.js
+
+# Playwright-testartefaktar (regenererast ved kvar køyring)
+tests/e2e_playwright/test-results/
+tests/e2e_playwright/playwright-report/

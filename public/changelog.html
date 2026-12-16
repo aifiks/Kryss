@@ -1,0 +1,1175 @@
+<!doctype html>
+<html lang="nn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="manifest" href="/manifest.json">
+    <title>Endringslogg – Kryss</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #0f172a;
+        --card-bg: #111827;
+        --border: #1f2937;
+        --accent: #3b82f6;
+        --accent-soft: rgba(59, 130, 246, 0.15);
+        --text: #e5e7eb;
+        --muted: #9ca3af;
+        --green: #22c55e;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        background: radial-gradient(circle at top, #1f2937 0, #020617 55%);
+        color: var(--text);
+        padding: 16px;
+        line-height: 1.6;
+      }
+
+      .shell {
+        width: 100%;
+        max-width: 680px;
+        margin: 0 auto;
+        padding: 0 8px;
+      }
+
+      .card {
+        background: linear-gradient(145deg, rgba(15,23,42,0.96), rgba(15,23,42,0.92));
+        border-radius: 18px;
+        border: 1px solid rgba(148, 163, 184, 0.18);
+        box-shadow:
+          0 22px 65px rgba(15, 23, 42, 0.85),
+          0 0 0 1px rgba(15, 23, 42, 0.9);
+        padding: 20px;
+        backdrop-filter: blur(22px);
+        margin-bottom: 16px;
+      }
+
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 20px;
+        gap: 12px;
+      }
+
+      .title {
+        font-size: 1.3rem;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .back-link {
+        color: var(--accent);
+        text-decoration: none;
+        font-size: 0.9rem;
+        padding: 6px 12px;
+        border-radius: 8px;
+        transition: background 0.2s;
+      }
+
+      .back-link:hover {
+        background: var(--accent-soft);
+      }
+
+      .version {
+        margin-bottom: 24px;
+        padding-bottom: 24px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+      }
+
+      .version:last-child {
+        border-bottom: none;
+      }
+
+      .version-header {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+
+      .version-number {
+        font-size: 1.15rem;
+        font-weight: 600;
+        color: var(--green);
+      }
+
+      .version-date {
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+
+      .changes {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+
+      .changes li {
+        padding: 6px 0 6px 24px;
+        position: relative;
+        font-size: 0.95rem;
+      }
+
+      .changes li::before {
+        content: '✓';
+        position: absolute;
+        left: 0;
+        color: var(--green);
+        font-weight: bold;
+      }
+
+      .section-title {
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--muted);
+        margin-top: 12px;
+        margin-bottom: 8px;
+        font-weight: 600;
+      }
+
+      .footer {
+        text-align: center;
+        color: var(--muted);
+        font-size: 0.85rem;
+        margin-top: 32px;
+        padding-top: 16px;
+        border-top: 1px solid rgba(148, 163, 184, 0.12);
+      }
+
+      .footer a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+
+      body.theme-light {
+        --bg: #ffffff;
+        --card-bg: #ffffff;
+        --border: #e2e8f0;
+        --accent: #2563eb;
+        --accent-soft: rgba(37,99,235,0.1);
+        --text: #1a1a1a;
+        --muted: #64748b;
+        background: #ffffff !important;
+      }
+
+      body.theme-light .card {
+        background: #ffffff !important;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.08) !important;
+        border-color: #e2e8f0 !important;
+        backdrop-filter: none !important;
+      }
+    </style>
+    <link rel="stylesheet" href="/style.css?v=0.14.2" />
+  </head>
+  <body>
+    <script src="/js/theme.js?v=0.14.2"></script>
+    <div class="shell">
+      <div class="card">
+        <header>
+          <h1 class="title">📋 Endringslogg</h1>
+          <a href="/" class="back-link">← Attende</a>
+        </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.14.2</span>
+            <span class="version-date">2026-12-16</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li><strong>Scrolleindikator under kvar aktivitetsrad:</strong> Kvar aktivitetsrad har no sin eigen tynne rulleindikator rett under rada (lik den under aldersknappane) som viser kor mykje av rada som er synleg og kor langt du har rulla.</li>
+          </ul>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li><strong>Dra-rulling med mus på PC:</strong> Aktivitetssnøggknappane utløyser ikkje lenger dra-og-slepp med ein gong når du dreg med mus på PC, så no kan du dra direkte på knappane for å rulla rada sidelengs.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.14.1</span>
+            <span class="version-date">2026-12-16</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li><strong>Uavhengig siderulling på aktivitetssnøggknappane:</strong> Kvar rad i aktivitetsnettet kan no rullast sidelengs heilt uavhengig av den andre rada – både med finger på mobil, musehjul og draing på PC – med eigne fade-hint når det er fleire knappar til venstre eller høgre.</li>
+          </ul>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li><strong>Held rulleposisjon og hindrar feiltrykk ved rulling:</strong> Rulleposisjonen per rad blir teken vare på når grensesnittet oppdaterer seg, og ein rask rullebevegelse utløyser ikkje lenger langtrykk-sortering eller utilsikta registrering.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.14.0</span>
+            <span class="version-date">2026-12-16</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li><strong>Trefflista frå talesøk:</strong> Artstreff frå talesøk blir no viste i den vanlege trefflista rett over skrivefeltet, med beste treffet nedst nærast skrivefeltet, automatisk fylt inn som vald art i skrivefeltet og treffprosenten vist til høgre for artsnamnet.</li>
+          </ul>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li><strong>Fem måtar å stadfesta art frå talesøk:</strong> Du stadfestar valet og går tilbake til rapporteringsbiletet ved å trykkja på «Lat att», «Neste/Lat att», nedoverpila i enden av skrivefeltet, artsnamnet i lista eller den nye grøne haka til høgre for artsnamnet i skrivefeltet.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.13.4</span>
+            <span class="version-date">2026-12-16</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li><strong>Snakk-knappen i botnmenyen:</strong> Fungerer no på same måte som mikrofonknappane i skrivefelta – trykk raskt for å starta og igjen for å stoppa, eller hald inne for å snakka og slepp for å transkribera.</li>
+          </ul>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li><strong>Ingen tekstmerking på knappar:</strong> Fjerna moglegheita til å merkja tekst og utløysa langtrykkmeny på knappar i grensesnittet.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.13.3</span>
+            <span class="version-date">2026-12-16</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li><strong>Rein worker ved modellbyte og sletting:</strong> Terminerer alltid Web Worker-en ved byte mellom modellar/motorar eller ved sletting av aktiv modell, så ein feila GPU/ONNX-sesjon aldri kan forgifta CPU-modellen etterpå.</li>
+            <li><strong>Alltid oppdatert opptaksdiagnose:</strong> Opptaksdiagnosen blir no oppdatert med <code>whisper_empty</code> ved tomt svar frå Whisper og blir vist i innstillingane sjølv om modellen ikkje er aktiv.</li>
+          </ul>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li><strong>Per-modell-handtering i innstillingane:</strong> Viser alle tilgjengelege NB-Whisper-variantar (<code>CPU · WASM (q8)</code>, <code>GPU · WebGPU (fp32/q4)</code> og <code>GPU · WebGPU (fp32)</code>) med faktisk status og storleik frå Cache API, <code>Aktiv</code>-merke, byte med <code>Bruk</code>, individuell nedlasting med framdrift og sletting av éin og éin modell (felles metadata- og delte modellfiler blir tekne vare på så lenge ein annan modell framleis er lasta ned).</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.13.2</span>
+            <span class="version-date">2026-12-15</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li><strong>iPad / Safari PWA-opptak:</strong> Vekkjer <code>AudioContext</code> trygt med <code>await resume()</code> etter mikrofontilgang, brukar <code>250 ms</code> timeslice på <code>MediaRecorder.start(250)</code> for <code>audio/mp4</code>, og sørgjer for at <code>decodeAudioData</code> aldri brukar ein suspendert <code>AudioContext</code>. Ekte dekodings- og worker-feil blir no viste tydeleg i staden for å bli skjulte.</li>
+          </ul>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li><strong>Opptaksdiagnose i innstillingane:</strong> Viser varigheit før og etter stille-trimming (ms), toppnivå (<code>peak</code>), <code>RMS</code>, lydkjelde (<code>pcm</code>/<code>blob</code>) og eventuell feilmelding for siste opptak under «Offline taleattkjenning».</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.13.1</span>
+            <span class="version-date">2026-12-15</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li><strong>Fiksa talegjenkjenning på iPad (Safari) og Android (Samsung S25):</strong> Fjerna <code>fp16</code> på WebGPU (som gav numerisk overflow/tom eller feil utdata) og sett <strong>CPU (<code>WASM · q8</code> med multithreading)</strong> tilbake som standard på alle einingar.</li>
+          </ul>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li><strong>Talemotor-veljar og diagnose i innstillingane:</strong> Du kan no velja mellom <strong>CPU (WASM – anbefalt)</strong> og <strong>GPU (WebGPU – eksperimentell)</strong> (<code>fp32</code> på encoder, <code>q4</code> på decoder, med automatisk fallback til WASM <code>q8</code>). Innstillingane viser òg aktiv motor, <code>dtype</code>, antal trådar, siste målte inferenstid (ms) og siste råtranskripsjon frå Whisper.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.13.0</span>
+            <span class="version-date">2026-12-15</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li><strong>Raskare lokal talegjenkjenning:</strong> Aktivert WebGPU-akselerasjon (<code>fp16</code> på både encoder og decoder når GPU-en støttar <code>shader-f16</code>, med fallback til <code>q4</code> eller <code>wasm</code>/<code>q8</code>) for <code>nb-whisper-base-ONNX</code> utan å senka presisjonen.</li>
+            <li><strong>WASM-multithreading som fallback:</strong> Lagt til <code>Cross-Origin-Opener-Policy: same-origin</code> og <code>Cross-Origin-Embedder-Policy: credentialless</code> i serveren, så WASM-motoren kan bruka fleire CPU-trådar når WebGPU ikkje er tilgjengeleg.</li>
+            <li><strong>Lett idle-warmup og tidsmåling:</strong> Førehandsvarmar talemodellen med eit kort stille klipp når hovud-UI/kart er ferdig lasta (berre når modellen er lasta ned og aktivert), loggar tidsbruk per steg til konsollen, og viser aktiv backend i innstillingane.</li>
+            <li><strong>Raskare arts- og lokalitetsmatching:</strong> Gjenbruk av DP-buffer og talnøklar i <code>tale-matcher.js</code>, grovfiltrering og caching av normaliserte lokalitetar halverer matchingtida på store artslister som sommarfuglar og biller med identisk rangering.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.12.1</span>
+            <span class="version-date">2026-12-15</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Rydda opp i repoet etter forken frå <code>enkel-ao</code>: fjerna gamle ugle-logoar, ubrukte nyheits- og reklamebilete, utdaterte deploy-oppsett og <code>enkel-ao</code>-dokumentasjon, og oppdatert alle domene- og appreferansar til Kryss (<code>kryss.ifix.no</code>).</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.12.0</span>
+            <span class="version-date">2026-12-15</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li>Ny «Snakk»-knapp med mikrofon-ikon i botnmenyen. På hovudskjermen og andre visingar startar ho taleregistrering for art (og lukkar først andre visingar enn Lokalitet). På «Lokalitet»-skjermen startar ho talegjenkjenning for lokalitetsnamn utan å lukka visinga. Knappen viser tydeleg aktiv/pulserande tilstand under opptak, og eit nytt trykk stoppar opptaket.</li>
+          </ul>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Fjerna den ubrukte «Registrer»-knappen frå botnmenyen og ordna knappane i rekkjefølgja Fellestur, Liste / Send, Snakk og Meny.</li>
+            <li>Flytta «Ferdig»-knappen i «Lokalitet»-visinga ned til høgre hjørne rett over botnmenyen, med fast synleg plassering over lista og ekstra botn-padding så den siste lokaliteten ikkje blir dekt til.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.11.0</span>
+            <span class="version-date">2026-12-15</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li>Ny nedtrekksmeny «Maks lengd» (1–5) ved «Føreslå forkortingar» i innstillingane. Valet blir hugsa mellom økter og styrer kor mange teikn dei føreslåtte forkortingane får.</li>
+          </ul>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>«Føreslå forkortingar» lagar no forkortingar med store bokstavar etter faste reglar: aktivitetar på eitt ord får berre 1 bokstav (t.d. Rastande → R), og aktivitetar på fleire ord får første bokstav frå kvart ord, opp til vald maks lengd. Spesialreglar gjeld for «Trekkjande mot &lt;retning&gt;» (t.d. TSA), «Lokkelyd, andre lydar» (L), «Song/spel i hekketid og passande hekkebiotop» (SIH), «Song/spel, ikkje hekking» (SSI) og «Revir, ikkje hekking» (RIH).</li>
+            <li>Knappen byter no ut tidlegare automatiske forslag når du endrar maks lengd, men kortnamn du har skrive sjølv blir aldri overskrivne.</li>
+            <li>Rydda opp i innstillingane: fjerna boksar inni boksar, slik at skjermbreidda blir betre utnytta på mobil. Seksjonane er no flate og skilde med overskrifter og tynne skiljelinjer.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.10.2</span>
+            <span class="version-date">2026-12-15</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Forbetra vibrasjon på Android/Chrome PWA (t.d. Samsung Galaxy S25) ved aktivering av dra-og-slepp for artsgrupper og aktivitetssnøggknappar: tydelegare vibrasjonspuls (65 ms), prøv-igjen-mekanisme som ikkje blir avbroten av peikarrørsle før første fullførte trykk, og fjerning av nettlesaren sin eigen touch-dra på snøggknappane.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.10.1</span>
+            <span class="version-date">2026-12-15</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Vald lokalitet blir no lagra felles på tvers av alle artsgrupper. Ein privat lokalitet blir alltid behalden ved byte mellom fugl og andre artsgrupper, og lokalitetsvalet blir berre nullstilt dersom gjeldande lokalitet er ålmenn (grøn) og du byter til ei artsgruppe som krev privat lokalitet.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.10.0</span>
+            <span class="version-date">2026-12-15</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li>Dra-og-slepp for å endra rekkjefølgja på artsgruppene i artsgruppemenyen: hald inne ei artsgruppe (450 ms) for å aktivera ristande flyttemodus med mjuk gliding og lagring mellom økter, tilsvarande aktivitetssnøggknappane.</li>
+          </ul>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Betra vibrasjon idet flyttemodus blir aktivert for både artsgrupper og aktivitetssnøggknappar på mobil, og hindra at nettlesaren sin eigen touch-dra avbryt langt trykk på snøggknappane.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.9.1</span>
+            <span class="version-date">2026-12-15</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Artsgruppe-ikonet oppe til høgre viser no berre emojiar utan tekst: éin emoji ved éi vald gruppe, begge emojiane ved to valde grupper (t.d. «🦉🐸»), og éin emoji pluss tal ved tre eller fleire grupper (t.d. «🦉+2», «🦉+3»).</li>
+          </ul>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Trykk utanfor artsgruppemenyen lukkar no menyen pålitelig overalt på sida, inkludert når ein trykkjer på kartet eller område på mobil som ikkje boblar vanlege klikk.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.9.0</span>
+            <span class="version-date">2026-12-15</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li>Nytt val «Tilpass...» nedst i menyen for artsgrupper, som opnar visinga «Tilpass artsgrupper» med tilbake-knapp.</li>
+            <li>Kan no velja kva artsgrupper som skal visast i artsgruppemenyen (minst éi gruppe må alltid vera synleg).</li>
+            <li>Brytar for «Fleirval i søk» som legg til avkryssingsboksar i artsgruppemenyen, slik at du kan søkja på tvers av fleire artsgrupper samtidig utan at menyen lukkar seg mellom kvart val.</li>
+            <li>Tydeleg indikator på artsgruppe-knappen (t.d. «Fuglar +2» eller «3 artsgrupper») når fleire artsgrupper er valde, og automatisk lagring av synlege grupper, fleirval og avhuka grupper mellom økter.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.19</span>
+            <span class="version-date">2026-12-15</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Midtjusterte meldinga «Din posisjon er ikkje tilgjengeleg» under kartkrediteringa i fullskjermkartet.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.18</span>
+            <span class="version-date">2026-12-15</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Flytta meldinga «Din posisjon er ikkje tilgjengeleg» i fullskjermkartet til like under kartkrediteringa (OpenStreetMap / Kartverket) oppe til venstre.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.17</span>
+            <span class="version-date">2026-12-15</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li>Lagt til metrisk målestokk-visar midt nedst på minikartet (tilpassa både lyst og mørkt tema).</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.16</span>
+            <span class="version-date">2026-12-15</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Føretrekkjer no telefonen sin interne mikrofon framfor Bluetooth/handsfree ved lokalt talesøk når nettlesaren listar opp separate lydinngangar (t.d. i bil).</li>
+            <li>Viser tydeleg melding med tips dersom bilens Bluetooth/handsfree likevel overstyrer lydopptaket og berre sender stillheit.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.15</span>
+            <span class="version-date">2026-12-15</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Retta datofilteret i «Tidlegare sende» slik at valt tal dagar (standard 2 dagar) faktisk blir respektert mot Artsobservasjonar: AO3-søket brukar no <code>lastNumberOfDays</code> i staden for feltnamn tenaren ignorerte, og arva frå-/til-dato i AO2 blir nullstilt.</li>
+            <li>Konverterer no AO3 sine UTC-tidspunkt for <code>startDate</code> til norsk dato (<code>Europe/Oslo</code>) slik at funn ikkje hamnar på dagen før i «Tidlegare sende».</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.14</span>
+            <span class="version-date">2026-12-15</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Endra namnet frå «storekart» til «fullskjermkart» i omvisinga, kode og dokumentasjon.</li>
+            <li>Rydda bort canvas-omveien for kartfliser i Samsung Browser (nettsider kan ikkje overstyra Samsung Browser sin tvinga mørke modus utan at brukaren vel «Vis lyse nettsteder»), medan standard CSS-vern (<code>color-scheme: only light</code> og <code>forced-color-adjust: none</code>) blir behalde.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.13</span>
+            <span class="version-date">2026-12-15</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Vernar no både minikartet og fullskjermkartet mot mørk modus i Samsung Browser ved å teikna kartfliser og lokalitetslag på ugjennomsiktig canvas (<code>preferCanvas</code>), slå av ekstra dimming og låsa alle kartlag med <code>color-scheme: only light</code> og <code>forced-color-adjust: none</code>.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.12</span>
+            <span class="version-date">2026-12-14</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li>Sparsame og sjeldne artar blir no markerte med blå <code>i</code> eller gul trekant (som i Artsobservasjonar) lengst til høgre på same linje som artsnamnet når artslista dukkar opp under skriving.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.11</span>
+            <span class="version-date">2026-12-14</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Fjerna generisk blåfarge frå <code>manifest.json</code> og <code>theme-color</code>, la til <code>viewport-fit=cover</code> og synkroniserte både <code>theme-color</code>, <code>color-scheme</code> og rotbakgrunn (<code>html</code>) mellom lyst (<code>#ffffff</code>) og mørkt (<code>#1a1a18</code>) tema slik at Android-knapperada og botnmenyen flyt saumlaust i hop.</li>
+            <li>La til gjennomsiktig trykkmarkering (<code>-webkit-tap-highlight-color: transparent</code>), <code>accent-color: var(--felt-warm)</code> og fjerna uønskte fokusstriper på knappar og botnmenyflikar i feltlayout.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.10</span>
+            <span class="version-date">2026-12-14</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Gjorde offline talesøk meir robust ved å avgrensa fonetisk/fuzzy artsmatching og NB-Whisper sin kontekst-prompt strengt til artsnamna i aktuell artsgruppe.</li>
+            <li>Kopla dei lokale offline-artslistene for ikkje-fugl artsgrupper (t.d. amfibium og reptil, pattedyr, fisk og plantar) direkte til fuzzy-matching utan nettverkskall, og avgrensa fugledialektreglar til fuglemodus.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.9</span>
+            <span class="version-date">2026-12-14</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Fiksa offline talesøk med NB-Whisper på iPad ved å fanga lyd direkte via WebAudio samstundes med opptaket, vekkja lydkontekst før mikrofontilgang og falla attende til lineær resampling når WebKit gir stille nullar.</li>
+            <li>Retta trykkhandteringa på mikrofonknappen slik at raske trykk medan iPad opnar mikrofonen ikkje gir falsk «Høyrde ingenting», og sikra offline-støtte for amfibium og reptil i reservelista.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.8</span>
+            <span class="version-date">2026-12-14</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Set «Avstand» som standardval for sortering av lokalitetsforslag i lokalitetsarket.</li>
+            <li>Flytta «Stadnamn»-innskrivingsfeltet (med mikrofonknapp) rett under «Sortering» og over lokalitetslista slik at det aktive lokalitetsnamnet alltid er lett tilgjengeleg øvst.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.7</span>
+            <span class="version-date">2026-12-14</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Når «Liste / Send» blir opna, startar visinga nedst og rullar jamt til topps slik at brukaren legg merke til at lista kan rullast (avbryt straks ved trykk/rulling og respekterer redusert rørsle).</li>
+            <li>Speglvendte observasjonsradene i venstrehandsmodus slik at rekkjefølgja frå venstre mot høgre blir bosspann, blyant, ±-knappar og artsnamn til sist.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.6</span>
+            <span class="version-date">2026-12-14</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Fiksa tekstplasseringa på avkryssingsboksane i detalj- og redigeringsmodalen slik at «Andrehandsopplysning (ikkje observert av deg sjølv)» og AO2-merket ligg pent ved sida av boksen i staden for å bryta under han.</li>
+          </ul>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Fjerna den faste 420px-høgdegrensa i artsgruppemenyen og la til automatisk to-kolonne-vising ved låg skjerm/mange grupper slik at brukaren slepp å rulla i lista så langt det er mogleg.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.5</span>
+            <span class="version-date">2026-12-14</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Bytta plass på «Fellestur» og «Liste / Send» i botnmenyen i høgrehandsmodus (og spegla tilsvarande i venstrehandsmodus) slik at «Liste / Send» ligg tettare på tommelen ved sida av «Meny».</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.4</span>
+            <span class="version-date">2026-12-14</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Tilpassa omvisingsteksten for «Alder og kjønn» slik at han gjeld på tvers av ulike artsgrupper (alder/stadium og kjønn etter vald artsgruppe).</li>
+            <li>La til informasjon i omvisinga om at ein kan laga eigne forkortingar (kortnamn) på hurtigknappane for aktivitet i Innstillingar.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.3</span>
+            <span class="version-date">2026-12-14</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Plasserte omvisingsboksen i steg 2 («Lokalitet og kart») rett over minikartet med piler mot både lokalitetsboksen øvst og navigasjonsknappane på sida (speglar automatisk i venstrehandsmodus).</li>
+            <li>Endra ordlyden i omvisinga frå «Lokalitetspilla»/«Lokalitetspillen» til «Lokalitetsboksen» på både nynorsk og bokmål.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.2</span>
+            <span class="version-date">2026-12-14</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Sikra at minikartet alltid ligg tydeleg synleg rett over innskrivingsfeltet for art, også på lågare skjermar, i etterregistrering og når systemtastaturet er ope.</li>
+            <li>Gjorde kontrollknappane i minikartet (kartlag, fullskjerm, GPS-sentrering og zoom +/−) større med tydelegare ikon for enklare tommelbruk i felt.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.1</span>
+            <span class="version-date">2026-12-14</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li>Offline artslister for alle dei åtte nye artsgruppene (Amfibium og reptil, Fisk, Virvellause dyr, Karplantar, Sopp, Mosar, Lav og Algar), med over 16 000 taksa frå Artsobservasjoner, funnfrekvens og offisielle nynorsknamn frå Artsdatabanken (Nortaxa/Artsnavnebasen).</li>
+            <li>Støtte i synkroniseringsverktøyet for rask bulk-oppslag mot Artsnavnebasen og kompakt JSON-format.</li>
+          </ul>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Mellomlagrar små offline-artslister direkte i Service Worker og varmar opp dei større listene i bakgrunnen utan å blokkera installasjon, slik at alle 10 artsgrupper fungerer med raskt lokalt artssøk i felt utan mobildekning.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.8.0</span>
+            <span class="version-date">2026-12-14</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li>Støtte for alle manglande artsgrupper frå Artsobservasjoner: Amfibium og reptil, Fisk, Virvellause dyr, Karplantar, Sopp, Mosar, Lav og Algar (alle 10 AO-artsgrupper er no tilgjengelege i Kryss).</li>
+            <li>Verdilister for aktivitetar, stadium/alder, kjønn, einingar og metodar for alle nye artsgrupper (mellomlagra i Service Worker for offline-bruk), med full bokmål- og nynorskomsetjing.</li>
+            <li>Direkte «Registrer»-knapp i feltvisinga for artsgrupper utan aktivitetar (karplantar, sopp, mosar, lav og algar) og hurtigknappar for kjønna tvikjønna og arbeidar der dei finst.</li>
+          </ul>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Hurtigknapp-oppsettet i Innstillingar viser berre artsgrupper som har aktivitetar, med rader som bryt pent på mobilskjerm.</li>
+            <li>Kartbanneret for private lokalitetar viser no rett ikon og namn for den aktive artsgruppa.</li>
+            <li>Oppdatert synkroniseringsverktøyet til å bruka mobil.artsobservasjoner.no og støtta lokal JSON-innlesing.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.7.3</span>
+            <span class="version-date">2026-12-14</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Oppdatert fuglelista til offisiell Norgesliste pr. 31.12.2025 (AviList v2025), med nye artar (portugiserlire, møllparula, marskspurv), nye underartar (N. p. islandicus, P. o. murinus), oppdaterte norske namn og fjerning av artar som ikkje står på Norgeslista 2025.</li>
+            <li>Halde fuglesøket strengt til Norgeslista både i appen og på tenaren, utan eksternt oppslag som kan henta inn artar utanfor Norgeslista.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.7.2</span>
+            <span class="version-date">2026-12-14</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Retta artssøket slik at søk etter fugl (eller andre artsgrupper) ikkje lenger viser artar frå andre artsgrupper (t.d. plantar, insekt, fisk og pattedyr) eller ikkje-norske artar utanfor Norgeslista. Artsobservasjonar sitt eige gruppefiltrerte søk blir no brukt først, og Artskart2-reserven filtrerer strengt på rett artsgruppe, norsk førekomst og arts-/underartsnivå.</li>
+            <li>Tømer gammal lokal artssøk-cache éin gong ved oppstart slik at tidlegare mellomlagra feiltreff forsvinn automatisk.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.7.1</span>
+            <span class="version-date">2026-12-13</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Lagra alle relevante AO-detaljar på Fellestur-serveren, mellom anna skjulingsdato, prosjekt, merknader og sjeldanheitsvarsel, slik at skjulte funn ikkje blir synlege att etter synkronisering.</li>
+            <li>Sperra fotoval, utklippstavle, dra-og-slepp og fotoredigering medan Fellestur er aktiv, med gråa knappar og forklarande melding.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.7.0</span>
+            <span class="version-date">2026-12-13</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li>Interaktiv omvising med spotlight på hovudsida: 7 steg med Førre-, Neste- og Hopp over-knapp og stegteljar (1/7). Ho fungerer offline.</li>
+            <li>Omvisinga opnar automatisk berre ved første besøk, og kan startast på nytt frå Meny → «Start omvising».</li>
+            <li>Omvisinga held det opplyste elementet og tekstboksen synlege på mobilskjerm.</li>
+          </ul>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Fjerna dødt CSS frå den gamle éin-stegs-coachmarken.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.6.4</span>
+            <span class="version-date">2026-12-13</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Nullstiller no aktivt valt privat lokalitet i minikartet, tømer lokalitetsfeltet og fjernar markør/polygon straks dersom lokaliteten blir sletta på AO (utan å røra ålmenne eller usende lokalitetar).</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.6.3</span>
+            <span class="version-date">2026-12-13</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Samordna synkronisering og opprydding av sletta private lokalitetar mellom fullskjermkartet og minikartet: sletta lokalitetar blir fjerna frå både <code>localStorage</code>, IndexedDB og minne-cache, og minikartet teiknar opp på nytt straks (òg ved tilbake-navigering).</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.6.2</span>
+            <span class="version-date">2026-12-13</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Synkroniserer no private lokalitetar ved kvar sideøkt og fjernar sletta AO-lokalitetar straks frå kart og lokalitetslister, medan usende lokalitetar blir tekne vare på.</li>
+            <li>Gjort uthenting av private lokalitetar frå AO3 robust mot manglande toppnivå-koordinatar ved å falla tilbake til <code>geometry</code>.</li>
+            <li>Teiknar opp kart og lokalitetslister på nytt straks etter synkronisering eller etter sending med ny lokalitet.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.6.1</span>
+            <span class="version-date">2026-12-13</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Retta lenka til tidlegare sende funn på AO3 frå <code>/sightings/&lt;id&gt;</code> til <code>/sighting/&lt;id&gt;</code> (eintal) slik at lenka opnar rett side på <code>mobil.artsobservasjoner.no</code>.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.6.0</span>
+            <span class="version-date">2026-12-13</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Flytta oppretting av nye private lokalitetar over til <strong>AO3-først</strong>: lokaliteten blir lagra lokalt og sendt med i første observasjon, og den nye lokalitets-ID-en blir gjenbrukt på resten av funna i same sending utan duplikat (AO2 berre som reserve).</li>
+            <li>Lagt til oppslag mot AO3 sitt stadnamn-API for automatiske namneforslag når ny lokalitet blir oppretta.</li>
+            <li>Oppdatert lokalitetssøk (autocomplete) til å sjekka AO3-lokalitetar først før AO2.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.5.0</span>
+            <span class="version-date">2026-12-13</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Snudd innlogging med e-post, sending/publisering, meldingsvakt og arbeidsliste-overføring til <strong>AO3-først</strong> (med AO2 berre som reserve eller ved brukarnamn utan <code>@</code>).</li>
+            <li>Flytta eigne lokalitetar i kartet (med GeoJSON-polygon), artssøk-reserve (Nortaxa/Artsdatabanken først) og driftsstatus-sjekken over til AO3-først.</li>
+            <li>Lagt til støtte for å fanga og lagra roterte AO3-sesjonscookies.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.4.9</span>
+            <span class="version-date">2026-12-13</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Gjort strekane på ikkje-valde polygon i minikartet tynnare, slik at det valde polygonet står tydelegare fram.</li>
+            <li>Dobla pulseringsfarten på valde polygon i minikartet (<code>4,4 s</code> → <code>2,2 s</code>).</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.4.8</span>
+            <span class="version-date">2026-12-13</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Lagt til ein mjuk gradient frå toppen og halvvegs ned bak vipe-logoen på hjelpesida i mørk modus for å få betre fram fuglen.</li>
+            <li>Fjerna «vinkelpila» (<code>↵</code>) på «Neste/Lat att»-knappen på skjermtastaturet.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.4.7</span>
+            <span class="version-date">2026-12-13</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Flytta «Attende»-knappen i det store kartet til like under «Offline-område»-knappen slik at han ligg lett tilgjengeleg i tommelsona.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.4.6</span>
+            <span class="version-date">2026-12-13</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Speglvendt zoom- og GPS-knappane i minikartet i venstrehandsmodus slik at dei speglar høgrehandsmodus heilt.</li>
+            <li>Flytta <code>cookies</code>-parameteren frå enkeltførespurnader til <code>httpx.Client(cookies=...)</code> i AO-importen for å unngå <code>DeprecationWarning</code> i <code>httpx</code> 0.28.</li>
+          </ul>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Speglvendt botnrada i venstrehandsmodus slik at knappane ligg i motsett rekkjefølgje (Meny, Fellestur, Liste/Send, Registrer).</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.4.5</span>
+            <span class="version-date">2026-12-13</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Sørga for at artsnamn alltid vert viste på nynorsk i grensesnittet når appen er i nynorskmodus — også i sjeldenheitsfeiring, observasjonsliste, sortering, fellestur, AO-direktevisning og tidlegare lagra funn — medan kanoniske bokmålsnamn framleis blir brukte ved eksport til Artsobservasjoner.</li>
+            <li>Fylt ut manglande nynorske artsnamn og retta bokmålsrester på <code>ub.</code>- og familiegrupper i den lokale artslista, pluss omsett heile «Mine fugleartar»-sida til nynorsk med nynorske fuglenamn.</li>
+            <li>Retta alle nynorske førekomstar av «hos» til «hjå» i ordlista og hjelpesida.</li>
+          </ul>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Fjerna språkveljaren frå topplinja og toppmenyen og flytt han inn i «Innstillingar» (med tilpassa ikonoversikt på hjelpesida).</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.4.4</span>
+            <span class="version-date">2026-12-13</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Frilagt vipe-logoen på hjelpesida i mørk modus utan kvit bakgrunnsramme, med reinsa kantar mot mørk bakgrunn og ein mjuk glød bak logoen for naturleg overgang.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.4.3</span>
+            <span class="version-date">2026-12-13</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li>Innloggingsstatus i topplinja på hovudsida: «Logg inn»-lenkje til AO-konto når du er avlogga, og ein liten grøn sirkel med dei to fyrste bokstavane i brukarnamnet når du er innlogga.</li>
+          </ul>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Lenkja frå innloggingsmeldinga i «Tidlegare sende» går no til innloggingssida (<code>AO-konto</code>) i staden for <code>Innstillingar</code>, saman med oppdaterte tilvisingar i feilmeldingar.</li>
+            <li>Hjelpesida brukar no same ikonsett og GUI-knappar som sjølve appen (inkludert nøytrale tasteknappar, 9 px modus-/nettverkskapsel, <code>Detaljar</code>-ikon og <code>✏️</code> for besøkstid), og rett plassering på minikartet.</li>
+          </ul>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Vipe-logoen på hjelpesida er flytta litt mot venstre for betre visuell balanse.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.4.2</span>
+            <span class="version-date">2026-12-13</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Fiksa kontrast på knappemarkørar (<code>ua.</code>, tal, kjønn og alder) i lyst tema, linjebrot i kom-i-gang-stega og farge på «Etterreg.» i hjelpesida.</li>
+            <li>Oppretta samsvar mellom hjelpeteksten for ny lokalitet og den faktiske utforminga på minikartet og fullskjermkartet, og rydda opp i språkblanding og manglande punkt i nynorskutgåva.</li>
+          </ul>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Bytt toppbiletet på hjelpesida til den farga vipe-logoen, viste berre den einskaplege modus- og nettverkskapselen (<code>Felt ⇄ | Hybrid</code>), og oppdaterte skildringa av private lokalitetar.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.4.1</span>
+            <span class="version-date">2026-12-13</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Fiksa <code>ResizeObserver</code>-løkke ved å utsetja layout-oppdateringar for aldersrullefelt, rullehint og nyheitsplakat til <code>requestAnimationFrame</code>.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.4.0</span>
+            <span class="version-date">2026-12-13</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li>Støtte for nye Artsobservasjoner (AO3) som hovudkjelde for tidlegare sende funn (henting, redigering, sletting, fjerning av seg sjølv, biletopplasting og upublisert-varsel), innboks og varsel, artstal og artsliste, prosjektveljar, sjeldenheitsvarsel, observatørsøk og private lokalitetar — med AO2 som automatisk reserve.</li>
+          </ul>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Innlogging på profilsida tek vare på AO3-økt også når berre AO3 er tilgjengeleg, slik at AO-funksjonane i appen held fram med å verka utan AO2.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.3.17</span>
+            <span class="version-date">2026-12-12</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Tilpassa <code>Content-Security-Policy</code> og <code>X-Frame-Options</code> i førehandsvisinga i AI Studio slik at appen kan visast i ramma der, medan produksjon framleis stengjer innramming heilt.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.3.16</span>
+            <span class="version-date">2026-12-12</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Sikra delingsdialogen, fellesturloggen, områdevalet, AO-innboksen og «Tidlegare sendt»-lista mot injeksjon av HTML/skript og ugyldige eksternlenkjer.</li>
+            <li>Stengt for at Service Worker og proxyar/nettlesarar mellomlagrar administrative sider og utløpsstyrte delingslenkjer.</li>
+            <li>Lagt til strengare validering av <code>Host</code>-header, proxy-IP-ar, e-postvarsel (<code>Reply-To</code>), stisøk, koordinatgrenser og tilbakemeldingar/admin-malane på serveren.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.3.15</span>
+            <span class="version-date">2026-12-12</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Fjerna klartekstlagring av AO-passord (<code>ao_password</code>) i <code>localStorage</code>, og slettar eventuelle gamle passord ved oppstart. Direkte sending brukar lagra sesjonstokens (<code>ao_tokens</code>).</li>
+            <li>Kravd gyldig AO-sesjon som høyrer til brukarnamnet på <code>/api/medobs-load</code> og <code>/api/medobs-save</code>.</li>
+            <li>Låst <code>chart.js</code> på admin-statistikksida til fast versjon med SRI <code>integrity</code>-hash.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.3.14</span>
+            <span class="version-date">2026-12-12</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Stramma inn tryggingsheadere (<code>CSP</code>, <code>X-Frame-Options</code>, <code>X-Content-Type-Options</code>, <code>Referrer-Policy</code>, <code>HSTS</code>) og avgrensa CORS til eige opphav i staden for ope wildcard.</li>
+            <li>Lagt til rate-limit på tunge skrive- og proxy-endepunkt og global socket-timeout, og gjort <code>device_id</code>-cookien <code>HttpOnly</code>.</li>
+            <li>Køyrer Docker-containeren som uprivilegert brukar (<code>kryss</code>) i staden for <code>root</code>.</li>
+          </ul>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Skjult rå interne feilmeldingar bak trygge standardmeldingar mot klienten.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.3.13</span>
+            <span class="version-date">2026-12-12</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Fiksa at hoppet tilbake frå GPS-posisjon til vald lokalitet no flyg like mjukt som hoppet bort til GPS, òg for polygonlokalitetar, utan brå omteikning eller avbrot frå sein GPS-oppdatering.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.3.12</span>
+            <span class="version-date">2026-12-12</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Storekartet beheld no sentreringa og zoomnivået frå minikartet når du går inn i det, og panorerer ikkje lenger automatisk bort til GPS-posisjonen. Du kan framleis trykkja på GPS-knappen for å sentrera på eigen posisjon.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.3.11</span>
+            <span class="version-date">2026-12-12</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Fiksa at eigne private lokalitetar no blir lasta og viste direkte i minikartet frå oppstart, utan at du treng å opna hovudkartet fyrst.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.3.10</span>
+            <span class="version-date">2026-12-12</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Forsterka pulseringa litt på valde polygonlokalitetar i minikartet med tydelegare fyll, kant og diffus ytre glød.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.3.9</span>
+            <span class="version-date">2026-12-12</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Sakka ned pulseringa på valde lokalitetar i minikartet for ei rolegare rørsle.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.3.8</span>
+            <span class="version-date">2026-12-12</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Gjort pulseringsringen ut frå valde punkt mørkare (særleg for gule lokalitetar) med mjuk og diffus overgang mellom mørkt og lyst, og fjerna ytterkant/skugge i annan farge rundt sjølve prikken.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.3.7</span>
+            <span class="version-date">2026-12-12</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Dempa pulseringa på valde lokalitetar i minikartet (særleg grøne, men òg gule) og gjort overgangen mellom mørkt og lyst mjukare og meir diffus.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.3.6</span>
+            <span class="version-date">2026-12-12</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Oppdatert logoen øvst på hjelpesida med ny Kryss-logo.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.3.5</span>
+            <span class="version-date">2026-12-12</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Forsterka pulseringa på valde punkt- og radiuslokalitetar i minikartet (særleg gule private lokalitetar) med tydelegare sonar-ringar, kontrastkant, pustande senterprikk og eigen ytre glød rundt radiussirkelen.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.3.4</span>
+            <span class="version-date">2026-12-12</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Midtstilt lokalitetsnamnet øvst i minikartet inni eit avrunda rektangel med vanleg skrift utan omriss.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.3.3</span>
+            <span class="version-date">2026-12-12</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li>Høve til å trykkja ein stad inni eit ord i artssøket for å plassera markøren og setja inn eller sletta bokstavar akkurat der.</li>
+            <li>iOS-inspirert finplassering av markør med forstørringslupe over artssøket når du held og dreg over teksten (eller held inne mellomromstasten).</li>
+          </ul>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>«Kopier for AO3» heiter no «Kopier &amp; opne AO3-import» og opnar AO3 si importside automatisk etter kopiering.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.3.2</span>
+            <span class="version-date">2026-12-12</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Endra knappen «Publiser til AO» til «Publiser på AO».</li>
+          </ul>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Samla dato og klokkeslett på éi kompakt rad i etterregistrering og fjerna stive minstehøgder på minikartet, slik at kartet held seg godt synleg også på mindre mobilskjermar (t.d. Galaxy S25).</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.3.1</span>
+            <span class="version-date">2026-12-12</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li>Oppdatert nedetidsbanneret og innloggings-/sendingsmeldingane slik at dei tydeleg viser at vanlege funn framleis kan sendast direkte via AO3 når gamle AO (AO2) er nede, og at det berre er spesifikke detaljar merkte «AO2» som må venta.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.3.0</span>
+            <span class="version-date">2026-12-12</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li>Direkte innsending brukar no AO3 (<code>mobil.artsobservasjoner.no</code>) som standard med støtte for bilete, medobservatørar, prosjekt, «skjul funn til dato» og nøyaktig lokalitets-ID utan namneforveksling.</li>
+            <li>«AO2»-merke med trykkbar «?»-forklaring ved felt som krev AO2 («Interessant kommentar», «Ikkje spontan», «Andrehandsopplysning», «Ukjent antal» og samtidig offentleg + privat merknad).</li>
+            <li>Ny «Kopier for AO3»-knapp og støtte for «Prosjekt»-kolonner i AO3-eksportmalen.</li>
+          </ul>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li>Funn med AO2-merkte felt blir automatisk ruta via AO2 når AO2 er tilgjengeleg, og appen varslar tydeleg om AO2 er nede.</li>
+            <li>Standard kopiering og CSV-eksport held fram i AO2-format som før.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.2.0</span>
+            <span class="version-date">2026-12-11</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li>Første release av Kryss (0.2.0) med støtte for 2 artsgrupper (fugl og pattedyr).</li>
+            <li>Tommelmodus med eige norsk tastatur, fullskjerm-minikart, offline-kart, lokal taleattkjenning, deling av lister og fellestur.</li>
+          </ul>
+        </div>
+
+        <div class="footer">
+          <p>
+            <a href="/om.html">Om Kryss</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

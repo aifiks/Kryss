@@ -1,0 +1,3879 @@
+/**
+ * Tommelførst feltlayout (einaste layout på rapporteringssida)
+ *
+ * Scopet strengt til body.layout-tommel.page-report. Undersidene får det same
+ * designspråket via 9-felt-sider.css (body.felt-side).
+ *
+ * Ergonomi:
+ *  - Fast navigasjonslinje forankret nederst (position: fixed) til enhver tid,
+ *    og skjules KUN mens brukeren skriver inn artsnavn (body.felt-kb-open).
+ *  - Eget, justerbart norsk tommeltastatur forankret nede til høyre (speiles
+ *    for venstre hånd), med artsnamnfeltet liggende rett over tastaturet og
+ *    artsforslag oppover med beste treff nærmest feltet.
+ *  - Smal, mobil-eksklusiv én-kolonnevisning (maks 460 px bredde, midtstilt på
+ *    brede skjermer) uten oppdeling i flere kolonner.
+ *  - Lista er skjult fra den øvre flata (kun lokalitetskort vises øverst);
+ *    lista og Send inn-boksen under lista åpnes ryddig via Lista-knappen.
+ *  - Modusvelger (Felt/Etterreg) og nettverkspill beholder sine tydelige farger
+ *    i både mørk og lys modus.
+ */
+
+html:has(body.layout-tommel.page-report) {
+  height: 100%;
+  overflow: hidden;
+  background-color: #1a1a18;
+  color-scheme: dark;
+}
+
+html:has(body.layout-tommel.page-report.theme-light) {
+  background-color: #ffffff;
+  color-scheme: light;
+}
+
+body.layout-tommel.page-report {
+  --felt-canvas: #111110;
+  --felt-surface: #1a1a18;
+  --felt-subtle: #242420;
+  --felt-border: #2d2d28;
+  --felt-border-strong: #46463e;
+  --felt-ink: #f4f3ef;
+  --felt-ink-secondary: #c4c1b7;
+  --felt-ink-muted: #939085;
+  --felt-cta: #f4f3ef;
+  --felt-cta-ink: #121210;
+  --felt-warm: #f97316;
+  --felt-warm-soft: rgba(249, 115, 22, 0.16);
+  --felt-warm-border: rgba(249, 115, 22, 0.44);
+  --felt-positive: #10b981;
+  --felt-positive-soft: rgba(16, 185, 129, 0.15);
+  --felt-positive-border: rgba(16, 185, 129, 0.42);
+  --felt-danger: #f87171;
+  --felt-danger-soft: rgba(248, 113, 113, 0.14);
+  --felt-search-bg: #242420;
+  --felt-search-border: #5e5d53;
+  --felt-search-shadow: 0 2px 10px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --felt-search-placeholder: #a9a599;
+  --felt-row-alt: #242420;
+  --felt-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, 'Helvetica Neue', Arial, sans-serif;
+  --felt-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --felt-nav-h: 58px;
+
+  font-family: var(--felt-sans) !important;
+  background: var(--felt-canvas) !important;
+  color: var(--felt-ink) !important;
+  accent-color: var(--felt-warm);
+  -webkit-tap-highlight-color: transparent;
+  margin: 0 !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  overflow: hidden !important;
+}
+
+body.layout-tommel.page-report button,
+body.layout-tommel.page-report input,
+body.layout-tommel.page-report select,
+body.layout-tommel.page-report textarea {
+  font-family: var(--felt-sans);
+}
+
+body.layout-tommel.page-report button,
+body.layout-tommel.page-report a,
+body.layout-tommel.page-report input,
+body.layout-tommel.page-report select,
+body.layout-tommel.page-report textarea,
+body.layout-tommel.page-report label,
+body.layout-tommel.page-report [role="button"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body.layout-tommel.page-report button,
+body.layout-tommel.page-report [role="button"],
+body.layout-tommel.page-report .felt-option-btn {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+body.layout-tommel.page-report button:focus:not(:focus-visible),
+body.layout-tommel.page-report a:focus:not(:focus-visible),
+body.layout-tommel.page-report [role="button"]:focus:not(:focus-visible) {
+  outline: none;
+}
+
+body.layout-tommel.page-report button:focus-visible,
+body.layout-tommel.page-report a:focus-visible,
+body.layout-tommel.page-report [role="button"]:focus-visible {
+  outline: 2px solid var(--felt-warm);
+  outline-offset: 2px;
+}
+
+body.layout-tommel.page-report > .footer-credit {
+  display: none !important;
+}
+
+body.layout-tommel.page-report.theme-light {
+  --felt-canvas: #f3f2ed;
+  --felt-surface: #ffffff;
+  --felt-subtle: #eceae3;
+  --felt-border: #d9d6cc;
+  --felt-border-strong: #b4afa1;
+  --felt-ink: #141412;
+  --felt-ink-secondary: #2c2a25;
+  --felt-ink-muted: #4a473f;
+  --felt-cta: #161614;
+  --felt-cta-ink: #ffffff;
+  --felt-warm: #c2410c;
+  --felt-warm-soft: rgba(194, 65, 12, 0.10);
+  --felt-warm-border: rgba(194, 65, 12, 0.38);
+  --felt-positive: #047857;
+  --felt-positive-soft: rgba(4, 120, 87, 0.10);
+  --felt-positive-border: rgba(4, 120, 87, 0.36);
+  --felt-danger: #b91c1c;
+  --felt-danger-soft: rgba(185, 28, 28, 0.09);
+  --felt-search-bg: #ffffff;
+  --felt-search-border: #8d887a;
+  --felt-search-shadow: 0 2px 8px rgba(20, 20, 18, 0.09), 0 0 0 1px rgba(20, 20, 18, 0.03);
+  --felt-search-placeholder: #504d45;
+  --felt-row-alt: #f2f0e9;
+}
+
+/* ==========================================================================
+   Ytre skall – låst til synlig viewport (100dvh) med plass til fast bunnmeny
+   ========================================================================== */
+
+body.layout-tommel.page-report .shell.shell-main {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--felt-nav-h, 58px) + env(safe-area-inset-bottom, 0px));
+  height: auto;
+  max-width: 460px !important;
+  width: 100% !important;
+  min-height: 0 !important;
+  margin: 0 auto !important;
+  padding: 0 !important;
+}
+
+body.layout-tommel.page-report .shell.shell-main > .card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  max-width: 100%;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: var(--felt-canvas) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+@media (min-width: 461px) {
+  body.layout-tommel.page-report .shell.shell-main > .card {
+    border-left: 1px solid var(--felt-border) !important;
+    border-right: 1px solid var(--felt-border) !important;
+  }
+
+  body.layout-tommel.page-report .felt-bottom-nav {
+    border-left: 1px solid var(--felt-border);
+    border-right: 1px solid var(--felt-border);
+  }
+}
+
+body.layout-tommel.page-report .ao-nede-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  z-index: 120;
+  box-sizing: border-box;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+}
+
+@media (min-width: 461px) {
+  body.layout-tommel.page-report .ao-nede-banner {
+    border-left: 1px solid #f59e0b;
+    border-right: 1px solid #f59e0b;
+  }
+}
+
+/* ==========================================================================
+   Topplinje – bevarer fargene på Felt/Etterreg og Online/Hybrid/Offline!
+   ========================================================================== */
+
+body.layout-tommel.page-report .app-header {
+  flex-shrink: 0;
+  min-height: 48px;
+  padding: calc(5px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px)) 5px calc(12px + env(safe-area-inset-left, 0px)) !important;
+  margin: 0 !important;
+  background: var(--felt-surface) !important;
+  border-bottom: 1px solid var(--felt-border) !important;
+  border-radius: 0 !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  z-index: 20;
+}
+
+body.layout-tommel.page-report .app-header .title {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+}
+
+body.layout-tommel.page-report .app-header .app-logo-badge {
+  margin-right: 6px;
+}
+
+body.layout-tommel.page-report #app-title {
+  margin-right: 8px;
+  font-size: 16px;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em;
+  color: var(--felt-ink) !important;
+  white-space: nowrap;
+}
+
+body.layout-tommel.page-report .app-header[data-komprimering='1'] #app-title {
+  font-size: 0;
+  margin-right: 6px;
+}
+
+body.layout-tommel.page-report .app-header[data-komprimering='1'] #app-title::before {
+  content: 'K';
+  font-size: 16px;
+}
+
+body.layout-tommel.page-report .app-header[data-komprimering='2'] #app-title,
+body.layout-tommel.page-report .app-header[data-komprimering='3'] #app-title,
+body.layout-tommel.page-report .app-header[data-komprimering='4'] #app-title {
+  display: none;
+}
+
+/* Samlet todelt kapsel [ Felt ⇄ | Hybrid ] – fargene fra 4-components.css beholdes i mørk og lys modus */
+body.layout-tommel.page-report .app-header .mode-pill,
+body.layout-tommel.page-report .app-header #offline-mode-toggle {
+  min-width: 0 !important;
+  min-height: 29px !important;
+  height: 29px !important;
+  padding: 0 9px !important;
+  margin: 0 !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  box-shadow: none !important;
+}
+
+body.layout-tommel.page-report .app-header .mode-pill {
+  border-radius: 9px 0 0 9px !important;
+  border-right: none !important;
+  gap: 5px;
+}
+
+body.layout-tommel.page-report .app-header #offline-mode-toggle {
+  border-radius: 0 9px 9px 0 !important;
+  border-left-width: 1px !important;
+  border-left-color: var(--felt-border-strong) !important;
+  gap: 0;
+}
+
+body.layout-tommel.page-report .app-header:not([data-komprimering='4']) #offline-mode-toggle::before {
+  display: none;
+}
+
+body.layout-tommel.page-report .app-header[data-komprimering='4'] #offline-mode-toggle {
+  padding: 0 8px !important;
+}
+
+body.layout-tommel.page-report .app-header .mode-pill:hover,
+body.layout-tommel.page-report .app-header #offline-mode-toggle:hover {
+  transform: none !important;
+  opacity: 0.92;
+}
+
+.felt-option-ao-img {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  object-fit: contain;
+}
+
+body.layout-tommel.page-report .header-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px !important;
+  flex-shrink: 0;
+}
+
+/* Skjul sjeldne topp-lenker på mobil – alle finnes i bunnmenyen «Meny» */
+body.layout-tommel.page-report .header-actions > a[href="/help.html"],
+body.layout-tommel.page-report .header-actions > a[href="/varsler.html"],
+body.layout-tommel.page-report .header-actions > .header-menu {
+  display: none !important;
+}
+
+/* Innloggingsmerke i topplinja: «Logg inn»-lenkje når avlogga, liten grøn sirkel med initialar når pålogga */
+body.layout-tommel.page-report .app-header #ao-status-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  height: 26px;
+  padding: 0 8px;
+  margin: 0 2px;
+  border-radius: 999px;
+  background: var(--felt-subtle);
+  border: 1px solid var(--felt-border-strong);
+  color: var(--felt-ink-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease, transform 100ms ease;
+}
+
+body.layout-tommel.page-report .app-header #ao-status-dot:hover {
+  background: var(--felt-border);
+  color: var(--felt-ink);
+}
+
+body.layout-tommel.page-report .app-header #ao-status-dot:active {
+  transform: scale(0.95);
+}
+
+body.layout-tommel.page-report .app-header #ao-status-dot:focus-visible {
+  outline: 2px solid var(--felt-warm);
+  outline-offset: 1px;
+}
+
+body.layout-tommel.page-report .app-header #ao-status-dot.online {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  border-color: transparent;
+  background: var(--felt-positive);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* Rene, luftige ikonknapper uten boks/ramme i toppmenyen */
+body.layout-tommel.page-report .header-actions > a[href="/settings.html"],
+body.layout-tommel.page-report .header-actions > .species-group-toggle,
+body.layout-tommel.page-report .felt-top-btn {
+  width: 34px !important;
+  height: 34px !important;
+  padding: 0 !important;
+  border-radius: 9px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--felt-ink-secondary) !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  text-decoration: none !important;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease, transform 100ms ease;
+}
+
+body.layout-tommel.page-report .header-actions > .species-group-toggle {
+  font-size: 17px !important;
+  line-height: 1 !important;
+}
+
+body.layout-tommel.page-report .header-actions > .species-group-toggle.is-non-bird {
+  background: var(--felt-warm-soft) !important;
+  border-color: var(--felt-warm-border) !important;
+}
+
+body.layout-tommel.page-report .header-actions > .species-group-toggle.is-multi-active {
+  width: auto !important;
+  min-width: 34px;
+  padding: 0 6px !important;
+  gap: 2px;
+  background: var(--felt-warm-soft) !important;
+  border-color: var(--felt-warm-border) !important;
+  color: var(--felt-ink) !important;
+  font-size: 15px !important;
+}
+
+body.layout-tommel.page-report .header-actions > .species-group-toggle.is-multi-active .species-group-multi-label {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--felt-ink);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+body.layout-tommel.page-report .header-actions > .species-group-toggle.is-multi-active .species-group-multi-label.is-emoji {
+  font-size: 15px;
+  font-weight: 400;
+}
+
+@media (max-width: 390px) {
+  body.layout-tommel.page-report .app-header {
+    padding: 5px 8px !important;
+    gap: 5px;
+  }
+
+  body.layout-tommel.page-report .app-header #ao-status-dot {
+    height: 24px;
+    padding: 0 7px;
+    font-size: 10.5px;
+  }
+
+  body.layout-tommel.page-report .app-header #ao-status-dot.online {
+    width: 22px;
+    min-width: 22px;
+    height: 22px;
+    min-height: 22px;
+    padding: 0;
+    font-size: 10px;
+  }
+
+  body.layout-tommel.page-report .header-actions > a[href="/settings.html"],
+  body.layout-tommel.page-report .header-actions > .species-group-toggle,
+  body.layout-tommel.page-report .felt-top-btn {
+    width: 30px !important;
+    height: 30px !important;
+  }
+
+  body.layout-tommel.page-report .header-actions > .species-group-toggle.is-multi-active {
+    width: auto !important;
+    min-width: 30px;
+    padding: 0 5px !important;
+    font-size: 14px !important;
+  }
+
+  body.layout-tommel.page-report .header-actions > .species-group-toggle.is-multi-active .species-group-multi-label {
+    font-size: 11px;
+  }
+
+  body.layout-tommel.page-report .header-actions > .species-group-toggle.is-multi-active .species-group-multi-label.is-emoji {
+    font-size: 14px;
+  }
+}
+
+body.layout-tommel.page-report .header-actions > a[href="/settings.html"]:hover,
+body.layout-tommel.page-report .header-actions > .species-group-toggle:hover,
+body.layout-tommel.page-report .felt-top-btn:hover {
+  background: var(--felt-subtle) !important;
+  color: var(--felt-ink) !important;
+}
+
+body.layout-tommel.page-report .header-actions > a[href="/settings.html"]:active,
+body.layout-tommel.page-report .header-actions > .species-group-toggle:active,
+body.layout-tommel.page-report .felt-top-btn:active {
+  background: var(--felt-border) !important;
+  color: var(--felt-ink) !important;
+  transform: scale(0.94);
+}
+
+body.layout-tommel.page-report .header-actions > a[href="/settings.html"]:focus-visible,
+body.layout-tommel.page-report .felt-top-btn:focus-visible {
+  outline: 2px solid var(--felt-warm);
+  outline-offset: 1px;
+}
+
+body.layout-tommel.page-report #felt-hand-btn.is-active {
+  background: transparent !important;
+  color: var(--felt-warm) !important;
+}
+
+body.layout-tommel.page-report #felt-theme-btn.is-active {
+  background: transparent !important;
+  color: var(--felt-ink-secondary) !important;
+}
+
+body.layout-tommel.page-report #felt-theme-btn.is-active:hover {
+  background: var(--felt-subtle) !important;
+  color: var(--felt-ink) !important;
+}
+
+/* ==========================================================================
+   Hovedinnhold: Snudd rekkefølge på mobil (Lokalitet øverst, cockpit nederst)
+   ========================================================================== */
+
+body.layout-tommel.page-report .tablet-layout {
+  flex: 1;
+  min-height: 0;
+  display: flex !important;
+  flex-direction: column-reverse !important;
+  gap: 0 !important;
+  overflow: hidden;
+  position: relative;
+}
+
+/* Øvre sone: minikart rett over innskrivingsfeltet for art (lista og Send inn hentast via botnmenyen) */
+body.layout-tommel.page-report .tablet-list-column {
+  flex: 1 1 0;
+  min-height: clamp(195px, 30dvh, 250px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+body.layout-tommel.page-report .tablet-list-column > .section-liste,
+body.layout-tommel.page-report .tablet-list-column > .section-handlinger,
+body.layout-tommel.page-report .tablet-list-column > div:has(> #clear-btn) {
+  display: none !important;
+}
+
+/* Skjul ① Lokasjon i registreringskolonnen – den åpnes i «Lokalitet»-bunnarket */
+body.layout-tommel.page-report .tablet-input-column > .section-lokasjon {
+  display: none !important;
+}
+
+/* Minikart utan eigen boks — fyller heile rommet med lokalitetsnamnet midtstilt øvst */
+body.layout-tommel.page-report .felt-location-map-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  overflow: hidden;
+  isolation: isolate;
+  z-index: 1;
+}
+
+body.layout-tommel.page-report.theme-light .felt-location-map-card {
+  box-shadow: none;
+}
+
+body.layout-tommel.page-report.felt-kb-open .felt-location-map-card {
+  min-height: 0;
+}
+
+body.layout-tommel.page-report #loc-pinned.loc-pinned,
+body.layout-tommel.page-report .felt-site-empty-card {
+  position: absolute !important;
+  top: 8px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  z-index: 1001;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  margin: 0 !important;
+  padding: 5px 12px !important;
+  background: rgba(26, 26, 24, 0.9) !important;
+  border: 1px solid var(--felt-border-strong) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.24) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  box-sizing: border-box;
+}
+
+body.layout-tommel.page-report.theme-light #loc-pinned.loc-pinned,
+body.layout-tommel.page-report.theme-light .felt-site-empty-card {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border-color: var(--felt-border-strong) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14) !important;
+}
+
+body.layout-tommel.page-report #loc-pinned .loc-pinned-label {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  min-height: 0 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  color: var(--felt-ink) !important;
+  font-weight: 400 !important;
+  text-align: center;
+  cursor: pointer;
+}
+
+body.layout-tommel.page-report #loc-pinned .loc-pinned-pin {
+  display: none;
+}
+
+body.layout-tommel.page-report #loc-pinned .loc-pinned-label::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--felt-pinned-site-color, var(--felt-warm));
+  border: 1px solid rgba(0, 0, 0, 0.28);
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+body.layout-tommel.page-report #loc-pinned .loc-pinned-name {
+  font-family: var(--felt-sans);
+  font-size: 13.5px !important;
+  font-weight: 400 !important;
+  line-height: 1.3;
+  letter-spacing: 0;
+  color: var(--felt-ink) !important;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.layout-tommel.page-report #loc-pinned .loc-pinned-visit {
+  font-family: var(--felt-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px !important;
+  color: var(--felt-warm) !important;
+  background: var(--felt-warm-soft) !important;
+  border-radius: 6px;
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+
+body.layout-tommel.page-report #loc-pinned .loc-pinned-map-btn,
+body.layout-tommel.page-report #loc-pinned .loc-change-btn {
+  display: none !important;
+}
+
+body.layout-tommel.page-report .felt-site-empty-btn {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 10px !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--felt-border) !important;
+  background: var(--felt-subtle) !important;
+  color: var(--felt-ink) !important;
+  font-family: var(--felt-sans) !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: none !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+body.layout-tommel.page-report .felt-site-empty-card {
+  cursor: pointer;
+}
+
+body.layout-tommel.page-report .felt-site-empty-text {
+  font-family: var(--felt-sans);
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: 0;
+  color: var(--felt-ink) !important;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Minikart integrert i nedre del av lokalitet+kart-kortet */
+body.layout-tommel.page-report .felt-mini-map-card {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  border-radius: 0;
+  border: none;
+  background: var(--felt-subtle);
+  overflow: hidden;
+  isolation: isolate;
+  z-index: 1;
+}
+
+body.layout-tommel.page-report.felt-kb-open .felt-mini-map-card {
+  min-height: 0;
+}
+
+body.layout-tommel.page-report .felt-mini-map-canvas,
+body.layout-tommel.page-report .felt-mini-map-canvas.leaflet-container,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-pane,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-tile-pane,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-overlay-pane,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-tile-pane img,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-tile-pane canvas,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-pane svg,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-pane canvas {
+  color-scheme: only light;
+  forced-color-adjust: none;
+  print-color-adjust: exact;
+}
+
+body.layout-tommel.page-report .felt-mini-map-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  background: var(--felt-subtle);
+  isolation: isolate;
+}
+
+html:not(.samsung-browser) body.layout-tommel.page-report:not(.theme-light) .felt-mini-map-canvas .leaflet-tile-pane {
+  filter: brightness(0.86) contrast(1.05);
+}
+
+html.samsung-browser body.layout-tommel.page-report .felt-mini-map-canvas,
+html.samsung-browser body.layout-tommel.page-report .felt-mini-map-canvas.leaflet-container {
+  background: #e8ecef !important;
+  color-scheme: only light !important;
+  forced-color-adjust: none !important;
+  isolation: isolate;
+}
+
+html.samsung-browser body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-tile-pane,
+html.samsung-browser body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-tile-pane img,
+html.samsung-browser body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-tile-pane canvas,
+html.samsung-browser body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-pane svg,
+html.samsung-browser body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-pane canvas {
+  filter: none !important;
+}
+
+body.layout-tommel.page-report .felt-mini-map-controls {
+  position: absolute;
+  top: auto;
+  bottom: 8px;
+  right: 8px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-mini-map-controls {
+  right: auto;
+  left: 8px;
+  align-items: flex-start;
+}
+
+body.layout-tommel.page-report .felt-mini-map-zoom-row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-mini-map-zoom-row {
+  flex-direction: row-reverse;
+}
+
+body.layout-tommel.page-report .felt-mini-map-btn {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 11px;
+  border: 1px solid var(--felt-border-strong);
+  background: var(--felt-surface);
+  color: var(--felt-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+  opacity: 0.95;
+  transition: transform 0.14s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+body.layout-tommel.page-report .felt-mini-map-zoom-group {
+  width: 40px;
+  border-radius: 11px;
+  border: 1px solid var(--felt-border-strong);
+  background: var(--felt-surface);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  opacity: 0.95;
+}
+
+body.layout-tommel.page-report .felt-mini-map-zoom-btn {
+  width: 100%;
+  height: 38px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  opacity: 1;
+}
+
+body.layout-tommel.page-report .felt-mini-map-zoom-btn + .felt-mini-map-zoom-btn {
+  border-top: 1px solid var(--felt-border);
+}
+
+body.layout-tommel.page-report .felt-mini-map-btn:active {
+  transform: scale(0.92);
+}
+
+body.layout-tommel.page-report .felt-mini-map-btn.is-active {
+  color: #2563eb;
+  border-color: #2563eb;
+}
+
+body.layout-tommel.page-report .felt-mini-map-btn.is-locating {
+  color: #2563eb;
+  border-color: #2563eb;
+  animation: felt-mini-gps-pulse 1s ease-in-out infinite;
+}
+
+@keyframes felt-mini-gps-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+
+body.layout-tommel.page-report .felt-mini-map-toast {
+  position: absolute;
+  top: 44px;
+  left: 50%;
+  bottom: auto;
+  right: auto;
+  transform: translateX(-50%);
+  z-index: 1000;
+  max-width: calc(100% - 28px);
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.86);
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-mini-map-toast {
+  left: 50%;
+  right: auto;
+}
+
+body.layout-tommel.page-report .felt-mini-map-attr {
+  position: absolute;
+  bottom: 5px;
+  left: 7px;
+  z-index: 1000;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.8);
+  font-size: 10px;
+  line-height: 1.4;
+  pointer-events: auto;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-mini-map-attr {
+  left: auto;
+  right: 7px;
+}
+
+body.layout-tommel.page-report:not(.theme-light) .felt-mini-map-attr {
+  background: rgba(21, 20, 18, 0.78);
+}
+
+body.layout-tommel.page-report .felt-mini-map-attr a {
+  color: var(--felt-ink-secondary);
+  text-decoration: none;
+}
+
+body.layout-tommel.page-report .felt-mini-map-scale {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  z-index: 1000;
+  pointer-events: none;
+}
+
+body.layout-tommel.page-report .felt-mini-map-scale .leaflet-control-scale {
+  position: static !important;
+  transform: none !important;
+  margin: 0 !important;
+  float: none !important;
+  clear: none !important;
+  pointer-events: none;
+}
+
+body.layout-tommel.page-report .felt-mini-map-scale .leaflet-control-scale-line {
+  box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.88) !important;
+  border: 2px solid #0f172a !important;
+  border-top: none !important;
+  color: #0f172a !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  padding: 1px 6px !important;
+  border-radius: 0 0 4px 4px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: none !important;
+}
+
+body.layout-tommel.page-report:not(.theme-light) .felt-mini-map-scale .leaflet-control-scale-line {
+  background: rgba(21, 20, 18, 0.82) !important;
+  border-color: rgba(248, 250, 252, 0.9) !important;
+  color: #f8fafc !important;
+}
+
+/* Behagelig pulserende markør og lokalitetsform på minikartet */
+body.layout-tommel.page-report .felt-mini-map-site-dot,
+body.layout-tommel.page-report .felt-mini-map-site-poly,
+body.layout-tommel.page-report .felt-mini-map-site-radius {
+  cursor: pointer;
+}
+
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-miniMapRadiusPane-pane,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-miniMapPolygonPane-pane,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-miniMapPointPane-pane,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-miniMapUserPane-pane,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-miniMapUserPane-pane svg {
+  pointer-events: none !important;
+}
+
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-interactive,
+body.layout-tommel.page-report .felt-mini-map-canvas .felt-mini-cluster {
+  pointer-events: auto;
+  cursor: pointer !important;
+}
+
+body.layout-tommel.page-report .felt-mini-cluster-icon {
+  background: rgba(181, 226, 140, 0.6) !important;
+  border: none !important;
+  border-radius: 20px;
+}
+
+body.layout-tommel.page-report .felt-mini-cluster-icon.is-medium {
+  background: rgba(241, 211, 87, 0.6) !important;
+}
+
+body.layout-tommel.page-report .felt-mini-cluster-icon.is-large {
+  background: rgba(253, 156, 115, 0.6) !important;
+}
+
+body.layout-tommel.page-report .felt-mini-cluster {
+  width: 30px;
+  height: 30px;
+  margin-left: 5px;
+  margin-top: 5px;
+  text-align: center;
+  border-radius: 15px;
+  font: 12px "Helvetica Neue", Arial, Helvetica, sans-serif;
+  color: #000000;
+  cursor: pointer;
+  background-color: rgba(110, 204, 57, 0.6);
+}
+
+body.layout-tommel.page-report .felt-mini-cluster span {
+  line-height: 30px;
+  color: #000000;
+}
+
+body.layout-tommel.page-report .felt-mini-cluster.is-medium {
+  background-color: rgba(240, 194, 12, 0.6);
+}
+
+body.layout-tommel.page-report .felt-mini-cluster.is-large {
+  background-color: rgba(241, 128, 23, 0.6);
+}
+
+body.layout-tommel.page-report .felt-site-pulse-icon {
+  background: transparent !important;
+  border: none !important;
+  pointer-events: none;
+}
+
+body.layout-tommel.page-report .felt-site-pulse-ring {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  --felt-site-color: #22c55e;
+  --felt-site-stroke: #14532d;
+}
+
+body.layout-tommel.page-report .felt-site-pulse-ring::before,
+body.layout-tommel.page-report .felt-site-pulse-ring::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle,
+    transparent 22%,
+    var(--felt-site-stroke) 46%,
+    transparent 76%
+  );
+  background: radial-gradient(
+    circle,
+    transparent 20%,
+    color-mix(in srgb, var(--felt-site-stroke) 88%, transparent) 44%,
+    color-mix(in srgb, var(--felt-site-color) 44%, transparent) 60%,
+    transparent 78%
+  );
+  border: none;
+  box-shadow: none;
+  filter: blur(2.5px);
+  box-sizing: border-box;
+  opacity: 0;
+  transform: scale(0.3);
+  animation: felt-site-sonar 4.4s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+body.layout-tommel.page-report .felt-site-pulse-ring::after {
+  animation-delay: 2.2s;
+}
+
+body.layout-tommel.page-report .felt-site-pulse-ring.is-yellow::before,
+body.layout-tommel.page-report .felt-site-pulse-ring.is-yellow::after {
+  background: radial-gradient(
+    circle,
+    transparent 18%,
+    rgba(92, 49, 10, 0.92) 42%,
+    rgba(161, 98, 7, 0.62) 56%,
+    rgba(234, 179, 8, 0.24) 68%,
+    transparent 80%
+  );
+  border: none;
+  box-shadow: none;
+  filter: blur(2.5px);
+  animation-name: felt-site-sonar-yellow;
+}
+
+body.layout-tommel.page-report .felt-site-dot-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: felt-site-dot-breathe 4.4s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+body.layout-tommel.page-report .felt-mini-map-card[data-site-color="#eab308"] .felt-site-dot-pulse {
+  animation-name: felt-site-dot-breathe-yellow;
+}
+
+body.layout-tommel.page-report .felt-site-shape-pulse {
+  animation: felt-site-shape-breathe 4.4s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+body.layout-tommel.page-report .felt-mini-map-card[data-site-color="#eab308"] .felt-site-shape-pulse {
+  animation-name: felt-site-shape-breathe-yellow;
+}
+
+body.layout-tommel.page-report .felt-site-radius-halo {
+  filter: blur(4px);
+  animation: felt-site-radius-halo-pulse 4.4s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+body.layout-tommel.page-report .felt-mini-map-card[data-site-color="#eab308"] .felt-site-radius-halo {
+  animation-name: felt-site-radius-halo-pulse-yellow;
+}
+
+body.layout-tommel.page-report .felt-site-polygon-pulse {
+  animation: felt-site-polygon-breathe 2.2s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+body.layout-tommel.page-report .felt-mini-map-card[data-site-color="#eab308"] .felt-site-polygon-pulse {
+  animation-name: felt-site-polygon-breathe-yellow;
+}
+
+body.layout-tommel.page-report .felt-site-polygon-halo {
+  filter: blur(4px);
+  animation: felt-site-polygon-halo-pulse 2.2s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+body.layout-tommel.page-report .felt-mini-map-card[data-site-color="#eab308"] .felt-site-polygon-halo {
+  animation-name: felt-site-polygon-halo-pulse-yellow;
+}
+
+@keyframes felt-site-sonar {
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  26% {
+    opacity: 0.56;
+  }
+  65% {
+    opacity: 0.24;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+@keyframes felt-site-sonar-yellow {
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  26% {
+    opacity: 0.78;
+  }
+  65% {
+    opacity: 0.36;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+@keyframes felt-site-dot-breathe {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+@keyframes felt-site-dot-breathe-yellow {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.1);
+  }
+}
+
+@keyframes felt-site-shape-breathe {
+  0%, 100% {
+    fill-opacity: 0.08;
+    stroke-opacity: 0.64;
+    stroke-width: 2px;
+  }
+  50% {
+    fill-opacity: 0.17;
+    stroke-opacity: 0.84;
+    stroke-width: 2.5px;
+  }
+}
+
+@keyframes felt-site-shape-breathe-yellow {
+  0%, 100% {
+    fill-opacity: 0.12;
+    stroke-opacity: 0.72;
+    stroke-width: 2.2px;
+  }
+  50% {
+    fill-opacity: 0.25;
+    stroke-opacity: 0.92;
+    stroke-width: 2.9px;
+  }
+}
+
+@keyframes felt-site-radius-halo-pulse {
+  0%, 100% {
+    stroke-opacity: 0.05;
+    stroke-width: 6px;
+  }
+  50% {
+    stroke-opacity: 0.24;
+    stroke-width: 12px;
+  }
+}
+
+@keyframes felt-site-radius-halo-pulse-yellow {
+  0%, 100% {
+    stroke-opacity: 0.09;
+    stroke-width: 6px;
+  }
+  50% {
+    stroke-opacity: 0.38;
+    stroke-width: 13px;
+  }
+}
+
+@keyframes felt-site-polygon-breathe {
+  0%, 100% {
+    fill-opacity: 0.1;
+    stroke-opacity: 0.66;
+    stroke-width: 2px;
+  }
+  50% {
+    fill-opacity: 0.32;
+    stroke-opacity: 0.96;
+    stroke-width: 3.3px;
+  }
+}
+
+@keyframes felt-site-polygon-breathe-yellow {
+  0%, 100% {
+    fill-opacity: 0.14;
+    stroke-opacity: 0.74;
+    stroke-width: 2.2px;
+  }
+  50% {
+    fill-opacity: 0.4;
+    stroke-opacity: 1;
+    stroke-width: 3.6px;
+  }
+}
+
+@keyframes felt-site-polygon-halo-pulse {
+  0%, 100% {
+    stroke-opacity: 0.06;
+    stroke-width: 6px;
+  }
+  50% {
+    stroke-opacity: 0.42;
+    stroke-width: 14px;
+  }
+}
+
+@keyframes felt-site-polygon-halo-pulse-yellow {
+  0%, 100% {
+    stroke-opacity: 0.1;
+    stroke-width: 6px;
+  }
+  50% {
+    stroke-opacity: 0.58;
+    stroke-width: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.layout-tommel.page-report .felt-site-pulse-ring::before,
+  body.layout-tommel.page-report .felt-site-pulse-ring::after,
+  body.layout-tommel.page-report .felt-site-dot-pulse,
+  body.layout-tommel.page-report .felt-site-shape-pulse,
+  body.layout-tommel.page-report .felt-site-radius-halo,
+  body.layout-tommel.page-report .felt-site-polygon-pulse,
+  body.layout-tommel.page-report .felt-site-polygon-halo {
+    animation: none;
+  }
+}
+
+/* ③ Lista di og ④ Send inn – rolige papirkort med hårtynne skillelinjer */
+body.layout-tommel.page-report .section-liste,
+body.layout-tommel.page-report .section-handlinger {
+  margin: 0 !important;
+  padding: 0 !important;
+  background: var(--felt-surface) !important;
+  border: 1px solid var(--felt-border) !important;
+  border-radius: 13px !important;
+  box-shadow: none !important;
+}
+
+body.layout-tommel.page-report .section-handlinger {
+  padding: 10px 12px 12px !important;
+}
+
+body.layout-tommel.page-report .section-liste > legend,
+body.layout-tommel.page-report .section-handlinger > legend {
+  float: left;
+  width: 100%;
+  margin: 0 !important;
+  padding: 9px 12px !important;
+  border-bottom: 1px solid var(--felt-border);
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.01em !important;
+  text-transform: none !important;
+  color: var(--felt-ink-secondary) !important;
+  background: transparent !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+body.layout-tommel.page-report .section-handlinger > legend {
+  padding: 0 0 8px !important;
+  margin-bottom: 10px !important;
+}
+
+body.layout-tommel.page-report .section-liste > legend + *,
+body.layout-tommel.page-report .section-handlinger > legend + * {
+  clear: both;
+}
+
+body.layout-tommel.page-report .section-liste .obs-list {
+  padding: 4px 8px 8px !important;
+}
+
+body.layout-tommel.page-report .section-liste .obs-group-header {
+  background: var(--felt-subtle) !important;
+  border: 1px solid var(--felt-border) !important;
+  border-radius: 9px !important;
+  color: var(--felt-ink) !important;
+  margin-top: 6px;
+}
+
+body.layout-tommel.page-report .section-liste table.obs-table td {
+  border-bottom: 1px solid var(--felt-border) !important;
+  color: var(--felt-ink) !important;
+}
+
+body.layout-tommel.page-report .section-liste .obs-cell-count span {
+  font-family: var(--felt-mono) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+body.layout-tommel.page-report .section-liste .count-btn {
+  border: 1px solid var(--felt-border) !important;
+  background: var(--felt-subtle) !important;
+  color: var(--felt-ink) !important;
+  border-radius: 9px !important;
+  min-width: 38px !important;
+  min-height: 36px !important;
+}
+
+/* Speglvender observasjonsrader i venstrehandsmodus:
+   bosspann (🗑️) til venstre, deretter blyant (✏️), deretter ± og til sist artsnamn */
+body.layout-tommel.page-report[data-hand="left"] .section-liste table.obs-table,
+body.layout-tommel.page-report[data-hand="left"] .section-liste table.obs-table > tbody {
+  display: block;
+  width: 100%;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .section-liste table.obs-table tr.obs-group-row {
+  display: block;
+  width: 100%;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .section-liste table.obs-table tr.obs-group-row > td.obs-group-title {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .section-liste table.obs-table tr:not(.obs-group-row) {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: stretch;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .section-liste table.obs-table td.action-td {
+  display: inline-flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex: 0 0 auto;
+  width: auto;
+  padding: 4px;
+  text-align: left;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .section-liste table.obs-table td.action-td .delete-obs-btn {
+  margin-left: 0 !important;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .section-liste table.obs-table td.obs-cell-count {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex: 0 0 auto;
+  width: auto;
+  padding: 4px 6px;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .section-liste table.obs-table td.obs-cell-primary {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1 1 0%;
+  width: auto;
+  min-width: 0;
+  padding: 4px 6px 4px 8px;
+  text-align: left;
+}
+
+/* ==========================================================================
+   Nedre tommel-cockpit (② Registrer art – forankret nederst!)
+   Rekkefølge (ovenfra og ned):
+     1. Cockpit-grid (Antal+ca., Alder+Kjønn, Aktivitet + sidefelt)
+     2. Treffliste-anker (vokser OPPOVER rett over artssøk med #1 nederst!)
+     3. Artssøkefeltet (#art-antall-row) – rett over bunnmeny / tommeltastatur!
+     4. Eget justerbart tommeltastatur (#felt-thumb-kb) når åpent
+   ========================================================================== */
+
+body.layout-tommel.page-report .tablet-input-column {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: var(--felt-surface) !important;
+  border-top: 1px solid var(--felt-border-strong) !important;
+  padding: 7px 10px 8px !important;
+  z-index: 15;
+  overflow: visible;
+}
+
+body.layout-tommel.page-report .section-observasjon {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: visible;
+}
+
+body.layout-tommel.page-report .section-observasjon.dimmed {
+  opacity: 0.72;
+}
+
+/* Skjul standard-chrome som erstattes av tommelkontrollene */
+body.layout-tommel.page-report .section-observasjon > legend,
+body.layout-tommel.page-report #registration-locked-hint,
+body.layout-tommel.page-report #art-antall-row > div:last-child,
+body.layout-tommel.page-report #art-antall-row label[for="search"],
+body.layout-tommel.page-report #art-antall-row + div,
+body.layout-tommel.page-report .section-observasjon > .row:has(#age),
+body.layout-tommel.page-report .section-observasjon > #group-extra-fields-row,
+body.layout-tommel.page-report .section-observasjon > .row:has(#activity-pills),
+body.layout-tommel.page-report .section-observasjon > .row:has(#medobs-open-btn) {
+  display: none !important;
+}
+
+/* Vertikal rekkefølge i registreringsfeltet:
+   1. Treffliste-anker (vokser oppover over minikartet rett over artssøk)
+   2. Artssøkboksen (#art-antall-row) – like under minikartet
+   3. Tid/varsel/hint
+   4. Cockpit-grid (Antal+ca., Alder+Kjønn, Aktivitet + sidefelt)
+   5. Eget justerbart tommeltastatur (#felt-thumb-kb) når åpent */
+body.layout-tommel.page-report .results-anchor {
+  position: relative;
+  height: 0;
+  flex-shrink: 0;
+  margin: 0 0 -6px 0 !important;
+  order: 1;
+}
+
+body.layout-tommel.page-report #art-antall-row {
+  order: 2;
+  flex-shrink: 0;
+  margin: 0 !important;
+  gap: 0 !important;
+  align-items: center !important;
+}
+
+body.layout-tommel.page-report #datetime-fields,
+body.layout-tommel.page-report #rarity-warning,
+body.layout-tommel.page-report #gender-pair-hint,
+body.layout-tommel.page-report #empty-msg {
+  order: 3;
+  flex-shrink: 0;
+}
+
+body.layout-tommel.page-report .felt-cockpit-grid {
+  order: 4;
+}
+
+body.layout-tommel.page-report .felt-thumb-kb-wrap {
+  order: 5;
+  flex-shrink: 0;
+}
+
+/* Trefflista vokser ALLTID OPPOVER rett over artsnamnfeltet med beste treff (#1) nederst */
+body.layout-tommel.page-report #results.results {
+  position: absolute !important;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  top: auto !important;
+  max-height: 270px !important;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column-reverse;
+  background: var(--felt-surface) !important;
+  border: 1px solid var(--felt-border-strong) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.24) !important;
+  z-index: 45;
+}
+
+body.layout-tommel.page-report #results.results:empty {
+  display: none !important;
+}
+
+body.layout-tommel.page-report #results .result-item {
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 46px !important;
+  padding: 9px 12px !important;
+  border-radius: 0 !important;
+  border-left: none !important;
+  border-right: none !important;
+  border-bottom: none !important;
+  border-top: 1px solid var(--felt-border) !important;
+  background: var(--felt-surface) !important;
+  color: var(--felt-ink) !important;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+body.layout-tommel.page-report #results .result-item:nth-child(even) {
+  background: var(--felt-row-alt) !important;
+}
+
+body.layout-tommel.page-report #results .result-item:first-child {
+  background: var(--felt-warm-soft) !important;
+  border-bottom: none !important;
+}
+
+body.layout-tommel.page-report #results .result-item:last-child {
+  border-top: none !important;
+}
+
+body.layout-tommel.page-report #results .result-name-row {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-start;
+  text-align: left;
+  column-gap: 8px;
+  row-gap: 2px;
+  line-height: 1.25;
+}
+
+body.layout-tommel.page-report #results .result-name,
+body.layout-tommel.page-report #results .result-sci {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.25;
+}
+
+body.layout-tommel.page-report #results .result-confidence {
+  color: var(--felt-ink-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+body.layout-tommel.page-report #results .result-item:first-child .result-confidence {
+  color: var(--felt-ink);
+}
+
+/* Artssøk-linje – ren flex-flyt uten overlapp med forstørrelsesglass eller mikrofon */
+body.layout-tommel.page-report #art-antall-row > div:first-child {
+  flex: 1 1 100% !important;
+  min-width: 0 !important;
+}
+
+body.layout-tommel.page-report #art-antall-row .input-wrap {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: 46px !important;
+  border-radius: 12px !important;
+  border: 1.5px solid var(--felt-search-border) !important;
+  background: var(--felt-search-bg) !important;
+  box-shadow: var(--felt-search-shadow) !important;
+  padding: 0 8px 0 11px !important;
+  position: relative !important;
+  transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
+}
+
+body.layout-tommel.page-report.felt-voice-confirm-open #art-antall-row .input-wrap {
+  gap: 4px !important;
+}
+
+body.layout-tommel.page-report #art-antall-row .input-wrap:focus-within,
+body.layout-tommel.page-report.felt-thumb-kb-open #art-antall-row .input-wrap {
+  background: var(--felt-surface) !important;
+  border-color: var(--felt-warm) !important;
+  box-shadow: 0 0 0 3px var(--felt-warm-soft), var(--felt-search-shadow) !important;
+}
+
+body.layout-tommel.page-report #art-antall-row .search-icon {
+  position: static !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  transform: none !important;
+  flex-shrink: 0 !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  font-size: 15px !important;
+  line-height: 1 !important;
+  margin: 0 !important;
+  color: var(--felt-ink-secondary) !important;
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+body.layout-tommel.page-report #art-antall-row .tale-knapp {
+  position: static !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  transform: none !important;
+  flex-shrink: 0 !important;
+  width: 30px !important;
+  height: 30px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 7px !important;
+  color: var(--felt-ink-secondary) !important;
+}
+
+body.layout-tommel.page-report .felt-search-field {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+body.layout-tommel.page-report #search {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  font-family: var(--felt-sans) !important;
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  color: var(--felt-ink) !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  touch-action: pan-y;
+}
+
+body.layout-tommel.page-report.felt-thumb-kb-open #search {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+body.layout-tommel.page-report #search::placeholder {
+  color: var(--felt-search-placeholder) !important;
+  opacity: 1 !important;
+  font-weight: 500;
+}
+
+body.layout-tommel.page-report #search.species-selected {
+  color: var(--felt-ink) !important;
+}
+
+body.layout-tommel.page-report #search.is-marked {
+  color: var(--felt-warm) !important;
+}
+
+.felt-search-mirror {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  white-space: pre;
+  pointer-events: none;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  padding: 0;
+  margin: 0;
+}
+
+.felt-search-caret {
+  display: none;
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  width: 2px;
+  height: 20px;
+  border-radius: 1px;
+  background: var(--felt-warm);
+  pointer-events: none;
+  animation: felt-caret-blink 1s steps(1, end) infinite;
+}
+
+body.layout-tommel.page-report.felt-thumb-kb-open .felt-search-caret:not([hidden]) {
+  display: block;
+}
+
+.felt-search-caret[hidden] {
+  display: none !important;
+}
+
+@keyframes felt-caret-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+/* iOS-inspirert forstørringslupe for finplassering av markør i artssøk */
+.felt-text-loupe {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 9500;
+  width: min(232px, calc(100vw - 24px));
+  height: 48px;
+  border-radius: 24px;
+  background: var(--felt-surface);
+  border: 2px solid var(--felt-warm);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34), 0 2px 6px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.felt-text-loupe[hidden] {
+  display: none !important;
+}
+
+.felt-text-loupe-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 22px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+
+.felt-text-loupe-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  white-space: pre;
+  font-family: var(--felt-sans);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--felt-ink);
+  will-change: transform;
+}
+
+.felt-text-loupe-caret {
+  display: inline-block;
+  width: 2.5px;
+  height: 28px;
+  border-radius: 1.5px;
+  background: var(--felt-warm);
+  flex-shrink: 0;
+}
+
+.felt-text-loupe-arrow {
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  background: var(--felt-surface);
+  border-right: 2px solid var(--felt-warm);
+  border-bottom: 2px solid var(--felt-warm);
+  transform: rotate(45deg);
+}
+
+.felt-kb-key.is-space.is-trackpad {
+  background: var(--felt-warm-soft) !important;
+  color: var(--felt-warm) !important;
+  border-color: var(--felt-warm) !important;
+}
+
+.felt-clear-search,
+.felt-kb-to-thumb-btn,
+.felt-kb-hide-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  border: none;
+  background: var(--felt-border);
+  color: var(--felt-ink);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.felt-kb-to-thumb-btn {
+  background: var(--felt-warm-soft);
+  color: var(--felt-warm);
+  border: 1px solid var(--felt-warm-border);
+}
+
+.felt-kb-to-thumb-btn[hidden] {
+  display: none;
+}
+
+.felt-clear-search[hidden] {
+  display: none;
+}
+
+.felt-subtaxa-btn {
+  height: 30px;
+  min-width: 32px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1px solid var(--felt-border);
+  background: var(--felt-subtle);
+  color: var(--felt-ink-secondary);
+  font-family: var(--felt-sans);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease, transform 90ms ease;
+}
+
+.felt-subtaxa-btn:active {
+  transform: scale(0.95);
+}
+
+.felt-subtaxa-btn.has-value {
+  border-color: var(--felt-warm-border);
+  background: var(--felt-warm-soft);
+  color: var(--felt-warm);
+}
+
+.felt-voice-confirm-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  border: 1.5px solid var(--felt-positive);
+  background: var(--felt-positive-soft);
+  color: var(--felt-positive);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+  transition: background 120ms ease, transform 90ms ease;
+}
+
+.felt-voice-confirm-btn:active {
+  transform: scale(0.94);
+}
+
+.felt-voice-confirm-btn[hidden] {
+  display: none;
+}
+
+.felt-kb-hide-btn {
+  display: none;
+  background: var(--felt-subtle);
+  border: 1px solid var(--felt-border-strong);
+  color: var(--felt-ink-secondary);
+}
+
+/* ==========================================================================
+   Asymmetrisk 2-kolonners cockpit
+   ========================================================================== */
+
+.felt-cockpit-grid {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 5px 5px 0 0;
+  margin: -5px -5px 0 0;
+}
+
+.felt-cockpit-grid::-webkit-scrollbar {
+  display: none;
+}
+
+.felt-cockpit-top {
+  display: grid;
+  grid-template-columns: 94px minmax(0, 1fr);
+  gap: 7px;
+  align-items: stretch;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-cockpit-top {
+  grid-template-columns: minmax(0, 1fr) 94px;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-side-rail {
+  order: 2;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
+  order: 1;
+}
+
+/* Sidefelt: Detaljar-knapp i full høyde med primærtekst, undertittel og aktiv indikator */
+.felt-side-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.felt-rail-btn {
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--felt-border);
+  background: var(--felt-subtle);
+  color: var(--felt-ink-secondary);
+  font-family: var(--felt-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+  white-space: normal;
+  word-break: break-word;
+  text-wrap: balance;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.felt-side-rail .felt-rail-btn {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 4px;
+  font-size: 11.5px;
+  line-height: 1.1;
+  white-space: nowrap;
+  word-break: normal;
+  text-wrap: nowrap;
+}
+
+.felt-side-rail .felt-rail-btn.is-extra {
+  justify-content: flex-start;
+  gap: 3px;
+  padding: 5px 4px 6px;
+}
+
+.felt-extra-title {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.felt-extra-sub {
+  flex: 1;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  place-items: center;
+  align-content: center;
+  gap: 4px 6px;
+  padding: 1px 4px 0;
+  color: var(--felt-ink-secondary);
+  opacity: 0.78;
+  box-sizing: border-box;
+}
+
+.felt-extra-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
+.felt-extra-icon svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+.felt-side-rail:has(#felt-btn-unknown:not([hidden])) .felt-rail-btn.is-extra {
+  padding: 4px 4px 5px;
+  gap: 2px;
+}
+
+.felt-side-rail:has(#felt-btn-unknown:not([hidden])) .felt-extra-title {
+  font-size: 16px;
+}
+
+.felt-side-rail:has(#felt-btn-unknown:not([hidden])) .felt-extra-sub {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 0 2px;
+}
+
+.felt-side-rail:has(#felt-btn-unknown:not([hidden])) .felt-extra-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.felt-rail-btn.has-value .felt-extra-sub {
+  color: inherit;
+  opacity: 0.92;
+}
+
+.felt-extra-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--felt-warm, #f59e0b);
+  color: #fff;
+  box-shadow: 0 0 0 1.5px var(--felt-bg, #111827);
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.felt-extra-badge:empty {
+  min-width: 8px;
+  width: 8px;
+  height: 8px;
+  padding: 0;
+}
+
+.felt-extra-badge[hidden] {
+  display: none;
+}
+
+.felt-rail-btn[hidden] {
+  display: none;
+}
+
+.felt-rail-btn.has-value {
+  border-color: var(--felt-warm-border);
+  background: var(--felt-warm-soft);
+  color: var(--felt-warm);
+  font-weight: 700;
+}
+
+.felt-rail-btn.is-medobs {
+  margin-top: auto;
+}
+
+.felt-rail-btn.is-more {
+  min-height: 38px;
+  background: var(--felt-surface);
+  color: var(--felt-ink);
+  border-color: var(--felt-border-strong);
+}
+
+.felt-rail-btn:disabled {
+  opacity: 0.46;
+  cursor: not-allowed;
+}
+
+body.layout-tommel.page-report.theme-light .felt-rail-btn:disabled {
+  opacity: 0.68;
+}
+
+/* Tommelkolonne */
+.felt-thumb-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.felt-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 2px;
+}
+
+.felt-section-title {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--felt-ink-secondary);
+  flex-shrink: 0;
+}
+
+.felt-section-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--felt-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+}
+
+/* Antal-blokk */
+.felt-count-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.felt-count-block.is-disabled {
+  opacity: 0.56;
+  pointer-events: none;
+}
+
+body.layout-tommel.page-report.theme-light .felt-count-block.is-disabled {
+  opacity: 0.78;
+}
+
+.felt-count-block.needs-attention .felt-section-title,
+.felt-count-block.needs-attention .felt-section-sub {
+  color: var(--felt-warm);
+}
+
+.felt-count-block.needs-attention .felt-count-readout {
+  border-color: var(--felt-warm);
+  background: var(--felt-warm-soft);
+}
+
+.felt-count-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr) minmax(0, 0.85fr) minmax(0, 0.85fr);
+  gap: 4px;
+}
+
+.felt-count-readout {
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 9px;
+  border: 1.5px solid var(--felt-border-strong);
+  background: var(--felt-subtle);
+  color: var(--felt-ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.felt-count-readout-val {
+  font-family: var(--felt-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.felt-count-readout-tag {
+  font-family: var(--felt-sans);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--felt-ink-muted);
+}
+
+.felt-ca-btn {
+  height: 36px;
+  padding: 0 4px;
+  border-radius: 9px;
+  border: 1px solid var(--felt-border);
+  background: var(--felt-surface);
+  color: var(--felt-ink-secondary);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.felt-ca-btn.is-active {
+  border-color: var(--felt-warm);
+  background: var(--felt-warm-soft);
+  color: var(--felt-warm);
+}
+
+.felt-count-presets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.felt-count-key {
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--felt-border);
+  background: var(--felt-surface);
+  color: var(--felt-ink);
+  font-family: var(--felt-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.felt-count-top .felt-count-key {
+  height: 36px;
+}
+
+.felt-count-key:active,
+.felt-ca-btn:active,
+.felt-attr-btn:active,
+.felt-quick-pill:active,
+.felt-act-btn:active {
+  transform: scale(0.96);
+}
+
+.felt-count-key.is-active {
+  border-color: var(--felt-warm);
+  background: var(--felt-warm-soft);
+  color: var(--felt-warm);
+  font-weight: 700;
+}
+
+.felt-count-key.is-delta {
+  background: var(--felt-subtle);
+  color: var(--felt-positive);
+}
+
+.felt-count-key.is-muted {
+  background: var(--felt-subtle);
+  color: var(--felt-ink-secondary);
+}
+
+/* Alder (sidescrollbar: Egg Pulli [1K 2K 2K+ ad.] 1K+ 2K- 3K- 3K 3K+ …) og Kjønn (♂︎ ♀︎ ♀︎f ♂︎♀︎) på én samlet linje */
+.felt-attr-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+}
+
+.felt-age-col {
+  flex: 1.24 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.felt-age-scroll {
+  position: relative;
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 3px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+  cursor: grab;
+  user-select: none;
+}
+
+.felt-age-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.felt-age-scroll-track {
+  position: relative;
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--felt-border);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.felt-age-scroll-thumb {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 30%;
+  border-radius: 999px;
+  background: var(--felt-ink-muted);
+  opacity: 0.72;
+}
+
+.felt-age-scroll.is-dragging-scroll {
+  cursor: grabbing;
+  scroll-behavior: auto;
+}
+
+/* Diffus overgang i kantane når det finst fleire aldersstadium å scrolla til */
+.felt-age-scroll[data-mer-hoyre] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), rgba(0, 0, 0, 0.55) calc(100% - 14px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), rgba(0, 0, 0, 0.55) calc(100% - 14px), transparent);
+}
+
+.felt-age-scroll[data-mer-venstre] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 16px), transparent);
+}
+
+.felt-age-scroll[data-mer-venstre][data-mer-hoyre] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 32px), rgba(0, 0, 0, 0.55) calc(100% - 14px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 32px), rgba(0, 0, 0, 0.55) calc(100% - 14px), transparent);
+}
+
+.felt-gender-group {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 3px;
+}
+
+.felt-gender-group[data-gender-count="3"] {
+  flex: 0.72 1 0;
+}
+
+.felt-gender-group[hidden],
+.felt-age-col[hidden],
+.felt-age-scroll[hidden],
+.felt-age-scroll-track[hidden],
+.felt-attr-sep[hidden],
+.felt-attr-row[hidden],
+.felt-quick-pill[hidden],
+.felt-group-extra-row[hidden],
+.felt-group-extra-btn[hidden] {
+  display: none !important;
+}
+
+.felt-quick-pill,
+.felt-attr-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 38px;
+  padding: 0 4px;
+  border-radius: 8px;
+  border: 1px solid var(--felt-border);
+  background: var(--felt-surface);
+  color: var(--felt-ink-secondary);
+  font-family: var(--felt-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-emoji: text;
+}
+
+.felt-quick-pill[data-felt-age] {
+  flex: 1 0 calc((100% - 9px) / 4);
+  font-family: var(--felt-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  letter-spacing: -0.02em;
+  padding: 0 2px;
+}
+
+/* Ord-baserte stadier (f.eks. pattedyr: Årsunge, Fjorårsunge, Voksen) */
+.felt-age-scroll.is-word-ages [data-felt-age] {
+  flex: 1 0 auto;
+  font-family: var(--felt-sans);
+  font-size: 11.5px;
+  letter-spacing: -0.01em;
+  padding: 0 7px;
+}
+
+/* Artsgruppespesifikke ekstra-felt (Enhet + Metode for pattedyr) */
+.felt-group-extra-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.felt-group-extra-btn {
+  height: 34px;
+  padding: 0 9px;
+  gap: 4px;
+  font-size: 11.5px;
+  justify-content: center;
+}
+
+.felt-group-extra-btn .felt-ge-lbl {
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.felt-group-extra-btn .felt-ge-val {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.felt-group-extra-btn .felt-ge-caret {
+  font-size: 10px;
+  opacity: 0.65;
+  flex-shrink: 0;
+}
+
+.felt-quick-pill.is-gender-pill {
+  position: relative;
+  padding: 0 1px;
+  gap: 1px;
+  color: var(--felt-ink);
+  font-family: var(--felt-sans);
+  font-weight: 400;
+  line-height: 1;
+}
+
+.felt-sr-glyph {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.felt-gender-svg {
+  display: block;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.felt-quick-pill.is-gender-pill[data-felt-gender="Hann"] .felt-gender-svg,
+.felt-quick-pill.is-gender-pill[data-felt-gender="Hunn"] .felt-gender-svg {
+  width: 21px;
+  height: 21px;
+}
+
+.felt-quick-pill.is-gender-pill[data-felt-gender="Hunnfarget"] .felt-gender-svg {
+  width: 19px;
+  height: 19px;
+  margin-right: -1px;
+}
+
+.felt-quick-pill.is-gender-pill[data-felt-gender="Hunnfarget"] .felt-gender-f {
+  font-family: var(--felt-sans);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0;
+  margin-top: 1px;
+}
+
+.felt-quick-pill.is-gender-pill[data-felt-gender="I par"] .felt-gender-svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.4;
+}
+
+.felt-attr-sep {
+  width: 1px;
+  height: 22px;
+  background: var(--felt-border);
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.felt-quick-pill.is-active,
+.felt-attr-btn.has-value {
+  border-color: var(--felt-warm-border);
+  background: var(--felt-warm-soft);
+  color: var(--felt-warm);
+  font-weight: 700;
+}
+
+.felt-quick-pill.is-gender-pill.is-active {
+  font-weight: 400;
+  color: var(--felt-warm);
+}
+
+.felt-quick-pill.is-gender-pill.is-active .felt-gender-svg {
+  stroke-width: 2.75;
+}
+
+.felt-quick-pill:disabled,
+.felt-attr-btn:disabled {
+  opacity: 0.54;
+  cursor: not-allowed;
+}
+
+body.layout-tommel.page-report.theme-light .felt-quick-pill:disabled,
+body.layout-tommel.page-report.theme-light .felt-attr-btn:disabled {
+  opacity: 0.78;
+}
+
+/* Aktivitetspiller – felles container (width: max-content) så venstre- og høyrekanter fluktar jamt med dynamisk mellomrom */
+.felt-activity-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Låst / inaktiv tilstand (før art er vald): dempast tydeleg ned så dei ser inaktive ut */
+.felt-activity-block.is-disabled .felt-act-btn {
+  background: var(--felt-subtle);
+  color: var(--felt-ink-muted);
+  border-color: var(--felt-border);
+  font-weight: 600;
+  opacity: 0.66;
+  cursor: default;
+}
+
+body.layout-tommel.page-report.theme-light .felt-activity-block.is-disabled .felt-act-btn {
+  background: #ebe8e0;
+  color: #6b675d;
+  border-color: #dcd8ce;
+  opacity: 0.82;
+}
+
+.felt-activity-block.is-disabled .felt-activity-left .felt-rail-btn.is-more {
+  background: var(--felt-subtle);
+  color: var(--felt-ink-muted);
+  border-color: var(--felt-border);
+  opacity: 0.68;
+}
+
+.felt-activity-block.is-disabled .felt-activity-row.is-empty-row {
+  opacity: 0.72;
+}
+
+.felt-activity-split {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-activity-split {
+  flex-direction: row-reverse;
+}
+
+.felt-activity-left {
+  flex: 1 1 auto;
+  min-width: 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.felt-activity-left .felt-rail-btn {
+  width: 100%;
+  min-height: 40px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 4px 8px;
+}
+
+.felt-activity-left .felt-rail-btn.is-medobs {
+  margin-top: 0;
+}
+
+.felt-activity-grid {
+  flex: 0 1 auto;
+  width: max-content;
+  min-width: 0;
+  max-width: calc(100% - 80px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+}
+
+.felt-activity-grid.is-reordering,
+.felt-activity-grid.is-reordering .felt-activity-row {
+  touch-action: none;
+}
+
+.felt-activity-row-wrap {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.felt-activity-scroll-track {
+  position: relative;
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--felt-border);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.felt-activity-scroll-thumb {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 30%;
+  border-radius: 999px;
+  background: var(--felt-ink-muted);
+  opacity: 0.72;
+}
+
+.felt-activity-scroll-track[hidden] {
+  display: none !important;
+}
+
+.felt-activity-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  min-height: 40px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+  overscroll-behavior-x: contain;
+  cursor: grab;
+  border-radius: 10px;
+  box-sizing: border-box;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.felt-activity-row::-webkit-scrollbar {
+  display: none;
+}
+
+.felt-activity-row.is-dragging-scroll,
+.felt-activity-row.is-dragging-scroll .felt-act-btn {
+  cursor: grabbing;
+  scroll-behavior: auto;
+}
+
+.felt-activity-row[data-mer-hoyre] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), rgba(0, 0, 0, 0.55) calc(100% - 12px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), rgba(0, 0, 0, 0.55) calc(100% - 12px), transparent);
+}
+
+.felt-activity-row[data-mer-venstre] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 20px), transparent);
+}
+
+.felt-activity-row[data-mer-venstre][data-mer-hoyre] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 20px, #000 calc(100% - 28px), rgba(0, 0, 0, 0.55) calc(100% - 12px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 20px, #000 calc(100% - 28px), rgba(0, 0, 0, 0.55) calc(100% - 12px), transparent);
+}
+
+.felt-activity-row:has(> .felt-act-btn:only-child) {
+  justify-content: flex-start;
+}
+
+.felt-activity-row > .felt-act-btn:only-child {
+  margin-left: auto;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-activity-row > .felt-act-btn:only-child {
+  margin-left: 0;
+  margin-right: auto;
+}
+
+.felt-activity-row.is-empty-row {
+  min-width: 170px;
+  padding: 0 12px;
+  justify-content: center;
+  border: 1.5px dashed var(--felt-border-strong);
+  background: transparent;
+}
+
+.felt-activity-drop-hint {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--felt-ink-muted);
+  opacity: 0.78;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.felt-activity-row.is-row-drop-target {
+  outline: 1.5px dashed var(--felt-warm);
+  outline-offset: 1px;
+  background: var(--felt-warm-soft);
+}
+
+.felt-activity-row.is-empty-row.is-row-drop-target {
+  outline: none;
+  border-color: var(--felt-warm);
+  background: var(--felt-warm-soft);
+}
+
+.felt-activity-row.is-row-drop-target .felt-activity-drop-hint {
+  color: var(--felt-warm);
+  opacity: 1;
+}
+
+.felt-act-btn {
+  flex: 0 0 auto;
+  width: fit-content;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--felt-cta);
+  background: var(--felt-cta);
+  color: var(--felt-cta-ink);
+  font-family: var(--felt-sans);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: pan-x pan-y;
+  transition: transform 90ms ease, opacity 120ms ease, border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.felt-act-btn.is-short-pill {
+  min-width: 36px;
+  min-height: 40px;
+  padding: 0 10px;
+  font-family: var(--felt-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 13.5px;
+  letter-spacing: 0.01em;
+}
+
+.felt-act-btn.is-register-direct {
+  min-width: 160px;
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.felt-activity-grid.is-reordering .felt-act-btn {
+  cursor: grab;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  transform-origin: center center;
+  animation: activity-pill-jiggle 0.25s ease-in-out infinite alternate;
+}
+
+.felt-activity-grid.is-reordering .felt-act-btn:nth-child(even) {
+  animation-delay: -0.12s;
+  animation-direction: alternate-reverse;
+}
+
+.felt-activity-grid.is-reordering .felt-act-btn.is-reordering-drag,
+.felt-act-btn.is-reordering-drag {
+  animation: none !important;
+  transform: none !important;
+  opacity: 0.25;
+  border-style: dashed !important;
+  box-shadow: none;
+}
+
+.felt-act-btn.activity-pill-floating {
+  animation: none !important;
+  transform: scale(1.07);
+  border-style: solid !important;
+  border-color: var(--felt-warm) !important;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.38);
+  opacity: 0.96;
+  cursor: grabbing;
+  will-change: left, top;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .felt-activity-grid.is-reordering .felt-act-btn {
+    animation: none;
+    border-style: dashed;
+  }
+}
+
+.felt-act-btn.is-dragging {
+  opacity: 0.55;
+  transform: scale(1.06);
+  border-color: var(--felt-warm);
+  cursor: grabbing;
+}
+
+.felt-act-btn.is-drop-target {
+  outline: 2px dashed var(--felt-warm);
+  outline-offset: 2px;
+}
+
+/* Dato/tid i etterregistreringsmodus — éi kompakt rad så kartet beheld god plass på mobil */
+body.layout-tommel.page-report #datetime-fields {
+  margin: 0 !important;
+  padding: 4px 6px !important;
+  border-radius: 9px;
+  background: var(--felt-subtle);
+  border: 1px solid var(--felt-border);
+}
+
+body.layout-tommel.page-report #datetime-fields .datetime-title {
+  display: none !important;
+}
+
+body.layout-tommel.page-report #datetime-fields .datetime-grid {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.48fr) minmax(0, 1fr) minmax(0, 1fr) !important;
+  gap: 5px !important;
+  align-items: end !important;
+}
+
+body.layout-tommel.page-report #datetime-fields .datetime-date-field {
+  grid-column: auto !important;
+}
+
+body.layout-tommel.page-report #datetime-fields .datetime-field {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+body.layout-tommel.page-report #datetime-fields .datetime-field label {
+  margin: 0 !important;
+  font-size: 9.5px !important;
+  line-height: 1.1 !important;
+  letter-spacing: 0.05em;
+}
+
+body.layout-tommel.page-report #datetime-fields .datetime-field input {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 2px 6px !important;
+  border-radius: 7px !important;
+  font-size: 13.5px !important;
+  background: var(--felt-surface) !important;
+  border: 1px solid var(--felt-border-strong) !important;
+  color: var(--felt-ink) !important;
+}
+
+body.layout-tommel.page-report.felt-after-mode .tablet-input-column,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) .tablet-input-column {
+  padding: 5px 10px 6px !important;
+}
+
+body.layout-tommel.page-report.felt-after-mode .section-observasjon,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) .section-observasjon {
+  gap: 4px;
+}
+
+body.layout-tommel.page-report.felt-after-mode .felt-cockpit-grid,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) .felt-cockpit-grid {
+  gap: 4px;
+}
+
+body.layout-tommel.page-report.felt-after-mode .felt-count-readout,
+body.layout-tommel.page-report.felt-after-mode .felt-ca-btn,
+body.layout-tommel.page-report.felt-after-mode .felt-count-top .felt-count-key,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) .felt-count-readout,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) .felt-ca-btn,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) .felt-count-top .felt-count-key {
+  height: 32px;
+}
+
+body.layout-tommel.page-report.felt-after-mode .felt-count-key,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) .felt-count-key {
+  height: 30px;
+}
+
+body.layout-tommel.page-report.felt-after-mode .felt-quick-pill,
+body.layout-tommel.page-report.felt-after-mode .felt-attr-btn,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) .felt-quick-pill,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) .felt-attr-btn {
+  height: 30px;
+  min-height: 30px;
+}
+
+body.layout-tommel.page-report.felt-after-mode .felt-act-btn,
+body.layout-tommel.page-report.felt-after-mode .felt-activity-row,
+body.layout-tommel.page-report.felt-after-mode .felt-activity-left .felt-rail-btn,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) .felt-act-btn,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) .felt-activity-row,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) .felt-activity-left .felt-rail-btn {
+  min-height: 35px;
+}
+
+body.layout-tommel.page-report.felt-after-mode #search,
+body.layout-tommel.page-report:has(#datetime-fields[style*="block"]) #search {
+  height: 38px !important;
+  min-height: 38px !important;
+}
+
+/* ==========================================================================
+   Eget, justerbart tommeltastatur (forankret nede til høyre / venstre)
+   ========================================================================== */
+
+.felt-thumb-kb-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 2px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.felt-thumb-kb-wrap[hidden] {
+  display: none;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-thumb-kb-wrap {
+  justify-content: flex-start;
+}
+
+.felt-thumb-kb-panel {
+  width: var(--felt-kb-w, 80%);
+  height: var(--felt-kb-h, 214px);
+  max-width: 100%;
+  background: var(--felt-canvas);
+  border: 1px solid var(--felt-border-strong);
+  border-radius: 12px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-sizing: border-box;
+  touch-action: none;
+}
+
+.felt-kb-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  height: 26px;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-kb-toolbar {
+  flex-direction: row-reverse;
+}
+
+.felt-kb-resize-handle {
+  width: 28px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--felt-warm-border);
+  background: var(--felt-warm-soft);
+  color: var(--felt-warm);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: nwse-resize;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex-shrink: 0;
+  touch-action: none;
+}
+
+.felt-kb-size-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: auto;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-kb-size-group {
+  margin-right: 0;
+  margin-left: auto;
+}
+
+.felt-kb-dim-lbl {
+  font-family: var(--felt-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--felt-ink-muted);
+  padding: 0 2px;
+}
+
+.felt-kb-mini-btn {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 6px;
+  border: 1px solid var(--felt-border);
+  background: var(--felt-surface);
+  color: var(--felt-ink-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.felt-kb-mini-btn.is-os-btn {
+  min-width: 28px;
+  padding: 0 5px;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.felt-kb-mini-btn.is-close-btn {
+  width: auto;
+  min-width: 44px;
+  padding: 0 9px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.felt-kb-keys {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.felt-kb-row {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  gap: 3px;
+}
+
+.felt-kb-key {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  border-radius: 7px;
+  border: 1px solid var(--felt-border);
+  background: var(--felt-surface);
+  color: var(--felt-ink);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+}
+
+.felt-kb-key:active {
+  background: var(--felt-warm-soft);
+  border-color: var(--felt-warm);
+  color: var(--felt-warm);
+  transform: scale(0.95);
+}
+
+.felt-kb-key.is-back {
+  flex: 1.55 1 0;
+  background: var(--felt-subtle);
+  color: var(--felt-ink-secondary);
+  font-size: 16px;
+}
+
+.felt-kb-key.is-space {
+  flex: 1.35 1 0;
+  background: var(--felt-subtle);
+  color: var(--felt-ink-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.felt-kb-key.is-enter {
+  flex: 1.35 1 0;
+  background: var(--felt-cta);
+  color: var(--felt-cta-ink);
+  border-color: var(--felt-cta);
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Skriving av artsnamn (eget tommeltastatur ELLER systemtastatur):
+     - Navigasjonslinja (.felt-bottom-nav) SKJULES KUN HER!
+     - Artsnamnfeltet ligger rett over tastaturet
+     - Artsforslag (#results) legger seg over skrivefeltet med beste treff nederst
+   ========================================================================== */
+
+body.layout-tommel.page-report.felt-kb-open .felt-bottom-nav {
+  display: none !important;
+}
+
+body.layout-tommel.page-report.felt-kb-open .shell.shell-main {
+  bottom: env(safe-area-inset-bottom, 0px);
+}
+
+body.layout-tommel.page-report.felt-kb-open .shell.shell-main > .card {
+  padding-bottom: 0 !important;
+}
+
+body.layout-tommel.page-report.felt-kb-open .felt-kb-hide-btn,
+body.layout-tommel.page-report.felt-voice-confirm-open .felt-kb-hide-btn {
+  display: inline-flex;
+}
+
+/* Når eget tommeltastatur er åpent: skjul cockpit og dato/tid så artsfeltet sitter rett over tastaturet */
+body.layout-tommel.page-report.felt-thumb-kb-open .felt-cockpit-grid,
+body.layout-tommel.page-report.felt-kb-open #datetime-fields {
+  display: none !important;
+}
+
+body.layout-tommel.page-report.felt-thumb-kb-open .tablet-list-column {
+  min-height: 160px;
+}
+
+body.layout-tommel.page-report.felt-thumb-kb-open .tablet-input-column {
+  flex-shrink: 0;
+  padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+body.layout-tommel.page-report.felt-thumb-kb-open #results.results {
+  max-height: calc(100dvh - var(--felt-kb-h, 214px) - 130px) !important;
+}
+
+/* Systemtastatur på mobil: fest til visualViewport rett over OS-tastaturet og hald minikartet synleg over artsfeltet */
+body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) .shell.shell-main {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--felt-vvt, 0px);
+  bottom: auto;
+  height: var(--felt-vvh, 100dvh);
+  z-index: 30;
+}
+
+body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) .app-header,
+body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) .felt-cockpit-grid {
+  display: none !important;
+}
+
+body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) .tablet-layout {
+  flex-direction: column-reverse !important;
+}
+
+body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) .tablet-list-column {
+  flex: 1 1 0;
+  min-height: 120px;
+}
+
+body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) .tablet-input-column {
+  flex: 0 0 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--felt-border-strong) !important;
+  padding: 4px 10px 6px !important;
+  overflow: visible;
+}
+
+body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) #results.results {
+  bottom: 4px !important;
+  top: auto !important;
+  flex-direction: column-reverse !important;
+  max-height: calc(var(--felt-vvh, 360px) - 60px) !important;
+}
+
+@media (max-height: 440px) {
+  body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) .felt-mini-map-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
+
+  body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) .felt-mini-map-zoom-group {
+    width: 34px;
+    border-radius: 9px;
+  }
+
+  body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) .felt-mini-map-zoom-btn {
+    height: 32px;
+  }
+}
+
+/* ==========================================================================
+   Fast 4-faners bunnmeny – position: fixed nederst (skjules KUN i felt-kb-open)
+   ========================================================================== */
+
+.felt-bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  height: calc(var(--felt-nav-h, 58px) + env(safe-area-inset-bottom, 0px));
+  padding: 0 4px env(safe-area-inset-bottom, 0px);
+  background: var(--felt-surface);
+  border-top: 1px solid var(--felt-border);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-items: center;
+  z-index: 70;
+  box-sizing: border-box;
+}
+
+/* Speglvender botnrada i venstrehandsmodus (Meny, Snakk, Liste/Send, Fellestur) */
+body.layout-tommel.page-report[data-hand="left"] .felt-bottom-nav > :nth-child(1) { order: 4; }
+body.layout-tommel.page-report[data-hand="left"] .felt-bottom-nav > :nth-child(2) { order: 3; }
+body.layout-tommel.page-report[data-hand="left"] .felt-bottom-nav > :nth-child(3) { order: 2; }
+body.layout-tommel.page-report[data-hand="left"] .felt-bottom-nav > :nth-child(4) { order: 1; }
+
+.felt-nav-tab {
+  height: 52px;
+  border: none;
+  background: transparent;
+  color: var(--felt-ink-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  font-size: 10.5px;
+  font-weight: 500;
+  padding: 0 2px;
+  position: relative;
+  min-width: 0;
+  text-decoration: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.felt-nav-tab:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.felt-nav-tab:focus-visible {
+  outline: 2px solid var(--felt-warm);
+  outline-offset: -2px;
+}
+
+.felt-nav-lbl {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  line-height: 1.15;
+}
+
+.felt-nav-icon {
+  width: 34px;
+  height: 24px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.felt-nav-list-send-wrap {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.felt-nav-list-send-labels {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  text-align: left;
+}
+
+.felt-nav-list-send-icons {
+  width: 24px;
+  height: 36px;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.felt-nav-tab-list-send .felt-nav-badge {
+  right: calc(50% - 34px);
+}
+
+.felt-nav-tab.is-active {
+  color: var(--felt-warm);
+  font-weight: 700;
+}
+
+.felt-nav-tab.is-active .felt-nav-icon {
+  background: var(--felt-warm-soft);
+}
+
+.felt-nav-tab-snakk.is-recording {
+  color: var(--felt-danger);
+  font-weight: 700;
+}
+
+.felt-nav-tab-snakk.is-recording .felt-nav-icon {
+  background: var(--felt-danger-soft);
+  box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.45);
+  animation: feltSnakkPuls 1.4s ease-out infinite;
+}
+
+.felt-nav-tab-snakk.is-thinking {
+  color: var(--felt-warm);
+  font-weight: 700;
+}
+
+.felt-nav-tab-snakk.is-thinking .felt-nav-icon {
+  background: var(--felt-warm-soft);
+}
+
+@keyframes feltSnakkPuls {
+  0% {
+    box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(248, 113, 113, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(248, 113, 113, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .felt-nav-tab-snakk.is-recording .felt-nav-icon {
+    animation: none;
+  }
+}
+
+.felt-nav-badge {
+  position: absolute;
+  top: 2px;
+  right: calc(50% - 22px);
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--felt-cta);
+  color: var(--felt-cta-ink);
+  font-family: var(--felt-mono);
+  font-size: 10px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.felt-nav-badge[hidden] {
+  display: none;
+}
+
+/* ==========================================================================
+   Bunn-ark (Bottom Sheets) – sitter rett over bunnmenyen, med full scrolling
+   ========================================================================== */
+
+.felt-sheet-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--felt-nav-h, 58px) + env(safe-area-inset-bottom, 0px));
+  background: rgba(22, 22, 20, 0.45);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 60;
+}
+
+.felt-sheet-backdrop[hidden] {
+  display: none;
+}
+
+.felt-sheet {
+  width: 100%;
+  max-width: 460px;
+  max-height: 100%;
+  background: var(--felt-surface);
+  color: var(--felt-ink);
+  border-top: 1px solid var(--felt-border-strong);
+  border-radius: 20px 20px 0 0;
+  padding: 10px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.felt-sheet.is-tall {
+  height: 88%;
+}
+
+.felt-sheet-handle {
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--felt-border-strong);
+  margin: 0 auto;
+  flex-shrink: 0;
+  touch-action: none;
+  cursor: grab;
+}
+
+.felt-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+  touch-action: none;
+}
+
+.felt-sheet-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--felt-ink);
+}
+
+.felt-sheet-close {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--felt-border);
+  background: var(--felt-subtle);
+  color: var(--felt-ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Kritisk: direkte barn i scroll-beholder skal ALDRI krympe og klippe lange lister (f.eks. alle aktiviteter) */
+.felt-sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.felt-sheet-body > * {
+  flex-shrink: 0;
+}
+
+.felt-sheet-footer {
+  flex-shrink: 0;
+  position: sticky;
+  bottom: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--felt-border);
+  background: var(--felt-surface);
+  z-index: 2;
+}
+
+.felt-sheet-footer[hidden] {
+  display: none;
+}
+
+.felt-sheet.is-list .felt-sheet-footer .felt-sheet-close {
+  width: 100%;
+  height: 44px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Lokalitet-visinga: flytande/sticky «Ferdig»-knapp nedst til høgre over botnmenyen */
+.felt-sheet.is-site {
+  position: relative;
+}
+
+.felt-sheet.is-site .felt-sheet-body {
+  padding-bottom: 64px;
+}
+
+.felt-sheet.is-site .ao-sites-dropdown-list {
+  padding-bottom: 64px;
+}
+
+.felt-sheet.is-site .felt-sheet-footer {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  left: auto;
+  width: auto;
+  padding-top: 0;
+  border-top: none;
+  background: transparent;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.felt-sheet.is-site .felt-sheet-footer .felt-sheet-close {
+  pointer-events: auto;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border-color: var(--felt-border-strong);
+  background: var(--felt-surface);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.felt-sheet .section-lokasjon,
+.felt-sheet .section-liste {
+  display: block !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.felt-sheet-body .ao-sites-dropdown-list {
+  position: static !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  margin-top: 6px;
+  max-height: 45vh;
+  overflow-y: auto;
+  box-shadow: none;
+}
+
+.felt-sheet .section-lokasjon > legend,
+.felt-sheet .section-liste > legend {
+  display: none !important;
+}
+
+.felt-sheet .section-handlinger {
+  display: block !important;
+  margin: 0 !important;
+  padding: 12px !important;
+  border: 1px solid var(--felt-border) !important;
+  border-radius: 12px !important;
+  background: var(--felt-subtle) !important;
+  box-shadow: none !important;
+}
+
+.felt-sheet .section-liste .obs-list {
+  padding: 0 !important;
+}
+
+/* Alder-ark: vanlige aldre (1K, 1K+, 2K, 2K+) ligger NEDERST, nærmest tommel */
+.felt-age-sheet-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 82%;
+  max-height: 210px;
+  overflow-y: auto;
+  margin-left: auto;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-age-sheet-wrap {
+  margin-left: 0;
+  margin-right: auto;
+}
+
+.felt-sheet-sublabel {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--felt-ink-muted);
+}
+
+.felt-sheet-sublabel.is-common {
+  color: var(--felt-warm);
+  margin-top: 4px;
+}
+
+.felt-age-common-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.felt-chip-btn.is-common-age {
+  min-height: 48px;
+  font-family: var(--felt-mono);
+  font-size: 15px;
+  font-weight: 700;
+  border-color: var(--felt-border-strong);
+  background: var(--felt-subtle);
+}
+
+/* Kjønn-ark: vertikal liste langs høyre side av skjermen */
+.felt-gender-list {
+  width: min(250px, 68%);
+  margin-left: auto;
+}
+
+/* Tommel-forankret tallpad i bunn-ark */
+.felt-numpad-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 74%;
+  margin-left: auto;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-numpad-wrap {
+  margin-left: 0;
+  margin-right: auto;
+}
+
+.felt-numpad-display {
+  border: 1.5px solid var(--felt-ink);
+  border-radius: 11px;
+  padding: 10px 14px;
+  background: var(--felt-subtle);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.felt-numpad-val {
+  font-family: var(--felt-mono);
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.felt-numpad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+.felt-numpad-key {
+  height: 52px;
+  border-radius: 11px;
+  border: 1px solid var(--felt-border);
+  background: var(--felt-surface);
+  color: var(--felt-ink);
+  font-family: var(--felt-mono);
+  font-size: 20px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.felt-numpad-key.is-ok {
+  background: var(--felt-cta);
+  color: var(--felt-cta-ink);
+  border-color: var(--felt-cta);
+  font-family: inherit;
+  font-size: 15px;
+}
+
+.felt-option-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--felt-border);
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.felt-option-btn {
+  min-height: 46px;
+  padding: 10px 13px;
+  border: none;
+  border-bottom: 1px solid var(--felt-border);
+  background: var(--felt-surface);
+  color: var(--felt-ink);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.felt-option-btn:first-child {
+  border-radius: 11px 11px 0 0;
+}
+
+.felt-option-btn:last-child {
+  border-bottom: none;
+  border-radius: 0 0 11px 11px;
+}
+
+.felt-option-btn:only-child {
+  border-radius: 11px;
+}
+
+.felt-option-btn.is-active {
+  background: var(--felt-warm-soft);
+  color: var(--felt-warm);
+  font-weight: 700;
+}
+
+.felt-option-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.felt-option-icon {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--felt-ink-secondary);
+  flex-shrink: 0;
+}
+
+.felt-option-sub {
+  font-family: var(--felt-mono);
+  font-size: 12px;
+  color: var(--felt-ink-muted);
+  flex-shrink: 0;
+}
+
+.felt-chip-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.felt-chip-btn {
+  min-height: 42px;
+  border-radius: 10px;
+  border: 1px solid var(--felt-border);
+  background: var(--felt-surface);
+  color: var(--felt-ink);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 6px 8px;
+}
+
+.felt-chip-btn.is-active {
+  border-color: var(--felt-warm);
+  background: var(--felt-warm-soft);
+  color: var(--felt-warm);
+  font-weight: 700;
+}
+
+.felt-chip-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Plasser eksisterende toast (med Angre) rett over søkefeltet */
+body.layout-tommel.page-report .toast {
+  bottom: auto !important;
+  max-width: min(92vw, 436px) !important;
+  border-radius: 12px !important;
+  background: var(--felt-cta) !important;
+  color: var(--felt-cta-ink) !important;
+  border: 1px solid var(--felt-border-strong) !important;
+}

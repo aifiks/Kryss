@@ -1,0 +1,88 @@
+{
+  "speciesGroupId": 5,
+  "name": "Alger",
+  "activities": [],
+  "stages": [
+    {
+      "value": "47",
+      "label": "Med hunnorgan"
+    },
+    {
+      "value": "48",
+      "label": "Med hannorgan"
+    }
+  ],
+  "genders": [
+    {
+      "value": "1",
+      "label": "Hann"
+    },
+    {
+      "value": "2",
+      "label": "Hunn"
+    }
+  ],
+  "units": [
+    {
+      "value": "1",
+      "label": "Planter"
+    },
+    {
+      "value": "2",
+      "label": "Skudd/stilker/strå"
+    },
+    {
+      "value": "19",
+      "label": "Tuer"
+    },
+    {
+      "value": "3",
+      "label": "Thalli"
+    },
+    {
+      "value": "6",
+      "label": "m2"
+    },
+    {
+      "value": "8",
+      "label": "cm2"
+    },
+    {
+      "value": "7",
+      "label": "dm2"
+    }
+  ],
+  "discoveryMethods": [
+    {
+      "value": "1",
+      "label": "Observasjon",
+      "selected": true
+    },
+    {
+      "value": "57",
+      "label": "Kasterive"
+    },
+    {
+      "value": "51",
+      "label": "Bunnskrape"
+    },
+    {
+      "value": "33",
+      "label": "Dykking"
+    }
+  ],
+  "determinationMethods": [
+    {
+      "value": "1",
+      "label": "Mikroskopert"
+    },
+    {
+      "value": "2",
+      "label": "Gensekvensering"
+    },
+    {
+      "value": "3",
+      "label": "Miljø-DNA"
+    }
+  ]
+}

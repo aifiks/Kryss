@@ -1,0 +1,128 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'fs';
+import path from 'path';
+
+describe('Map features: default OSM, dynamic attribution, zoom 15, and GPS recenter button', () => {
+  const mapHtmlPath = path.resolve(__dirname, '../../public/map.html');
+  const mapJsPath = path.resolve(__dirname, '../../public/js/map.js');
+
+  const mapHtml = fs.readFileSync(mapHtmlPath, 'utf-8');
+  const mapJs = fs.readFileSync(mapJsPath, 'utf-8');
+
+  it('1. har satt OpenStreetMap (OSM) som standard aktivt basislag', () => {
+    // osmLayer skal legges til map som default i stedet for kartverketTopoLayer
+    expect(mapJs).toContain('osmLayer.addTo(map);');
+    // OpenStreetMap skal være listet i L.control.layers
+    expect(mapJs).toContain("'OpenStreetMap': osmLayer");
+  });
+
+  it('2. har dynamisk attribusjon og fjerner Kartverket fra OSM-laget', () => {
+    // osmLayer skal kun ha OpenStreetMap-attribusjon, IKKE Kartverket
+    const osmLayerDef = mapJs.match(/const osmLayer = createCachedTileLayer\([\s\S]*?\);/);
+    expect(osmLayerDef).not.toBeNull();
+    expect(osmLayerDef[0]).toContain('OpenStreetMap');
+    expect(osmLayerDef[0]).not.toContain('Kartverket');
+
+    // map.html skal skjule map-corner-attribution som standard
+    expect(mapHtml).toContain('id="map-corner-attribution" style="display:none;"');
+
+    // map.js skal oppdatere attribusjonen ved bytte av lag
+    expect(mapJs).toContain("map.on('baselayerchange'");
+    expect(mapJs).toContain('updateMapAttribution');
+  });
+
+  it('3. har satt geolocation zoomnivå til 17', () => {
+    expect(mapJs).toContain('const GEOLOCATION_ZOOM_LEVEL = 17;');
+    expect(mapJs).toContain('GEOLOCATION_ZOOM_LEVEL');
+  });
+
+  it('4. har flytende GPS-resentreringsknapp i HTML og tilhørende logikk i JS', () => {
+    // Knappen skal finnes i HTML
+    expect(mapHtml).toContain('id="gps-recenter-btn"');
+    expect(mapHtml).toContain('class="gps-recenter-btn"');
+
+    // CSS-styling skal være definert
+    expect(mapHtml).toContain('.gps-recenter-btn {');
+
+    // JS skal ha recenterToGps og koble til knappen
+    expect(mapJs).toContain('function recenterToGps()');
+    expect(mapJs).toContain("document.getElementById('gps-recenter-btn')");
+    expect(mapJs).toContain("gpsRecenterBtn.addEventListener('click'");
+  });
+
+  it('5. har robust vis/skjul navn med CSS-klasse og tvungen lukking ved zoom/klynging', () => {
+    // map.html skal ha CSS-regel som skjuler .site-label når .map-hide-labels er aktiv
+    expect(mapHtml).toContain('#map.map-hide-labels .site-label');
+    expect(mapHtml).toContain('display: none !important;');
+
+    // map.js skal håndtere DOM-klasse og håndheve lukking ved zoom og animasjoner
+    expect(mapJs).toContain('applyLabelsVisibilityDom');
+    expect(mapJs).toContain('enforceLabelsVisibility');
+    // Tilstanden er tre-trinns nå (kart-visning.js), men mekanismen er den
+    // samme: Leaflet åpner en permanent tooltip på nytt når laget legges til,
+    // så den må lukkes igjen på 'add' når navn er skrudd av.
+    expect(mapJs).toContain("marker.on('add', () => { if (!visNavn(visning)) marker.closeTooltip(); });");
+    expect(mapJs).toContain("map.on('zoomend', enforceLabelsVisibility);");
+  });
+
+  it('6. plasserer kartkreditering oppe til venstre og sorterer høyre kontrollstabel nederst-til-øverst', () => {
+    // Kreditering oppe til venstre
+    expect(mapJs).toContain("L.control.attribution({ position: 'topleft' })");
+    expect(mapHtml).toMatch(/\.map-corner-attribution\s*\{[^}]*top:/s);
+    expect(mapHtml).toMatch(/\.map-corner-attribution\s*\{[^}]*left:/s);
+
+    // Kontrollstabel på høyre kant — DOM-rekkefølge (øverst til nederst) er speilvendt av nederst-til-øverst:
+    // ny lokalitet -> kartlagsvelger -> posisjonsoppdatering -> kartzoom -> skjul navn -> offline-område -> attende
+    const idsTopToBottom = [
+      'id="add-site-fab"',
+      'id="map-slot-layers"',
+      'id="gps-recenter-btn"',
+      'id="map-slot-zoom"',
+      'id="toggle-labels-btn"',
+      'id="offline-area-controls"',
+      'id="map-back-btn"',
+    ];
+    const positions = idsTopToBottom.map((needle) => mapHtml.indexOf(needle));
+    positions.forEach((pos, idx) => {
+      expect(pos, `Mangler ${idsTopToBottom[idx]} i map.html`).toBeGreaterThan(-1);
+      if (idx > 0) {
+        expect(pos, `${idsTopToBottom[idx]} skal ligge under ${idsTopToBottom[idx - 1]}`).toBeGreaterThan(positions[idx - 1]);
+      }
+    });
+  });
+
+  it('7. sorterer radiuslokaliteter nederst, polygoner i midten og punktlokaliteter øverst via egne kart-panes', () => {
+    expect(mapJs).toContain("const siteRadiusPane = map.createPane('siteRadiusPane')");
+    expect(mapJs).toContain('siteRadiusPane.style.zIndex = 390');
+    expect(mapJs).toContain("const sitePolygonPane = map.createPane('sitePolygonPane')");
+    expect(mapJs).toContain('sitePolygonPane.style.zIndex = 410');
+    expect(mapJs).toContain("pane: 'sitePolygonPane'");
+    expect(mapJs).toContain("pane: 'siteRadiusPane'");
+  });
+
+  it('8. bevarer sentrering og zoom fra minikartet uten å panorere automatisk til GPS ved åpning', () => {
+    expect(mapJs).toContain('const initialMapCenter = initialView || userPosition;');
+    expect(mapJs).toContain('const map = initMap(initialMapCenter);');
+
+    const updateUserPosMatch = mapJs.match(/function updateUserPositionOnMap\([\s\S]*?\n\}/);
+    expect(updateUserPosMatch).not.toBeNull();
+    expect(updateUserPosMatch[0]).not.toContain('map.setView');
+    expect(updateUserPosMatch[0]).not.toContain('map.flyTo');
+  });
+
+  it('9. plasserer meldinga «Din posisjon er ikkje tilgjengeleg» midtjustert like under kartkrediteringa (OSM/Kartverket)', () => {
+    expect(mapHtml).toMatch(
+      /<div class="map-top-left-banners" id="map-top-left-banners">[\s\S]*?<div class="missing-location-banner" id="missing-location-banner"/
+    );
+    expect(mapHtml).toMatch(
+      /\.map-top-left-banners\s*\{[^}]*top:\s*calc\(38px[^}]*left:\s*50%;[^}]*transform:\s*translateX\(-50%\);[^}]*align-items:\s*center;/s
+    );
+    expect(mapHtml).toMatch(/\.missing-location-banner\s*\{[^}]*text-align:\s*center;/s);
+    expect(mapHtml).not.toMatch(/\.missing-location-banner\s*\{[^}]*bottom:\s*48px;/s);
+    expect(mapJs).toContain('function syncTopLeftBannersPosition()');
+    expect(mapJs).toContain('requestAnimationFrame(syncTopLeftBannersPosition);');
+  });
+});
+
+
+

@@ -1,0 +1,212 @@
+/**
+ * Animations
+ *
+ * Alle @keyframes animasjoner samlet her.
+ */
+
+/* ============================================================================
+   FLASH ANIMATIONS
+   ========================================================================= */
+
+@keyframes flash-pulse-subtle {
+  0% {
+    opacity: 1;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.4);
+  }
+  50% {
+    opacity: 0.9;
+    box-shadow: 0 0 0 6px rgba(59, 130, 246, 0.2);
+  }
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0);
+  }
+}
+
+@keyframes flash-pulse-strong {
+  0% {
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7);
+  }
+  50% {
+    box-shadow: 0 0 0 12px rgba(59, 130, 246, 0.3);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0);
+  }
+}
+
+@keyframes focus-flash {
+  0% {
+    box-shadow: 0 0 0 6px #b3e6ff, 0 0 0 0 #60a5fa;
+  }
+  60% {
+    box-shadow: 0 0 0 12px #60a5fa, 0 0 0 0 #b3e6ff;
+  }
+  100% {
+    box-shadow: 0 0 0 0 #b3e6ff, 0 0 0 0 #60a5fa;
+  }
+}
+
+@keyframes chosen-flash {
+  0% {
+    box-shadow: 0 0 0 1.5px #d0f1ff, 0 0 0 0 #bae6fd;
+  }
+  60% {
+    box-shadow: 0 0 0 4px #bae6fd, 0 0 0 0 #d0f1ff;
+  }
+  100% {
+    box-shadow: 0 0 0 0 #d0f1ff, 0 0 0 0 #bae6fd;
+  }
+}
+
+/* ============================================================================
+   FIELD HIGHLIGHTING (Feltmodus pulse)
+   ========================================================================= */
+
+@keyframes field-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+/* ============================================================================
+   TOAST / POPUP ANIMATIONS
+   ========================================================================= */
+
+/* ============================================================================
+   SJELDEN-FUGL-FEIRING (fyrverkeri ved sjeldenhetsvarsel)
+   ========================================================================= */
+
+@keyframes rarity-confetti-fall {
+  0% {
+    transform: translateY(-10vh) translateX(0) rotate(0deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(110vh) translateX(var(--rarity-drift, 0px)) rotate(var(--rarity-spin, 360deg));
+    opacity: 0;
+  }
+}
+
+@keyframes rarity-banner-pop {
+  0% {
+    transform: translate(-50%, -50%) scale(0.6);
+    opacity: 0;
+  }
+  15% {
+    transform: translate(-50%, -50%) scale(1.08);
+    opacity: 1;
+  }
+  25% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+  80% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(0.95);
+    opacity: 0;
+  }
+}
+
+@keyframes toast-pop {
+  0% {
+    transform: scale(0.95);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1.02);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* ============================================================================
+   LOADING ANIMATIONS
+   ========================================================================= */
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spinner {
+  animation: spin 1s linear infinite;
+}
+
+/* =========================================================================
+   AO-PUBLISERING: STEGVIS PROGRESJON
+   ========================================================================= */
+
+.ao-progress-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ao-progress-step {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+.ao-progress-track {
+  position: relative;
+  height: 6px;
+  border-radius: 4px;
+  background: rgba(59, 130, 246, 0.15);
+  overflow: hidden;
+}
+
+.ao-progress-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 40%;
+  border-radius: 4px;
+  background: var(--accent, #3b82f6);
+  animation: ao-progress-slide 1.1s ease-in-out infinite;
+}
+
+@keyframes ao-progress-slide {
+  0% {
+    left: -40%;
+  }
+  100% {
+    left: 100%;
+  }
+}
+
+/* Determinat variant: fast bredde som vokser med reell fremdrift */
+.ao-progress-bar-det {
+  left: 0;
+  animation: none;
+  transition: width 0.3s ease;
+}
+
+/* =========================================================================
+   AKTIVITETS-HURTIGKNAPPER: RISTING I OMSORTERINGSMODUS (iPad-stil)
+   ========================================================================= */
+
+@keyframes activity-pill-jiggle {
+  0% {
+    transform: rotate(-1.5deg) translateY(-0.5px);
+  }
+  100% {
+    transform: rotate(1.5deg) translateY(0.5px);
+  }
+}

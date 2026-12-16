@@ -1,0 +1,1501 @@
+<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="darkreader-lock" />
+  <script>
+    if (document.documentElement && /SamsungBrowser/i.test(navigator.userAgent || '')) {
+      document.documentElement.classList.add('samsung-browser');
+    }
+  </script>
+  <title>Kart – Kryss</title>
+  <link rel="icon" href="/favicon.png" type="image/png" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <link rel="manifest" href="/manifest.json">
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""/>
+    
+  <!-- Leaflet MarkerCluster CSS (Lagt til for yting på mobil) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #0f172a;
+      --card-bg: #111827;
+      --border: #1f2937;
+      --accent: #3b82f6;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    button,
+    [role="button"],
+    .btn,
+    .back-btn {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    #map,
+    #map.leaflet-container,
+    #map .leaflet-pane,
+    #map .leaflet-tile-pane,
+    #map .leaflet-overlay-pane,
+    #map .leaflet-tile-pane img,
+    #map .leaflet-tile-pane canvas,
+    #map .leaflet-pane svg,
+    #map .leaflet-pane canvas {
+      color-scheme: only light;
+      forced-color-adjust: none;
+      print-color-adjust: exact;
+    }
+
+    #map {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 1;
+      isolation: isolate;
+    }
+
+    html.samsung-browser #map,
+    html.samsung-browser #map.leaflet-container {
+      background: #e8ecef !important;
+      color-scheme: only light !important;
+      forced-color-adjust: none !important;
+      isolation: isolate;
+    }
+
+    html.samsung-browser #map .leaflet-tile-pane,
+    html.samsung-browser #map .leaflet-tile-pane img,
+    html.samsung-browser #map .leaflet-tile-pane canvas,
+    html.samsung-browser #map .leaflet-pane svg,
+    html.samsung-browser #map .leaflet-pane canvas {
+      filter: none !important;
+    }
+
+    .back-btn {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 1000;
+      background: white;
+      border: 2px solid rgba(0,0,0,0.2);
+      border-radius: 8px;
+      padding: 8px 16px;
+      font-size: 16px;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 500;
+      color: #0f172a;
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+
+    .back-btn:hover {
+      background: #f1f5f9;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    }
+
+    .map-top-left-bar {
+      position: absolute;
+      bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+      left: 10px;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .map-top-left-bar .back-btn {
+      position: static;
+      flex-shrink: 0;
+      pointer-events: auto;
+      min-height: 44px;
+    }
+
+    .map-scale-slot {
+      display: flex;
+      pointer-events: none;
+    }
+
+    /* Midtstilt stabel like under høgda til kartkrediteringa (OSM/Kartverket) */
+    .map-top-left-banners {
+      position: fixed;
+      top: calc(38px + env(safe-area-inset-top, 0px));
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: calc(100vw - 20px);
+      z-index: 1005;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .map-species-group-banner {
+      display: none;
+      position: static;
+      max-width: 100%;
+      box-sizing: border-box;
+      background: rgba(15, 23, 42, 0.92);
+      color: #fef08a;
+      border: 1.5px solid #2563eb;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: clamp(9.5px, 3vw, 13px);
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+      pointer-events: auto;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .info-box {
+      position: absolute;
+      bottom: 34px;
+      right: 10px;
+      z-index: 1000;
+      background: white;
+      border: 2px solid rgba(0,0,0,0.2);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      color: #0f172a;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+      max-width: 250px;
+    }
+
+    .info-box strong {
+      display: block;
+      margin-bottom: 4px;
+      color: #3b82f6;
+    }
+
+    /* Kartkreditering oppe til venstre (både OpenStreetMap og Kartverket CC BY 4.0) */
+    .leaflet-top.leaflet-left .leaflet-control-attribution {
+      margin: calc(8px + env(safe-area-inset-top, 0px)) 0 0 10px !important;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(15, 23, 42, 0.18);
+      background: rgba(255, 255, 255, 0.92);
+      color: #0f172a;
+      font-size: 11px;
+      line-height: 1.35;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    }
+    .leaflet-top.leaflet-left .leaflet-control-attribution a {
+      color: #1d4ed8;
+    }
+
+    .map-corner-attribution {
+      position: absolute;
+      top: calc(8px + env(safe-area-inset-top, 0px));
+      left: 10px;
+      z-index: 1005;
+      background: rgba(255, 255, 255, 0.94);
+      color: #0f172a;
+      border: 1px solid rgba(15, 23, 42, 0.2);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+      pointer-events: auto;
+    }
+    .map-corner-attribution a {
+      color: #1d4ed8;
+      text-decoration: none;
+    }
+    .map-corner-attribution a:hover {
+      text-decoration: underline;
+    }
+
+    /* Stabel med verktøyknapper langs høyre kant — sortert nederst til øverst:
+       1. Offline-område, 2. Skjul navn, 3. Kartzoom +/−, 4. GPS-posisjon,
+       5. Kartlagsvelger, 6. Ny lokalitet (+) */
+    .map-thumb-tools {
+      position: absolute;
+      bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+      right: 10px;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .map-thumb-tools .back-btn,
+    .map-thumb-tools #offline-area-controls,
+    .map-thumb-tools .map-control-slot,
+    .map-thumb-tools .gps-recenter-btn,
+    .map-thumb-tools .add-site-fab {
+      position: static !important;
+      pointer-events: auto;
+    }
+
+    .map-thumb-tools .map-control-slot {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .map-thumb-tools .leaflet-control {
+      margin: 0 !important;
+      float: none !important;
+      clear: none !important;
+    }
+
+    .map-thumb-tools .leaflet-control-zoom {
+      border: 2px solid rgba(0, 0, 0, 0.2);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+    }
+
+    .map-thumb-tools .leaflet-control-zoom a {
+      width: 44px;
+      height: 44px;
+      line-height: 44px;
+      font-size: 22px;
+      font-weight: 600;
+      color: #0f172a;
+    }
+
+    .map-thumb-tools .leaflet-control-layers {
+      border: 2px solid rgba(0, 0, 0, 0.2);
+      border-radius: 10px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+      background: #ffffff;
+      color: #0f172a;
+    }
+
+    .map-thumb-tools .leaflet-control-layers-toggle {
+      width: 44px;
+      height: 44px;
+    }
+
+    .map-thumb-tools .back-btn {
+      padding: 8px 12px;
+      font-size: 14px;
+      min-height: 40px;
+    }
+
+    /* GPS-resentreringsknapp i høyre kontrollstabel */
+    .gps-recenter-btn {
+      width: 46px;
+      height: 46px;
+      background: #ffffff;
+      border: 2px solid rgba(0, 0, 0, 0.2);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #0f172a;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      outline: none;
+      padding: 0;
+    }
+    .gps-recenter-btn:hover {
+      background: #f8fafc;
+      transform: scale(1.06);
+      box-shadow: 0 5px 14px rgba(0, 0, 0, 0.35);
+      color: #2563eb;
+    }
+    .gps-recenter-btn:active {
+      transform: scale(0.95);
+      background: #e2e8f0;
+    }
+    .gps-recenter-btn.is-locating {
+      animation: pulse-gps-recenter 1.2s infinite ease-in-out;
+      color: #ef4444;
+      border-color: #ef4444;
+    }
+    .gps-recenter-btn.is-at-gps {
+      color: #ef4444;
+      border-color: rgba(239, 68, 68, 0.55);
+    }
+    @keyframes pulse-gps-recenter {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.12); }
+      100% { transform: scale(1); }
+    }
+
+    /* Custom marker styling via Leaflet */
+    .user-marker {
+      background-color: #ef4444;
+      border: 3px solid white;
+      border-radius: 50%;
+      width: 20px;
+      height: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+    }
+
+    /* Permanent labels for sites */
+    /* Usynlig anker for navnelapp på polygon-lokaliteter (ingen synlig nål) */
+    .site-polygon-anchor {
+      background: none;
+      border: none;
+      pointer-events: none;
+    }
+    .site-label {
+      background: rgba(255, 255, 255, 0.95);
+      border: 1px solid rgba(0, 0, 0, 0.2);
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #0f172a;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+      white-space: nowrap;
+    }
+
+    .site-label::before {
+      display: none; /* Fjern tooltip-pilen */
+    }
+
+    .site-label.super-label {
+      font-weight: 700;
+    }
+
+    /* Funnoversikt («Vis alle på kart»): tallsirkler, oppsummeringsknapp og artsliste-popup */
+    .obs-count-circle-wrap {
+      background: transparent;
+      border: none;
+    }
+
+    .obs-count-circle {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: #2563eb;
+      color: #ffffff;
+      border: 3px solid #ffffff;
+      font-weight: 700;
+      font-size: 15px;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.35);
+      cursor: pointer;
+      transition: transform 0.15s ease, background-color 0.15s ease;
+      user-select: none;
+    }
+
+    .obs-count-circle:hover {
+      background: #1d4ed8;
+      transform: scale(1.08);
+    }
+
+    #map.has-active-obs-popup .obs-count-circle:not(.is-active) {
+      opacity: 0.72;
+    }
+
+    .obs-count-circle.is-active {
+      background: #0f172a;
+      border-color: #ffffff;
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.42), 0 4px 14px rgba(15, 23, 42, 0.48);
+      transform: scale(1.14);
+      opacity: 1;
+    }
+
+    .obs-site-label {
+      font-weight: 600;
+      font-size: 12px;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    .obs-map-summary {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 1000;
+      max-width: calc(100vw - 140px);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      padding: 8px 13px;
+      border-radius: 10px;
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      background: rgba(255, 255, 255, 0.96);
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.3;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+      cursor: pointer;
+      text-align: right;
+    }
+
+    .obs-map-summary:hover {
+      background: #ffffff;
+    }
+
+    .obs-map-summary-missing {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #64748b;
+    }
+
+    /* Popup-kort med tydelig kontrast (ramme/skygge rundt både boble og pil) og god padding oppe/nede */
+    .obs-map-leaflet-popup {
+      filter:
+        drop-shadow(0 0 1.25px rgba(15, 23, 42, 0.78))
+        drop-shadow(0 3px 6px rgba(15, 23, 42, 0.28))
+        drop-shadow(0 12px 26px rgba(15, 23, 42, 0.26));
+    }
+
+    .obs-map-leaflet-popup .leaflet-popup-content-wrapper {
+      border-radius: 16px;
+      box-shadow: none;
+      padding: 0;
+      background: #ffffff;
+      color: #1f2937;
+      overflow: hidden;
+      max-width: calc(100vw - 24px);
+    }
+
+    .obs-map-leaflet-popup .leaflet-popup-content {
+      margin: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+      line-height: 1.4;
+    }
+
+    .obs-map-leaflet-popup .leaflet-popup-tip {
+      background: #ffffff;
+      box-shadow: none;
+    }
+
+    .obs-map-leaflet-popup a.leaflet-popup-close-button {
+      top: 12px;
+      right: 12px;
+      width: 28px;
+      height: 28px;
+      font-size: 22px;
+      line-height: 26px;
+      color: #475569;
+      font-weight: 400;
+      border-radius: 50%;
+    }
+
+    .obs-map-leaflet-popup a.leaflet-popup-close-button:hover {
+      color: #0f172a;
+      background: rgba(15, 23, 42, 0.08);
+    }
+
+    .obs-map-popup-header {
+      padding: 20px 44px 14px 22px;
+      background: #eff6ff;
+      border-bottom: 1px solid #cbd5e1;
+    }
+
+    .obs-map-popup-header:last-child {
+      border-bottom: none;
+      padding-bottom: 22px;
+    }
+
+    .obs-map-popup-title-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+    }
+
+    .obs-map-popup-pin {
+      font-size: 16px;
+      line-height: 1.3;
+      flex-shrink: 0;
+    }
+
+    .obs-map-popup-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+
+    .obs-map-popup-date {
+      font-size: 14px;
+      color: #475569;
+      margin-top: 4px;
+      padding-left: 23px;
+    }
+
+    .obs-map-popup-list {
+      list-style: none;
+      margin: 0;
+      padding: 16px 22px 24px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 230px;
+      overflow-y: auto;
+    }
+
+    .obs-map-popup-list li {
+      font-size: 15.5px;
+      line-height: 1.38;
+      color: #1f2937;
+    }
+
+    .obs-map-popup-species {
+      color: #1f2937;
+    }
+
+    .obs-map-popup-count {
+      color: #475569;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Skjul navnelapper på kartet når innstillingen er satt til å skjule navn */
+    #map.map-hide-labels .site-label,
+    .map-hide-labels .site-label,
+    .map-hide-labels .leaflet-tooltip.site-label {
+      display: none !important;
+    }
+
+    /* Styling for velg-knapp i popup */
+    .leaflet-popup-content button {
+      background: #22c55e;
+      color: white;
+      border: 1px solid #16a34a;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      width: 100%;
+    }
+
+    .leaflet-popup-content button:hover {
+      background: #16a34a;
+      transform: translateY(-1px);
+      box-shadow: 0 2px 8px rgba(34, 197, 94, 0.3);
+    }
+
+    .leaflet-popup-content button:active {
+      transform: translateY(0);
+    }
+
+    /* Pluss-knapp (FAB) for ny lokasjon – øverst i høyre kontrollstabel */
+    .add-site-fab {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: #3b82f6;
+      color: white;
+      border: none;
+      font-size: 28px;
+      line-height: 48px;
+      text-align: center;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.5);
+      transition: all 0.2s;
+    }
+    .add-site-fab:hover {
+      background: #2563eb;
+      transform: scale(1.08);
+    }
+
+    /* Instruksjonstekst under pin-drop */
+    .pin-drop-hint {
+      display: none;
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      background: rgba(0,0,0,0.8);
+      color: white;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 500;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+    }
+
+    /* Avbryt-knapp i pin-drop-modus */
+    .cancel-pin-btn {
+      display: none;
+      position: absolute;
+      bottom: 24px;
+      right: 24px;
+      z-index: 1050;
+      background: #ef4444;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 20px;
+      font-size: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(239, 68, 68, 0.4);
+    }
+
+    /* Opprett-lokasjon-panel */
+    .create-site-panel {
+      display: none;
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 1000;
+      background: white;
+      color: #0f172a;
+      border-radius: 16px 16px 0 0;
+      padding: 20px;
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.3);
+    }
+    .create-site-panel h3 {
+      margin-bottom: 12px;
+      font-size: 18px;
+    }
+    .create-site-panel label {
+      display: block;
+      font-size: 14px;
+      font-weight: 500;
+      margin-bottom: 4px;
+      color: #374151;
+    }
+    .create-site-panel input,
+    .create-site-panel select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 16px;
+      margin-bottom: 12px;
+      background: white;
+      color: #0f172a;
+    }
+    .create-site-panel .panel-buttons {
+      display: flex;
+      gap: 10px;
+    }
+    .create-site-panel .panel-buttons button {
+      flex: 1;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .create-site-panel .btn-create {
+      background: #22c55e;
+      color: white;
+    }
+    .create-site-panel .btn-create:disabled {
+      background: #9ca3af;
+    }
+    .create-site-panel .btn-cancel {
+      background: #f3f4f6;
+      color: #374151;
+    }
+    .create-site-panel .panel-status {
+      display: none;
+      margin-top: 8px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 14px;
+      text-align: center;
+    }
+    body.theme-light {
+      --bg: #ffffff; --card-bg: #ffffff; --border: #e2e8f0;
+      --accent: #2563eb; --text: #1a1a1a; --muted: #64748b;
+    }
+
+    /* Offline-områdevalg: romslige berøringsflater (48x48 / 56x56 px) rundt hjørne- og senterhåndtak */
+    .offline-handle-hit-corner {
+      width: 48px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: nwse-resize;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .offline-handle-hit-corner.corner-ne,
+    .offline-handle-hit-corner.corner-sw {
+      cursor: nesw-resize;
+    }
+    .offline-corner-handle {
+      width: 28px;
+      height: 28px;
+      background: #ffffff;
+      border: 3.5px solid #2563eb;
+      border-radius: 7px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45), 0 0 0 2px rgba(255, 255, 255, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+    .offline-corner-handle::after {
+      content: '';
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #2563eb;
+    }
+    .offline-handle-hit-corner:hover .offline-corner-handle,
+    .offline-handle-hit-corner:active .offline-corner-handle {
+      transform: scale(1.12);
+    }
+    .offline-corner-handle.is-clamped {
+      border-color: #f59e0b;
+      background: #fef3c7;
+    }
+    .offline-corner-handle.is-clamped::after {
+      background: #d97706;
+    }
+
+    .offline-handle-hit-center {
+      width: 56px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: move;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .offline-move-handle {
+      width: 44px;
+      height: 44px;
+      background: #2563eb;
+      color: #ffffff;
+      border: 3.5px solid #ffffff;
+      border-radius: 50%;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5), 0 0 0 2px rgba(37, 99, 235, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      line-height: 1;
+      pointer-events: none;
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+    .offline-handle-hit-center:hover .offline-move-handle,
+    .offline-handle-hit-center:active .offline-move-handle {
+      transform: scale(1.1);
+    }
+    .offline-move-handle.is-clamped {
+      background: #d97706;
+    }
+
+    /* Grønn hake for start av nedlasting til venstre for øvre venstre hjørne */
+    .offline-check-hit {
+      width: 48px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .offline-check-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #22c55e;
+      color: #ffffff;
+      border: 3px solid #ffffff;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 0 0 2px rgba(34, 197, 94, 0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease;
+      padding: 0;
+      outline: none;
+    }
+    .offline-check-btn:hover {
+      transform: scale(1.12);
+      background: #16a34a;
+    }
+    .offline-check-btn:active {
+      transform: scale(0.95);
+    }
+    .offline-check-btn.is-offline-blocked {
+      background: #9ca3af;
+      border-color: #f3f4f6;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    }
+
+    .map-sites-status {
+      position: absolute;
+      top: 50px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      pointer-events: none;
+    }
+    .map-sites-status:not(:empty) {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--card-bg);
+      color: var(--text);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* Topp-framdriftsindikator under nedlasting */
+    .map-top-progress {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 2000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      pointer-events: none;
+    }
+    .map-top-progress-bar {
+      width: 0%;
+      height: 5px;
+      background: #22c55e;
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.9);
+      transition: width 0.2s ease;
+      align-self: flex-start;
+    }
+    .map-top-progress-badge {
+      margin-top: 10px;
+      background: rgba(15, 23, 42, 0.92);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 20px;
+      padding: 6px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      pointer-events: auto;
+    }
+
+    .offline-area-panel {
+      display: none;
+      position: absolute;
+      bottom: 44px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      background: #ffffff;
+      color: #0f172a;
+      border: 2px solid rgba(0, 0, 0, 0.15);
+      border-radius: 12px;
+      padding: 12px 16px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+      width: calc(100% - 24px);
+      max-width: 420px;
+    }
+
+    .offline-area-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 14px;
+    }
+
+    .offline-area-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .offline-area-dims {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #1d4ed8;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 6px;
+      padding: 2px 8px;
+    }
+
+    .close-offline-panel-btn {
+      width: 30px;
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s, color 0.15s;
+    }
+    .close-offline-panel-btn:hover {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+
+    /* Målestokk-indikator montert under «Attende»-knappen */
+    .map-scale-slot .leaflet-control-scale {
+      position: static !important;
+      transform: none !important;
+      margin: 0 !important;
+      float: none !important;
+      clear: none !important;
+      z-index: 960 !important;
+      pointer-events: none;
+    }
+    .leaflet-control-scale-line {
+      background: rgba(255, 255, 255, 0.92) !important;
+      border: 2px solid #0f172a !important;
+      border-top: none !important;
+      color: #0f172a !important;
+      font-weight: 600 !important;
+      font-size: 12px !important;
+      line-height: 1.25 !important;
+      padding: 2px 8px !important;
+      border-radius: 0 0 4px 4px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    /* Venstrehåndsmodus (ao_hand_v1 = 'left'): speilvend alle knapper og kontroller på kartet */
+    body[data-hand="left"] .map-thumb-tools {
+      right: auto;
+      left: 10px;
+      align-items: flex-start;
+    }
+    body[data-hand="left"] .map-thumb-tools .map-control-slot {
+      justify-content: flex-start;
+    }
+    body[data-hand="left"] .map-thumb-tools #offline-area-controls {
+      flex-direction: row-reverse;
+    }
+    body[data-hand="left"] .map-top-left-bar {
+      left: auto;
+      right: 10px;
+      align-items: flex-end;
+    }
+    body[data-hand="left"] .obs-map-summary {
+      right: auto;
+      left: 10px;
+      align-items: flex-start;
+      text-align: left;
+    }
+    body[data-hand="left"] .cancel-pin-btn {
+      right: auto;
+      left: 24px;
+    }
+    body[data-hand="left"] .info-box {
+      right: auto;
+      left: 10px;
+    }
+
+    .offline-area-limit-msg {
+      font-size: 12px;
+      color: #475569;
+      margin-bottom: 10px;
+    }
+    .offline-area-limit-msg.limit-reached {
+      color: #d97706;
+      font-weight: 600;
+    }
+
+    .offline-area-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .download-offline-btn {
+      flex: 1;
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+      transition: background 0.15s, transform 0.15s;
+    }
+    .download-offline-btn:hover {
+      background: #1d4ed8;
+    }
+    .download-offline-btn:active {
+      transform: translateY(1px);
+    }
+    /* Offline-modus: knappen ser deaktivert ut, men kan fortsatt trykkes (viser forklaring) */
+    .download-offline-btn.is-offline-blocked,
+    .download-offline-btn.is-offline-blocked:hover {
+      background: #9ca3af;
+      color: #f3f4f6;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+    .download-offline-btn.is-offline-blocked:active {
+      transform: none;
+    }
+
+    /* Banner ved manglande GPS-posisjon — plassert like under kartkrediteringa (OSM/Kartverket) */
+    .missing-location-banner {
+      display: none;
+      position: static;
+      box-sizing: border-box;
+      max-width: 100%;
+      background: #fef3c7;
+      color: #92400e;
+      border: 1.5px solid #f59e0b;
+      border-radius: 7px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.3;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+      text-align: center;
+      white-space: normal;
+      pointer-events: none;
+    }
+
+    /* Sentrert modal-dialog for nedlastede lokaliteter (over alle andre kart-paneler) */
+    .offline-download-modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 3000;
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(2px);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    /* Varsel når kartet ikke fikk en eneste flis (se oppdaterTomtKartVarsel()
+       i map.js). Ligger inne i #map, men med pointer-events: none på panelet
+       utenom knappene, slik at man fortsatt kan panorere og zoome kartet under
+       — varselet forklarer noe, det skal ikke ta kartet fra brukeren. */
+    .tomt-kart-varsel {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 900;
+      width: min(320px, calc(100% - 32px));
+      padding: 18px 20px;
+      border: 2px solid rgba(0, 0, 0, 0.15);
+      border-radius: 14px;
+      background: #ffffff;
+      color: #0f172a;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .tomt-kart-varsel-ikon {
+      font-size: 2rem;
+      margin-bottom: 6px;
+    }
+
+    .tomt-kart-varsel-tittel {
+      margin: 0 0 6px;
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+
+    .tomt-kart-varsel-tekst {
+      margin: 0 0 14px;
+      font-size: 0.88rem;
+      line-height: 1.45;
+      color: #475569;
+    }
+
+    .tomt-kart-varsel-knapper {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      pointer-events: auto;
+    }
+
+    .tomt-kart-varsel-knapper button {
+      min-height: 44px;
+      padding: 0 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    #tomt-kart-varsel-online-btn {
+      background: #3b82f6;
+      color: #ffffff;
+    }
+
+    #tomt-kart-varsel-lukk-btn {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+
+    .offline-download-modal {
+      background: #ffffff;
+      color: #0f172a;
+      border: 2px solid rgba(0, 0, 0, 0.15);
+      border-radius: 14px;
+      padding: 20px 24px;
+      max-width: 380px;
+      width: 100%;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      text-align: center;
+    }
+
+    .offline-download-modal-text {
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.45;
+      color: #0f172a;
+      margin-bottom: 16px;
+    }
+
+    .offline-download-modal-ok-btn {
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 28px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      min-width: 110px;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+      transition: background 0.15s;
+    }
+    .offline-download-modal-ok-btn:hover {
+      background: #1d4ed8;
+    }
+
+    /* Fremdriftsindikator ved nedlasting av kartfliser */
+    .tile-download-progress {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .map-sites-status:not(:empty)::before {
+      content: '';
+    }
+
+    .tile-download-spinner,
+    .map-sites-status:not(:empty)::before {
+      width: 16px;
+      height: 16px;
+      border: 2px solid #93c5fd;
+      border-top-color: #2563eb;
+      border-radius: 50%;
+      animation: tile-spin 0.8s linear infinite;
+      flex-shrink: 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .map-sites-status:not(:empty)::before {
+        animation: none;
+      }
+    }
+
+    @keyframes tile-spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+  </style>
+</head>
+<body class="page-map">
+  <script src="/js/theme.js"></script>
+  <script>
+    (function () {
+      function applyMapHand() {
+        try {
+          document.body.dataset.hand = localStorage.getItem('ao_hand_v1') === 'left' ? 'left' : 'right';
+        } catch {
+          document.body.dataset.hand = 'right';
+        }
+      }
+      applyMapHand();
+      window.addEventListener('pageshow', applyMapHand);
+      window.addEventListener('storage', function (e) {
+        if (e.key === 'ao_hand_v1') applyMapHand();
+      });
+    })();
+  </script>
+
+  <div class="map-sites-status" id="map-sites-status" role="status"></div>
+
+  <!-- Sentrert modal-dialog med tilbakemelding på antall nedlastede lokaliteter -->
+  <div class="offline-download-modal-backdrop" id="offline-download-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="offline-download-modal-text">
+    <div class="offline-download-modal" id="offline-download-modal">
+      <div class="offline-download-modal-text" id="offline-download-modal-text" data-i18n="map.html_downloaded_zero">0 offentlige og 0 private lokaliteter er lastet ned</div>
+      <button type="button" class="offline-download-modal-ok-btn" id="offline-download-modal-ok-btn" data-i18n="common.ok">OK</button>
+    </div>
+  </div>
+
+  <!-- Hjelpedialog ved trykk på artsgruppe-banneret -->
+  <div class="offline-download-modal-backdrop" id="species-group-help-backdrop" role="dialog" aria-modal="true" aria-labelledby="species-group-help-title">
+    <div class="offline-download-modal" style="text-align:left;">
+      <div id="species-group-help-title" style="font-weight:700;margin-bottom:8px;"></div>
+      <div class="offline-download-modal-text" id="species-group-help-body" style="white-space:pre-line;font-size:14px;"></div>
+      <div style="text-align:center;">
+        <button type="button" class="offline-download-modal-ok-btn" id="species-group-help-ok-btn" data-i18n="common.ok">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Topp-framdriftsindikator under nedlasting -->
+  <div class="map-top-progress" id="map-top-progress" role="status" aria-live="polite" style="display:none;">
+    <div class="map-top-progress-bar" id="map-top-progress-bar"></div>
+    <div class="map-top-progress-badge">
+      <span class="tile-download-spinner" aria-hidden="true"></span>
+      <span id="map-top-progress-text" data-i18n="map.html_downloading">Laster ned...</span>
+    </div>
+  </div>
+
+  <!-- Meldingar like under kartkrediteringa (OSM/Kartverket) oppe til venstre -->
+  <div class="map-top-left-banners" id="map-top-left-banners">
+    <div class="missing-location-banner" id="missing-location-banner" role="status" aria-live="polite" data-i18n="map.html_pos_unavailable">Din posisjon er ikke tilgjengelig</div>
+    <button type="button" class="map-species-group-banner" id="map-species-group-banner" aria-haspopup="dialog"></button>
+  </div>
+  <div class="map-top-left-bar">
+    <div id="map-slot-scale" class="map-scale-slot"></div>
+  </div>
+  <button type="button" class="obs-map-summary" id="obs-map-summary" style="display:none;" title="Tilpass kartet til alle funn" data-i18n-attr="title:map.observations.fit_all_title"></button>
+  <div class="map-thumb-tools">
+    <button type="button" class="back-btn" id="toggle-offline-markers-btn" style="display:none;" title="Skjul eller vis lokalitetsmarkører i offline-modus" data-i18n="map.offline.toggle_markers.hide">📍 Skjul lokaliteter</button>
+    <!-- 6 (øverst): Ny lokalitet -->
+    <button class="add-site-fab" id="add-site-fab" style="display: none;" title="Opprett ny lokasjon" data-i18n-attr="title:map.create_site_heading">+</button>
+    <!-- 5: Kartlagsvelger (Leaflet L.control.layers monteres her) -->
+    <div id="map-slot-layers" class="map-control-slot"></div>
+    <!-- 4: Posisjonsoppdatering (GPS) -->
+    <button type="button" class="gps-recenter-btn" id="gps-recenter-btn" title="Sentrer på min posisjon (GPS)" aria-label="Sentrer på min posisjon">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="7"></circle>
+        <line x1="12" y1="1" x2="12" y2="4"></line>
+        <line x1="12" y1="20" x2="12" y2="23"></line>
+        <line x1="1" y1="12" x2="4" y2="12"></line>
+        <line x1="20" y1="12" x2="23" y2="12"></line>
+      </svg>
+    </button>
+    <!-- 3: Kartzoom + / − (Leaflet L.control.zoom monteres her) -->
+    <div id="map-slot-zoom" class="map-control-slot"></div>
+    <!-- 2: Skjul navn (fire trinn: Alt → Skjul navn → Skjul linjer → Skjul alt → Alt) -->
+    <button type="button" class="back-btn" id="toggle-labels-btn" title="Skjul navnene på lokalitetene" data-i18n="kart.visning.knapp.skjul_navn">🏷️ Skjul navn</button>
+    <!-- 1: Offline-område -->
+    <div id="offline-area-controls" style="display:flex;gap:6px;align-items:center;">
+      <!-- Listeikon for nedlastede offline-områder (kun synlig når områdevalg er åpent) -->
+      <button type="button" class="back-btn" id="offline-areas-list-btn" style="display:none;padding:8px 12px;font-size:16px;min-width:44px;min-height:44px;justify-content:center;" title="Vis nedlastede offline-områder" aria-label="Vis nedlastede offline-områder" data-i18n-attr="title:map.areas_list_btn,aria-label:map.areas_list_btn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="8" y1="6" x2="21" y2="6"></line>
+          <line x1="8" y1="12" x2="21" y2="12"></line>
+          <line x1="8" y1="18" x2="21" y2="18"></line>
+          <line x1="3" y1="6" x2="3.01" y2="6"></line>
+          <line x1="3" y1="12" x2="3.01" y2="12"></line>
+          <line x1="3" y1="18" x2="3.01" y2="18"></line>
+        </svg>
+      </button>
+      <button type="button" class="back-btn" id="toggle-offline-area-btn" title="Velg område på kartet for offline-bruk" data-i18n-attr="title:map.select_area_title">📦 Offline-område</button>
+    </div>
+    <!-- 0 (nederst): Attende -->
+    <a href="/" class="back-btn" id="map-back-btn" data-i18n="settings.back_link">← Tilbake</a>
+  </div>
+
+  <div id="map"></div>
+
+  <!-- Kreditering oppe til venstre i henhold til Kartverkets CC BY 4.0-lisens (skjules når OpenStreetMap er aktiv) -->
+  <div class="map-corner-attribution" id="map-corner-attribution" style="display:none;">
+    <a href="https://www.kartverket.no/" target="_blank" rel="noopener">Kart: © Kartverket</a>
+  </div>
+
+  <!-- Modal: Nedlastede offline-områder (åpnes via listeikonet) -->
+  <div class="offline-download-modal-backdrop" id="downloaded-areas-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="downloaded-areas-title" style="display:none;">
+    <div class="offline-download-modal" style="max-width:440px;text-align:left;max-height:85vh;display:flex;flex-direction:column;padding:18px 20px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;border-bottom:1px solid #e2e8f0;padding-bottom:10px;">
+        <h3 id="downloaded-areas-title" style="margin:0;font-size:17px;font-weight:700;color:#0f172a;display:flex;align-items:center;gap:6px;" data-i18n="map.downloaded_areas_title">
+          📦 Nedlastede områder
+        </h3>
+        <button type="button" class="close-offline-panel-btn" id="close-downloaded-areas-btn" aria-label="Lukk" title="Lukk">✕</button>
+      </div>
+      <div id="downloaded-areas-list" style="overflow-y:auto;display:flex;flex-direction:column;gap:8px;max-height:60vh;padding-right:2px;">
+        <!-- Fylles dynamisk -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Bekreftelsesmodal for sletting av offline-data på kartsiden -->
+  <div id="map-clear-offline-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="map-clear-offline-confirm-title"
+    style="display:none;position:fixed;inset:0;z-index:3500;background:rgba(2,6,23,0.75);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;">
+    <div style="background:#ffffff;color:#0f172a;border:2px solid #ef4444;border-radius:14px;max-width:400px;width:100%;padding:20px;box-shadow:0 20px 40px rgba(0,0,0,0.45);">
+      <h3 id="map-clear-offline-confirm-title" data-i18n="map.html_clear_title" style="margin:0 0 10px 0;font-size:17px;color:#dc2626;">
+        ⚠️ Slett offline-data?
+      </h3>
+      <p data-i18n="map.html_clear_body" style="margin:0 0 16px 0;font-size:14px;line-height:1.45;color:#1e293b;">
+        Er du sikker på at du vil slette alle nedlastede lokaliteter og kartlag? Dette kan ikke angres.
+      </p>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" id="map-clear-offline-cancel-btn" data-i18n="common.cancel"
+          style="padding:9px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:14px;font-weight:500;cursor:pointer;">
+          Avbryt
+        </button>
+        <button type="button" id="map-clear-offline-confirm-btn" data-i18n="settings.storage.clear_confirm_btn"
+          style="padding:9px 14px;border-radius:8px;border:none;background:#dc2626;color:#ffffff;font-weight:600;font-size:14px;cursor:pointer;">
+          Ja, slett offline-data
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ny lokasjon: hint og avbryt -->
+  <div class="pin-drop-hint" id="pin-drop-hint" data-i18n="map.pin_drop_hint">Trykk på kartet for å plassere lokasjon</div>
+  <button class="cancel-pin-btn" id="cancel-pin-btn" data-i18n="common.cancel">Avbryt</button>
+
+  <!-- Opprett-lokasjon-panel (bottom sheet) -->
+  <div class="create-site-panel" id="create-site-panel">
+    <h3 data-i18n="map.create_site_heading">Opprett ny lokasjon</h3>
+    <label for="new-site-name" data-i18n="map.new_site_name_label">Navn</label>
+    <input type="text" id="new-site-name" placeholder="Navn på lokalitet" data-i18n-attr="placeholder:map.new_site_name_placeholder" />
+    <div id="new-site-name-forslag" hidden style="margin:-4px 0 12px;"></div>
+    <label for="new-site-accuracy" data-i18n="index.create_site.accuracy_label">Nøyaktighet</label>
+    <select id="new-site-accuracy">
+      <option value="0" data-i18n="map.html_point_obs">Punktobservasjon</option>
+      <option value="25">25 m</option>
+      <option value="50" selected>50 m</option>
+      <option value="100">100 m</option>
+      <option value="250">250 m</option>
+      <option value="500">500 m</option>
+    </select>
+    <div class="panel-buttons">
+      <button class="btn-cancel" id="panel-cancel-btn" data-i18n="common.cancel">Avbryt</button>
+      <button class="btn-create" id="panel-create-btn" data-i18n="common.create">Opprett</button>
+    </div>
+    <div class="panel-status" id="panel-status"></div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""></script>
+  <script>
+    if (typeof L === 'undefined') {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"><\/script>');
+    }
+  </script>
+    
+  <!-- Leaflet MarkerCluster JS (Lagt til for yting på mobil) -->
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script>
+    if (typeof L !== 'undefined' && typeof L.markerClusterGroup !== 'function') {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js"><\/script>');
+    }
+  </script>
+
+  <!-- Versjonert URL: uten denne kan Cloudflare (max-age=14400 på JS) og nettleserens
+       egen HTTP-cache holde fast på en utdatert map.js i opptil 4 timer etter deploy,
+       selv om siden lastes på nytt — helt til noe endrer selve URL-en. Samme mønster
+       som main.js i index.html. -->
+  <script type="module" src="/js/map.js?v=0.14.2"></script>
+  <script>
+    (function() {
+      var banner = document.getElementById('map-species-group-banner');
+      var backdrop = document.getElementById('species-group-help-backdrop');
+      if (!banner || !backdrop || banner.dataset.helpBound) return;
+      banner.dataset.helpBound = '1';
+      var titleEl = document.getElementById('species-group-help-title');
+      var bodyEl = document.getElementById('species-group-help-body');
+      var okBtn = document.getElementById('species-group-help-ok-btn');
+      var closeHelp = function() { backdrop.style.display = 'none'; };
+      banner.addEventListener('click', function() {
+        var nn = typeof window.__isNynorsk === 'function' ? window.__isNynorsk() : false;
+        if (titleEl) {
+          titleEl.textContent = nn
+            ? 'Kvifor vert berre eigne private lokalitetar viste?'
+            : 'Hvorfor vises bare egne private lokaliteter?';
+        }
+        if (bodyEl) {
+          bodyEl.textContent = nn
+            ? 'Hos Artsobservasjoner kan berre fuglar rapporterast på felles, offentlege lokalitetar. Alle andre artsgrupper (inkludert pattedyr) må rapporterast på dine eigne private lokalitetar.\n\nHar du ikkje ein privat lokalitet der du er no, kan du trykkja på + øvst til høgre for å oppretta ein ny.'
+            : 'Hos Artsobservasjoner kan bare fugler rapporteres på felles, offentlige lokaliteter. Alle andre artsgrupper (inkludert pattedyr) må rapporteres på dine egne private lokaliteter.\n\nHar du ikke en privat lokalitet der du er nå, kan du trykke på + øverst til høyre for å opprette en ny.';
+        }
+        backdrop.style.display = 'flex';
+        if (okBtn) okBtn.focus();
+      });
+      if (okBtn) okBtn.addEventListener('click', closeHelp);
+      backdrop.addEventListener('click', function(e) {
+        if (e.target === backdrop) closeHelp();
+      });
+      document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && backdrop.style.display === 'flex') closeHelp();
+      });
+    })();
+  </script>
+</body>
+</html>

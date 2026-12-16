@@ -1,0 +1,1123 @@
+<!doctype html>
+<html lang="nb">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="apple-touch-startup-image" href="/icon-512.png" />
+    <link rel="preload" as="image" href="/icon-512.png" id="kryss-splash-preload" />
+    <link rel="manifest" href="/manifest.json">
+    <!-- iOS bruker denne som navn under hjemskjerm-ikonet (ikke manifestets
+         short_name). Uten den avleder iOS navnet fra <title> og kutter det.
+         Staging overstyrer verdien server-side, se _send_env_index i server.py. -->
+    <meta name="apple-mobile-web-app-title" content="Kryss" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="darkreader-lock" />
+    <title>Kryss – rask artsregistrering til Artsobservasjoner</title>
+    <meta name="description" content="Rask digital feltnotatbok for artsobservasjoner. Registrer art, antall og aktivitet på sekunder – med enhåndsmodus og offline talesøk. Publiser rett til Artsobservasjoner.no." />
+    <link rel="canonical" href="https://kryss.ifix.no/" />
+    <script type="application/ld+json">
+      {"@context":"https://schema.org","@type":"WebApplication","name":"Kryss","url":"https://kryss.ifix.no/","applicationCategory":"UtilitiesApplication","operatingSystem":"iOS, Android, nettleser","inLanguage":"nb","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"NOK"},"description":"Gratis app for å registrere artsobservasjoner i felt og sende dem rett til Artsobservasjoner.no. Virker uten dekning."}
+    </script>
+    <!-- Deling på sosiale medier -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Kryss" />
+    <meta property="og:locale" content="nb_NO" />
+    <meta property="og:url" content="https://kryss.ifix.no/" />
+    <meta property="og:title" content="Kryss – rask artsregistrering til Artsobservasjoner" />
+    <meta property="og:description" content="Registrer art, antall og aktivitet på sekunder – med enhåndsmodus og offline talesøk. Fungerer offline." />
+    <meta property="og:image" content="https://kryss.ifix.no/img/og-image.png?v=kryss-1" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="style.css?v=0.14.2" />
+    <script>
+      // Husk valgt artsgruppe (f.eks. pattedyr) ved navigering til undersider og tilbake til /
+      (function () {
+        try {
+          var params = new URLSearchParams(window.location.search);
+          var req = (params.get('gruppe') || '').trim();
+          if (req === '8') {
+            localStorage.setItem('activeSpeciesGroup_v1', '8');
+            return;
+          }
+          var saved = (localStorage.getItem('activeSpeciesGroup_v1') || '').trim();
+          if (saved && saved !== '8' && /^\d+$/.test(saved)) {
+            window.location.replace('/arter.html?gruppe=' + encodeURIComponent(saved));
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="page-report">
+    <script src="/js/theme.js?v=0.14.2"></script>
+    <script>
+      (function () {
+        try {
+          var isStandalone = (typeof window.matchMedia === 'function' && (
+            window.matchMedia('(display-mode: standalone)').matches ||
+            window.matchMedia('(display-mode: fullscreen)').matches ||
+            window.matchMedia('(display-mode: minimal-ui)').matches
+          )) || window.navigator.standalone === true ||
+            (typeof document.referrer === 'string' && document.referrer.indexOf('android-app://') === 0);
+          var forcePreview = typeof window.location.search === 'string' && window.location.search.indexOf('splash=1') !== -1;
+          if (!isStandalone && !forcePreview) return;
+          if (!forcePreview && window.sessionStorage && window.sessionStorage.getItem('kryss_launch_splash_v1') === '1') return;
+          if (window.sessionStorage) window.sessionStorage.setItem('kryss_launch_splash_v1', '1');
+          var el = document.createElement('div');
+          el.id = 'kryss-launch-splash';
+          el.className = 'kryss-launch-splash';
+          el.setAttribute('aria-hidden', 'true');
+          el.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#ffffff;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0;margin:0;opacity:1;transition:opacity 500ms ease-in;';
+          var preload = document.getElementById('kryss-splash-preload');
+          var img = document.createElement('img');
+          img.decoding = 'sync';
+          img.src = (preload && preload.getAttribute('href')) || '/icon-512.png';
+          img.alt = 'Kryss';
+          img.style.cssText = 'width:min(62vw,220px);height:min(62vw,220px);max-width:none;max-height:none;flex-shrink:0;object-fit:contain;display:block;transform:scale(1);filter:blur(0px);opacity:1;transform-origin:center center;transition:transform 500ms ease-in,filter 500ms ease-in,opacity 500ms ease-in;will-change:transform,filter,opacity;';
+          el.appendChild(img);
+          document.body.appendChild(el);
+          setTimeout(function () {
+            el.style.pointerEvents = 'none';
+            img.style.transform = 'scale(1.65)';
+            img.style.filter = 'blur(12px)';
+            img.style.opacity = '0';
+            el.style.opacity = '0';
+            setTimeout(function () {
+              if (el.parentNode) el.parentNode.removeChild(el);
+            }, 520);
+          }, 1500);
+        } catch (e) {}
+      })();
+    </script>
+    <div class="shell shell-main">
+      <div class="card">
+        <header class="app-header">
+          <div class="title">
+            <span class="app-logo-badge"><img src="/img/vipe-logo.png" alt="Kryss"></span>
+            <span id="app-title" style="cursor:default;user-select:none;">Kryss</span>
+            <!-- Teksten bor i sin egen span fordi updateModeUI() skriver den ved hvert
+                 modusbytte — satte den textContent på selve pillen, ville
+                 bytte-ikonet blitt slettet med det samme. -->
+            <button type="button" class="pill mode-pill" id="mode-pill" title="Klikk for å bytte mellom Felt og Etterregistrering" aria-label="Modus: Felt. Trykk for å bytte til Etterregistrering."><span id="mode-pill-text">Felt</span><span class="mode-pill-short" aria-hidden="true">Etterreg.</span><svg class="mode-pill-swap" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5h14"/><path d="M13.5 4.5 17.5 8.5 13.5 12.5"/><path d="M21 15.5H7"/><path d="M10.5 11.5 6.5 15.5 10.5 19.5"/></svg></button>
+            <button type="button" class="pill offline-toggle-pill" id="offline-mode-toggle" title="Bytt mellom Online, Hybrid og Offline-modus" aria-pressed="mixed" aria-label="Nettverksmodus: Hybrid. Trykk for å bytte til Offline."><span id="offline-mode-toggle-text"></span></button>
+            <script>
+              (function() {
+                var mode = 'hybrid';
+                try {
+                  var raw = (localStorage.getItem('network_mode_v1') || '').trim().toLowerCase();
+                  if (raw === 'online' || raw === 'hybrid' || raw === 'offline') {
+                    mode = raw;
+                  } else if (localStorage.getItem('offline_mode_v1') === '1') {
+                    mode = 'offline';
+                    localStorage.setItem('network_mode_v1', 'offline');
+                  } else {
+                    mode = 'hybrid';
+                    localStorage.setItem('network_mode_v1', 'hybrid');
+                  }
+                } catch (e) {}
+                // Klassisk <script>, kjører før modulgrafen (se theme.js for
+                // samme begrunnelse) - kan ikke importere t(), derfor
+                // window.__isNynorsk() direkte her.
+                var nn = typeof window.__isNynorsk === 'function' ? window.__isNynorsk() : false;
+                var toggleBtn = document.getElementById('offline-mode-toggle');
+                var toggleText = document.getElementById('offline-mode-toggle-text');
+                if (toggleBtn) {
+                  toggleBtn.dataset.networkMode = mode;
+                  if (mode === 'offline') {
+                    if (toggleText) toggleText.textContent = 'Offline';
+                    toggleBtn.className = 'pill offline-toggle-pill is-offline';
+                    toggleBtn.setAttribute('aria-pressed', 'true');
+                    toggleBtn.setAttribute('aria-label', nn ? 'Nettverksmodus: Offline. Trykk for å byta til Online.' : 'Nettverksmodus: Offline. Trykk for å bytte til Online.');
+                    toggleBtn.title = nn ? 'Nettverksmodus: Offline (berre lokalt mellomlager). Trykk for å byta til Online.' : 'Nettverksmodus: Offline (kun lokalt mellomlager). Trykk for å bytte til Online.';
+                  } else if (mode === 'online') {
+                    if (toggleText) toggleText.textContent = 'Online';
+                    toggleBtn.className = 'pill offline-toggle-pill is-online';
+                    toggleBtn.setAttribute('aria-pressed', 'false');
+                    toggleBtn.setAttribute('aria-label', nn ? 'Nettverksmodus: Online. Trykk for å byta til Hybrid.' : 'Nettverksmodus: Online. Trykk for å bytte til Hybrid.');
+                    toggleBtn.title = nn ? 'Nettverksmodus: Online (hentar alltid ferskaste data). Trykk for å byta til Hybrid.' : 'Nettverksmodus: Online (henter alltid ferskeste data). Trykk for å bytte til Hybrid.';
+                  } else {
+                    if (toggleText) toggleText.textContent = 'Hybrid';
+                    toggleBtn.className = 'pill offline-toggle-pill is-hybrid';
+                    toggleBtn.setAttribute('aria-pressed', 'mixed');
+                    toggleBtn.setAttribute('aria-label', nn ? 'Nettverksmodus: Hybrid. Trykk for å byta til Offline.' : 'Nettverksmodus: Hybrid. Trykk for å bytte til Offline.');
+                    toggleBtn.title = nn ? 'Nettverksmodus: Hybrid (lokalt mellomlager fyrst, nettverk ved behov). Trykk for å byta til Offline.' : 'Nettverksmodus: Hybrid (lokalt mellomlager først, nettverk ved behov). Trykk for å bytte til Offline.';
+                  }
+                }
+                var fellesturHeaderBtn = document.getElementById('fellestur-header-btn');
+                if (fellesturHeaderBtn) {
+                  var isOff = mode === 'offline';
+                  if (isOff) {
+                    fellesturHeaderBtn.classList.add('is-offline-disabled');
+                    fellesturHeaderBtn.setAttribute('aria-disabled', 'true');
+                    fellesturHeaderBtn.title = nn ? 'Fellestur: Ikkje tilgjengeleg i offline-modus!' : 'Fellestur: Ikke tilgjengelig i offline-modus!';
+                  } else {
+                    fellesturHeaderBtn.classList.remove('is-offline-disabled');
+                    fellesturHeaderBtn.setAttribute('aria-disabled', 'false');
+                    fellesturHeaderBtn.removeAttribute('title');
+                  }
+                }
+              })();
+            </script>
+          </div>
+          <div class="header-actions">
+            <a href="/profil.html" id="ao-status-dot" class="ao-status-dot" aria-label="Ikke innlogget mot Artsobservasjoner. Trykk for å logge inn.">Logg inn</a>
+            <!-- Skjult til oppdaterAoMeldingBadge() i main.js finner uleste
+                 meldinger/varsler hos AO (se docs/ao-meldinger.md). Blå badge,
+                 ikke rød — rødt er reservert for feiltilstander andre steder
+                 i appen, og dette er en nøytral opplysning. Unntatt fra
+                 mobil-skjulingen under (header-actions > a) fordi dette er
+                 nøyaktig den typen hint som skal synes i felt, ikke gjemmes
+                 bak ⋯-menyen. -->
+            <a href="/artsobservasjoner.html#ao-messages-section" id="ao-mail-link" class="header-mail-link" style="display:none;color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; transition: all 0.2s; align-items: center;" title="Meldinger fra Artsobservasjoner" aria-label="Meldinger fra Artsobservasjoner" data-i18n-attr="title:index.mail_link_title,aria-label:index.mail_link_title" onmouseover="this.style.color='var(--accent)'; this.style.background='var(--accent-soft)'" onmouseout="this.style.color='var(--muted)'; this.style.background='transparent'">✉️<span id="ao-mail-badge-count" class="header-mail-badge"></span></a>
+            <button type="button" class="species-group-toggle" id="species-group-trigger" aria-pressed="false" aria-label="Artsgruppe: Fugl. Trykk for å bytte artsgruppe." title="Artsgruppe: Fugl – trykk for å bytte artsgruppe"><span id="species-group-icon" aria-hidden="true">🦉</span></button>
+            <!-- Varsler fikk eget ikon fordi siden ellers bare var å finne under
+                 Innstillinger og Hjelp, og ingen lette der. Står foran 📖/⚙️ og
+                 er, som ✉️, unntatt mobil-skjulingen. Blir raden for smal, flytter
+                 header-plass.js den inn i ⋯-menyen (trinn 3) før nettverksordet går. -->
+            <a href="/varsler.html" id="varsler-header-btn" aria-label="Varsler er av – trykk for å slå på" style="color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; transition: all 0.2s; display: flex; align-items: center;" title="Varsler er av – trykk for å slå på" onmouseover="this.style.color='var(--accent)'; this.style.background='var(--accent-soft)'" onmouseout="this.style.color='var(--muted)'; this.style.background='transparent'">🔕</a>
+            <a href="/help.html" aria-label="Hjelp" data-i18n-attr="aria-label:index.help_link,title:index.help_link" style="color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; transition: all 0.2s; display: flex; align-items: center;" title="Hjelp" onmouseover="this.style.color='var(--accent)'; this.style.background='var(--accent-soft)'" onmouseout="this.style.color='var(--muted)'; this.style.background='transparent'">📖</a>
+            <a href="/settings.html" aria-label="Innstillinger" data-i18n-attr="aria-label:settings.title,title:settings.title" style="color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; transition: all 0.2s; display: flex; align-items: center;" title="Innstillinger" onmouseover="this.style.color='var(--accent)'; this.style.background='var(--accent-soft)'" onmouseout="this.style.color='var(--muted)'; this.style.background='transparent'">⚙️</a>
+            <!-- ⋯ står sist i raden, der en overflytsmeny hører hjemme: den
+                 samler det som ikke har fått eget ikon, og skal ikke dele
+                 ikonrekka i to. På mobil skjules ikonlenkene og menyen
+                 overtar innholdet deres, og den er da siste element uansett. -->
+            <details class="header-menu" id="header-menu">
+              <summary aria-label="Meny" title="Meny" data-i18n-attr="aria-label:index.menu,title:index.menu"><span aria-hidden="true">⋯</span></summary>
+              <nav class="header-menu-links" aria-label="Hovedmeny" data-i18n-attr="aria-label:index.nav_aria">
+                <button type="button" id="arbeidsliste-overfor" hidden data-i18n="index.arbeidsliste.overfor">Fortsett på en annen enhet</button>
+                <button type="button" id="arbeidsliste-hent" data-i18n="index.arbeidsliste.hent">Hent liste fra en annen enhet</button>
+                <button type="button" id="arbeidsliste-lokal" hidden data-i18n="index.arbeidsliste.lokal">Åpne innhentet liste</button>
+                <!-- Kun i ⋯-menyen, bevisst uten eget ikon i header-actions-raden
+                     ved siden av — en side man sjelden trenger (meldinger,
+                     arts-/lokalitetsoversikt) skal ikke koste en hel rad i hver
+                     eneste økt, samme begrunnelse som for Fellestur under.
+                     Derfor <button> og ikke <a>: `.header-menu-links > a` er
+                     skjult på desktop (den antar en lenke har sitt eget ikon i
+                     header-actions fra før, se CSS), men knapper vises alltid. -->
+                <button type="button" id="artsobservasjoner-nav-btn"><span class="header-menu-icon" aria-hidden="true"><img src="/img/ao-favicon.png" width="18" height="18" alt="" style="display:block;border-radius:3px;"></span><span data-i18n="main.nav.artsobservasjoner">Artsobservasjoner</span></button>
+                <!-- Fellestur sto før som eget ikon i raden, men brukes sjelden og
+                     ligger nå bare her, også på PC (klassen alltid-i-meny). Ikonet er
+                     tre hoder, ikke 👥, som allerede betyr «Medobservatører» i ②.
+                     id-en beholdes: main.js og inline-scriptet over sperrer den i
+                     offline-modus. -->
+                <a href="/fellestur.html" id="fellestur-header-btn" class="alltid-i-meny"><span class="header-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg></span><span data-i18n="main.nav.fellestur">Fellestur</span></a>
+                <a href="/varsler.html" class="varsler-meny-lenke"><span class="header-menu-icon" aria-hidden="true" id="varsler-meny-ikon">🔕</span><span data-i18n="index.varsler_link">Varsler</span></a>
+                <a href="/help.html"><span class="header-menu-icon" aria-hidden="true">📖</span><span data-i18n="index.help_link">Hjelp</span></a>
+                <a href="/settings.html"><span class="header-menu-icon" aria-hidden="true">⚙️</span><span data-i18n="settings.title">Innstillinger</span></a>
+              </nav>
+            </details>
+          </div>
+        </header>
+        <!-- Statusboble for talekommandoer (flyttes til body av js/tale.js) -->
+        <div id="tale-boble" class="tale-boble" role="status" aria-live="polite" hidden></div>
+        <script type="module">
+          // Toppraden trappes ned bare så mye som faktisk trengs. Se
+          // header-plass.js for hvorfor dette ikke kan gjøres i ren CSS.
+          import { tilpassHeader } from '/js/header-plass.js?v=v1.75.5';
+
+          const appHeader = document.querySelector('.app-header');
+
+          // Måler vi mens vi selv skriver data-komprimering, måler vi oss selv
+          // i ring. Flagget er enklere og sikrere enn å filtrere observatørens
+          // poster, som kommer i blandede batcher.
+          let maaler = false;
+          let planlagt = false;
+          // finnTrinn() (kalt av tilpassHeader) skriver data-komprimering på
+          // HVERT kandidat-trinn den prøver under selve søket, ikke bare på
+          // resultatet - hver av disse mellomliggende skrivingene når
+          // observatøren under som en ekte attributtendring, siden maaler
+          // alltid er false igjen (synkron try/finally er ferdig) når
+          // nettleseren leverer MutationObserver-microtasken. Uten filteret
+          // under utløste målingen seg selv på nytt for hvert eget skritt i
+          // søket den nettopp gjorde.
+          const observer = new MutationObserver((records) => {
+            const relevant = records.some(
+              (r) =>
+                !(
+                  r.type === 'attributes' &&
+                  r.target === appHeader &&
+                  r.attributeName === 'data-komprimering'
+                )
+            );
+            if (relevant) maal();
+          });
+          const maal = () => {
+            if (maaler || planlagt) return;
+            planlagt = true;
+            // Neste frame, ikke om 50 ms: main.js skriver kontoteksten rett
+            // etter at vi har målt første gang, og en debounce der ville latt
+            // headeren stå for bred i et synlig øyeblikk.
+            requestAnimationFrame(() => {
+              planlagt = false;
+              maaler = true;
+              try {
+                tilpassHeader(appHeader);
+                observer.takeRecords();
+              } finally {
+                maaler = false;
+              }
+            });
+          };
+
+          // Første måling synkront, så raden aldri vises ukomprimert.
+          tilpassHeader(appHeader);
+          window.addEventListener('resize', maal);
+          window.addEventListener('orientationchange', maal);
+
+          // Modusbytte og nettverksbytte endrer tekstbredden uten å endre
+          // viewporten, og main.js fyller kontoteksten etter at vi har målt -
+          // resize alene er altså ikke nok. En observatør slipper å kjenne
+          // hver enkelt knapp.
+          observer.observe(appHeader, {
+            subtree: true, childList: true, characterData: true, attributes: true,
+          });
+
+          // Webfonter kan lande etter første måling og endre tekstbredden.
+          if (document.fonts && document.fonts.ready) document.fonts.ready.then(maal).catch(() => {});
+        </script>
+        <script>
+          // Details gir tastaturstyring også i eldre Safari. Lukk i tillegg
+          // ved trykk utenfor og Escape, uten å stjele fokus fra skjemaet.
+          const headerMenu = document.getElementById('header-menu');
+          document.addEventListener('pointerdown', (event) => {
+            if (headerMenu && !headerMenu.contains(event.target)) headerMenu.open = false;
+          });
+          document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && headerMenu && headerMenu.open) {
+              headerMenu.open = false;
+              headerMenu.querySelector('summary')?.focus();
+            }
+          });
+        </script>
+
+        <!-- Vises kun når en fellestur er aktiv på denne enheten -->
+        <div id="fellestur-banner" style="display:none;flex-direction:column;gap:6px;background:var(--accent-soft);border:1px solid var(--accent);border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:0.85em;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span><span data-i18n="index.fellestur_banner.prefix">👥 På fellestur: </span><strong id="fellestur-banner-navn"></strong><span data-i18n="index.fellestur_banner.suffix"> — det du registrerer havner i den delte loggen</span></span>
+            <span style="display:flex;gap:10px;align-items:center;white-space:nowrap;">
+              <a href="/fellestur.html" data-i18n="index.see_log" style="color:var(--accent);text-decoration:none;font-weight:600;">Se logg</a>
+              <button type="button" id="fellestur-forlat-btn" data-i18n="index.fellestur_banner.leave" style="background:none;border:none;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:1em;padding:0;">Forlat</button>
+            </span>
+          </div>
+          <div id="fellestur-avsluttet-varsel" style="display:none;color:#f87171;font-weight:600;"></div>
+        </div>
+
+        <!-- Kompakt festet linje som viser aktiv plass (vises når plass er valgt) -->
+        <div id="loc-pinned" class="loc-pinned" style="display:none;">
+          <button type="button" id="loc-pinned-label" class="loc-pinned-label" title="Trykk for å bytte plass" data-i18n-attr="title:index.loc.pinned_label_title">
+            <span class="loc-pinned-pin" aria-hidden="true">📍</span>
+            <span id="loc-pinned-name" class="loc-pinned-name"></span>
+            <span id="loc-pinned-visit" class="loc-pinned-visit" style="display:none;"></span>
+          </button>
+          <button type="button" id="loc-pinned-map-btn" class="loc-pinned-map-btn" aria-label="Åpne kart" title="Åpne kart" data-i18n-attr="aria-label:index.map_open,title:index.map_open"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg></button>
+          <button type="button" id="loc-change-btn" class="loc-change-btn" data-i18n="index.loc.change_btn">Bytt lokasjon</button>
+        </div>
+
+        <div class="tablet-layout">
+        <div class="tablet-input-column">
+
+        <fieldset class="section-main section-lokasjon">
+          <legend data-i18n="index.loc.legend">① Lokasjon</legend>
+
+          <!-- Full lokasjonskontroll (skjules når plass er valgt / kollapset) -->
+          <div id="loc-full">
+          <div id="loc-status-row" style="display:flex;align-items:center;gap:5px;margin-bottom:6px;min-height:16px;">
+            <span class="loc-dot" id="loc-dot" style="width:8px;height:8px;"></span>
+            <span id="loc-text" style="font-size:0.75em;color:var(--muted);line-height:1.2;"></span>
+          </div>
+          <div id="gps-controls-row" class="row" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:0;">
+            <button class="icon-btn" id="loc-btn" title="Finn AO-lokaliteter nær posisjonen din" data-i18n-attr="title:index.loc.btn_title" style="font-size:0.9em;padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--accent-soft);color:var(--text);transition:all 0.2s;display:flex;align-items:center;gap:4px;height:32px;">
+              <span style="font-size:0.85em;font-weight:500;" data-i18n="index.loc.btn_label">📍 Hent lokasjoner</span>
+            </button>
+            <style>
+              #loc-btn {
+                border: 2px solid var(--accent) !important;
+                border-radius: 8px !important;
+                background: var(--accent-soft) !important;
+                color: var(--text) !important;
+                padding: 7px 18px !important;
+                box-shadow: 0 2px 8px rgba(59,130,246,0.10);
+                font-size: 1em !important;
+                height: 38px !important;
+                cursor: pointer;
+              }
+
+              /* Mobile: hold knapperaden på én linje uten å krympe teksten uleselig */
+              @media (max-width: 420px) {
+                #gps-controls-row { flex-wrap: nowrap !important; }
+                #loc-btn { padding: 6px 12px !important; font-size: 0.9em !important; }
+                #loc-btn span { display: inline-block !important; font-size: 0.85em !important; }
+                .loc-dot { width:8px !important; height:8px !important; margin-right:6px !important; }
+                .row .icon-btn { height:34px !important; }
+              }
+            </style>
+            <button class="icon-btn" id="loc-map-btn" aria-label="Åpne kart" title="Åpne kart" data-i18n-attr="aria-label:index.map_open,title:index.map_open" style="font-size:1.5em;padding:6px 10px;border:2px solid var(--accent);border-radius:8px;background:var(--accent-soft);color:var(--text);height:38px;min-width:46px;transition:all 0.2s;box-shadow:0 2px 8px rgba(59,130,246,0.10);">🗺️<span id="loc-map-btn-label" style="font-size:0.8rem;font-weight:600;margin-left:6px;vertical-align:middle;">Kart</span></button>
+            <button class="icon-btn" id="create-site-btn" aria-label="Opprett ny AO-lokasjon" title="Opprett ny AO-lokasjon" data-i18n-attr="aria-label:index.create_site.btn_title,title:index.create_site.btn_title" style="font-size:1.3em;padding:6px 10px;border:2px solid var(--accent);border-radius:8px;background:var(--accent-soft);color:var(--text);height:38px;min-width:46px;transition:all 0.2s;display:none;box-shadow:0 2px 8px rgba(59,130,246,0.10);">➕</button>
+          </div>
+          <div id="radius-row" class="radius-row" style="display:none;">
+            <label for="ao-size">Radius</label>
+            <input
+              type="range"
+              id="ao-size"
+              min="500"
+              max="3000"
+              step="100"
+              value="1000"
+              title="Søkeradius (500 m – 3 km)"
+              data-i18n-attr="title:index.ao_size_title"
+            />
+            <span id="ao-size-value" class="radius-value">1 km</span>
+          </div>
+          <div class="loc-sort-row" id="loc-sort-row" role="radiogroup" aria-label="Sortering av lokasjonsforslag" data-i18n-attr="aria-label:index.loc.sort_group_aria" style="display:none;">
+            <span class="loc-sort-label">Sortering</span>
+            <button type="button" id="loc-sort-standard" class="loc-sort-btn" role="radio" aria-checked="false" title="Gruppert etter type: egne private, superlokasjon, offentlig, andres private — nærmest først innad i hver gruppe" data-i18n-attr="title:index.loc.sort_standard_title">Gruppert</button>
+            <button type="button" id="loc-sort-avstand" class="loc-sort-btn" role="radio" aria-checked="true" title="Kun avstand, uansett type lokasjon" data-i18n-attr="title:index.loc.sort_distance_title">Avstand</button>
+          </div>
+          <div class="row" style="margin-top:10px;position:relative;">
+            <label for="place" data-i18n="index.loc.place_label">Stedsnavn</label>
+            <div class="input-wrap tale-felt-wrap har-tale-knapp">
+              <input
+                type="text"
+                id="place"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                placeholder="F.eks. Osen, Herdla …"
+                data-i18n-attr="placeholder:index.loc.place_placeholder"
+              />
+              <button type="button" class="tale-knapp" data-tale-felt="lokasjon" aria-label="Talesøk etter lokalitet" title="Si lokalitetsnavn for lokalt søk" data-i18n-attr="aria-label:tale.btn_location_aria,title:tale.btn_location_title">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
+              </button>
+            </div>
+            <!-- AO-lokasjoner custom dropdown (kun div) -->
+            <div id="ao-sites-dropdown" class="ao-sites-dropdown-list" style="display:none;"></div>
+            <div class="result-empty" id="ao-sites" style="display:none; margin-top:4px;"></div>
+          </div>
+          </div><!-- /loc-full -->
+        </fieldset>
+
+        <fieldset class="section-main section-observasjon" style="margin:0 0 16px 0;padding:0 6px 12px 6px;box-sizing:border-box;">
+          <legend>② Registrer art</legend>
+          <!-- TODO: Skjul status-raden til søk faktisk pågår. Vis kun når brukeren har begynt å skrive (>0 tegn). -->
+          <div class="status-row" style="display:none;">
+            <div class="status-left">
+              <span class="status-dot" id="status-dot"></span>
+              <span id="status-text" data-i18n="species.ready">Klar for søk</span>
+            </div>
+            <div class="badge" id="result-count" data-i18n="index.hits_zero">0 treff</div>
+          </div>
+
+          <div id="art-antall-row" style="display:flex;gap:8px;margin-top:10px;align-items:flex-end;">
+            <div style="flex:1;min-width:0;">
+              <label for="search" style="display:block;">Art</label>
+              <div class="input-wrap tale-felt-wrap har-tale-knapp" style="display:flex;align-items:center;gap:8px;">
+                <span class="search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg></span>
+                <input
+                  type="text"
+                  id="search"
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  placeholder="Skriv artsnavn her …"
+                  data-i18n-attr="placeholder:index.search_placeholder"
+                  style="flex:1;"
+                />
+                <button type="button" class="tale-knapp" data-tale-felt="art" aria-label="Talesøk etter art eller underart" title="Si artsnavn eller underart for lokalt søk" data-i18n-attr="aria-label:tale.btn_species_aria,title:tale.btn_species_title">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
+                </button>
+              </div>
+            </div>
+            <div style="width:80px;flex-shrink:0;">
+              <label for="count" style="display:block;" data-i18n="index.em.count_label">Antall</label>
+              <input
+                type="number"
+                id="count"
+                min="1"
+                step="1"
+                inputmode="numeric"
+                pattern="[0-9]*"
+                value="1"
+                placeholder="1"
+                disabled
+                autocomplete="off"
+                style="width:100%;"
+              />
+            </div>
+          </div>
+          <!-- «Vis underarter» i venstre kolonne. «ca» og «ukjent antall» i høyre
+               kolonne, stablet rett under ANTALL-feltet (begge bak sin egen
+               innstillingsbryter i settings.html, av som standard — skjult med
+               mindre brukeren selv har slått dem på). Samme kolonnebredder som
+               rada over (flex:1 + 80px), så høyre kolonne flukter med antallsfeltet. -->
+          <div style="display:flex;align-items:flex-start;gap:8px;margin-top:2px;">
+            <div style="flex:1;min-width:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <label style="font-size:0.75em;color:#b0b0b0;display:flex;align-items:center;gap:2px;user-select:none;margin:0;">
+                <input type="checkbox" id="include-subtaxa" style="margin:0 4px 0 0;vertical-align:middle;" />
+                <span data-i18n="index.show_subtaxa">Vis underarter</span>
+              </label>
+              <span id="subtaxa-offline-warning" data-i18n="index.not_in_offline" style="display:none;font-size:0.75em;color:#eab308;line-height:1;">
+                ⚠️ Ikke i offline
+              </span>
+            </div>
+            <div style="min-width:80px;flex-shrink:0;display:flex;flex-direction:column;gap:2px;">
+              <!-- Vist via JS kun når «Tillat estimert antall» er på i innstillingene. -->
+              <label id="count-estimated-row" style="display:none;font-size:0.75em;color:#b0b0b0;align-items:center;gap:2px;user-select:none;margin:0;" title="Legger automatisk til kommentaren «Estimert antal»" data-i18n-attr="title:index.count_estimated_title">
+                <input type="checkbox" id="count-estimated" style="margin:0 2px 0 0;vertical-align:middle;" />
+                ca
+              </label>
+              <!-- Vist via JS kun når «Tillat ukjent antall» er på i innstillingene
+                   (av som standard). Sticky gjennom sesjonen — nullstilles IKKE per
+                   observasjon som «ca» gjør, se observation-commit.js. -->
+              <label id="count-unknown-row" style="display:none;font-size:0.75em;color:#b0b0b0;align-items:center;gap:2px;flex-wrap:wrap;user-select:none;margin:0;" title="Antall-feltet kan stå tomt for denne registreringen" data-i18n-attr="title:index.count_unknown_title">
+                <input type="checkbox" id="count-unknown" style="margin:0 4px 0 0;vertical-align:middle;" />
+                <span data-i18n="index.count_unknown_label">Ukjent antall</span>
+                <span class="ao2-tag-wrap"><span class="ao2-badge" data-i18n="ao2.badge">AO2</span><button type="button" class="ao2-help-btn" data-ao2-help="unknownCount" data-i18n-attr="aria-label:ao2.help_aria" aria-label="Mer informasjon om AO2-felt">?</button></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="results-anchor">
+            <div class="results" id="results" role="listbox" aria-label="Arter" data-i18n-attr="aria-label:index.results_aria"></div>
+          </div>
+          <div class="result-empty" id="empty-msg" data-i18n="species.min_two_chars" style="display:none;">Ingen treff ennå. Skriv minst 2 tegn.</div>
+          <div class="rarity-warning" id="rarity-warning" style="display:none;" role="status" aria-live="polite">
+            <span class="rarity-warning-icon">⚠️</span>
+            <div class="rarity-warning-text">
+              <strong id="rarity-warning-header"></strong>
+              <div id="rarity-warning-body"></div>
+            </div>
+          </div>
+          <p id="registration-locked-hint" class="registration-hint" data-i18n="registration.locked_hint">Velg art for å aktivere feltene.</p>
+          <div class="row" style="margin-top:12px;display:flex;gap:8px;">
+            <div style="flex:1;">
+              <label for="age" style="font-size:0.8em;color:var(--muted);" data-i18n="index.field.age">Alder</label>
+              <select id="age" disabled style="width:100%;">
+                <option value="" data-i18n="index.common.not_specified">Ikke oppgitt</option>
+                <option value="Adult">Adult</option>
+                <option value="Egg">Egg</option>
+                <option value="Pulli">Pulli</option>
+                <option value="1K">1K</option>
+                <option value="1K+">1K+</option>
+                <option value="2K">2K</option>
+                <option value="2K+">2K+</option>
+                <option value="2K-">2K-</option>
+                <option value="3K">3K</option>
+                <option value="3K+">3K+</option>
+                <option value="3K-">3K-</option>
+                <option value="4K">4K</option>
+                <option value="4K+">4K+</option>
+                <option value="4K-">4K-</option>
+                <option value="5K">5K</option>
+                <option value="5K+">5K+</option>
+                <option value="5K-">5K-</option>
+                <option value="6K">6K</option>
+                <option value="6K+">6K+</option>
+                <option value="6K-">6K-</option>
+                <option value="7K">7K</option>
+                <option value="7K+">7K+</option>
+                <option value="7K-">7K-</option>
+              </select>
+            </div>
+            <div style="flex:1;">
+              <label for="gender" style="font-size:0.8em;color:var(--muted);" data-i18n="index.field.gender">Kjønn</label>
+              <select id="gender" disabled style="width:100%;">
+                <option value="" data-i18n="index.common.not_specified">Ikke oppgitt</option>
+                <option value="Hann" data-i18n="index.common.gender_hann">Hann</option>
+                <option value="Hunn" data-i18n="index.common.gender_hunn">Hunn</option>
+                <option value="Hunnfarget" data-i18n="index.common.gender_hunnfarget">Hunnfarget</option>
+                <option value="I par" data-i18n="index.common.gender_i_par">I par</option>
+              </select>
+            </div>
+          </div>
+          <div id="gender-pair-hint" style="display:none;margin-top:4px;font-size:0.78em;color:#f59e0b;line-height:1.3;" role="status" aria-live="polite"></div>
+          <div class="row" style="margin-top:12px;margin-bottom:4px;">
+            <label>Aktivitet</label>
+            <div id="activity-pills" class="activity-pills"></div>
+            <div class="activity-input-row section-aktivitet">
+              <select id="activity" disabled></select>
+              <button
+                type="button"
+                id="activity-submit"
+                class="activity-submit-btn"
+                title="Registrer observasjon (Enter)"
+                disabled
+              >
+                ✓
+              </button>
+              <button
+                type="button"
+                id="extra-fields-open-btn"
+                class="activity-submit-btn activity-submit-btn-secondary"
+                title="Flere felt (usikker artsbestemming, privat kommentar m.m.) for neste registrering"
+                aria-label="Flere felt for neste registrering"
+                data-i18n-attr="title:index.extra_open_title,aria-label:index.extra_open_aria"
+              >
+                <!-- ☰ er hamburgerikonet og leses som «meny/navigasjon». Denne
+                     knappen åpner ekstra AO-felt for NESTE registrering, som er
+                     en handling, ikke en meny. Tre prikker er den etablerte
+                     «flere valg»-formen. SVG, ikke «⋯»-tegnet: ellipsen
+                     renderes tynn og vertikalt ustabilt på tvers av
+                     plattformer i denne størrelsen. -->
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <button type="button" class="btn medobs-link" id="medobs-open-btn" data-i18n="index.medobs.modal_heading">👥 Medobservatører</button>
+          </div>
+
+          <!-- Dato/tid-felt for etterregistreringsmodus (skjult som default) -->
+          <div class="row datetime-fields" id="datetime-fields" style="display:none;">
+            <label class="datetime-title">Dato og tid</label>
+            <div class="datetime-grid">
+              <div class="datetime-field datetime-date-field">
+                <input type="date" id="obs-date" />
+              </div>
+              <div class="datetime-field">
+                <label for="obs-time" data-i18n="index.time_from">Fra</label>
+                <input type="time" id="obs-time" placeholder="Valgfri" data-i18n-attr="placeholder:index.time_optional" />
+              </div>
+              <div class="datetime-field">
+                <label for="obs-time-to">Til</label>
+                <input type="time" id="obs-time-to" placeholder="Valgfri" data-i18n-attr="placeholder:index.time_optional" />
+              </div>
+            </div>
+          </div>
+        </fieldset>
+
+        </div><!-- /tablet-input-column -->
+
+        <div class="tablet-list-column">
+        <fieldset class="section-main section-liste">
+          <legend>③ Lista di<span id="obs-list-count"></span></legend>
+          <div class="obs-list-toolbar" id="obs-list-toolbar" style="display:none;">
+            <button type="button" class="obs-map-all-btn" id="show-all-on-map-btn" title="Vis alle lokaliteter med funn på kart" data-i18n-attr="title:observations.show_all_on_map_title">
+              <span aria-hidden="true">🗺️</span>
+              <span data-i18n="observations.show_all_on_map">Vis alle på kart</span>
+            </button>
+          </div>
+          <div class="obs-list" id="obs-list"></div>
+        </fieldset>
+
+        <fieldset class="section-main section-handlinger">
+          <legend>④ Send inn</legend>
+          <p id="fellestur-sperre-hint" style="display:none;font-size:0.85em;color:var(--muted);margin:0 0 10px;line-height:1.4;">
+            <span id="fellestur-sperre-before" data-i18n="index.fellestur_sperre.before">👥 Du er på en fellestur — sending til AO gjøres samlet av én person via</span>
+            <a id="fellestur-sperre-link" href="/fellestur.html" style="color:var(--accent);" data-i18n="index.fellestur_sperre.link">Fellestur-siden</a>
+            <span id="fellestur-sperre-after" data-i18n="index.fellestur_sperre.after">når turen er ferdig, ikke herfra (ellers kan flere sende det samme).</span>
+          </p>
+          <p id="send-empty-hint" style="display:none;font-size:0.85em;color:var(--muted);margin:0 0 10px;line-height:1.4;" data-i18n="observations.send_empty_hint">
+            Registrer minst én observasjon først — da kan du publisere til AO eller dele funnene herfra.
+          </p>
+          <div class="export-row">
+            <div id="ao-direct-row" style="display:none;">
+              <div id="ao-queue-hint" style="display:none;margin-bottom:8px;padding:8px 10px;border-radius:8px;font-size:0.82rem;line-height:1.4;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.3);"></div>
+              <button class="btn btn-primary-action" id="ao-direct-btn" disabled>
+                <span>📡</span>
+                <span data-i18n="index.ao_direct_btn">Publiser på AO</span>
+              </button>
+              <label style="font-size:0.8em;color:#b0b0b0;display:flex;align-items:center;gap:4px;user-select:none;margin:6px 0 0;" title="Hopper over spørsmålet om å tømme lista, og tømmer den automatisk med en gang sendingen er bekreftet vellykket" data-i18n-attr="title:index.ao_direct_auto_clear_title">
+                <input type="checkbox" id="ao-direct-auto-clear" style="margin:0 2px 0 0;vertical-align:middle;" />
+                <span data-i18n="index.ao_direct_auto_clear">Tøm listen automatisk ved vellykket sending</span>
+              </label>
+<div id="ao-direct-status" style="display:none;margin-top:8px;padding:10px;border-radius:8px;font-size:0.9rem;"></div>
+            </div>
+            <!-- CTA for ikke-innloggede: viser at direkte publisering finnes -->
+            <a href="/profil.html" class="btn btn-primary-action" id="ao-login-cta" style="display:none;text-decoration:none;">
+              <span>📡</span>
+              <span id="ao-login-cta-text" data-i18n="index.ao_login_cta">Publiser med ett trykk – logg inn</span>
+            </a>
+            <button class="btn btn-secondary-action" id="copy-open-btn" disabled>
+              <span>📋</span>
+              <span data-i18n="index.copy_open_btn">Kopier &amp; åpne AO-import</span>
+            </button>
+            <button class="btn btn-secondary-action" id="copy-ao3-btn" disabled>
+              <span>📋</span>
+              <span data-i18n="index.copy_ao3_btn">Kopier &amp; åpne AO3-import</span>
+            </button>
+            <button class="btn btn-secondary-action" id="share-btn" disabled>
+              <span>🔗</span>
+              <span data-i18n="index.share_btn">Del funnene</span>
+            </button>
+          </div>
+          <div style="margin-top:10px;text-align:center;display:flex;gap:14px;justify-content:center;">
+            <a href="/sendt.html" id="tidligere-sendt-link" style="color:var(--muted);font-size:0.8em;text-decoration:none;" data-i18n="index.sendt_link">📤 Tidligere sendt</a>
+            <a href="/mine-delinger.html" id="mine-delinger-link" style="color:var(--muted);font-size:0.8em;text-decoration:none;" data-i18n="index.delinger_link">🔗 Mine delinger</a>
+          </div>
+        </fieldset>
+        <div style="margin-top:8px;text-align:center;">
+          <button class="btn btn-danger-muted" id="clear-btn" disabled style="font-size:0.75em;border:none;background:transparent;color:var(--muted);">
+            <span>🗑️</span>
+            <span data-i18n="index.clear_btn">Tøm liste</span>
+          </button>
+        </div>
+        </div><!-- /tablet-list-column -->
+        </div><!-- /tablet-layout -->
+      </div>
+
+    </div>
+    <script type="module" src="/js/main.js?v=0.14.2"></script>
+    <script type="module">
+      // Registrer Service Worker for offline-støtte.
+      // Versjonert URL: Cloudflare overstyrer origin sin max-age=300 med 4 timer, så
+      // en endret /sw.js kan bli liggende i edge-cachen og aldri nå installerte apper.
+      // Bruk inline versjon her: /js/version.js kan selv være cachet i gammel versjon.
+      const VERSION = '0.14.2';
+      if ('serviceWorker' in navigator) {
+        const hadController = Boolean(navigator.serviceWorker.controller);
+        navigator.serviceWorker.register(`/sw.js?v=${VERSION}`, { updateViaCache: 'none' }).catch(() => {});
+        const isDevHost = location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.hostname.startsWith('ais-dev-') || location.hostname.startsWith('ais-pre-');
+        if (hadController && isDevHost) {
+          const prevScript = navigator.serviceWorker.controller?.scriptURL || '';
+          const reloadKey = `sw_dev_reloaded_${VERSION}`;
+          let reloaded = false;
+          navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (reloaded) return;
+            const nextScript = navigator.serviceWorker.controller?.scriptURL || '';
+            if (!nextScript || nextScript === prevScript || !nextScript.includes(`v=${VERSION}`)) return;
+            try {
+              if (sessionStorage.getItem(reloadKey) === '1') return;
+              sessionStorage.setItem(reloadKey, '1');
+            } catch {}
+            reloaded = true;
+            window.location.reload();
+          });
+        }
+      }
+    </script>
+    <footer class="footer-credit">Versjon <span id="version"></span>  |  <button type="button" id="force-update-btn" data-i18n="settings.update.btn" style="background:none;border:none;padding:0;font:inherit;font-size:inherit !important;line-height:inherit;color:var(--accent);cursor:pointer;">🔄 Hent nyeste versjon</button>  |  <a href="/om.html" style="color:var(--accent);text-decoration:none;">Om</a>  |  <a href="/changelog.html" style="color:var(--accent);text-decoration:none;">Endringslogg</a>  |  <a href="/feedback.html" data-i18n="index.feedback_link" style="color:var(--accent);text-decoration:none;">Gi tilbakemelding</a>  |  <a href="/vilkar.html" style="color:var(--accent);text-decoration:none;">Vilkår</a>  |  © 2026 Espen Bore Hollund</footer>
+    <script type="module" src="/js/force-update.js?v=0.14.2"></script>
+    <script type="module">
+      const VERSION = '0.14.2';
+      document.getElementById('version').textContent = VERSION;
+    </script>
+
+    <!-- Modal: Medobservatører -->
+    <div id="medobs-modal" style="display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,0.5);align-items:center;justify-content:center;">
+      <div style="background:var(--card-bg);border-radius:12px;padding:20px;max-width:380px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,0.3);max-height:85vh;overflow-y:auto;">
+        <h3 style="margin:0 0 12px 0;font-size:1.1em;" data-i18n="index.medobs.modal_heading">👥 Medobservatører</h3>
+        <table id="medobs-modal-table" style="width:100%;border-collapse:collapse;table-layout:fixed;">
+          <thead>
+            <tr>
+              <th style="width:28px;"></th>
+              <th id="medobs-th-navn" style="text-align:left;padding:6px 4px;font-size:0.8em;color:var(--muted);" data-i18n="index.medobs.th_navn">Navn</th>
+              <th id="medobs-th-aktiv" style="width:50px;text-align:center;padding:6px 4px;font-size:0.8em;color:var(--muted);">Aktiv</th>
+              <th style="width:32px;"></th>
+            </tr>
+          </thead>
+          <tbody id="medobs-modal-tbody"></tbody>
+        </table>
+        <button type="button" id="medobs-add-row-btn" style="display:flex;align-items:center;gap:6px;width:100%;margin-top:8px;padding:9px 12px;background:none;border:1px dashed var(--border);border-radius:8px;color:var(--muted);cursor:pointer;font-size:0.9em;">
+          <span style="font-size:1.1em;font-weight:bold;">+</span> <span id="medobs-add-row-label" data-i18n="index.medobs.add_row">Legg til person</span>
+        </button>
+        <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+          <button type="button" id="medobs-apply-all-btn" style="padding:8px 12px;border-radius:6px;border:1px solid var(--border);background:var(--accent);color:white;cursor:pointer;font-size:0.85em;font-weight:500;" data-i18n="index.medobs.apply_all">Legg til på alle obs</button>
+          <button type="button" id="medobs-close-btn" style="padding:8px 16px;border:1px solid var(--border);border-radius:6px;background:transparent;color:var(--text);cursor:pointer;font-size:0.9em;" data-i18n="index.common.close">Lukk</button>
+        </div>
+        <p id="medobs-auto-hint" style="margin-top:10px;font-size:0.75em;color:var(--muted);line-height:1.3;" data-i18n="index.medobs.auto_hint">Aktive medobservatører legges automatisk på nye observasjoner.</p>
+      </div>
+    </div>
+
+    <style>
+      /* Autocomplete for medobservatør-søk i modal */
+      .medobs-ac-wrap { position: relative; }
+      .medobs-ac-list {
+        position: absolute; top: 100%; left: 0; right: 0; z-index: 1100;
+        background: var(--card-bg, #1e293b); border: 1px solid var(--border, rgba(148,163,184,0.25));
+        border-radius: 8px; max-height: 180px; overflow-y: auto;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.4); display: none;
+      }
+      .medobs-ac-list.show { display: block; }
+      .medobs-ac-item {
+        padding: 8px 10px; cursor: pointer; font-size: 0.95em;
+        border-bottom: 1px solid rgba(148,163,184,0.08);
+      }
+      .medobs-ac-item:last-child { border-bottom: none; }
+      .medobs-ac-item:hover, .medobs-ac-item.active { background: rgba(59,130,246,0.2); }
+      .medobs-ac-item .ac-city { font-size: 0.8em; color: var(--muted, #9ca3af); margin-left: 6px; }
+      .medobs-ac-item .ac-fav { color: #f59e0b; margin-right: 4px; font-size: 0.85em; }
+      .medobs-ac-spinner { padding: 8px 10px; font-size: 0.85em; color: var(--muted); }
+      /* Dra-og-slepp for rekkefølge — samme mønster som activity-pills i settings.html */
+      .medobs-row { transition: background 0.15s, box-shadow 0.15s, transform 0.15s; }
+      .medobs-row.is-dragging { opacity: 0.45; background: rgba(59,130,246,0.15); }
+      .medobs-row.is-touch-dragging {
+        opacity: 0.96; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+        transform: scale(1.02); position: relative; z-index: 1200;
+      }
+      .medobs-drag-handle {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 24px; height: 28px; font-size: 1.2em; color: var(--muted, #94a3b8);
+        cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none;
+        border-radius: 6px;
+      }
+      .medobs-drag-handle:hover, .medobs-drag-handle:active { color: var(--accent, #3b82f6); }
+      .medobs-drag-handle:active { cursor: grabbing; }
+    </style>
+    <script type="module" src="/js/medobs-modal.js?v=v1.75.5"></script>
+
+    <!-- Modal: Flere felt (⋯-knappen ved siden av ✓ i ② Registrer art). AO-felt appen
+         ellers ikke fanger: usikker artsbestemming, ikke spontan, privat kommentar,
+         interessant observasjon, ikke gjenfunnet/funnet, andrehåndsopplysning
+         (f.eks. lytteboksfunn eller andres bilder — du rapporterer, men har ikke
+         selv observert). Gjelder neste registrering —
+         feltene lever i DOM-en uavhengig av om modalen er åpen (samme prinsipp som
+         #count-estimated), så observation-commit.js leser dem direkte ved ✓. -->
+    <div id="extra-fields-modal" style="display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,0.5);align-items:center;justify-content:center;">
+      <div style="background:var(--card-bg);border-radius:12px;max-width:380px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,0.3);max-height:85vh;display:flex;flex-direction:column;overflow:hidden;">
+        <div style="padding:20px 20px 12px;overflow-y:auto;flex:1 1 auto;">
+          <h3 style="margin:0 0 12px 0;font-size:1.1em;" data-i18n="index.extra.heading">Flere detaljer</h3>
+          <p style="margin:0 0 12px 0;font-size:0.85em;color:var(--muted);" data-i18n="index.extra.applies_next">Gjelder neste registrering.</p>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <label style="display:block;color:var(--muted);font-size:0.85em;margin:0;">
+              <span data-i18n-html="index.extra.comment_label">Kommentar <span style="opacity:0.8;">(synlig for alle)</span></span>
+              <textarea id="extra-comment" rows="2" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.15);background:rgba(255,255,255,0.02);color:var(--text);box-sizing:border-box;"></textarea>
+            </label>
+            <label style="display:flex;align-items:flex-start;gap:8px;font-weight:normal;margin:0;color:var(--text);">
+              <input type="checkbox" id="extra-uncertain" style="width:18px;height:18px;flex:0 0 auto;margin-top:2px;" />
+              <span style="flex:1 1 auto;min-width:0;line-height:1.35;" data-i18n="index.extra.uncertain">Usikker artsbestemming</span>
+            </label>
+            <label style="display:flex;align-items:flex-start;gap:8px;font-weight:normal;margin:0;color:var(--text);">
+              <input type="checkbox" id="extra-not-spontaneous" style="width:18px;height:18px;flex:0 0 auto;margin-top:2px;" />
+              <span style="flex:1 1 auto;min-width:0;line-height:1.35;"><span data-i18n="index.extra.not_spontaneous">Ikke spontan</span> <span class="ao2-tag-wrap"><span class="ao2-badge" data-i18n="ao2.badge">AO2</span><button type="button" class="ao2-help-btn" data-ao2-help="notSpontaneous" data-i18n-attr="aria-label:ao2.help_aria" aria-label="Mer informasjon om AO2-felt">?</button></span></span>
+            </label>
+            <label style="display:flex;align-items:flex-start;gap:8px;font-weight:normal;margin:0;color:var(--text);">
+              <input type="checkbox" id="extra-interesting" style="width:18px;height:18px;flex:0 0 auto;margin-top:2px;" />
+              <span style="flex:1 1 auto;min-width:0;line-height:1.35;"><span data-i18n="index.extra.interesting">Interessant kommentar</span> <span class="ao2-tag-wrap"><span class="ao2-badge" data-i18n="ao2.badge">AO2</span><button type="button" class="ao2-help-btn" data-ao2-help="interesting" data-i18n-attr="aria-label:ao2.help_aria" aria-label="Mer informasjon om AO2-felt">?</button></span></span>
+            </label>
+            <label style="display:flex;align-items:flex-start;gap:8px;font-weight:normal;margin:0;color:var(--text);">
+              <input type="checkbox" id="extra-not-refound" style="width:18px;height:18px;flex:0 0 auto;margin-top:2px;" />
+              <span style="flex:1 1 auto;min-width:0;line-height:1.35;" data-i18n="index.extra.not_refound">Ikke gjenfunnet</span>
+            </label>
+            <label style="display:flex;align-items:flex-start;gap:8px;font-weight:normal;margin:0;color:var(--text);">
+              <input type="checkbox" id="extra-not-found" style="width:18px;height:18px;flex:0 0 auto;margin-top:2px;" />
+              <span style="flex:1 1 auto;min-width:0;line-height:1.35;" data-i18n="index.extra.not_found">Ikke funnet</span>
+            </label>
+            <label style="display:flex;align-items:flex-start;gap:8px;font-weight:normal;margin:0;color:var(--text);">
+              <input type="checkbox" id="extra-secondhand" style="width:18px;height:18px;flex:0 0 auto;margin-top:2px;" />
+              <span style="flex:1 1 auto;min-width:0;line-height:1.35;"><span data-i18n-html="index.extra.secondhand">Andrehåndsopplysning <span style="opacity:0.8;">(ikke observert av deg selv)</span></span> <span class="ao2-tag-wrap"><span class="ao2-badge" data-i18n="ao2.badge">AO2</span><button type="button" class="ao2-help-btn" data-ao2-help="secondhand" data-i18n-attr="aria-label:ao2.help_aria" aria-label="Mer informasjon om AO2-felt">?</button></span></span>
+            </label>
+            <label style="display:block;color:var(--muted);font-size:0.85em;margin:4px 0 0 0;">
+              <span data-i18n="index.extra.hide_until">Skjul funn til dato</span>
+              <input type="date" id="extra-hide-until" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.15);background:rgba(255,255,255,0.02);color:var(--text);box-sizing:border-box;" />
+            </label>
+            <label style="display:block;color:var(--muted);font-size:0.85em;margin:0;">
+              <span data-i18n-html="index.extra.private_comment_label">Privat kommentar <span style="opacity:0.8;">(kun synlig for deg selv)</span></span>
+              <span class="ao2-tag-wrap"><span class="ao2-badge" data-i18n="ao2.badge">AO2</span><button type="button" class="ao2-help-btn" data-ao2-help="bothComments" data-i18n-attr="aria-label:ao2.help_aria" aria-label="Mer informasjon om AO2-felt">?</button></span>
+              <textarea id="extra-private-comment" rows="3" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.15);background:rgba(255,255,255,0.02);color:var(--text);box-sizing:border-box;"></textarea>
+            </label>
+            <div class="prosjekt-felt" style="margin:0;">
+              <label for="extra-project" style="display:block;color:var(--muted);font-size:0.85em;margin:0;"><span data-i18n="index.extra.project_label">Prosjekt</span> <span style="opacity:0.8;" data-i18n="index.extra.project_hint">(huskes til neste funn)</span></label>
+              <div class="prosjekt-rad">
+                <input id="extra-project" type="text" autocomplete="off" placeholder="Søk etter AO-prosjekt" data-i18n-attr="placeholder:index.extra.project_placeholder" />
+                <button type="button" id="extra-project-clear" class="btn-ghost prosjekt-fjern" hidden aria-label="Fjern prosjekt">✕</button>
+              </div>
+              <ul id="extra-project-list" class="prosjekt-liste" hidden></ul>
+            </div>
+            <div>
+              <label style="display:block;color:var(--muted);font-size:0.85em;margin:0 0 4px 0;" data-i18n="index.extra.photo_label">Bilde</label>
+              <input id="extra-photo" type="file" accept="image/*" hidden />
+              <!-- Speiler photo-picker.js sin verdi, slik at observation-commit.js kan lese
+                   den på samme måte som de andre feltene (dom.X.value) uten å avhenge av
+                   modul-instansen direkte. -->
+              <input type="hidden" id="extra-photo-value" />
+              <div style="display:flex;gap:8px;">
+                <button type="button" id="extra-photo-pick-btn" class="btn-ghost" style="flex:1;" data-i18n="index.extra.photo_pick">📷 Velg bilde</button>
+                <button type="button" id="extra-photo-paste-btn" class="btn-ghost skjult" style="flex:1;" data-i18n="index.common.paste">📋 Lim inn</button>
+              </div>
+              <div id="extra-photo-preview-wrap" style="display:none;margin-top:8px;">
+                <img id="extra-photo-preview" style="max-width:100%;border-radius:8px;display:block;" alt="Valgt bilde" />
+                <div style="display:flex;gap:8px;margin-top:6px;">
+                  <button type="button" id="extra-photo-edit-btn" class="btn-ghost" style="flex:1;" data-i18n="index.photo_edit_btn">✂️ Beskjær og juster</button>
+                  <button type="button" id="extra-photo-remove-btn" class="btn-ghost" data-i18n="index.extra.photo_remove">Fjern bilde</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div style="padding:12px 20px 16px;border-top:1px solid var(--border);background:var(--card-bg);display:flex;justify-content:flex-end;flex-shrink:0;">
+          <button type="button" id="extra-fields-close-btn" style="padding:8px 16px;border:1px solid var(--border);border-radius:6px;background:transparent;color:var(--text);cursor:pointer;font-size:0.9em;" data-i18n="index.common.close">Lukk</button>
+        </div>
+      </div>
+    </div>
+
+    <style>
+      /* Liten prikk på ⋯-knappen når ett eller flere «flere felt»-felt er satt */
+      #extra-fields-open-btn { position: relative; }
+      #extra-fields-open-btn.has-extra::after {
+        content: '';
+        position: absolute;
+        top: -2px;
+        right: -2px;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: #f59e0b;
+        border: 1.5px solid var(--card-bg, #111827);
+      }
+    </style>
+    <script type="module" src="/js/extra-fields-modal.js?v=v1.75.20"></script>
+
+    <!-- Modal: Rediger observasjon (✎-knappen i observasjonslisten). Erstatter tidligere
+         navigering til edit.html — samme felt, men som modal i stedet for egen side.
+         Logikken bor i js/edit-modal.js, som gjenbruker photo-picker.js og
+         coobserver-picker.js (delt med ✎ Flere felt-modalen over). -->
+    <div id="observation-edit-modal" style="display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,0.5);align-items:center;justify-content:center;">
+      <div style="background:var(--card-bg);border-radius:12px;max-width:440px;width:92%;box-shadow:0 8px 32px rgba(0,0,0,0.3);max-height:88vh;overflow-y:auto;">
+        <form id="em-form">
+          <div class="em-modal-header">
+            <h3 class="em-modal-title">✎ Rediger observasjon</h3>
+            <div class="em-modal-header-actions">
+              <button type="submit" id="em-save-btn" class="em-header-save-btn" data-i18n="common.save">Lagre</button>
+              <button type="button" id="em-cancel-btn" class="em-header-close-btn" aria-label="Lukk" title="Lukk" data-i18n-attr="aria-label:common.close,title:common.close">✕</button>
+            </div>
+          </div>
+          <div class="em-modal-body">
+          <div class="em-place-field" style="margin:8px 0 0 0;">
+            <label for="em-place" style="display:block;color:var(--muted);font-size:0.85em;margin:0;" data-i18n="index.em.place_label">Sted</label>
+            <div class="em-place-row">
+              <div class="em-place-input-wrap">
+                <input
+                  id="em-place"
+                  type="text"
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  class="em-place-input"
+                />
+              </div>
+              <button
+                type="button"
+                id="em-place-gps-btn"
+                class="em-place-icon-btn"
+                title="Hent nærliggende lokaliteter fra GPS"
+                aria-label="Hent nærliggende lokaliteter fra GPS"
+                data-i18n-attr="title:index.em.gps_title,aria-label:index.em.gps_title"
+              >📍</button>
+              <button
+                type="button"
+                id="em-place-map-btn"
+                class="em-place-icon-btn"
+                title="Velg lokalitet fra kart"
+                aria-label="Velg lokalitet fra kart"
+                data-i18n-attr="title:observations.group_edit.map_title,aria-label:observations.group_edit.map_title"
+              >🗺️</button>
+            </div>
+            <div id="em-place-status" class="em-place-status" style="display:none;" aria-live="polite"></div>
+            <div id="em-place-gps-dropdown" class="ao-sites-dropdown-list em-place-gps-dropdown" style="display:none;"></div>
+          </div>
+          <div class="em-species-field" style="margin:8px 0 0 0;">
+            <label for="em-species" style="display:block;color:var(--muted);font-size:0.85em;margin:0;" data-i18n="index.em.species_label">Art</label>
+            <div class="em-species-selected-row" id="em-species-selected-row">
+              <span id="em-species-display" class="em-species-display"></span>
+              <button type="button" class="btn-ghost em-species-change-btn" id="em-species-change-btn" data-i18n="sendt.change_species">Bytt art</button>
+            </div>
+            <div id="em-species-search-wrap" hidden>
+              <input
+                id="em-species"
+                type="text"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                placeholder="Skriv artsnavn her …"
+                data-i18n-attr="placeholder:index.search_placeholder"
+                class="em-species-input"
+              />
+              <div class="em-species-meta-row">
+                <label class="em-subtaxa-label">
+                  <input type="checkbox" id="em-include-subtaxa" />
+                  <span data-i18n="index.show_subtaxa">Vis underarter</span>
+                </label>
+                <span id="em-species-status" class="em-species-status" aria-live="polite"></span>
+              </div>
+              <div class="results-anchor">
+                <div class="results em-species-results" id="em-species-results" role="listbox" aria-label="Arter" data-i18n-attr="aria-label:index.results_aria" hidden></div>
+              </div>
+              <div class="result-empty" id="em-species-empty" style="display:none;"></div>
+            </div>
+            <div id="em-species-error" class="em-species-error" role="alert" hidden></div>
+          </div>
+          <label style="display:block;color:var(--muted);font-size:0.85em;margin:8px 0 0 0;"><span data-i18n="index.em.count_label">Antall</span>
+            <input id="em-count" type="number" min="1" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.15);background:rgba(255,255,255,0.02);color:var(--text);box-sizing:border-box;" />
+          </label>
+          <label style="display:block;color:var(--muted);font-size:0.85em;margin:8px 0 0 0;">Aktivitet
+            <select id="em-activity" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.15);background:rgba(255,255,255,0.02);color:var(--text);box-sizing:border-box;"></select>
+          </label>
+          <div style="display:flex;gap:8px;">
+            <label style="display:block;flex:1;color:var(--muted);font-size:0.85em;margin:8px 0 0 0;"><span data-i18n="index.field.age">Alder</span>
+              <select id="em-age" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.15);background:rgba(255,255,255,0.02);color:var(--text);box-sizing:border-box;">
+                <option value="" data-i18n="index.common.not_specified">Ikke oppgitt</option>
+                <option value="Adult">Adult</option>
+                <option value="Egg">Egg</option>
+                <option value="Pulli">Pulli</option>
+                <option value="1K">1K</option><option value="1K+">1K+</option>
+                <option value="2K">2K</option><option value="2K+">2K+</option><option value="2K-">2K-</option>
+                <option value="3K">3K</option><option value="3K+">3K+</option><option value="3K-">3K-</option>
+                <option value="4K">4K</option><option value="4K+">4K+</option><option value="4K-">4K-</option>
+                <option value="5K">5K</option><option value="5K+">5K+</option><option value="5K-">5K-</option>
+                <option value="6K">6K</option><option value="6K+">6K+</option><option value="6K-">6K-</option>
+                <option value="7K">7K</option><option value="7K+">7K+</option><option value="7K-">7K-</option>
+              </select>
+            </label>
+            <label style="display:block;flex:1;color:var(--muted);font-size:0.85em;margin:8px 0 0 0;"><span data-i18n="index.field.gender">Kjønn</span>
+              <select id="em-gender" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.15);background:rgba(255,255,255,0.02);color:var(--text);box-sizing:border-box;">
+                <option value="" data-i18n="index.common.not_specified">Ikke oppgitt</option>
+                <option value="Hann" data-i18n="index.common.gender_hann">Hann</option>
+                <option value="Hunn" data-i18n="index.common.gender_hunn">Hunn</option>
+                <option value="Hunnfarget" data-i18n="index.common.gender_hunnfarget">Hunnfarget</option>
+                <option value="I par" data-i18n="index.common.gender_i_par">I par</option>
+              </select>
+            </label>
+          </div>
+          <div id="em-gender-pair-hint" style="display:none;margin-top:4px;font-size:0.78em;color:#f59e0b;line-height:1.3;" role="status" aria-live="polite"></div>
+          <div id="em-mammal-fields-row" style="display:none;gap:8px;">
+            <label style="display:block;flex:1;color:var(--muted);font-size:0.85em;margin:8px 0 0 0;"><span data-i18n="index.field.unit">Enhet</span>
+              <select id="em-unit" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.15);background:rgba(255,255,255,0.02);color:var(--text);box-sizing:border-box;">
+                <option value="" data-i18n="index.common.not_specified">Ikke oppgitt</option>
+              </select>
+            </label>
+            <label style="display:block;flex:1;color:var(--muted);font-size:0.85em;margin:8px 0 0 0;"><span data-i18n="index.field.method">Metode</span>
+              <select id="em-discovery-method" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.15);background:rgba(255,255,255,0.02);color:var(--text);box-sizing:border-box;">
+                <option value="" data-i18n="index.common.not_specified">Ikke oppgitt</option>
+              </select>
+            </label>
+          </div>
+          <label style="display:block;color:var(--muted);font-size:0.85em;margin:8px 0 0 0;">Dato
+            <input id="em-date" type="date" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.15);background:rgba(255,255,255,0.02);color:var(--text);box-sizing:border-box;" />
+          </label>
+          <div style="display:flex;gap:8px;">
+            <label style="display:block;flex:1;color:var(--muted);font-size:0.85em;margin:8px 0 0 0;">Fra klokkeslett
+              <input id="em-time-from" type="time" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.15);background:rgba(255,255,255,0.02);color:var(--text);box-sizing:border-box;" />
+            </label>
+            <label style="display:block;flex:1;color:var(--muted);font-size:0.85em;margin:8px 0 0 0;">Til klokkeslett
+              <input id="em-time-to" type="time" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.15);background:rgba(255,255,255,0.02);color:var(--text);box-sizing:border-box;" />
+            </label>
+          </div>
+          <label style="display:block;color:var(--muted);font-size:0.85em;margin:8px 0 0 0;"><span data-i18n-html="index.extra.comment_label">Kommentar <span style="opacity:0.8;">(synlig for alle)</span></span>
+            <textarea id="em-comment" rows="2" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.15);background:rgba(255,255,255,0.02);color:var(--text);box-sizing:border-box;"></textarea>
+          </label>
+          <label style="display:flex;align-items:flex-start;gap:8px;font-weight:normal;margin:10px 0 0 0;color:var(--text);">
+            <input type="checkbox" id="em-uncertain" style="width:18px;height:18px;flex:0 0 auto;margin-top:2px;" />
+            <span style="flex:1 1 auto;min-width:0;line-height:1.35;" data-i18n="index.extra.uncertain">Usikker artsbestemming</span>
+          </label>
+          <label style="display:flex;align-items:flex-start;gap:8px;font-weight:normal;margin:8px 0 0 0;color:var(--text);">
+            <input type="checkbox" id="em-not-spontaneous" style="width:18px;height:18px;flex:0 0 auto;margin-top:2px;" />
+            <span style="flex:1 1 auto;min-width:0;line-height:1.35;"><span data-i18n="index.extra.not_spontaneous">Ikke spontan</span> <span class="ao2-tag-wrap"><span class="ao2-badge" data-i18n="ao2.badge">AO2</span><button type="button" class="ao2-help-btn" data-ao2-help="notSpontaneous" data-i18n-attr="aria-label:ao2.help_aria" aria-label="Mer informasjon om AO2-felt">?</button></span></span>
+          </label>
+          <label style="display:flex;align-items:flex-start;gap:8px;font-weight:normal;margin:8px 0 0 0;color:var(--text);">
+            <input type="checkbox" id="em-interesting" style="width:18px;height:18px;flex:0 0 auto;margin-top:2px;" />
+            <span style="flex:1 1 auto;min-width:0;line-height:1.35;"><span data-i18n="index.extra.interesting">Interessant kommentar</span> <span class="ao2-tag-wrap"><span class="ao2-badge" data-i18n="ao2.badge">AO2</span><button type="button" class="ao2-help-btn" data-ao2-help="interesting" data-i18n-attr="aria-label:ao2.help_aria" aria-label="Mer informasjon om AO2-felt">?</button></span></span>
+          </label>
+          <label style="display:flex;align-items:flex-start;gap:8px;font-weight:normal;margin:8px 0 0 0;color:var(--text);">
+            <input type="checkbox" id="em-not-refound" style="width:18px;height:18px;flex:0 0 auto;margin-top:2px;" />
+            <span style="flex:1 1 auto;min-width:0;line-height:1.35;" data-i18n="index.extra.not_refound">Ikke gjenfunnet</span>
+          </label>
+          <label style="display:flex;align-items:flex-start;gap:8px;font-weight:normal;margin:8px 0 0 0;color:var(--text);">
+            <input type="checkbox" id="em-not-found" style="width:18px;height:18px;flex:0 0 auto;margin-top:2px;" />
+            <span style="flex:1 1 auto;min-width:0;line-height:1.35;" data-i18n="index.extra.not_found">Ikke funnet</span>
+          </label>
+          <label style="display:flex;align-items:flex-start;gap:8px;font-weight:normal;margin:8px 0 0 0;color:var(--text);">
+            <input type="checkbox" id="em-secondhand" style="width:18px;height:18px;flex:0 0 auto;margin-top:2px;" />
+            <span style="flex:1 1 auto;min-width:0;line-height:1.35;"><span data-i18n-html="index.extra.secondhand">Andrehåndsopplysning <span style="opacity:0.8;">(ikke observert av deg selv)</span></span> <span class="ao2-tag-wrap"><span class="ao2-badge" data-i18n="ao2.badge">AO2</span><button type="button" class="ao2-help-btn" data-ao2-help="secondhand" data-i18n-attr="aria-label:ao2.help_aria" aria-label="Mer informasjon om AO2-felt">?</button></span></span>
+          </label>
+          <label style="display:block;color:var(--muted);font-size:0.85em;margin:8px 0 0 0;"><span data-i18n="index.extra.hide_until">Skjul funn til dato</span>
+            <input id="em-hide-until" type="date" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.15);background:rgba(255,255,255,0.02);color:var(--text);box-sizing:border-box;" />
+          </label>
+          <label style="display:block;color:var(--muted);font-size:0.85em;margin:8px 0 0 0;"><span data-i18n-html="index.extra.private_comment_label">Privat kommentar <span style="opacity:0.8;">(kun synlig for deg selv)</span></span>
+            <span class="ao2-tag-wrap"><span class="ao2-badge" data-i18n="ao2.badge">AO2</span><button type="button" class="ao2-help-btn" data-ao2-help="bothComments" data-i18n-attr="aria-label:ao2.help_aria" aria-label="Mer informasjon om AO2-felt">?</button></span>
+            <textarea id="em-private-comment" rows="2" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.15);background:rgba(255,255,255,0.02);color:var(--text);box-sizing:border-box;"></textarea>
+          </label>
+          <div class="prosjekt-felt" style="margin:8px 0 0 0;">
+            <label for="em-project" style="display:block;color:var(--muted);font-size:0.85em;margin:0;"><span data-i18n="index.extra.project_label">Prosjekt</span> <span style="opacity:0.8;" data-i18n="index.extra.project_hint">(huskes til neste funn)</span></label>
+            <div class="prosjekt-rad">
+              <input id="em-project" type="text" autocomplete="off" placeholder="Søk etter AO-prosjekt" data-i18n-attr="placeholder:index.extra.project_placeholder" />
+              <button type="button" id="em-project-clear" class="btn-ghost prosjekt-fjern" hidden aria-label="Fjern prosjekt">✕</button>
+            </div>
+            <ul id="em-project-list" class="prosjekt-liste" hidden></ul>
+          </div>
+
+          <label style="display:block;color:var(--muted);font-size:0.85em;margin:10px 0 4px 0;" data-i18n="index.extra.photo_label">Bilde</label>
+          <input id="em-photo" type="file" accept="image/*" hidden />
+          <div style="display:flex;gap:8px;">
+            <button type="button" id="em-photo-pick-btn" class="btn-ghost" style="flex:1;" data-i18n="index.extra.photo_pick">📷 Velg bilde</button>
+            <button type="button" id="em-photo-paste-btn" class="btn-ghost skjult" style="flex:1;" data-i18n="index.common.paste">📋 Lim inn</button>
+          </div>
+          <div id="em-photo-preview-wrap" style="display:none;margin-top:8px;">
+            <img id="em-photo-preview" style="max-width:100%;border-radius:8px;display:block;" alt="Valgt bilde" />
+            <div style="display:flex;gap:8px;margin-top:6px;">
+              <button type="button" id="em-photo-edit-btn" class="btn-ghost" style="flex:1;" data-i18n="index.photo_edit_btn">✂️ Beskjær og juster</button>
+              <button type="button" id="em-photo-remove-btn" class="btn-ghost" data-i18n="index.extra.photo_remove">Fjern bilde</button>
+            </div>
+          </div>
+          <div id="em-photo-hint" style="font-size:0.8em;color:var(--muted);margin-top:4px;" data-i18n="index.em.photo_hint">
+            Bildet lastes opp til Artsobservasjoner når observasjonen er sendt — ikke før.
+          </div>
+
+          <label id="em-medobs-label" style="display:block;color:var(--muted);font-size:0.85em;margin:10px 0 4px 0;" data-i18n="index.em.medobs_label">Medobservatører</label>
+          <div id="em-medobs-picker" style="display:flex;flex-direction:column;gap:6px;"></div>
+          <div style="display:flex;gap:6px;margin-top:6px;">
+            <input id="em-medobs-new-name" type="text" placeholder="Legg til navn…" autocomplete="off" data-i18n-attr="placeholder:index.medobs.name_placeholder_add" style="flex:1;padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.15);background:rgba(255,255,255,0.02);color:var(--text);box-sizing:border-box;" />
+            <button type="button" id="em-medobs-new-add-btn" class="btn-ghost" style="flex-shrink:0;" data-i18n="common.add">Legg til</button>
+          </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal: Opprett ny AO-lokasjon -->
+    <div id="create-site-modal" style="display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,0.5);align-items:center;justify-content:center;">
+      <div style="background:var(--card-bg);border-radius:12px;padding:20px;max-width:340px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,0.3);">
+        <h3 style="margin:0 0 12px 0;font-size:1.1em;" data-i18n="index.create_site.btn_title">Opprett ny AO-lokasjon</h3>
+        <div style="position:relative;width:100%;height:160px;margin-bottom:12px;border-radius:8px;overflow:hidden;background:var(--border);">
+          <img id="create-site-map" alt="" style="width:100%;height:100%;object-fit:cover;display:block;" />
+          <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:12px;height:12px;background:rgba(239,68,68,0.9);border:2px solid white;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,0.4);pointer-events:none;"></div>
+        </div>
+        <label for="create-site-name" style="font-size:0.85em;color:var(--muted);" data-i18n="index.create_site.name_label">Lokalitetsnavn</label>
+        <input type="text" id="create-site-name" style="width:100%;padding:8px;margin:4px 0 12px 0;border:1px solid var(--border);border-radius:6px;font-size:16px;background:var(--card-bg);color:var(--text);box-sizing:border-box;" />
+        <div id="create-site-name-forslag" hidden style="margin:-6px 0 12px;"></div>
+        <label for="create-site-accuracy" style="font-size:0.85em;color:var(--muted);" data-i18n="index.create_site.accuracy_label">Nøyaktighet</label>
+        <select id="create-site-accuracy" style="width:100%;padding:8px;margin:4px 0 16px 0;border:1px solid var(--border);border-radius:6px;font-size:16px;background:var(--card-bg);color:var(--text);">
+          <option value="25">25 m</option>
+          <option value="50" selected>50 m</option>
+          <option value="100">100 m</option>
+          <option value="250">250 m</option>
+          <option value="500">500 m</option>
+        </select>
+        <div id="create-site-status" style="display:none;padding:8px;margin-bottom:12px;border-radius:6px;font-size:0.85em;"></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button id="create-site-cancel" style="padding:8px 16px;border:1px solid var(--border);border-radius:6px;background:transparent;color:var(--text);cursor:pointer;font-size:0.9em;" data-i18n="common.cancel">Avbryt</button>
+          <button id="create-site-submit" style="padding:8px 16px;border:none;border-radius:6px;background:var(--accent);color:white;cursor:pointer;font-size:0.9em;font-weight:500;" data-i18n="common.create">Opprett</button>
+        </div>
+      </div>
+    </div>
+    <dialog id="arbeidsliste-dialog" class="arbeidsliste-dialog" aria-labelledby="arbeidsliste-tittel">
+      <form method="dialog" class="arbeidsliste-dialoghode">
+        <h2 id="arbeidsliste-tittel">Overfør arbeidslista</h2>
+        <button class="btn" value="lukk" data-i18n="common.close">Lukk</button>
+      </form>
+      <p id="arbeidsliste-konto"></p>
+      <p id="arbeidsliste-info"></p>
+      <p id="arbeidsliste-status" role="status"></p>
+      <div class="arbeidsliste-knapper">
+        <button type="button" class="btn" id="arbeidsliste-logg-inn" data-i18n="index.arbeidsliste.logg_inn">Bruk AO-innlogging</button>
+        <a class="btn" id="arbeidsliste-innstillinger" href="/settings.html" data-i18n="settings.title">Innstillinger</a>
+        <button type="button" class="btn" id="arbeidsliste-lagre" hidden data-i18n="index.arbeidsliste.lagre">Lagre privat kopi</button>
+        <button type="button" class="btn" id="arbeidsliste-forhandsvis" hidden data-i18n="index.arbeidsliste.forhandsvis">Forhåndsvis kopien</button>
+        <button type="button" class="btn" id="arbeidsliste-slett" hidden data-i18n="index.arbeidsliste.slett">Slett serverkopien</button>
+      </div>
+      <p id="arbeidsliste-advarsel" hidden data-i18n="index.arbeidsliste.advarsel">
+        Lista finnes fortsatt på den andre enheten. Sjekk om funn allerede er sendt og publiser fra én enhet.
+        Når du henter inn lista, blir den lagret i denne nettleseren og kan åpnes her uten nett.
+      </p>
+      <ul id="arbeidsliste-rader" class="arbeidsliste-rader"></ul>
+      <button type="button" class="btn btn-primary-action" id="arbeidsliste-ta-inn" hidden data-i18n="index.arbeidsliste.ta_inn">Hent inn i Lista di</button>
+    </dialog>
+
+  </body>
+</html>

@@ -1,0 +1,412 @@
+# Endringslogg – Kryss
+
+## [0.14.2] - 2026-12-16
+### Lagt til
+- **Scrolleindikator under kvar aktivitetsrad:** Kvar aktivitetsrad har no sin eigen tynne rulleindikator rett under rada (lik den under aldersknappane) som viser kor mykje av rada som er synleg og kor langt du har rulla.
+### Retta
+- **Dra-rulling med mus på PC:** Aktivitetssnøggknappane utløyser ikkje lenger dra-og-slepp med ein gong når du dreg med mus på PC, så no kan du dra direkte på knappane for å rulla rada sidelengs.
+
+## [0.14.1] - 2026-12-16
+### Endra
+- **Uavhengig siderulling på aktivitetssnøggknappane:** Kvar rad i aktivitetsnettet kan no rullast sidelengs heilt uavhengig av den andre rada – både med finger på mobil, musehjul og draing på PC – med eigne fade-hint når det er fleire knappar til venstre eller høgre.
+### Retta
+- **Held rulleposisjon og hindrar feiltrykk ved rulling:** Rulleposisjonen per rad blir teken vare på når grensesnittet oppdaterer seg, og ein rask rullebevegelse utløyser ikkje lenger langtrykk-sortering eller utilsikta registrering.
+
+## [0.14.0] - 2026-12-16
+### Endra
+- **Trefflista frå talesøk:** Artstreff frå talesøk blir no viste i den vanlege trefflista rett over skrivefeltet, med beste treffet nedst nærast skrivefeltet, automatisk fylt inn som vald art i skrivefeltet og treffprosenten vist til høgre for artsnamnet.
+### Lagt til
+- **Fem måtar å stadfesta art frå talesøk:** Du stadfestar valet og går tilbake til rapporteringsbiletet ved å trykkja på «Lat att», «Neste/Lat att», nedoverpila i enden av skrivefeltet, artsnamnet i lista eller den nye grøne haka til høgre for artsnamnet i skrivefeltet.
+
+## [0.13.4] - 2026-12-16
+### Endra
+- **Snakk-knappen i botnmenyen:** Fungerer no på same måte som mikrofonknappane i skrivefelta – trykk raskt for å starta og igjen for å stoppa, eller hald inne for å snakka og slepp for å transkribera.
+### Retta
+- **Ingen tekstmerking på knappar:** Fjerna moglegheita til å merkja tekst og utløysa langtrykkmeny på knappar i grensesnittet.
+
+## [0.13.3] - 2026-12-16
+### Retta
+- **Rein worker ved modellbyte og sletting:** Terminerer alltid Web Worker-en ved byte mellom modellar/motorar eller ved sletting av aktiv modell, så ein feila GPU/ONNX-sesjon aldri kan forgifta CPU-modellen etterpå.
+- **Alltid oppdatert opptaksdiagnose:** Opptaksdiagnosen blir no oppdatert med `whisper_empty` ved tomt svar frå Whisper og blir vist i innstillingane sjølv om modellen ikkje er aktiv.
+### Lagt til
+- **Per-modell-handtering i innstillingane:** Viser alle tilgjengelege NB-Whisper-variantar (`CPU · WASM (q8)`, `GPU · WebGPU (fp32/q4)` og `GPU · WebGPU (fp32)`) med faktisk status og storleik frå Cache API, `Aktiv`-merke, byte med `Bruk`, individuell nedlasting med framdrift og sletting av éin og éin modell (felles metadata- og delte modellfiler blir tekne vare på så lenge ein annan modell framleis er lasta ned).
+
+## [0.13.2] - 2026-12-15
+### Retta
+- **iPad / Safari PWA-opptak:** Vekkjer `AudioContext` trygt med `await resume()` etter mikrofontilgang, brukar `250 ms` timeslice på `MediaRecorder.start(250)` for `audio/mp4`, og sørgjer for at `decodeAudioData` aldri brukar ein suspendert `AudioContext`. Ekte dekodings- og worker-feil blir no viste tydeleg i staden for å bli skjulte.
+### Lagt til
+- **Opptaksdiagnose i innstillingane:** Viser varigheit før og etter stille-trimming (ms), toppnivå (`peak`), `RMS`, lydkjelde (`pcm`/`blob`) og eventuell feilmelding for siste opptak under «Offline taleattkjenning».
+
+## [0.13.1] - 2026-12-15
+### Retta
+- **Fiksa talegjenkjenning på iPad (Safari) og Android (Samsung S25):** Fjerna `fp16` på WebGPU (som gav numerisk overflow/tom eller feil utdata) og sett **CPU (`WASM · q8` med multithreading)** tilbake som standard på alle einingar.
+### Lagt til
+- **Talemotor-veljar og diagnose i innstillingane:** Du kan no velja mellom **CPU (WASM – anbefalt)** og **GPU (WebGPU – eksperimentell)** (`fp32` på encoder, `q4` på decoder, med automatisk fallback til WASM `q8`). Innstillingane viser òg aktiv motor, `dtype`, antal trådar, siste målte inferenstid (ms) og siste råtranskripsjon frå Whisper.
+
+## [0.13.0] - 2026-12-15
+### Endra
+- **Raskare lokal talegjenkjenning:** Aktivert WebGPU-akselerasjon (`fp16` på både encoder og decoder når GPU-en støttar `shader-f16`, med fallback til `q4` eller `wasm`/`q8`) for `nb-whisper-base-ONNX` utan å senka presisjonen.
+- **WASM-multithreading som fallback:** Lagt til `Cross-Origin-Opener-Policy: same-origin` og `Cross-Origin-Embedder-Policy: credentialless` i serveren, så WASM-motoren kan bruka fleire CPU-trådar når WebGPU ikkje er tilgjengeleg.
+- **Lett idle-warmup og tidsmåling:** Førehandsvarmar talemodellen med eit kort stille klipp når hovud-UI/kart er ferdig lasta (berre når modellen er lasta ned og aktivert), loggar tidsbruk per steg til konsollen, og viser aktiv backend i innstillingane.
+- **Raskare arts- og lokalitetsmatching:** Gjenbruk av DP-buffer og talnøklar i `tale-matcher.js`, grovfiltrering og caching av normaliserte lokalitetar halverer matchingtida på store artslister som sommarfuglar og biller med identisk rangering.
+
+## [0.12.1] - 2026-12-15
+### Endra
+- Rydda opp i repoet etter forken frå `enkel-ao`: fjerna gamle ugle-logoar, ubrukte nyheits- og reklamebilete, utdaterte deploy-oppsett og `enkel-ao`-dokumentasjon, og oppdatert alle domene- og apprereferansar til Kryss (`kryss.ifix.no`).
+
+## [0.12.0] - 2026-12-15
+### Lagt til
+- Ny «Snakk»-knapp med mikrofon-ikon i botnmenyen. På hovudskjermen og andre visingar startar ho taleregistrering for art (og lukkar først andre visingar enn Lokalitet). På «Lokalitet»-skjermen startar ho talegjenkjenning for lokalitetsnamn utan å lukka visinga. Knappen viser tydeleg aktiv/pulserande tilstand under opptak, og eit nytt trykk stoppar opptaket.
+### Endra
+- Fjerna den ubrukte «Registrer»-knappen frå botnmenyen og ordna knappane i rekkjefølgja Fellestur, Liste / Send, Snakk og Meny.
+- Flytta «Ferdig»-knappen i «Lokalitet»-visinga ned til høgre hjørne rett over botnmenyen, med fast synleg plassering over lista og ekstra botn-padding så den siste lokaliteten ikkje blir dekt til.
+
+## [0.11.0] - 2026-12-15
+### Lagt til
+- Ny nedtrekksmeny «Maks lengd» (1–5) ved «Føreslå forkortingar» i innstillingane. Valet blir hugsa mellom økter og styrer kor mange teikn dei føreslåtte forkortingane får.
+### Endra
+- «Føreslå forkortingar» lagar no forkortingar med store bokstavar etter faste reglar: aktivitetar på eitt ord får berre 1 bokstav (t.d. Rastande → R), og aktivitetar på fleire ord får første bokstav frå kvart ord, opp til vald maks lengd. Spesialreglar gjeld for «Trekkjande mot <retning>» (t.d. TSA), «Lokkelyd, andre lydar» (L), «Song/spel i hekketid og passande hekkebiotop» (SIH), «Song/spel, ikkje hekking» (SSI) og «Revir, ikkje hekking» (RIH).
+- Knappen byter no ut tidlegare automatiske forslag når du endrar maks lengd, men kortnamn du har skrive sjølv blir aldri overskrivne.
+- Rydda opp i innstillingane: fjerna boksar inni boksar, slik at skjermbreidda blir betre utnytta på mobil. Seksjonane er no flate og skilde med overskrifter og tynne skiljelinjer.
+
+## [0.10.2] - 2026-12-15
+### Retta
+- Forbetra vibrasjon på Android/Chrome PWA (t.d. Samsung Galaxy S25) ved aktivering av dra-og-slepp for artsgrupper og aktivitetssnøggknappar: tydelegare vibrasjonspuls (65 ms), prøv-igjen-mekanisme som ikkje blir avbroten av peikarrørsle før første fullførte trykk, og fjerning av nettlesaren sin eigen touch-dra på snøggknappane.
+
+## [0.10.1] - 2026-12-15
+### Endra
+- Vald lokalitet blir no lagra felles på tvers av alle artsgrupper. Ein privat lokalitet blir alltid behalden ved byte mellom fugl og andre artsgrupper, og lokalitetsvalet blir berre nullstilt dersom gjeldande lokalitet er ålmenn (grøn) og du byter til ei artsgruppe som krev privat lokalitet.
+
+## [0.10.0] - 2026-12-15
+### Lagt til
+- Dra-og-slepp for å endra rekkjefølgja på artsgruppene i artsgruppemenyen: hald inne ei artsgruppe (450 ms) for å aktivera ristande flyttemodus med mjuk gliding og lagring mellom økter, tilsvarande aktivitetssnøggknappane.
+### Retta
+- Betra vibrasjon idet flyttemodus blir aktivert for både artsgrupper og aktivitetssnøggknappar på mobil, og hindra at nettlesaren sin eigen touch-dra avbryt langt trykk på snøggknappane.
+
+## [0.9.1] - 2026-12-15
+### Endra
+- Artsgruppe-ikonet oppe til høgre viser no berre emojiar utan tekst: éin emoji ved éi vald gruppe, begge emojiane ved to valde grupper (t.d. «🦉🐸»), og éin emoji pluss tal ved tre eller fleire grupper (t.d. «🦉+2», «🦉+3»).
+### Retta
+- Trykk utanfor artsgruppemenyen lukkar no menyen pålitelig overalt på sida, inkludert når ein trykkjer på kartet eller område på mobil som ikkje boblar vanlege klikk.
+
+## [0.9.0] - 2026-12-15
+### Lagt til
+- Nytt val «Tilpass...» nedst i menyen for artsgrupper, som opnar visinga «Tilpass artsgrupper» med tilbake-knapp.
+- Kan no velja kva artsgrupper som skal visast i artsgruppemenyen (minst éi gruppe må alltid vera synleg).
+- Brytar for «Fleirval i søk» som legg til avkryssingsboksar i artsgruppemenyen, slik at du kan søkja på tvers av fleire artsgrupper samtidig utan at menyen lukkar seg mellom kvart val.
+- Tydeleg indikator på artsgruppe-knappen (t.d. «Fuglar +2» eller «3 artsgrupper») når fleire artsgrupper er valde, og automatisk lagring av synlege grupper, fleirval og avhuka grupper mellom økter.
+
+## [0.8.19] - 2026-12-15
+### Endra
+- Midtjusterte meldinga «Din posisjon er ikkje tilgjengeleg» under kartkrediteringa i fullskjermkartet.
+
+## [0.8.18] - 2026-12-15
+### Endra
+- Flytta meldinga «Din posisjon er ikkje tilgjengeleg» i fullskjermkartet til like under kartkrediteringa (OpenStreetMap / Kartverket) oppe til venstre.
+
+## [0.8.17] - 2026-12-15
+### Lagt til
+- Lagt til metrisk målestokk-visar midt nedst på minikartet (tilpassa både lyst og mørkt tema).
+
+## [0.8.16] - 2026-12-15
+### Retta
+- Føretrekkjer no telefonen sin interne mikrofon framfor Bluetooth/handsfree ved lokalt talesøk når nettlesaren listar opp separate lydinngangar (t.d. i bil).
+- Viser tydeleg melding med tips dersom bilens Bluetooth/handsfree likevel overstyrer lydopptaket og berre sender stillheit.
+
+## [0.8.15] - 2026-12-15
+### Retta
+- Retta datofilteret i «Tidlegare sende» slik at valt tal dagar (standard 2 dagar) faktisk blir respektert mot Artsobservasjonar: AO3-søket brukar no `lastNumberOfDays` i staden for feltnamn tenaren ignorerte, og arva frå-/til-dato i AO2 blir nullstilt.
+- Konverterer no AO3 sine UTC-tidspunkt for `startDate` til norsk dato (`Europe/Oslo`) slik at funn ikkje hamnar på dagen før i «Tidlegare sende».
+
+## [0.8.14] - 2026-12-15
+### Endra
+- Endra namnet frå «storekart» til «fullskjermkart» i omvisinga, kode og dokumentasjon.
+- Rydda bort canvas-omveien for kartfliser i Samsung Browser (nettsider kan ikkje overstyra Samsung Browser sin tvinga mørke modus utan at brukaren vel «Vis lyse nettsteder»), medan standard CSS-vern (`color-scheme: only light` og `forced-color-adjust: none`) blir behalde.
+
+## [0.8.13] - 2026-12-15
+### Retta
+- Vernar no både minikartet og fullskjermkartet mot mørk modus i Samsung Browser ved å teikna kartfliser og lokalitetslag på ugjennomsiktig canvas (`preferCanvas`), slå av ekstra dimming og låsa alle kartlag med `color-scheme: only light` og `forced-color-adjust: none`.
+
+## [0.8.12] - 2026-12-14
+### Lagt til
+- Sparsame og sjeldne artar blir no markerte med blå `i` eller gul trekant (som i Artsobservasjonar) lengst til høgre på same linje som artsnamnet når artslista dukkar opp under skriving.
+
+## [0.8.11] - 2026-12-14
+### Retta
+- Fjerna generisk blåfarge frå `manifest.json` og `<meta name="theme-color">`, la til `viewport-fit=cover` og synkroniserte både `theme-color`, `color-scheme` og rotbakgrunn (`html`) mellom lyst (`#ffffff`) og mørkt (`#1a1a18`) tema slik at Android-knapperada og botnmenyen flyt saumlaust i hop.
+- La til gjennomsiktig trykkmarkering (`-webkit-tap-highlight-color: transparent`), `accent-color: var(--felt-warm)` og fjerna uønskte fokusstriper på knappar og botnmenyflikar i feltlayout.
+
+## [0.8.10] - 2026-12-14
+### Endra
+- Gjorde offline talesøk meir robust ved å avgrensa fonetisk/fuzzy artsmatching og NB-Whisper sin kontekst-prompt strengt til artsnamna i aktuell artsgruppe.
+- Kopla dei lokale offline-artslistene for ikkje-fugl artsgrupper (t.d. amfibium og reptil, pattedyr, fisk og plantar) direkte til fuzzy-matching utan nettverkskall, og avgrensa fugledialektreglar til fuglemodus.
+
+## [0.8.9] - 2026-12-14
+### Retta
+- Fiksa offline talesøk med NB-Whisper på iPad ved å fanga WebAudio PCM parallelt med mikrofonstraumen, vekkja lydkontekst synkront før mikrofontilgang og falla attende til lineær resampling når WebKit returnerer stille nullar.
+- Retta trykk- og hald-tilstandsmaskina på mikrofonknappen slik at raske trykk eller skjelvingar medan iPad opnar mikrofonen ikkje avbryt opptaket med «Høyrde ingenting», og utvida offline-artsgruppe-reserven til å inkludera amfibium og reptil.
+
+## [0.8.8] - 2026-12-14
+### Endra
+- Set «Avstand» som standardval for sortering av lokalitetsforslag i lokalitetsarket.
+- Flytta «Stadnamn»-innskrivingsfeltet (med mikrofonknapp) rett under «Sortering» og over lokalitetslista slik at det aktive lokalitetsnamnet alltid er lett tilgjengeleg øvst.
+
+## [0.8.7] - 2026-12-14
+### Endra
+- Når «Liste / Send» blir opna, startar visinga nedst og rullar jamt til topps slik at brukaren legg merke til at lista kan rullast (avbryt straks ved trykk/rulling og respekterer redusert rørsle).
+- Speglvendte observasjonsradene i venstrehandsmodus slik at rekkjefølgja frå venstre mot høgre blir bosspann, blyant, `±`-knappar og artsnamn til sist.
+
+## [0.8.6] - 2026-12-14
+### Retta
+- Fiksa tekstplasseringa på avkryssingsboksane i detalj- og redigeringsmodalen slik at «Andrehandsopplysning (ikkje observert av deg sjølv)» og AO2-merket ligg pent ved sida av boksen i staden for å bryta under han.
+### Endra
+- Fjerna den faste 420px-høgdegrensa i artsgruppemenyen og la til automatisk to-kolonne-vising ved låg skjerm/mange grupper slik at brukaren slepp å rulla i lista så langt det er mogleg.
+
+## [0.8.5] - 2026-12-14
+### Endra
+- Bytta plass på «Fellestur» og «Liste / Send» i botnmenyen i høgrehandsmodus (og spegla tilsvarande i venstrehandsmodus) slik at «Liste / Send» ligg tettare på tommelen ved sida av «Meny».
+
+## [0.8.4] - 2026-12-14
+### Endra
+- Tilpassa omvisingsteksten for «Alder og kjønn» slik at han gjeld på tvers av ulike artsgrupper (alder/stadium og kjønn etter vald artsgruppe).
+- La til informasjon i omvisinga om at ein kan laga eigne forkortingar (kortnamn) på hurtigknappane for aktivitet i Innstillingar.
+
+## [0.8.3] - 2026-12-14
+### Endra
+- Plasserte omvisingsboksen i steg 2 («Lokalitet og kart») rett over minikartet med piler mot både lokalitetsboksen øvst og navigasjonsknappane på sida (speglar automatisk i venstrehandsmodus).
+- Endra ordlyden i omvisinga frå «Lokalitetspilla»/«Lokalitetspillen» til «Lokalitetsboksen» på både nynorsk og bokmål.
+
+## [0.8.2] - 2026-12-14
+### Endra
+- Sikra at minikartet alltid ligg tydeleg synleg rett over innskrivingsfeltet for art, også på lågare skjermar, i etterregistrering og når systemtastaturet er ope.
+- Gjorde kontrollknappane i minikartet (kartlag, fullskjerm, GPS-sentrering og zoom +/−) større med tydelegare ikon for enklare tommelbruk i felt.
+
+## [0.8.1] - 2026-12-14
+### Lagt til
+- Offline artslister (`arter_<id>.json`) for alle dei åtte nye artsgruppene (Amfibium og reptil, Fisk, Virvellause dyr, Karplantar, Sopp, Mosar, Lav og Algar), med over 16 000 taksa frå Artsobservasjoner, funnfrekvens og offisielle nynorsknamn frå Artsdatabanken (Nortaxa/Artsnavnebasen).
+- Støtte i `tools/sync_species_group_species.py` for rask bulk-oppslag mot Artsnavnebasen DwCA og kompakt JSON-format.
+
+### Endra
+- Mellomlagrar små offline-artslister (< 100 KB) direkte i Service Worker og varmar opp dei større listene i bakgrunnen utan å blokkera installasjon, slik at alle 10 artsgrupper fungerer med raskt lokalt artssøk i felt utan mobildekning.
+
+## [0.8.0] - 2026-12-14
+### Lagt til
+- Støtte for alle manglande artsgrupper frå Artsobservasjoner: Amfibium og reptil, Fisk, Virvellause dyr, Karplantar, Sopp, Mosar, Lav og Algar (alle 10 AO-artsgrupper er no tilgjengelege i Kryss).
+- Verdilister for aktivitetar, stadium/alder, kjønn, einingar og metodar for alle nye artsgrupper (mellomlagra i Service Worker for offline-bruk), med full bokmål- og nynorskomsetjing.
+- Direkte «Registrer»-knapp i feltvisinga for artsgrupper utan aktivitetar (karplantar, sopp, mosar, lav og algar) og hurtigknappar for kjønna tvikjønna og arbeidar der dei finst.
+
+### Endra
+- Hurtigknapp-oppsettet i Innstillingar viser berre artsgrupper som har aktivitetar, med rader som bryt pent på mobilskjerm.
+- Kartbanneret for private lokalitetar viser no rett ikon og namn for den aktive artsgruppa.
+- Oppdatert synkroniseringsverktøyet (`tools/sync_species_group_lists.py`) til å bruka `mobil.artsobservasjoner.no` og støtta lokal JSON-innlesing.
+
+## [0.7.3] - 2026-12-14
+### Endra
+- Oppdatert fuglelista til offisiell Norgesliste pr. 31.12.2025 (AviList v2025), med nye artar (`portugiserlire`, `møllparula`, `marskspurv`), nye underartar (`N. p. islandicus`, `P. o. murinus`), oppdaterte norske namn (`langnebbsvømmesnipe`, `spisstjertsnipe`, `piggstjertseiler`, `småhegre`, `ferskenamorpapitt`, `langstjertfink`) og fjerning av artar som ikkje står på Norgeslista 2025.
+- Halde fuglesøket strengt til Norgeslista både i appen og på tenaren, utan eksternt oppslag som kan henta inn artar utanfor Norgeslista.
+
+## [0.7.2] - 2026-12-14
+### Retta
+- Retta artssøket mot ekstern teneste slik at søk etter fugl (eller andre artsgrupper) ikkje lenger viser artar frå andre artsgrupper (t.d. plantar, insekt, fisk og pattedyr) eller ikkje-norske artar utanfor Norgeslista. Artsobservasjonar sitt eige gruppefiltrerte søk blir no brukt først, og Artskart2-reserven filtrerer strengt på rett artsgruppe, norsk førekomst (`ExistsInCountry`) og arts-/underartsnivå.
+- Tømer gammal lokal artssøk-cache éin gong ved oppstart slik at tidlegare mellomlagra feiltreff forsvinn automatisk frå eininga.
+
+## [0.7.1] - 2026-12-13
+### Retta
+- Lagra alle relevante AO-detaljar på Fellestur-serveren, mellom anna skjulingsdato, prosjekt, merknader og sjeldanheitsvarsel, slik at skjulte funn ikkje blir synlege att etter synkronisering.
+- Sperra fotoval, utklippstavle, dra-og-slepp og fotoredigering medan Fellestur er aktiv, med gråa knappar og forklarande melding.
+
+## [0.7.0] - 2026-12-13
+### Lagt til
+- Interaktiv omvising med spotlight-overlegg på hovudsida (7 steg: modus og toppmeny, lokalitet og kart, artssøk og stemme, antal og detaljar, alder og kjønn, aktivitet og medobservatørar, sending/fellestur/meny) med Førre-, Neste- og Hopp over-knapp og stegteljar (1/7). Ho er skriven i ren JS/CSS utan eksterne avhengigheiter og fungerer offline.
+- Omvisinga opnar automatisk berre ved første besøk (`kryss_onboarding_done` i `localStorage`), og kan startast på nytt frå Meny → «Start omvising».
+- Omvisinga held det opplyste elementet og tekstboksen synlege på mobilskjerm (scrollar automatisk og vel plassering over/under), og følgjer tastatur (piltastar, Escape) og `prefers-reduced-motion`.
+
+### Endra
+- Fjerna dødt CSS frå den gamle éin-stegs-coachmarken (`.coachmark-*`); stilane for omvisinga ligg no i `7-page-specific.css` (`.kt-*`).
+
+## [0.6.4] - 2026-12-13
+### Retta
+- Nullstiller no aktivt valt privat lokalitet (`placeId > 0`) i minikartet, tømer lokalitetsfeltet i UI, fjernar markør/polygon og lagrar oppdatert tilstand straks dersom lokaliteten blir sletta på AO (utan å røra ålmenne lokalitetar eller usende lokalitetar med `placeId < 0`).
+
+## [0.6.3] - 2026-12-13
+### Retta
+- Samordna synkronisering og opprydding av sletta private lokalitetar mellom fullskjermkartet (`map.js`) og minikartet (`felt-layout.js` / `location.js`): sletta lokalitetar (`id > 0`) blir no fjerna frå både `localStorage`, IndexedDB (`offline_locations`) og minne-cache, og minikartet tømer og teiknar opp laga på nytt straks (òg ved tilbake-navigering og fane-aktivering).
+
+## [0.6.2] - 2026-12-13
+### Retta
+- Synkroniserer no `ao_private_sites` ved kvar sideøkt og fjernar sletta AO-lokalitetar (`id > 0`) straks frå cache, kartlag og lokalitetslister, medan usende lokalitetar (`id < 0` med `newSiteInfo`) blir tekne vare på.
+- Gjort uthenting av private lokalitetar frå AO3 (`/core/Sites/ByUser`) robust mot manglande toppnivå-koordinatar ved å falla tilbake til `geometry` og hoppa over ufullstendige rader utan å feila heile svaret.
+- Teiknar opp kart og lokalitetslister på nytt straks etter synkronisering eller når `createdSites` blir oppdatert etter sending.
+
+## [0.6.1] - 2026-12-13
+### Retta
+- Retta lenka til tidlegare sende funn på AO3 frå `/sightings/<id>` til `/sighting/<id>` (eintal) slik at lenka opnar rett side på `mobil.artsobservasjoner.no`.
+
+## [0.6.0] - 2026-12-13
+### Endra
+- Flytta oppretting av nye private lokalitetar over til **AO3-først**: lokaliteten blir lagra lokalt og sendt direkte med `siteId: 0` og `newSiteInfo` i første observasjon, og den nye `siteId`-en blir gjenbrukt på resten av observasjonane i same batch utan duplikat. `/api/ao-create-site` mot AO2 blir berre brukt som reserve når brukaren berre har AO2-økt.
+- Lagt til oppslag mot AO3 `/core/Place/Name` for automatiske stadnamnforslag når ny lokalitet blir oppretta.
+- Oppdatert lokalitetssøk (`autocomplete`) til å sjekka AO3-lokalitetar først før AO2.
+
+## [0.5.0] - 2026-12-13
+### Endra
+- Snudd innlogging med e-post (`/api/ao-login`), sending/publisering (`/api/ao-import`, `/api/ao-import-stream`), meldingsvakt og arbeidsliste-overføring til **AO3-først** (med AO2 berre som reserve eller ved brukarnamn utan `@`).
+- Flytta eigne lokalitetar i `/api/ao-sites` (inkludert GeoJSON-polygon i `hent_ao3_private_lokaliteter`), artssøk-fallback (Nortaxa/Artsdatabanken først) og `/api/ao-status` over til AO3-først.
+- Lagt til støtte for å fanga og lagra roterte AO3-sesjonscookies (`refreshedAo3Cookies`).
+
+## [0.4.9] - 2026-12-13
+### Endra
+- Gjort strekane på ikkje-valde polygon i minikartet tynnare, slik at det valde polygonet står tydelegare fram.
+- Dobla pulseringsfarten på valde polygon i minikartet (`4,4 s` → `2,2 s`).
+
+## [0.4.8] - 2026-12-13
+### Endra
+- Lagt til ein mjuk gradient frå toppen og halvvegs ned bak vipe-logoen på hjelpesida i mørk modus for å få betre fram fuglen.
+- Fjerna «vinkelpila» (`↵`) på `Neste/Lat att`-knappen på skjermtastaturet.
+
+## [0.4.7] - 2026-12-13
+### Endra
+- Flytta «Attende»-knappen i det store kartet til like under «Offline-område»-knappen slik at han ligg lett tilgjengeleg i tommelsona.
+
+## [0.4.6] - 2026-12-13
+### Retta
+- Speglvendt zoom- og GPS-knappane i minikartet i venstrehandsmodus slik at dei speglar høgrehandsmodus heilt.
+- Flytta `cookies`-parameteren frå enkeltførespurnader til `httpx.Client(cookies=...)` i AO-importen for å unngå `DeprecationWarning` i `httpx` 0.28.
+### Endra
+- Speglvendt botnrada i venstrehandsmodus slik at knappane ligg i motsett rekkjefølgje (Meny, Fellestur, Liste/Send, Registrer).
+
+## [0.4.5] - 2026-12-13
+### Retta
+- Sørga for at artsnamn alltid vert viste på nynorsk i grensesnittet når appen er i nynorskmodus — også i sjeldenheitsfeiring, observasjonsliste, sortering, fellestur, AO-direktevisning og tidlegare lagra funn — medan kanoniske bokmålsnamn framleis blir brukte ved eksport til Artsobservasjoner.
+- Fylt ut manglande nynorske artsnamn og retta bokmålsrester på `ub.`- og familiegrupper i den lokale artslista, pluss omsett heile «Mine fugleartar»-sida til nynorsk med nynorske fuglenamn.
+- Retta alle nynorske førekomstar av «hos» til «hjå» i ordlista og hjelpesida.
+### Endra
+- Fjerna språkveljaren frå topplinja og toppmenyen og flytt han inn i «Innstillingar» (med tilpassa ikonoversikt på hjelpesida).
+
+## [0.4.4] - 2026-12-13
+### Endra
+- Frilagt vipe-logoen på hjelpesida i mørk modus utan kvit bakgrunnsramme, med reinsa kantar mot mørk bakgrunn og ein mjuk glød bak logoen for naturleg overgang.
+
+## [0.4.3] - 2026-12-13
+### Lagt til
+- Innloggingsstatus i topplinja på hovudsida: «Logg inn»-lenkje til AO-konto når du er avlogga, og ein liten grøn sirkel med dei to fyrste bokstavane i brukarnamnet når du er innlogga.
+### Retta
+- Lenkja frå innloggingsmeldinga i «Tidlegare sende» går no til innloggingssida (`AO-konto`) i staden for `Innstillingar`, saman med oppdaterte tilvisingar i feilmeldingar.
+- Hjelpesida brukar no same ikonsett og GUI-knappar som sjølve appen (inkludert nøytrale tasteknappar, 9 px modus-/nettverkskapsel, `Detaljar`-ikon og `✏️` for besøkstid), og rett plassering på minikartet.
+### Endra
+- Vipe-logoen på hjelpesida er flytta litt mot venstre for betre visuell balanse.
+
+## [0.4.2] - 2026-12-13
+### Retta
+- Fiksa kontrast på knappemarkørar (`ua.`, tal, kjønn og alder) i lyst tema, linjebrot i kom-i-gang-stega og farge på «Etterreg.» i hjelpesida.
+- Oppretta samsvar mellom hjelpeteksten for ny lokalitet og den faktiske utforminga på minikartet og fullskjermkartet, og rydda opp i språkblanding og manglande punkt i nynorskutgåva.
+### Endra
+- Bytt toppbiletet på hjelpesida til den farga vipe-logoen, viste berre den einskaplege modus- og nettverkskapselen (`Felt ⇄ | Hybrid`), og oppdaterte skildringa av private lokalitetar.
+
+## [0.4.1] - 2026-12-13
+### Retta
+- Fiksa `ResizeObserver`-løkke ved å utsetja layout-oppdateringar for aldersrullefelt, rullehint og nyheitsplakat til `requestAnimationFrame`.
+
+## [0.4.0] - 2026-12-13
+### Lagt til
+- Støtte for nye Artsobservasjoner (AO3) som hovudkjelde for tidlegare sende funn (henting, redigering, sletting, fjerning av seg sjølv, biletopplasting og upublisert-varsel), innboks og varsel, artstal og artsliste, prosjektveljar, sjeldenheitsvarsel, observatørsøk og private lokalitetar — med AO2 som automatisk reserve.
+### Endra
+- Innlogging på profilsida tek vare på AO3-økt også når berre AO3 er tilgjengeleg, slik at AO-funksjonane i appen held fram med å verka utan AO2.
+
+## [0.3.17] - 2026-12-12
+### Retta
+- Tilpassa `Content-Security-Policy` og `X-Frame-Options` i førehandsvisinga i AI Studio slik at appen kan visast i ramma der, medan produksjon framleis stengjer innramming heilt.
+
+## [0.3.16] - 2026-12-12
+### Retta
+- Sikra delingsdialogen, fellesturloggen, områdevalet, AO-innboksen og «Tidlegare sendt»-lista mot injeksjon av HTML/skript og ugyldige eksternlenkjer.
+- Stengt for at Service Worker og proxyar/nettlesarar mellomlagrar administrative sider og utløpsstyrte delingslenkjer.
+- Lagt til strengare validering av `Host`-header, proxy-IP-ar, e-postvarsel (`Reply-To`), stisøk, koordinatgrenser og tilbakemeldingar/admin-malane på serveren.
+
+## [0.3.15] - 2026-12-12
+### Endra
+- Fjerna klartekstlagring av AO-passord (`ao_password`) i `localStorage`, og slettar eventuelle gamle passord ved oppstart. Direkte sending brukar lagra sesjonstokens (`ao_tokens`).
+- Kravd gyldig AO-sesjon som høyrer til brukarnamnet på `/api/medobs-load` og `/api/medobs-save`.
+- Låst `chart.js` på admin-statistikksida til fast versjon med SRI `integrity`-hash.
+
+## [0.3.14] - 2026-12-12
+### Endra
+- Stramma inn tryggingsheadere (`CSP`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `HSTS`) og avgrensa CORS til eige opphav i staden for ope wildcard.
+- Lagt til rate-limit på tunge skrive- og proxy-endepunkt og global socket-timeout, og gjort `device_id`-cookien `HttpOnly`.
+- Køyrer Docker-containeren som uprivilegert brukar (`kryss`) i staden for `root`.
+### Retta
+- Skjult rå interne feilmeldingar bak trygge standardmeldingar mot klienten.
+
+## [0.3.13] - 2026-12-12
+### Retta
+- Fiksa at hoppet tilbake frå GPS-posisjon til vald lokalitet no flyg like mjukt som hoppet bort til GPS, òg for polygonlokalitetar, utan brå omteikning eller avbrot frå sein GPS-oppdatering.
+
+## [0.3.12] - 2026-12-12
+### Endra
+- Storekartet beheld no sentreringa og zoomnivået frå minikartet når du går inn i det, og panorerer ikkje lenger automatisk bort til GPS-posisjonen. Du kan framleis trykkja på GPS-knappen for å sentrera på eigen posisjon.
+
+## [0.3.11] - 2026-12-12
+### Retta
+- Fiksa at eigne private lokalitetar no blir lasta og viste direkte i minikartet frå oppstart, utan at du treng å opna hovudkartet fyrst.
+
+## [0.3.10] - 2026-12-12
+### Endra
+- Forsterka pulseringa litt på valde polygonlokalitetar i minikartet med tydelegare fyll, kant og diffus ytre glød.
+
+## [0.3.9] - 2026-12-12
+### Endra
+- Sakka ned pulseringa på valde lokalitetar i minikartet for ei rolegare rørsle.
+
+## [0.3.8] - 2026-12-12
+### Endra
+- Gjort pulseringsringen ut frå valde punkt mørkare (særleg for gule lokalitetar) med mjuk og diffus overgang mellom mørkt og lyst, og fjerna ytterkant/skugge i annan farge rundt sjølve prikken.
+
+## [0.3.7] - 2026-12-12
+### Endra
+- Dempa pulseringa på valde lokalitetar i minikartet (særleg grøne, men òg gule) og gjort overgangen mellom mørkt og lyst mjukare og meir diffus.
+
+## [0.3.6] - 2026-12-12
+### Endra
+- Oppdatert logoen øvst på hjelpesida med ny Kryss-logo.
+
+## [0.3.5] - 2026-12-12
+### Endra
+- Forsterka pulseringa på valde punkt- og radiuslokalitetar i minikartet (særleg gule private lokalitetar) med tydelegare sonar-ringar, kontrastkant, pustande senterprikk og eigen ytre glød rundt radiussirkelen.
+
+## [0.3.4] - 2026-12-12
+### Endra
+- Midtstilt lokalitetsnamnet øvst i minikartet inni eit avrunda rektangel med vanleg skrift utan omriss.
+
+## [0.3.3] - 2026-12-12
+### Lagt til
+- Høve til å trykkja ein stad inni eit ord i artssøket for å plassera markøren og setja inn eller sletta bokstavar akkurat der.
+- iOS-inspirert finplassering av markør med forstørringslupe over artssøket når du held og dreg over teksten (eller held inne mellomromstasten).
+
+### Endra
+- «Kopier for AO3» heiter no «Kopier & opne AO3-import» og opnar AO3 si importside automatisk etter kopiering.
+
+## [0.3.2] - 2026-12-12
+### Endra
+- Endra knappen «Publiser til AO» til «Publiser på AO».
+
+### Retta
+- Samla dato og klokkeslett på éi kompakt rad i etterregistrering og fjerna stive minstehøgder på minikartet, slik at kartet held seg godt synleg også på mindre mobilskjermar (t.d. Galaxy S25).
+
+## [0.3.1] - 2026-12-12
+### Retta
+- Oppdatert nedetidsbanneret og innloggings-/sendingsmeldingane slik at dei tydeleg viser at vanlege funn framleis kan sendast direkte via AO3 når gamle AO (AO2) er nede, og at det berre er spesifikke detaljar merkte «AO2» som må venta.
+
+## [0.3.0] - 2026-12-12
+### Lagt til
+- Direkte innsending brukar no AO3 (`mobil.artsobservasjoner.no`) som standard når lokaliteten har valt ID og funna ikkje brukar AO2-spesifikke felt, med full støtte for bilete, medobservatørar, prosjekt, «skjul funn til dato» og nøyaktig `siteId` utan namneforveksling eller duplikat.
+- Tydelege «AO2»-merke med trykkbar «?»-knapp ved felt og val som ikkje er støtta direkte i AO3 («Interessant kommentar», «Ikkje spontan», «Andrehandsopplysning», «Ukjent antal» og kombinasjonen av offentleg og privat merknad samtidig).
+- Ny «Kopier for AO3»-knapp ved eksport og støtte for «Prosjekt»-kolonner i AO3-eksportmalen.
+
+### Endra
+- Funn som brukar felt merkte med «AO2» blir automatisk ruta via AO2 når AO2 er tilgjengeleg; om AO2 er nede, varslar appen tydeleg kva felt som ikkje blir overførte før eventuelt AO3-reserveforsøk.
+- Standard kopiering og CSV-eksport held fram i AO2-format som før, medan AO3-formatet er tilgjengeleg ved behov.
+
+## [0.2.0] - 2026-12-11
+### Lagt til
+- Første release av Kryss (`0.2.0`) med støtte for 2 artsgrupper (fugl og pattedyr).
+- Tommelmodus med eige norsk tastatur, fullskjerm-minikart, offline-kart, lokal taleattkjenning, deling av lister og fellestur.
