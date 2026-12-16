@@ -173,16 +173,29 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.16.0" />
+    <link rel="stylesheet" href="/style.css?v=0.16.1" />
   </head>
   <body>
-    <script src="/js/theme.js?v=0.16.0"></script>
+    <script src="/js/theme.js?v=0.16.1"></script>
     <div class="shell">
       <div class="card">
         <header>
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.16.1</span>
+            <span class="version-date">2026-12-16</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li><strong>Omvising held «Liste / Send» og «Meny» opne:</strong> Retta feil der botn-arka mangla ID-ar og meny-klasse i ekte nettlesar, slik at omvisinga vekselvis lukka «Liste / Send» og «Meny» når brukaren gjekk vidare gjennom stega.</li>
+            <li><strong>Rett opplyst område i «Fleire detaljar»:</strong> Steg 10 lyser no berre opp rulleområdet i «Fleire detaljar» og «Lat att»-knappen (ikkje botnmenyen), og «Førre» tilbake til datosteget blir ståande i ro utan å hoppa fram att.</li>
+            <li><strong>Leseleg tekstboks og rein demovisning under «Send inn»:</strong> Steg 15 skjuler no ekte AO-varsel i demo-lista, fjernar feil «Prøv sjølv»-merke, held tekstboksen fullt leseleg og klipper utskjeringa mot rulleområdet i lista.</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">

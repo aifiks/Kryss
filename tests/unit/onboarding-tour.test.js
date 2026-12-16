@@ -30,6 +30,7 @@ function createMockAdapter() {
     sitePrepared: 0,
     speciesPrepared: 0,
     sixPillsEnsured: 0,
+    demoLocationEnsured: 0,
     demoSpeciesEnsured: 0,
     registerObsPrepared: 0,
     demo20Populated: 0,
@@ -71,8 +72,12 @@ function createMockAdapter() {
     prepareSiteStep() {
       state.sitePrepared += 1;
     },
+    ensureDemoLocationSelected() {
+      state.demoLocationEnsured += 1;
+    },
     prepareSpeciesStep({ preserveIfCompleted = false } = {}) {
       state.speciesPrepared += 1;
+      this.ensureDemoLocationSelected();
       if (!preserveIfCompleted) {
         state.selectedSpecies = null;
         const input = document.getElementById('search');
@@ -89,9 +94,11 @@ function createMockAdapter() {
     },
     ensureSixPillsForStep6() {
       state.sixPillsEnsured += 1;
+      this.ensureDemoLocationSelected();
     },
     ensureDemoSpeciesSelected() {
       state.demoSpeciesEnsured += 1;
+      this.ensureDemoLocationSelected();
       state.realUserData = 'midt-i-demo';
       if (!state.selectedSpecies) {
         state.selectedSpecies = { taxonId: 4374, taxonName: 'Parus major', norwegianName: 'Kjøttmeis' };
@@ -546,6 +553,7 @@ describe('omvisingas 20 steg og i18n', () => {
     vi.useFakeTimers();
     const adapter = createMockAdapter();
     startTour({ startAt: 7, adapter });
+    expect(adapter.state.demoLocationEnsured).toBe(1);
 
     // Steg 8
     document.getElementById('felt-btn-extra').click();
@@ -777,5 +785,248 @@ describe('omvisingas 20 steg og i18n', () => {
     vi.advanceTimersByTime(1000);
     expect(isTourActive()).toBe(true);
     expect(counter()).toBe('1/20');
+  });
+
+  it('steg 10: lyser berre opp rullekroppen i fase A og berre Lat att-knappen i fase B, aldri botnmenyen', () => {
+    vi.useFakeTimers();
+    const adapter = createMockAdapter();
+    startTour({ startAt: 9, adapter });
+    expect(counter()).toBe('10/20');
+
+    // Fase A: kortet øvst med data-place="above", 1 ring rundt #extra-fields-scroll-body (under kortet)
+    const card = document.querySelector('.kt-card');
+    expect(card.dataset.place).toBe('above');
+    const ringsA = Array.from(document.querySelectorAll('.kt-ring'));
+    expect(ringsA).toHaveLength(1);
+    const ringATop = parseFloat(ringsA[0].style.top);
+    const ringABottom = ringATop + parseFloat(ringsA[0].style.height);
+    expect(ringABottom).toBeLessThan(786); // Ikkje botnmenyen
+
+    // Rull til botn -> Fase B: berre 1 ring rundt #extra-fields-close-btn (764..806), ikkje botnmenyen
+    const scrollBody = document.getElementById('extra-fields-scroll-body');
+    scrollBody.scrollTop = 800;
+    scrollBody.dispatchEvent(new Event('scroll'));
+    vi.advanceTimersByTime(50);
+
+    const ringsB = Array.from(document.querySelectorAll('.kt-ring'));
+    expect(ringsB).toHaveLength(1);
+    const ringBTop = parseFloat(ringsB[0].style.top);
+    const ringBHeight = parseFloat(ringsB[0].style.height);
+    expect(ringBTop).toBeGreaterThanOrEqual(750);
+    expect(ringBHeight).toBeLessThan(80);
+  });
+
+  it('steg 9 -> 10 -> Førre tilbake til steg 9 held seg på 9/20 sjølv når datoen alt er sett', () => {
+    vi.useFakeTimers();
+    const adapter = createMockAdapter();
+    const { iso } = expectedOffsetDate(2);
+    document.getElementById('extra-hide-until').value = iso;
+
+    startTour({ startAt: 9, adapter });
+    expect(counter()).toBe('10/20');
+
+    clickBtn('prev');
+    vi.advanceTimersByTime(300);
+    expect(counter()).toBe('9/20');
+  });
+
+  it('held Liste/Send og Meny opne gjennom alle stega (med toggle-simulering som i felt-layout) og ryddar ved Førre', () => {
+    vi.useFakeTimers();
+    const adapter = createMockAdapter();
+    // Overstyr adapter til å bruka forceOpen-kontrakt slik real feltApi gjer
+    let openKind = null;
+    adapter.openListSheet = ({ forceOpen = true } = {}) => {
+      const bd = document.getElementById('felt-sheet-backdrop');
+      const sh = document.getElementById('felt-sheet');
+      if (openKind === 'list' && !bd.hidden) {
+        if (forceOpen) return;
+        adapter.closeSheet();
+        return;
+      }
+      openKind = 'list';
+      bd.hidden = false;
+      sh.classList.remove('is-site', 'is-menu');
+      sh.classList.add('is-list');
+    };
+    adapter.openMenuSheet = ({ forceOpen = true } = {}) => {
+      const bd = document.getElementById('felt-sheet-backdrop');
+      const sh = document.getElementById('felt-sheet');
+      if (openKind === 'menu' && !bd.hidden) {
+        if (forceOpen) return;
+        adapter.closeSheet();
+        return;
+      }
+      openKind = 'menu';
+      bd.hidden = false;
+      sh.classList.remove('is-site', 'is-list');
+      sh.classList.add('is-menu');
+    };
+    const origClose = adapter.closeSheet;
+    adapter.closeSheet = () => {
+      openKind = null;
+      origClose();
+    };
+
+    startTour({ startAt: 11, adapter }); // 12/20 open-list
+    expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(true);
+
+    adapter.openListSheet({ forceOpen: false });
+    document.dispatchEvent(new CustomEvent('felt:sheet-opened', { detail: { kind: 'list' } }));
+    vi.advanceTimersByTime(150);
+    expect(counter()).toBe('13/20');
+    expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(false);
+    expect(document.getElementById('felt-sheet').classList.contains('is-list')).toBe(true);
+
+    // Gå tilbake til steg 12 -> arket blir lukka og hoppar ikkje tilbake til 13
+    clickBtn('prev');
+    vi.advanceTimersByTime(200);
+    expect(counter()).toBe('12/20');
+    expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(true);
+
+    // Opne lista på nytt og gå gjennom 13, 14, 15, 16
+    adapter.openListSheet({ forceOpen: false });
+    document.dispatchEvent(new CustomEvent('felt:sheet-opened', { detail: { kind: 'list' } }));
+    vi.advanceTimersByTime(150);
+    expect(counter()).toBe('13/20');
+
+    clickBtn('next');
+    expect(counter()).toBe('14/20');
+    expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(false);
+
+    clickBtn('next');
+    expect(counter()).toBe('15/20');
+    expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(false);
+    expect(document.querySelector('.kt-badge').hidden).toBe(true);
+
+    clickBtn('next');
+    expect(counter()).toBe('16/20');
+    expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(false);
+
+    // Gå til steg 17 -> 16 med Førre -> repopulerer demo-lista og blir ståande på 16/20
+    adapter.setObsCount(0);
+    clickBtn('next');
+    expect(counter()).toBe('17/20');
+    clickBtn('prev');
+    vi.advanceTimersByTime(200);
+    expect(counter()).toBe('16/20');
+    expect(adapter.getObservationCount()).toBe(20);
+    expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(false);
+
+    // Gå til steg 18 (open-menu), opne Meny og gå vidare til 19 og 20
+    closeTour();
+    startTour({ startAt: 17, adapter });
+    expect(counter()).toBe('18/20');
+    adapter.openMenuSheet({ forceOpen: false });
+    document.dispatchEvent(new CustomEvent('felt:sheet-opened', { detail: { kind: 'menu' } }));
+    vi.advanceTimersByTime(150);
+    expect(counter()).toBe('19/20');
+    expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(false);
+    expect(document.getElementById('felt-sheet').classList.contains('is-menu')).toBe(true);
+
+    // Førre til steg 18 lukkar menyarket og blir ståande på 18
+    clickBtn('prev');
+    vi.advanceTimersByTime(200);
+    expect(counter()).toBe('18/20');
+    expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(true);
+
+    // Opne meny og gå vidare til 19 og 20
+    adapter.openMenuSheet({ forceOpen: false });
+    document.dispatchEvent(new CustomEvent('felt:sheet-opened', { detail: { kind: 'menu' } }));
+    vi.advanceTimersByTime(150);
+    expect(counter()).toBe('19/20');
+    clickBtn('next');
+    expect(counter()).toBe('20/20');
+    expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(false);
+    expect(document.getElementById('felt-sheet').classList.contains('is-menu')).toBe(true);
+    expect(document.querySelector('.kt-badge').hidden).toBe(true);
+  });
+
+  it('steg 16: ryddar bort open stadfestingsdialog når brukaren går til Neste eller Førre', () => {
+    const adapter = createMockAdapter();
+    startTour({ startAt: 15, adapter });
+    expect(counter()).toBe('16/20');
+
+    const confirmModal = document.createElement('div');
+    confirmModal.id = 'clear-observations-confirm-modal';
+    const cancelSpy = vi.fn();
+    confirmModal.innerHTML = '<button type="button" data-confirm-action="cancel">Avbryt</button><button type="button" data-confirm-action="ok">Tøm</button>';
+    confirmModal.querySelector('[data-confirm-action="cancel"]').addEventListener('click', cancelSpy);
+    document.body.appendChild(confirmModal);
+
+    clickBtn('prev');
+    expect(counter()).toBe('15/20');
+    expect(cancelSpy).toHaveBeenCalledTimes(1);
+    expect(document.getElementById('clear-observations-confirm-modal')).toBeNull();
+  });
+
+  it('steg 15: klipper spotlight mot rulleområdet i arket og klemmer ikkje boksen til 140px ved høgt mål', () => {
+    const adapter = createMockAdapter();
+    const sheetBody = document.querySelector('#felt-sheet .felt-sheet-body');
+    const sendSection = document.querySelector('.section-handlinger');
+    sheetBody.style.overflowY = 'auto';
+    sheetBody.getBoundingClientRect = () => rect(0, 152, 390, 634);
+    // Simuler høg .section-handlinger som stikk over toppen av #felt-sheet-body
+    sendSection.getBoundingClientRect = () => rect(12, 80, 366, 620);
+
+    startTour({ startAt: 14, adapter }); // Steg 15 (scroll-send)
+    expect(counter()).toBe('15/20');
+    expect(document.querySelector('.kt-badge').hidden).toBe(true);
+
+    const card = document.querySelector('.kt-card');
+    expect(card.style.maxHeight).not.toBe('140px');
+    if (card.style.maxHeight) {
+      expect(parseFloat(card.style.maxHeight)).toBeGreaterThanOrEqual(200);
+    }
+
+    const ring = document.querySelector('.kt-ring');
+    expect(ring).not.toBeNull();
+    // Toppen på spotlight-ringen skal vera klippa mot .felt-sheet-body (top >= 152 - HOLE_PAD)
+    expect(parseFloat(ring.style.top)).toBeGreaterThanOrEqual(146);
+  });
+
+  it('steg 2 og 3: handterer lat-oppretta .species-group-menu med style.display og lukkar rein etter val', () => {
+    vi.useFakeTimers();
+    const adapter = createMockAdapter();
+    document.querySelector('.species-group-menu')?.remove();
+
+    const trigger = document.getElementById('species-group-trigger');
+    const lazyTrigger = trigger.cloneNode(true);
+    trigger.replaceWith(lazyTrigger);
+
+    let lazyMenu = null;
+    lazyTrigger.addEventListener('click', () => {
+      if (!lazyMenu) {
+        lazyMenu = document.createElement('div');
+        lazyMenu.className = 'species-group-menu';
+        lazyMenu.style.display = 'none';
+        lazyMenu.style.maxHeight = '360px';
+        lazyMenu.innerHTML = `
+          <div class="species-group-menu-list">
+            <a class="species-group-menu-item" data-group-id="8" href="/">🦉 Fuglar</a>
+            <a class="species-group-menu-item" data-group-id="1" href="/arter.html">🦌 Pattedyr</a>
+          </div>`;
+        lazyMenu.getBoundingClientRect = () => rect(180, 44, 200, 140);
+        lazyMenu.querySelector('.species-group-menu-list').getBoundingClientRect = () => rect(184, 48, 192, 132);
+        lazyMenu.querySelector('.species-group-menu-item[data-group-id="8"]').getBoundingClientRect = () => rect(186, 52, 188, 42);
+        document.body.appendChild(lazyMenu);
+      }
+      lazyMenu.style.display = lazyMenu.style.display === 'none' ? 'block' : 'none';
+    });
+
+    startTour({ startAt: 1, adapter }); // Steg 2 (species-group)
+    expect(document.querySelector('.kt-body').textContent).toBe(nn['tour.step.species-group.body']);
+
+    lazyTrigger.click();
+    vi.advanceTimersByTime(40);
+    expect(document.querySelector('.kt-body').textContent).toBe(nn['tour.step.species-group.body_reorder']);
+
+    document.dispatchEvent(new CustomEvent('speciesgroup:reordered'));
+    vi.advanceTimersByTime(150);
+    expect(counter()).toBe('3/20');
+
+    document.dispatchEvent(new CustomEvent('speciesgroup:tour-selected', { detail: { groupId: '8' } }));
+    vi.advanceTimersByTime(150);
+    expect(counter()).toBe('4/20');
+    expect(lazyMenu.style.display).toBe('none');
   });
 });

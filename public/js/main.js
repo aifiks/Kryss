@@ -74,8 +74,8 @@ import { initModalTastatur } from './modal-tastatur.js?v=v1.75.5';
 import { initTale } from './tale.js?v=0.14.0';
 import { initAoStatus } from './ao-status.js?v=v1.75.5';
 import { aktiveEmner } from './push-varsel.js?v=v1.75.5';
-import { initFeltLayout } from './felt-layout.js?v=0.15.1';
-import { initOnboardingTour } from './onboarding-tour.js?v=0.15.1';
+import { initFeltLayout } from './felt-layout.js?v=0.16.1';
+import { initOnboardingTour } from './onboarding-tour.js?v=0.16.1';
 import { berikArterMedNynorsk } from './species_offline.js?v=0.9.0';
 
 // ============================================================
@@ -2569,8 +2569,25 @@ window.addEventListener('DOMContentLoaded', () => {
         this.ensureDemoSitesAroundPosition();
       }
     },
+    ensureDemoLocationSelected() {
+      if (appState.currentPlaceName) return;
+      this.ensureDemoSitesAroundPosition();
+      const firstSite = (appState.currentAoSites && appState.currentAoSites[0]) || { id: -9001, name: 'Østensjøvannet (demo)', lat: 59.892, lon: 10.829 };
+      appState.currentPlaceName = firstSite.name;
+      appState.currentPlaceId = firstSite.id;
+      appState.currentPlaceCoords = { lat: firstSite.lat, lon: firstSite.lon, isPrivate: false };
+      saveCurrentPlace(firstSite.name, firstSite.id, appState.currentPlaceCoords);
+      if (dom.placeInput) {
+        dom.placeInput.value = firstSite.name;
+        dom.placeInput.dataset.autofilled = 'true';
+      }
+      collapseLocation();
+      updateSectionStates(appState, dom);
+      feltApi?.syncAll?.();
+    },
     prepareSpeciesStep({ preserveIfCompleted = false } = {}) {
       feltApi?.closeSheet?.();
+      this.ensureDemoLocationSelected();
       if (!preserveIfCompleted) {
         feltApi?.closeKeyboard?.();
         appState.selectedSpecies = null;
@@ -2596,6 +2613,7 @@ window.addEventListener('DOMContentLoaded', () => {
       return Boolean(appState.selectedSpecies);
     },
     ensureSixPillsForStep6() {
+      this.ensureDemoLocationSelected();
       const current = loadActivityPills('8');
       if (!Array.isArray(current) || current.length < 6) {
         saveActivityPills(DEFAULT_TOUR_PILLS, '8');
@@ -2607,19 +2625,7 @@ window.addEventListener('DOMContentLoaded', () => {
     },
     ensureDemoSpeciesSelected() {
       feltApi?.closeKeyboard();
-      if (!appState.currentPlaceName) {
-        this.ensureDemoSitesAroundPosition();
-        const firstSite = (appState.currentAoSites && appState.currentAoSites[0]) || { id: -9001, name: 'Østensjøvannet (demo)', lat: 59.892, lon: 10.829 };
-        appState.currentPlaceName = firstSite.name;
-        appState.currentPlaceId = firstSite.id;
-        appState.currentPlaceCoords = { lat: firstSite.lat, lon: firstSite.lon, isPrivate: false };
-        saveCurrentPlace(firstSite.name, firstSite.id, appState.currentPlaceCoords);
-        if (dom.placeInput) {
-          dom.placeInput.value = firstSite.name;
-          dom.placeInput.dataset.autofilled = 'true';
-        }
-        collapseLocation();
-      }
+      this.ensureDemoLocationSelected();
       if (!appState.selectedSpecies) {
         appState.selectedSpecies = {
           taxonId: 4374,
@@ -2691,24 +2697,16 @@ window.addEventListener('DOMContentLoaded', () => {
     },
     refreshListTitle() {
       const titleEl = document.getElementById('felt-sheet-title');
-      const sheetEl = document.getElementById('felt-sheet');
+      const sheetEl = document.getElementById('felt-sheet') || document.querySelector('.felt-sheet');
       if (titleEl && sheetEl?.classList.contains('is-list')) {
         titleEl.textContent = t('felt.sheet.list_title', { n: (appState.observations || []).length });
       }
     },
     openListSheet() {
-      const sheet = document.getElementById('felt-sheet');
-      const backdrop = document.getElementById('felt-sheet-backdrop');
-      if (!sheet?.classList.contains('is-list') || backdrop?.hidden) {
-        feltApi?.openListSheet?.();
-      }
+      feltApi?.openListSheet?.({ forceOpen: true });
     },
     openMenuSheet() {
-      const sheet = document.getElementById('felt-sheet');
-      const backdrop = document.getElementById('felt-sheet-backdrop');
-      if (!sheet?.classList.contains('is-menu') || backdrop?.hidden) {
-        feltApi?.openMenuSheet?.();
-      }
+      feltApi?.openMenuSheet?.({ forceOpen: true });
     },
     closeSheet() {
       feltApi?.closeSheet?.();

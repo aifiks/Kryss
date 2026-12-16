@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.16.1] - 2026-12-16
+### Retta
+- **Omvising held «Liste / Send» og «Meny» opne:** Retta feil der botn-arka mangla ID-ar og meny-klasse i ekte nettlesar, slik at omvisinga vekselvis lukka «Liste / Send» og «Meny» når brukaren gjekk vidare gjennom stega.
+- **Rett opplyst område i «Fleire detaljar»:** Steg 10 lyser no berre opp rulleområdet i «Fleire detaljar» og «Lat att»-knappen (ikkje botnmenyen), og «Førre» tilbake til datosteget blir ståande i ro utan å hoppa fram att.
+- **Leseleg tekstboks og rein demovisning under «Send inn»:** Steg 15 skjuler no ekte AO-varsel i demo-lista, fjernar feil «Prøv sjølv»-merke, held tekstboksen fullt leseleg og klipper utskjeringa mot rulleområdet i lista.
+
 ## [0.16.0] - 2026-12-16
 ### Lagt til
 - **Sjølvlærande tekstpar for talegjenkjenning:** Appen lærer no dialekt- og uttalefeil lokalt når du vel eller rettar til ein art etter taleopptak, og prioriterer lokale lærte par og felles ordliste før vanleg artsmatching – heilt offline og utan KI-tokens.
