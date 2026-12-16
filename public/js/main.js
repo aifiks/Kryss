@@ -2697,10 +2697,18 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     },
     openListSheet() {
-      feltApi?.openListSheet?.();
+      const sheet = document.getElementById('felt-sheet');
+      const backdrop = document.getElementById('felt-sheet-backdrop');
+      if (!sheet?.classList.contains('is-list') || backdrop?.hidden) {
+        feltApi?.openListSheet?.();
+      }
     },
     openMenuSheet() {
-      feltApi?.openMenuSheet?.();
+      const sheet = document.getElementById('felt-sheet');
+      const backdrop = document.getElementById('felt-sheet-backdrop');
+      if (!sheet?.classList.contains('is-menu') || backdrop?.hidden) {
+        feltApi?.openMenuSheet?.();
+      }
     },
     closeSheet() {
       feltApi?.closeSheet?.();

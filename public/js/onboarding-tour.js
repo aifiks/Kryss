@@ -604,11 +604,12 @@ function placeAndComputeHoles(spec, targets, vw, vh) {
       .map((h) => {
         const clippedTop = Math.max(h.top, minHoleTop);
         const clippedBottom = Math.min(h.top + h.height, maxY);
+        const clippedH = clippedBottom - clippedTop;
         return {
           left: h.left,
           top: clippedTop,
           width: h.width,
-          height: Math.max(80, clippedBottom - clippedTop),
+          height: clippedH > 0 ? clippedH : 0,
         };
       })
       .filter((h) => h.height > 10);
@@ -1175,8 +1176,8 @@ function setupStepController(step) {
       return {
         getTargetSpec: () =>
           phaseB
-            ? { groups: [['#extra-fields-close-btn']], fallback: ['#extra-fields-modal > div'] }
-            : { groups: [['#extra-fields-scroll-body']], cardOverlay: 'top-scroll', fallback: ['#extra-fields-modal > div'] },
+            ? { groups: [['#extra-fields-close-btn'], ['#felt-bottom-nav']], cardOverlay: 'top-scroll', fallback: ['#extra-fields-modal > div'] }
+            : { groups: [['#extra-fields-scroll-body'], ['#felt-bottom-nav']], cardOverlay: 'top-scroll', fallback: ['#extra-fields-modal > div'] },
         cleanup: () => cleanups.forEach((fn) => fn()),
       };
     }
@@ -1233,6 +1234,7 @@ function setupStepController(step) {
       adapter?.populateDemoObservations20?.();
       const sheetBody = document.querySelector('#felt-sheet .felt-sheet-body');
       if (sheetBody) sheetBody.scrollTop = 0;
+      scheduleRelayout();
       return {
         getTargetSpec: () => ({
           groups: [['#felt-sheet-header', '#obs-list-toolbar', '#obs-list']],
@@ -1270,12 +1272,21 @@ function setupStepController(step) {
     case 'scroll-send': {
       adapter?.openListSheet?.();
       const sheetBody = document.querySelector('#felt-sheet .felt-sheet-body');
+      if (sheetBody) {
+        sheetBody.scrollTop = sheetBody.scrollHeight;
+      }
       const sendSection = document.querySelector('.section-handlinger');
-      let phaseB = Boolean(!sheetBody || sheetBody.scrollHeight <= sheetBody.clientHeight + 8 || tour.completedStepIds.has('scroll-send'));
+      if (sendSection && typeof sendSection.scrollIntoView === 'function') {
+        try {
+          sendSection.scrollIntoView({ block: 'end' });
+        } catch (_) {}
+      }
+      let phaseB = true;
+      tour.completedStepIds.add('scroll-send');
 
       const syncPhase = () => {
         setCardBody(phaseB ? t('tour.step.scroll-send.body_explain') : t('tour.step.scroll-send.body'));
-        setStepReadyToAdvance(phaseB);
+        setStepReadyToAdvance(true);
         scheduleRelayout();
       };
 
