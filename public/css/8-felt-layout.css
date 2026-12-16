@@ -2680,6 +2680,40 @@ body.layout-tommel.page-report[data-hand="left"] .felt-activity-split {
   touch-action: none;
 }
 
+.felt-activity-row-wrap {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.felt-activity-scroll-track {
+  position: relative;
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--felt-border);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.felt-activity-scroll-thumb {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 30%;
+  border-radius: 999px;
+  background: var(--felt-ink-muted);
+  opacity: 0.72;
+}
+
+.felt-activity-scroll-track[hidden] {
+  display: none !important;
+}
+
 .felt-activity-row {
   display: flex;
   flex-wrap: nowrap;
@@ -2695,6 +2729,7 @@ body.layout-tommel.page-report[data-hand="left"] .felt-activity-split {
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x pan-y;
   overscroll-behavior-x: contain;
+  cursor: grab;
   border-radius: 10px;
   box-sizing: border-box;
   transition: border-color 140ms ease, background 140ms ease;
@@ -2704,7 +2739,8 @@ body.layout-tommel.page-report[data-hand="left"] .felt-activity-split {
   display: none;
 }
 
-.felt-activity-row.is-dragging-scroll {
+.felt-activity-row.is-dragging-scroll,
+.felt-activity-row.is-dragging-scroll .felt-act-btn {
   cursor: grabbing;
   scroll-behavior: auto;
 }
@@ -2786,7 +2822,7 @@ body.layout-tommel.page-report[data-hand="left"] .felt-activity-row > .felt-act-
   font-family: var(--felt-sans);
   font-size: 12.5px;
   font-weight: 700;
-  cursor: grab;
+  cursor: pointer;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;

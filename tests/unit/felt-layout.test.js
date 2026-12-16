@@ -3112,6 +3112,10 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       expect(feltCss).toMatch(/\.felt-activity-grid\.is-reordering\s+\.felt-act-btn\s*\{[^}]*touch-action:\s*none;/s);
       expect(feltCss).toContain('.felt-activity-row[data-mer-hoyre]');
       expect(feltCss).toContain('.felt-activity-row[data-mer-venstre]');
+      expect(feltCss).toContain('.felt-activity-row-wrap');
+      expect(feltCss).toContain('.felt-activity-scroll-track');
+      expect(feltCss).toContain('.felt-activity-scroll-thumb');
+      expect(feltCss).toContain('.felt-activity-row.is-dragging-scroll');
 
       document.body.classList.add('layout-tommel', 'page-report');
       saveActivityPills(
@@ -3137,20 +3141,41 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       initFeltLayout(state, dom, { doCommit });
 
       const rows = Array.from(document.querySelectorAll('#felt-activity-grid .felt-activity-row'));
+      const tracks = Array.from(document.querySelectorAll('#felt-activity-grid .felt-activity-scroll-track'));
+      const thumbs = Array.from(document.querySelectorAll('#felt-activity-grid .felt-activity-scroll-thumb'));
       expect(rows).toHaveLength(2);
+      expect(tracks).toHaveLength(2);
+      expect(thumbs).toHaveLength(2);
 
-      // Gi begge rader overløp i jsdom
-      rows.forEach((row, idx) => {
+      // Utan overløp skal scrolleindikatorane vera gøymde
+      rows.forEach((row) => {
         Object.defineProperty(row, 'clientWidth', { configurable: true, value: 240 });
-        Object.defineProperty(row, 'scrollWidth', { configurable: true, value: idx === 0 ? 480 : 420 });
+        Object.defineProperty(row, 'scrollWidth', { configurable: true, value: 240 });
+        row.dispatchEvent(new Event('scroll'));
       });
+      expect(tracks[0].hidden).toBe(true);
+      expect(tracks[1].hidden).toBe(true);
 
-      // Trigger resize/scroll for å oppdatera rullehint på begge rader
+      // Gi berre rad 0 overløp fyrst -> berre rad 0 får synleg scrolleindikator
+      Object.defineProperty(rows[0], 'scrollWidth', { configurable: true, value: 480 });
+      rows[0].dispatchEvent(new Event('scroll'));
+      expect(tracks[0].hidden).toBe(false);
+      expect(tracks[1].hidden).toBe(true);
+      expect(parseFloat(thumbs[0].style.width)).toBeCloseTo(50, 1);
+      expect(parseFloat(thumbs[0].style.left)).toBeCloseTo(0, 1);
+
+      // Gi òg rad 1 overløp i jsdom
+      Object.defineProperty(rows[1], 'scrollWidth', { configurable: true, value: 420 });
+
+      // Trigger resize/scroll for å oppdatera rullehint og indikator på begge rader
       rows.forEach((row) => row.dispatchEvent(new Event('scroll')));
       expect(rows[0].hasAttribute('data-mer-hoyre')).toBe(true);
       expect(rows[0].hasAttribute('data-mer-venstre')).toBe(false);
       expect(rows[1].hasAttribute('data-mer-hoyre')).toBe(true);
       expect(rows[1].hasAttribute('data-mer-venstre')).toBe(false);
+      expect(tracks[1].hidden).toBe(false);
+      expect(parseFloat(thumbs[1].style.width)).toBeCloseTo(57.14, 1);
+      expect(parseFloat(thumbs[1].style.left)).toBeCloseTo(0, 1);
 
       // Rull berre rad 0 med musehjul -> rad 1 skal stå heilt stille
       const wheelEv = new WheelEvent('wheel', { deltaY: 120, deltaX: 0, bubbles: true, cancelable: true });
@@ -3161,6 +3186,8 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       expect(rows[0].hasAttribute('data-mer-venstre')).toBe(true);
       expect(rows[0].hasAttribute('data-mer-hoyre')).toBe(true);
       expect(rows[1].hasAttribute('data-mer-venstre')).toBe(false);
+      expect(parseFloat(thumbs[0].style.left)).toBeCloseTo(25, 1);
+      expect(parseFloat(thumbs[1].style.left)).toBeCloseTo(0, 1);
 
       // Rull rad 1 heilt til høgre ende uavhengig av rad 0
       rows[1].scrollLeft = 180;
@@ -3168,6 +3195,7 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       expect(rows[1].scrollLeft).toBe(180);
       expect(rows[1].hasAttribute('data-mer-venstre')).toBe(true);
       expect(rows[1].hasAttribute('data-mer-hoyre')).toBe(false);
+      expect(parseFloat(thumbs[1].style.left)).toBeCloseTo(42.86, 1);
       expect(rows[0].scrollLeft).toBe(120);
 
       // Oppdatering av antall (syncAll) skal ikkje nullstilla scrollLeft på radene
@@ -3202,6 +3230,84 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       // Etter at klikk-undertrykkinga slepp, fungerer vanleg trykk igjen
       vi.advanceTimersByTime(220);
       pill.click();
+      expect(doCommit).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('let PC-brukarar dra direkte på aktivitetsknappar med mus for å siderulla utan at dra-og-slepp tek over', () => {
+    vi.useFakeTimers();
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      saveActivityPills(
+        [
+          { label: 'Stasjonær', value: '1' },
+          { label: 'Rastende', value: '2' },
+          { label: 'Overflygende', value: '3' },
+          { label: 'Næringssøkende', value: '4' },
+          { label: 'Syngende/spillende', value: '5' },
+          { label: 'Varslende', value: '6' },
+          { label: 'Matsøkende', value: '7' },
+          { label: 'Hekkende', value: '8' },
+        ],
+        '8'
+      );
+      const dom = buildReportDom();
+      const doCommit = vi.fn();
+      const state = {
+        observations: [],
+        selectedSpecies: { taxonName: 'Kjøttmeis', nynorsk: 'kjøtmeis' },
+        selectedSpeciesGroup: '8',
+      };
+      initFeltLayout(state, dom, { doCommit });
+
+      const rows = Array.from(document.querySelectorAll('#felt-activity-grid .felt-activity-row'));
+      const thumbs = Array.from(document.querySelectorAll('#felt-activity-grid .felt-activity-scroll-thumb'));
+      rows.forEach((row) => {
+        Object.defineProperty(row, 'clientWidth', { configurable: true, value: 240 });
+        Object.defineProperty(row, 'scrollWidth', { configurable: true, value: 480 });
+      });
+
+      const firstPill = rows[0].querySelector('.felt-act-btn');
+      expect(firstPill.getAttribute('draggable')).toBe('false');
+      expect(firstPill.draggable).toBe(false);
+
+      // Musetrykk direkte på knappen skal ikkje gjera han draggable og skal starta siderulling ved rørsle
+      const pd = new Event('pointerdown', { bubbles: true });
+      pd.pointerId = 1;
+      pd.pointerType = 'mouse';
+      pd.clientX = 160;
+      pd.clientY = 20;
+      firstPill.dispatchEvent(pd);
+      expect(firstPill.draggable).toBe(false);
+
+      const md = new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 160, clientY: 20 });
+      firstPill.dispatchEvent(md);
+      expect(rows[0].classList.contains('is-dragging-scroll')).toBe(true);
+
+      // Dra musa 60 px mot venstre -> scrollLeft aukar til 60 på rad 0, rad 1 står stille
+      window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 100, clientY: 20 }));
+      expect(rows[0].scrollLeft).toBe(60);
+      expect(rows[1].scrollLeft).toBe(0);
+      expect(rows[0].dataset.isDragging).toBe('true');
+      expect(rows[0].hasAttribute('data-mer-venstre')).toBe(true);
+      expect(parseFloat(thumbs[0].style.left)).toBeCloseTo(12.5, 1);
+
+      // Langtrykk-timeren skal vera avbroten av muserullinga så omsortering ikkje slår inn
+      vi.advanceTimersByTime(500);
+      expect(document.getElementById('felt-activity-grid').classList.contains('is-reordering')).toBe(false);
+
+      // Slepp musa og sjekk at utilsikta klikk etter dra-rulling blir undertrykt
+      window.dispatchEvent(new Event('pointerup', { bubbles: true }));
+      window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+      expect(rows[0].classList.contains('is-dragging-scroll')).toBe(false);
+      firstPill.click();
+      expect(doCommit).not.toHaveBeenCalled();
+
+      // Etter at undertrykkinga er over, skal vanleg klikk registrera som normalt
+      vi.advanceTimersByTime(220);
+      firstPill.click();
       expect(doCommit).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();

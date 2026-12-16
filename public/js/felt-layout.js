@@ -4095,6 +4095,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
     syncEmptyRowPlaceholders();
     animatePillFlip(beforeRects);
+    syncActivityRowScrollIndicator(draggedBtn.closest('.felt-activity-row'));
+    syncActivityRowScrollIndicator(targetParent.closest?.('.felt-activity-row') || targetParent);
     return true;
   }
 
@@ -4128,6 +4130,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
     syncEmptyRowPlaceholders();
     animatePillFlip(beforeRects);
+    syncActivityRowScrollIndicator(targetRow);
     return true;
   }
 
@@ -4196,12 +4199,36 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   }
 
   let lastPointerType = 'mouse';
+  let lastTouchTime = 0;
   let activeScrollDrag = null;
   const ROW_EDGE_SCROLL_PX = 28;
   const ROW_EDGE_SCROLL_STEP_PX = 6;
   let rowEdgeScrollRaf = null;
   let rowEdgeScrollTarget = null;
   let lastDragClientX = 0;
+
+  function syncActivityRowScrollIndicator(rowEl) {
+    if (!rowEl) return;
+    const wrapEl = rowEl.parentElement;
+    const track = wrapEl ? wrapEl.querySelector('.felt-activity-scroll-track') : null;
+    const thumb = track ? track.querySelector('.felt-activity-scroll-thumb') : null;
+    if (!track || !thumb) return;
+    const clientW = rowEl.clientWidth || 0;
+    const scrollW = rowEl.scrollWidth || 0;
+    const show = !rowEl.hidden && clientW > 0 && scrollW > clientW + 2;
+    const nextHidden = !show;
+    if (track.hidden !== nextHidden) {
+      track.hidden = nextHidden;
+    }
+    if (!show) return;
+    const maxScroll = Math.max(1, scrollW - clientW);
+    const ratio = Math.max(0.18, Math.min(1, clientW / scrollW));
+    const widthPct = ratio * 100;
+    const progress = Math.max(0, Math.min(1, (rowEl.scrollLeft || 0) / maxScroll));
+    const leftPct = progress * (100 - widthPct);
+    thumb.style.width = `${widthPct.toFixed(2)}%`;
+    thumb.style.left = `${leftPct.toFixed(2)}%`;
+  }
 
   function stopRowEdgeScroll() {
     if (rowEdgeScrollRaf !== null && typeof cancelAnimationFrame === 'function') {
@@ -4229,6 +4256,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (delta !== 0) {
       rowEl.scrollLeft += delta;
       oppdaterRullehint(rowEl);
+      syncActivityRowScrollIndicator(rowEl);
       if (movePillIntoRowWithFlip(dragState.btn, rowEl, lastDragClientX)) {
         dragState.changed = true;
       }
@@ -4263,16 +4291,27 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (Math.abs(walk) > 5) {
       activeScrollDrag.hasDragged = true;
       rowEl.dataset.isDragging = 'true';
+      if (dragState && !dragState.active && dragState.rowEl === rowEl) {
+        if (dragState.holdTimer !== null) {
+          clearTimeout(dragState.holdTimer);
+          dragState.holdTimer = null;
+        }
+        dragState.moved = true;
+      }
     }
-    rowEl.scrollLeft = startScrollLeft - walk;
+    const maxScroll = Math.max(0, (rowEl.scrollWidth || 0) - (rowEl.clientWidth || 0));
+    rowEl.scrollLeft = Math.max(0, Math.min(maxScroll, startScrollLeft - walk));
     oppdaterRullehint(rowEl);
+    syncActivityRowScrollIndicator(rowEl);
   });
 
   window.addEventListener('mouseup', stopActiveScrollDrag);
+  window.addEventListener('blur', stopActiveScrollDrag);
 
   function setupActivityRowScroll(rowEl) {
     if (!rowEl) return;
     initRullehint(rowEl);
+    syncActivityRowScrollIndicator(rowEl);
     if (rowEl.dataset.activityRowScrollInit === 'true') return;
     rowEl.dataset.activityRowScrollInit = 'true';
 
@@ -4284,26 +4323,47 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         }
         dragState.scrolled = true;
       }
+      syncActivityRowScrollIndicator(rowEl);
     }, { passive: true });
+
+    if (typeof ResizeObserver === 'function') {
+      let rowResizeRaf = 0;
+      new ResizeObserver(() => {
+        if (typeof requestAnimationFrame !== 'function') {
+          syncActivityRowScrollIndicator(rowEl);
+          return;
+        }
+        if (rowResizeRaf) cancelAnimationFrame(rowResizeRaf);
+        rowResizeRaf = requestAnimationFrame(() => {
+          rowResizeRaf = 0;
+          syncActivityRowScrollIndicator(rowEl);
+        });
+      }).observe(rowEl);
+    } else if (typeof window !== 'undefined') {
+      window.addEventListener('resize', () => syncActivityRowScrollIndicator(rowEl));
+    }
 
     rowEl.addEventListener('wheel', (e) => {
       if (isPillReordering) return;
       if (rowEl.scrollWidth <= rowEl.clientWidth + 1) return;
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && e.deltaY !== 0) {
-        rowEl.scrollLeft += e.deltaY;
+        const maxScroll = Math.max(0, (rowEl.scrollWidth || 0) - (rowEl.clientWidth || 0));
+        rowEl.scrollLeft = Math.max(0, Math.min(maxScroll, (rowEl.scrollLeft || 0) + e.deltaY));
         oppdaterRullehint(rowEl);
+        syncActivityRowScrollIndicator(rowEl);
         e.preventDefault();
       }
     }, { passive: false });
 
     rowEl.addEventListener('mousedown', (e) => {
       if (e.button !== 0 || isPillReordering) return;
+      if (lastPointerType !== 'mouse' && Date.now() - lastTouchTime < 500) return;
       if (rowEl.scrollWidth <= rowEl.clientWidth + 1) return;
-      if (e.target && e.target.closest?.('.felt-act-btn[draggable="true"]')) return;
+      if (e.target && e.target.closest?.('.is-register-direct')) return;
       activeScrollDrag = {
         rowEl,
         startX: e.clientX,
-        startScrollLeft: rowEl.scrollLeft,
+        startScrollLeft: rowEl.scrollLeft || 0,
         hasDragged: false,
       };
       rowEl.dataset.isDragging = 'false';
@@ -4312,6 +4372,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   }
 
   activityGrid.addEventListener('touchstart', (e) => {
+    lastTouchTime = Date.now();
     const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.felt-act-btn') : null;
     if (btn && !btn.classList.contains('is-register-direct')) {
       btn.draggable = false;
@@ -4320,9 +4381,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
   activityGrid.addEventListener('pointerdown', (e) => {
     lastPointerType = e.pointerType || 'mouse';
+    if (lastPointerType !== 'mouse') {
+      lastTouchTime = Date.now();
+    }
     const btn = e.target.closest('.felt-act-btn');
     if (!btn || btn.classList.contains('is-register-direct')) return;
-    btn.draggable = lastPointerType === 'mouse';
+    btn.draggable = false;
     const fromIdx = Number(btn.dataset.feltActIdx);
     if (!Number.isFinite(fromIdx)) return;
 
@@ -4353,6 +4417,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     } else {
       dragState.holdTimer = setTimeout(() => {
         if (!dragState) return;
+        stopActiveScrollDrag();
         enterPillReorderMode();
         startFloatingDrag(dragState);
         try { activityGrid.setPointerCapture?.(dragState.pointerId); } catch { /* ignorer */ }
@@ -4446,8 +4511,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         exitPillReorderMode();
       }
     } else {
+      const didMouseScrollDrag = Boolean(
+        activeScrollDrag && activeScrollDrag.rowEl === rowEl && activeScrollDrag.hasDragged
+      );
       const rowScrollDelta = rowEl ? Math.abs((rowEl.scrollLeft || 0) - (startRowScrollLeft || 0)) : 0;
-      if (scrolled || rowScrollDelta > 2 || (pointerType === 'touch' && moved)) {
+      if (scrolled || didMouseScrollDrag || rowScrollDelta > 2 || (pointerType === 'touch' && moved)) {
         suppressNextPillClick = true;
         setTimeout(() => { suppressNextPillClick = false; }, 180);
       }
@@ -4486,7 +4554,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   activityGrid.addEventListener('dragover', (e) => {
     if (html5DragFrom === null) return;
     const btn = e.target.closest('.felt-act-btn');
-    const rowEl = e.target.closest('.felt-activity-row');
+    const rowEl =
+      e.target.closest('.felt-activity-row') ||
+      e.target.closest('.felt-activity-row-wrap')?.querySelector('.felt-activity-row');
     if (!btn && !rowEl) return;
     e.preventDefault();
     activityGrid.querySelectorAll('.felt-act-btn.is-drop-target').forEach((el) => el.classList.remove('is-drop-target'));
@@ -4502,7 +4572,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   activityGrid.addEventListener('drop', (e) => {
     if (html5DragFrom === null) return;
     const btn = e.target.closest('.felt-act-btn');
-    const rowEl = e.target.closest('.felt-activity-row');
+    const rowEl =
+      e.target.closest('.felt-activity-row') ||
+      e.target.closest('.felt-activity-row-wrap')?.querySelector('.felt-activity-row');
     if (!btn && !rowEl) return;
     e.preventDefault();
     const fromIdx = html5DragFrom;
@@ -4722,15 +4794,23 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       const regLabel = t('felt.register.btn');
       const sig = `none:${gid}:${regLabel}`;
       if (sig === renderedActivitySig) {
-        activityGrid.querySelectorAll('.felt-activity-row').forEach((rowEl) => oppdaterRullehint(rowEl));
+        activityGrid.querySelectorAll('.felt-activity-row').forEach((rowEl) => {
+          oppdaterRullehint(rowEl);
+          syncActivityRowScrollIndicator(rowEl);
+        });
         return;
       }
       renderedActivitySig = sig;
       renderedActivityGid = gid;
       const safeRegLabel = escapeHtml(regLabel);
       activityGrid.innerHTML = `
-        <div class="felt-activity-row" data-felt-row="0">
-          <button type="button" draggable="false" class="felt-act-btn is-register-direct" data-felt-act-idx="0" data-felt-act-val="" data-felt-act-nb="" title="${safeRegLabel}">${safeRegLabel}</button>
+        <div class="felt-activity-row-wrap" data-felt-row-wrap="0">
+          <div class="felt-activity-row" data-felt-row="0">
+            <button type="button" draggable="false" class="felt-act-btn is-register-direct" data-felt-act-idx="0" data-felt-act-val="" data-felt-act-nb="" title="${safeRegLabel}">${safeRegLabel}</button>
+          </div>
+          <div class="felt-activity-scroll-track" data-felt-row-track="0" aria-hidden="true" hidden>
+            <div class="felt-activity-scroll-thumb" data-felt-row-thumb="0"></div>
+          </div>
         </div>
       `;
       activityGrid.querySelectorAll('.felt-activity-row').forEach((rowEl) => setupActivityRowScroll(rowEl));
@@ -4773,7 +4853,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       .map((row) => row.map((item) => `${item.idx}:${item.p.value ?? ''}:${item.labelNb}:${item.display}`).join(','))
       .join('|')}`;
     if (sig === renderedActivitySig) {
-      activityGrid.querySelectorAll('.felt-activity-row').forEach((rowEl) => oppdaterRullehint(rowEl));
+      activityGrid.querySelectorAll('.felt-activity-row').forEach((rowEl) => {
+        oppdaterRullehint(rowEl);
+        syncActivityRowScrollIndicator(rowEl);
+      });
       return;
     }
 
@@ -4787,17 +4870,22 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     activityGrid.innerHTML = rows
       .map(
         (row, rowIdx) => `
-          <div class="felt-activity-row${row.length === 0 ? ' is-empty-row' : ''}" data-felt-row="${rowIdx}">
-            ${
-              row.length === 0
-                ? `<span class="felt-activity-drop-hint">${dropHintText}</span>`
-                : row
-                    .map(
-                      ({ p, idx, labelNb, translated, display, isShort }) =>
-                        `<button type="button" draggable="true" class="felt-act-btn${isShort ? ' is-short-pill' : ''}" data-felt-act-idx="${idx}" data-felt-act-val="${escapeHtml(p.value ?? '')}" data-felt-act-nb="${escapeHtml(labelNb)}" title="${escapeHtml(translated)}">${escapeHtml(display)}</button>`
-                    )
-                    .join('')
-            }
+          <div class="felt-activity-row-wrap" data-felt-row-wrap="${rowIdx}">
+            <div class="felt-activity-row${row.length === 0 ? ' is-empty-row' : ''}" data-felt-row="${rowIdx}">
+              ${
+                row.length === 0
+                  ? `<span class="felt-activity-drop-hint">${dropHintText}</span>`
+                  : row
+                      .map(
+                        ({ p, idx, labelNb, translated, display, isShort }) =>
+                          `<button type="button" draggable="false" class="felt-act-btn${isShort ? ' is-short-pill' : ''}" data-felt-act-idx="${idx}" data-felt-act-val="${escapeHtml(p.value ?? '')}" data-felt-act-nb="${escapeHtml(labelNb)}" title="${escapeHtml(translated)}">${escapeHtml(display)}</button>`
+                      )
+                      .join('')
+              }
+            </div>
+            <div class="felt-activity-scroll-track" data-felt-row-track="${rowIdx}" aria-hidden="true" hidden>
+              <div class="felt-activity-scroll-thumb" data-felt-row-thumb="${rowIdx}"></div>
+            </div>
           </div>
         `
       )

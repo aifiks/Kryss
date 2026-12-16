@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.14.2] - 2026-12-16
+### Lagt til
+- **Scrolleindikator under kvar aktivitetsrad:** Kvar aktivitetsrad har no sin eigen tynne rulleindikator rett under rada (lik den under aldersknappane) som viser kor mykje av rada som er synleg og kor langt du har rulla.
+### Retta
+- **Dra-rulling med mus på PC:** Aktivitetssnøggknappane utløyser ikkje lenger dra-og-slepp med ein gong når du dreg med mus på PC, så no kan du dra direkte på knappane for å rulla rada sidelengs.
+
 ## [0.14.1] - 2026-12-16
 ### Endra
 - **Uavhengig siderulling på aktivitetssnøggknappane:** Kvar rad i aktivitetsnettet kan no rullast sidelengs heilt uavhengig av den andre rada – både med finger på mobil, musehjul og draing på PC – med eigne fade-hint når det er fleire knappar til venstre eller høgre.
