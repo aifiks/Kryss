@@ -87,7 +87,7 @@ import { fyllArtsgruppeSkjema, artsgruppeVisningsnavn } from './gruppe-skjema.js
 import { initArtsgruppeVelger, urlForArtsgruppe } from './species-group-nav.js?v=0.14.0';
 import { getActiveSearchGroupIds } from './species-group-prefs.js?v=0.10.0';
 import { initTale } from './tale.js?v=0.14.0';
-import { initFeltLayout } from './felt-layout.js?v=0.14.0';
+import { initFeltLayout } from './felt-layout.js?v=0.14.1';
 import { initOnboardingTour } from './onboarding-tour.js?v=0.8.14';
 import { hentAktivFellestur, forlatFellestur } from './fellestur-client.js';
 import { lastSpeil } from './fellestur-sync.js';

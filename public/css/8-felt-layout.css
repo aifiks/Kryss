@@ -2673,6 +2673,10 @@ body.layout-tommel.page-report[data-hand="left"] .felt-activity-split {
   flex-direction: column;
   align-items: stretch;
   gap: 5px;
+}
+
+.felt-activity-grid.is-reordering,
+.felt-activity-grid.is-reordering .felt-activity-row {
   touch-action: none;
 }
 
@@ -2686,7 +2690,11 @@ body.layout-tommel.page-report[data-hand="left"] .felt-activity-split {
   max-width: 100%;
   min-height: 40px;
   overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+  overscroll-behavior-x: contain;
   border-radius: 10px;
   box-sizing: border-box;
   transition: border-color 140ms ease, background 140ms ease;
@@ -2696,12 +2704,37 @@ body.layout-tommel.page-report[data-hand="left"] .felt-activity-split {
   display: none;
 }
 
-.felt-activity-row:has(> .felt-act-btn:only-child) {
-  justify-content: flex-end;
+.felt-activity-row.is-dragging-scroll {
+  cursor: grabbing;
+  scroll-behavior: auto;
 }
 
-body.layout-tommel.page-report[data-hand="left"] .felt-activity-row:has(> .felt-act-btn:only-child) {
+.felt-activity-row[data-mer-hoyre] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), rgba(0, 0, 0, 0.55) calc(100% - 12px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), rgba(0, 0, 0, 0.55) calc(100% - 12px), transparent);
+}
+
+.felt-activity-row[data-mer-venstre] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 20px), transparent);
+}
+
+.felt-activity-row[data-mer-venstre][data-mer-hoyre] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 20px, #000 calc(100% - 28px), rgba(0, 0, 0, 0.55) calc(100% - 12px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 20px, #000 calc(100% - 28px), rgba(0, 0, 0, 0.55) calc(100% - 12px), transparent);
+}
+
+.felt-activity-row:has(> .felt-act-btn:only-child) {
   justify-content: flex-start;
+}
+
+.felt-activity-row > .felt-act-btn:only-child {
+  margin-left: auto;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-activity-row > .felt-act-btn:only-child {
+  margin-left: 0;
+  margin-right: auto;
 }
 
 .felt-activity-row.is-empty-row {
@@ -2761,7 +2794,7 @@ body.layout-tommel.page-report[data-hand="left"] .felt-activity-row:has(> .felt-
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-  touch-action: none;
+  touch-action: pan-x pan-y;
   transition: transform 90ms ease, opacity 120ms ease, border-color 120ms ease, background 120ms ease, color 120ms ease;
 }
 

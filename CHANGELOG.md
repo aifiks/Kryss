@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.14.1] - 2026-12-16
+### Endra
+- **Uavhengig siderulling på aktivitetssnøggknappane:** Kvar rad i aktivitetsnettet kan no rullast sidelengs heilt uavhengig av den andre rada – både med finger på mobil, musehjul og draing på PC – med eigne fade-hint når det er fleire knappar til venstre eller høgre.
+### Retta
+- **Held rulleposisjon og hindrar feiltrykk ved rulling:** Rulleposisjonen per rad blir teken vare på når grensesnittet oppdaterer seg, og ein rask rullebevegelse utløyser ikkje lenger langtrykk-sortering eller utilsikta registrering.
+
 ## [0.14.0] - 2026-12-16
 ### Endra
 - **Trefflista frå talesøk:** Artstreff frå talesøk blir no viste i den vanlege trefflista rett over skrivefeltet, med beste treffet nedst nærast skrivefeltet, automatisk fylt inn som vald art i skrivefeltet og treffprosenten vist til høgre for artsnamnet.

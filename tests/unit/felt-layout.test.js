@@ -3102,4 +3102,109 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       vi.useRealTimers();
     }
   });
+
+  it('gjer det mogleg å siderulla aktivitetssnøggknappane med uavhengig rulling og rullehint per rad', () => {
+    vi.useFakeTimers();
+    try {
+      const feltCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');
+      expect(feltCss).toMatch(/\.felt-activity-row\s*\{[^}]*overflow-x:\s*auto;[^}]*touch-action:\s*pan-x pan-y;/s);
+      expect(feltCss).toMatch(/\.felt-act-btn\s*\{[^}]*touch-action:\s*pan-x pan-y;/s);
+      expect(feltCss).toMatch(/\.felt-activity-grid\.is-reordering\s+\.felt-act-btn\s*\{[^}]*touch-action:\s*none;/s);
+      expect(feltCss).toContain('.felt-activity-row[data-mer-hoyre]');
+      expect(feltCss).toContain('.felt-activity-row[data-mer-venstre]');
+
+      document.body.classList.add('layout-tommel', 'page-report');
+      saveActivityPills(
+        [
+          { label: 'Stasjonær', value: '1' },
+          { label: 'Rastende', value: '2' },
+          { label: 'Overflygende', value: '3' },
+          { label: 'Næringssøkende', value: '4' },
+          { label: 'Syngende/spillende', value: '5' },
+          { label: 'Varslende', value: '6' },
+          { label: 'Matsøkende', value: '7' },
+          { label: 'Hekkende', value: '8' },
+        ],
+        '8'
+      );
+      const dom = buildReportDom();
+      const doCommit = vi.fn();
+      const state = {
+        observations: [],
+        selectedSpecies: { taxonName: 'Kjøttmeis', nynorsk: 'kjøtmeis' },
+        selectedSpeciesGroup: '8',
+      };
+      initFeltLayout(state, dom, { doCommit });
+
+      const rows = Array.from(document.querySelectorAll('#felt-activity-grid .felt-activity-row'));
+      expect(rows).toHaveLength(2);
+
+      // Gi begge rader overløp i jsdom
+      rows.forEach((row, idx) => {
+        Object.defineProperty(row, 'clientWidth', { configurable: true, value: 240 });
+        Object.defineProperty(row, 'scrollWidth', { configurable: true, value: idx === 0 ? 480 : 420 });
+      });
+
+      // Trigger resize/scroll for å oppdatera rullehint på begge rader
+      rows.forEach((row) => row.dispatchEvent(new Event('scroll')));
+      expect(rows[0].hasAttribute('data-mer-hoyre')).toBe(true);
+      expect(rows[0].hasAttribute('data-mer-venstre')).toBe(false);
+      expect(rows[1].hasAttribute('data-mer-hoyre')).toBe(true);
+      expect(rows[1].hasAttribute('data-mer-venstre')).toBe(false);
+
+      // Rull berre rad 0 med musehjul -> rad 1 skal stå heilt stille
+      const wheelEv = new WheelEvent('wheel', { deltaY: 120, deltaX: 0, bubbles: true, cancelable: true });
+      rows[0].dispatchEvent(wheelEv);
+      expect(wheelEv.defaultPrevented).toBe(true);
+      expect(rows[0].scrollLeft).toBe(120);
+      expect(rows[1].scrollLeft).toBe(0);
+      expect(rows[0].hasAttribute('data-mer-venstre')).toBe(true);
+      expect(rows[0].hasAttribute('data-mer-hoyre')).toBe(true);
+      expect(rows[1].hasAttribute('data-mer-venstre')).toBe(false);
+
+      // Rull rad 1 heilt til høgre ende uavhengig av rad 0
+      rows[1].scrollLeft = 180;
+      rows[1].dispatchEvent(new Event('scroll'));
+      expect(rows[1].scrollLeft).toBe(180);
+      expect(rows[1].hasAttribute('data-mer-venstre')).toBe(true);
+      expect(rows[1].hasAttribute('data-mer-hoyre')).toBe(false);
+      expect(rows[0].scrollLeft).toBe(120);
+
+      // Oppdatering av antall (syncAll) skal ikkje nullstilla scrollLeft på radene
+      dom.countInput.value = '3';
+      dom.countInput.dispatchEvent(new Event('input', { bubbles: true }));
+      const rowsAfterSync = Array.from(document.querySelectorAll('#felt-activity-grid .felt-activity-row'));
+      expect(rowsAfterSync[0].scrollLeft).toBe(120);
+      expect(rowsAfterSync[1].scrollLeft).toBe(180);
+
+      // Touch-sveip/rulling avbryt langt trykk og hindrar utilsikta klikk-registrering
+      const pill = rowsAfterSync[0].querySelector('.felt-act-btn');
+      const pd = new Event('pointerdown', { bubbles: true });
+      pd.pointerId = 9;
+      pd.pointerType = 'touch';
+      pd.clientX = 120;
+      pd.clientY = 20;
+      pill.dispatchEvent(pd);
+
+      const pm = new Event('pointermove', { bubbles: true });
+      pm.pointerId = 9;
+      pm.clientX = 80;
+      pm.clientY = 20;
+      window.dispatchEvent(pm);
+
+      vi.advanceTimersByTime(500);
+      expect(document.getElementById('felt-activity-grid').classList.contains('is-reordering')).toBe(false);
+
+      window.dispatchEvent(new Event('pointerup', { bubbles: true }));
+      pill.click();
+      expect(doCommit).not.toHaveBeenCalled();
+
+      // Etter at klikk-undertrykkinga slepp, fungerer vanleg trykk igjen
+      vi.advanceTimersByTime(220);
+      pill.click();
+      expect(doCommit).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

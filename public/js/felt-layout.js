@@ -3998,6 +3998,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       if (pill === ignoreBtn) continue;
       const r = pill.getBoundingClientRect();
       if (r.width === 0 && r.height === 0) continue;
+      const rowEl = pill.closest('.felt-activity-row');
+      if (rowEl) {
+        const rr = rowEl.getBoundingClientRect();
+        if (rr.width > 0 && (clientX < rr.left || clientX > rr.right || clientY < rr.top || clientY > rr.bottom)) {
+          continue;
+        }
+      }
       if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
         return pill;
       }
@@ -4189,6 +4196,120 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   }
 
   let lastPointerType = 'mouse';
+  let activeScrollDrag = null;
+  const ROW_EDGE_SCROLL_PX = 28;
+  const ROW_EDGE_SCROLL_STEP_PX = 6;
+  let rowEdgeScrollRaf = null;
+  let rowEdgeScrollTarget = null;
+  let lastDragClientX = 0;
+
+  function stopRowEdgeScroll() {
+    if (rowEdgeScrollRaf !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(rowEdgeScrollRaf);
+    }
+    rowEdgeScrollRaf = null;
+    rowEdgeScrollTarget = null;
+  }
+
+  function runRowEdgeScroll() {
+    rowEdgeScrollRaf = null;
+    if (!dragState || !dragState.active || !rowEdgeScrollTarget) return;
+    const rowEl = rowEdgeScrollTarget;
+    if (rowEl.scrollWidth <= rowEl.clientWidth) return;
+    const rect = rowEl.getBoundingClientRect();
+    let delta = 0;
+    if (lastDragClientX < rect.left + ROW_EDGE_SCROLL_PX && rowEl.scrollLeft > 0) {
+      delta = -ROW_EDGE_SCROLL_STEP_PX;
+    } else if (
+      lastDragClientX > rect.right - ROW_EDGE_SCROLL_PX &&
+      rowEl.scrollLeft + rowEl.clientWidth < rowEl.scrollWidth
+    ) {
+      delta = ROW_EDGE_SCROLL_STEP_PX;
+    }
+    if (delta !== 0) {
+      rowEl.scrollLeft += delta;
+      oppdaterRullehint(rowEl);
+      if (movePillIntoRowWithFlip(dragState.btn, rowEl, lastDragClientX)) {
+        dragState.changed = true;
+      }
+      if (typeof requestAnimationFrame === 'function') {
+        rowEdgeScrollRaf = requestAnimationFrame(runRowEdgeScroll);
+      }
+    }
+  }
+
+  function stopActiveScrollDrag() {
+    if (!activeScrollDrag) return;
+    const { rowEl, hasDragged } = activeScrollDrag;
+    activeScrollDrag = null;
+    rowEl.classList.remove('is-dragging-scroll');
+    if (hasDragged) {
+      setTimeout(() => {
+        rowEl.dataset.isDragging = 'false';
+      }, 60);
+    } else {
+      rowEl.dataset.isDragging = 'false';
+    }
+  }
+
+  window.addEventListener('mousemove', (e) => {
+    if (!activeScrollDrag) return;
+    if (isPillReordering) {
+      stopActiveScrollDrag();
+      return;
+    }
+    const { rowEl, startX, startScrollLeft } = activeScrollDrag;
+    const walk = e.clientX - startX;
+    if (Math.abs(walk) > 5) {
+      activeScrollDrag.hasDragged = true;
+      rowEl.dataset.isDragging = 'true';
+    }
+    rowEl.scrollLeft = startScrollLeft - walk;
+    oppdaterRullehint(rowEl);
+  });
+
+  window.addEventListener('mouseup', stopActiveScrollDrag);
+
+  function setupActivityRowScroll(rowEl) {
+    if (!rowEl) return;
+    initRullehint(rowEl);
+    if (rowEl.dataset.activityRowScrollInit === 'true') return;
+    rowEl.dataset.activityRowScrollInit = 'true';
+
+    rowEl.addEventListener('scroll', () => {
+      if (dragState && !dragState.active && dragState.rowEl === rowEl) {
+        if (dragState.holdTimer !== null) {
+          clearTimeout(dragState.holdTimer);
+          dragState.holdTimer = null;
+        }
+        dragState.scrolled = true;
+      }
+    }, { passive: true });
+
+    rowEl.addEventListener('wheel', (e) => {
+      if (isPillReordering) return;
+      if (rowEl.scrollWidth <= rowEl.clientWidth + 1) return;
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && e.deltaY !== 0) {
+        rowEl.scrollLeft += e.deltaY;
+        oppdaterRullehint(rowEl);
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    rowEl.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || isPillReordering) return;
+      if (rowEl.scrollWidth <= rowEl.clientWidth + 1) return;
+      if (e.target && e.target.closest?.('.felt-act-btn[draggable="true"]')) return;
+      activeScrollDrag = {
+        rowEl,
+        startX: e.clientX,
+        startScrollLeft: rowEl.scrollLeft,
+        hasDragged: false,
+      };
+      rowEl.dataset.isDragging = 'false';
+      rowEl.classList.add('is-dragging-scroll');
+    });
+  }
 
   activityGrid.addEventListener('touchstart', (e) => {
     const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.felt-act-btn') : null;
@@ -4205,6 +4326,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const fromIdx = Number(btn.dataset.feltActIdx);
     if (!Number.isFinite(fromIdx)) return;
 
+    const rowEl = btn.closest('.felt-activity-row');
     dragState = {
       pointerId: e.pointerId,
       pointerType: lastPointerType,
@@ -4213,6 +4335,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       startY: e.clientY,
       active: false,
       changed: false,
+      moved: false,
+      scrolled: false,
+      rowEl,
+      startRowScrollLeft: rowEl ? rowEl.scrollLeft || 0 : 0,
       btn,
       floatingClone: null,
       cloneStartLeft: 0,
@@ -4255,11 +4381,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       if (Math.hypot(dx, dy) > tol) {
         clearTimeout(dragState.holdTimer);
         dragState.holdTimer = null;
+        dragState.moved = true;
       }
       return;
     }
 
     e.preventDefault();
+    lastDragClientX = e.clientX;
     if (dragState.floatingClone) {
       dragState.floatingClone.style.left = `${dragState.cloneStartLeft + dx}px`;
       dragState.floatingClone.style.top = `${dragState.cloneStartTop + dy}px`;
@@ -4267,27 +4395,43 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
     clearRowDropTargets();
     const hitEl = findFeltPillAtPoint(e.clientX, e.clientY, dragState.btn);
+    let activeRow = hitEl ? hitEl.closest('.felt-activity-row') : null;
     if (hitEl) {
       if (swapPillsWithFlip(dragState.btn, hitEl)) {
         dragState.changed = true;
       }
-      return;
+    } else {
+      const hitRow = findFeltRowAtPoint(e.clientX, e.clientY);
+      if (hitRow) {
+        activeRow = hitRow;
+        hitRow.classList.add('is-row-drop-target');
+        if (movePillIntoRowWithFlip(dragState.btn, hitRow, e.clientX)) {
+          dragState.changed = true;
+        }
+      }
     }
 
-    const hitRow = findFeltRowAtPoint(e.clientX, e.clientY);
-    if (hitRow) {
-      hitRow.classList.add('is-row-drop-target');
-      if (movePillIntoRowWithFlip(dragState.btn, hitRow, e.clientX)) {
-        dragState.changed = true;
+    if (activeRow && activeRow.scrollWidth > activeRow.clientWidth) {
+      const rr = activeRow.getBoundingClientRect();
+      if (rr.width > 0 && (e.clientX < rr.left + ROW_EDGE_SCROLL_PX || e.clientX > rr.right - ROW_EDGE_SCROLL_PX)) {
+        rowEdgeScrollTarget = activeRow;
+        if (rowEdgeScrollRaf === null && typeof requestAnimationFrame === 'function') {
+          rowEdgeScrollRaf = requestAnimationFrame(runRowEdgeScroll);
+        }
+      } else {
+        stopRowEdgeScroll();
       }
+    } else {
+      stopRowEdgeScroll();
     }
   });
 
   function finishPillDrag(commitReorder) {
     if (!dragState) return;
+    stopRowEdgeScroll();
     clearTimeout(dragState.holdTimer);
     clearRowDropTargets();
-    const { active, changed, btn, floatingClone } = dragState;
+    const { active, changed, moved, scrolled, pointerType, rowEl, startRowScrollLeft, btn, floatingClone } = dragState;
     if (floatingClone && floatingClone.parentNode) {
       floatingClone.parentNode.removeChild(floatingClone);
     }
@@ -4300,6 +4444,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       if (commitReorder && changed) {
         saveDomPillOrder();
         exitPillReorderMode();
+      }
+    } else {
+      const rowScrollDelta = rowEl ? Math.abs((rowEl.scrollLeft || 0) - (startRowScrollLeft || 0)) : 0;
+      if (scrolled || rowScrollDelta > 2 || (pointerType === 'touch' && moved)) {
+        suppressNextPillClick = true;
+        setTimeout(() => { suppressNextPillClick = false; }, 180);
       }
     }
   }
@@ -4318,6 +4468,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   let html5DragFrom = null;
   let html5DragFromRow = 0;
   activityGrid.addEventListener('dragstart', (e) => {
+    stopActiveScrollDrag();
     if (
       (dragState && dragState.pointerType && dragState.pointerType !== 'mouse') ||
       lastPointerType !== 'mouse'
@@ -4534,6 +4685,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     });
   }
 
+  let renderedActivitySig = '';
+  let renderedActivityGid = '';
+
   function syncActivityUI() {
     const hasLocation = !!(dom.placeInput && dom.placeInput.value.trim());
     const hasSpecies = !!appState.selectedSpecies;
@@ -4565,12 +4719,21 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
 
     if (!hasActivities) {
-      const regLabel = escapeHtml(t('felt.register.btn'));
+      const regLabel = t('felt.register.btn');
+      const sig = `none:${gid}:${regLabel}`;
+      if (sig === renderedActivitySig) {
+        activityGrid.querySelectorAll('.felt-activity-row').forEach((rowEl) => oppdaterRullehint(rowEl));
+        return;
+      }
+      renderedActivitySig = sig;
+      renderedActivityGid = gid;
+      const safeRegLabel = escapeHtml(regLabel);
       activityGrid.innerHTML = `
         <div class="felt-activity-row" data-felt-row="0">
-          <button type="button" draggable="false" class="felt-act-btn is-register-direct" data-felt-act-idx="0" data-felt-act-val="" data-felt-act-nb="" title="${regLabel}">${regLabel}</button>
+          <button type="button" draggable="false" class="felt-act-btn is-register-direct" data-felt-act-idx="0" data-felt-act-val="" data-felt-act-nb="" title="${safeRegLabel}">${safeRegLabel}</button>
         </div>
       `;
+      activityGrid.querySelectorAll('.felt-activity-row').forEach((rowEl) => setupActivityRowScroll(rowEl));
       return;
     }
 
@@ -4605,7 +4768,22 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     moreActBtn.textContent = maxRowWidth <= 200 ? t('felt.activity.more_full') : t('felt.activity.more');
     moreActBtn.title = t('felt.activity.more_full');
 
-    const dropHintText = escapeHtml(t('felt.activity.drop_here'));
+    const dropHintRaw = t('felt.activity.drop_here');
+    const sig = `${gid}:${customRow1Count ?? 'auto'}:${dropHintRaw}:${rows
+      .map((row) => row.map((item) => `${item.idx}:${item.p.value ?? ''}:${item.labelNb}:${item.display}`).join(','))
+      .join('|')}`;
+    if (sig === renderedActivitySig) {
+      activityGrid.querySelectorAll('.felt-activity-row').forEach((rowEl) => oppdaterRullehint(rowEl));
+      return;
+    }
+
+    const prevScrollLefts = gid === renderedActivityGid
+      ? Array.from(activityGrid.querySelectorAll('.felt-activity-row')).map((r) => r.scrollLeft || 0)
+      : [];
+    renderedActivitySig = sig;
+    renderedActivityGid = gid;
+
+    const dropHintText = escapeHtml(dropHintRaw);
     activityGrid.innerHTML = rows
       .map(
         (row, rowIdx) => `
@@ -4624,6 +4802,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         `
       )
       .join('');
+    activityGrid.querySelectorAll('.felt-activity-row').forEach((rowEl, rowIdx) => {
+      if (prevScrollLefts[rowIdx]) {
+        rowEl.scrollLeft = prevScrollLefts[rowIdx];
+      }
+      setupActivityRowScroll(rowEl);
+    });
   }
 
   function syncAttributesAndRail() {
@@ -5359,9 +5543,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
   });
 
-  // Aktivitetspiller -> REGISTRERER FUNNET UMIDDELBART VED TRYKK (ikke ved dra-og-slepp / omsorteringsmodus)
+  // Aktivitetspiller -> REGISTRERER FUNNET UMIDDELBART VED TRYKK (ikke ved dra-og-slepp / omsorteringsmodus / siderulling)
   activityGrid.addEventListener('click', (e) => {
     if (suppressNextPillClick || isPillReordering) return;
+    const rowEl = e.target.closest('.felt-activity-row');
+    if (rowEl && rowEl.dataset.isDragging === 'true') return;
     const actBtn = e.target.closest('[data-felt-act-nb]');
     if (!actBtn) return;
     commitWithActivityOption(actBtn.dataset.feltActVal, actBtn.dataset.feltActNb);
