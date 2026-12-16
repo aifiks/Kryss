@@ -693,11 +693,9 @@ describe('omvisingas 20 steg og i18n', () => {
     vi.advanceTimersByTime(250);
     expect(counter()).toBe('15/20');
 
-    // Steg 15: Neste er aktiv i fase A, og fase B blir vist når brukaren rullar ned til ④ Send inn
-    expect(document.querySelector('[data-kt="next"]').disabled).toBe(false);
+    // Steg 15: rullar automatisk til botnen og viser forklaringa med ein gong
     const sheetBody = document.querySelector('#felt-sheet .felt-sheet-body');
-    sheetBody.scrollTop = 900;
-    sheetBody.dispatchEvent(new Event('scroll'));
+    expect(sheetBody.scrollTop).toBeGreaterThan(0);
     expect(document.querySelector('[data-kt="next"]').disabled).toBe(false);
     expect(document.querySelector('.kt-body').textContent).toBe(nn['tour.step.scroll-send.body_explain']);
     clickBtn('next');
