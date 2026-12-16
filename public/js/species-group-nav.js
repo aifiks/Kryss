@@ -67,9 +67,19 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
   saveActiveSpeciesGroup(gid);
   const currentGroup = enabledGroups.find((g) => String(g.id) === gid) || enabledGroups[0] || null;
 
+  function syncIconOrientation(targetEl, iconText, groupId) {
+    if (!targetEl) return;
+    const isBird = String(groupId) === '8' || iconText === '🦉';
+    targetEl.classList.toggle('is-flipped', isBird);
+  }
+
   if (iconEl && currentGroup && currentGroup.icon) {
     iconEl.textContent = currentGroup.icon;
+    syncIconOrientation(iconEl, currentGroup.icon, gid);
   }
+  const isInitialBird = gid === '8';
+  triggerBtn?.classList.toggle('is-bird', isInitialBird);
+  triggerBtn?.classList.toggle('is-non-bird', !isInitialBird);
 
   if (!triggerBtn) {
     return { groups: enabledGroups, currentGroup };
@@ -327,6 +337,7 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
 
       if (iconEl && primaryGroup && primaryGroup.icon) {
         iconEl.textContent = primaryGroup.icon;
+        syncIconOrientation(iconEl, primaryGroup.icon, primaryGroup.id);
       }
 
       if (checkedGroups.length > 1) {
@@ -341,15 +352,19 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
         if (checkedGroups.length === 2) {
           badgeEl.className = 'species-group-multi-label is-emoji';
           badgeEl.textContent = checkedGroups[1].icon || '🌿';
+          syncIconOrientation(badgeEl, checkedGroups[1].icon, checkedGroups[1].id);
           triggerBtn.classList.add('is-multi-active', 'is-multi-pair');
           triggerBtn.classList.remove('is-multi-count', 'is-non-bird');
         } else {
           badgeEl.className = 'species-group-multi-label';
           badgeEl.textContent = `+${checkedGroups.length - 1}`;
+          badgeEl.classList.remove('is-flipped');
           triggerBtn.classList.add('is-multi-active', 'is-multi-count');
           triggerBtn.classList.remove('is-multi-pair', 'is-non-bird');
         }
 
+        const isPrimaryBird = String(primaryGroup?.id || gid) === '8';
+        triggerBtn.classList.toggle('is-bird', isPrimaryBird);
         triggerBtn.setAttribute('aria-pressed', 'true');
         const ariaLabel = t('species_group.multi_selected_aria', {
           count: checkedGroups.length,
@@ -364,6 +379,10 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
       triggerBtn.classList.remove('is-multi-active', 'is-multi-pair', 'is-multi-count');
       const isNonBird = String(primaryGroup?.id || gid) !== '8';
       triggerBtn.classList.toggle('is-non-bird', isNonBird);
+      triggerBtn.classList.toggle('is-bird', !isNonBird);
+      if (iconEl && primaryGroup && primaryGroup.icon) {
+        syncIconOrientation(iconEl, primaryGroup.icon, primaryGroup.id);
+      }
       triggerBtn.setAttribute('aria-pressed', String(isNonBird));
       const singleName = artsgruppeVisningsnavn(primaryGroup, nn);
       const titleText = t('species_group.switch_title', { name: singleName });
@@ -377,10 +396,12 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
     triggerBtn.classList.remove('is-multi-active', 'is-multi-pair', 'is-multi-count');
     if (iconEl && currentGroup && currentGroup.icon) {
       iconEl.textContent = currentGroup.icon;
+      syncIconOrientation(iconEl, currentGroup.icon, gid);
     }
-    const isNonBird = gid !== '8';
-    triggerBtn.classList.toggle('is-non-bird', isNonBird);
-    triggerBtn.setAttribute('aria-pressed', String(isNonBird));
+    const isBird = gid === '8';
+    triggerBtn.classList.toggle('is-non-bird', !isBird);
+    triggerBtn.classList.toggle('is-bird', isBird);
+    triggerBtn.setAttribute('aria-pressed', String(!isBird));
     const currentName = artsgruppeVisningsnavn(currentGroup, nn);
     const titleText = t('species_group.switch_title', { name: currentName });
     triggerBtn.title = titleText;

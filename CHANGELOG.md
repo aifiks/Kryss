@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.16.3] - 2026-12-16
+### Endra
+- **Spegvend ugle-emoji:** Ugle-emojien oppe til høgre er no spegvend når artsgruppe fugl er vald, slik at ugla ser inn mot senter av skjermen i staden for ut mot skjermkanten.
+
 ## [0.16.2] - 2026-12-16
 ### Retta
 - **Omvising held «Fleire detaljar»-innhaldet fullt synleg på steg 10:** Tekstboksen ligg no øvst på skjermen i både rulle- og lukkefasen medan heile «Fleire detaljar»-vindauget blir vist udimma rett under, slik at privat kommentar, prosjekt og bilete er godt synlege.
