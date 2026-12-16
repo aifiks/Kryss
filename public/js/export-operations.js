@@ -12,6 +12,15 @@ import { hentAktivFellestur } from './fellestur-client.js';
 import { aktivInnhentetListe } from './arbeidsliste-lokal.js';
 import { kontoKontekst, sammeKontoKontekst } from './arbeidsliste-sesjon.js';
 import { finnAo2FelterForLista, hentAo2FeltLabels } from './ao2-fields.js?v=0.3.3';
+import {
+  checkAo3Availability,
+  runAo3PreflightCheck,
+  maybeRunAo3PreflightOnView,
+  markObservationsAo3Pending,
+  syncAo3PendingConfirmBanner,
+} from './ao3-health.js';
+
+export { checkAo3Availability, runAo3PreflightCheck, maybeRunAo3PreflightOnView, syncAo3PendingConfirmBanner };
 
 let senderTilAo = false;
 const UAVKLARTE_AO_FUNN = 'ao_uavklarte_funn_v1';
@@ -463,7 +472,7 @@ export async function handleCopyAndOpen(observations, dom) {
 
 const AO3_IMPORT_URL = 'https://mobil.artsobservasjoner.no/contribute/import';
 
-export async function handleCopyAo3(observations, dom) {
+export async function handleCopyAo3(observations, dom, callbacks = {}) {
   if (typeof document !== 'undefined' && document.body?.dataset?.kryssTour === '1') {
     showToast(t('tour.demo_send_blocked'));
     return;
@@ -471,6 +480,15 @@ export async function handleCopyAo3(observations, dom) {
   if (!observations || !observations.length) return;
   const csv = toCsv(observations, { ao3: true });
   if (!csv) return;
+
+  const health = await runAo3PreflightCheck(dom, {
+    observations,
+    checkFn: callbacks?.checkAo3Fn,
+  });
+  if (!health.available) {
+    return;
+  }
+
   let fane = null;
   try {
     const kopiering = copyToClipboard(csv);
@@ -487,6 +505,16 @@ export async function handleCopyAo3(observations, dom) {
     }
     if (dom && dom.copyAo3Btn) flashButton(dom.copyAo3Btn, t('export.flash_opened'));
     showToast(t('export.ao3_copied'));
+
+    markObservationsAo3Pending(observations);
+    callbacks?.saveState?.();
+    callbacks?.doRenderObservations?.();
+    syncAo3PendingConfirmBanner(observations, dom, {
+      ...callbacks,
+      appendSentBatch,
+      showToast,
+    });
+
     fetch('/api/log-export', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -516,7 +544,7 @@ function visAo3Valg(dom, tekst, handling) {
   return melding;
 }
 
-function visAo3Reserve(dom, utvalg, gyldig, opts = {}) {
+function visAo3Reserve(dom, utvalg, gyldig, opts = {}, callbacks = {}) {
   let tekst = opts.ao2Utilgjengeleg ? t('export.ao3_manual_ao2_unavailable') : t('export.ao3_manual_intro');
   if (utvalg.some((obs) => obs.photo || obs.interesting)) {
     tekst += t('export.ao3_manual_photos');
@@ -533,6 +561,13 @@ function visAo3Reserve(dom, utvalg, gyldig, opts = {}) {
       melding.textContent = t('export.ao3_list_changed');
       return;
     }
+    const health = await runAo3PreflightCheck(dom, {
+      observations: utvalg,
+      checkFn: callbacks?.checkAo3Fn,
+    });
+    if (!health.available) {
+      return;
+    }
     kopier.disabled = true;
     let fane;
     try {
@@ -542,6 +577,14 @@ function visAo3Reserve(dom, utvalg, gyldig, opts = {}) {
       if (fane) fane.opener = null;
       await kopiering;
       oppdaterUavklarteFunn(utvalg, true);
+      markObservationsAo3Pending(utvalg);
+      callbacks?.saveState?.();
+      callbacks?.doRenderObservations?.();
+      syncAo3PendingConfirmBanner(utvalg, dom, {
+        ...callbacks,
+        appendSentBatch,
+        showToast,
+      });
       fetch('/api/log-export', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type: 'copy_ao3' }), keepalive: true,
@@ -883,6 +926,17 @@ export async function handleDirectSend(observations, dom, callbacks) {
   const harEpostBrukarnamn = username.includes('@');
   const kanBrukaAo3Primert = hasAo3 && !innhentet && !ao2Vurdering.kreverAo2;
 
+  if (kanBrukaAo3Primert) {
+    const health = await runAo3PreflightCheck(dom, {
+      observations,
+      blockDirectBtn: true,
+      checkFn: callbacks?.checkAo3Fn,
+    });
+    if (!health.available) {
+      return;
+    }
+  }
+
   dom.aoDirectBtn.disabled = true;
   _renderProgress(
     dom,
@@ -1007,6 +1061,14 @@ export async function handleDirectSend(observations, dom, callbacks) {
       oppdaterUavklarteFunn(utvalg.filter((o) => !uavklarte.has(_aoFunnNøkkel(o))), false);
       return 'manual';
     }
+    markObservationsAo3Pending(utvalg);
+    callbacks?.saveState?.();
+    callbacks?.doRenderObservations?.();
+    syncAo3PendingConfirmBanner(observations, dom, {
+      ...callbacks,
+      appendSentBatch,
+      showToast,
+    });
     dom.aoDirectStatus.style.cssText = `display:block;margin-top:8px;padding:10px;border-radius:8px;font-size:0.9rem;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:${_statusColor('error')};`;
     dom.aoDirectStatus.textContent = t('export.ao3_unconfirmed');
     dom.aoDirectBtn.disabled = false;
@@ -1036,7 +1098,7 @@ export async function handleDirectSend(observations, dom, callbacks) {
       dom.aoDirectStatus.style.cssText = `display:block;margin-top:8px;padding:10px;border-radius:8px;font-size:0.9rem;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:${_statusColor('error')};`;
       dom.aoDirectStatus.textContent = t('export.ao3_session_expired');
     } else if (utfall === 'manual' && reserveGyldig()) {
-      visAo3Reserve(dom, utvalg, reserveGyldig, { ao2Utilgjengeleg: true });
+      visAo3Reserve(dom, utvalg, reserveGyldig, { ao2Utilgjengeleg: true }, callbacks);
     }
   };
 

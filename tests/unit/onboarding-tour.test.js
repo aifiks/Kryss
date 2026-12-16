@@ -403,16 +403,22 @@ describe('omvisingas 20 steg og i18n', () => {
     expect(document.body.dataset.kryssTour).toBe('1');
   });
 
-  it('tvingande steg deaktiverer Neste, sperrar ArrowRight og lagar 4 blocker-panel rundt holet', () => {
+  it('tvingande steg held Neste aktiv og klikkbar, tillèt ArrowRight og lagar blocker-panel rundt holet', () => {
     const adapter = createMockAdapter();
     startTour({ startAt: 1, adapter });
     expect(counter()).toBe('2/20');
-    expect(document.querySelector('[data-kt="next"]').disabled).toBe(true);
+    expect(document.querySelector('[data-kt="next"]').disabled).toBe(false);
     expect(document.querySelector('.kt-badge').hidden).toBe(false);
     expect(document.querySelectorAll('.kt-blocker').length).toBeGreaterThanOrEqual(2);
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(counter()).toBe('3/20');
+
+    // Tilbake til steg 2 og klikk Neste direkte
+    clickBtn('prev');
     expect(counter()).toBe('2/20');
+    clickBtn('next');
+    expect(counter()).toBe('3/20');
 
     // Hopp over og Escape verkar alltid
     clickBtn('skip');
@@ -420,7 +426,7 @@ describe('omvisingas 20 steg og i18n', () => {
     expect(hasCompletedOnboarding()).toBe(true);
   });
 
-  it('steg 2 og 3: opnar artsgruppemeny, reordrar med dra/slepp og vel Fuglar', () => {
+  it('steg 2 og 3: opnar artsgruppemeny utan å kutta lista, reordrar med dra/slepp og vel Fuglar', () => {
     vi.useFakeTimers();
     const adapter = createMockAdapter();
     startTour({ startAt: 1, adapter });
@@ -429,8 +435,10 @@ describe('omvisingas 20 steg og i18n', () => {
     document.getElementById('species-group-trigger').click();
     vi.advanceTimersByTime(50);
     expect(document.querySelector('.kt-body').textContent).toBe(nn['tour.step.species-group.body_reorder']);
+    const menu = document.querySelector('.species-group-menu');
+    expect(menu.style.maxHeight).toMatch(/^\d+px$/);
 
-    // Fase B: reordring fullført -> går til steg 3 (Fuglar)
+    // Fase B: reordring fullført -> går til steg 3 (Fuglar) og gjenopprettar meny-maxHeight
     document.dispatchEvent(new CustomEvent('speciesgroup:reordered'));
     vi.advanceTimersByTime(150);
     expect(counter()).toBe('3/20');
@@ -439,6 +447,17 @@ describe('omvisingas 20 steg og i18n', () => {
     document.dispatchEvent(new CustomEvent('speciesgroup:tour-selected', { detail: { groupId: '8' } }));
     vi.advanceTimersByTime(150);
     expect(counter()).toBe('4/20');
+  });
+
+  it('steg 12 (open-list): går automatisk vidare når Liste/Send blir opna via felt:sheet-opened', () => {
+    vi.useFakeTimers();
+    const adapter = createMockAdapter();
+    startTour({ startAt: 11, adapter });
+    expect(counter()).toBe('12/20');
+
+    document.dispatchEvent(new CustomEvent('felt:sheet-opened', { detail: { kind: 'list' } }));
+    vi.advanceTimersByTime(150);
+    expect(counter()).toBe('13/20');
   });
 
   it('steg 4: GPS-feil viser demo-posisjon-knapp som let brukaren gå vidare til steg 5', () => {
@@ -674,8 +693,8 @@ describe('omvisingas 20 steg og i18n', () => {
     vi.advanceTimersByTime(250);
     expect(counter()).toBe('15/20');
 
-    // Steg 15: startar låst i fase A, blir opplåst når brukaren rullar ned til ④ Send inn
-    expect(document.querySelector('[data-kt="next"]').disabled).toBe(true);
+    // Steg 15: Neste er aktiv i fase A, og fase B blir vist når brukaren rullar ned til ④ Send inn
+    expect(document.querySelector('[data-kt="next"]').disabled).toBe(false);
     const sheetBody = document.querySelector('#felt-sheet .felt-sheet-body');
     sheetBody.scrollTop = 900;
     sheetBody.dispatchEvent(new Event('scroll'));

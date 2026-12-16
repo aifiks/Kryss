@@ -615,8 +615,28 @@ function placeAndComputeHoles(spec, targets, vw, vh) {
     return holesList;
   }
 
-  // Spesialplassering B: demo-lista i steg 12 — klipp utskjeringa nedst så tekstboksen får plass under.
+  // Spesialplassering B: klipp utskjeringa nedst så tekstboksen får god plass under utan kollisjon.
   if (spec.cardOverlay === 'bottom-clip' && holesList.length > 0) {
+    const footerH = card.querySelector('.kt-footer')?.offsetHeight || 52;
+    let { w: cardW, h: cardH } = measureCardSize('');
+    const maxAllowedCardH = Math.max(160, Math.floor((maxY - minY) * 0.48));
+    if (cardH > maxAllowedCardH) {
+      card.style.maxHeight = `${maxAllowedCardH}px`;
+      ({ w: cardW, h: cardH } = measureCardSize(`${Math.max(96, maxAllowedCardH - footerH - 36)}px`));
+    }
+    const cardTop = clamp(maxY - cardH, minY + 120, Math.max(minY, maxY - cardH));
+
+    if (spec.constrainMenuMaxHeight) {
+      const menu = document.querySelector('.species-group-menu');
+      if (menu) {
+        const menuRect = menu.getBoundingClientRect();
+        const availMenuH = Math.max(120, Math.floor(cardTop - GAP - HOLE_PAD - menuRect.top));
+        menu.style.maxHeight = `${availMenuH}px`;
+        const updatedRect = menu.getBoundingClientRect();
+        holesList = [holeFromRect(updatedRect, vw, vh)];
+      }
+    }
+
     const combined = holesList.reduce(
       (acc, h) => ({
         left: Math.min(acc.left, h.left),
@@ -626,13 +646,7 @@ function placeAndComputeHoles(spec, targets, vw, vh) {
       }),
       { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity },
     );
-    const footerH = card.querySelector('.kt-footer')?.offsetHeight || 52;
-    let { w: cardW, h: cardH } = measureCardSize('');
-    const maxAllowedCardH = Math.max(140, Math.floor((maxY - minY) * 0.5));
-    if (cardH > maxAllowedCardH) {
-      ({ w: cardW, h: cardH } = measureCardSize(`${Math.max(72, maxAllowedCardH - footerH - 36)}px`));
-    }
-    const cardTop = clamp(maxY - cardH, minY + 140, Math.max(minY, maxY - cardH));
+
     const holeBottom = Math.min(combined.bottom, cardTop - GAP);
     const holeHeight = Math.max(96, holeBottom - combined.top);
     holesList = [
@@ -669,10 +683,11 @@ function placeAndComputeHoles(spec, targets, vw, vh) {
   else if (above >= cardH) place = 'above';
   else place = below >= above ? 'below' : 'above';
 
-  const room = Math.max(110, place === 'below' ? below : above);
+  const room = Math.max(140, place === 'below' ? below : above);
   if (cardH > room) {
     const footerH = card.querySelector('.kt-footer')?.offsetHeight || 52;
-    d.scroll.style.maxHeight = `${Math.max(64, Math.floor(room - footerH - 28))}px`;
+    card.style.maxHeight = `${Math.floor(room)}px`;
+    d.scroll.style.maxHeight = `${Math.max(88, Math.floor(room - footerH - 32))}px`;
   }
   const finalH = card.offsetHeight || cardH;
   const centerX = (u.left + u.right) / 2;
@@ -791,7 +806,7 @@ function renderChecklist(items) {
 function setStepReadyToAdvance(ready) {
   if (!tour) return;
   tour.stepDone = Boolean(ready);
-  tour.dom.nextBtn.disabled = !tour.stepDone;
+  tour.dom.nextBtn.disabled = false;
 }
 
 // ---------------------------------------------------------------------------
@@ -843,18 +858,33 @@ function setupStepController(step) {
     }
 
     case 'species-group': {
+      const menu = document.querySelector('.species-group-menu');
+      const prevMenuMaxHeight = menu ? menu.style.maxHeight : '';
+      if (menu) {
+        cleanups.push(() => {
+          menu.style.maxHeight = prevMenuMaxHeight;
+        });
+      }
+
       const getPhaseTarget = () =>
         isSpeciesGroupMenuOpen()
-          ? { groups: [['.species-group-menu-list']], fallback: ['.species-group-menu'] }
+          ? {
+              groups: [['.species-group-menu']],
+              fallback: ['.species-group-menu-list'],
+              cardOverlay: 'bottom-clip',
+              constrainMenuMaxHeight: true,
+            }
           : { groups: [['#species-group-trigger']], fallback: ['.header-actions'] };
 
       const syncUi = () => {
         const open = isSpeciesGroupMenuOpen();
+        if (!open && menu) {
+          menu.style.maxHeight = prevMenuMaxHeight;
+        }
         setCardBody(open ? t('tour.step.species-group.body_reorder') : t('tour.step.species-group.body'));
         scheduleRelayout();
       };
 
-      const menu = document.querySelector('.species-group-menu');
       observe(menu, { attributes: true, attributeFilter: ['class', 'style'] }, syncUi);
       on(document.getElementById('species-group-trigger'), 'click', () => window.setTimeout(syncUi, 20));
       on(document, 'speciesgroup:reordered', () => completeAndAdvance(120));
@@ -1178,13 +1208,23 @@ function setupStepController(step) {
       adapter?.closeKeyboard?.();
       const sheet = document.getElementById('felt-sheet');
       const backdrop = document.getElementById('felt-sheet-backdrop');
+      const listNavBtn = document.querySelector('[data-felt-nav="list"]');
       const checkOpen = () => {
-        if (isSheetOpen('is-list')) completeAndAdvance(100);
+        if (
+          isSheetOpen('is-list') ||
+          Boolean(listNavBtn && (listNavBtn.classList.contains('is-active') || listNavBtn.getAttribute('aria-pressed') === 'true'))
+        ) {
+          completeAndAdvance(100);
+        }
       };
+      on(document, 'felt:sheet-opened', (e) => {
+        if (!e.detail?.kind || e.detail.kind === 'list') completeAndAdvance(100);
+      });
       observe(sheet, { attributes: true, attributeFilter: ['class'] }, checkOpen);
       observe(backdrop, { attributes: true, attributeFilter: ['hidden'] }, checkOpen);
-      on(document.querySelector('[data-felt-nav="list"]'), 'click', () => window.setTimeout(checkOpen, 40));
-      if (isSheetOpen('is-list')) checkOpen();
+      observe(listNavBtn, { attributes: true, attributeFilter: ['class', 'aria-pressed'] }, checkOpen);
+      on(listNavBtn, 'click', () => window.setTimeout(checkOpen, 40));
+      checkOpen();
       break;
     }
 
@@ -1424,13 +1464,8 @@ function showStep(index) {
   }
 }
 
-function goNext({ forceAllowed = false } = {}) {
+function goNext() {
   if (!tour) return;
-  const step = TOUR_STEPS[tour.index];
-  if (!forceAllowed && step.force && !tour.stepDone && tour.dom.nextBtn.disabled) {
-    nudgeRings();
-    return;
-  }
   if (tour.index >= TOUR_STEPS.length - 1) closeTour();
   else showStep(tour.index + 1);
 }

@@ -3936,6 +3936,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (sendSection) sheetBody.appendChild(sendSection);
     if (clearWrap) sheetBody.appendChild(clearWrap);
     sheetBackdrop.hidden = false;
+    try {
+      document.dispatchEvent(new CustomEvent('felt:sheet-opened', { detail: { kind: 'list' } }));
+    } catch { /* ignorer */ }
     if (document.body?.dataset?.kryssTour === '1') {
       sheetBody.scrollTop = 0;
     } else {
