@@ -2941,5 +2941,165 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       window.L = prevL;
     }
   });
-});
 
+  it('Snakk-knappen i botnmenyen sender tale:pointerdown, hindrar kontekstmeny/mousedown og lukkar ikkje Lokalitet', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildReportDom();
+    initFeltLayout({ observations: [], selectedSpecies: null }, dom, {});
+
+    const nav = document.getElementById('felt-bottom-nav');
+    const snakkBtn = nav.querySelector('[data-felt-nav="snakk"]');
+    const pointerDownFelts = [];
+    document.addEventListener('tale:pointerdown', (e) => pointerDownFelts.push(e.detail?.felt));
+
+    const mousedownEv = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 });
+    snakkBtn.dispatchEvent(mousedownEv);
+    expect(mousedownEv.defaultPrevented).toBe(true);
+
+    const ctxEv = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    snakkBtn.dispatchEvent(ctxEv);
+    expect(ctxEv.defaultPrevented).toBe(true);
+
+    // 1) Hovudskjerm -> art
+    snakkBtn.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    expect(pointerDownFelts).toEqual(['art']);
+
+    // 2) Lokalitet-vising -> held arket ope og sender lokasjon
+    document.getElementById('loc-change-btn').click();
+    const sheetBackdrop = document.getElementById('felt-sheet-backdrop');
+    expect(sheetBackdrop.hidden).toBe(false);
+    snakkBtn.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    expect(sheetBackdrop.hidden).toBe(false);
+    expect(pointerDownFelts).toEqual(['art', 'lokasjon']);
+
+    // 3) Liste-vising -> lukkar arket på pointerdown og sender art
+    nav.querySelector('[data-felt-nav="list"]').click();
+    expect(sheetBackdrop.hidden).toBe(false);
+    snakkBtn.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    expect(sheetBackdrop.hidden).toBe(true);
+    expect(pointerDownFelts).toEqual(['art', 'lokasjon', 'art']);
+  });
+
+  it('hindrar tekstmerking og iOS-langtrykkmeny på knappar i GUI', () => {
+    const baseCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/2-base.css'), 'utf-8');
+    const feltCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');
+    const siderCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/9-felt-sider.css'), 'utf-8');
+    const mapHtml = fs.readFileSync(path.resolve(__dirname, '../../public/map.html'), 'utf-8');
+
+    expect(baseCss).toMatch(/button,[\s\S]*user-select:\s*none;[\s\S]*-webkit-touch-callout:\s*none;/);
+    expect(feltCss).toMatch(/\.felt-nav-tab\s*\{[^}]*-webkit-user-select:\s*none;[^}]*user-select:\s*none;/s);
+    expect(feltCss).toMatch(/\.felt-nav-tab\s*\{[^}]*-webkit-touch-callout:\s*none;/s);
+    expect(siderCss).toMatch(/body\.felt-side\s+button[\s\S]*user-select:\s*none;/);
+    expect(mapHtml).toMatch(/button,[\s\S]*user-select:\s*none;/);
+  });
+
+  it('viser grøn hake til høgre for artsnamnet under talesøk og stadfestar via alle fem vegane tilbake til rapportering', () => {
+    vi.useFakeTimers();
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildReportDom();
+      dom.resultsEl = document.getElementById('results');
+      dom.resultCount = document.createElement('div');
+      dom.resultCount.id = 'result-count';
+      const updateSectionStates = vi.fn();
+
+      const setupPendingVoiceState = (state, opts = {}) => {
+        const topSpecies = { taxonId: 10, taxonName: 'kråke', nynorsk: 'kråke', scientificName: 'Corvus corone', _taleConfidence: 91 };
+        const altSpecies = { taxonId: 11, taxonName: 'nøttekråke', nynorsk: 'nøttekråke', scientificName: 'Nucifraga caryocatactes', _taleConfidence: 60 };
+        state.selectedSpecies = topSpecies;
+        state.currentResults = [topSpecies, altSpecies];
+        state.activeIndex = 0;
+        state.voiceConfirmPending = true;
+        dom.input.value = 'kråke';
+        dom.input.classList.add('species-selected');
+        dom.input.dataset.voiceConfirmPending = 'true';
+        dom.resultsEl.innerHTML = '';
+        state.currentResults.forEach((item, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'result-item' + (idx === 0 ? ' active' : '');
+          btn.textContent = item.nynorsk;
+          btn.addEventListener('click', () => {
+            state.selectedSpecies = item;
+            state.currentResults = [];
+            state.activeIndex = -1;
+            state.voiceConfirmPending = false;
+            delete dom.input.dataset.voiceConfirmPending;
+            dom.input.value = item.nynorsk;
+            dom.resultsEl.innerHTML = '';
+          });
+          dom.resultsEl.appendChild(btn);
+        });
+        document.dispatchEvent(new CustomEvent('tale:sokt', { detail: { pendingConfirm: true } }));
+        if (opts.openKb) {
+          document.getElementById('search').click();
+        }
+      };
+
+      const state = { observations: [], selectedSpecies: null, currentResults: [], activeIndex: -1 };
+      const ctrl = initFeltLayout(state, dom, { updateSectionStates });
+
+      const searchWrap = document.querySelector('#art-antall-row .input-wrap');
+      const voiceConfirmBtn = document.getElementById('felt-voice-confirm-btn');
+      const subtaxaBtn = document.getElementById('felt-btn-subtaxa');
+      const taleBtn = searchWrap.querySelector('.tale-knapp');
+      const hideBtn = document.getElementById('felt-kb-hide-btn');
+      const kbCloseBtn = document.getElementById('felt-kb-close-btn');
+      const kbEnterBtn = document.getElementById('felt-kb-enter-btn');
+
+      // Rekkefølgja i skrivefeltet held på subtaxaBtn rett før taleBtn, og haka ligg føre clear/subtaxa
+      expect(voiceConfirmBtn).not.toBeNull();
+      expect(voiceConfirmBtn.hidden).toBe(true);
+      expect(subtaxaBtn.nextElementSibling).toBe(taleBtn);
+
+      const assertConfirmedBackToCockpit = (expectedName = 'kråke') => {
+        expect(state.selectedSpecies?.nynorsk).toBe(expectedName);
+        expect(dom.input.value).toBe(expectedName);
+        expect(state.voiceConfirmPending).toBe(false);
+        expect(dom.input.dataset.voiceConfirmPending).toBeUndefined();
+        expect(voiceConfirmBtn.hidden).toBe(true);
+        expect(document.body.classList.contains('felt-voice-confirm-open')).toBe(false);
+        expect(document.body.classList.contains('felt-kb-open')).toBe(false);
+        expect(document.getElementById('felt-thumb-kb').hidden).toBe(true);
+        expect(state.currentResults).toEqual([]);
+        expect(dom.resultsEl.children.length).toBe(0);
+      };
+
+      // 1. Trykkja på «Lat att»
+      setupPendingVoiceState(state, { openKb: true });
+      expect(voiceConfirmBtn.hidden).toBe(false);
+      expect(document.body.classList.contains('felt-voice-confirm-open')).toBe(true);
+      expect(ctrl).not.toBeNull();
+      kbCloseBtn.click();
+      assertConfirmedBackToCockpit('kråke');
+
+      // 2. Trykkja på «Neste/Lat att»
+      setupPendingVoiceState(state, { openKb: true });
+      expect(voiceConfirmBtn.hidden).toBe(false);
+      kbEnterBtn.click();
+      assertConfirmedBackToCockpit('kråke');
+
+      // 3. Trykkja på nedoverpila i enden av skrivefeltet (#felt-kb-hide-btn)
+      setupPendingVoiceState(state, { openKb: false });
+      expect(voiceConfirmBtn.hidden).toBe(false);
+      expect(document.body.classList.contains('felt-voice-confirm-open')).toBe(true);
+      hideBtn.click();
+      assertConfirmedBackToCockpit('kråke');
+
+      // 4. Trykkja på eit artsnamn i resultatlista (alternativ art)
+      setupPendingVoiceState(state, { openKb: true });
+      const altItem = dom.resultsEl.querySelectorAll('.result-item')[1];
+      altItem.click();
+      vi.advanceTimersByTime(10);
+      assertConfirmedBackToCockpit('nøttekråke');
+
+      // 5. Trykkja på grøn hake til høgre for artsnamnet i skrivefeltet
+      setupPendingVoiceState(state, { openKb: true });
+      expect(voiceConfirmBtn.hidden).toBe(false);
+      voiceConfirmBtn.click();
+      assertConfirmedBackToCockpit('kråke');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

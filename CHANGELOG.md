@@ -1,5 +1,17 @@
 # Endringslogg – Kryss
 
+## [0.14.0] - 2026-12-16
+### Endra
+- **Trefflista frå talesøk:** Artstreff frå talesøk blir no viste i den vanlege trefflista rett over skrivefeltet, med beste treffet nedst nærast skrivefeltet, automatisk fylt inn som vald art i skrivefeltet og treffprosenten vist til høgre for artsnamnet.
+### Lagt til
+- **Fem måtar å stadfesta art frå talesøk:** Du stadfestar valet og går tilbake til rapporteringsbiletet ved å trykkja på «Lat att», «Neste/Lat att», nedoverpila i enden av skrivefeltet, artsnamnet i lista eller den nye grøne haka til høgre for artsnamnet i skrivefeltet.
+
+## [0.13.4] - 2026-12-16
+### Endra
+- **Snakk-knappen i botnmenyen:** Fungerer no på same måte som mikrofonknappane i skrivefelta – trykk raskt for å starta og igjen for å stoppa, eller hald inne for å snakka og slepp for å transkribera.
+### Retta
+- **Ingen tekstmerking på knappar:** Fjerna moglegheita til å merkja tekst og utløysa langtrykkmeny på knappar i grensesnittet.
+
 ## [0.13.3] - 2026-12-16
 ### Retta
 - **Rein worker ved modellbyte og sletting:** Terminerer alltid Web Worker-en ved byte mellom modellar/motorar eller ved sletting av aktiv modell, så ein feila GPU/ONNX-sesjon aldri kan forgifta CPU-modellen etterpå.

@@ -11,6 +11,7 @@ vi.mock('../../public/js/species_offline.js?v=v1.75.5', () => ({
 }));
 
 const { genererTaleSoketermer, sokArtOgUnderartLokalt, sokArtForGruppe, initTale } = await import('../../public/js/tale.js');
+const { buildSpeciesResultItem } = await import('../../public/js/species-search.js');
 const {
   WHISPER_MODEL_ID,
   WHISPER_STORAGE_KEY,
@@ -761,8 +762,12 @@ describe('initTale (NB-Whisper offline og iPadOS trykk/berøring i amfibiemodus)
     await new Promise((r) => setTimeout(r, 40));
     expect(velgArt).toHaveBeenCalledTimes(1);
     expect(state.selectedSpecies?.taxonName).toBe('nordfirfisle');
+    expect(document.getElementById('search').value).toBe('nordfirfisle');
+    expect(state.voiceConfirmPending).toBe(true);
+    expect(state.currentResults[0]?.taxonName).toBe('nordfirfisle');
+    expect(state.currentResults[0]?._taleConfidence).toBeGreaterThan(0);
+    expect(boble.hidden).toBe(true);
     expect(boble.textContent).not.toContain('Høyrde ingenting');
-    expect(boble.textContent).toContain('nordfirfisle');
   });
 
   it('stoppar push-to-talk når fingeren glir utanfor knappen og slepp på document', async () => {
@@ -884,6 +889,149 @@ describe('initTale (NB-Whisper offline og iPadOS trykk/berøring i amfibiemodus)
     loadOfflineGroupSpeciesMock.mockResolvedValue([]);
     delete store.network_mode_v1;
   });
+
+  it('handterer tale:pointerdown på same måte som .tale-knapp (raskt trykk togglar, hald inne -> slepp)', async () => {
+    const env = installWhisperAndRecorderMocks({ delayGetUserMediaMs: 0, transcript: 'nordfirfisle' });
+    const state = { selectedSpeciesGroup: '9', currentResults: [], activeIndex: -1, selectedSpecies: null, observations: [] };
+    const velgArt = vi.fn((item) => { state.selectedSpecies = item; });
+
+    initTale({
+      state,
+      dom: { input: document.getElementById('search'), resultsEl: document.getElementById('results') },
+      getSpeciesGroup: () => '9',
+      sokGruppeArter: vi.fn(async () => ({
+        source: 'offline',
+        hasOfflineList: true,
+        results: [{ id: 1590, taxonId: 1590, taxonName: 'nordfirfisle', speciesGroupId: '9' }],
+      })),
+      velgArt,
+    });
+
+    const knapp = document.querySelector('.tale-knapp[data-tale-felt="art"]');
+
+    // 1. Raskt trykk via botnmeny (tale:pointerdown -> pointerup -> tale:toggle) aktiverer og held opptak ope
+    document.dispatchEvent(new CustomEvent('tale:pointerdown', { detail: { felt: 'art' } }));
+    document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
+    document.dispatchEvent(new CustomEvent('tale:toggle', { detail: { felt: 'art' } }));
+    await new Promise((r) => setTimeout(r, 25));
+
+    expect(env.getCalls()).toBe(1);
+    expect(knapp.dataset.tilstand).toBe('opptak');
+
+    // Andre raske trykk deaktiverer opptaket og transkriberer
+    env.feedSpeech();
+    document.dispatchEvent(new CustomEvent('tale:pointerdown', { detail: { felt: 'art' } }));
+    document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
+    document.dispatchEvent(new CustomEvent('tale:toggle', { detail: { felt: 'art' } }));
+    await new Promise((r) => setTimeout(r, 40));
+
+    expect(velgArt).toHaveBeenCalledTimes(1);
+    expect(knapp.dataset.tilstand).toBe('klar');
+
+    // 2. Hald inne (>= 350 ms) -> ta opp -> slepp stoppar og transkriberer direkte
+    state.selectedSpecies = null;
+    velgArt.mockClear();
+    document.dispatchEvent(new CustomEvent('tale:pointerdown', { detail: { felt: 'art' } }));
+    await new Promise((r) => setTimeout(r, 380));
+    expect(knapp.dataset.tilstand).toBe('opptak');
+    env.feedSpeech();
+
+    document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
+    document.dispatchEvent(new CustomEvent('tale:toggle', { detail: { felt: 'art' } }));
+    await new Promise((r) => setTimeout(r, 40));
+
+    expect(velgArt).toHaveBeenCalledTimes(1);
+    expect(state.selectedSpecies?.taxonName).toBe('nordfirfisle');
+    expect(knapp.dataset.tilstand).toBe('klar');
+  });
+
+  it('legg beste talesøktreff på indeks 0 med treffprosent i #results, fyller skrivefeltet og skjuler tale-bobla', async () => {
+    const fugleListe = [
+      { id: 10, taxonId: 10, taxonName: 'kråke', norwegian: 'kråke', nynorsk: 'kråke', scientificName: 'Corvus corone', speciesGroupId: '8', antallFunn: 120000 },
+      { id: 11, taxonId: 11, taxonName: 'nøttekråke', norwegian: 'nøttekråke', nynorsk: 'nøttekråke', scientificName: 'Nucifraga caryocatactes', speciesGroupId: '8', antallFunn: 9500 },
+      { id: 12, taxonId: 12, taxonName: 'kornkråke', norwegian: 'kornkråke', nynorsk: 'kornkråke', scientificName: 'Corvus frugilegus', speciesGroupId: '8', antallFunn: 14000 },
+      { id: 13, taxonId: 13, taxonName: 'blåråke', norwegian: 'blåråke', nynorsk: 'blåråke', scientificName: 'Coracias garrulus', speciesGroupId: '8', antallFunn: 85 },
+    ];
+    loadOfflineSpeciesMock.mockResolvedValue(fugleListe);
+
+    const env = installWhisperAndRecorderMocks({ delayGetUserMediaMs: 0, transcript: 'kråke' });
+    const state = {
+      selectedSpeciesGroup: '8',
+      currentResults: [],
+      activeIndex: -1,
+      selectedSpecies: null,
+      observations: [],
+    };
+    const searchEl = document.getElementById('search');
+    const resultsEl = document.getElementById('results');
+    const velgArt = vi.fn((item) => {
+      state.selectedSpecies = item;
+    });
+    const visResultater = vi.fn(() => {
+      resultsEl.innerHTML = '';
+      state.currentResults.forEach((item, idx) => {
+        resultsEl.appendChild(buildSpeciesResultItem(item, idx === state.activeIndex, () => {}));
+      });
+    });
+    const oppdaterSkjema = vi.fn();
+
+    initTale({
+      state,
+      dom: {
+        input: searchEl,
+        placeInput: document.getElementById('place'),
+        resultsEl,
+        countInput: document.getElementById('count'),
+      },
+      getSpeciesGroup: () => '8',
+      velgArt,
+      visResultater,
+      oppdaterSkjema,
+    });
+
+    const knapp = document.querySelector('.tale-knapp[data-tale-felt="art"]');
+    const boble = document.getElementById('tale-boble');
+
+    knapp.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    knapp.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
+    knapp.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 20));
+    env.feedSpeech();
+    knapp.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    knapp.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
+    knapp.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 40));
+
+    expect(boble.hidden).toBe(true);
+    expect(state.voiceConfirmPending).toBe(true);
+    expect(searchEl.dataset.voiceConfirmPending).toBe('true');
+    expect(searchEl.value).toBe('kråke');
+    expect(state.selectedSpecies?.taxonName).toBe('kråke');
+    expect(state.activeIndex).toBe(0);
+    expect(state.currentResults.length).toBeGreaterThan(1);
+    expect(state.currentResults[0]?.taxonName).toBe('kråke');
+    expect(state.currentResults[0]?._taleConfidence).toBeGreaterThanOrEqual(
+      state.currentResults[1]?._taleConfidence
+    );
+
+    const renderedItems = resultsEl.querySelectorAll('.result-item');
+    expect(renderedItems.length).toBe(state.currentResults.length);
+    const firstConf = renderedItems[0].querySelector('.result-confidence');
+    expect(firstConf?.textContent).toMatch(/^\d+%$/);
+
+    // Sjekk òg at sjeldanheitsmerke (.species-rarity-badge) framleis står sist etter treffprosenten
+    const rareWithConf = buildSpeciesResultItem(
+      { taxonId: 13, taxonName: 'blåråke', scientificName: 'Coracias garrulus', antallFunn: 85, _taleConfidence: 48 },
+      false,
+      () => {}
+    );
+    const confEl = rareWithConf.querySelector('.result-confidence');
+    const badgeEl = rareWithConf.querySelector('.species-rarity-badge');
+    expect(confEl?.textContent).toBe('48%');
+    expect(confEl?.nextElementSibling).toBe(badgeEl);
+    expect(rareWithConf.lastElementChild).toBe(badgeEl);
+
+    loadOfflineSpeciesMock.mockReset();
+    loadOfflineSpeciesMock.mockResolvedValue([]);
+  });
 });
-
-

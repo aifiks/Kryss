@@ -49,7 +49,7 @@ import { getAllOfflineLocations, isOfflineMode, fetchLocationsWithNetworkMode } 
 import { initRullehint, oppdaterRullehint } from './pill-rullehint.js?v=v1.75.5';
 import { setupPillsDragToScroll } from './observation-commit.js?v=v1.75.5';
 import { showOfflineNotAvailableDialog } from './ui.js?v=v1.75.13';
-import { utlosFlytteVibrasjon, FLYTT_VIBRASJON_MS } from './haptics.js?v=0.13.3';
+import { utlosFlytteVibrasjon, FLYTT_VIBRASJON_MS } from './haptics.js?v=0.14.0';
 
 const FELT_DEFAULT_MAP_CENTER = { lat: 59.7963, lon: 5.1995 };
 let leafletLoadPromise = null;
@@ -2358,6 +2358,14 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     syncSearchCaretState();
   }
 
+  const voiceConfirmBtn = document.createElement('button');
+  voiceConfirmBtn.type = 'button';
+  voiceConfirmBtn.className = 'felt-voice-confirm-btn';
+  voiceConfirmBtn.id = 'felt-voice-confirm-btn';
+  voiceConfirmBtn.innerHTML =
+    '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+  voiceConfirmBtn.hidden = true;
+
   const clearSearchBtn = document.createElement('button');
   clearSearchBtn.type = 'button';
   clearSearchBtn.className = 'felt-clear-search';
@@ -2402,9 +2410,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
     const taleBtn = searchWrap.querySelector('.tale-knapp');
     if (taleBtn) {
+      searchWrap.insertBefore(voiceConfirmBtn, taleBtn);
       searchWrap.insertBefore(clearSearchBtn, taleBtn);
       searchWrap.insertBefore(subtaxaBtn, taleBtn);
     } else {
+      searchWrap.appendChild(voiceConfirmBtn);
       searchWrap.appendChild(clearSearchBtn);
       searchWrap.appendChild(subtaxaBtn);
     }
@@ -3039,6 +3049,51 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
   }
 
+  function hasVoiceConfirmPending() {
+    return Boolean(
+      appState.voiceConfirmPending ||
+      dom.input?.dataset?.voiceConfirmPending === 'true'
+    );
+  }
+
+  function clearVoiceConfirmState() {
+    appState.voiceConfirmPending = false;
+    if (dom.input) {
+      delete dom.input.dataset.voiceConfirmPending;
+    }
+    document.body.classList.remove('felt-voice-confirm-open');
+    voiceConfirmBtn.hidden = true;
+  }
+
+  function confirmVoiceSpeciesSelection() {
+    if (!appState.selectedSpecies && Array.isArray(appState.currentResults) && appState.currentResults.length > 0) {
+      const idx = appState.activeIndex >= 0 ? appState.activeIndex : 0;
+      chooseItem(idx, appState, dom, callbacks);
+    } else {
+      appState.currentResults = [];
+      appState.activeIndex = -1;
+      if (dom.resultsEl) {
+        dom.resultsEl.innerHTML = '';
+        dom.resultsEl.style.display = '';
+      }
+      if (dom.resultCount) {
+        dom.resultCount.textContent = '0 treff';
+      }
+      if (appState.selectedSpecies && dom.input) {
+        dom.input.value = speciesDisplayName(appState.selectedSpecies);
+        dom.input.classList.add('species-selected');
+      }
+      callbacks?.updateSectionStates?.();
+    }
+    clearVoiceConfirmState();
+    caretModeActive = false;
+    caretIndex = (dom.input?.value || '').length;
+    document.dispatchEvent(new CustomEvent('tale:skjul-forslag'));
+    queueAgeScrollAnim('intro');
+    closeKeyboard();
+    syncAll();
+  }
+
   function closeKeyboard() {
     const wasKbOpen =
       thumbKbOpen ||
@@ -3311,6 +3366,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
     dom.input.addEventListener('input', () => {
       if (!isDispatchingThumbInput) {
+        clearVoiceConfirmState();
         if (
           typeof document !== 'undefined' &&
           document.activeElement === dom.input &&
@@ -3348,11 +3404,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     });
   }
 
-  // Lukk tommeltastaturet idet brukeren trykker på et treff i #results
+  // Lukk tommeltastaturet og stadfest val idet brukeren trykker på et treff i #results
   const resultsEl = document.getElementById('results');
   if (resultsEl) {
     resultsEl.addEventListener('click', (e) => {
       if (e.target.closest('.result-item')) {
+        clearVoiceConfirmState();
         caretModeActive = false;
         queueAgeScrollAnim('intro');
         setTimeout(() => {
@@ -3371,6 +3428,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (!dom.input) return;
 
     if (key === 'ENTER') {
+      if (hasVoiceConfirmPending()) {
+        confirmVoiceSpeciesSelection();
+        return;
+      }
       // Velg beste treff (#1) dersom det finnes artsforslag, og lukk tastaturet
       let pickedSpecies = false;
       if (Array.isArray(appState.currentResults) && appState.currentResults.length > 0) {
@@ -3387,6 +3448,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       syncAll();
       return;
     }
+
+    clearVoiceConfirmState();
 
     const pending = dom.input.dataset.pendingClear === 'true';
     const hasSelection =
@@ -3557,7 +3620,14 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
   });
 
-  thumbKbWrap.querySelector('#felt-kb-close-btn').addEventListener('click', closeKeyboard);
+  thumbKbWrap.querySelector('#felt-kb-close-btn').addEventListener('click', () => {
+    if (hasVoiceConfirmPending() || (appState.selectedSpecies && Array.isArray(appState.currentResults) && appState.currentResults.length > 0)) {
+      confirmVoiceSpeciesSelection();
+    } else {
+      closeKeyboard();
+      syncAll();
+    }
+  });
   thumbKbWrap.querySelector('#felt-kb-os-btn').addEventListener('click', () => {
     setThumbKbEnabled(false);
     applyInputMode();
@@ -4368,6 +4438,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       : t('felt.site.none');
     kbHideBtn.title = t('felt.kb.hide');
     kbHideBtn.setAttribute('aria-label', t('felt.kb.hide'));
+    const voiceConfirmLbl = t('felt.voice.confirm_species');
+    voiceConfirmBtn.title = voiceConfirmLbl;
+    voiceConfirmBtn.setAttribute('aria-label', voiceConfirmLbl);
 
     thumbKbWrap.querySelector('#felt-kb-lbl-w').textContent = t('felt.kb.width_short');
     thumbKbWrap.querySelector('#felt-kb-lbl-h').textContent = t('felt.kb.height_short');
@@ -4739,6 +4812,18 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
   function syncSearchCaretState() {
     clearSearchBtn.hidden = !(dom.input && dom.input.value.trim().length > 0);
+    const hasSelectedText = Boolean(
+      dom.input &&
+      dom.input.value.trim().length > 0 &&
+      (appState.selectedSpecies || dom.input.classList.contains('species-selected'))
+    );
+    const voicePending = Boolean(hasVoiceConfirmPending() && hasSelectedText);
+    if (hasVoiceConfirmPending() && !hasSelectedText) {
+      clearVoiceConfirmState();
+    }
+    voiceConfirmBtn.hidden = !voicePending;
+    document.body.classList.toggle('felt-voice-confirm-open', voicePending);
+
     if (dom.input && dom.input.dataset.pendingClear === 'true') {
       caretModeActive = false;
     }
@@ -5192,9 +5277,17 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }, true);
   }
 
+  voiceConfirmBtn.addEventListener('mousedown', (e) => e.preventDefault());
+  voiceConfirmBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    confirmVoiceSpeciesSelection();
+  });
+
   clearSearchBtn.addEventListener('mousedown', (e) => e.preventDefault());
   clearSearchBtn.addEventListener('click', () => {
     if (!dom.input) return;
+    clearVoiceConfirmState();
     caretIndex = 0;
     caretModeActive = false;
     hideTextLoupe();
@@ -5237,7 +5330,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
   kbHideBtn.addEventListener('click', () => {
     dom.input?.blur();
-    closeKeyboard();
+    if (hasVoiceConfirmPending()) {
+      confirmVoiceSpeciesSelection();
+    } else {
+      closeKeyboard();
+      syncAll();
+    }
   });
 
   // Antall-knapper og ca.-knapp
@@ -5354,26 +5452,40 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   });
   moreActBtn.addEventListener('click', openActivitiesSheet);
 
+  function resolveSnakkFelt() {
+    const tilstand = snakkNavTab?.dataset.tilstand || 'klar';
+    if (tilstand === 'opptak' || tilstand === 'tenker') {
+      return activeSheetKind === 'site' ? 'lokasjon' : 'art';
+    }
+    if (activeSheetKind === 'site') {
+      return 'lokasjon';
+    }
+    if (activeSheetKind) {
+      closeSheet();
+    }
+    return 'art';
+  }
+
+  if (snakkNavTab) {
+    snakkNavTab.addEventListener('mousedown', (e) => e.preventDefault());
+    snakkNavTab.addEventListener('contextmenu', (e) => e.preventDefault());
+    snakkNavTab.addEventListener('pointerdown', (e) => {
+      if (typeof e.button === 'number' && e.button !== 0) return;
+      const felt = resolveSnakkFelt();
+      document.dispatchEvent(new CustomEvent('tale:pointerdown', { detail: { felt } }));
+    });
+  }
+
   // Bunnmeny
   bottomNav.addEventListener('click', (e) => {
     const tab = e.target.closest('[data-felt-nav]');
     if (!tab) return;
     const target = tab.dataset.feltNav;
     if (target === 'snakk') {
-      const erOpptak = snakkNavTab?.dataset.tilstand === 'opptak';
-      if (erOpptak) {
-        const felt = activeSheetKind === 'site' ? 'lokasjon' : 'art';
-        document.dispatchEvent(new CustomEvent('tale:toggle', { detail: { felt } }));
-        return;
-      }
-      if (activeSheetKind === 'site') {
-        document.dispatchEvent(new CustomEvent('tale:toggle', { detail: { felt: 'lokasjon' } }));
-        return;
-      }
-      if (activeSheetKind) {
-        closeSheet();
-      }
-      document.dispatchEvent(new CustomEvent('tale:toggle', { detail: { felt: 'art' } }));
+      e.preventDefault();
+      e.stopPropagation();
+      const felt = resolveSnakkFelt();
+      document.dispatchEvent(new CustomEvent('tale:toggle', { detail: { felt } }));
     } else if (target === 'list') {
       openListSheet();
     } else if (target === 'menu') {
@@ -5623,6 +5735,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     caretIndex = (dom.input?.value || '').length;
     syncAll();
     syncCaretPosition();
+  });
+  document.addEventListener('observation:committed', () => {
+    if (!card.isConnected) return;
+    clearVoiceConfirmState();
+    syncAll();
   });
 
   if (dom.countInput && !(dom.countUnknownCheckbox && dom.countUnknownCheckbox.checked) && !dom.countInput.value.trim()) {

@@ -68,3 +68,30 @@ a {
 a:hover {
   opacity: 0.8;
 }
+
+/* === Buttons (ingen tekstmerking / iOS-langtrykkmeny) === */
+button,
+[role="button"],
+input[type="button"],
+input[type="submit"],
+input[type="reset"],
+.btn,
+.btn-liten,
+.btn-ghost,
+.valg-btn,
+.update-btn,
+.avbryt,
+.fb-submit,
+.bekreft,
+.cta,
+.icon-btn,
+.felt-nav-tab,
+.felt-option-btn,
+.felt-side-back,
+.back-link,
+.ao-status-dot {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+

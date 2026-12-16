@@ -118,6 +118,14 @@ body.felt-side textarea {
   font-family: var(--felt-sans);
 }
 
+body.felt-side button,
+body.felt-side [role="button"],
+body.felt-side .felt-side-back {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
 /* --------------------------------------------------------------------------
    Skall og kort
    -------------------------------------------------------------------------- */

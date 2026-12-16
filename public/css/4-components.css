@@ -992,6 +992,16 @@ body.theme-light input[type="text"].species-selected {
   row-gap: 2px;
 }
 
+.result-confidence {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: 0.85rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
 .species-rarity-badge {
   flex-shrink: 0;
   margin-left: auto;
@@ -1000,6 +1010,10 @@ body.theme-light input[type="text"].species-selected {
   justify-content: center;
   width: 20px;
   height: 20px;
+}
+
+.result-confidence + .species-rarity-badge {
+  margin-left: 4px;
 }
 
 .result-item:hover,

@@ -60,7 +60,7 @@ import {
   renderResults,
   chooseItem,
   updateSubtaxaCheckboxState,
-} from './species-search.js?v=0.10.0';
+} from './species-search.js?v=0.14.0';
 import { commitObservation, renderActivityPills } from './observation-commit.js?v=0.10.0';
 import {
   handleCopyAndOpen,
@@ -84,10 +84,10 @@ import {
 import { hentAoMeldinger, totalAoMeldinger } from './ao-messages.js?v=v1.75.5';
 import { checkRarity } from './rarity.js';
 import { fyllArtsgruppeSkjema, artsgruppeVisningsnavn } from './gruppe-skjema.js?v=v1.75.5';
-import { initArtsgruppeVelger, urlForArtsgruppe } from './species-group-nav.js?v=0.13.3';
+import { initArtsgruppeVelger, urlForArtsgruppe } from './species-group-nav.js?v=0.14.0';
 import { getActiveSearchGroupIds } from './species-group-prefs.js?v=0.10.0';
-import { initTale } from './tale.js?v=0.8.16';
-import { initFeltLayout } from './felt-layout.js?v=0.13.3';
+import { initTale } from './tale.js?v=0.14.0';
+import { initFeltLayout } from './felt-layout.js?v=0.14.0';
 import { initOnboardingTour } from './onboarding-tour.js?v=0.8.14';
 import { hentAktivFellestur, forlatFellestur } from './fellestur-client.js';
 import { lastSpeil } from './fellestur-sync.js';
@@ -783,9 +783,13 @@ function setupEventListeners() {
       if (dom.input.dataset.pendingClear === 'true') {
         delete dom.input.dataset.pendingClear;
         appState.selectedSpecies = null;
+        appState.voiceConfirmPending = false;
+        delete dom.input.dataset.voiceConfirmPending;
         dom.input.classList.remove('species-selected');
-      } else if (appState.selectedSpecies) {
+      } else if (appState.selectedSpecies || appState.voiceConfirmPending) {
         appState.selectedSpecies = null;
+        appState.voiceConfirmPending = false;
+        delete dom.input.dataset.voiceConfirmPending;
         dom.input.classList.remove('species-selected');
       }
       clearTimeout(appState.debounceTimer);
@@ -1294,11 +1298,16 @@ async function init() {
     visListe: doRenderObservations,
     registrerObservasjon: commitFromActivity,
     varsle: showToast,
-    velgArt: (item) => {
+    velgArt: (item, opts = {}) => {
       if (!item) return;
-      appState.currentResults = [item];
-      appState.activeIndex = 0;
-      chooseItem(0, appState, dom, getCallbacks());
+      if (opts?.preserveResults) {
+        const idx = appState.activeIndex >= 0 ? appState.activeIndex : 0;
+        chooseItem(idx, appState, dom, getCallbacks(), { preserveResults: true, item });
+      } else {
+        appState.currentResults = [item];
+        appState.activeIndex = 0;
+        chooseItem(0, appState, dom, getCallbacks());
+      }
     },
     velgLokalitet: (site) => {
       if (!site || !site.name) return;

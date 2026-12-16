@@ -357,6 +357,7 @@ export default {
   'felt.kb.use_system': 'Systemtastatur',
   'felt.kb.use_thumb': 'Tommeltastatur',
   'felt.kb.resize_title': 'Dra for å endra breidd og høgd',
+  'felt.voice.confirm_species': 'Stadfest vald art',
   'felt.menu.keyboard': 'Skjermtastatur',
   'felt.detail.age': 'Alder',
   'felt.age.common_label': 'Mest brukt',

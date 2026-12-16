@@ -358,6 +358,7 @@ export default {
   'felt.kb.use_system': 'Systemtastatur',
   'felt.kb.use_thumb': 'Tommeltastatur',
   'felt.kb.resize_title': 'Dra for å endre bredde og høyde',
+  'felt.voice.confirm_species': 'Bekreft valgt art',
   'felt.menu.keyboard': 'Skjermtastatur',
   'felt.detail.age': 'Alder',
   'felt.age.common_label': 'Mest brukt',

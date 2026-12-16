@@ -374,6 +374,12 @@ export function buildSpeciesResultItem(item, isSelected, onSelect, state = null)
   }
 
   div.appendChild(row);
+  if (Number.isFinite(item?._taleConfidence)) {
+    const confSpan = document.createElement('span');
+    confSpan.className = 'result-confidence';
+    confSpan.textContent = `${Math.round(item._taleConfidence)}%`;
+    div.appendChild(confSpan);
+  }
   appendOrUpdateBadge(div, item, state);
 
   div.tabIndex = 0;
@@ -478,8 +484,9 @@ export function renderResults(state, dom) {
   scheduleBatchRarityCheck(state, dom);
 }
 
-export function chooseItem(index, state, dom, callbacks) {
-  const item = state.currentResults[index];
+export function chooseItem(index, state, dom, callbacks, options = {}) {
+  const { preserveResults = false } = options || {};
+  const item = state.currentResults[index] || options?.item;
   if (!item) return;
 
   if (state.debounceTimer) {
@@ -495,13 +502,20 @@ export function chooseItem(index, state, dom, callbacks) {
   dom.input.value = speciesDisplayName(item);
   dom.input.classList.add('species-selected');
 
-  state.currentResults = [];
-  dom.resultsEl.innerHTML = '';
-  dom.resultsEl.style.display = 'none';
+  if (!preserveResults) {
+    state.voiceConfirmPending = false;
+    if (dom?.input) {
+      delete dom.input.dataset.voiceConfirmPending;
+    }
+    state.currentResults = [];
+    state.activeIndex = -1;
+    dom.resultsEl.innerHTML = '';
+    dom.resultsEl.style.display = 'none';
 
-  setTimeout(() => {
-    dom.resultsEl.style.display = '';
-  }, 200);
+    setTimeout(() => {
+      dom.resultsEl.style.display = '';
+    }, 200);
+  }
 
   // Sticky «ukjent antall» fra forrige registrering (se observation-commit.js):
   // ikke forhåndsfyll '1' i et felt brukeren bevisst har erklært irrelevant.

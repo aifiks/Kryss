@@ -45,6 +45,7 @@ let cachedSpeciesTargets = null;
 let cachedSpeciesLang = null;
 let cachedSpeciesRawRef = null;
 const cachedGroupTargets = new Map();
+let aktivTaleCtrl = null;
 
 function normaliserTekst(s) {
   return String(s || '')
@@ -785,6 +786,13 @@ export function initTale(ctx) {
   const boble = document.getElementById('tale-boble');
   if (!knapper.length) return;
 
+  if (aktivTaleCtrl) {
+    aktivTaleCtrl.abort();
+  }
+  aktivTaleCtrl = typeof AbortController === 'function' ? new AbortController() : null;
+  const signal = aktivTaleCtrl?.signal;
+  const sigOpts = signal ? { signal } : undefined;
+
   // Flytt boblen ut i <body>: .card har backdrop-filter (mørkt tema), og da
   // blir kortet referansen for position: fixed.
   if (boble) document.body.appendChild(boble);
@@ -822,10 +830,10 @@ export function initTale(ctx) {
     if (!paa && boble) boble.hidden = true;
   };
   visKnapper();
-  window.addEventListener('pageshow', visKnapper);
+  window.addEventListener('pageshow', visKnapper, sigOpts);
   window.addEventListener('storage', (e) => {
     if (e.key === 'taleKommandoer_v1') visKnapper();
-  });
+  }, sigOpts);
 
   function finnSynligKnapp(foretrukket) {
     const harBoks = (el) => {
@@ -884,10 +892,10 @@ export function initTale(ctx) {
     boble.style.left = `${left}px`;
     boble.style.right = 'auto';
   }
-  window.addEventListener('scroll', plasserBoble, { passive: true });
-  window.addEventListener('resize', plasserBoble);
-  window.visualViewport?.addEventListener('resize', plasserBoble);
-  window.visualViewport?.addEventListener('scroll', plasserBoble);
+  window.addEventListener('scroll', plasserBoble, signal ? { passive: true, signal } : { passive: true });
+  window.addEventListener('resize', plasserBoble, sigOpts);
+  window.visualViewport?.addEventListener('resize', plasserBoble, sigOpts);
+  window.visualViewport?.addEventListener('scroll', plasserBoble, sigOpts);
 
   function skjulBoble() {
     if (!boble) return;
@@ -896,14 +904,14 @@ export function initTale(ctx) {
     boble.classList.remove('har-kandidater', 'feil');
   }
 
-  document.addEventListener('tale:skjul-forslag', skjulBoble);
-  document.addEventListener('observation:committed', skjulBoble);
+  document.addEventListener('tale:skjul-forslag', skjulBoble, sigOpts);
+  document.addEventListener('observation:committed', skjulBoble, sigOpts);
   document.addEventListener('pointerdown', (e) => {
     if (!boble || boble.hidden || !boble.classList.contains('har-kandidater')) return;
     const target = e.target;
-    if (target && (boble.contains(target) || target.closest?.('.tale-knapp'))) return;
+    if (target && (boble.contains(target) || target.closest?.('.tale-knapp, [data-felt-nav="snakk"]'))) return;
     skjulBoble();
-  }, { capture: true });
+  }, signal ? { capture: true, signal } : { capture: true });
 
   /**
    * Viser ren tekstmelding i tale-boblen.
@@ -994,24 +1002,105 @@ export function initTale(ctx) {
     }));
   }
 
-  function velgArtKandidat(item, label) {
+  function velgArtKandidat(item, label, opts = {}) {
     const { state, dom } = ctx || {};
     if (typeof ctx?.velgArt === 'function') {
-      ctx.velgArt(item);
-      document.dispatchEvent(new CustomEvent('tale:art-valgt', { detail: { item, label } }));
+      ctx.velgArt(item, opts);
+      if (dom?.input && (!dom.input.value || opts.preserveResults)) {
+        dom.input.value = label || speciesDisplayName(item) || '';
+        dom.input.classList.add('species-selected');
+      }
+      document.dispatchEvent(new CustomEvent('tale:art-valgt', {
+        detail: { item, label, pendingConfirm: Boolean(opts.pendingConfirm) },
+      }));
       return;
     }
     if (state) {
-      state.currentResults = [item];
-      state.activeIndex = 0;
+      if (!opts.preserveResults) {
+        state.currentResults = [item];
+        state.activeIndex = 0;
+      }
       state.selectedSpecies = item;
     }
     if (dom?.input) {
       dom.input.value = label || speciesDisplayName(item) || '';
       dom.input.classList.add('species-selected');
     }
-    if (typeof ctx?.visResultater === 'function') ctx.visResultater();
-    if (typeof ctx?.oppdaterSkjema === 'function') ctx.oppdaterSkjema();
+    if (!opts.skipSync) {
+      if (typeof ctx?.visResultater === 'function') ctx.visResultater();
+      if (typeof ctx?.oppdaterSkjema === 'function') ctx.oppdaterSkjema();
+    }
+    document.dispatchEvent(new CustomEvent('tale:art-valgt', {
+      detail: { item, label, pendingConfirm: Boolean(opts.pendingConfirm) },
+    }));
+  }
+
+  function lagTaleResultatListeFraMatch(match) {
+    const rawCands = Array.isArray(match?.candidates) && match.candidates.length > 0
+      ? match.candidates
+      : (match?.topMatch ? [match.topMatch] : []);
+    const seen = new Set();
+    const out = [];
+    for (const cand of rawCands) {
+      const item = cand?.item;
+      if (!item) continue;
+      const tid = item.taxonId ?? item.id;
+      const key = tid != null
+        ? `id:${tid}`
+        : `name:${normaliserTekst(item.taxonName || item.norwegian || item.nameNob || '')}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const pct = Number.isFinite(cand.confidence)
+        ? Math.round(cand.confidence)
+        : Math.round((cand.score ?? 0) * 100);
+      out.push({ ...item, _taleConfidence: pct });
+      if (out.length >= 12) break;
+    }
+    return out;
+  }
+
+  function visTaleArtTreff(match, extraDetail = {}) {
+    const { state, dom } = ctx || {};
+    const candidateItems = lagTaleResultatListeFraMatch(match);
+    if (!candidateItems.length) return false;
+
+    const topItem = match?.topMatch?.item || candidateItems[0];
+    const topLabel = match?.topMatch?.label || speciesDisplayName(topItem) || '';
+
+    if (state) {
+      if (state.debounceTimer) {
+        clearTimeout(state.debounceTimer);
+        state.debounceTimer = null;
+      }
+      state.currentResults = candidateItems;
+      state.activeIndex = 0;
+      state.voiceConfirmPending = true;
+    }
+    if (dom?.input) {
+      dom.input.dataset.pendingClear = 'false';
+      dom.input.dataset.voiceConfirmPending = 'true';
+    }
+    if (dom?.resultsEl) {
+      dom.resultsEl.style.display = '';
+    }
+
+    velgArtKandidat(topItem, topLabel, {
+      preserveResults: true,
+      pendingConfirm: true,
+      skipSync: true,
+    });
+
+    if (typeof ctx?.visResultater === 'function') {
+      ctx.visResultater();
+    }
+    if (typeof ctx?.oppdaterSkjema === 'function') {
+      ctx.oppdaterSkjema();
+    }
+    skjulBoble();
+    document.dispatchEvent(new CustomEvent('tale:sokt', {
+      detail: { ...match, pendingConfirm: true, ...extraDetail },
+    }));
+    return true;
   }
 
   function velgLokalitetKandidat(site) {
@@ -1501,45 +1590,25 @@ export function initTale(ctx) {
     }
 
     if (match.topMatch) {
-      if (match.requiresConfirmation && match.candidates.length > 0) {
-        visKandidatBoble(
-          t('tale.did_you_mean', { tekst: match.topMatch.label }),
-          match.candidates,
-          (kand) => {
-            utforTaleKommando(cmd, kand.item, kand.label, [], true);
-          },
-          12000
-        );
+      if (cmd.hasCommandModifiers) {
+        if (match.requiresConfirmation && match.candidates.length > 0) {
+          visKandidatBoble(
+            t('tale.did_you_mean', { tekst: match.topMatch.label }),
+            match.candidates,
+            (kand) => {
+              utforTaleKommando(cmd, kand.item, kand.label, [], true);
+            },
+            12000
+          );
+          document.dispatchEvent(new CustomEvent('tale:sokt', { detail: { ...match, command: cmd } }));
+          return;
+        }
+        utforTaleKommando(cmd, match.topMatch.item, match.topMatch.label, [], match.autoSelect);
         document.dispatchEvent(new CustomEvent('tale:sokt', { detail: { ...match, command: cmd } }));
         return;
       }
 
-      const runnerUps = match.autoSelect
-        ? match.candidates.slice(1).filter((c) => c.score >= 0.58)
-        : match.candidates.slice(1);
-
-      if (cmd.hasCommandModifiers) {
-        utforTaleKommando(cmd, match.topMatch.item, match.topMatch.label, [], match.autoSelect);
-      } else {
-        velgArtKandidat(match.topMatch.item, match.topMatch.label);
-        if (runnerUps.length > 0) {
-          visKandidatBoble(
-            t('tale.selected_with_alts', {
-              valgt: match.topMatch.label,
-              pct: match.topMatch.confidence,
-            }),
-            runnerUps,
-            (kand) => {
-              velgArtKandidat(kand.item, kand.label);
-              visBoble(`✓ ${kand.label}`, false, 2400);
-            },
-            match.autoSelect ? 7000 : 12000
-          );
-        } else {
-          visBoble(`✓ ${match.topMatch.label} (${match.topMatch.confidence} %)`);
-        }
-      }
-      document.dispatchEvent(new CustomEvent('tale:sokt', { detail: { ...match, command: cmd } }));
+      visTaleArtTreff(match, { command: cmd });
       return;
     }
 
@@ -1861,19 +1930,54 @@ export function initTale(ctx) {
       }
     }
 
+    if (res.treff.length > 0) {
+      const lang = hentBrukerSprak();
+      const scored = (res.match?.topMatch && res.match?.candidates?.length)
+        ? res.match
+        : matchSpeciesTranscript(res.vistTekst || res.query || '', res.treff, {
+            lang,
+            includeSubtaxa: erUnderartAktivert(),
+            month: false,
+            seasonalContext: {},
+            speciesGroup,
+            alwaysPickBest: true,
+            minScore: 0,
+            maxCandidates: Math.max(12, res.treff.length),
+          });
+      if (scored?.topMatch) {
+        visTaleArtTreff(scored, { source: res.source, vistTekst: res.vistTekst, query: res.query });
+      } else {
+        const fallbackCands = res.treff.map((item, idx) => ({
+          item,
+          label: speciesDisplayName(item) || item.taxonName || '',
+          confidence: idx === 0 ? 100 : 50,
+          score: idx === 0 ? 1 : 0.5,
+        }));
+        visTaleArtTreff({
+          transcript: res.vistTekst || res.query || '',
+          topMatch: fallbackCands[0],
+          candidates: fallbackCands,
+          confidence: fallbackCands[0].confidence,
+        }, { source: res.source, vistTekst: res.vistTekst, query: res.query });
+      }
+      return;
+    }
+
     if (state) {
       if (state.debounceTimer) {
         clearTimeout(state.debounceTimer);
         state.debounceTimer = null;
       }
       state.selectedSpecies = null;
-      state.currentResults = res.treff;
-      state.activeIndex = res.treff.length ? 0 : -1;
+      state.currentResults = [];
+      state.activeIndex = -1;
+      state.voiceConfirmPending = false;
     }
 
     if (dom?.input) {
       dom.input.value = res.query;
       dom.input.dataset.pendingClear = 'false';
+      delete dom.input.dataset.voiceConfirmPending;
       dom.input.classList.remove('species-selected', 'is-marked', 'field-highlight');
     }
     if (dom?.resultsEl) {
@@ -1887,12 +1991,7 @@ export function initTale(ctx) {
       ctx.oppdaterSkjema();
     }
     document.dispatchEvent(new CustomEvent('tale:sokt', { detail: res }));
-
-    if (res.treff.length > 0) {
-      visBoble(`«${res.vistTekst}»`);
-    } else {
-      visBoble(t('tale.species_not_found', { art: res.vistTekst }), true);
-    }
+    visBoble(t('tale.species_not_found', { art: res.vistTekst }), true);
   }
 
   function startWebSpeechGjenkjenning() {
@@ -2050,76 +2149,46 @@ export function initTale(ctx) {
     handlePointerEnd(true);
   }
 
-  for (const knapp of knapper) {
-    knapp.addEventListener('mousedown', (e) => e.preventDefault());
-    knapp.addEventListener('contextmenu', (e) => e.preventDefault());
-
-    // Push-to-talk (hald inne > 350 ms og slepp) eller kort trykk (toggle) når NB-Whisper er aktiv
-    knapp.addEventListener('pointerdown', (e) => {
-      if (typeof e.button === 'number' && e.button !== 0) return;
-      if (!isWhisperModelReady() || whisperTenker) return;
-
-      if (whisperStartPending) {
-        ignorerKlikkTil = Date.now() + 450;
-        if (!pointerDownAt) {
-          pendingReleaseAction = 'stop';
-        }
-        return;
-      }
-
-      if (whisperOpptakPaagaar) {
-        pointerDownAt = 0;
-        pendingReleaseAction = null;
-        ignorerKlikkTil = Date.now() + 450;
-        detachPointerEndListeners();
-        stoppWhisperOpptak();
-        return;
-      }
-
-      pointerDownAt = Date.now();
-      pendingReleaseAction = null;
-      aktivKnapp = knapp;
-      aktivFelt = knapp.dataset.taleFelt || 'art';
-      ignorerKlikkTil = Date.now() + 450;
-      detachPointerEndListeners();
-      document.addEventListener('pointerup', onDocPointerUp, true);
-      document.addEventListener('pointercancel', onDocPointerCancel, true);
-      void startWhisperOpptak();
-    });
-
-    knapp.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-
-      if (Date.now() < ignorerKlikkTil) {
-        ignorerKlikkTil = 0;
-        return;
-      }
-      if (whisperTenker || whisperStartPending) return;
-
-      if (isWhisperModelReady()) {
-        if (whisperOpptakPaagaar) {
-          stoppWhisperOpptak();
-          return;
-        }
-        aktivKnapp = knapp;
-        aktivFelt = knapp.dataset.taleFelt || 'art';
-        void startWhisperOpptak();
-        return;
-      }
-
-      if (aktivGjenkjenning) {
-        try { aktivGjenkjenning.stop(); } catch { /* */ }
-        return;
-      }
-      aktivKnapp = knapp;
-      aktivFelt = knapp.dataset.taleFelt || 'art';
-      startWebSpeechGjenkjenning();
-    });
+  function finnKnappForFelt(felt) {
+    return knapper.find((k) => (k.dataset.taleFelt || 'art') === felt) || knapper[0];
   }
 
-  document.addEventListener('tale:toggle', (e) => {
-    const felt = e.detail?.felt === 'lokasjon' ? 'lokasjon' : 'art';
+  function handterPointerDown(felt, knappOverride = null) {
+    if (!isWhisperModelReady() || whisperTenker) return;
+
+    if (whisperStartPending) {
+      ignorerKlikkTil = Date.now() + 450;
+      if (!pointerDownAt) {
+        pendingReleaseAction = 'stop';
+      }
+      return;
+    }
+
+    if (whisperOpptakPaagaar) {
+      pointerDownAt = 0;
+      pendingReleaseAction = null;
+      ignorerKlikkTil = Date.now() + 450;
+      detachPointerEndListeners();
+      stoppWhisperOpptak();
+      return;
+    }
+
+    pointerDownAt = Date.now();
+    pendingReleaseAction = null;
+    aktivKnapp = knappOverride || finnKnappForFelt(felt);
+    aktivFelt = felt;
+    ignorerKlikkTil = Date.now() + 450;
+    detachPointerEndListeners();
+    document.addEventListener('pointerup', onDocPointerUp, true);
+    document.addEventListener('pointercancel', onDocPointerCancel, true);
+    void startWhisperOpptak();
+  }
+
+  function handterToggle(felt, knappOverride = null) {
+    if (Date.now() < ignorerKlikkTil) {
+      ignorerKlikkTil = 0;
+      return;
+    }
     if (whisperTenker || whisperStartPending) return;
 
     if (isWhisperModelReady()) {
@@ -2127,7 +2196,7 @@ export function initTale(ctx) {
         stoppWhisperOpptak();
         return;
       }
-      aktivKnapp = knapper.find((k) => (k.dataset.taleFelt || 'art') === felt) || knapper[0];
+      aktivKnapp = knappOverride || finnKnappForFelt(felt);
       aktivFelt = felt;
       void startWhisperOpptak();
       return;
@@ -2137,10 +2206,37 @@ export function initTale(ctx) {
       try { aktivGjenkjenning.stop(); } catch { /* */ }
       return;
     }
-    aktivKnapp = knapper.find((k) => (k.dataset.taleFelt || 'art') === felt) || knapper[0];
+    aktivKnapp = knappOverride || finnKnappForFelt(felt);
     aktivFelt = felt;
     startWebSpeechGjenkjenning();
-  });
+  }
+
+  for (const knapp of knapper) {
+    knapp.addEventListener('mousedown', (e) => e.preventDefault());
+    knapp.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // Push-to-talk (hald inne > 350 ms og slepp) eller kort trykk (toggle) når NB-Whisper er aktiv
+    knapp.addEventListener('pointerdown', (e) => {
+      if (typeof e.button === 'number' && e.button !== 0) return;
+      handterPointerDown(knapp.dataset.taleFelt || 'art', knapp);
+    });
+
+    knapp.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      handterToggle(knapp.dataset.taleFelt || 'art', knapp);
+    });
+  }
+
+  document.addEventListener('tale:pointerdown', (e) => {
+    const felt = e.detail?.felt === 'lokasjon' ? 'lokasjon' : 'art';
+    handterPointerDown(felt);
+  }, sigOpts);
+
+  document.addEventListener('tale:toggle', (e) => {
+    const felt = e.detail?.felt === 'lokasjon' ? 'lokasjon' : 'art';
+    handterToggle(felt);
+  }, sigOpts);
 
   // Førehandsvarm lokal talemodell først etter at hovud-UI/kart er ferdig lasta,
   // og berre når modellen allereie er lasta ned og talefunksjonen er aktivert.

@@ -49,6 +49,15 @@
       overflow: hidden;
     }
 
+    button,
+    [role="button"],
+    .btn,
+    .back-btn {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+
     #map,
     #map.leaflet-container,
     #map .leaflet-pane,
@@ -1453,7 +1462,7 @@
        egen HTTP-cache holde fast på en utdatert map.js i opptil 4 timer etter deploy,
        selv om siden lastes på nytt — helt til noe endrer selve URL-en. Samme mønster
        som main.js i index.html. -->
-  <script type="module" src="/js/map.js?v=0.13.3"></script>
+  <script type="module" src="/js/map.js?v=0.14.0"></script>
   <script>
     (function() {
       var banner = document.getElementById('map-species-group-banner');

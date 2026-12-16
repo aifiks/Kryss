@@ -88,6 +88,14 @@ body.layout-tommel.page-report [role="button"] {
   -webkit-tap-highlight-color: transparent;
 }
 
+body.layout-tommel.page-report button,
+body.layout-tommel.page-report [role="button"],
+body.layout-tommel.page-report .felt-option-btn {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
 body.layout-tommel.page-report button:focus:not(:focus-visible),
 body.layout-tommel.page-report a:focus:not(:focus-visible),
 body.layout-tommel.page-report [role="button"]:focus:not(:focus-visible) {
@@ -1587,6 +1595,17 @@ body.layout-tommel.page-report #results .result-sci {
   line-height: 1.25;
 }
 
+body.layout-tommel.page-report #results .result-confidence {
+  color: var(--felt-ink-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+body.layout-tommel.page-report #results .result-item:first-child .result-confidence {
+  color: var(--felt-ink);
+}
+
 /* Artssøk-linje – ren flex-flyt uten overlapp med forstørrelsesglass eller mikrofon */
 body.layout-tommel.page-report #art-antall-row > div:first-child {
   flex: 1 1 100% !important;
@@ -1605,6 +1624,10 @@ body.layout-tommel.page-report #art-antall-row .input-wrap {
   padding: 0 8px 0 11px !important;
   position: relative !important;
   transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
+}
+
+body.layout-tommel.page-report.felt-voice-confirm-open #art-antall-row .input-wrap {
+  gap: 4px !important;
 }
 
 body.layout-tommel.page-report #art-antall-row .input-wrap:focus-within,
@@ -1872,6 +1895,30 @@ body.layout-tommel.page-report.felt-thumb-kb-open .felt-search-caret:not([hidden
   border-color: var(--felt-warm-border);
   background: var(--felt-warm-soft);
   color: var(--felt-warm);
+}
+
+.felt-voice-confirm-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  border: 1.5px solid var(--felt-positive);
+  background: var(--felt-positive-soft);
+  color: var(--felt-positive);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+  transition: background 120ms ease, transform 90ms ease;
+}
+
+.felt-voice-confirm-btn:active {
+  transform: scale(0.94);
+}
+
+.felt-voice-confirm-btn[hidden] {
+  display: none;
 }
 
 .felt-kb-hide-btn {
@@ -3091,7 +3138,8 @@ body.layout-tommel.page-report.felt-kb-open .shell.shell-main > .card {
   padding-bottom: 0 !important;
 }
 
-body.layout-tommel.page-report.felt-kb-open .felt-kb-hide-btn {
+body.layout-tommel.page-report.felt-kb-open .felt-kb-hide-btn,
+body.layout-tommel.page-report.felt-voice-confirm-open .felt-kb-hide-btn {
   display: inline-flex;
 }
 
@@ -3219,7 +3267,11 @@ body.layout-tommel.page-report[data-hand="left"] .felt-bottom-nav > :nth-child(4
   position: relative;
   min-width: 0;
   text-decoration: none;
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .felt-nav-tab:focus:not(:focus-visible) {
