@@ -12,7 +12,7 @@ test.describe('Konfigurerbare Aktivitetspills', () => {
     });
   });
 
-  test('ny bruker får 4 default pills', async ({ page }) => {
+  test('ny bruker får 6 default pills', async ({ page }) => {
     await page.goto(BASE_URL);
 
     // Vent på at synlege aktivitetspills rendrast i tommelmodus
@@ -22,11 +22,13 @@ test.describe('Konfigurerbare Aktivitetspills', () => {
       els.map(el => (el.textContent || '').trim())
     );
 
-    expect(pills.length).toBe(4);
+    expect(pills.length).toBe(6);
     expect(pills[0]).toBe('Stasjonær');
     expect(pills[1]).toBe('Rastande');
     expect(pills[2]).toBe('Overflygande');
     expect(pills[3]).toBe('Næringssøkjande');
+    expect(pills[4]).toBe('Trekkjande');
+    expect(pills[5]).toBe('Song/spel');
   });
 
   test('migrerer fra gammelt activityPillCount=2', async ({ page }) => {
@@ -59,7 +61,7 @@ test.describe('Konfigurerbare Aktivitetspills', () => {
     expect(addBtn).not.toBeNull();
 
     const rows = await page.$$('.pill-config-row');
-    expect(rows.length).toBe(4);
+    expect(rows.length).toBe(6);
   });
 
   test('kan legge til ny pill i settings', async ({ page }) => {
@@ -69,7 +71,7 @@ test.describe('Konfigurerbare Aktivitetspills', () => {
     await page.click('#add-activity-pill');
 
     const rows = await page.$$('.pill-config-row');
-    expect(rows.length).toBe(5);
+    expect(rows.length).toBe(7);
 
     const saved = await page.evaluate(() => {
       const raw = localStorage.getItem('activityPills_v1');
@@ -77,7 +79,7 @@ test.describe('Konfigurerbare Aktivitetspills', () => {
     });
 
     expect(saved).not.toBeNull();
-    expect(saved.pills.length).toBe(5);
+    expect(saved.pills.length).toBe(7);
   });
 
   test('kan fjerne pill i settings', async ({ page }) => {
@@ -90,22 +92,22 @@ test.describe('Konfigurerbare Aktivitetspills', () => {
     }
 
     const rows = await page.$$('.pill-config-row');
-    expect(rows.length).toBe(3);
+    expect(rows.length).toBe(5);
 
     const saved = await page.evaluate(() => {
       const raw = localStorage.getItem('activityPills_v1');
       return raw ? JSON.parse(raw) : null;
     });
 
-    expect(saved.pills.length).toBe(3);
+    expect(saved.pills.length).toBe(5);
   });
 
   test('maks 8 pills - knapp disables', async ({ page }) => {
     await page.goto(`${BASE_URL}/settings.html`);
     await page.waitForSelector('#activity-pills-config', { timeout: 5000 });
 
-    // Legg til 4 pills (me har 4 default, så totalt blir 8)
-    for (let i = 0; i < 4; i++) {
+    // Legg til 2 pills (me har 6 default, så totalt blir 8)
+    for (let i = 0; i < 2; i++) {
       await page.click('#add-activity-pill');
     }
 

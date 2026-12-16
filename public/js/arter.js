@@ -32,7 +32,7 @@ import {
   leggTilMedobservatorer,
   isNynorsk,
   speciesDisplayName,
-} from './storage.js?v=0.10.1';
+} from './storage.js?v=0.15.1';
 import {
   setStatus,
   setLocationStatus,
@@ -60,8 +60,8 @@ import {
   renderResults,
   chooseItem,
   updateSubtaxaCheckboxState,
-} from './species-search.js?v=0.14.0';
-import { commitObservation, renderActivityPills } from './observation-commit.js?v=0.10.0';
+} from './species-search.js?v=0.15.1';
+import { commitObservation, renderActivityPills } from './observation-commit.js?v=0.15.1';
 import {
   handleCopyAndOpen,
   handleCopyAo3,
@@ -69,7 +69,7 @@ import {
   handleDirectSend,
   oppdaterAoKoHint,
   aoSendingPagar,
-} from './export-operations.js?v=0.3.3';
+} from './export-operations.js?v=0.15.1';
 import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.3.3';
 import { openShareDialog } from './share.js';
 import { initAutocomplete } from './autocomplete.js?v=v1.75.5';
@@ -84,11 +84,11 @@ import {
 import { hentAoMeldinger, totalAoMeldinger } from './ao-messages.js?v=v1.75.5';
 import { checkRarity } from './rarity.js';
 import { fyllArtsgruppeSkjema, artsgruppeVisningsnavn } from './gruppe-skjema.js?v=v1.75.5';
-import { initArtsgruppeVelger, urlForArtsgruppe } from './species-group-nav.js?v=0.14.0';
+import { initArtsgruppeVelger, urlForArtsgruppe } from './species-group-nav.js?v=0.15.1';
 import { getActiveSearchGroupIds } from './species-group-prefs.js?v=0.10.0';
 import { initTale } from './tale.js?v=0.14.0';
-import { initFeltLayout } from './felt-layout.js?v=0.14.2';
-import { initOnboardingTour } from './onboarding-tour.js?v=0.8.14';
+import { initFeltLayout } from './felt-layout.js?v=0.15.1';
+import { initOnboardingTour } from './onboarding-tour.js?v=0.15.1';
 import { hentAktivFellestur, forlatFellestur } from './fellestur-client.js';
 import { lastSpeil } from './fellestur-sync.js';
 import { lukkInnhentetListe } from './arbeidsliste-lokal.js';

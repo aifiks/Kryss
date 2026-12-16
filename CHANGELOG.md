@@ -1,5 +1,25 @@
 # Endringslogg – Kryss
 
+## [0.15.1] - 2026-12-16
+### Lagt til
+- **Nytt omvisingssteg for artssøk (no 20 steg):** Omvisinga tek deg no gjennom å skriva inn artsnamn og velja art frå trefflista rett etter val av lokalitet, og brukar denne arten vidare ved registreringa.
+- **Snurresirkel på minikartet:** Viser ein tydeleg lasteindikator medan lokalitetar blir henta, og fjernar han straks lastinga er ferdig eller ved feil.
+### Endra
+- **Automatisk lokalitetslasting og høgare GPS-zoom:** Minikartet hentar no lokalitetar automatisk med det same det panorerer til ekte eller demo-GPS-posisjon, med zoom-nivå `16` eller høgare slik at einskildlokalitetar er direkte klikkbare utan klynger.
+### Retta
+- **Omvisinga går vidare etter registrering:** Retta feil der steget for å registrera funn via aktivitetsknapp blei ståande fast; appen sender no `observation:committed` og ryddar bort eventuell draging-tilstand før knappeklikk.
+
+## [0.15.0] - 2026-12-16
+### Lagt til
+- **Interaktiv «prøv sjølv»-omvising i 19 steg:** Nye brukarar får no prøva innlogging, artsgruppesortering, GPS (med demo-reserve ved avvist posisjon), lokalitet, dra-og-slepp og siderulling på aktivitetsknappane, *Fleire detaljar* med dato 2 dagar fram i tid, registrering, ei isolert demo-liste på 20 artar med sletting og tømming, stemmeregistrering og snarveg til Innstillingar.
+- **Trygg isolering av brukardata:** Omvisinga tek vare på eksisterande funn og innstillingar og gjenopprettar dei automatisk etter fullføring eller avbryting, utan ekte sending til Artsobservasjoner.
+### Endra
+- **6 standard aktivitetssnøggknappar:** Nye brukarar startar no med 6 aktivitetsknappar over to rader i staden for 4, slik at både radene og horisontal siderulling er synlege frå start.
+
+## [0.14.3] - 2026-12-16
+### Endra
+- **Førehandsval for antal:** Snøggknappane for antal viser no `5`, `4`, `3`, `2` (med `2` nærast skjermkanten) i høgrehandsmodus, og speglvendt `2`, `3`, `4`, `5` i venstrehandsmodus slik at `2` alltid ligg nærast tommelen.
+
 ## [0.14.2] - 2026-12-16
 ### Lagt til
 - **Scrolleindikator under kvar aktivitetsrad:** Kvar aktivitetsrad har no sin eigen tynne rulleindikator rett under rada (lik den under aldersknappane) som viser kor mykje av rada som er synleg og kor langt du har rulla.

@@ -194,9 +194,9 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     const leftActBtns = Array.from(document.querySelectorAll('#felt-activity-left > .felt-rail-btn'));
     expect(leftActBtns.map((b) => b.id)).toEqual(['felt-btn-medobs', 'felt-act-more']);
 
-    // Antallspiller har 2, 3, 5, 10 (standard er 1)
+    // Antallspiller har 5, 4, 3, 2 med 2 nærast høgre skjermkant (standard er 1)
     const countPresets = Array.from(document.querySelectorAll('[data-felt-count]')).map((b) => b.dataset.feltCount);
-    expect(countPresets).toEqual(['2', '3', '5', '10']);
+    expect(countPresets).toEqual(['5', '4', '3', '2']);
     expect(document.getElementById('felt-count-val').textContent).toBe('1');
   });
 
@@ -1179,7 +1179,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       // 1. trykk: hentar GPS og flyg til brukerens posisjon
       recenterBtn.click();
       expect(getCurrentPositionMock).toHaveBeenCalledTimes(1);
-      expect(flyToMock).toHaveBeenLastCalledWith([59.825, 5.25], 15, expect.any(Object));
+      expect(flyToMock).toHaveBeenLastCalledWith([59.825, 5.25], 16, expect.any(Object));
       expect(recenterBtn.classList.contains('is-active')).toBe(true);
       expect(toastEl.hidden).toBe(false);
       expect(toastEl.textContent).toBe('Min posisjon');
@@ -1277,7 +1277,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
 
       // 1. trykk: flyg til kjend GPS (og startar ferskt GPS-oppslag i bakgrunnen)
       recenterBtn.click();
-      expect(flyToMock).toHaveBeenCalledWith([59.825, 5.25], 15, { duration: 0.6 });
+      expect(flyToMock).toHaveBeenCalledWith([59.825, 5.25], 16, { duration: 0.6 });
       expect(invalidateSizeMock).not.toHaveBeenCalled();
 
       // 2. trykk: flyg mjukt tilbake til polygonlokaliteten med flyToBounds (aldri hard fitBounds)
@@ -2137,6 +2137,18 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     );
     expect(feltCss).toMatch(
       /body\.layout-tommel\.page-report\[data-hand="left"\]\s+\.felt-bottom-nav\s*>\s*:nth-child\(4\)\s*\{\s*order:\s*1;\s*\}/
+    );
+    expect(feltCss).toMatch(
+      /body\.layout-tommel\.page-report\[data-hand="left"\]\s+\.felt-count-presets\s*>\s*:nth-child\(1\)\s*\{\s*order:\s*4;\s*\}/
+    );
+    expect(feltCss).toMatch(
+      /body\.layout-tommel\.page-report\[data-hand="left"\]\s+\.felt-count-presets\s*>\s*:nth-child\(2\)\s*\{\s*order:\s*3;\s*\}/
+    );
+    expect(feltCss).toMatch(
+      /body\.layout-tommel\.page-report\[data-hand="left"\]\s+\.felt-count-presets\s*>\s*:nth-child\(3\)\s*\{\s*order:\s*2;\s*\}/
+    );
+    expect(feltCss).toMatch(
+      /body\.layout-tommel\.page-report\[data-hand="left"\]\s+\.felt-count-presets\s*>\s*:nth-child\(4\)\s*\{\s*order:\s*1;\s*\}/
     );
   });
 });
@@ -3311,6 +3323,110 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       expect(doCommit).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it('viser snurresirkel medan lokalitetar lastar, hentar automatisk ved GPS-panorering og brukar zoom >= 16 utan klynging', async () => {
+    let currentZoom = 13;
+    const flyToMock = vi.fn((_coords, zoom) => {
+      if (Number.isFinite(zoom)) currentZoom = zoom;
+    });
+    const setViewMock = vi.fn((_coords, zoom) => {
+      if (Number.isFinite(zoom)) currentZoom = zoom;
+    });
+
+    let resolveSitesFetch;
+    let rejectSitesFetch;
+    fetchAoSitesMock.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveSitesFetch = resolve; }),
+    );
+
+    window.L = {
+      map: vi.fn((_el, opts) => {
+        if (Number.isFinite(opts?.zoom)) currentZoom = opts.zoom;
+        return {
+          setView: setViewMock,
+          flyTo: flyToMock,
+          getCenter: () => ({ lat: 59.825, lng: 5.25 }),
+          getZoom: () => currentZoom,
+          getSize: () => ({ x: 320, y: 180 }),
+          invalidateSize: vi.fn(),
+          removeLayer: vi.fn(),
+        };
+      }),
+      tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
+      layerGroup: vi.fn(() => ({ addTo: vi.fn(() => ({ clearLayers: vi.fn() })) })),
+      circleMarker: vi.fn(() => ({ addTo: vi.fn() })),
+      marker: vi.fn(() => ({ addTo: vi.fn() })),
+      divIcon: vi.fn((opts) => opts),
+      circle: vi.fn(() => ({ addTo: vi.fn() })),
+    };
+
+    const origGeo = navigator.geolocation;
+    const getCurrentPositionMock = vi.fn((success) => {
+      success({ coords: { latitude: 59.825, longitude: 5.25, accuracy: 20 } });
+    });
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition: getCurrentPositionMock },
+    });
+
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildReportDom();
+      const state = {
+        observations: [],
+        selectedSpecies: null,
+        currentPlaceName: '',
+        currentPlaceId: null,
+        currentAoSites: [{ id: 10, name: 'Gamal lokalitet', lat: 59.6, lon: 5.1 }],
+      };
+
+      initFeltLayout(state, dom, {});
+      await Promise.resolve();
+      await Promise.resolve();
+
+      const spinner = document.getElementById('felt-mini-map-spinner');
+      expect(spinner).not.toBeNull();
+      expect(spinner.hidden).toBe(true);
+
+      // Trykk GPS -> panorerer med zoom >= 16 og startar automatisk lokalitetslasting med snurresirkel
+      document.getElementById('felt-mini-map-recenter').click();
+      expect(flyToMock).toHaveBeenLastCalledWith([59.825, 5.25], 16, expect.any(Object));
+      expect(spinner.hidden).toBe(false);
+      await vi.waitFor(() => {
+        expect(fetchAoSitesMock).toHaveBeenCalledWith(59.825, 5.25, expect.any(Number));
+      });
+
+      // Når lastinga blir ferdig, blir snurresirkelen fjerna straks
+      resolveSitesFetch([{ id: 99, name: 'Ny lokalitet', lat: 59.8252, lon: 5.2503 }]);
+      await vi.waitFor(() => {
+        expect(spinner.hidden).toBe(true);
+      });
+
+      // Ved feil under lasting skal snurresirkelen òg fjernast
+      fetchAoSitesMock.mockImplementationOnce(
+        () => new Promise((_res, rej) => { rejectSitesFetch = rej; }),
+      );
+      getCurrentPositionMock.mockImplementationOnce((success) => {
+        success({ coords: { latitude: 59.95, longitude: 5.4, accuracy: 20 } });
+      });
+      document.getElementById('felt-mini-map-recenter').click();
+      expect(spinner.hidden).toBe(false);
+      await vi.waitFor(() => {
+        expect(fetchAoSitesMock).toHaveBeenCalledWith(59.95, 5.4, expect.any(Number));
+      });
+
+      rejectSitesFetch(new Error('network fail'));
+      await vi.waitFor(() => {
+        expect(spinner.hidden).toBe(true);
+      });
+    } finally {
+      delete window.L;
+      Object.defineProperty(navigator, 'geolocation', {
+        configurable: true,
+        value: origGeo,
+      });
     }
   });
 });

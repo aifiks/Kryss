@@ -184,8 +184,8 @@ export async function oppdaterAoKoHint(dom) {
       + `<a href="${url}" target="_blank" rel="noopener">${t('export.queue_see_link')}</a>`;
   };
 
-  // I streng Offline-modus skal det ikke gjøres bakgrunnskall mot nettverket
-  if (isOfflineMode()) return;
+  // I streng Offline-modus eller under omvisinga skal det ikkje gjerast bakgrunnskall mot nettverket
+  if (isOfflineMode() || (typeof document !== 'undefined' && document.body?.dataset?.kryssTour === '1')) return;
 
   // Fersk nok fra sist? Vis den uten å spørre AO på nytt.
   if (Date.now() - _koCache.ts < _KO_CACHE_MS) { vis(_koCache.count, _koCache.via); return; }
@@ -436,6 +436,10 @@ export async function handleCopy(observations, dom) {
 }
 
 export async function handleCopyAndOpen(observations, dom) {
+  if (typeof document !== 'undefined' && document.body?.dataset?.kryssTour === '1') {
+    showToast(t('tour.demo_send_blocked'));
+    return;
+  }
   const groups = groupObservationsBySpeciesGroup(observations);
   if (!groups.length) return;
   if (groups.length > 1) {
@@ -460,6 +464,10 @@ export async function handleCopyAndOpen(observations, dom) {
 const AO3_IMPORT_URL = 'https://mobil.artsobservasjoner.no/contribute/import';
 
 export async function handleCopyAo3(observations, dom) {
+  if (typeof document !== 'undefined' && document.body?.dataset?.kryssTour === '1') {
+    showToast(t('tour.demo_send_blocked'));
+    return;
+  }
   if (!observations || !observations.length) return;
   const csv = toCsv(observations, { ao3: true });
   if (!csv) return;
@@ -798,6 +806,10 @@ export function _parseSseEvents(text) {
 }
 
 export async function handleDirectSend(observations, dom, callbacks) {
+  if (typeof document !== 'undefined' && document.body?.dataset?.kryssTour === '1') {
+    showToast(t('tour.demo_send_blocked'));
+    return;
+  }
   if (!observations.length || senderTilAo) return;
 
   const username = localStorage.getItem('ao_username');

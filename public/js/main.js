@@ -19,7 +19,7 @@ import { logPageView, loadActivities, fetchAoSites, ensureAoPrivateSites, getCac
 // altså hele appen, se samme fallgruve for map.js/location.js (v1.53.15) og
 // sjekklisten i CLAUDE.md. Bump SAMTIDIG som index.html sin egen ?v=-tag for
 // main.js, hver gang storage.js får en ny eksport main.js begynner å bruke.
-import { loadObservations, saveObservations, loadAoSearchRadius, saveAoSearchRadius, loadLocationSortMode, saveLocationSortMode, loadAoDirectAutoClear, saveAoDirectAutoClear, saveLastKnownPosition, loadLastKnownPosition, saveCurrentPlace, loadCurrentPlace, clearCurrentPlace, isCurrentPlaceCleared, activityDisplayName, speciesDisplayName, lesArbeidslisteForOverforing, loadAllowUnknownCount, loadAllowEstimatedCount, leggTilMedobservatorer } from './storage.js?v=0.10.1';
+import { loadObservations, saveObservations, loadAoSearchRadius, saveAoSearchRadius, loadLocationSortMode, saveLocationSortMode, loadAoDirectAutoClear, saveAoDirectAutoClear, saveLastKnownPosition, loadLastKnownPosition, saveCurrentPlace, loadCurrentPlace, clearCurrentPlace, isCurrentPlaceCleared, activityDisplayName, speciesDisplayName, lesArbeidslisteForOverforing, loadAllowUnknownCount, loadAllowEstimatedCount, leggTilMedobservatorer, loadActivityPills, saveActivityPills } from './storage.js?v=0.15.1';
 import { setStatus, setLocationStatus, showToast, showOfflineNotAvailableDialog, haversine, MODE_SPLASH_DURATION_MS } from './ui.js?v=v1.75.13';
 import { t, applyTranslations } from './i18n.js?v=v1.75.5';
 import { DEFAULT_MAP_CENTER, setAoSiteSuggestions, initLocation, openMap, openMapPage, updateCreateSiteBtnVisibility, initCreateSite } from './location.js?v=v1.75.5';
@@ -46,10 +46,10 @@ import { updateSectionStates, pulseSearchFieldAndFocus, syncPairGenderOption } f
 // gang har vært versjonert. Dette var den faktiske årsaken til at Kjetil
 // testet v1.53.25 og fortsatt bare så gammel oppførsel i vanlig søk -
 // nettleseren hans hadde en cachet species-search.js fra v1.53.24.
-import { fetchResults, renderResults, chooseItem, updateSubtaxaCheckboxState } from './species-search.js?v=0.14.0';
-import { commitObservation, renderActivityPills } from './observation-commit.js?v=0.10.0';
+import { fetchResults, renderResults, chooseItem, updateSubtaxaCheckboxState } from './species-search.js?v=0.15.1';
+import { commitObservation, renderActivityPills } from './observation-commit.js?v=0.15.1';
 import { handleExport, handleCopy, handleCopyAndOpen, handleCopyAo3, handleClear, handleDirectSend, oppdaterAoKoHint, aoSendingPagar }
-  from './export-operations.js?v=0.3.3';
+  from './export-operations.js?v=0.15.1';
 import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.3.3';
 import { openShareDialog } from './share.js';
 import { initAutocomplete } from './autocomplete.js?v=v1.75.5';
@@ -68,14 +68,14 @@ import {
   syncNetworkModeToServiceWorker,
 } from './offline-db.js?v=v1.75.15';
 import { hentAoMeldinger, totalAoMeldinger } from './ao-messages.js?v=v1.75.5';
-import { initArtsgruppeVelger } from './species-group-nav.js?v=0.14.0';
+import { initArtsgruppeVelger } from './species-group-nav.js?v=0.15.1';
 import { getActiveSearchGroupIds } from './species-group-prefs.js?v=0.10.0';
 import { initModalTastatur } from './modal-tastatur.js?v=v1.75.5';
 import { initTale } from './tale.js?v=0.14.0';
 import { initAoStatus } from './ao-status.js?v=v1.75.5';
 import { aktiveEmner } from './push-varsel.js?v=v1.75.5';
-import { initFeltLayout } from './felt-layout.js?v=0.14.2';
-import { initOnboardingTour } from './onboarding-tour.js?v=0.8.14';
+import { initFeltLayout } from './felt-layout.js?v=0.15.1';
+import { initOnboardingTour } from './onboarding-tour.js?v=0.15.1';
 import { berikArterMedNynorsk } from './species_offline.js?v=0.9.0';
 
 // ============================================================
@@ -2335,8 +2335,383 @@ window.addEventListener('DOMContentLoaded', () => {
   setupFellesturBanner();
   const autoOpenSearch = Boolean(appState.pendingMapLocationOpenSearch);
   delete appState.pendingMapLocationOpenSearch;
-  initFeltLayout(appState, dom, callbacks, { autoOpenSearch });
-  initOnboardingTour();
+  const feltApi = initFeltLayout(appState, dom, callbacks, { autoOpenSearch });
+
+  const TOUR_LOCAL_KEYS = [
+    'fugleobservasjoner_v1',
+    'current_place_v1',
+    'current_private_place_v1',
+    'ao_last_known_position_v1',
+    'activityPills_v1',
+    'ao_felt_act_row1_v1_8',
+  ];
+  const DEFAULT_TOUR_PILLS = [
+    { label: 'Stasjonær', value: '23' },
+    { label: 'Rastende', value: '22' },
+    { label: 'Overflygende', value: '24' },
+    { label: 'Næringssøkende', value: '25' },
+    { label: 'Trekkende', value: '32' },
+    { label: 'Sang/spill', value: '52' },
+  ];
+  const DEMO_BIRD_SPECIES = [
+    { taxonId: 4374, taxonName: 'Parus major', norwegianName: 'Kjøttmeis', nameNob: 'Kjøttmeis', nameNno: 'Kjøttmeis', count: 3, activity: 'Stasjonær' },
+    { taxonId: 4373, taxonName: 'Cyanistes caeruleus', norwegianName: 'Blåmeis', nameNob: 'Blåmeis', nameNno: 'Blåmeis', count: 2, activity: 'Næringssøkende' },
+    { taxonId: 4221, taxonName: 'Turdus merula', norwegianName: 'Svarttrost', nameNob: 'Svarttrost', nameNno: 'Svarttrast', count: 2, activity: 'Sang/spill' },
+    { taxonId: 4202, taxonName: 'Erithacus rubecula', norwegianName: 'Rødstrupe', nameNob: 'Rødstrupe', nameNno: 'Raudstrupe', count: 1, activity: 'Sang/spill' },
+    { taxonId: 4474, taxonName: 'Fringilla coelebs', norwegianName: 'Bokfink', nameNob: 'Bokfink', nameNno: 'Bokfink', count: 4, activity: 'Sang/spill' },
+    { taxonId: 4477, taxonName: 'Chloris chloris', norwegianName: 'Grønnfink', nameNob: 'Grønnfink', nameNno: 'Grønfink', count: 2, activity: 'Rastende' },
+    { taxonId: 4494, taxonName: 'Pyrrhula pyrrhula', norwegianName: 'Dompap', nameNob: 'Dompap', nameNno: 'Dompap', count: 2, activity: 'Stasjonær' },
+    { taxonId: 4467, taxonName: 'Passer domesticus', norwegianName: 'Gråspurv', nameNob: 'Gråspurv', nameNno: 'Gråsporv', count: 6, activity: 'Næringssøkende' },
+    { taxonId: 4468, taxonName: 'Passer montanus', norwegianName: 'Pilfink', nameNob: 'Pilfink', nameNno: 'Pilfink', count: 3, activity: 'Stasjonær' },
+    { taxonId: 4445, taxonName: 'Pica pica', norwegianName: 'Skjære', nameNob: 'Skjære', nameNno: 'Skjor', count: 2, activity: 'Stasjonær' },
+    { taxonId: 4451, taxonName: 'Corvus cornix', norwegianName: 'Kråke', nameNob: 'Kråke', nameNno: 'Kråke', count: 4, activity: 'Overflygende' },
+    { taxonId: 3926, taxonName: 'Chroicocephalus ridibundus', norwegianName: 'Hettemåke', nameNob: 'Hettemåke', nameNno: 'Hettemåse', count: 14, activity: 'Rastende' },
+    { taxonId: 3930, taxonName: 'Larus canus', norwegianName: 'Fiskemåke', nameNob: 'Fiskemåke', nameNno: 'Fiskemåse', count: 5, activity: 'Overflygende' },
+    { taxonId: 3630, taxonName: 'Anas platyrhynchos', norwegianName: 'Stokkand', nameNob: 'Stokkand', nameNno: 'Stokkand', count: 8, activity: 'Rastende' },
+    { taxonId: 3643, taxonName: 'Aythya fuligula', norwegianName: 'Toppand', nameNob: 'Toppand', nameNno: 'Toppand', count: 3, activity: 'Næringssøkende' },
+    { taxonId: 3610, taxonName: 'Cygnus olor', norwegianName: 'Knoppsvane', nameNob: 'Knoppsvane', nameNno: 'Knoppsvane', count: 2, activity: 'Stasjonær' },
+    { taxonId: 3683, taxonName: 'Ardea cinerea', norwegianName: 'Gråhegre', nameNob: 'Gråhegre', nameNno: 'Gråhegre', count: 1, activity: 'Rastende' },
+    { taxonId: 4050, taxonName: 'Dendrocopos major', norwegianName: 'Flaggspett', nameNob: 'Flaggspett', nameNno: 'Flaggspett', count: 1, activity: 'Næringssøkende' },
+    { taxonId: 4388, taxonName: 'Sitta europaea', norwegianName: 'Spettmeis', nameNob: 'Spettmeis', nameNno: 'Spettmeis', count: 1, activity: 'Stasjonær' },
+    { taxonId: 4193, taxonName: 'Troglodytes troglodytes', norwegianName: 'Gjerdesmett', nameNob: 'Gjerdesmett', nameNno: 'Gjerdesmett', count: 1, activity: 'Sang/spill' },
+  ];
+
+  let tourSnapshot = null;
+  let pendingSiteLoadListener = null;
+
+  function clearPendingSiteLoadListener() {
+    if (pendingSiteLoadListener) {
+      document.removeEventListener('felt:mini-map-sites-loaded', pendingSiteLoadListener);
+      pendingSiteLoadListener = null;
+    }
+  }
+
+  const tourAdapter = {
+    backupUserState() {
+      if (tourSnapshot) return;
+      const lsBackup = {};
+      TOUR_LOCAL_KEYS.forEach((k) => {
+        try {
+          lsBackup[k] = localStorage.getItem(k);
+        } catch (_) {
+          lsBackup[k] = null;
+        }
+      });
+      let extraSnapshot = null;
+      try {
+        extraSnapshot = {
+          comment: dom.extraComment?.value || '',
+          privateComment: dom.extraPrivateComment?.value || '',
+          hideUntil: dom.extraHideUntil?.value || '',
+          uncertain: Boolean(dom.extraUncertain?.checked),
+          notSpontaneous: Boolean(dom.extraNotSpontaneous?.checked),
+          interesting: Boolean(dom.extraInteresting?.checked),
+          notRefound: Boolean(dom.extraNotRefound?.checked),
+          notFound: Boolean(dom.extraNotFound?.checked),
+          secondhand: Boolean(dom.extraSecondhand?.checked),
+          project: document.getElementById('extra-project')?.value || '',
+        };
+      } catch (_) {}
+      tourSnapshot = {
+        lsBackup,
+        observations: JSON.parse(JSON.stringify(appState.observations || [])),
+        currentPlaceName: appState.currentPlaceName || '',
+        currentPlaceId: appState.currentPlaceId ?? null,
+        currentPlaceCoords: appState.currentPlaceCoords ? JSON.parse(JSON.stringify(appState.currentPlaceCoords)) : null,
+        placeInputValue: dom.placeInput?.value || '',
+        placeAutofilled: dom.placeInput?.dataset?.autofilled || 'false',
+        currentPosition: appState.currentPosition ? JSON.parse(JSON.stringify(appState.currentPosition)) : null,
+        currentAoSites: appState.currentAoSites ? JSON.parse(JSON.stringify(appState.currentAoSites)) : [],
+        unfilteredAoSites: appState.unfilteredAoSites ? JSON.parse(JSON.stringify(appState.unfilteredAoSites)) : [],
+        lastBboxSites: appState.lastBboxSites ? JSON.parse(JSON.stringify(appState.lastBboxSites)) : null,
+        selectedSpecies: appState.selectedSpecies ? JSON.parse(JSON.stringify(appState.selectedSpecies)) : null,
+        searchValue: dom.input?.value || '',
+        countValue: dom.countInput?.value || '1',
+        extraSnapshot,
+      };
+    },
+    restoreUserState() {
+      clearPendingSiteLoadListener();
+      const snap = tourSnapshot;
+      if (!snap) return;
+      tourSnapshot = null;
+
+      try {
+        document.getElementById('clear-observations-confirm-modal')?.remove();
+        const extraModal = document.getElementById('extra-fields-modal');
+        if (extraModal) extraModal.style.display = 'none';
+        feltApi?.exitPillReorderMode?.();
+        feltApi?.setMiniMapSitesLoading?.(false);
+        feltApi?.closeSheet();
+        feltApi?.closeKeyboard();
+      } catch (_) {}
+
+      Object.entries(snap.lsBackup).forEach(([k, v]) => {
+        try {
+          if (v === null) localStorage.removeItem(k);
+          else localStorage.setItem(k, v);
+        } catch (_) {}
+      });
+
+      appState.observations.splice(0, appState.observations.length, ...(snap.observations || []));
+      appState.currentPlaceName = snap.currentPlaceName;
+      appState.currentPlaceId = snap.currentPlaceId;
+      appState.currentPlaceCoords = snap.currentPlaceCoords;
+      appState.currentPosition = snap.currentPosition;
+      appState.currentAoSites = snap.currentAoSites;
+      appState.unfilteredAoSites = snap.unfilteredAoSites;
+      appState.lastBboxSites = snap.lastBboxSites;
+      appState.selectedSpecies = snap.selectedSpecies;
+
+      if (dom.placeInput) {
+        dom.placeInput.value = snap.placeInputValue;
+        dom.placeInput.dataset.autofilled = snap.placeAutofilled;
+      }
+      if (dom.input) {
+        dom.input.value = snap.searchValue;
+        dom.input.classList.toggle('species-selected', Boolean(snap.selectedSpecies));
+      }
+      if (dom.countInput) dom.countInput.value = snap.countValue;
+
+      if (snap.extraSnapshot) {
+        if (dom.extraComment) dom.extraComment.value = snap.extraSnapshot.comment;
+        if (dom.extraPrivateComment) dom.extraPrivateComment.value = snap.extraSnapshot.privateComment;
+        if (dom.extraHideUntil) dom.extraHideUntil.value = snap.extraSnapshot.hideUntil;
+        if (dom.extraUncertain) dom.extraUncertain.checked = snap.extraSnapshot.uncertain;
+        if (dom.extraNotSpontaneous) dom.extraNotSpontaneous.checked = snap.extraSnapshot.notSpontaneous;
+        if (dom.extraInteresting) dom.extraInteresting.checked = snap.extraSnapshot.interesting;
+        if (dom.extraNotRefound) dom.extraNotRefound.checked = snap.extraSnapshot.notRefound;
+        if (dom.extraNotFound) dom.extraNotFound.checked = snap.extraSnapshot.notFound;
+        if (dom.extraSecondhand) dom.extraSecondhand.checked = snap.extraSnapshot.secondhand;
+        const projEl = document.getElementById('extra-project');
+        if (projEl) projEl.value = snap.extraSnapshot.project;
+        document.dispatchEvent(new CustomEvent('obs:extra-felt-nullstilt'));
+      }
+
+      if (appState.currentPlaceName) {
+        collapseLocation();
+      } else {
+        const locPinned = document.getElementById('loc-pinned');
+        if (locPinned) locPinned.style.display = 'none';
+      }
+
+      doRenderObservations();
+      updateSectionStates(appState, dom);
+      feltApi?.syncActivityUI?.();
+      feltApi?.syncAll();
+      feltApi?.syncMiniMap({ forceCenter: true });
+    },
+    ensureDemoSitesAroundPosition({ force = false } = {}) {
+      if (!force && appState.currentAoSites && appState.currentAoSites.length > 0) return;
+      const base = (appState.currentPosition && Number.isFinite(appState.currentPosition.lat) && Number.isFinite(appState.currentPosition.lon))
+        ? appState.currentPosition
+        : { lat: 59.892, lon: 10.829 };
+      const demoSites = [
+        { id: -9001, name: 'Østensjøvannet (demo)', lat: base.lat + 0.0012, lon: base.lon + 0.0014, isPrivate: false },
+        { id: -9002, name: 'Bølerbekken (demo)', lat: base.lat - 0.0014, lon: base.lon + 0.0020, isPrivate: false },
+        { id: -9003, name: 'Abildsø gård (demo)', lat: base.lat + 0.0019, lon: base.lon - 0.0017, isPrivate: false },
+        { id: -9004, name: 'Oppsaldammen (demo)', lat: base.lat - 0.0010, lon: base.lon - 0.0024, isPrivate: false },
+      ];
+      appState.unfilteredAoSites = demoSites;
+      appState.currentAoSites = setAoSiteSuggestions(
+        demoSites,
+        base,
+        dom.aoSitesDropdown,
+        dom.aoSitesEl,
+        dom.placeInput,
+        makeSetCurrentPlaceAndUpdate(),
+        appState.currentAoSizeMeters || 1000,
+        appState.locationSortMode || 'standard',
+      );
+      document.dispatchEvent(new CustomEvent('lokalitet:posisjon-oppdatert'));
+      feltApi?.syncMiniMap({ forceCenter: true });
+    },
+    applyDemoPosition() {
+      const demoPos = { lat: 59.892, lon: 10.829, accuracy: 25, isFallback: false };
+      appState.currentPosition = demoPos;
+      saveLastKnownPosition(demoPos);
+      if (typeof feltApi?.loadDemoMiniMapSites === 'function') {
+        feltApi.loadDemoMiniMapSites(() => this.ensureDemoSitesAroundPosition({ force: true }));
+      } else {
+        this.ensureDemoSitesAroundPosition({ force: true });
+      }
+      document.dispatchEvent(new CustomEvent('lokalitet:posisjon-oppdatert'));
+      feltApi?.syncMiniMap({ forceCenter: true });
+    },
+    prepareSiteStep() {
+      clearPendingSiteLoadListener();
+      feltApi?.closeSheet();
+      feltApi?.closeKeyboard();
+      appState.currentPlaceName = '';
+      appState.currentPlaceId = null;
+      appState.currentPlaceCoords = null;
+      clearCurrentPlace();
+      if (dom.placeInput) {
+        dom.placeInput.value = '';
+        dom.placeInput.dataset.autofilled = 'false';
+      }
+      const locPinned = document.getElementById('loc-pinned');
+      if (locPinned) locPinned.style.display = 'none';
+      updateSectionStates(appState, dom);
+      feltApi?.syncAll();
+      feltApi?.syncMiniMap({ forceCenter: true });
+      if (feltApi?.isMiniMapLoadingSites?.()) {
+        pendingSiteLoadListener = () => {
+          clearPendingSiteLoadListener();
+          if (!appState.currentAoSites || appState.currentAoSites.length === 0) {
+            this.ensureDemoSitesAroundPosition();
+          }
+        };
+        document.addEventListener('felt:mini-map-sites-loaded', pendingSiteLoadListener);
+      } else if (!appState.currentAoSites || appState.currentAoSites.length === 0) {
+        this.ensureDemoSitesAroundPosition();
+      }
+    },
+    prepareSpeciesStep({ preserveIfCompleted = false } = {}) {
+      feltApi?.closeSheet?.();
+      if (!preserveIfCompleted) {
+        feltApi?.closeKeyboard?.();
+        appState.selectedSpecies = null;
+        appState.currentResults = [];
+        appState.activeIndex = -1;
+        if (dom.input) {
+          dom.input.value = '';
+          dom.input.classList.remove('species-selected', 'is-marked');
+          delete dom.input.dataset.pendingClear;
+        }
+        if (dom.resultsEl) {
+          dom.resultsEl.innerHTML = '';
+          dom.resultsEl.style.display = '';
+        }
+        if (dom.resultCount) {
+          dom.resultCount.textContent = '0 treff';
+        }
+        updateSectionStates(appState, dom);
+        feltApi?.syncAll?.();
+      }
+    },
+    hasSelectedSpecies() {
+      return Boolean(appState.selectedSpecies);
+    },
+    ensureSixPillsForStep6() {
+      const current = loadActivityPills('8');
+      if (!Array.isArray(current) || current.length < 6) {
+        saveActivityPills(DEFAULT_TOUR_PILLS, '8');
+      }
+      try {
+        localStorage.removeItem('ao_felt_act_row1_v1_8');
+      } catch (_) {}
+      feltApi?.syncActivityUI?.();
+    },
+    ensureDemoSpeciesSelected() {
+      feltApi?.closeKeyboard();
+      if (!appState.currentPlaceName) {
+        this.ensureDemoSitesAroundPosition();
+        const firstSite = (appState.currentAoSites && appState.currentAoSites[0]) || { id: -9001, name: 'Østensjøvannet (demo)', lat: 59.892, lon: 10.829 };
+        appState.currentPlaceName = firstSite.name;
+        appState.currentPlaceId = firstSite.id;
+        appState.currentPlaceCoords = { lat: firstSite.lat, lon: firstSite.lon, isPrivate: false };
+        saveCurrentPlace(firstSite.name, firstSite.id, appState.currentPlaceCoords);
+        if (dom.placeInput) {
+          dom.placeInput.value = firstSite.name;
+          dom.placeInput.dataset.autofilled = 'true';
+        }
+        collapseLocation();
+      }
+      if (!appState.selectedSpecies) {
+        appState.selectedSpecies = {
+          taxonId: 4374,
+          taxonName: 'Parus major',
+          norwegianName: 'Kjøttmeis',
+          nameNob: 'Kjøttmeis',
+          nameNno: 'Kjøttmeis',
+          speciesGroupId: '8',
+        };
+        if (dom.input) {
+          dom.input.value = speciesDisplayName(appState.selectedSpecies);
+          dom.input.classList.add('species-selected');
+        }
+      }
+      if (dom.countInput && !dom.countInput.value.trim()) {
+        dom.countInput.value = '1';
+      }
+      updateSectionStates(appState, dom);
+      feltApi?.syncAll();
+    },
+    prepareRegisterObsStep() {
+      feltApi?.exitPillReorderMode?.();
+      this.ensureDemoSpeciesSelected();
+    },
+    populateDemoObservations20() {
+      const placeName = appState.currentPlaceName || 'Østensjøvannet (demo)';
+      const placeId = appState.currentPlaceId ?? -9001;
+      const now = Date.now();
+      const demoList = DEMO_BIRD_SPECIES.map((sp, i) => ({
+        id: `tour-demo-${i + 1}`,
+        placeName,
+        placeId,
+        timestamp: new Date(now - (19 - i) * 60000).toISOString(),
+        speciesGroupId: '8',
+        species: {
+          taxonId: sp.taxonId,
+          taxonName: sp.taxonName,
+          norwegianName: sp.norwegianName,
+          nameNob: sp.nameNob,
+          nameNno: sp.nameNno,
+          speciesGroupId: '8',
+        },
+        count: sp.count,
+        estimated: false,
+        countUnknown: false,
+        unit: '',
+        age: '',
+        gender: '',
+        activity: sp.activity,
+        discoveryMethod: '',
+        comment: '',
+        privateComment: '',
+        hideUntil: '',
+        uncertain: false,
+        notSpontaneous: false,
+        interesting: false,
+        notRefound: false,
+        notFound: false,
+        secondhand: false,
+        coObservers: [],
+      }));
+      appState.observations.splice(0, appState.observations.length, ...demoList);
+      doRenderObservations();
+      this.refreshListTitle();
+      feltApi?.syncAll();
+    },
+    getObservationCount() {
+      return (appState.observations || []).length;
+    },
+    refreshListTitle() {
+      const titleEl = document.getElementById('felt-sheet-title');
+      const sheetEl = document.getElementById('felt-sheet');
+      if (titleEl && sheetEl?.classList.contains('is-list')) {
+        titleEl.textContent = t('felt.sheet.list_title', { n: (appState.observations || []).length });
+      }
+    },
+    openListSheet() {
+      feltApi?.openListSheet?.();
+    },
+    openMenuSheet() {
+      feltApi?.openMenuSheet?.();
+    },
+    closeSheet() {
+      feltApi?.closeSheet?.();
+    },
+    closeKeyboard() {
+      feltApi?.closeKeyboard?.();
+    },
+    syncAll() {
+      feltApi?.syncAll?.();
+    },
+  };
+
+  initOnboardingTour({ autoStart: true, adapter: tourAdapter });
 
   // Hvis appen starter i Offline- eller Hybrid-modus, forhåndslast lagrede lokaliteter fra IndexedDB
   if (isOfflineMode() || isHybridMode()) {

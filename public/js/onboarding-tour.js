@@ -1,84 +1,65 @@
 /**
- * Interaktiv omvising (guided tour med spotlight-overlegg) for hovudsida.
+ * Interaktiv «prøv sjølv»-omvising (20 steg med spotlight-overlegg) for hovudsida.
  *
- * Ren JS utan eksterne avhengigheiter, så ho fungerer 100 % offline. Spotlighten
- * er eit inline SVG-overlegg med maske (éi utskjering per opplyst område), og
- * stylinga ligg i public/css/7-page-specific.css (.kt-*).
+ * Ren JS utan eksterne avhengigheiter, så ho fungerer 100 % offline.
+ * Stylinga ligg i public/css/7-page-specific.css (.kt-*).
  *
- * Oppførsel:
- *  - Opnar automatisk berre ved første besøk (localStorage `kryss_onboarding_done`).
- *    Nøkkelen blir sett når omvisinga opnar, slik at ho ikkje dukkar opp igjen
- *    om brukaren lastar sida på nytt midt i.
- *  - Kan startast på nytt når som helst: Meny → «Start omvising» sender
- *    `kryss:start-tour` (felt-layout.js treng difor ikkje importere denne fila).
- *  - Kvart steg lyser opp éin eller fleire grupper element. Manglar elementa
- *    (t.d. skjult av tommeltastaturet), blir steget vist sentrert utan spotlight.
- *  - Elementet og tekstboksen blir haldne synlege: me scrollar element og
- *    scrollbare foreldre, og vel sida (over/under) som har plass til boksen.
+ * Hovudprinsipp:
+ *  - Opnar automatisk ved første besøk (localStorage `kryss_onboarding_done`).
+ *  - Kan startast på nytt frå Meny → «Start omvising» (`kryss:start-tour`).
+ *  - Tvingande steg (`force: true`) bruker 4 `.kt-blocker`-flater rundt det
+ *    opplyste målet slik at peikar-, rulle- og tastaturhendingar slepp inn til
+ *    målelementet medan resten av skjermen er dimma og sperra.
+ *  - Alle demo-data (demo-posisjon, demo-art, 20 demo-observasjonar, skjul-dato)
+ *    blir isolerte via `adapter.backupUserState()` / `restoreUserState()` og rydda
+ *    skikkeleg opp ved fullføring, Hopp over, Escape eller pagehide.
  */
-import { t } from './i18n.js?v=0.8.14';
+import { t } from './i18n.js?v=0.15.1';
 
 export const ONBOARDING_STORAGE_KEY = 'kryss_onboarding_done';
 export const TOUR_START_EVENT = 'kryss:start-tour';
 
 /**
- * Stega i omvisinga. `groups` er ei liste av grupper; kvar gruppe er ei liste
- * CSS-selektorar der alle SYNLEGE treff blir slått saman til éin utskjering.
- * `fallback` blir brukt dersom ingen av gruppene fann synlege element.
+ * Dei 20 stega i den interaktive omvisinga.
+ * `force: true` betyr at brukaren må utføra handlinga før steget går vidare.
  */
 export const TOUR_STEPS = [
-  {
-    id: 'modus',
-    groups: [['#mode-pill', '#offline-mode-toggle'], ['.header-actions']],
-    fallback: ['.app-header'],
-  },
-  {
-    id: 'lokalitet',
-    placement: 'map-overlay',
-    groups: [['#loc-pinned', '#felt-site-empty-card'], ['.felt-mini-map-controls']],
-    fallback: ['#felt-location-map-card'],
-  },
-  {
-    id: 'art',
-    groups: [['#art-antall-row']],
-    fallback: ['.section-observasjon'],
-  },
-  {
-    id: 'antal',
-    groups: [['.felt-cockpit-top']],
-    fallback: ['#felt-cockpit-grid'],
-  },
-  {
-    id: 'alder',
-    groups: [['#felt-attr-row']],
-    fallback: ['#felt-cockpit-grid'],
-  },
-  {
-    id: 'aktivitet',
-    groups: [['#felt-activity-block']],
-    fallback: ['#felt-cockpit-grid'],
-  },
-  {
-    id: 'bunn',
-    groups: [['#felt-bottom-nav']],
-  },
+  { id: 'login', force: false, groups: [['#ao-status-dot']], fallback: ['.header-actions'] },
+  { id: 'species-group', force: true, groups: [['#species-group-trigger']], fallback: ['.header-actions'] },
+  { id: 'pick-birds', force: true, groups: [['.species-group-menu-item[data-group-id="8"]']], fallback: ['.species-group-menu'] },
+  { id: 'gps', force: true, groups: [['#felt-mini-map-recenter']], fallback: ['.felt-mini-map-controls', '#felt-location-map-card'] },
+  { id: 'select-site', force: true, groups: [['#felt-location-map-card']], fallback: ['#loc-pinned', '#felt-site-empty-card'] },
+  { id: 'select-species', force: true, groups: [['#results', '#art-antall-row', '#felt-thumb-kb']], fallback: ['#art-antall-row', '#search-wrap'] },
+  { id: 'activities', force: true, groups: [['#felt-activity-grid']], fallback: ['#felt-activity-block'] },
+  { id: 'open-extra', force: true, groups: [['#felt-btn-extra']], fallback: ['#felt-cockpit-grid'] },
+  { id: 'hide-until', force: true, groups: [['#extra-hide-until']], fallback: ['#extra-fields-modal > div'] },
+  { id: 'scroll-close-extra', force: true, groups: [['#extra-fields-scroll-body']], fallback: ['#extra-fields-modal > div'] },
+  { id: 'register-obs', force: true, groups: [['#felt-activity-grid']], fallback: ['#felt-activity-block'] },
+  { id: 'open-list', force: true, groups: [['[data-felt-nav="list"]']], fallback: ['#felt-bottom-nav'] },
+  { id: 'demo-list', force: false, groups: [['#felt-sheet-header', '#obs-list-toolbar', '#obs-list']], fallback: ['#felt-sheet'] },
+  { id: 'delete-one', force: true, firstOnly: true, groups: [['#obs-list .delete-obs-btn']], fallback: ['#obs-list', '#felt-sheet'] },
+  { id: 'scroll-send', force: true, groups: [['.felt-sheet-body']], fallback: ['.section-handlinger', '#felt-sheet'] },
+  { id: 'clear-list', force: true, groups: [['#clear-btn']], fallback: ['.section-handlinger', '#felt-sheet'] },
+  { id: 'voice', force: false, multiArrows: true, groups: [['.tale-knapp[data-tale-felt="art"]'], ['[data-felt-nav="snakk"]']], fallback: ['#search-wrap', '#felt-bottom-nav'] },
+  { id: 'open-menu', force: true, groups: [['[data-felt-nav="menu"]']], fallback: ['#felt-bottom-nav'] },
+  { id: 'settings-info', force: false, groups: [['#felt-sheet-body a[href="/settings.html"]']], fallback: ['#felt-sheet'] },
+  { id: 'finish', force: true, groups: [['#felt-sheet-body a[href="/settings.html"]']], fallback: ['#felt-sheet'] },
 ];
 
-const HOLE_PAD = 6; // luft rundt opplyst område (px)
+const HOLE_PAD = 6;
 const HOLE_RADIUS = 14;
-const EDGE = 8; // minste avstand frå skjermkant til boksen
-const GAP = 14; // avstand mellom opplyst område og boks
-const SIDE_ARROW_GAP = 20; // horisontal plass til pil mellom boks og kartknappar
-const TOP_ARROW_GAP = 22; // vertikal plass til pil mellom lokalitetsboks og tekstboks
-const MIN_SIDE_CARD_W = 220; // minste breidd for tekstboks ved sida av kartknappane
-const MAX_OVERLAY_CARD_W = 330; // maks breidd for tekstboks over kartet
-const WATCH_MS = 500; // sjekk for layoutskift medan omvisinga er open
+const EDGE = 8;
+const GAP = 14;
+const WATCH_MS = 250;
+const GPS_FALLBACK_TIMEOUT_MS = 4500;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-let tour = null; // aktiv omvising (null når ho er lukka)
+let tour = null;
 let listenersReady = false;
 let autoTimer = null;
 let startTimer = null;
+let pagehideReady = false;
+let registeredAdapter = null;
 
 // ---------------------------------------------------------------------------
 // Lagring
@@ -88,8 +69,6 @@ export function hasCompletedOnboarding() {
   try {
     return window.localStorage.getItem(ONBOARDING_STORAGE_KEY) === '1';
   } catch (e) {
-    // localStorage utilgjengeleg (privat modus) – behandle som ikkje sett,
-    // men auto-start køyrer då berre éin gong per sidelasting.
     return false;
   }
 }
@@ -111,15 +90,36 @@ export function resetOnboarding() {
 }
 
 // ---------------------------------------------------------------------------
-// Måling
+// Hjelpefunksjonar for dato, synlegheit og geometri
 // ---------------------------------------------------------------------------
+
+function targetHideUntilDate() {
+  const d = new Date();
+  d.setDate(d.getDate() + 2);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return { iso: `${yyyy}-${mm}-${dd}`, date: `${dd}.${mm}.${yyyy}` };
+}
+
+function formatIsoToNb(iso) {
+  const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return String(iso || '');
+  return `${m[3]}.${m[2]}.${m[1]}`;
+}
 
 function isVisible(el) {
   if (!el || !el.isConnected) return false;
   const r = el.getBoundingClientRect();
   if (r.width < 1 || r.height < 1) return false;
-  const cs = window.getComputedStyle(el);
-  return cs.display !== 'none' && cs.visibility !== 'hidden';
+  let cur = el;
+  while (cur && cur !== document.documentElement) {
+    const cs = window.getComputedStyle(cur);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+    if (cur.hidden) return false;
+    cur = cur.parentElement;
+  }
+  return true;
 }
 
 function unionRect(rects) {
@@ -130,33 +130,17 @@ function unionRect(rects) {
   return { left, top, right, bottom, width: right - left, height: bottom - top };
 }
 
-/** Synlege element for ei gruppe selektorar. */
-function resolveGroupElements(selectors) {
+function resolveGroupElements(selectors, firstOnly = false) {
   const found = [];
   selectors.forEach((sel) => {
     document.querySelectorAll(sel).forEach((el) => {
+      if (firstOnly && found.length > 0) return;
       if (!found.includes(el) && isVisible(el)) found.push(el);
     });
   });
-  return found;
+  return firstOnly ? found.slice(0, 1) : found;
 }
 
-/** Finn utskjeringane (viewport-koordinatar) og elementa dei kjem frå. */
-function resolveTargets(step) {
-  let groups = step.groups.map(resolveGroupElements).filter((els) => els.length > 0);
-  if (groups.length === 0 && step.fallback) {
-    const els = resolveGroupElements(step.fallback);
-    if (els.length > 0) groups = [els];
-  }
-  return mergeTouching(
-    groups.map((els) => ({
-      els,
-      rect: unionRect(els.map((el) => el.getBoundingClientRect())),
-    })),
-  );
-}
-
-/** Slå saman utskjeringar som overlappar eller ligg tett inntil kvarandre (unngår doble ringar). */
 function mergeTouching(targets) {
   const out = targets.slice();
   const m = HOLE_PAD * 2;
@@ -177,6 +161,33 @@ function mergeTouching(targets) {
   return out;
 }
 
+function resolveStepSpec(step) {
+  const runtime = tour?.stepRuntime;
+  if (runtime && typeof runtime.getTargetSpec === 'function') {
+    const dynamicSpec = runtime.getTargetSpec();
+    if (dynamicSpec) return { ...step, ...dynamicSpec };
+  }
+  return step;
+}
+
+function resolveTargets(step) {
+  const spec = resolveStepSpec(step);
+  let groups = (spec.groups || []).map((g) => resolveGroupElements(g, Boolean(spec.firstOnly))).filter((els) => els.length > 0);
+  if (groups.length === 0 && spec.fallback) {
+    const els = resolveGroupElements(spec.fallback, Boolean(spec.firstOnly));
+    if (els.length > 0) groups = [els];
+  }
+  return {
+    spec,
+    targets: mergeTouching(
+      groups.map((els) => ({
+        els,
+        rect: unionRect(els.map((el) => el.getBoundingClientRect())),
+      })),
+    ),
+  };
+}
+
 function viewportSize() {
   const vv = window.visualViewport;
   return {
@@ -185,12 +196,25 @@ function viewportSize() {
   };
 }
 
+function clamp(val, min, max) {
+  if (max < min) return min;
+  return Math.min(Math.max(val, min), max);
+}
+
 function holeFromRect(rect, vw, vh) {
-  const left = Math.max(0, rect.left - HOLE_PAD);
-  const top = Math.max(0, rect.top - HOLE_PAD);
-  const right = Math.min(vw, rect.right + HOLE_PAD);
-  const bottom = Math.min(vh, rect.bottom + HOLE_PAD);
+  const left = clamp(rect.left - HOLE_PAD, 0, vw);
+  const top = clamp(rect.top - HOLE_PAD, 0, vh);
+  const right = clamp(rect.right + HOLE_PAD, 0, vw);
+  const bottom = clamp(rect.bottom + HOLE_PAD, 0, vh);
   return { left, top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+}
+
+function readInsets(root) {
+  const cs = window.getComputedStyle(root);
+  return {
+    top: parseFloat(cs.paddingTop) || 0,
+    bottom: parseFloat(cs.paddingBottom) || 0,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -210,21 +234,16 @@ function scrollParent(el) {
   return root && root.scrollHeight > root.clientHeight + 1 ? root : null;
 }
 
-/** Hent elementa inn i synsfeltet (alle scrollbare foreldre, begge retningar). */
 function scrollElementsIntoView(targets) {
   targets.forEach(({ els }) => {
     try {
       els[0].scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
     } catch (e) {
-      /* eldre nettlesarar utan options-støtte */
+      /* ignorer */
     }
   });
 }
 
-/**
- * Når det opplyste området og boksen ikkje får plass på same side, scrollar me
- * nærmaste scrollbare forelder slik at båe får plass. Gir true dersom noko flytta seg.
- */
 function makeRoomForCard(targets, cardH, vh) {
   if (targets.length === 0) return false;
   const u = unionRect(targets.map((x) => x.rect));
@@ -241,6 +260,42 @@ function makeRoomForCard(targets, cardH, vh) {
 }
 
 // ---------------------------------------------------------------------------
+// Tilstandssjekkar for eksterne UI-komponentar
+// ---------------------------------------------------------------------------
+
+function isSpeciesGroupMenuOpen() {
+  const menu = document.querySelector('.species-group-menu');
+  return Boolean(menu && (menu.classList.contains('open') || isVisible(menu)));
+}
+
+function closeSpeciesGroupMenu() {
+  const menu = document.querySelector('.species-group-menu');
+  const trigger = document.getElementById('species-group-trigger');
+  if (menu) menu.classList.remove('open');
+  if (trigger) trigger.setAttribute('aria-expanded', 'false');
+}
+
+function isExtraModalOpen() {
+  const modal = document.getElementById('extra-fields-modal');
+  if (!modal || !modal.isConnected) return false;
+  const cs = window.getComputedStyle(modal);
+  return modal.style.display !== 'none' && cs.display !== 'none';
+}
+
+function isSheetOpen(typeClass) {
+  const backdrop = document.getElementById('felt-sheet-backdrop');
+  const sheet = document.getElementById('felt-sheet');
+  if (!backdrop || backdrop.hidden || !sheet) return false;
+  if (typeClass && !sheet.classList.contains(typeClass)) return false;
+  return true;
+}
+
+function isConfirmModalOpen() {
+  const modal = document.getElementById('clear-observations-confirm-modal');
+  return Boolean(modal && isVisible(modal));
+}
+
+// ---------------------------------------------------------------------------
 // DOM
 // ---------------------------------------------------------------------------
 
@@ -248,6 +303,16 @@ function svgEl(name, attrs) {
   const el = document.createElementNS(SVG_NS, name);
   Object.entries(attrs || {}).forEach(([k, v]) => el.setAttribute(k, String(v)));
   return el;
+}
+
+function nudgeRings() {
+  if (!tour) return;
+  const rings = tour.dom.rings.querySelectorAll('.kt-ring');
+  rings.forEach((ring) => {
+    ring.classList.remove('is-nudge');
+    void ring.offsetWidth;
+    ring.classList.add('is-nudge');
+  });
 }
 
 function buildDom() {
@@ -268,6 +333,10 @@ function buildDom() {
   const dim = svgEl('rect', { x: 0, y: 0, class: 'kt-dim-fill', mask: 'url(#kt-cut)' });
   svg.append(defs, dim);
 
+  const blockers = document.createElement('div');
+  blockers.className = 'kt-blockers';
+  blockers.setAttribute('aria-hidden', 'true');
+
   const rings = document.createElement('div');
   rings.className = 'kt-rings';
   rings.setAttribute('aria-hidden', 'true');
@@ -279,8 +348,11 @@ function buildDom() {
       <div class="kt-head">
         <span class="kt-counter"></span>
         <h2 class="kt-title" id="kt-title"></h2>
+        <span class="kt-badge" hidden></span>
       </div>
       <p class="kt-body" id="kt-body"></p>
+      <ul class="kt-checklist" hidden></ul>
+      <div class="kt-hint" hidden></div>
     </div>
     <div class="kt-footer">
       <button type="button" class="kt-btn kt-btn-skip" data-kt="skip"></button>
@@ -307,13 +379,14 @@ function buildDom() {
   const arrowList = svgEl('g', { class: 'kt-arrow-list' });
   arrowsSvg.append(arrowDefs, arrowList);
 
-  root.append(svg, rings, card, arrowsSvg);
+  root.append(svg, blockers, rings, card, arrowsSvg);
   return {
     root,
     svg,
     maskBase,
     holes,
     dim,
+    blockers,
     rings,
     card,
     arrowsSvg,
@@ -321,26 +394,61 @@ function buildDom() {
     scroll: card.querySelector('.kt-scroll'),
     counter: card.querySelector('.kt-counter'),
     title: card.querySelector('.kt-title'),
+    badge: card.querySelector('.kt-badge'),
     body: card.querySelector('.kt-body'),
+    checklist: card.querySelector('.kt-checklist'),
+    hint: card.querySelector('.kt-hint'),
     skipBtn: card.querySelector('[data-kt="skip"]'),
     prevBtn: card.querySelector('[data-kt="prev"]'),
     nextBtn: card.querySelector('[data-kt="next"]'),
   };
 }
 
-function readInsets(root) {
-  const cs = window.getComputedStyle(root);
-  return {
-    top: parseFloat(cs.paddingTop) || 0,
-    bottom: parseFloat(cs.paddingBottom) || 0,
+// ---------------------------------------------------------------------------
+// Blocker-flater rundt spotlight-utskjeringa
+// ---------------------------------------------------------------------------
+
+function makeBlockerPanel(left, top, width, height) {
+  const el = document.createElement('div');
+  el.className = 'kt-blocker';
+  el.style.cssText = `left:${Math.round(left)}px;top:${Math.round(top)}px;width:${Math.max(0, Math.round(width))}px;height:${Math.max(0, Math.round(height))}px;`;
+  const stopAndNudge = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    nudgeRings();
   };
+  el.addEventListener('pointerdown', stopAndNudge);
+  el.addEventListener('click', stopAndNudge);
+  el.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
+  return el;
+}
+
+function drawBlockers(holesList, vw, vh, force) {
+  const d = tour.dom;
+  d.blockers.replaceChildren();
+
+  if (!force) {
+    d.blockers.appendChild(makeBlockerPanel(0, 0, vw, vh));
+    return;
+  }
+
+  if (!holesList.length) return;
+  // Tvingande steg har alltid eitt samla opplyst hol som brukaren får trykkja/rulla i.
+  const h = holesList[0];
+  const right = h.left + h.width;
+  const bottom = h.top + h.height;
+
+  if (h.top > 0) d.blockers.appendChild(makeBlockerPanel(0, 0, vw, h.top));
+  if (bottom < vh) d.blockers.appendChild(makeBlockerPanel(0, bottom, vw, vh - bottom));
+  if (h.left > 0) d.blockers.appendChild(makeBlockerPanel(0, h.top, h.left, h.height));
+  if (right < vw) d.blockers.appendChild(makeBlockerPanel(right, h.top, vw - right, h.height));
 }
 
 // ---------------------------------------------------------------------------
-// Utteikning
+// Utteikning av spotlight, piler og boks
 // ---------------------------------------------------------------------------
 
-function drawSpotlight(targets, vw, vh) {
+function drawSpotlight(holesList, vw, vh) {
   const d = tour.dom;
   d.svg.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
   [d.maskBase, d.dim].forEach((r) => {
@@ -349,8 +457,7 @@ function drawSpotlight(targets, vw, vh) {
   });
   d.holes.replaceChildren();
   d.rings.replaceChildren();
-  targets.forEach(({ rect }) => {
-    const h = holeFromRect(rect, vw, vh);
+  holesList.forEach((h) => {
     d.holes.appendChild(
       svgEl('rect', { x: h.left, y: h.top, width: h.width, height: h.height, rx: HOLE_RADIUS, fill: '#000' }),
     );
@@ -361,21 +468,12 @@ function drawSpotlight(targets, vw, vh) {
   });
 }
 
-function clamp(val, min, max) {
-  if (max < min) return min;
-  return Math.min(Math.max(val, min), max);
-}
-
 function clearArrows() {
   if (!tour) return;
   tour.dom.arrowList.replaceChildren();
 }
 
-/**
- * Teiknar tydelege SVG-piler frå tekstboksen til kvart opplyst område.
- * Kvar pil får mørk kontrastkappe, blå linje med pilspiss og festepunkt på bokskanten.
- */
-function drawArrows(cardRect, targets, vw, vh) {
+function drawArrows(cardRect, holesList, vw, vh) {
   const d = tour.dom;
   d.arrowsSvg.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
   d.arrowList.replaceChildren();
@@ -388,8 +486,7 @@ function drawArrows(cardRect, targets, vw, vh) {
   const padCorner = 24;
   const tipGap = 5;
 
-  targets.forEach(({ rect }) => {
-    const h = holeFromRect(rect, vw, vh);
+  holesList.forEach((h) => {
     const hRight = h.left + h.width;
     const hBottom = h.top + h.height;
     const hCx = h.left + h.width / 2;
@@ -406,9 +503,8 @@ function drawArrows(cardRect, targets, vw, vh) {
     let dir;
 
     if (hBottom <= cTop + 4) {
-      // Målet ligg over boksen: pil rett opp frå overkanten av boksen.
       dir = 'up';
-      endX = clamp(hCx, h.left + 16, hRight - 16);
+      endX = clamp(hCx, h.left + 8, hRight - 8);
       endY = hBottom + tipGap;
       startX = clamp(endX, cLeft + padCorner, cRight - padCorner);
       startY = cTop;
@@ -418,10 +514,9 @@ function drawArrows(cardRect, targets, vw, vh) {
       c2x = endX;
       c2y = endY + dy;
     } else if (h.left >= cRight - 4) {
-      // Målet ligg til høgre for boksen: pil ut frå høgre kant mot knappane.
       dir = 'right';
       endX = h.left - tipGap;
-      endY = clamp((cCy + hCy) / 2, h.top + 20, hBottom - 20);
+      endY = clamp((cCy + hCy) / 2, h.top + 8, hBottom - 8);
       startX = cRight;
       startY = clamp(endY, cTop + padCorner, cBottom - padCorner);
       const dx = Math.max(14, (endX - startX) * 0.5);
@@ -430,10 +525,9 @@ function drawArrows(cardRect, targets, vw, vh) {
       c2x = endX - dx;
       c2y = endY;
     } else if (hRight <= cLeft + 4) {
-      // Målet ligg til venstre for boksen (venstrehandsmodus): pil mot venstre.
       dir = 'left';
       endX = hRight + tipGap;
-      endY = clamp((cCy + hCy) / 2, h.top + 20, hBottom - 20);
+      endY = clamp((cCy + hCy) / 2, h.top + 8, hBottom - 8);
       startX = cLeft;
       startY = clamp(endY, cTop + padCorner, cBottom - padCorner);
       const dx = Math.max(14, (startX - endX) * 0.5);
@@ -442,9 +536,8 @@ function drawArrows(cardRect, targets, vw, vh) {
       c2x = endX + dx;
       c2y = endY;
     } else {
-      // Målet ligg under boksen (eller overlappar): pil ned mot målet.
       dir = 'down';
-      endX = clamp(hCx, h.left + 16, hRight - 16);
+      endX = clamp(hCx, h.left + 8, hRight - 8);
       endY = h.top - tipGap;
       startX = clamp(endX, cLeft + padCorner, cRight - padCorner);
       startY = cBottom;
@@ -466,83 +559,16 @@ function drawArrows(cardRect, targets, vw, vh) {
   });
 }
 
-function placeMapOverlayCard(targets, vw, vh, minY, maxY) {
+function measureCardSize(maxScrollH = '') {
   const d = tour.dom;
-  const card = d.card;
-
-  const ctrlTarget =
-    targets.find((x) => x.els.some((el) => typeof el.matches === 'function' && el.matches('.felt-mini-map-controls'))) ||
-    targets[1];
-  const locTarget = targets.find((x) => x !== ctrlTarget) || targets[0];
-
-  const locHole = holeFromRect(locTarget.rect, vw, vh);
-  const ctrlHole = holeFromRect(ctrlTarget.rect, vw, vh);
-
-  const mapEl = document.querySelector('#felt-location-map-card');
-  const mapRect =
-    mapEl && isVisible(mapEl)
-      ? mapEl.getBoundingClientRect()
-      : { left: 0, right: vw, top: locHole.top, bottom: ctrlHole.top + ctrlHole.height };
-
-  const mapLeft = Math.max(0, mapRect.left);
-  const mapRight = Math.min(vw, mapRect.right);
-  const mapBottom = Math.min(maxY, mapRect.bottom);
-
-  const leftSpace = Math.floor(ctrlHole.left - SIDE_ARROW_GAP - (mapLeft + EDGE));
-  const rightSpace = Math.floor(mapRight - EDGE - (ctrlHole.left + ctrlHole.width + SIDE_ARROW_GAP));
-  const putLeft = leftSpace >= rightSpace;
-  const sideSpace = putLeft ? leftSpace : rightSpace;
-
-  if (sideSpace < MIN_SIDE_CARD_W) {
-    return null;
-  }
-
-  const overlayW = Math.min(MAX_OVERLAY_CARD_W, sideSpace);
-  card.dataset.place = 'map-overlay';
-  card.dataset.arrows = 'svg';
-  card.style.width = `${overlayW}px`;
-
-  const minTop = Math.max(minY, Math.round(locHole.top + locHole.height + TOP_ARROW_GAP));
-  const availTotal = maxY - minTop;
-  let measuredH = card.offsetHeight;
-  if (measuredH > availTotal && availTotal > 0) {
-    const footer = card.querySelector('.kt-footer').offsetHeight;
-    d.scroll.style.maxHeight = `${Math.max(72, Math.floor(availTotal - footer - 24))}px`;
-    measuredH = card.offsetHeight;
-  }
-
-  const finalW = card.offsetWidth || overlayW;
-  const finalH = measuredH || 190;
-
-  const mapAvailH = mapBottom - EDGE - minTop;
-  let top;
-  if (mapAvailH >= finalH) {
-    const centered = minTop + Math.round((mapAvailH - finalH) / 2);
-    top = clamp(centered, minTop, Math.round(mapBottom - EDGE - finalH));
-  } else {
-    top = Math.max(minY, Math.min(minTop, Math.round(maxY - finalH)));
-  }
-
-  const locCx = locHole.left + locHole.width / 2;
-  const idealLeft = Math.round(locCx - finalW / 2);
-  let left;
-  if (putLeft) {
-    const minLeft = Math.round(mapLeft + EDGE);
-    const maxLeft = Math.round(ctrlHole.left - SIDE_ARROW_GAP - finalW);
-    left = clamp(idealLeft, minLeft, maxLeft);
-  } else {
-    const minLeft = Math.round(ctrlHole.left + ctrlHole.width + SIDE_ARROW_GAP);
-    const maxLeft = Math.round(mapRight - EDGE - finalW);
-    left = clamp(idealLeft, minLeft, maxLeft);
-  }
-
-  card.style.left = `${left}px`;
-  card.style.top = `${top}px`;
-  drawArrows({ left, top, width: finalW, height: finalH }, [locTarget, ctrlTarget], vw, vh);
-  return { cardH: finalH };
+  d.scroll.style.maxHeight = maxScrollH;
+  return {
+    w: d.card.offsetWidth || Math.min(360, viewportSize().w - EDGE * 2),
+    h: d.card.offsetHeight || 190,
+  };
 }
 
-function placeCard(step, targets, vw, vh) {
+function placeAndComputeHoles(spec, targets, vw, vh) {
   const d = tour.dom;
   const card = d.card;
   const insets = readInsets(d.root);
@@ -555,20 +581,83 @@ function placeCard(step, targets, vw, vh) {
   delete card.dataset.arrows;
   clearArrows();
 
-  if (step.placement === 'map-overlay' && targets.length === 2) {
-    const placed = placeMapOverlayCard(targets, vw, vh, minY, maxY);
-    if (placed) return placed;
+  let holesList = targets.map(({ rect }) => holeFromRect(rect, vw, vh));
+
+  // Spesialplassering A: tekstboks øvst medan brukaren må scrolla nedi eit høgt vindauge/ark.
+  if (spec.cardOverlay === 'top-scroll' && holesList.length > 0) {
+    const availH = maxY - minY;
+    const footerH = card.querySelector('.kt-footer')?.offsetHeight || 52;
+    const maxCardH = Math.max(120, Math.floor(availH * 0.42));
+    let { w: cardW, h: cardH } = measureCardSize('');
+    if (cardH > maxCardH) {
+      ({ w: cardW, h: cardH } = measureCardSize(`${Math.max(64, maxCardH - footerH - 36)}px`));
+    }
+    const left = clamp(Math.round((vw - cardW) / 2), EDGE, Math.max(EDGE, vw - cardW - EDGE));
+    const top = minY;
+    card.dataset.place = 'below';
+    card.style.left = `${left}px`;
+    card.style.top = `${top}px`;
+    card.style.setProperty('--kt-arrow-x', `${Math.round(cardW / 2)}px`);
+
+    const minHoleTop = top + cardH + GAP;
+    holesList = holesList
+      .map((h) => {
+        const clippedTop = Math.max(h.top, minHoleTop);
+        const clippedBottom = Math.min(h.top + h.height, maxY);
+        return {
+          left: h.left,
+          top: clippedTop,
+          width: h.width,
+          height: Math.max(80, clippedBottom - clippedTop),
+        };
+      })
+      .filter((h) => h.height > 10);
+    return holesList;
   }
 
-  const cardW = card.offsetWidth;
-  const cardH = card.offsetHeight;
+  // Spesialplassering B: demo-lista i steg 12 — klipp utskjeringa nedst så tekstboksen får plass under.
+  if (spec.cardOverlay === 'bottom-clip' && holesList.length > 0) {
+    const combined = holesList.reduce(
+      (acc, h) => ({
+        left: Math.min(acc.left, h.left),
+        top: Math.min(acc.top, h.top),
+        right: Math.max(acc.right, h.left + h.width),
+        bottom: Math.max(acc.bottom, h.top + h.height),
+      }),
+      { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity },
+    );
+    const footerH = card.querySelector('.kt-footer')?.offsetHeight || 52;
+    let { w: cardW, h: cardH } = measureCardSize('');
+    const maxAllowedCardH = Math.max(140, Math.floor((maxY - minY) * 0.5));
+    if (cardH > maxAllowedCardH) {
+      ({ w: cardW, h: cardH } = measureCardSize(`${Math.max(72, maxAllowedCardH - footerH - 36)}px`));
+    }
+    const cardTop = clamp(maxY - cardH, minY + 140, Math.max(minY, maxY - cardH));
+    const holeBottom = Math.min(combined.bottom, cardTop - GAP);
+    const holeHeight = Math.max(96, holeBottom - combined.top);
+    holesList = [
+      {
+        left: combined.left,
+        top: combined.top,
+        width: Math.max(0, combined.right - combined.left),
+        height: holeHeight,
+      },
+    ];
 
-  if (targets.length === 0) {
-    // Ingen element å lyse opp: sentrert boks utan pil.
+    const left = clamp(Math.round((vw - cardW) / 2), EDGE, Math.max(EDGE, vw - cardW - EDGE));
+    card.dataset.place = 'below';
+    card.style.left = `${left}px`;
+    card.style.top = `${cardTop}px`;
+    card.style.setProperty('--kt-arrow-x', `${Math.round(cardW / 2)}px`);
+    return holesList;
+  }
+
+  const { w: cardW, h: cardH } = measureCardSize('');
+  if (holesList.length === 0) {
     card.dataset.place = 'center';
     card.style.left = `${Math.max(EDGE, Math.round((vw - cardW) / 2))}px`;
     card.style.top = `${Math.max(minY, Math.round((vh - cardH) / 2))}px`;
-    return { cardH };
+    return holesList;
   }
 
   const u = unionRect(targets.map((x) => x.rect));
@@ -580,33 +669,32 @@ function placeCard(step, targets, vw, vh) {
   else if (above >= cardH) place = 'above';
   else place = below >= above ? 'below' : 'above';
 
-  // Får ikkje boksen plass i det heile, krympar me tekstområdet (knappane blir ståande).
-  const room = place === 'below' ? below : above;
+  const room = Math.max(110, place === 'below' ? below : above);
   if (cardH > room) {
-    const footer = card.querySelector('.kt-footer').offsetHeight;
-    d.scroll.style.maxHeight = `${Math.max(72, Math.floor(room - footer - 24))}px`;
+    const footerH = card.querySelector('.kt-footer')?.offsetHeight || 52;
+    d.scroll.style.maxHeight = `${Math.max(64, Math.floor(room - footerH - 28))}px`;
   }
-  const finalH = card.offsetHeight;
-
+  const finalH = card.offsetHeight || cardH;
   const centerX = (u.left + u.right) / 2;
-  const left = Math.min(Math.max(EDGE, Math.round(centerX - cardW / 2)), Math.max(EDGE, vw - cardW - EDGE));
-  const top =
+  const left = clamp(Math.round(centerX - cardW / 2), EDGE, Math.max(EDGE, vw - cardW - EDGE));
+  const rawTop =
     place === 'below'
       ? Math.round(u.bottom + HOLE_PAD + GAP)
-      : Math.max(minY, Math.round(u.top - HOLE_PAD - GAP - finalH));
+      : Math.round(u.top - HOLE_PAD - GAP - finalH);
+  const top = clamp(rawTop, minY, Math.max(minY, maxY - finalH));
 
   card.dataset.place = place;
   card.style.left = `${left}px`;
   card.style.top = `${top}px`;
 
-  if (step.placement === 'map-overlay' && targets.length >= 2) {
-    // Smal skjerm der boksen fell tilbake under kartet: teikn likevel piler til båe måla.
+  if (spec.multiArrows && holesList.length >= 2) {
     card.dataset.arrows = 'svg';
-    drawArrows({ left, top, width: cardW || Math.min(360, vw - EDGE * 2), height: finalH || 190 }, targets, vw, vh);
+    drawArrows({ left, top, width: cardW, height: finalH }, holesList, vw, vh);
   } else {
-    card.style.setProperty('--kt-arrow-x', `${Math.min(Math.max(22, Math.round(centerX - left)), cardW - 22)}px`);
+    card.style.setProperty('--kt-arrow-x', `${clamp(Math.round(centerX - left), 22, Math.max(22, cardW - 22))}px`);
   }
-  return { cardH };
+
+  return holesList;
 }
 
 function layout({ allowScroll = false } = {}) {
@@ -614,39 +702,691 @@ function layout({ allowScroll = false } = {}) {
   const step = TOUR_STEPS[tour.index];
   const { w: vw, h: vh } = viewportSize();
 
-  let targets = resolveTargets(step);
-  if (allowScroll && targets.length > 0) {
+  let { spec, targets } = resolveTargets(step);
+  if (allowScroll && targets.length > 0 && !spec.cardOverlay) {
     scrollElementsIntoView(targets);
-    targets = resolveTargets(step);
-    // Gi boksen plass: opptil to forsøk på å flytte scrollbare foreldre.
-    if (step.placement !== 'map-overlay') {
-      for (let i = 0; i < 2; i += 1) {
-        const cardH = tour.dom.card.offsetHeight;
-        const u = unionRect(targets.map((x) => x.rect));
-        const insets = readInsets(tour.dom.root);
-        const below = vh - EDGE - insets.bottom - (u.bottom + HOLE_PAD + GAP);
-        const above = u.top - HOLE_PAD - GAP - EDGE - insets.top;
-        if (below >= cardH || above >= cardH) break;
-        if (!makeRoomForCard(targets, cardH, vh)) break;
-        targets = resolveTargets(step);
-      }
+    ({ spec, targets } = resolveTargets(step));
+    for (let i = 0; i < 2; i += 1) {
+      const cardH = tour.dom.card.offsetHeight;
+      const u = unionRect(targets.map((x) => x.rect));
+      const insets = readInsets(tour.dom.root);
+      const below = vh - EDGE - insets.bottom - (u.bottom + HOLE_PAD + GAP);
+      const above = u.top - HOLE_PAD - GAP - EDGE - insets.top;
+      if (below >= cardH || above >= cardH) break;
+      if (!makeRoomForCard(targets, cardH, vh)) break;
+      ({ spec, targets } = resolveTargets(step));
     }
   }
 
-  drawSpotlight(targets, vw, vh);
-  placeCard(step, targets, vw, vh);
+  const holesList = placeAndComputeHoles(spec, targets, vw, vh);
+  drawSpotlight(holesList, vw, vh);
+  drawBlockers(holesList, vw, vh, Boolean(spec.force));
   tour.signature = signature(targets, vw, vh);
 }
 
 function signature(targets, vw, vh) {
-  return `${vw}x${vh}|${targets
+  const targetSig = targets
     .map((x) => `${Math.round(x.rect.left)},${Math.round(x.rect.top)},${Math.round(x.rect.width)},${Math.round(x.rect.height)}`)
-    .join(';')}`;
+    .join(';');
+  return `${vw}x${vh}|${targetSig}`;
 }
 
+// ---------------------------------------------------------------------------
+// Kort-oppdateringar (hint, sjekkliste, knappar)
+// ---------------------------------------------------------------------------
+
+function setCardBody(text) {
+  if (!tour) return;
+  tour.dom.body.textContent = text;
+}
+
+function showHint(text, actionBtn = null) {
+  if (!tour) return;
+  const { hint } = tour.dom;
+  hint.replaceChildren();
+  if (!text) {
+    hint.hidden = true;
+    scheduleRelayout();
+    return;
+  }
+  const p = document.createElement('span');
+  p.textContent = text;
+  hint.appendChild(p);
+  if (actionBtn) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'kt-hint-btn';
+    btn.dataset.ktAction = actionBtn.action;
+    btn.textContent = actionBtn.label;
+    btn.addEventListener('click', actionBtn.onClick);
+    hint.appendChild(btn);
+  }
+  hint.hidden = false;
+  scheduleRelayout();
+}
+
+function renderChecklist(items) {
+  if (!tour) return;
+  const { checklist } = tour.dom;
+  checklist.replaceChildren();
+  if (!items || items.length === 0) {
+    checklist.hidden = true;
+    return;
+  }
+  items.forEach((item) => {
+    const li = document.createElement('li');
+    li.className = `kt-check-item${item.done ? ' is-done' : ''}`;
+    li.dataset.task = item.id;
+    const icon = document.createElement('span');
+    icon.className = 'kt-check-icon';
+    icon.textContent = item.done ? '✓' : '○';
+    const label = document.createElement('span');
+    label.textContent = item.label;
+    li.append(icon, label);
+    checklist.appendChild(li);
+  });
+  checklist.hidden = false;
+}
+
+function setStepReadyToAdvance(ready) {
+  if (!tour) return;
+  tour.stepDone = Boolean(ready);
+  tour.dom.nextBtn.disabled = !tour.stepDone;
+}
+
+// ---------------------------------------------------------------------------
+// Steg-logikk for dei 20 interaktive stega
+// ---------------------------------------------------------------------------
+
+function setupStepController(step) {
+  const cleanups = [];
+  const adapter = tour.adapter;
+  const indexOfCurrent = tour.index;
+  let completed = false;
+
+  const on = (target, eventName, handler, options) => {
+    if (!target) return;
+    target.addEventListener(eventName, handler, options);
+    cleanups.push(() => target.removeEventListener(eventName, handler, options));
+  };
+
+  const observe = (target, options, cb) => {
+    if (!target || typeof MutationObserver === 'undefined') return;
+    const obs = new MutationObserver(cb);
+    obs.observe(target, options);
+    cleanups.push(() => obs.disconnect());
+  };
+
+  const completeAndAdvance = (delayMs = 0) => {
+    if (!tour || tour.index !== indexOfCurrent || completed) return;
+    completed = true;
+    tour.completedStepIds.add(step.id);
+    setStepReadyToAdvance(true);
+    if (delayMs > 0) {
+      const tid = window.setTimeout(() => {
+        if (tour && tour.index === indexOfCurrent) goNext({ forceAllowed: true });
+      }, delayMs);
+      cleanups.push(() => window.clearTimeout(tid));
+    } else {
+      goNext({ forceAllowed: true });
+    }
+  };
+
+  const defaultReady = !step.force || tour.completedStepIds.has(step.id);
+  setStepReadyToAdvance(defaultReady);
+
+  switch (step.id) {
+    case 'login': {
+      closeSpeciesGroupMenu();
+      adapter?.closeSheet?.();
+      break;
+    }
+
+    case 'species-group': {
+      const getPhaseTarget = () =>
+        isSpeciesGroupMenuOpen()
+          ? { groups: [['.species-group-menu-list']], fallback: ['.species-group-menu'] }
+          : { groups: [['#species-group-trigger']], fallback: ['.header-actions'] };
+
+      const syncUi = () => {
+        const open = isSpeciesGroupMenuOpen();
+        setCardBody(open ? t('tour.step.species-group.body_reorder') : t('tour.step.species-group.body'));
+        scheduleRelayout();
+      };
+
+      const menu = document.querySelector('.species-group-menu');
+      observe(menu, { attributes: true, attributeFilter: ['class', 'style'] }, syncUi);
+      on(document.getElementById('species-group-trigger'), 'click', () => window.setTimeout(syncUi, 20));
+      on(document, 'speciesgroup:reordered', () => completeAndAdvance(120));
+      syncUi();
+
+      return {
+        getTargetSpec: getPhaseTarget,
+        cleanup: () => cleanups.forEach((fn) => fn()),
+      };
+    }
+
+    case 'pick-birds': {
+      const menu = document.querySelector('.species-group-menu');
+      const trigger = document.getElementById('species-group-trigger');
+      if (!isSpeciesGroupMenuOpen() && trigger) {
+        trigger.click();
+      }
+      const birdItem = document.querySelector('.species-group-menu-item[data-group-id="8"]');
+      if (birdItem && typeof birdItem.scrollIntoView === 'function') {
+        try {
+          birdItem.scrollIntoView({ block: 'nearest' });
+        } catch (_) {}
+      }
+      const finishPick = () => {
+        closeSpeciesGroupMenu();
+        completeAndAdvance(100);
+      };
+      on(document, 'speciesgroup:tour-selected', (e) => {
+        if (!e.detail?.groupId || String(e.detail.groupId) === '8') finishPick();
+      });
+      on(birdItem, 'click', (e) => {
+        if (e.target?.closest?.('.species-group-checkbox') || birdItem.querySelector('.species-group-checkbox')) return;
+        finishPick();
+      });
+      on(menu, 'change', (e) => {
+        const cb = e.target?.closest?.('.species-group-checkbox');
+        if (cb && cb.dataset.groupId === '8' && cb.checked) finishPick();
+      });
+      break;
+    }
+
+    case 'gps': {
+      closeSpeciesGroupMenu();
+      adapter?.closeSheet?.();
+      adapter?.closeKeyboard?.();
+      let gpsTimeout = null;
+      let triggered = false;
+
+      const showGpsFallback = () => {
+        window.clearTimeout(gpsTimeout);
+        showHint(t('tour.demo_gps_failed'), {
+          action: 'demo-gps',
+          label: t('tour.demo_gps_btn'),
+          onClick: () => {
+            adapter?.applyDemoPosition?.();
+            completeAndAdvance(80);
+          },
+        });
+      };
+
+      cleanups.push(() => window.clearTimeout(gpsTimeout));
+
+      on(document.getElementById('felt-mini-map-recenter'), 'click', () => {
+        if (triggered) return;
+        triggered = true;
+        setCardBody(t('tour.step.gps.body_waiting'));
+        gpsTimeout = window.setTimeout(showGpsFallback, GPS_FALLBACK_TIMEOUT_MS);
+      });
+
+      on(document, 'felt:gps-located', () => {
+        window.clearTimeout(gpsTimeout);
+        const spinner = document.getElementById('felt-mini-map-spinner');
+        if (!spinner || spinner.hidden) {
+          adapter?.ensureDemoSitesAroundPosition?.();
+        }
+        completeAndAdvance(120);
+      });
+
+      on(document, 'felt:gps-failed', showGpsFallback);
+      break;
+    }
+
+    case 'select-site': {
+      closeSpeciesGroupMenu();
+      adapter?.prepareSiteStep?.();
+
+      const getSiteTarget = () =>
+        isSheetOpen('is-site')
+          ? { groups: [['#felt-sheet']], fallback: ['#felt-location-map-card'] }
+          : { groups: [['#felt-location-map-card']], fallback: ['#loc-pinned', '#felt-site-empty-card'] };
+
+      const sheet = document.getElementById('felt-sheet');
+      const backdrop = document.getElementById('felt-sheet-backdrop');
+      observe(sheet, { attributes: true, attributeFilter: ['class'] }, () => scheduleRelayout());
+      observe(backdrop, { attributes: true, attributeFilter: ['hidden'] }, () => scheduleRelayout());
+      on(document, 'lokalitet:valgt', () => {
+        adapter?.closeSheet?.();
+        completeAndAdvance(120);
+      });
+
+      return {
+        getTargetSpec: getSiteTarget,
+        cleanup: () => cleanups.forEach((fn) => fn()),
+      };
+    }
+
+    case 'select-species': {
+      closeSpeciesGroupMenu();
+      adapter?.closeSheet?.();
+      const preserveIfCompleted = tour.completedStepIds.has('select-species');
+      adapter?.prepareSpeciesStep?.({ preserveIfCompleted });
+
+      const finishSpecies = () => {
+        adapter?.closeKeyboard?.();
+        completeAndAdvance(120);
+      };
+
+      const resultsEl = document.getElementById('results');
+      const thumbKbEl = document.getElementById('felt-thumb-kb');
+      observe(resultsEl, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'hidden'] }, () => {
+        scheduleRelayout();
+      });
+      observe(thumbKbEl, { attributes: true, attributeFilter: ['hidden'] }, () => {
+        scheduleRelayout();
+      });
+      observe(document.body, { attributes: true, attributeFilter: ['class'] }, () => {
+        scheduleRelayout();
+      });
+
+      on(document, 'species:selected', () => {
+        finishSpecies();
+      });
+      on(resultsEl, 'click', (e) => {
+        if (!e.target?.closest?.('.result-item')) return;
+        window.setTimeout(() => {
+          const searchInput = document.getElementById('search');
+          if (adapter?.hasSelectedSpecies?.() || searchInput?.classList?.contains('species-selected')) {
+            finishSpecies();
+          }
+        }, 40);
+      });
+      break;
+    }
+
+    case 'activities': {
+      adapter?.closeSheet?.();
+      adapter?.closeKeyboard?.();
+      adapter?.ensureSixPillsForStep6?.();
+
+      const tasks = {
+        sameRow: tour.completedStepIds.has('activities'),
+        crossRow: tour.completedStepIds.has('activities'),
+        scroll: tour.completedStepIds.has('activities'),
+      };
+
+      const renderTasks = () => {
+        renderChecklist([
+          { id: 'same-row', label: t('tour.step.activities.task_same_row'), done: tasks.sameRow },
+          { id: 'cross-row', label: t('tour.step.activities.task_cross_row'), done: tasks.crossRow },
+          { id: 'scroll', label: t('tour.step.activities.task_scroll'), done: tasks.scroll },
+        ]);
+        scheduleRelayout();
+      };
+
+      const maybeFinish = () => {
+        renderTasks();
+        if (tasks.sameRow && tasks.crossRow && tasks.scroll) {
+          completeAndAdvance(420);
+        }
+      };
+
+      on(document, 'felt:activity-reordered', (e) => {
+        const d = e.detail || {};
+        if (d.sameRow) tasks.sameRow = true;
+        if (d.crossRow) tasks.crossRow = true;
+        if (!d.sameRow && !d.crossRow) tasks.sameRow = true;
+        maybeFinish();
+      });
+
+      on(document, 'felt:activity-scrolled', () => {
+        if (!tasks.scroll) {
+          tasks.scroll = true;
+          maybeFinish();
+        }
+      });
+
+      const grid = document.getElementById('felt-activity-grid');
+      if (grid) {
+        on(
+          grid,
+          'scroll',
+          (e) => {
+            const row = e.target?.closest?.('.felt-activity-row');
+            if (row && (row.scrollLeft || 0) > 6 && !tasks.scroll) {
+              tasks.scroll = true;
+              maybeFinish();
+            }
+          },
+          true,
+        );
+      }
+
+      renderTasks();
+      break;
+    }
+
+    case 'open-extra': {
+      const extraModal = document.getElementById('extra-fields-modal');
+      observe(extraModal, { attributes: true, attributeFilter: ['style', 'hidden'] }, () => {
+        if (isExtraModalOpen()) completeAndAdvance(100);
+      });
+      on(document.getElementById('felt-btn-extra'), 'click', () => {
+        window.setTimeout(() => {
+          if (isExtraModalOpen()) completeAndAdvance(80);
+        }, 50);
+      });
+      break;
+    }
+
+    case 'hide-until': {
+      if (!isExtraModalOpen()) document.getElementById('felt-btn-extra')?.click();
+      const target = targetHideUntilDate();
+      setCardBody(t('tour.step.hide-until.body', { date: target.date, iso: target.iso }));
+
+      const input = document.getElementById('extra-hide-until');
+      if (input && typeof input.scrollIntoView === 'function') {
+        try {
+          input.scrollIntoView({ block: 'center' });
+        } catch (_) {}
+      }
+
+      const checkDate = () => {
+        const val = (input?.value || '').trim();
+        if (!val) {
+          showHint('');
+          return;
+        }
+        if (val === target.iso) {
+          showHint('');
+          completeAndAdvance(150);
+        } else {
+          showHint(t('tour.hide_until_wrong', { chosen: formatIsoToNb(val), date: target.date }));
+        }
+      };
+
+      on(input, 'input', checkDate);
+      on(input, 'change', checkDate);
+      if (input && input.value === target.iso) completeAndAdvance(80);
+      break;
+    }
+
+    case 'scroll-close-extra': {
+      if (!isExtraModalOpen()) document.getElementById('felt-btn-extra')?.click();
+      const scrollBody = document.getElementById('extra-fields-scroll-body');
+      const extraModal = document.getElementById('extra-fields-modal');
+      const closeBtn = document.getElementById('extra-fields-close-btn');
+      let phaseB = !scrollBody || scrollBody.scrollHeight <= scrollBody.clientHeight + 8;
+
+      const updatePhase = () => {
+        setCardBody(phaseB ? t('tour.step.scroll-close-extra.body_close') : t('tour.step.scroll-close-extra.body'));
+        scheduleRelayout();
+      };
+
+      const checkScroll = () => {
+        if (phaseB || !scrollBody) return;
+        const atBottom = scrollBody.scrollTop + scrollBody.clientHeight >= scrollBody.scrollHeight - 16;
+        if (atBottom) {
+          phaseB = true;
+          updatePhase();
+        }
+      };
+
+      if (!phaseB && scrollBody) {
+        scrollBody.scrollTop = 0;
+        on(scrollBody, 'scroll', checkScroll);
+      }
+
+      observe(extraModal, { attributes: true, attributeFilter: ['style', 'hidden'] }, () => {
+        if (!isExtraModalOpen()) completeAndAdvance(80);
+      });
+      on(closeBtn, 'click', () => {
+        window.setTimeout(() => {
+          if (!isExtraModalOpen()) completeAndAdvance(60);
+        }, 40);
+      });
+
+      updatePhase();
+      return {
+        getTargetSpec: () =>
+          phaseB
+            ? { groups: [['#extra-fields-close-btn']], fallback: ['#extra-fields-modal > div'] }
+            : { groups: [['#extra-fields-scroll-body']], cardOverlay: 'top-scroll', fallback: ['#extra-fields-modal > div'] },
+        cleanup: () => cleanups.forEach((fn) => fn()),
+      };
+    }
+
+    case 'register-obs': {
+      const extraModal = document.getElementById('extra-fields-modal');
+      if (extraModal && isExtraModalOpen()) extraModal.style.display = 'none';
+      const initialCount = adapter?.getObservationCount?.() ?? document.querySelectorAll('#obs-list .delete-obs-btn').length;
+      if (typeof adapter?.prepareRegisterObsStep === 'function') {
+        adapter.prepareRegisterObsStep();
+      } else {
+        adapter?.ensureDemoSpeciesSelected?.();
+      }
+      const checkRegistered = () => {
+        const currentCount = adapter?.getObservationCount?.() ?? document.querySelectorAll('#obs-list .delete-obs-btn').length;
+        if (currentCount > initialCount) {
+          completeAndAdvance(140);
+        }
+      };
+      on(document, 'observation:committed', () => completeAndAdvance(140));
+      observe(document.getElementById('obs-list'), { childList: true, subtree: true }, checkRegistered);
+      on(document.getElementById('felt-activity-grid'), 'click', () => {
+        window.setTimeout(checkRegistered, 40);
+      });
+      break;
+    }
+
+    case 'open-list': {
+      adapter?.closeKeyboard?.();
+      const sheet = document.getElementById('felt-sheet');
+      const backdrop = document.getElementById('felt-sheet-backdrop');
+      const checkOpen = () => {
+        if (isSheetOpen('is-list')) completeAndAdvance(100);
+      };
+      observe(sheet, { attributes: true, attributeFilter: ['class'] }, checkOpen);
+      observe(backdrop, { attributes: true, attributeFilter: ['hidden'] }, checkOpen);
+      on(document.querySelector('[data-felt-nav="list"]'), 'click', () => window.setTimeout(checkOpen, 40));
+      if (isSheetOpen('is-list')) checkOpen();
+      break;
+    }
+
+    case 'demo-list': {
+      adapter?.openListSheet?.();
+      adapter?.populateDemoObservations20?.();
+      const sheetBody = document.querySelector('#felt-sheet .felt-sheet-body');
+      if (sheetBody) sheetBody.scrollTop = 0;
+      return {
+        getTargetSpec: () => ({
+          groups: [['#felt-sheet-header', '#obs-list-toolbar', '#obs-list']],
+          cardOverlay: 'bottom-clip',
+          fallback: ['#felt-sheet'],
+        }),
+        cleanup: () => cleanups.forEach((fn) => fn()),
+      };
+    }
+
+    case 'delete-one': {
+      adapter?.openListSheet?.();
+      if ((adapter?.getObservationCount?.() ?? 0) === 0) {
+        adapter?.populateDemoObservations20?.();
+      }
+      const initialCount = adapter?.getObservationCount?.() ?? document.querySelectorAll('#obs-list .delete-obs-btn').length;
+      const firstDel = document.querySelector('#obs-list .delete-obs-btn');
+      if (firstDel && typeof firstDel.scrollIntoView === 'function') {
+        try {
+          firstDel.scrollIntoView({ block: 'center' });
+        } catch (_) {}
+      }
+      const checkDeleted = () => {
+        const currentCount = adapter?.getObservationCount?.() ?? document.querySelectorAll('#obs-list .delete-obs-btn').length;
+        if (currentCount < initialCount) {
+          adapter?.refreshListTitle?.();
+          completeAndAdvance(140);
+        }
+      };
+      observe(document.getElementById('obs-list'), { childList: true, subtree: true }, checkDeleted);
+      on(document.getElementById('obs-list'), 'click', () => window.setTimeout(checkDeleted, 40));
+      break;
+    }
+
+    case 'scroll-send': {
+      adapter?.openListSheet?.();
+      const sheetBody = document.querySelector('#felt-sheet .felt-sheet-body');
+      const sendSection = document.querySelector('.section-handlinger');
+      let phaseB = Boolean(!sheetBody || sheetBody.scrollHeight <= sheetBody.clientHeight + 8 || tour.completedStepIds.has('scroll-send'));
+
+      const syncPhase = () => {
+        setCardBody(phaseB ? t('tour.step.scroll-send.body_explain') : t('tour.step.scroll-send.body'));
+        setStepReadyToAdvance(phaseB);
+        scheduleRelayout();
+      };
+
+      const checkScrolledToSend = () => {
+        if (phaseB || !sheetBody) return;
+        const atBottom = sheetBody.scrollTop + sheetBody.clientHeight >= sheetBody.scrollHeight - 80;
+        let sendVisible = false;
+        if (sendSection && isVisible(sendSection)) {
+          const r = sendSection.getBoundingClientRect();
+          const { h: vh } = viewportSize();
+          sendVisible = r.top < vh - 80 && r.bottom <= vh + 24;
+        }
+        if (atBottom || sendVisible) {
+          phaseB = true;
+          tour.completedStepIds.add('scroll-send');
+          syncPhase();
+        }
+      };
+
+      if (!phaseB && sheetBody) {
+        on(sheetBody, 'scroll', checkScrolledToSend);
+      }
+
+      syncPhase();
+      return {
+        getTargetSpec: () =>
+          phaseB
+            ? { force: false, groups: [['.section-handlinger']], fallback: ['#felt-sheet'] }
+            : { force: true, groups: [['.felt-sheet-body']], cardOverlay: 'top-scroll', fallback: ['.section-handlinger', '#felt-sheet'] },
+        cleanup: () => cleanups.forEach((fn) => fn()),
+      };
+    }
+
+    case 'clear-list': {
+      adapter?.openListSheet?.();
+      const sheetBody = document.querySelector('#felt-sheet .felt-sheet-body');
+      if (sheetBody) sheetBody.scrollTop = sheetBody.scrollHeight;
+      const clearBtn = document.getElementById('clear-btn');
+      if (clearBtn && typeof clearBtn.scrollIntoView === 'function') {
+        try {
+          clearBtn.scrollIntoView({ block: 'center' });
+        } catch (_) {}
+      }
+
+      const syncClearUi = () => {
+        const confirmOpen = isConfirmModalOpen();
+        setCardBody(confirmOpen ? t('tour.step.clear-list.body_confirm') : t('tour.step.clear-list.body'));
+        const count = adapter?.getObservationCount?.() ?? document.querySelectorAll('#obs-list .delete-obs-btn').length;
+        if (count === 0) {
+          adapter?.refreshListTitle?.();
+          completeAndAdvance(140);
+          return;
+        }
+        scheduleRelayout();
+      };
+
+      observe(document.body, { childList: true }, syncClearUi);
+      observe(document.getElementById('obs-list'), { childList: true, subtree: true }, syncClearUi);
+      on(document, 'click', (e) => {
+        if (e.target?.closest?.('#clear-btn, #clear-observations-confirm-modal button')) {
+          window.setTimeout(syncClearUi, 40);
+        }
+      });
+
+      syncClearUi();
+      return {
+        getTargetSpec: () =>
+          isConfirmModalOpen()
+            ? {
+                groups: [['#clear-observations-confirm-modal [data-confirm-action="ok"]']],
+                fallback: ['#clear-observations-confirm-modal'],
+              }
+            : {
+                groups: [['#clear-btn']],
+                fallback: ['.section-handlinger', '#felt-sheet'],
+              },
+        cleanup: () => cleanups.forEach((fn) => fn()),
+      };
+    }
+
+    case 'voice': {
+      adapter?.closeSheet?.();
+      adapter?.closeKeyboard?.();
+      break;
+    }
+
+    case 'open-menu': {
+      adapter?.closeSheet?.();
+      adapter?.closeKeyboard?.();
+      const sheet = document.getElementById('felt-sheet');
+      const backdrop = document.getElementById('felt-sheet-backdrop');
+      const checkOpen = () => {
+        if (isSheetOpen('is-menu') || isVisible(document.querySelector('#felt-sheet-body a[href="/settings.html"]'))) {
+          completeAndAdvance(100);
+        }
+      };
+      observe(sheet, { attributes: true, attributeFilter: ['class'] }, checkOpen);
+      observe(backdrop, { attributes: true, attributeFilter: ['hidden'] }, checkOpen);
+      on(document.querySelector('[data-felt-nav="menu"]'), 'click', () => window.setTimeout(checkOpen, 40));
+      if (isSheetOpen('is-menu')) checkOpen();
+      break;
+    }
+
+    case 'settings-info': {
+      adapter?.openMenuSheet?.();
+      const settingsLink = document.querySelector('#felt-sheet-body a[href="/settings.html"]');
+      if (settingsLink && typeof settingsLink.scrollIntoView === 'function') {
+        try {
+          settingsLink.scrollIntoView({ block: 'center' });
+        } catch (_) {}
+      }
+      break;
+    }
+
+    case 'finish': {
+      adapter?.openMenuSheet?.();
+      markOnboardingDone();
+      const settingsLink = document.querySelector('#felt-sheet-body a[href="/settings.html"]');
+      if (settingsLink && typeof settingsLink.scrollIntoView === 'function') {
+        try {
+          settingsLink.scrollIntoView({ block: 'center' });
+        } catch (_) {}
+      }
+      on(settingsLink, 'click', () => {
+        if (!tour) return;
+        tour.completedStepIds.add('finish');
+        closeTour({ fromFinishNavigation: true });
+      });
+      break;
+    }
+
+    default:
+      break;
+  }
+
+  return { cleanup: () => cleanups.forEach((fn) => fn()) };
+}
+
+// ---------------------------------------------------------------------------
+// Steg-navigasjon
+// ---------------------------------------------------------------------------
+
 function showStep(index) {
+  if (!tour) return;
+  if (tour.stepRuntime?.cleanup) {
+    tour.stepRuntime.cleanup();
+    tour.stepRuntime = null;
+  }
+
   const total = TOUR_STEPS.length;
-  tour.index = Math.min(Math.max(index, 0), total - 1);
+  tour.index = clamp(index, 0, total - 1);
   const step = TOUR_STEPS[tour.index];
   const d = tour.dom;
   const isFirst = tour.index === 0;
@@ -656,27 +1396,41 @@ function showStep(index) {
   d.counter.setAttribute('aria-label', t('tour.step_aria', { n: tour.index + 1, total }));
   d.title.textContent = t(`tour.step.${step.id}.title`);
   d.body.textContent = t(`tour.step.${step.id}.body`);
+  d.badge.textContent = t('tour.force_badge');
+  d.badge.hidden = !step.force;
+
+  d.checklist.replaceChildren();
+  d.checklist.hidden = true;
+  d.hint.replaceChildren();
+  d.hint.hidden = true;
+
   d.skipBtn.textContent = t('tour.skip');
   d.prevBtn.textContent = t('tour.prev');
   d.nextBtn.textContent = isLast ? t('tour.done') : t('tour.next');
   d.prevBtn.disabled = isFirst;
-  d.skipBtn.hidden = isLast;
+  d.skipBtn.hidden = false;
 
-  // Restart animasjonen slik at boksen "poppar" for kvart steg.
+  tour.stepRuntime = setupStepController(step);
+
   d.card.classList.remove('kt-card-in');
   void d.card.offsetWidth;
   d.card.classList.add('kt-card-in');
 
   layout({ allowScroll: true });
-  d.nextBtn.focus({ preventScroll: true });
+  if (!d.nextBtn.disabled) {
+    d.nextBtn.focus({ preventScroll: true });
+  } else {
+    d.skipBtn.focus({ preventScroll: true });
+  }
 }
 
-// ---------------------------------------------------------------------------
-// Hendingar
-// ---------------------------------------------------------------------------
-
-function goNext() {
+function goNext({ forceAllowed = false } = {}) {
   if (!tour) return;
+  const step = TOUR_STEPS[tour.index];
+  if (!forceAllowed && step.force && !tour.stepDone && tour.dom.nextBtn.disabled) {
+    nudgeRings();
+    return;
+  }
   if (tour.index >= TOUR_STEPS.length - 1) closeTour();
   else showStep(tour.index + 1);
 }
@@ -693,20 +1447,39 @@ function onKeydown(e) {
     e.stopPropagation();
     closeTour();
   } else if (e.key === 'ArrowRight') {
+    const tag = e.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     e.preventDefault();
     e.stopPropagation();
     goNext();
   } else if (e.key === 'ArrowLeft') {
+    const tag = e.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     e.preventDefault();
     e.stopPropagation();
     goPrev();
   } else if (e.key === 'Tab') {
     const buttons = Array.from(tour.dom.card.querySelectorAll('button')).filter((b) => !b.disabled && !b.hidden);
     if (buttons.length === 0) return;
+    if (!tour.dom.card.contains(document.activeElement)) return;
     const i = buttons.indexOf(document.activeElement);
     e.preventDefault();
     const nextI = e.shiftKey ? (i <= 0 ? buttons.length - 1 : i - 1) : i === buttons.length - 1 ? 0 : i + 1;
     buttons[nextI].focus();
+  }
+}
+
+function onDocumentClickGuard(e) {
+  if (!tour) return;
+  const target = e.target;
+  if (!target || typeof target.closest !== 'function') return;
+  const blocked = target.closest(
+    '#ao-login-cta, #share-btn, #tidligere-sendt-link, #mine-delinger-link, #copy-btn, #export-btn, #copy-open-btn, #copy-ao3-btn, #ao-direct-btn',
+  );
+  if (blocked) {
+    e.preventDefault();
+    e.stopPropagation();
+    showHint(t('tour.demo_send_blocked'));
   }
 }
 
@@ -729,21 +1502,27 @@ export function isTourActive() {
 
 /**
  * Start omvisinga. Gir false dersom ho allereie er open eller sida manglar DOM.
- * @param {{startAt?: number}} [opts]
+ * @param {{startAt?: number, adapter?: object}} [opts]
  */
-export function startTour({ startAt = 0 } = {}) {
+export function startTour({ startAt = 0, adapter = registeredAdapter } = {}) {
   if (tour || typeof document === 'undefined' || !document.body) return false;
   window.clearTimeout(startTimer);
 
-  // Unngå at iOS/Android held eit tastatur oppe bak overlegget.
   if (document.activeElement && typeof document.activeElement.blur === 'function') {
     document.activeElement.blur();
   }
+
+  document.body.dataset.kryssTour = '1';
+  adapter?.backupUserState?.();
 
   const dom = buildDom();
   tour = {
     index: 0,
     dom,
+    adapter: adapter || null,
+    stepRuntime: null,
+    stepDone: false,
+    completedStepIds: new Set(),
     signature: '',
     previousFocus: document.activeElement,
     watch: null,
@@ -752,18 +1531,19 @@ export function startTour({ startAt = 0 } = {}) {
 
   dom.skipBtn.addEventListener('click', () => closeTour());
   dom.prevBtn.addEventListener('click', goPrev);
-  dom.nextBtn.addEventListener('click', goNext);
+  dom.nextBtn.addEventListener('click', () => goNext());
   document.addEventListener('keydown', onKeydown, true);
+  document.addEventListener('click', onDocumentClickGuard, true);
   window.addEventListener('resize', scheduleRelayout);
   window.addEventListener('orientationchange', scheduleRelayout);
   window.addEventListener('scroll', scheduleRelayout, true);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleRelayout);
 
-  // Fangar layoutskift som ikkje gir hendingar (t.d. at kartet eller lista oppdaterer seg).
   tour.watch = window.setInterval(() => {
     if (!tour) return;
     const { w, h } = viewportSize();
-    const sig = signature(resolveTargets(TOUR_STEPS[tour.index]), w, h);
+    const { targets } = resolveTargets(TOUR_STEPS[tour.index]);
+    const sig = signature(targets, w, h);
     if (sig !== tour.signature) layout();
   }, WATCH_MS);
 
@@ -771,24 +1551,38 @@ export function startTour({ startAt = 0 } = {}) {
   return true;
 }
 
-/** Lukk omvisinga. Å lukke (ferdig, hopp over eller Escape) tel alltid som sett. */
-export function closeTour() {
+/**
+ * Lukk omvisinga og gjenopprett brukaren sin ekte tilstand.
+ * Å lukka (ferdig, hopp over eller Escape) markerer alltid omvisinga som sett.
+ */
+export function closeTour({ fromFinishNavigation = false } = {}) {
   if (!tour) return;
-  const { dom, watch, previousFocus } = tour;
-  window.clearInterval(watch);
+  const activeTour = tour;
+  tour = null;
+
+  if (activeTour.stepRuntime?.cleanup) {
+    activeTour.stepRuntime.cleanup();
+  }
+  window.clearInterval(activeTour.watch);
   window.cancelAnimationFrame(relayoutFrame);
   relayoutFrame = 0;
+
   document.removeEventListener('keydown', onKeydown, true);
+  document.removeEventListener('click', onDocumentClickGuard, true);
   window.removeEventListener('resize', scheduleRelayout);
   window.removeEventListener('orientationchange', scheduleRelayout);
   window.removeEventListener('scroll', scheduleRelayout, true);
   if (window.visualViewport) window.visualViewport.removeEventListener('resize', scheduleRelayout);
-  dom.root.remove();
-  tour = null;
+
+  activeTour.dom.root.remove();
+  delete document.body.dataset.kryssTour;
   markOnboardingDone();
-  if (previousFocus && previousFocus.isConnected && typeof previousFocus.focus === 'function') {
+
+  activeTour.adapter?.restoreUserState?.();
+
+  if (!fromFinishNavigation && activeTour.previousFocus && activeTour.previousFocus.isConnected && typeof activeTour.previousFocus.focus === 'function') {
     try {
-      previousFocus.focus({ preventScroll: true });
+      activeTour.previousFocus.focus({ preventScroll: true });
     } catch (e) {
       /* ignorer */
     }
@@ -799,7 +1593,6 @@ export function closeTour() {
 // Oppstart
 // ---------------------------------------------------------------------------
 
-/** Blokkerer noko anna sida no (splash, ark, dialog)? Då ventar me. */
 function pageIsBusy() {
   if (document.visibilityState === 'hidden') return true;
   if (document.getElementById('kryss-launch-splash')) return true;
@@ -816,7 +1609,6 @@ function pageIsReady() {
   return Boolean(nav && grid && isVisible(nav) && isVisible(grid));
 }
 
-/** Køyr `fn` så snart sida er klar og ledig. Gir opp etter `timeoutMs`. */
 function whenIdle(fn, { timeoutMs = 20000, stableChecks = 2 } = {}) {
   window.clearInterval(autoTimer);
   const startedAt = Date.now();
@@ -844,18 +1636,25 @@ function isJsdom() {
 /**
  * Kobl på «Start omvising» (hending frå Meny) og opne omvisinga automatisk ved
  * første besøk. Trygt å kalle fleire gongar.
- * @param {{autoStart?: boolean}} [opts]
+ * @param {{autoStart?: boolean, adapter?: object}} [opts]
  */
-export function initOnboardingTour({ autoStart = true } = {}) {
+export function initOnboardingTour({ autoStart = true, adapter = null } = {}) {
+  if (adapter) registeredAdapter = adapter;
   if (typeof document === 'undefined') return;
+
+  if (!pagehideReady && typeof window !== 'undefined') {
+    pagehideReady = true;
+    window.addEventListener('pagehide', () => {
+      if (tour) closeTour();
+    });
+  }
 
   if (!listenersReady) {
     listenersReady = true;
     document.addEventListener(TOUR_START_EVENT, () => {
-      // Menyarket lukkar seg med ein animasjon; vent til det er vekke.
       window.clearTimeout(startTimer);
       startTimer = window.setTimeout(() => {
-        whenIdle(() => startTour(), { timeoutMs: 5000, stableChecks: 1 });
+        whenIdle(() => startTour({ adapter: registeredAdapter }), { timeoutMs: 5000, stableChecks: 1 });
       }, 150);
     });
   }
@@ -863,8 +1662,7 @@ export function initOnboardingTour({ autoStart = true } = {}) {
   if (autoStart && !isJsdom() && !hasCompletedOnboarding()) {
     whenIdle(() => {
       if (hasCompletedOnboarding()) return;
-      markOnboardingDone();
-      startTour();
+      startTour({ adapter: registeredAdapter });
     });
   }
 }

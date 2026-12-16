@@ -1902,7 +1902,7 @@ body.theme-light #search:disabled::placeholder {
         box-sizing: border-box;
         /* Safe-area-innrykk blir lesne av JS slik at boksen aldri hamnar under hakk/hjem-indikator. */
         padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
-        touch-action: none;
+        pointer-events: none;
         overscroll-behavior: contain;
         -webkit-tap-highlight-color: transparent;
       }
@@ -1914,6 +1914,7 @@ body.theme-light #search:disabled::placeholder {
       .kt-dim {
         position: absolute;
         inset: 0;
+        z-index: 1;
         width: 100%;
         height: 100%;
         display: block;
@@ -1924,9 +1925,24 @@ body.theme-light #search:disabled::placeholder {
         fill: rgba(2, 6, 23, 0.78);
       }
 
+      .kt-blockers {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        pointer-events: none;
+      }
+
+      .kt-blocker {
+        position: absolute;
+        pointer-events: auto;
+        touch-action: none;
+        background: transparent;
+      }
+
       .kt-rings {
         position: absolute;
         inset: 0;
+        z-index: 3;
         pointer-events: none;
       }
 
@@ -1941,8 +1957,16 @@ body.theme-light #search:disabled::placeholder {
         animation: kt-pulse 2s ease-in-out infinite;
       }
 
+      .kt-ring.is-nudge {
+        border-color: #f59e0b;
+        animation: kt-nudge 0.36s ease-out;
+      }
+
       .kt-card {
         position: absolute;
+        z-index: 4;
+        pointer-events: auto;
+        touch-action: pan-y;
         box-sizing: border-box;
         display: flex;
         flex-direction: column;
@@ -2023,6 +2047,7 @@ body.theme-light #search:disabled::placeholder {
       .kt-arrows {
         position: absolute;
         inset: 0;
+        z-index: 5;
         width: 100%;
         height: 100%;
         display: block;
@@ -2066,7 +2091,8 @@ body.theme-light #search:disabled::placeholder {
       .kt-head {
         display: flex;
         align-items: center;
-        gap: 10px;
+        flex-wrap: wrap;
+        gap: 8px;
         margin-bottom: 6px;
       }
 
@@ -2083,14 +2109,99 @@ body.theme-light #search:disabled::placeholder {
 
       .kt-title {
         margin: 0;
-        font-size: 1.05rem;
+        font-size: 1.02rem;
         line-height: 1.25;
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+
+      .kt-badge {
+        flex: 0 0 auto;
+        margin-left: auto;
+        padding: 2px 8px;
+        border-radius: 999px;
+        border: 1px solid rgba(59, 130, 246, 0.45);
+        background: rgba(59, 130, 246, 0.16);
+        color: #93c5fd;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+      }
+
+      body.theme-light .kt-badge {
+        color: #1d4ed8;
+        background: rgba(37, 99, 235, 0.12);
+        border-color: rgba(37, 99, 235, 0.35);
       }
 
       .kt-body {
         margin: 0;
         font-size: 0.92rem;
         line-height: 1.45;
+      }
+
+      .kt-checklist {
+        list-style: none;
+        margin: 8px 0 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+
+      .kt-check-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 7px;
+        padding: 5px 8px;
+        border-radius: 8px;
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        background: rgba(148, 163, 184, 0.08);
+        font-size: 0.84rem;
+        line-height: 1.3;
+      }
+
+      .kt-check-item.is-done {
+        border-color: rgba(34, 197, 94, 0.55);
+        background: rgba(34, 197, 94, 0.14);
+        color: #bbf7d0;
+      }
+
+      body.theme-light .kt-check-item.is-done {
+        color: #15803d;
+        background: rgba(22, 163, 74, 0.12);
+      }
+
+      .kt-check-icon {
+        flex: 0 0 auto;
+        font-weight: 700;
+        line-height: 1.25;
+      }
+
+      .kt-hint {
+        margin-top: 8px;
+        padding: 8px 10px;
+        border-radius: 8px;
+        border: 1px solid rgba(245, 158, 11, 0.5);
+        background: rgba(245, 158, 11, 0.14);
+        font-size: 0.84rem;
+        line-height: 1.35;
+      }
+
+      .kt-hint-btn {
+        display: block;
+        width: 100%;
+        min-height: 38px;
+        margin-top: 8px;
+        padding: 0 12px;
+        border: 0;
+        border-radius: 8px;
+        background: var(--accent, #3b82f6);
+        color: #fff;
+        font: inherit;
+        font-size: 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
       }
 
       .kt-footer {
@@ -2151,8 +2262,14 @@ body.theme-light #search:disabled::placeholder {
         50% { box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.5), 0 0 30px rgba(59, 130, 246, 0.7); }
       }
 
+      @keyframes kt-nudge {
+        0%, 100% { transform: scale(1); }
+        35% { transform: scale(1.03); box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.55), 0 0 28px rgba(245, 158, 11, 0.7); }
+      }
+
       @media (prefers-reduced-motion: reduce) {
         .kt-ring,
+        .kt-ring.is-nudge,
         .kt-card.kt-card-in {
           animation: none;
         }
