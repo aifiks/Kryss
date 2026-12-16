@@ -1,5 +1,12 @@
 # Endringslogg – Kryss
 
+## [0.13.3] - 2026-12-16
+### Retta
+- **Rein worker ved modellbyte og sletting:** Terminerer alltid Web Worker-en ved byte mellom modellar/motorar eller ved sletting av aktiv modell, så ein feila GPU/ONNX-sesjon aldri kan forgifta CPU-modellen etterpå.
+- **Alltid oppdatert opptaksdiagnose:** Opptaksdiagnosen blir no oppdatert med `whisper_empty` ved tomt svar frå Whisper og blir vist i innstillingane sjølv om modellen ikkje er aktiv.
+### Lagt til
+- **Per-modell-handtering i innstillingane:** Viser alle tilgjengelege NB-Whisper-variantar (`CPU · WASM (q8)`, `GPU · WebGPU (fp32/q4)` og `GPU · WebGPU (fp32)`) med faktisk status og storleik frå Cache API, `Aktiv`-merke, byte med `Bruk`, individuell nedlasting med framdrift og sletting av éin og éin modell (felles metadata- og delte modellfiler blir tekne vare på så lenge ein annan modell framleis er lasta ned).
+
 ## [0.13.2] - 2026-12-15
 ### Retta
 - **iPad / Safari PWA-opptak:** Vekkjer `AudioContext` trygt med `await resume()` etter mikrofontilgang, brukar `250 ms` timeslice på `MediaRecorder.start(250)` for `audio/mp4`, og sørgjer for at `decodeAudioData` aldri brukar ein suspendert `AudioContext`. Ekte dekodings- og worker-feil blir no viste tydeleg i staden for å bli skjulte.

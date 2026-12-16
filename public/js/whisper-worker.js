@@ -19,6 +19,8 @@ let transcriberInstance = null;
 let activeDevice = null;
 /** @type {string|null} */
 let activeDtype = null;
+/** @type {string|null} */
+let activeVariantId = null;
 /** @type {number} */
 let activeNumThreads = 1;
 /** @type {boolean} */
@@ -180,22 +182,24 @@ function formatDtypeLabel(dtype) {
  * @param {'wasm'|'webgpu'} [preferredDevice='wasm']
  * @returns {Promise<{ transcriber: any, device: 'webgpu'|'wasm', dtype: string, numThreads: number, totalBytes: number }>}
  */
-async function ensureTranscriber(onProgress, preferredDevice = 'wasm') {
-  const wanted = preferredDevice === 'webgpu' ? 'webgpu' : 'wasm';
+async function ensureTranscriber(onProgress, preferredDevice = 'wasm', preferredVariantId = '') {
+  const wantedVariant = preferredVariantId || (preferredDevice === 'webgpu' ? 'webgpu-fp32-q4' : 'wasm-q8');
+  const wantedDevice = wantedVariant.startsWith('webgpu') ? 'webgpu' : 'wasm';
 
-  if (transcriberInstance && activeDevice === wanted) {
+  if (transcriberInstance && activeVariantId === wantedVariant) {
     let totalBytes = 0;
     for (const entry of fileProgressMap.values()) totalBytes += entry.total || entry.loaded;
     return {
       transcriber: transcriberInstance,
       device: activeDevice || 'wasm',
       dtype: activeDtype || 'q8',
+      variantId: activeVariantId,
       numThreads: activeNumThreads,
       totalBytes,
     };
   }
 
-  if (transcriberInstance && activeDevice !== wanted) {
+  if (transcriberInstance && activeVariantId !== wantedVariant) {
     await unloadTranscriber();
   }
 
@@ -207,7 +211,7 @@ async function ensureTranscriber(onProgress, preferredDevice = 'wasm') {
     fileProgressMap.clear();
     const [{ pipeline }, gpu] = await Promise.all([
       loadTransformers(),
-      wanted === 'webgpu' ? detectWebGpuCapabilities() : Promise.resolve({ supported: false, shaderF16: false }),
+      wantedDevice === 'webgpu' ? detectWebGpuCapabilities() : Promise.resolve({ supported: false, shaderF16: false }),
     ]);
 
     const progressCallback = (progress) => {
@@ -217,16 +221,21 @@ async function ensureTranscriber(onProgress, preferredDevice = 'wasm') {
       }
     };
 
-    /** @type {Array<{ device: 'webgpu'|'wasm', dtype: string | Record<string, string> }>} */
+    /** @type {Array<{ id: string, device: 'webgpu'|'wasm', dtype: string | Record<string, string> }>} */
     const candidates = [];
-    if (wanted === 'webgpu' && gpu.supported) {
-      candidates.push({
-        device: 'webgpu',
-        dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' },
-      });
-      candidates.push({ device: 'webgpu', dtype: 'fp32' });
+    if (wantedDevice === 'webgpu' && gpu.supported) {
+      if (wantedVariant === 'webgpu-fp32') {
+        candidates.push({ id: 'webgpu-fp32', device: 'webgpu', dtype: 'fp32' });
+      } else {
+        candidates.push({
+          id: 'webgpu-fp32-q4',
+          device: 'webgpu',
+          dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' },
+        });
+        candidates.push({ id: 'webgpu-fp32', device: 'webgpu', dtype: 'fp32' });
+      }
     }
-    candidates.push({ device: 'wasm', dtype: 'q8' });
+    candidates.push({ id: 'wasm-q8', device: 'wasm', dtype: 'q8' });
 
     let instance = null;
     let chosen = candidates[candidates.length - 1];
@@ -258,6 +267,7 @@ async function ensureTranscriber(onProgress, preferredDevice = 'wasm') {
     transcriberInstance = instance;
     activeDevice = chosen.device;
     activeDtype = formatDtypeLabel(chosen.dtype);
+    activeVariantId = chosen.id;
 
     let totalBytes = 0;
     for (const entry of fileProgressMap.values()) {
@@ -268,6 +278,7 @@ async function ensureTranscriber(onProgress, preferredDevice = 'wasm') {
       transcriber: instance,
       device: activeDevice,
       dtype: activeDtype,
+      variantId: activeVariantId,
       numThreads: activeNumThreads,
       totalBytes,
     };
@@ -276,6 +287,7 @@ async function ensureTranscriber(onProgress, preferredDevice = 'wasm') {
     transcriberInstance = null;
     activeDevice = null;
     activeDtype = null;
+    activeVariantId = null;
     throw err;
   });
 
@@ -341,7 +353,8 @@ async function runTranscription(audio, options = {}, onProgress) {
   }
 
   const preferredDevice = options.preferredDevice === 'webgpu' ? 'webgpu' : 'wasm';
-  let { transcriber, device, dtype, numThreads } = await ensureTranscriber(onProgress, preferredDevice);
+  const preferredVariantId = typeof options.preferredVariantId === 'string' ? options.preferredVariantId : '';
+  let { transcriber, device, dtype, numThreads } = await ensureTranscriber(onProgress, preferredDevice, preferredVariantId);
   const { primary, fallback } = buildWhisperOptions(transcriber, options);
 
   const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -416,8 +429,8 @@ async function runTranscription(audio, options = {}, onProgress) {
  * Førehandsvarmar modellen med eit lett 0,4 s stille klipp etter innlasting,
  * slik at shader-kompilering (WebGPU) eller WASM-JIT er ferdig før første opptak.
  */
-async function runWarmup(onProgress, preferredDevice = 'wasm') {
-  const info = await ensureTranscriber(onProgress, preferredDevice);
+async function runWarmup(onProgress, preferredDevice = 'wasm', preferredVariantId = '') {
+  const info = await ensureTranscriber(onProgress, preferredDevice, preferredVariantId);
   if (warmedUp) {
     return { ...info, warmupMs: 0 };
   }
@@ -450,6 +463,7 @@ async function unloadTranscriber() {
   transcriberPromise = null;
   activeDevice = null;
   activeDtype = null;
+  activeVariantId = null;
   warmedUp = false;
   fileProgressMap.clear();
   if (inst && typeof inst.dispose === 'function') {
@@ -480,6 +494,7 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
           warmedUp,
           device: activeDevice,
           dtype: activeDtype,
+          variantId: activeVariantId,
           numThreads: activeNumThreads,
           modelId: MODEL_ID,
         });
@@ -488,14 +503,16 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
 
       if (type === 'preload') {
         const preferredDevice = msg.preferredDevice === 'webgpu' ? 'webgpu' : 'wasm';
+        const preferredVariantId = typeof msg.modelVariant === 'string' ? msg.modelVariant : '';
         const info = msg.warmup
-          ? await runWarmup(postProgress, preferredDevice)
-          : await ensureTranscriber(postProgress, preferredDevice);
+          ? await runWarmup(postProgress, preferredDevice, preferredVariantId)
+          : await ensureTranscriber(postProgress, preferredDevice, preferredVariantId);
         self.postMessage({
           id,
           type: 'ready',
           device: info.device,
           dtype: info.dtype,
+          variantId: info.variantId,
           numThreads: info.numThreads,
           totalBytes: info.totalBytes,
           warmupMs: info.warmupMs || 0,
@@ -506,12 +523,14 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
 
       if (type === 'warmup') {
         const preferredDevice = msg.preferredDevice === 'webgpu' ? 'webgpu' : 'wasm';
-        const { device, dtype, numThreads, totalBytes, warmupMs } = await runWarmup(postProgress, preferredDevice);
+        const preferredVariantId = typeof msg.modelVariant === 'string' ? msg.modelVariant : '';
+        const { device, dtype, variantId, numThreads, totalBytes, warmupMs } = await runWarmup(postProgress, preferredDevice, preferredVariantId);
         self.postMessage({
           id,
           type: 'warmed',
           device,
           dtype,
+          variantId,
           numThreads,
           totalBytes,
           warmupMs,

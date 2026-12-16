@@ -12,8 +12,13 @@ import {
   formatBytesToMB,
   isWhisperModelReady,
   getWhisperModelStatus,
+  getWhisperModelsStatus,
+  getActiveWhisperVariantId,
+  selectWhisperModelVariant,
   downloadWhisperModel,
+  downloadWhisperModelVariant,
   deleteWhisperModel,
+  deleteWhisperModelVariant,
   transcribeAudioWithWhisper,
   terminateWhisperWorker,
   warmUpWhisperWorker,
@@ -209,11 +214,14 @@ describe('whisper-manager nedlasting, status, transkripsjon og sletting', () => 
         });
       }
     }
-    terminate() {}
+    terminate() { terminateCount += 1; }
   }
+
+  let terminateCount = 0;
 
   beforeEach(() => {
     terminateWhisperWorker();
+    terminateCount = 0;
     store = {};
     lastPostedMessages = [];
     cacheStore = new Map([
@@ -312,5 +320,82 @@ describe('whisper-manager nedlasting, status, transkripsjon og sletting', () => 
     await warmUpWhisperWorker();
     const preloads = lastPostedMessages.filter((m) => m.type === 'preload');
     expect(preloads.length).toBe(1);
+  });
+
+  it('terminerer workeren når ein byter modellvariant med selectWhisperModelVariant()', async () => {
+    const tCache = cacheStore.get(TRANSFORMERS_CACHE_NAME);
+    tCache.set(`https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/encoder_model_quantized.onnx`, new Response('q8'));
+    tCache.set(`https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/decoder_model_merged_quantized.onnx`, new Response('q8'));
+    tCache.set(`https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/encoder_model.onnx`, new Response('fp32'));
+    tCache.set(`https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/decoder_model_merged.onnx`, new Response('fp32'));
+
+    await downloadWhisperModelVariant('wasm-q8');
+    const beforeTerms = terminateCount;
+
+    await selectWhisperModelVariant('webgpu-fp32');
+    expect(terminateCount).toBe(beforeTerms + 1);
+    expect(getActiveWhisperVariantId()).toBe('webgpu-fp32');
+
+    // Ny transkripsjon skal oppretta ein fersk worker og senda den nye varianten
+    await transcribeAudioWithWhisper(new Float32Array(16000), { mode: 'species' });
+    const trMsg = lastPostedMessages.filter((m) => m.type === 'transcribe').pop();
+    expect(trMsg.options.preferredDevice).toBe('webgpu');
+    expect(trMsg.options.preferredVariantId).toBe('webgpu-fp32');
+  });
+
+  it('slettar éin modell utan å fjerna felles metadata-filer eller delte .onnx-filer når andre modellar er nedlasta', async () => {
+    const tCache = cacheStore.get(TRANSFORMERS_CACHE_NAME);
+    const sharedConfig = `https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/config.json`;
+    const sharedTokenizer = `https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/tokenizer.json`;
+    const q8Enc = `https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/encoder_model_quantized.onnx`;
+    const q8Dec = `https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/decoder_model_merged_quantized.onnx`;
+    const gpuEnc = `https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/encoder_model.onnx`;
+    const gpuQ4Dec = `https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/decoder_model_merged_q4.onnx`;
+    const gpuFp32Dec = `https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/decoder_model_merged.onnx`;
+
+    tCache.set(sharedConfig, new Response('{}', { headers: { 'content-length': '1024' } }));
+    tCache.set(sharedTokenizer, new Response('{}', { headers: { 'content-length': '2048' } }));
+    tCache.set(q8Enc, new Response('q8e', { headers: { 'content-length': String(40 * 1024 * 1024) } }));
+    tCache.set(q8Dec, new Response('q8d', { headers: { 'content-length': String(40 * 1024 * 1024) } }));
+    tCache.set(gpuEnc, new Response('gpue', { headers: { 'content-length': String(90 * 1024 * 1024) } }));
+    tCache.set(gpuQ4Dec, new Response('gpuq4d', { headers: { 'content-length': String(60 * 1024 * 1024) } }));
+    tCache.set(gpuFp32Dec, new Response('gpuf32d', { headers: { 'content-length': String(120 * 1024 * 1024) } }));
+
+    await selectWhisperModelVariant('webgpu-fp32');
+    expect(getActiveWhisperVariantId()).toBe('webgpu-fp32');
+
+    // Slett aktiv GPU fp32-modell -> berre decoder_model_merged.onnx skal slettast;
+    // encoder_model.onnx (delt med webgpu-fp32-q4), config.json og tokenizer.json må vera att!
+    const res1 = await deleteWhisperModelVariant('webgpu-fp32');
+    expect(res1.deletedFiles).toBe(1);
+    expect(tCache.has(gpuFp32Dec)).toBe(false);
+    expect(tCache.has(gpuEnc)).toBe(true);
+    expect(tCache.has(sharedConfig)).toBe(true);
+    expect(tCache.has(sharedTokenizer)).toBe(true);
+    // Skal automatisk falla tilbake til wasm-q8 fordi han framleis er nedlasta
+    expect(res1.activeVariantId).toBe('wasm-q8');
+    expect(getActiveWhisperVariantId()).toBe('wasm-q8');
+    expect(isWhisperModelReady()).toBe(true);
+
+    // Slett GPU fp32/q4 -> no skal både decoder_model_merged_q4.onnx og encoder_model.onnx slettast,
+    // medan felles metadata og wasm-q8-filer framleis er att
+    const res2 = await deleteWhisperModelVariant('webgpu-fp32-q4');
+    expect(res2.deletedFiles).toBe(2);
+    expect(tCache.has(gpuQ4Dec)).toBe(false);
+    expect(tCache.has(gpuEnc)).toBe(false);
+    expect(tCache.has(sharedConfig)).toBe(true);
+    expect(tCache.has(q8Enc)).toBe(true);
+    expect(isWhisperModelReady()).toBe(true);
+
+    // Slett siste modell (wasm-q8) -> no skal også felles metadata-filer slettast og Whisper deaktiverast
+    const res3 = await deleteWhisperModelVariant('wasm-q8');
+    expect(res3.remainingVariantIds).toEqual([]);
+    expect(res3.activeVariantId).toBeNull();
+    expect(tCache.has(sharedConfig)).toBe(false);
+    expect(tCache.has(sharedTokenizer)).toBe(false);
+    expect(isWhisperModelReady()).toBe(false);
+
+    const overview = await getWhisperModelsStatus();
+    expect(overview.models.every((m) => !m.downloaded && !m.active)).toBe(true);
   });
 });

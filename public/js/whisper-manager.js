@@ -12,10 +12,51 @@ import { buildSeasonalSpeciesSeedNames } from './species-phenology.js?v=v1.75.25
 export const WHISPER_MODEL_ID = 'onnx-community/nb-whisper-base-ONNX';
 export const WHISPER_STORAGE_KEY = 'kryss_whisper_model_v1';
 export const WHISPER_BACKEND_KEY = 'kryss_whisper_backend_v1';
+export const WHISPER_ACTIVE_VARIANT_KEY = 'kryss_whisper_active_variant_v1';
 export const WHISPER_DIAG_KEY = 'kryss_whisper_last_diag_v1';
 export const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
 export const WHISPER_RUNTIME_CACHE_NAME = 'kryss-whisper-runtime-v1';
 export const WHISPER_APPROX_SIZE_MB = 180;
+
+export const WHISPER_MODEL_VARIANTS = Object.freeze([
+  {
+    id: 'wasm-q8',
+    label: 'CPU · WASM (q8)',
+    badge: 'Anbefalt',
+    device: 'wasm',
+    dtype: 'q8',
+    dtypeLabel: 'q8',
+    approxSizeMB: 174,
+    detectFiles: ['decoder_model_merged_quantized.onnx', 'encoder_model_quantized.onnx', 'model_quantized.onnx'],
+    onnxFiles: ['encoder_model_quantized.onnx', 'decoder_model_merged_quantized.onnx', 'model_quantized.onnx'],
+  },
+  {
+    id: 'webgpu-fp32-q4',
+    label: 'GPU · WebGPU (fp32/q4)',
+    badge: 'Eksperimentell',
+    device: 'webgpu',
+    dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' },
+    dtypeLabel: 'fp32/q4',
+    approxSizeMB: 195,
+    detectFiles: ['decoder_model_merged_q4.onnx'],
+    onnxFiles: ['encoder_model.onnx', 'decoder_model_merged_q4.onnx'],
+  },
+  {
+    id: 'webgpu-fp32',
+    label: 'GPU · WebGPU (fp32)',
+    badge: 'Eksperimentell',
+    device: 'webgpu',
+    dtype: 'fp32',
+    dtypeLabel: 'fp32',
+    approxSizeMB: 290,
+    detectFiles: ['decoder_model_merged.onnx'],
+    onnxFiles: ['encoder_model.onnx', 'decoder_model_merged.onnx'],
+  },
+]);
+
+export function getWhisperModelVariant(variantId) {
+  return WHISPER_MODEL_VARIANTS.find((v) => v.id === variantId) || WHISPER_MODEL_VARIANTS[0];
+}
 
 const WORKER_SCRIPT_URL = '/js/whisper-worker.js';
 
@@ -222,40 +263,65 @@ function writeStoredWhisperMeta(meta) {
 }
 
 /**
+ * Returnerer aktiv modellvariant-ID ('wasm-q8', 'webgpu-fp32-q4' eller 'webgpu-fp32').
+ * @returns {string}
+ */
+export function getActiveWhisperVariantId() {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const stored = localStorage.getItem(WHISPER_ACTIVE_VARIANT_KEY);
+      if (stored && WHISPER_MODEL_VARIANTS.some((v) => v.id === stored)) {
+        return stored;
+      }
+      if (localStorage.getItem(WHISPER_BACKEND_KEY) === 'webgpu') {
+        return 'webgpu-fp32-q4';
+      }
+    }
+  } catch {
+    // Ignorer
+  }
+  return 'wasm-q8';
+}
+
+function writeActiveWhisperVariantId(variantId) {
+  const variant = getWhisperModelVariant(variantId);
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(WHISPER_ACTIVE_VARIANT_KEY, variant.id);
+      localStorage.setItem(WHISPER_BACKEND_KEY, variant.device);
+    }
+  } catch {
+    // Ignorer localStorage-feil
+  }
+  return variant;
+}
+
+/**
  * Returnerer føretrekt talemotor ('wasm' som standard, eller 'webgpu').
  * @returns {'wasm'|'webgpu'}
  */
 export function getPreferredWhisperBackend() {
-  try {
-    if (typeof localStorage === 'undefined') return 'wasm';
-    return localStorage.getItem(WHISPER_BACKEND_KEY) === 'webgpu' ? 'webgpu' : 'wasm';
-  } catch {
-    return 'wasm';
-  }
+  return getWhisperModelVariant(getActiveWhisperVariantId()).device;
 }
 
 /**
- * Lagrar føretrekt talemotor og nullstiller workeren slik at neste bruk (eller warmup)
+ * Lagrar føretrekt talemotor og terminerer workeren slik at neste bruk (eller warmup)
  * lastar inn med den nye motoren.
  * @param {'wasm'|'webgpu'} backend
  * @returns {'wasm'|'webgpu'}
  */
 export function setPreferredWhisperBackend(backend) {
   const chosen = backend === 'webgpu' ? 'webgpu' : 'wasm';
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(WHISPER_BACKEND_KEY, chosen);
-    }
-  } catch {
-    // Ignorer localStorage-feil
-  }
+  const variantId = chosen === 'webgpu' ? 'webgpu-fp32-q4' : 'wasm-q8';
+  const variant = writeActiveWhisperVariantId(variantId);
   terminateWhisperWorker();
   const existing = readStoredWhisperMeta();
   if (existing && existing.ready) {
     writeStoredWhisperMeta({
       ...existing,
-      device: chosen,
-      dtype: chosen === 'webgpu' ? 'fp32/q4' : 'q8',
+      device: variant.device,
+      dtype: variant.dtypeLabel,
+      variantId: variant.id,
     });
   }
   return chosen;
@@ -338,81 +404,230 @@ export function isWhisperModelReady() {
   return Boolean(meta && meta.ready === true && meta.modelId === WHISPER_MODEL_ID);
 }
 
+function extractCacheFileName(url) {
+  const clean = String(url || '').split('?')[0].split('#')[0];
+  const idx = clean.lastIndexOf('/');
+  return idx >= 0 ? clean.slice(idx + 1) : clean;
+}
+
+function matchesAnyFile(url, fileName, candidates) {
+  if (!Array.isArray(candidates) || candidates.length === 0) return false;
+  return candidates.some((candidate) => (
+    fileName === candidate ||
+    url.endsWith(`/${candidate}`) ||
+    url.includes(candidate)
+  ));
+}
+
+async function inspectWhisperCacheEntries(cacheStorage) {
+  const entries = [];
+  let totalBytes = 0;
+
+  if (!cacheStorage || typeof cacheStorage.open !== 'function') {
+    return { entries, totalBytes, available: false };
+  }
+
+  try {
+    const hasCache = typeof cacheStorage.has === 'function'
+      ? await cacheStorage.has(TRANSFORMERS_CACHE_NAME)
+      : true;
+    if (!hasCache) {
+      return { entries, totalBytes, available: true };
+    }
+    const cache = await cacheStorage.open(TRANSFORMERS_CACHE_NAME);
+    if (!cache || typeof cache.keys !== 'function') {
+      return { entries, totalBytes, available: true };
+    }
+    const requests = await cache.keys();
+    for (const req of Array.isArray(requests) ? requests : []) {
+      const url = typeof req === 'string' ? req : req?.url || '';
+      if (!url.includes('nb-whisper-base-ONNX')) continue;
+      let bytes = 0;
+      try {
+        const resp = await cache.match(req);
+        if (resp) {
+          const cl = Number(resp.headers?.get?.('content-length'));
+          if (Number.isFinite(cl) && cl > 0) {
+            bytes = cl;
+          }
+        }
+      } catch {
+        // Ignorer enkeltfil-feil
+      }
+      totalBytes += bytes;
+      entries.push({ req, url, fileName: extractCacheFileName(url), bytes });
+    }
+    return { entries, totalBytes, available: true };
+  } catch {
+    return { entries, totalBytes, available: false };
+  }
+}
+
+/**
+ * Kontrollerer status og faktisk lagringsstorleik i Cache Storage for kvar enkelt modellvariant.
+ * @param {{ cacheStorage?: CacheStorage|null }} [options]
+ * @returns {Promise<{
+ *   activeVariantId: string,
+ *   downloadingVariantId: string|null,
+ *   totalCachedBytes: number,
+ *   fileCount: number,
+ *   models: Array<{
+ *     id: string,
+ *     label: string,
+ *     badge: string,
+ *     device: 'wasm'|'webgpu',
+ *     dtypeLabel: string,
+ *     approxSizeMB: number,
+ *     status: 'not_downloaded'|'downloading'|'ready',
+ *     downloaded: boolean,
+ *     active: boolean,
+ *     cachedBytes: number,
+ *   }>
+ * }>}
+ */
+export async function getWhisperModelsStatus(options = {}) {
+  const meta = readStoredWhisperMeta();
+  const activeVariantId = getActiveWhisperVariantId();
+  const cacheStorage = options.cacheStorage !== undefined
+    ? options.cacheStorage
+    : (typeof caches !== 'undefined' ? caches : null);
+
+  const inspected = await inspectWhisperCacheEntries(cacheStorage);
+  const readyByMeta = Boolean(meta && meta.ready === true && meta.modelId === WHISPER_MODEL_ID);
+
+  if (readyByMeta && inspected.available && inspected.entries.length === 0 && !activeDownloadPromise) {
+    // OS-et har ryddet cachen — oppdater lokal status slik at brukeren kan laste ned på nytt
+    writeStoredWhisperMeta(null);
+  }
+
+  const models = WHISPER_MODEL_VARIANTS.map((variant) => {
+    const isDownloading = Boolean(activeDownloadPromise && activeDownloadVariantId === variant.id);
+    let downloaded = false;
+    let variantBytes = 0;
+
+    if (inspected.available) {
+      downloaded = inspected.entries.some((e) => matchesAnyFile(e.url, e.fileName, variant.detectFiles));
+      if (downloaded) {
+        for (const e of inspected.entries) {
+          if (matchesAnyFile(e.url, e.fileName, variant.onnxFiles)) {
+            variantBytes += e.bytes;
+          }
+        }
+        if (variantBytes === 0 && readyByMeta && (meta?.variantId === variant.id || !meta?.variantId)) {
+          variantBytes = Number(meta?.bytes) || 0;
+        }
+      }
+    } else if (readyByMeta && (meta?.variantId ? meta.variantId === variant.id : variant.id === activeVariantId)) {
+      downloaded = true;
+      variantBytes = Number(meta?.bytes) || 0;
+    }
+
+    const status = isDownloading ? 'downloading' : (downloaded ? 'ready' : 'not_downloaded');
+    return {
+      id: variant.id,
+      label: variant.label,
+      badge: variant.badge,
+      device: variant.device,
+      dtypeLabel: variant.dtypeLabel,
+      approxSizeMB: variant.approxSizeMB,
+      status,
+      downloaded,
+      active: downloaded && variant.id === activeVariantId,
+      cachedBytes: variantBytes,
+    };
+  });
+
+  return {
+    activeVariantId,
+    downloadingVariantId: activeDownloadPromise ? activeDownloadVariantId : null,
+    totalCachedBytes: inspected.totalBytes,
+    fileCount: inspected.entries.length,
+    models,
+  };
+}
+
 /**
  * Kontrollerer faktisk tilstedeværelse og størrelse på modellfilene i Cache Storage.
  * @param {{ cacheStorage?: CacheStorage|null }} [options]
- * @returns {Promise<{ status: 'not_downloaded'|'downloading'|'ready', cachedBytes: number, fileCount: number, device: string|null, downloadedAt: string|null }>}
+ * @returns {Promise<{ status: 'not_downloaded'|'downloading'|'ready', ready: boolean, cachedBytes: number, fileCount: number, device: string|null, dtype: string|null, numThreads: number, variantId: string, downloadedAt: string|null }>}
  */
 export async function getWhisperModelStatus(options = {}) {
   if (activeDownloadPromise) {
+    const activeVar = getWhisperModelVariant(activeDownloadVariantId || getActiveWhisperVariantId());
     return {
       status: 'downloading',
+      ready: false,
       cachedBytes: lastDownloadProgress.loadedBytes,
       fileCount: 0,
-      device: null,
+      device: activeVar.device,
+      dtype: activeVar.dtypeLabel,
+      numThreads: 1,
+      variantId: activeVar.id,
       downloadedAt: null,
     };
   }
 
   const meta = readStoredWhisperMeta();
-  const cacheStorage = options.cacheStorage !== undefined
-    ? options.cacheStorage
-    : (typeof caches !== 'undefined' ? caches : null);
+  const overview = await getWhisperModelsStatus(options);
+  const activeModel = overview.models.find((m) => m.active)
+    || overview.models.find((m) => m.downloaded)
+    || null;
 
-  let fileCount = 0;
-  let cachedBytes = 0;
-
-  if (cacheStorage && typeof cacheStorage.open === 'function') {
-    try {
-      const hasCache = typeof cacheStorage.has === 'function'
-        ? await cacheStorage.has(TRANSFORMERS_CACHE_NAME)
-        : true;
-      if (hasCache) {
-        const cache = await cacheStorage.open(TRANSFORMERS_CACHE_NAME);
-        if (cache && typeof cache.keys === 'function') {
-          const requests = await cache.keys();
-          const modelRequests = (Array.isArray(requests) ? requests : []).filter((req) => {
-            const url = typeof req === 'string' ? req : req?.url || '';
-            return url.includes('nb-whisper-base-ONNX');
-          });
-          fileCount = modelRequests.length;
-          for (const req of modelRequests) {
-            try {
-              const resp = await cache.match(req);
-              if (!resp) continue;
-              const cl = Number(resp.headers?.get?.('content-length'));
-              if (Number.isFinite(cl) && cl > 0) {
-                cachedBytes += cl;
-              }
-            } catch {
-              // Ignorer enkeltfil-feil
-            }
-          }
-        }
-      }
-    } catch {
-      // Fall tilbake til lagret metadata hvis Cache API ikke er tilgjengelig
-    }
-  }
-
-  const readyByMeta = Boolean(meta && meta.ready === true && meta.modelId === WHISPER_MODEL_ID);
-  // Hvis Cache Storage er tilgjengelig og vi har meta, verifiser at cache ikke er blitt tømt av OS-et
-  // (hvis cacheStorage støtter keys og returnerer 0 filer mens cache ikke fantes, stol kun på meta når cacheStorage mangler)
-  const verifiedReady = readyByMeta && (fileCount > 0 || !cacheStorage);
-  if (readyByMeta && cacheStorage && fileCount === 0) {
-    // OS-et har ryddet cachen — oppdater lokal status slik at brukeren kan laste ned på nytt
-    writeStoredWhisperMeta(null);
-  }
+  const verifiedReady = Boolean(activeModel && activeModel.downloaded);
+  const activeVariant = getWhisperModelVariant(activeModel ? activeModel.id : overview.activeVariantId);
 
   return {
     status: verifiedReady ? 'ready' : 'not_downloaded',
     ready: verifiedReady,
-    cachedBytes: cachedBytes || (verifiedReady ? Number(meta?.bytes) || 0 : 0),
-    fileCount,
-    device: verifiedReady ? (meta?.device || null) : null,
-    dtype: verifiedReady ? (meta?.dtype || null) : null,
+    cachedBytes: overview.totalCachedBytes || (verifiedReady ? (activeModel?.cachedBytes || Number(meta?.bytes) || 0) : 0),
+    fileCount: overview.fileCount,
+    device: verifiedReady ? activeVariant.device : null,
+    dtype: verifiedReady ? activeVariant.dtypeLabel : null,
     numThreads: verifiedReady ? (Number(meta?.numThreads) || 1) : 1,
+    variantId: activeVariant.id,
     downloadedAt: verifiedReady ? (meta?.downloadedAt || null) : null,
+  };
+}
+
+/**
+ * Bytter aktiv modellvariant og terminerer eksisterande worker slik at ein feila
+ * GPU/ONNX-sesjon aldri kan forgifta neste modell.
+ *
+ * @param {string} variantId
+ * @param {{ cacheStorage?: CacheStorage|null, force?: boolean }} [options]
+ * @returns {Promise<{ variantId: string, device: 'wasm'|'webgpu', dtype: string }>}
+ */
+export async function selectWhisperModelVariant(variantId, options = {}) {
+  const variant = getWhisperModelVariant(variantId);
+  terminateWhisperWorker();
+
+  if (!options.force) {
+    const overview = await getWhisperModelsStatus(options);
+    const target = overview.models.find((m) => m.id === variant.id);
+    if (!target || !target.downloaded) {
+      throw new Error(`Modellen «${variant.label}» er ikkje lasta ned enno`);
+    }
+  }
+
+  writeActiveWhisperVariantId(variant.id);
+  const existing = readStoredWhisperMeta();
+  const nextMeta = {
+    ready: true,
+    modelId: WHISPER_MODEL_ID,
+    variantId: variant.id,
+    bytes: Number(existing?.bytes) || 0,
+    device: variant.device,
+    dtype: variant.dtypeLabel,
+    numThreads: variant.device === 'wasm' ? (Number(existing?.numThreads) || 1) : 1,
+    downloadedAt: existing?.downloadedAt || new Date().toISOString(),
+  };
+  writeStoredWhisperMeta(nextMeta);
+  dispatchWhisperStatusChanged({ status: 'ready', ...nextMeta });
+
+  return {
+    variantId: variant.id,
+    device: variant.device,
+    dtype: variant.dtypeLabel,
   };
 }
 
@@ -427,6 +642,8 @@ let nextRequestId = 1;
 const pendingRequests = new Map();
 /** @type {Promise<any>|null} */
 let activeDownloadPromise = null;
+/** @type {string|null} */
+let activeDownloadVariantId = null;
 /** @type {Promise<void>|null} */
 let activeWarmUpPromise = null;
 let workerWarmedUp = false;
@@ -543,6 +760,7 @@ export function terminateWhisperWorker() {
   }
   workerInstance = null;
   activeDownloadPromise = null;
+  activeDownloadVariantId = null;
   activeWarmUpPromise = null;
   workerWarmedUp = false;
   for (const [, entry] of pendingRequests.entries()) {
@@ -566,16 +784,22 @@ export function warmUpWhisperWorker() {
   if (activeWarmUpPromise) {
     return activeWarmUpPromise;
   }
-  const preferredDevice = getPreferredWhisperBackend();
-  activeWarmUpPromise = sendWorkerRequest({ type: 'preload', warmup: true, preferredDevice })
+  const activeVariant = getWhisperModelVariant(getActiveWhisperVariantId());
+  activeWarmUpPromise = sendWorkerRequest({
+    type: 'preload',
+    warmup: true,
+    preferredDevice: activeVariant.device,
+    modelVariant: activeVariant.id,
+  })
     .then((res) => {
       workerWarmedUp = true;
       const existing = readStoredWhisperMeta();
       if (existing && existing.ready) {
         writeStoredWhisperMeta({
           ...existing,
-          device: res?.device || existing.device || 'wasm',
-          dtype: res?.dtype || existing.dtype || null,
+          variantId: res?.variantId || activeVariant.id,
+          device: res?.device || activeVariant.device,
+          dtype: res?.dtype || activeVariant.dtypeLabel,
           numThreads: Number(res?.numThreads) || existing.numThreads || 1,
         });
       }
@@ -595,39 +819,56 @@ export function warmUpWhisperWorker() {
 }
 
 /**
- * Laster ned og mellomlagrer ONNX-modellen (onnx-community/nb-whisper-base-ONNX)
- * i bakgrunnen via Web Worker.
+ * Laster ned og mellomlagrer éin spesifikk modellvariant av NB-Whisper i Cache Storage.
+ * Terminerer alltid eksisterande worker før nedlasting slik at ein tidlegare feila sesjon
+ * ikkje heng att.
  *
- * @param {{ onProgress?: (p: { percent: number, loadedBytes: number, totalBytes: number, loadedMB: string, totalMB: string, file: string, status: string }) => void }} [options]
- * @returns {Promise<{ device: 'webgpu'|'wasm', dtype?: string, numThreads?: number, totalBytes: number, modelId: string }>}
+ * @param {string} variantId
+ * @param {{ onProgress?: Function }} [options]
+ * @returns {Promise<{ variantId: string, device: 'webgpu'|'wasm', dtype?: string, numThreads?: number, totalBytes: number, modelId: string }>}
  */
-export function downloadWhisperModel(options = {}) {
+export function downloadWhisperModelVariant(variantId, options = {}) {
   if (activeDownloadPromise) {
     return activeDownloadPromise;
   }
+
+  const variant = getWhisperModelVariant(variantId);
+  terminateWhisperWorker();
 
   const onProgress = typeof options === 'function'
     ? options
     : (typeof options?.onProgress === 'function' ? options.onProgress : null);
   lastDownloadProgress = { percent: 0, loadedBytes: 0, totalBytes: 0, file: '', status: 'initiate' };
-  dispatchWhisperStatusChanged({ status: 'downloading' });
+  activeDownloadVariantId = variant.id;
+  dispatchWhisperStatusChanged({ status: 'downloading', variantId: variant.id });
 
-  const preferredDevice = getPreferredWhisperBackend();
-  activeDownloadPromise = sendWorkerRequest({ type: 'preload', warmup: false, preferredDevice }, { onProgress })
+  activeDownloadPromise = sendWorkerRequest(
+    {
+      type: 'preload',
+      warmup: false,
+      preferredDevice: variant.device,
+      modelVariant: variant.id,
+    },
+    { onProgress },
+  )
     .then((res) => {
+      const resolvedVariant = getWhisperModelVariant(res?.variantId || variant.id);
+      writeActiveWhisperVariantId(resolvedVariant.id);
       const totalBytes = Number(res?.totalBytes) || lastDownloadProgress.totalBytes || 0;
       const meta = {
         ready: true,
         modelId: WHISPER_MODEL_ID,
+        variantId: resolvedVariant.id,
         bytes: totalBytes,
-        device: res?.device || 'wasm',
-        dtype: res?.dtype || null,
+        device: res?.device || resolvedVariant.device,
+        dtype: res?.dtype || resolvedVariant.dtypeLabel,
         numThreads: Number(res?.numThreads) || 1,
         downloadedAt: new Date().toISOString(),
       };
       writeStoredWhisperMeta(meta);
       dispatchWhisperStatusChanged({ status: 'ready', ...meta });
       return {
+        variantId: resolvedVariant.id,
         device: meta.device,
         dtype: meta.dtype,
         numThreads: meta.numThreads,
@@ -636,18 +877,174 @@ export function downloadWhisperModel(options = {}) {
       };
     })
     .catch((err) => {
-      dispatchWhisperStatusChanged({ status: 'not_downloaded', error: err?.message });
+      // Terminér workeren også ved nedlastingsfeil slik at ødelagt GPU/WASM-tilstand ikkje heng att
+      terminateWhisperWorker();
+      dispatchWhisperStatusChanged({ status: isWhisperModelReady() ? 'ready' : 'not_downloaded', variantId: variant.id, error: err?.message });
       throw err;
     })
     .finally(() => {
       activeDownloadPromise = null;
+      activeDownloadVariantId = null;
     });
 
   return activeDownloadPromise;
 }
 
 /**
- * Sletter mellomlagrede NB-Whisper-modellfiler fra nettleserens Cache Storage
+ * Laster ned og mellomlagrer ONNX-modellen (onnx-community/nb-whisper-base-ONNX)
+ * i bakgrunnen via Web Worker.
+ *
+ * @param {{ variantId?: string, onProgress?: Function }} [options]
+ */
+export function downloadWhisperModel(options = {}) {
+  const variantId = (options && typeof options === 'object' && options.variantId)
+    ? options.variantId
+    : getActiveWhisperVariantId();
+  return downloadWhisperModelVariant(variantId, options);
+}
+
+/**
+ * Sletter éin spesifikk modellvariant frå Cache Storage.
+ * Bevarer felles metadata-filer (config.json, tokenizer.json osv.) og delte .onnx-filer
+ * dersom ein annan modellvariant framleis er lasta ned.
+ * Terminerer workeren og byter automatisk til ein annan nedlasta modell dersom den aktive
+ * modellen blir sletta (eller deaktiverer lokal Whisper viss ingen står att).
+ *
+ * @param {string} variantId
+ * @param {{ cacheStorage?: CacheStorage|null }} [options]
+ * @returns {Promise<{ deletedFiles: number, remainingVariantIds: string[], activeVariantId: string|null }>}
+ */
+export async function deleteWhisperModelVariant(variantId, options = {}) {
+  const variant = getWhisperModelVariant(variantId);
+  const currentActiveId = getActiveWhisperVariantId();
+
+  if (workerInstance && (variant.id === currentActiveId)) {
+    try {
+      await Promise.race([
+        sendWorkerRequest({ type: 'unload' }),
+        new Promise((resolve) => setTimeout(resolve, 400)),
+      ]);
+    } catch {
+      // Ignorer
+    }
+  }
+  terminateWhisperWorker();
+
+  const cacheStorage = options.cacheStorage !== undefined
+    ? options.cacheStorage
+    : (typeof caches !== 'undefined' ? caches : null);
+
+  let deletedFiles = 0;
+  let remainingVariants = [];
+
+  if (cacheStorage && typeof cacheStorage.open === 'function') {
+    try {
+      const hasTransformers = typeof cacheStorage.has === 'function'
+        ? await cacheStorage.has(TRANSFORMERS_CACHE_NAME)
+        : true;
+      if (hasTransformers) {
+        const cache = await cacheStorage.open(TRANSFORMERS_CACHE_NAME);
+        if (cache && typeof cache.keys === 'function' && typeof cache.delete === 'function') {
+          const keys = await cache.keys();
+          const modelEntries = [];
+          for (const req of Array.isArray(keys) ? keys : []) {
+            const url = typeof req === 'string' ? req : req?.url || '';
+            if (!url.includes('nb-whisper-base-ONNX')) continue;
+            modelEntries.push({ req, url, fileName: extractCacheFileName(url) });
+          }
+
+          // Finn kva andre variantar som framleis finst i cachen
+          remainingVariants = WHISPER_MODEL_VARIANTS.filter((other) => (
+            other.id !== variant.id &&
+            modelEntries.some((e) => matchesAnyFile(e.url, e.fileName, other.detectFiles))
+          ));
+
+          if (remainingVariants.length === 0) {
+            // Siste modell blir sletta — fjern alle filer inkludert felles metadata
+            for (const entry of modelEntries) {
+              const ok = await cache.delete(entry.req);
+              if (ok) deletedFiles += 1;
+            }
+            if (typeof cacheStorage.delete === 'function') {
+              await cacheStorage.delete(WHISPER_RUNTIME_CACHE_NAME);
+            }
+          } else {
+            // Vern alle .onnx-filer som framleis blir brukte av andre nedlasta variantar,
+            // og behald alle felles metadata-filer (.json osv.)
+            const protectedOnnx = new Set();
+            for (const rem of remainingVariants) {
+              for (const f of rem.onnxFiles) protectedOnnx.add(f);
+            }
+            for (const entry of modelEntries) {
+              const belongsToTarget = matchesAnyFile(entry.url, entry.fileName, variant.onnxFiles);
+              const isProtected = matchesAnyFile(entry.url, entry.fileName, [...protectedOnnx]);
+              if (belongsToTarget && !isProtected) {
+                const ok = await cache.delete(entry.req);
+                if (ok) deletedFiles += 1;
+              }
+            }
+          }
+
+          const remainingKeys = await cache.keys();
+          if (Array.isArray(remainingKeys) && remainingKeys.length === 0 && typeof cacheStorage.delete === 'function') {
+            await cacheStorage.delete(TRANSFORMERS_CACHE_NAME);
+          }
+        }
+      }
+    } catch {
+      // Ignorer Cache API-feil
+    }
+  }
+
+  let nextActiveVariantId = null;
+  if (remainingVariants.length === 0) {
+    writeStoredWhisperMeta(null);
+    dispatchWhisperStatusChanged({
+      status: 'not_downloaded',
+      deletedVariantId: variant.id,
+      deletedFiles,
+    });
+  } else if (variant.id === currentActiveId) {
+    const preferredFallback = remainingVariants.find((v) => v.id === 'wasm-q8') || remainingVariants[0];
+    writeActiveWhisperVariantId(preferredFallback.id);
+    nextActiveVariantId = preferredFallback.id;
+    const existing = readStoredWhisperMeta();
+    const nextMeta = {
+      ready: true,
+      modelId: WHISPER_MODEL_ID,
+      variantId: preferredFallback.id,
+      bytes: Number(existing?.bytes) || 0,
+      device: preferredFallback.device,
+      dtype: preferredFallback.dtypeLabel,
+      numThreads: preferredFallback.device === 'wasm' ? (Number(existing?.numThreads) || 1) : 1,
+      downloadedAt: existing?.downloadedAt || new Date().toISOString(),
+    };
+    writeStoredWhisperMeta(nextMeta);
+    dispatchWhisperStatusChanged({
+      status: 'ready',
+      variantId: preferredFallback.id,
+      deletedVariantId: variant.id,
+      deletedFiles,
+    });
+  } else {
+    nextActiveVariantId = currentActiveId;
+    dispatchWhisperStatusChanged({
+      status: 'ready',
+      variantId: currentActiveId,
+      deletedVariantId: variant.id,
+      deletedFiles,
+    });
+  }
+
+  return {
+    deletedFiles,
+    remainingVariantIds: remainingVariants.map((v) => v.id),
+    activeVariantId: nextActiveVariantId,
+  };
+}
+
+/**
+ * Sletter alle mellomlagrede NB-Whisper-modellfiler fra nettleserens Cache Storage
  * og frigjør worker-minnet.
  *
  * @param {{ cacheStorage?: CacheStorage|null }} [options]
@@ -750,7 +1147,7 @@ export async function transcribeAudioWithWhisper(audioFloat32Array, options = {}
   // Kopier bufferen dersom den er delt, slik at overføring (transferable) aldri gjør kallet utrygt
   const audioCopy = new Float32Array(audioFloat32Array);
 
-  const preferredDevice = getPreferredWhisperBackend();
+  const activeVariant = getWhisperModelVariant(getActiveWhisperVariantId());
   const res = await sendWorkerRequest(
     {
       type: 'transcribe',
@@ -760,7 +1157,8 @@ export async function transcribeAudioWithWhisper(audioFloat32Array, options = {}
         task: options.task || 'transcribe',
         initial_prompt: initialPrompt,
         mode,
-        preferredDevice,
+        preferredDevice: activeVariant.device,
+        preferredVariantId: activeVariant.id,
       },
     },
     {
@@ -771,8 +1169,8 @@ export async function transcribeAudioWithWhisper(audioFloat32Array, options = {}
 
   const result = {
     text: String(res?.text || '').trim(),
-    device: res?.device || 'wasm',
-    dtype: res?.dtype || 'q8',
+    device: res?.device || activeVariant.device,
+    dtype: res?.dtype || activeVariant.dtypeLabel,
     numThreads: Number(res?.numThreads) || 1,
     durationMs: Number(res?.durationMs) || 0,
     initialPrompt,

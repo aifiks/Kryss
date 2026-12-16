@@ -173,16 +173,32 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.13.2" />
+    <link rel="stylesheet" href="/style.css?v=0.13.3" />
   </head>
   <body>
-    <script src="/js/theme.js?v=0.13.2"></script>
+    <script src="/js/theme.js?v=0.13.3"></script>
     <div class="shell">
       <div class="card">
         <header>
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.13.3</span>
+            <span class="version-date">2026-12-16</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li><strong>Rein worker ved modellbyte og sletting:</strong> Terminerer alltid Web Worker-en ved byte mellom modellar/motorar eller ved sletting av aktiv modell, så ein feila GPU/ONNX-sesjon aldri kan forgifta CPU-modellen etterpå.</li>
+            <li><strong>Alltid oppdatert opptaksdiagnose:</strong> Opptaksdiagnosen blir no oppdatert med <code>whisper_empty</code> ved tomt svar frå Whisper og blir vist i innstillingane sjølv om modellen ikkje er aktiv.</li>
+          </ul>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li><strong>Per-modell-handtering i innstillingane:</strong> Viser alle tilgjengelege NB-Whisper-variantar (<code>CPU · WASM (q8)</code>, <code>GPU · WebGPU (fp32/q4)</code> og <code>GPU · WebGPU (fp32)</code>) med faktisk status og storleik frå Cache API, <code>Aktiv</code>-merke, byte med <code>Bruk</code>, individuell nedlasting med framdrift og sletting av éin og éin modell (felles metadata- og delte modellfiler blir tekne vare på så lenge ein annan modell framleis er lasta ned).</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">

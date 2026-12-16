@@ -1712,6 +1712,10 @@ export function initTale(ctx) {
 
       const trimmed = String(text || '').trim();
       if (!trimmed) {
+        writeLastRecordingDiagnostics({
+          ...(recDiag && typeof recDiag === 'object' ? recDiag : {}),
+          error: 'whisper_empty',
+        });
         console.info(
           `[Kryss Tale] ${device} (${dtype}, ${numThreads} tråd(ar)) | opptak/resampling: ${resampleMs} ms | inferens: ${durationMs} ms | resultat: tomt`
         );

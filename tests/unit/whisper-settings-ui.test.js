@@ -133,4 +133,54 @@ describe('whisper-settings-ui (Offline taleattkjenning)', () => {
     expect(deleteBtn.style.display).toBe('none');
     expect(downloadBtn.style.display).toBe('');
   });
+
+  it('viser per-modell-liste med status, Aktiv-merke, Bruk-knapp og individuell Slett-knapp', async () => {
+    document.body.innerHTML = `
+      <input type="checkbox" id="tale-kommandoer" />
+      <section id="whisper-settings-section">
+        <span id="whisper-status-badge" data-status="not_downloaded">
+          <span id="whisper-status-text"></span>
+        </span>
+        <div id="whisper-size-info"></div>
+        <div id="whisper-diag-info"></div>
+        <div id="whisper-rec-diag-info"></div>
+        <div id="whisper-models-list"></div>
+        <div id="whisper-progress-wrap" style="display:none;">
+          <div id="whisper-progress-bar"></div>
+          <div id="whisper-progress-text"></div>
+        </div>
+        <div id="whisper-error-box"></div>
+      </section>
+    `;
+
+    initWhisperSettingsUI(document);
+    await new Promise((r) => setTimeout(r, 15));
+
+    const list = document.getElementById('whisper-models-list');
+    const rows = list.querySelectorAll('.whisper-model-row');
+    expect(rows.length).toBe(3);
+    expect(list.textContent).toContain('CPU · WASM (q8)');
+    expect(list.textContent).toContain('GPU · WebGPU (fp32)');
+    expect(list.textContent).toContain('Ikkje lasta ned');
+
+    // Last ned CPU · WASM (q8)
+    const dlWasmBtn = list.querySelector('button[data-action="download"][data-variant-id="wasm-q8"]');
+    expect(dlWasmBtn).toBeTruthy();
+    dlWasmBtn.click();
+    await new Promise((r) => setTimeout(r, 25));
+
+    const wasmRow = list.querySelector('.whisper-model-row[data-variant-id="wasm-q8"]');
+    expect(wasmRow.textContent).toContain('Aktiv');
+    expect(wasmRow.textContent).toContain('Lasta ned');
+    const delWasmBtn = wasmRow.querySelector('button[data-action="delete"]');
+    expect(delWasmBtn).toBeTruthy();
+
+    // Slett CPU · WASM (q8)
+    delWasmBtn.click();
+    await new Promise((r) => setTimeout(r, 25));
+
+    const wasmRowAfter = list.querySelector('.whisper-model-row[data-variant-id="wasm-q8"]');
+    expect(wasmRowAfter.textContent).toContain('Ikkje lasta ned');
+    expect(wasmRowAfter.querySelector('.whisper-model-active-badge')).toBeNull();
+  });
 });
