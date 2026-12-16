@@ -387,6 +387,34 @@
         <div id="whisper-error-box" class="whisper-error" role="alert"></div>
       </section>
 
+      <section id="speech-learning-settings" class="whisper-box" aria-labelledby="speech-learning-heading">
+        <div class="whisper-header" style="margin-bottom:8px;">
+          <h3 id="speech-learning-heading" class="whisper-heading" data-i18n="settings.speech_learning.heading">Sjølvlærande talegjenkjenning</h3>
+        </div>
+        <div class="settings-row" style="border-top:none;padding-top:0;margin-bottom:6px;">
+          <label for="share-speech-corrections" class="settings-label" data-i18n="settings.speech_learning.share_label">Del anonyme talerettingar</label>
+          <label class="switch">
+            <input type="checkbox" id="share-speech-corrections" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <p style="margin:0 0 12px 0;font-size:0.86em;line-height:1.45;color:var(--muted,#94a3b8);" data-i18n="settings.speech_learning.share_desc">
+          Hjelp til å gjera talegjenkjenninga betre på norske dialektar. Berre tekstpar (t.d. "harde ørn" → "havørn") blir sende når du er på nett. Ingen lydopptak eller persondata blir lagra eller delte.
+        </p>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <span id="speech-learning-count" style="font-size:0.9em;font-weight:600;color:var(--text,#e5e7eb);">0 lærte taleord lokalt</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="speech-learning-toggle-list-btn" class="whisper-btn-primary" style="min-height:44px;padding:8px 12px;font-size:0.86em;">
+              Vis / slett enkeltpar
+            </button>
+            <button type="button" id="speech-learning-reset-btn" class="whisper-btn-danger" style="min-height:44px;padding:8px 12px;font-size:0.86em;">
+              Nullstill alle
+            </button>
+          </div>
+        </div>
+        <div id="speech-learning-pairs-list" style="display:none;margin-top:10px;flex-direction:column;gap:6px;"></div>
+      </section>
+
       <div class="settings-row" id="language-setting-row" style="flex-direction: column; align-items: flex-start; gap: 10px; display: flex;">
         <span class="settings-label" data-i18n="settings.language.label">Språk</span>
         <div class="theme-seg" id="lang-seg" role="radiogroup" aria-label="Språk" data-i18n-attr="aria-label:settings.language.label"></div>

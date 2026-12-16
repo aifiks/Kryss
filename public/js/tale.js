@@ -36,6 +36,11 @@ import {
   genderBokmalName,
   speciesDisplayName,
 } from './storage.js?v=v1.75.5';
+import {
+  applyLearnedAliasMatches,
+  recordLearnedSpeciesPair,
+  initSpeechLearningSync,
+} from './speech-learning.js?v=0.16.0';
 
 const MAKS_SEK = 10;
 const HOLD_THRESHOLD_MS = 350;
@@ -406,19 +411,20 @@ export async function finnBesteArtMedFuzzy(transcript, userLanguage = undefined,
   const seasonalContext = options.seasonalContext ?? (month ? readLocalSeasonalContext({ month }) : {});
   const targets = await hentAlleArtTargets(lang);
   if (targets.length > 0) {
-    return matchSpeciesTranscript(transcript, targets, {
+    const baseMatch = matchSpeciesTranscript(transcript, targets, {
       lang,
       includeSubtaxa,
       month,
       seasonalContext,
       speciesGroup: '8',
     });
+    return applyLearnedAliasMatches(transcript, baseMatch, targets, { taxonGroup: '8', lang });
   }
   // Fallback dersom loadOfflineSpecies ikke er tilgjengelig (f.eks. enkle tester)
   const fallback = await sokArtOgUnderartLokalt(transcript, lang, { includeSubtaxa });
   const items = fallback.treff || [];
   if (items.length === 0) {
-    return {
+    const emptyMatch = {
       transcript: String(transcript || '').trim(),
       normalizedTranscript: normaliserTekst(transcript),
       topMatch: null,
@@ -428,14 +434,16 @@ export async function finnBesteArtMedFuzzy(transcript, userLanguage = undefined,
       confidence: 0,
       month,
     };
+    return applyLearnedAliasMatches(transcript, emptyMatch, [], { taxonGroup: '8', lang });
   }
-  return matchSpeciesTranscript(transcript, items, {
+  const baseMatch = matchSpeciesTranscript(transcript, items, {
     lang,
     includeSubtaxa,
     month,
     seasonalContext,
     speciesGroup: '8',
   });
+  return applyLearnedAliasMatches(transcript, baseMatch, items, { taxonGroup: '8', lang });
 }
 
 /**
@@ -483,7 +491,7 @@ export async function sokArtForGruppe(alternativer, speciesGroup, userLanguage =
       let bestAlt = raaListe[0];
 
       for (const alt of raaListe.slice(0, 3)) {
-        const candMatch = matchSpeciesTranscript(alt, groupTargets, {
+        const rawCandMatch = matchSpeciesTranscript(alt, groupTargets, {
           lang,
           includeSubtaxa,
           month: false,
@@ -492,6 +500,7 @@ export async function sokArtForGruppe(alternativer, speciesGroup, userLanguage =
           alwaysPickBest: false,
           minScore: 0.45,
         });
+        const candMatch = applyLearnedAliasMatches(alt, rawCandMatch, groupTargets, { taxonGroup: gruppe, lang });
         const candTop = candMatch.topMatch?.score ?? -1;
         const bestTop = bestMatch?.topMatch?.score ?? -1;
         if (!bestMatch || candTop > bestTop) {
@@ -608,7 +617,7 @@ export async function sokArtForGruppe(alternativer, speciesGroup, userLanguage =
     }
   }
 
-  const match = samlet.length > 0
+  const baseMatch = samlet.length > 0
     ? matchSpeciesTranscript(raaListe[0], samlet, {
         lang,
         includeSubtaxa,
@@ -627,6 +636,7 @@ export async function sokArtForGruppe(alternativer, speciesGroup, userLanguage =
         confidence: 0,
         month: null,
       };
+  const match = applyLearnedAliasMatches(raaListe[0], baseMatch, samlet, { taxonGroup: gruppe, lang });
 
   const settOrdnet = new Set();
   const ordnet = [];
@@ -811,6 +821,49 @@ export function initTale(ctx) {
   let pointerDownAt = 0;
   let pendingReleaseAction = null;
   let ignorerKlikkTil = 0;
+  let lastVoiceSpeciesContext = null;
+  let suppressNextLearning = false;
+
+  initSpeechLearningSync();
+
+  const hentArtslisteForGruppe = (gruppe) => {
+    if (gruppe === '8') {
+      return Array.isArray(cachedSpeciesRawRef) ? cachedSpeciesRawRef : [];
+    }
+    for (const [k, v] of cachedGroupTargets.entries()) {
+      if (k.startsWith(`${gruppe}:`) && Array.isArray(v?.rawRef)) {
+        return v.rawRef;
+      }
+    }
+    return [];
+  };
+
+  const registrerValgtArtFraTale = (species) => {
+    if (suppressNextLearning || !species || !lastVoiceSpeciesContext) return;
+    if ((Date.now() - lastVoiceSpeciesContext.timestamp) > 60000) {
+      lastVoiceSpeciesContext = null;
+      return;
+    }
+    const ctxSnapshot = lastVoiceSpeciesContext;
+    lastVoiceSpeciesContext = null;
+    recordLearnedSpeciesPair({
+      rawText: ctxSnapshot.rawSpeciesQuery,
+      species,
+      taxonGroup: ctxSnapshot.speciesGroup,
+      model: ctxSnapshot.model,
+      speciesList: hentArtslisteForGruppe(ctxSnapshot.speciesGroup),
+      displayName: speciesDisplayName(species),
+    });
+  };
+
+  document.addEventListener('species:selected', (e) => {
+    registrerValgtArtFraTale(e?.detail?.species);
+  }, sigOpts);
+
+  document.addEventListener('tale:art-valgt', (e) => {
+    if (e?.detail?.pendingConfirm) return;
+    registrerValgtArtFraTale(e?.detail?.item);
+  }, sigOpts);
 
   const recorder = createAudioRecorder({
     maxDurationSec: MAKS_SEK,
@@ -1084,11 +1137,16 @@ export function initTale(ctx) {
       dom.resultsEl.style.display = '';
     }
 
-    velgArtKandidat(topItem, topLabel, {
-      preserveResults: true,
-      pendingConfirm: true,
-      skipSync: true,
-    });
+    suppressNextLearning = true;
+    try {
+      velgArtKandidat(topItem, topLabel, {
+        preserveResults: true,
+        pendingConfirm: true,
+        skipSync: true,
+      });
+    } finally {
+      suppressNextLearning = false;
+    }
 
     if (typeof ctx?.visResultater === 'function') {
       ctx.visResultater();
@@ -1543,13 +1601,22 @@ export function initTale(ctx) {
    * (antall, alder, kjønn, aktivitet, legg til, fjern, estimert) og finner arten
    * i lokal artsbase, med ett-trykks bekreftelse ved uvanlige funn.
    */
-  async function anvendWhisperArtResultat(transcript) {
+  async function anvendWhisperArtResultat(transcript, meta = {}) {
     const lang = hentBrukerSprak();
     const { state, dom } = ctx || {};
     const cmd = parseVoiceCommand(transcript, { activities: hentAktuelleAktivitetValg() });
     const speciesQuery = cmd.speciesQuery || transcript;
     const speciesGroup = aktivArtsgruppe();
     const erFugl = speciesGroup === '8';
+
+    lastVoiceSpeciesContext = speciesQuery
+      ? {
+          rawSpeciesQuery: speciesQuery,
+          speciesGroup,
+          model: meta.model || 'nb-whisper-base',
+          timestamp: Date.now(),
+        }
+      : null;
 
     let match;
     if (erFugl) {
@@ -1796,7 +1863,8 @@ export function initTale(ctx) {
       if (mode === 'locality') {
         await anvendLokalitetResultat(trimmed, localities);
       } else {
-        await anvendWhisperArtResultat(trimmed);
+        const modelTag = dtype ? `nb-whisper-base-${dtype}` : 'nb-whisper-base';
+        await anvendWhisperArtResultat(trimmed, { model: modelTag });
       }
       const tMatchEnd = typeof performance !== 'undefined' ? performance.now() : Date.now();
       const matchMs = Math.max(0, Math.round(tMatchEnd - tMatchStart));
@@ -1818,6 +1886,7 @@ export function initTale(ctx) {
 
   async function startWhisperOpptak() {
     if (whisperStartPending || whisperOpptakPaagaar || whisperTenker) return;
+    lastVoiceSpeciesContext = null;
     whisperStartPending = true;
     // Start lasting av WASM-modellen fra Cache Storage parallelt med opptaket
     void warmUpWhisperWorker();
@@ -1872,7 +1941,7 @@ export function initTale(ctx) {
     if (firstRaw) {
       const cmd = parseVoiceCommand(firstRaw, { activities: hentAktuelleAktivitetValg() });
       if (cmd.hasCommandModifiers) {
-        await anvendWhisperArtResultat(firstRaw);
+        await anvendWhisperArtResultat(firstRaw, { model: 'web-speech' });
         return;
       }
     }
@@ -1880,6 +1949,14 @@ export function initTale(ctx) {
     const { state, dom } = ctx || {};
     const speciesGroup = aktivArtsgruppe();
     const erFugl = speciesGroup === '8';
+    lastVoiceSpeciesContext = firstRaw
+      ? {
+          rawSpeciesQuery: firstRaw,
+          speciesGroup,
+          model: 'web-speech',
+          timestamp: Date.now(),
+        }
+      : null;
 
     let res;
     if (erFugl) {

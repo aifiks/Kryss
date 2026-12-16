@@ -22,6 +22,14 @@ import {
     readLastWhisperDiagnostics,
     readLastRecordingDiagnostics,
 } from './whisper-manager.js';
+import {
+    getLocalLearnedPairs,
+    deleteLocalLearnedPair,
+    clearAllLocalLearnedPairs,
+    isShareCorrectionsEnabled,
+    setShareCorrectionsEnabled,
+    flushShareOutboxIfOnline,
+} from './speech-learning.js?v=0.16.0';
 
 const TALE_KEY = 'taleKommandoer_v1';
 
@@ -502,6 +510,144 @@ export function initWhisperSettingsUI(root = document) {
 
     render();
     refresh();
+    initSpeechLearningSettingsUI(root);
 
     return { refresh };
+}
+
+/**
+ * Initialiserer seksjonen «Sjølvlærande talegjenkjenning» i settings.html.
+ *
+ * @param {Document | HTMLElement} [root=document]
+ * @returns {{ render: () => void } | null}
+ */
+export function initSpeechLearningSettingsUI(root = document) {
+    const section = root.querySelector('#speech-learning-settings');
+    if (!section) return null;
+
+    const shareToggle = section.querySelector('#share-speech-corrections');
+    const countEl = section.querySelector('#speech-learning-count');
+    const toggleListBtn = section.querySelector('#speech-learning-toggle-list-btn');
+    const resetBtn = section.querySelector('#speech-learning-reset-btn');
+    const pairsListEl = section.querySelector('#speech-learning-pairs-list');
+
+    let listOpen = false;
+
+    function formatCountText(n) {
+        if (n === 0) return t('settings.speech_learning.count_zero');
+        if (n === 1) return t('settings.speech_learning.count_one');
+        return t('settings.speech_learning.count_summary', { n });
+    }
+
+    function renderPairsList(pairs) {
+        if (!pairsListEl) return;
+        pairsListEl.style.display = listOpen ? 'flex' : 'none';
+        if (!listOpen) return;
+
+        pairsListEl.innerHTML = '';
+        if (!pairs.length) {
+            const empty = document.createElement('div');
+            empty.style.cssText = 'font-size:0.84em;color:var(--muted,#94a3b8);padding:4px 0;';
+            empty.textContent = t('settings.speech_learning.empty_list');
+            pairsListEl.appendChild(empty);
+            return;
+        }
+
+        const sorted = [...pairs].sort((a, b) =>
+            String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))
+        );
+
+        for (const pair of sorted) {
+            const row = document.createElement('div');
+            row.className = 'speech-learning-pair-row';
+            row.style.cssText = [
+                'display:flex',
+                'align-items:center',
+                'justify-content:space-between',
+                'gap:8px',
+                'padding:6px 10px',
+                'border-radius:8px',
+                'border:1px solid rgba(148,163,184,0.22)',
+                'background:rgba(15,23,42,0.35)',
+            ].join(';');
+
+            const text = document.createElement('span');
+            text.style.cssText = 'font-size:0.85em;color:var(--text,#e5e7eb);word-break:break-word;';
+            const displaySpecies = pair.speciesDisplayName || pair.speciesName;
+            const countSuffix = (Number(pair.count) || 1) > 1 ? ` (${pair.count}×)` : '';
+            text.textContent = `«${pair.rawNormalized}» → ${displaySpecies}${countSuffix}`;
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'whisper-btn-danger';
+            delBtn.style.cssText = 'min-height:44px;min-width:56px;padding:6px 10px;font-size:0.8em;flex-shrink:0;';
+            delBtn.textContent = t('settings.speech_learning.delete_pair_btn');
+            delBtn.addEventListener('click', () => {
+                deleteLocalLearnedPair(pair);
+                render();
+            });
+
+            row.appendChild(text);
+            row.appendChild(delBtn);
+            pairsListEl.appendChild(row);
+        }
+    }
+
+    function render() {
+        const pairs = getLocalLearnedPairs();
+        if (shareToggle) {
+            shareToggle.checked = isShareCorrectionsEnabled();
+        }
+        if (countEl) {
+            countEl.textContent = formatCountText(pairs.length);
+        }
+        if (toggleListBtn) {
+            toggleListBtn.textContent = listOpen
+                ? t('settings.speech_learning.hide_list_btn')
+                : t('settings.speech_learning.toggle_list_btn');
+            toggleListBtn.disabled = pairs.length === 0 && !listOpen;
+        }
+        if (resetBtn) {
+            resetBtn.disabled = pairs.length === 0;
+            resetBtn.textContent = t('settings.speech_learning.reset_all_btn');
+        }
+        renderPairsList(pairs);
+    }
+
+    if (shareToggle) {
+        shareToggle.addEventListener('change', () => {
+            const enabled = Boolean(shareToggle.checked);
+            setShareCorrectionsEnabled(enabled);
+            if (enabled) {
+                void flushShareOutboxIfOnline();
+            }
+        });
+    }
+
+    if (toggleListBtn) {
+        toggleListBtn.addEventListener('click', () => {
+            listOpen = !listOpen;
+            render();
+        });
+    }
+
+    if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+            const pairs = getLocalLearnedPairs();
+            if (!pairs.length) return;
+            const confirmMsg = t('settings.speech_learning.confirm_reset', { n: pairs.length });
+            if (typeof confirm === 'function' && !confirm(confirmMsg)) return;
+            clearAllLocalLearnedPairs();
+            listOpen = false;
+            render();
+        });
+    }
+
+    if (typeof window !== 'undefined') {
+        window.addEventListener('speech-learning:changed', render);
+        window.addEventListener('i18n:language-changed', render);
+    }
+
+    render();
+    return { render };
 }

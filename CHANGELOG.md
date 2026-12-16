@@ -1,5 +1,10 @@
 # Endringslogg – Kryss
 
+## [0.16.0] - 2026-12-16
+### Lagt til
+- **Sjølvlærande tekstpar for talegjenkjenning:** Appen lærer no dialekt- og uttalefeil lokalt når du vel eller rettar til ein art etter taleopptak, og prioriterer lokale lærte par og felles ordliste før vanleg artsmatching – heilt offline og utan KI-tokens.
+- **Innstillingar for talelæring:** Eigen seksjon under taleinnstillingane for å sjå, sletta enkeltpar eller nullstilla alle lærte taleord lokalt, og ein valfri brytar (av som standard) for å dela anonyme talerettingar når du er på nett.
+
 ## [0.15.1] - 2026-12-16
 ### Lagt til
 - **Nytt omvisingssteg for artssøk (no 20 steg):** Omvisinga tek deg no gjennom å skriva inn artsnamn og velja art frå trefflista rett etter val av lokalitet, og brukar denne arten vidare ved registreringa.
