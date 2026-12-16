@@ -173,16 +173,63 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.14.2" />
+    <link rel="stylesheet" href="/style.css?v=0.15.1" />
   </head>
   <body>
-    <script src="/js/theme.js?v=0.14.2"></script>
+    <script src="/js/theme.js?v=0.15.1"></script>
     <div class="shell">
       <div class="card">
         <header>
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.15.1</span>
+            <span class="version-date">2026-12-16</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li><strong>Nytt omvisingssteg for artssøk (no 20 steg):</strong> Omvisinga tek deg no gjennom å skriva inn artsnamn og velja art frå trefflista rett etter val av lokalitet, og brukar denne arten vidare ved registreringa.</li>
+            <li><strong>Snurresirkel på minikartet:</strong> Viser ein tydeleg lasteindikator medan lokalitetar blir henta, og fjernar han straks lastinga er ferdig eller ved feil.</li>
+          </ul>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li><strong>Automatisk lokalitetslasting og høgare GPS-zoom:</strong> Minikartet hentar no lokalitetar automatisk med det same det panorerer til ekte eller demo-GPS-posisjon, med zoom-nivå <code>16</code> eller høgare slik at einskildlokalitetar er direkte klikkbare utan klynger.</li>
+          </ul>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li><strong>Omvisinga går vidare etter registrering:</strong> Retta feil der steget for å registrera funn via aktivitetsknapp blei ståande fast; appen sender no <code>observation:committed</code> og ryddar bort eventuell draging-tilstand før knappeklikk.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.15.0</span>
+            <span class="version-date">2026-12-16</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li><strong>Interaktiv «prøv sjølv»-omvising i 19 steg:</strong> Nye brukarar får no prøva innlogging, artsgruppesortering, GPS (med demo-reserve ved avvist posisjon), lokalitet, dra-og-slepp og siderulling på aktivitetsknappane, <em>Fleire detaljar</em> med dato 2 dagar fram i tid, registrering, ei isolert demo-liste på 20 artar med sletting og tømming, stemmeregistrering og snarveg til Innstillingar.</li>
+            <li><strong>Trygg isolering av brukardata:</strong> Omvisinga tek vare på eksisterande funn og innstillingar og gjenopprettar dei automatisk etter fullføring eller avbryting, utan ekte sending til Artsobservasjoner.</li>
+          </ul>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li><strong>6 standard aktivitetssnøggknappar:</strong> Nye brukarar startar no med 6 aktivitetsknappar over to rader i staden for 4, slik at både radene og horisontal siderulling er synlege frå start.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.14.3</span>
+            <span class="version-date">2026-12-16</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li><strong>Førehandsval for antal:</strong> Snøggknappane for antal viser no <code>5</code>, <code>4</code>, <code>3</code>, <code>2</code> (med <code>2</code> nærast skjermkanten) i høgrehandsmodus, og speglvendt <code>2</code>, <code>3</code>, <code>4</code>, <code>5</code> i venstrehandsmodus slik at <code>2</code> alltid ligg nærast tommelen.</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">

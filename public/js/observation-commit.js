@@ -311,6 +311,9 @@ export function commitObservation(state, dom, callbacks) {
     return;
   }
   callbacks.doRenderObservations();
+  try {
+    document.dispatchEvent(new CustomEvent('observation:committed', { detail: { obs } }));
+  } catch { /* Ignorer i miljø utan CustomEvent. */ }
   try { localStorage.setItem('activityShortcutUsed_v1', '1'); } catch { /* Valgfri veiledningsmarkør. */ }
 
   const artNavnToast = speciesDisplayName(state.selectedSpecies);

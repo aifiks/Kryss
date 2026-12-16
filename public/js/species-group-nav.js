@@ -160,7 +160,7 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
     klon.style.width = `${rect.width}px`;
     klon.style.height = `${rect.height}px`;
     klon.style.margin = '0';
-    klon.style.zIndex = '9999';
+    klon.style.zIndex = '20050';
     klon.style.pointerEvents = 'none';
     klon.style.boxSizing = 'border-box';
     if (stil) {
@@ -256,6 +256,9 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
     if (!domIds.length) return;
     saveSpeciesGroupOrder(domIds, enabledGroups, gid);
     updateTriggerButton();
+    try {
+      document.dispatchEvent(new CustomEvent('speciesgroup:reordered', { detail: { order: domIds } }));
+    } catch (_) {}
   }
 
   function runMenuAutoScroll() {
@@ -507,6 +510,13 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
               return;
             }
             saveActiveSpeciesGroup(itemGid);
+            if (document.body?.dataset?.kryssTour === '1' && itemGid === gid) {
+              e.preventDefault();
+              closeMenu();
+              try {
+                document.dispatchEvent(new CustomEvent('speciesgroup:tour-selected', { detail: { groupId: itemGid } }));
+              } catch (_) {}
+            }
           });
           listEl.appendChild(item);
         });
@@ -932,6 +942,7 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
       if (!menuEl || menuEl.style.display === 'none') return;
       const rawTarget = e.target;
       const node = rawTarget && rawTarget.nodeType === 3 ? rawTarget.parentNode : rawTarget;
+      if (document.body?.dataset?.kryssTour === '1' && node?.closest?.('#kryss-tour')) return;
       if (node && (menuEl.contains(node) || triggerBtn.contains(node))) return;
       closeMenu();
     };
@@ -1004,7 +1015,9 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
       menu.style.bottom = 'auto';
       menu.style.top = `${Math.max(8, Math.round(rect.bottom + 6))}px`;
     }
-    menu.style.maxHeight = `${availableH}px`;
+    const isTour = document.body?.dataset?.kryssTour === '1';
+    const maxH = isTour ? Math.min(availableH, Math.max(150, Math.round(vh * 0.44))) : availableH;
+    menu.style.maxHeight = `${maxH}px`;
     menu.style.right = `${Math.max(8, Math.round(vw - rect.right))}px`;
     menu.style.display = 'block';
     triggerBtn.setAttribute('aria-expanded', 'true');

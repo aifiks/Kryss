@@ -1186,8 +1186,8 @@ function migrateFromOldPillCount() {
     }
   }
 
-  // Default for helt nye brukere: 4 første
-  return defaultPills.slice(0, 4);
+  // Standard for heilt nye brukarar: 6 første (to rader med siderulling synlege frå start)
+  return defaultPills.slice(0, 6);
 }
 
 /**

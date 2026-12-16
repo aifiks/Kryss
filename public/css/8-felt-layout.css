@@ -889,6 +889,64 @@ body.layout-tommel.page-report[data-hand="left"] .felt-mini-map-toast {
   right: auto;
 }
 
+body.layout-tommel.page-report .felt-mini-map-spinner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1005;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+body.layout-tommel.page-report .felt-mini-map-spinner[hidden] {
+  display: none;
+}
+
+body.layout-tommel.page-report.theme-light .felt-mini-map-spinner {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: var(--felt-border-strong);
+  color: var(--felt-ink);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.16);
+}
+
+body.layout-tommel.page-report .felt-mini-map-spinner-ring {
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  opacity: 0.9;
+  animation: felt-mini-spinner-spin 0.75s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes felt-mini-spinner-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.layout-tommel.page-report .felt-mini-map-spinner-ring {
+    animation-duration: 1.6s;
+  }
+}
+
 body.layout-tommel.page-report .felt-mini-map-attr {
   position: absolute;
   bottom: 5px;
@@ -2270,6 +2328,12 @@ body.layout-tommel.page-report.theme-light .felt-count-block.is-disabled {
   grid-template-columns: repeat(4, 1fr);
   gap: 4px;
 }
+
+/* Speglvender førehandsvala for antal i venstrehandsmodus så «2» framleis ligg nærast skjermkanten */
+body.layout-tommel.page-report[data-hand="left"] .felt-count-presets > :nth-child(1) { order: 4; }
+body.layout-tommel.page-report[data-hand="left"] .felt-count-presets > :nth-child(2) { order: 3; }
+body.layout-tommel.page-report[data-hand="left"] .felt-count-presets > :nth-child(3) { order: 2; }
+body.layout-tommel.page-report[data-hand="left"] .felt-count-presets > :nth-child(4) { order: 1; }
 
 .felt-count-key {
   height: 34px;

@@ -501,6 +501,9 @@ export function chooseItem(index, state, dom, callbacks, options = {}) {
   // og til slutt sendes til AO, uavhengig av hva som står i feltet her.
   dom.input.value = speciesDisplayName(item);
   dom.input.classList.add('species-selected');
+  try {
+    document.dispatchEvent(new CustomEvent('species:selected', { detail: { species: item } }));
+  } catch { /* Ignorer i miljø utan CustomEvent. */ }
 
   if (!preserveResults) {
     state.voiceConfirmPending = false;
@@ -564,8 +567,12 @@ export function chooseItem(index, state, dom, callbacks, options = {}) {
     dom.activitySubmitBtn.disabled = false;
   }
 
-  dom.ageSelect.disabled = false;
-  dom.genderSelect.disabled = false;
+  if (dom.ageSelect) {
+    dom.ageSelect.disabled = false;
+  }
+  if (dom.genderSelect) {
+    dom.genderSelect.disabled = false;
+  }
 
   if (utenAntall && dom.activitySelect) {
     dom.activitySelect.focus();
