@@ -3429,4 +3429,50 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       });
     }
   });
+
+  it('gir bunn-arket rette ID-ar, set is-menu og støttar forceOpen utan toggle-lukking på Liste/Send og Meny', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildReportDom();
+    const feltApi = initFeltLayout({ observations: [{ id: 1 }], selectedSpecies: null }, dom, {});
+
+    const backdrop = document.getElementById('felt-sheet-backdrop');
+    const sheet = document.getElementById('felt-sheet');
+    const header = document.getElementById('felt-sheet-header');
+    expect(sheet).not.toBeNull();
+    expect(header).not.toBeNull();
+    expect(sheet.classList.contains('felt-sheet')).toBe(true);
+    expect(header.classList.contains('felt-sheet-header')).toBe(true);
+
+    const events = [];
+    const onSheetOpen = (e) => events.push(e.detail?.kind);
+    document.addEventListener('felt:sheet-opened', onSheetOpen);
+
+    try {
+      // Liste/Send med forceOpen held arket ope ved gjentekne kall
+      feltApi.openListSheet({ forceOpen: true });
+      expect(backdrop.hidden).toBe(false);
+      expect(sheet.classList.contains('is-list')).toBe(true);
+      feltApi.openListSheet({ forceOpen: true });
+      expect(backdrop.hidden).toBe(false);
+      expect(sheet.classList.contains('is-list')).toBe(true);
+      // Vanleg kall utan forceOpen togglar arket att
+      feltApi.openListSheet();
+      expect(backdrop.hidden).toBe(true);
+
+      // Meny med forceOpen set is-menu, sender felt:sheet-opened og held arket ope
+      feltApi.openMenuSheet({ forceOpen: true });
+      expect(backdrop.hidden).toBe(false);
+      expect(sheet.classList.contains('is-menu')).toBe(true);
+      expect(events).toContain('menu');
+      feltApi.openMenuSheet({ forceOpen: true });
+      expect(backdrop.hidden).toBe(false);
+      expect(sheet.classList.contains('is-menu')).toBe(true);
+      // Vanleg kall utan forceOpen togglar menyarket att og ryddar is-menu
+      feltApi.openMenuSheet();
+      expect(backdrop.hidden).toBe(true);
+      expect(sheet.classList.contains('is-menu')).toBe(false);
+    } finally {
+      document.removeEventListener('felt:sheet-opened', onSheetOpen);
+    }
+  });
 });

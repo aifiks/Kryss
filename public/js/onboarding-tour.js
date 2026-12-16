@@ -32,18 +32,18 @@ export const TOUR_STEPS = [
   { id: 'select-species', force: true, groups: [['#results', '#art-antall-row', '#felt-thumb-kb']], fallback: ['#art-antall-row', '#search-wrap'] },
   { id: 'activities', force: true, groups: [['#felt-activity-grid']], fallback: ['#felt-activity-block'] },
   { id: 'open-extra', force: true, groups: [['#felt-btn-extra']], fallback: ['#felt-cockpit-grid'] },
-  { id: 'hide-until', force: true, groups: [['#extra-hide-until']], fallback: ['#extra-fields-modal > div'] },
+  { id: 'hide-until', force: true, groups: [['#extra-hide-until-label', '#extra-hide-until']], fallback: ['#extra-hide-until', '#extra-fields-modal > div'] },
   { id: 'scroll-close-extra', force: true, groups: [['#extra-fields-scroll-body']], fallback: ['#extra-fields-modal > div'] },
   { id: 'register-obs', force: true, groups: [['#felt-activity-grid']], fallback: ['#felt-activity-block'] },
   { id: 'open-list', force: true, groups: [['[data-felt-nav="list"]']], fallback: ['#felt-bottom-nav'] },
   { id: 'demo-list', force: false, groups: [['#felt-sheet-header', '#obs-list-toolbar', '#obs-list']], fallback: ['#felt-sheet'] },
   { id: 'delete-one', force: true, firstOnly: true, groups: [['#obs-list .delete-obs-btn']], fallback: ['#obs-list', '#felt-sheet'] },
-  { id: 'scroll-send', force: true, groups: [['.felt-sheet-body']], fallback: ['.section-handlinger', '#felt-sheet'] },
+  { id: 'scroll-send', force: false, groups: [['.section-handlinger']], fallback: ['#felt-sheet'] },
   { id: 'clear-list', force: true, groups: [['#clear-btn']], fallback: ['.section-handlinger', '#felt-sheet'] },
   { id: 'voice', force: false, multiArrows: true, groups: [['.tale-knapp[data-tale-felt="art"]'], ['[data-felt-nav="snakk"]']], fallback: ['#search-wrap', '#felt-bottom-nav'] },
   { id: 'open-menu', force: true, groups: [['[data-felt-nav="menu"]']], fallback: ['#felt-bottom-nav'] },
   { id: 'settings-info', force: false, groups: [['#felt-sheet-body a[href="/settings.html"]']], fallback: ['#felt-sheet'] },
-  { id: 'finish', force: true, groups: [['#felt-sheet-body a[href="/settings.html"]']], fallback: ['#felt-sheet'] },
+  { id: 'finish', force: true, hideBadge: true, groups: [['#felt-sheet-body a[href="/settings.html"]']], fallback: ['#felt-sheet'] },
 ];
 
 const HOLE_PAD = 6;
@@ -170,6 +170,46 @@ function resolveStepSpec(step) {
   return step;
 }
 
+function clippedBoundingRect(el) {
+  const raw = el.getBoundingClientRect();
+  const cs = window.getComputedStyle(el);
+  if (cs.position === 'fixed') return raw;
+  let { left, top, right, bottom } = raw;
+  let waitForContainingBlock = cs.position === 'absolute';
+  let cur = el.parentElement;
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    const pcs = window.getComputedStyle(cur);
+    if (waitForContainingBlock) {
+      if (pcs.position !== 'static') {
+        waitForContainingBlock = false;
+      } else {
+        cur = cur.parentElement;
+        continue;
+      }
+    }
+    const ox = pcs.overflowX;
+    const oy = pcs.overflowY;
+    const clipX = ox === 'auto' || ox === 'scroll' || ox === 'overlay';
+    const clipY = oy === 'auto' || oy === 'scroll' || oy === 'overlay';
+    if (clipX || clipY) {
+      const pr = cur.getBoundingClientRect();
+      if (pr.width > 0 && pr.height > 0) {
+        if (clipX) {
+          left = Math.max(left, pr.left);
+          right = Math.min(right, pr.right);
+        }
+        if (clipY) {
+          top = Math.max(top, pr.top);
+          bottom = Math.min(bottom, pr.bottom);
+        }
+      }
+    }
+    cur = cur.parentElement;
+  }
+  if (right <= left || bottom <= top) return raw;
+  return { left, top, right, bottom, width: right - left, height: bottom - top };
+}
+
 function resolveTargets(step) {
   const spec = resolveStepSpec(step);
   let groups = (spec.groups || []).map((g) => resolveGroupElements(g, Boolean(spec.firstOnly))).filter((els) => els.length > 0);
@@ -182,7 +222,7 @@ function resolveTargets(step) {
     targets: mergeTouching(
       groups.map((els) => ({
         els,
-        rect: unionRect(els.map((el) => el.getBoundingClientRect())),
+        rect: unionRect(els.map((el) => clippedBoundingRect(el))),
       })),
     ),
   };
@@ -263,15 +303,30 @@ function makeRoomForCard(targets, cardH, vh) {
 // Tilstandssjekkar for eksterne UI-komponentar
 // ---------------------------------------------------------------------------
 
+function getFeltSheet() {
+  return document.getElementById('felt-sheet') || document.querySelector('.felt-sheet');
+}
+
+function getFeltSheetBody() {
+  return document.getElementById('felt-sheet-body') || document.querySelector('#felt-sheet .felt-sheet-body, .felt-sheet .felt-sheet-body');
+}
+
 function isSpeciesGroupMenuOpen() {
   const menu = document.querySelector('.species-group-menu');
-  return Boolean(menu && (menu.classList.contains('open') || isVisible(menu)));
+  if (!menu) return false;
+  if (menu.classList.contains('open')) return true;
+  return menu.style.display !== 'none' && isVisible(menu);
 }
 
 function closeSpeciesGroupMenu() {
   const menu = document.querySelector('.species-group-menu');
   const trigger = document.getElementById('species-group-trigger');
-  if (menu) menu.classList.remove('open');
+  if (menu) {
+    menu.classList.remove('open');
+    if (menu.style.display && menu.style.display !== 'none') {
+      menu.style.display = 'none';
+    }
+  }
   if (trigger) trigger.setAttribute('aria-expanded', 'false');
 }
 
@@ -282,9 +337,26 @@ function isExtraModalOpen() {
   return modal.style.display !== 'none' && cs.display !== 'none';
 }
 
+function ensureExtraModalOpen() {
+  if (isExtraModalOpen()) return;
+  const openBtn = document.getElementById('felt-btn-extra') || document.getElementById('extra-fields-open-btn');
+  if (openBtn) openBtn.click();
+  const modal = document.getElementById('extra-fields-modal');
+  if (modal && !isExtraModalOpen()) {
+    modal.style.display = 'flex';
+  }
+}
+
+function closeExtraModal() {
+  const modal = document.getElementById('extra-fields-modal');
+  if (modal && isExtraModalOpen()) {
+    modal.style.display = 'none';
+  }
+}
+
 function isSheetOpen(typeClass) {
   const backdrop = document.getElementById('felt-sheet-backdrop');
-  const sheet = document.getElementById('felt-sheet');
+  const sheet = getFeltSheet();
   if (!backdrop || backdrop.hidden || !sheet) return false;
   if (typeClass && !sheet.classList.contains(typeClass)) return false;
   return true;
@@ -587,14 +659,15 @@ function placeAndComputeHoles(spec, targets, vw, vh) {
   if (spec.cardOverlay === 'top-scroll' && holesList.length > 0) {
     const availH = maxY - minY;
     const footerH = card.querySelector('.kt-footer')?.offsetHeight || 52;
-    const maxCardH = Math.max(120, Math.floor(availH * 0.42));
+    const maxCardH = Math.max(150, Math.floor(availH * 0.42));
     let { w: cardW, h: cardH } = measureCardSize('');
     if (cardH > maxCardH) {
+      card.style.maxHeight = `${maxCardH}px`;
       ({ w: cardW, h: cardH } = measureCardSize(`${Math.max(64, maxCardH - footerH - 36)}px`));
     }
     const left = clamp(Math.round((vw - cardW) / 2), EDGE, Math.max(EDGE, vw - cardW - EDGE));
     const top = minY;
-    card.dataset.place = 'below';
+    card.dataset.place = 'above';
     card.style.left = `${left}px`;
     card.style.top = `${top}px`;
     card.style.setProperty('--kt-arrow-x', `${Math.round(cardW / 2)}px`);
@@ -684,20 +757,47 @@ function placeAndComputeHoles(spec, targets, vw, vh) {
   else if (above >= cardH) place = 'above';
   else place = below >= above ? 'below' : 'above';
 
-  const room = Math.max(140, place === 'below' ? below : above);
+  const availViewportH = Math.max(200, maxY - minY);
+  const rawRoom = place === 'below' ? below : above;
+  const maxOverlayCardH = Math.max(200, Math.floor(availViewportH * 0.46));
+  const room = rawRoom >= cardH ? rawRoom : Math.max(rawRoom, Math.min(cardH, maxOverlayCardH));
   if (cardH > room) {
     const footerH = card.querySelector('.kt-footer')?.offsetHeight || 52;
     card.style.maxHeight = `${Math.floor(room)}px`;
-    d.scroll.style.maxHeight = `${Math.max(88, Math.floor(room - footerH - 32))}px`;
+    d.scroll.style.maxHeight = `${Math.max(96, Math.floor(room - footerH - 32))}px`;
   }
-  const finalH = card.offsetHeight || cardH;
+  const finalH = card.offsetHeight || Math.min(cardH, room);
   const centerX = (u.left + u.right) / 2;
   const left = clamp(Math.round(centerX - cardW / 2), EDGE, Math.max(EDGE, vw - cardW - EDGE));
   const rawTop =
-    place === 'below'
-      ? Math.round(u.bottom + HOLE_PAD + GAP)
-      : Math.round(u.top - HOLE_PAD - GAP - finalH);
+    rawRoom < finalH
+      ? place === 'below'
+        ? maxY - finalH
+        : minY
+      : place === 'below'
+        ? Math.round(u.bottom + HOLE_PAD + GAP)
+        : Math.round(u.top - HOLE_PAD - GAP - finalH);
   const top = clamp(rawTop, minY, Math.max(minY, maxY - finalH));
+
+  if (rawRoom < finalH && !spec.multiArrows) {
+    if (place === 'below') {
+      const maxHoleBottom = top - GAP;
+      holesList = holesList.map((h) => {
+        if (h.height > 120 && h.top + h.height > maxHoleBottom && maxHoleBottom - h.top >= 80) {
+          return { ...h, height: maxHoleBottom - h.top };
+        }
+        return h;
+      });
+    } else {
+      const minHoleTop = top + finalH + GAP;
+      holesList = holesList.map((h) => {
+        if (h.height > 120 && h.top < minHoleTop && h.top + h.height - minHoleTop >= 80) {
+          return { ...h, top: minHoleTop, height: h.top + h.height - minHoleTop };
+        }
+        return h;
+      });
+    }
+  }
 
   card.dataset.place = place;
   card.style.left = `${left}px`;
@@ -735,6 +835,7 @@ function layout({ allowScroll = false } = {}) {
   }
 
   const holesList = placeAndComputeHoles(spec, targets, vw, vh);
+  tour.dom.badge.hidden = !spec.force || Boolean(spec.hideBadge);
   drawSpotlight(holesList, vw, vh);
   drawBlockers(holesList, vw, vh, Boolean(spec.force));
   tour.signature = signature(targets, vw, vh);
@@ -854,18 +955,30 @@ function setupStepController(step) {
   switch (step.id) {
     case 'login': {
       closeSpeciesGroupMenu();
+      closeExtraModal();
       adapter?.closeSheet?.();
+      adapter?.closeKeyboard?.();
       break;
     }
 
     case 'species-group': {
-      const menu = document.querySelector('.species-group-menu');
-      const prevMenuMaxHeight = menu ? menu.style.maxHeight : '';
-      if (menu) {
-        cleanups.push(() => {
-          menu.style.maxHeight = prevMenuMaxHeight;
-        });
-      }
+      closeExtraModal();
+      adapter?.closeSheet?.();
+      const getMenu = () => document.querySelector('.species-group-menu');
+      let observedMenu = null;
+      let prevMenuMaxHeight = '';
+
+      const attachMenuObserver = () => {
+        const m = getMenu();
+        if (!m || m === observedMenu) return;
+        observedMenu = m;
+        prevMenuMaxHeight = m.style.maxHeight || '';
+        observe(m, { attributes: true, attributeFilter: ['class', 'style'] }, syncUi);
+      };
+
+      cleanups.push(() => {
+        if (observedMenu) observedMenu.style.maxHeight = prevMenuMaxHeight;
+      });
 
       const getPhaseTarget = () =>
         isSpeciesGroupMenuOpen()
@@ -878,15 +991,16 @@ function setupStepController(step) {
           : { groups: [['#species-group-trigger']], fallback: ['.header-actions'] };
 
       const syncUi = () => {
+        attachMenuObserver();
         const open = isSpeciesGroupMenuOpen();
-        if (!open && menu) {
-          menu.style.maxHeight = prevMenuMaxHeight;
+        if (!open && observedMenu) {
+          observedMenu.style.maxHeight = prevMenuMaxHeight;
         }
         setCardBody(open ? t('tour.step.species-group.body_reorder') : t('tour.step.species-group.body'));
         scheduleRelayout();
       };
 
-      observe(menu, { attributes: true, attributeFilter: ['class', 'style'] }, syncUi);
+      attachMenuObserver();
       on(document.getElementById('species-group-trigger'), 'click', () => window.setTimeout(syncUi, 20));
       on(document, 'speciesgroup:reordered', () => completeAndAdvance(120));
       syncUi();
@@ -898,17 +1012,20 @@ function setupStepController(step) {
     }
 
     case 'pick-birds': {
-      const menu = document.querySelector('.species-group-menu');
+      closeExtraModal();
+      adapter?.closeSheet?.();
       const trigger = document.getElementById('species-group-trigger');
       if (!isSpeciesGroupMenuOpen() && trigger) {
         trigger.click();
       }
+      const menu = document.querySelector('.species-group-menu');
       const birdItem = document.querySelector('.species-group-menu-item[data-group-id="8"]');
       if (birdItem && typeof birdItem.scrollIntoView === 'function') {
         try {
           birdItem.scrollIntoView({ block: 'nearest' });
         } catch (_) {}
       }
+      scheduleRelayout();
       const finishPick = () => {
         closeSpeciesGroupMenu();
         completeAndAdvance(100);
@@ -929,6 +1046,7 @@ function setupStepController(step) {
 
     case 'gps': {
       closeSpeciesGroupMenu();
+      closeExtraModal();
       adapter?.closeSheet?.();
       adapter?.closeKeyboard?.();
       let gpsTimeout = null;
@@ -970,14 +1088,15 @@ function setupStepController(step) {
 
     case 'select-site': {
       closeSpeciesGroupMenu();
+      closeExtraModal();
       adapter?.prepareSiteStep?.();
 
       const getSiteTarget = () =>
         isSheetOpen('is-site')
-          ? { groups: [['#felt-sheet']], fallback: ['#felt-location-map-card'] }
+          ? { groups: [['#felt-sheet']], cardOverlay: 'bottom-clip', fallback: ['#felt-location-map-card'] }
           : { groups: [['#felt-location-map-card']], fallback: ['#loc-pinned', '#felt-site-empty-card'] };
 
-      const sheet = document.getElementById('felt-sheet');
+      const sheet = getFeltSheet();
       const backdrop = document.getElementById('felt-sheet-backdrop');
       observe(sheet, { attributes: true, attributeFilter: ['class'] }, () => scheduleRelayout());
       observe(backdrop, { attributes: true, attributeFilter: ['hidden'] }, () => scheduleRelayout());
@@ -994,6 +1113,7 @@ function setupStepController(step) {
 
     case 'select-species': {
       closeSpeciesGroupMenu();
+      closeExtraModal();
       adapter?.closeSheet?.();
       const preserveIfCompleted = tour.completedStepIds.has('select-species');
       adapter?.prepareSpeciesStep?.({ preserveIfCompleted });
@@ -1031,6 +1151,7 @@ function setupStepController(step) {
     }
 
     case 'activities': {
+      closeExtraModal();
       adapter?.closeSheet?.();
       adapter?.closeKeyboard?.();
       adapter?.ensureSixPillsForStep6?.();
@@ -1093,6 +1214,10 @@ function setupStepController(step) {
     }
 
     case 'open-extra': {
+      closeExtraModal();
+      adapter?.closeSheet?.();
+      adapter?.closeKeyboard?.();
+      adapter?.ensureDemoLocationSelected?.();
       const extraModal = document.getElementById('extra-fields-modal');
       observe(extraModal, { attributes: true, attributeFilter: ['style', 'hidden'] }, () => {
         if (isExtraModalOpen()) completeAndAdvance(100);
@@ -1106,7 +1231,7 @@ function setupStepController(step) {
     }
 
     case 'hide-until': {
-      if (!isExtraModalOpen()) document.getElementById('felt-btn-extra')?.click();
+      ensureExtraModalOpen();
       const target = targetHideUntilDate();
       setCardBody(t('tour.step.hide-until.body', { date: target.date, iso: target.iso }));
 
@@ -1116,6 +1241,7 @@ function setupStepController(step) {
           input.scrollIntoView({ block: 'center' });
         } catch (_) {}
       }
+      scheduleRelayout();
 
       const checkDate = () => {
         const val = (input?.value || '').trim();
@@ -1133,12 +1259,11 @@ function setupStepController(step) {
 
       on(input, 'input', checkDate);
       on(input, 'change', checkDate);
-      if (input && input.value === target.iso) completeAndAdvance(80);
       break;
     }
 
     case 'scroll-close-extra': {
-      if (!isExtraModalOpen()) document.getElementById('felt-btn-extra')?.click();
+      ensureExtraModalOpen();
       const scrollBody = document.getElementById('extra-fields-scroll-body');
       const extraModal = document.getElementById('extra-fields-modal');
       const closeBtn = document.getElementById('extra-fields-close-btn');
@@ -1151,7 +1276,7 @@ function setupStepController(step) {
 
       const checkScroll = () => {
         if (phaseB || !scrollBody) return;
-        const atBottom = scrollBody.scrollTop + scrollBody.clientHeight >= scrollBody.scrollHeight - 16;
+        const atBottom = scrollBody.scrollTop + scrollBody.clientHeight >= scrollBody.scrollHeight - 24;
         if (atBottom) {
           phaseB = true;
           updatePhase();
@@ -1176,15 +1301,15 @@ function setupStepController(step) {
       return {
         getTargetSpec: () =>
           phaseB
-            ? { groups: [['#extra-fields-close-btn'], ['#felt-bottom-nav']], cardOverlay: 'top-scroll', fallback: ['#extra-fields-modal > div'] }
-            : { groups: [['#extra-fields-scroll-body'], ['#felt-bottom-nav']], cardOverlay: 'top-scroll', fallback: ['#extra-fields-modal > div'] },
+            ? { groups: [['#extra-fields-close-btn']], fallback: ['#extra-fields-modal > div'] }
+            : { groups: [['#extra-fields-scroll-body']], cardOverlay: 'top-scroll', fallback: ['#extra-fields-modal > div'] },
         cleanup: () => cleanups.forEach((fn) => fn()),
       };
     }
 
     case 'register-obs': {
-      const extraModal = document.getElementById('extra-fields-modal');
-      if (extraModal && isExtraModalOpen()) extraModal.style.display = 'none';
+      closeExtraModal();
+      adapter?.closeSheet?.();
       const initialCount = adapter?.getObservationCount?.() ?? document.querySelectorAll('#obs-list .delete-obs-btn').length;
       if (typeof adapter?.prepareRegisterObsStep === 'function') {
         adapter.prepareRegisterObsStep();
@@ -1206,8 +1331,10 @@ function setupStepController(step) {
     }
 
     case 'open-list': {
+      closeExtraModal();
+      adapter?.closeSheet?.();
       adapter?.closeKeyboard?.();
-      const sheet = document.getElementById('felt-sheet');
+      const sheet = getFeltSheet();
       const backdrop = document.getElementById('felt-sheet-backdrop');
       const listNavBtn = document.querySelector('[data-felt-nav="list"]');
       const checkOpen = () => {
@@ -1225,14 +1352,14 @@ function setupStepController(step) {
       observe(backdrop, { attributes: true, attributeFilter: ['hidden'] }, checkOpen);
       observe(listNavBtn, { attributes: true, attributeFilter: ['class', 'aria-pressed'] }, checkOpen);
       on(listNavBtn, 'click', () => window.setTimeout(checkOpen, 40));
-      checkOpen();
       break;
     }
 
     case 'demo-list': {
+      closeExtraModal();
       adapter?.openListSheet?.();
       adapter?.populateDemoObservations20?.();
-      const sheetBody = document.querySelector('#felt-sheet .felt-sheet-body');
+      const sheetBody = getFeltSheetBody();
       if (sheetBody) sheetBody.scrollTop = 0;
       scheduleRelayout();
       return {
@@ -1246,10 +1373,13 @@ function setupStepController(step) {
     }
 
     case 'delete-one': {
+      closeExtraModal();
       adapter?.openListSheet?.();
       if ((adapter?.getObservationCount?.() ?? 0) === 0) {
         adapter?.populateDemoObservations20?.();
       }
+      const sheetBody = getFeltSheetBody();
+      if (sheetBody) sheetBody.scrollTop = 0;
       const initialCount = adapter?.getObservationCount?.() ?? document.querySelectorAll('#obs-list .delete-obs-btn').length;
       const firstDel = document.querySelector('#obs-list .delete-obs-btn');
       if (firstDel && typeof firstDel.scrollIntoView === 'function') {
@@ -1257,6 +1387,7 @@ function setupStepController(step) {
           firstDel.scrollIntoView({ block: 'center' });
         } catch (_) {}
       }
+      scheduleRelayout();
       const checkDeleted = () => {
         const currentCount = adapter?.getObservationCount?.() ?? document.querySelectorAll('#obs-list .delete-obs-btn').length;
         if (currentCount < initialCount) {
@@ -1270,66 +1401,73 @@ function setupStepController(step) {
     }
 
     case 'scroll-send': {
+      closeExtraModal();
       adapter?.openListSheet?.();
-      const sheetBody = document.querySelector('#felt-sheet .felt-sheet-body');
-      if (sheetBody) {
-        sheetBody.scrollTop = sheetBody.scrollHeight;
+      if ((adapter?.getObservationCount?.() ?? 0) === 0) {
+        adapter?.populateDemoObservations20?.();
       }
+      const sheetBody = getFeltSheetBody();
       const sendSection = document.querySelector('.section-handlinger');
-      if (sendSection && typeof sendSection.scrollIntoView === 'function') {
-        try {
-          sendSection.scrollIntoView({ block: 'end' });
-        } catch (_) {}
-      }
-      let phaseB = true;
+      const scrollToBottom = () => {
+        if (sheetBody) {
+          sheetBody.scrollTop = sheetBody.scrollHeight;
+        }
+        if (sendSection && typeof sendSection.scrollIntoView === 'function') {
+          try {
+            sendSection.scrollIntoView({ block: 'end' });
+          } catch (_) {}
+        }
+      };
+      scrollToBottom();
+      let rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        if (!tour || tour.index !== indexOfCurrent) return;
+        scrollToBottom();
+        layout();
+      });
+      cleanups.push(() => {
+        if (rafId) window.cancelAnimationFrame(rafId);
+      });
       tour.completedStepIds.add('scroll-send');
-
-      const syncPhase = () => {
-        setCardBody(phaseB ? t('tour.step.scroll-send.body_explain') : t('tour.step.scroll-send.body'));
-        setStepReadyToAdvance(true);
-        scheduleRelayout();
-      };
-
-      const checkScrolledToSend = () => {
-        if (phaseB || !sheetBody) return;
-        const atBottom = sheetBody.scrollTop + sheetBody.clientHeight >= sheetBody.scrollHeight - 80;
-        let sendVisible = false;
-        if (sendSection && isVisible(sendSection)) {
-          const r = sendSection.getBoundingClientRect();
-          const { h: vh } = viewportSize();
-          sendVisible = r.top < vh - 80 && r.bottom <= vh + 24;
-        }
-        if (atBottom || sendVisible) {
-          phaseB = true;
-          tour.completedStepIds.add('scroll-send');
-          syncPhase();
-        }
-      };
-
-      if (!phaseB && sheetBody) {
-        on(sheetBody, 'scroll', checkScrolledToSend);
-      }
-
-      syncPhase();
+      setCardBody(t('tour.step.scroll-send.body_explain'));
+      setStepReadyToAdvance(true);
       return {
-        getTargetSpec: () =>
-          phaseB
-            ? { force: false, groups: [['.section-handlinger']], fallback: ['#felt-sheet'] }
-            : { force: true, groups: [['.felt-sheet-body']], cardOverlay: 'top-scroll', fallback: ['.section-handlinger', '#felt-sheet'] },
+        getTargetSpec: () => ({ force: false, groups: [['.section-handlinger']], fallback: ['#felt-sheet'] }),
         cleanup: () => cleanups.forEach((fn) => fn()),
       };
     }
 
     case 'clear-list': {
+      closeExtraModal();
       adapter?.openListSheet?.();
-      const sheetBody = document.querySelector('#felt-sheet .felt-sheet-body');
-      if (sheetBody) sheetBody.scrollTop = sheetBody.scrollHeight;
-      const clearBtn = document.getElementById('clear-btn');
-      if (clearBtn && typeof clearBtn.scrollIntoView === 'function') {
-        try {
-          clearBtn.scrollIntoView({ block: 'center' });
-        } catch (_) {}
+      if ((adapter?.getObservationCount?.() ?? 0) === 0) {
+        adapter?.populateDemoObservations20?.();
       }
+      const sheetBody = getFeltSheetBody();
+      const clearBtn = document.getElementById('clear-btn');
+      const scrollClearIntoView = () => {
+        if (sheetBody) sheetBody.scrollTop = sheetBody.scrollHeight;
+        if (clearBtn && typeof clearBtn.scrollIntoView === 'function') {
+          try {
+            clearBtn.scrollIntoView({ block: 'center' });
+          } catch (_) {}
+        }
+      };
+      scrollClearIntoView();
+      let rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        if (!tour || tour.index !== indexOfCurrent) return;
+        scrollClearIntoView();
+        layout();
+      });
+      cleanups.push(() => {
+        if (rafId) window.cancelAnimationFrame(rafId);
+        const confirmModal = document.getElementById('clear-observations-confirm-modal');
+        if (confirmModal) {
+          confirmModal.querySelector('[data-confirm-action="cancel"]')?.click();
+          confirmModal.remove();
+        }
+      });
 
       const syncClearUi = () => {
         const confirmOpen = isConfirmModalOpen();
@@ -1368,29 +1506,34 @@ function setupStepController(step) {
     }
 
     case 'voice': {
+      closeExtraModal();
       adapter?.closeSheet?.();
       adapter?.closeKeyboard?.();
       break;
     }
 
     case 'open-menu': {
+      closeExtraModal();
       adapter?.closeSheet?.();
       adapter?.closeKeyboard?.();
-      const sheet = document.getElementById('felt-sheet');
+      const sheet = getFeltSheet();
       const backdrop = document.getElementById('felt-sheet-backdrop');
       const checkOpen = () => {
         if (isSheetOpen('is-menu') || isVisible(document.querySelector('#felt-sheet-body a[href="/settings.html"]'))) {
           completeAndAdvance(100);
         }
       };
+      on(document, 'felt:sheet-opened', (e) => {
+        if (!e.detail?.kind || e.detail.kind === 'menu') completeAndAdvance(100);
+      });
       observe(sheet, { attributes: true, attributeFilter: ['class'] }, checkOpen);
       observe(backdrop, { attributes: true, attributeFilter: ['hidden'] }, checkOpen);
       on(document.querySelector('[data-felt-nav="menu"]'), 'click', () => window.setTimeout(checkOpen, 40));
-      if (isSheetOpen('is-menu')) checkOpen();
       break;
     }
 
     case 'settings-info': {
+      closeExtraModal();
       adapter?.openMenuSheet?.();
       const settingsLink = document.querySelector('#felt-sheet-body a[href="/settings.html"]');
       if (settingsLink && typeof settingsLink.scrollIntoView === 'function') {
@@ -1398,10 +1541,12 @@ function setupStepController(step) {
           settingsLink.scrollIntoView({ block: 'center' });
         } catch (_) {}
       }
+      scheduleRelayout();
       break;
     }
 
     case 'finish': {
+      closeExtraModal();
       adapter?.openMenuSheet?.();
       markOnboardingDone();
       const settingsLink = document.querySelector('#felt-sheet-body a[href="/settings.html"]');
@@ -1410,6 +1555,7 @@ function setupStepController(step) {
           settingsLink.scrollIntoView({ block: 'center' });
         } catch (_) {}
       }
+      scheduleRelayout();
       on(settingsLink, 'click', () => {
         if (!tour) return;
         tour.completedStepIds.add('finish');
@@ -1448,7 +1594,7 @@ function showStep(index) {
   d.title.textContent = t(`tour.step.${step.id}.title`);
   d.body.textContent = t(`tour.step.${step.id}.body`);
   d.badge.textContent = t('tour.force_badge');
-  d.badge.hidden = !step.force;
+  d.badge.hidden = !step.force || Boolean(step.hideBadge);
 
   d.checklist.replaceChildren();
   d.checklist.hidden = true;

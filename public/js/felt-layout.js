@@ -3081,9 +3081,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   sheetBackdrop.id = 'felt-sheet-backdrop';
   sheetBackdrop.hidden = true;
   sheetBackdrop.innerHTML = `
-    <div class="felt-sheet" role="dialog" aria-modal="true" aria-labelledby="felt-sheet-title">
+    <div id="felt-sheet" class="felt-sheet" role="dialog" aria-modal="true" aria-labelledby="felt-sheet-title">
       <div class="felt-sheet-handle" aria-hidden="true"></div>
-      <div class="felt-sheet-header">
+      <div id="felt-sheet-header" class="felt-sheet-header">
         <h2 class="felt-sheet-title" id="felt-sheet-title"></h2>
         <button type="button" class="felt-sheet-close" id="felt-sheet-close"></button>
       </div>
@@ -3851,7 +3851,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (clearWrap && clearHomeParent && clearWrap.parentElement !== clearHomeParent) {
       clearHomeParent.insertBefore(clearWrap, clearHomeNext);
     }
-    sheetEl.classList.remove('is-tall', 'is-list', 'is-site');
+    sheetEl.classList.remove('is-tall', 'is-list', 'is-site', 'is-menu');
     if (sheetHeader && sheetClose.parentElement !== sheetHeader) {
       sheetHeader.appendChild(sheetClose);
     }
@@ -3875,11 +3875,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     syncAll();
   }
 
-  function openCustomSheet(kind, title, html, onMount, { tall = false } = {}) {
+  function openCustomSheet(kind, title, html, onMount, { tall = false, className = '' } = {}) {
     closeKeyboard();
     restoreMountedSections();
     activeSheetKind = kind;
     sheetEl.classList.toggle('is-tall', tall);
+    if (className) sheetEl.classList.add(className);
     sheetTitle.textContent = title;
     sheetClose.textContent = t('felt.sheet.done');
     sheetBody.innerHTML = html;
@@ -3914,8 +3915,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
   }
 
-  function openListSheet() {
-    if (activeSheetKind === 'list') {
+  function openListSheet({ forceOpen = false } = {}) {
+    if (activeSheetKind === 'list' && !sheetBackdrop.hidden) {
+      if (forceOpen) return;
       closeSheet();
       return;
     }
@@ -5515,8 +5517,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     openSelectListSheet('discovery-method', t('index.field.method'), dom.discoveryMethodSelect, 'felt-method-list', { tall: true });
   }
 
-  function openMenuSheet() {
-    if (activeSheetKind === 'menu') {
+  function openMenuSheet({ forceOpen = false } = {}) {
+    if (activeSheetKind === 'menu' && !sheetBackdrop.hidden) {
+      if (forceOpen) {
+        setActiveTab('menu');
+        return;
+      }
       closeSheet();
       return;
     }
@@ -5627,7 +5633,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         closeSheet();
         lokalBtn?.click();
       });
-    });
+    }, { className: 'is-menu' });
+    try {
+      document.dispatchEvent(new CustomEvent('felt:sheet-opened', { detail: { kind: 'menu' } }));
+    } catch { /* ignorer */ }
   }
 
   function toggleQuickTheme() {
