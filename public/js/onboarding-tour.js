@@ -228,6 +228,13 @@ function resolveTargets(step) {
   };
 }
 
+function resolveUndimHoles(spec, vw, vh) {
+  if (!spec.undimSelectors || !spec.undimSelectors.length) return [];
+  const els = resolveGroupElements(spec.undimSelectors, false);
+  if (!els.length) return [];
+  return [holeFromRect(unionRect(els.map((el) => clippedBoundingRect(el))), vw, vh)];
+}
+
 function viewportSize() {
   const vv = window.visualViewport;
   return {
@@ -520,7 +527,7 @@ function drawBlockers(holesList, vw, vh, force) {
 // Utteikning av spotlight, piler og boks
 // ---------------------------------------------------------------------------
 
-function drawSpotlight(holesList, vw, vh) {
+function drawSpotlight(holesList, vw, vh, undimHoles = []) {
   const d = tour.dom;
   d.svg.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
   [d.maskBase, d.dim].forEach((r) => {
@@ -529,10 +536,12 @@ function drawSpotlight(holesList, vw, vh) {
   });
   d.holes.replaceChildren();
   d.rings.replaceChildren();
-  holesList.forEach((h) => {
+  [...undimHoles, ...holesList].forEach((h) => {
     d.holes.appendChild(
       svgEl('rect', { x: h.left, y: h.top, width: h.width, height: h.height, rx: HOLE_RADIUS, fill: '#000' }),
     );
+  });
+  holesList.forEach((h) => {
     const ring = document.createElement('div');
     ring.className = 'kt-ring';
     ring.style.cssText = `left:${h.left}px;top:${h.top}px;width:${h.width}px;height:${h.height}px;`;
@@ -673,6 +682,19 @@ function placeAndComputeHoles(spec, targets, vw, vh) {
     card.style.setProperty('--kt-arrow-x', `${Math.round(cardW / 2)}px`);
 
     const minHoleTop = top + cardH + GAP;
+    if (spec.constrainExtraModal) {
+      const extraModal = document.getElementById('extra-fields-modal');
+      const extraDialog = document.querySelector('#extra-fields-modal > div');
+      if (extraModal && extraDialog) {
+        const dialogTop = Math.round(minHoleTop + HOLE_PAD);
+        const maxDialogH = Math.max(140, Math.floor(maxY - dialogTop - HOLE_PAD));
+        extraModal.style.alignItems = 'flex-start';
+        extraDialog.style.marginTop = `${dialogTop}px`;
+        extraDialog.style.maxHeight = `${maxDialogH}px`;
+        // Mål målelementa på nytt etter at dialogen er plassert under omvisingsboksen
+        holesList = targets.map(({ els }) => holeFromRect(unionRect(els.map((el) => clippedBoundingRect(el))), vw, vh));
+      }
+    }
     holesList = holesList
       .map((h) => {
         const clippedTop = Math.max(h.top, minHoleTop);
@@ -835,9 +857,11 @@ function layout({ allowScroll = false } = {}) {
   }
 
   const holesList = placeAndComputeHoles(spec, targets, vw, vh);
+  const undimHoles = resolveUndimHoles(spec, vw, vh);
   tour.dom.badge.hidden = !spec.force || Boolean(spec.hideBadge);
-  drawSpotlight(holesList, vw, vh);
-  drawBlockers(holesList, vw, vh, Boolean(spec.force));
+  drawSpotlight(holesList, vw, vh, undimHoles);
+  const blockerHoles = spec.allowUndimInteraction && undimHoles.length > 0 ? undimHoles : holesList;
+  drawBlockers(blockerHoles, vw, vh, Boolean(spec.force));
   tour.signature = signature(targets, vw, vh);
 }
 
@@ -1266,7 +1290,18 @@ function setupStepController(step) {
       ensureExtraModalOpen();
       const scrollBody = document.getElementById('extra-fields-scroll-body');
       const extraModal = document.getElementById('extra-fields-modal');
+      const extraDialog = document.querySelector('#extra-fields-modal > div');
       const closeBtn = document.getElementById('extra-fields-close-btn');
+      const prevModalAlignItems = extraModal?.style.alignItems || '';
+      const prevDialogMarginTop = extraDialog?.style.marginTop || '';
+      const prevDialogMaxHeight = extraDialog?.style.maxHeight || '';
+      cleanups.push(() => {
+        if (extraModal) extraModal.style.alignItems = prevModalAlignItems;
+        if (extraDialog) {
+          extraDialog.style.marginTop = prevDialogMarginTop;
+          extraDialog.style.maxHeight = prevDialogMaxHeight;
+        }
+      });
       let phaseB = !scrollBody || scrollBody.scrollHeight <= scrollBody.clientHeight + 8;
 
       const updatePhase = () => {
@@ -1301,8 +1336,21 @@ function setupStepController(step) {
       return {
         getTargetSpec: () =>
           phaseB
-            ? { groups: [['#extra-fields-close-btn']], fallback: ['#extra-fields-modal > div'] }
-            : { groups: [['#extra-fields-scroll-body']], cardOverlay: 'top-scroll', fallback: ['#extra-fields-modal > div'] },
+            ? {
+                groups: [['#extra-fields-close-btn']],
+                fallback: ['#extra-fields-modal > div'],
+                cardOverlay: 'top-scroll',
+                constrainExtraModal: true,
+                undimSelectors: ['#extra-fields-modal > div'],
+                allowUndimInteraction: true,
+              }
+            : {
+                groups: [['#extra-fields-scroll-body']],
+                fallback: ['#extra-fields-modal > div'],
+                cardOverlay: 'top-scroll',
+                constrainExtraModal: true,
+                undimSelectors: ['#extra-fields-modal > div'],
+              },
         cleanup: () => cleanups.forEach((fn) => fn()),
       };
     }

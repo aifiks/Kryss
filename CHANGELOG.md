@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.16.2] - 2026-12-16
+### Retta
+- **Omvising held «Fleire detaljar»-innhaldet fullt synleg på steg 10:** Tekstboksen ligg no øvst på skjermen i både rulle- og lukkefasen medan heile «Fleire detaljar»-vindauget blir vist udimma rett under, slik at privat kommentar, prosjekt og bilete er godt synlege.
+
 ## [0.16.1] - 2026-12-16
 ### Retta
 - **Omvising held «Liste / Send» og «Meny» opne:** Retta feil der botn-arka mangla ID-ar og meny-klasse i ekte nettlesar, slik at omvisinga vekselvis lukka «Liste / Send» og «Meny» når brukaren gjekk vidare gjennom stega.
