@@ -1911,8 +1911,7 @@ body.theme-light #search:disabled::placeholder {
         display: none !important;
       }
 
-      /* Hald ekte AO-kø- og helsebannere ute av den isolerte demo-lista under omvisinga */
-      body[data-kryss-tour='1'] #ao3-health-banner,
+      /* Hald ekte AO-kø- og stadfestingsbanner ute av den isolerte demo-lista under omvisinga */
       body[data-kryss-tour='1'] #ao3-confirm-banner,
       body[data-kryss-tour='1'] #ao-queue-hint,
       body[data-kryss-tour='1'] #ao-direct-status {

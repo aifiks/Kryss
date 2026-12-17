@@ -2,25 +2,22 @@
  * Eksport-modul for CSV-eksport, kopiering og sletting av observasjoner
  */
 
-import { toCsv } from './observations.js?v=0.3.3';
+import { toCsv } from './observations.js?v=0.16.9';
 import { flashButton, showToast } from './ui.js';
 import { appendSentBatch, loadAoDirectAutoClear, isNynorsk, speciesDisplayName } from './storage.js';
 import { aoAuthBody, loadSpeciesGroupsIndex, getCachedPrivateSites, lagrePrivateAoLokaliteter, fetchAndCachePrivateSites } from './api.js?v=v1.75.5';
 import { t } from './i18n.js?v=v1.75.5';
-import { isOfflineMode } from './offline-db.js';
+import { isOfflineMode } from './offline-db.js?v=0.16.9';
 import { hentAktivFellestur } from './fellestur-client.js';
 import { aktivInnhentetListe } from './arbeidsliste-lokal.js';
 import { kontoKontekst, sammeKontoKontekst } from './arbeidsliste-sesjon.js';
 import { finnAo2FelterForLista, hentAo2FeltLabels } from './ao2-fields.js?v=0.3.3';
 import {
-  checkAo3Availability,
-  runAo3PreflightCheck,
-  maybeRunAo3PreflightOnView,
   markObservationsAo3Pending,
   syncAo3PendingConfirmBanner,
-} from './ao3-health.js';
+} from './ao3-health.js?v=0.16.9';
 
-export { checkAo3Availability, runAo3PreflightCheck, maybeRunAo3PreflightOnView, syncAo3PendingConfirmBanner };
+export { syncAo3PendingConfirmBanner };
 
 let senderTilAo = false;
 const UAVKLARTE_AO_FUNN = 'ao_uavklarte_funn_v1';
@@ -179,7 +176,7 @@ let _koHenter = null;
  * Rent opplysende og best-effort: feiler kallet, eller svarer AO «vet ikke» (null), vises
  * ingenting. En tom kø (0) er normaltilfellet og skal heller ikke si noe.
  */
-export async function oppdaterAoKoHint(dom) {
+export async function oppdaterAoKoHint(dom, { force = false } = {}) {
   const hint = dom.aoKoHint || document.getElementById('ao-queue-hint');
   if (!hint) return;
 
@@ -196,20 +193,30 @@ export async function oppdaterAoKoHint(dom) {
   // I streng Offline-modus eller under omvisinga skal det ikkje gjerast bakgrunnskall mot nettverket
   if (isOfflineMode() || (typeof document !== 'undefined' && document.body?.dataset?.kryssTour === '1')) return;
 
-  // Fersk nok fra sist? Vis den uten å spørre AO på nytt.
-  if (Date.now() - _koCache.ts < _KO_CACHE_MS) { vis(_koCache.count, _koCache.via); return; }
-  // Et kall er allerede underveis — ikke start et parallelt.
-  if (_koHenter) return;
+  // Fersk nok frå sist? Vis utan å spørja AO på nytt — med mindre kallaren krev fersk sjekk
+  // (t.d. når brukaren opnar «Liste / Send»).
+  if (!force && Date.now() - _koCache.ts < _KO_CACHE_MS) { vis(_koCache.count, _koCache.via); return; }
+  // Eit kall er allereie undervegs — ikkje start eit parallelt.
+  if (_koHenter) return _koHenter;
 
-  const tokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
+  let tokens = {};
+  try {
+    tokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}') || {};
+  } catch {
+    tokens = {};
+  }
   const hasAo2 = Boolean(tokens.loginToken && tokens.authCookie);
   const hasAo3 = Boolean(tokens.ao3Cookies && tokens.ao3UserId);
-  if (!hasAo2 && !hasAo3) return;
+  if (!hasAo2 && !hasAo3) {
+    hint.style.display = 'none';
+    return;
+  }
 
   _koHenter = (async () => {
     try {
       const res = await fetch('/api/ao-queue-count', {
         method: 'POST',
+        cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(aoAuthBody(tokens))
       });
@@ -225,6 +232,7 @@ export async function oppdaterAoKoHint(dom) {
       _koHenter = null;
     }
   })();
+  return _koHenter;
 }
 
 function _obsSpeciesGroupId(obs) {
@@ -481,14 +489,6 @@ export async function handleCopyAo3(observations, dom, callbacks = {}) {
   const csv = toCsv(observations, { ao3: true });
   if (!csv) return;
 
-  const health = await runAo3PreflightCheck(dom, {
-    observations,
-    checkFn: callbacks?.checkAo3Fn,
-  });
-  if (!health.available) {
-    return;
-  }
-
   let fane = null;
   try {
     const kopiering = copyToClipboard(csv);
@@ -559,13 +559,6 @@ function visAo3Reserve(dom, utvalg, gyldig, opts = {}, callbacks = {}) {
     if (senderTilAo) return;
     if (!gyldig()) {
       melding.textContent = t('export.ao3_list_changed');
-      return;
-    }
-    const health = await runAo3PreflightCheck(dom, {
-      observations: utvalg,
-      checkFn: callbacks?.checkAo3Fn,
-    });
-    if (!health.available) {
       return;
     }
     kopier.disabled = true;
@@ -925,17 +918,6 @@ export async function handleDirectSend(observations, dom, callbacks) {
   const ao2Vurdering = finnAo2FelterForLista(utvalg);
   const harEpostBrukarnamn = username.includes('@');
   const kanBrukaAo3Primert = hasAo3 && !innhentet && !ao2Vurdering.kreverAo2;
-
-  if (kanBrukaAo3Primert) {
-    const health = await runAo3PreflightCheck(dom, {
-      observations,
-      blockDirectBtn: true,
-      checkFn: callbacks?.checkAo3Fn,
-    });
-    if (!health.available) {
-      return;
-    }
-  }
 
   dom.aoDirectBtn.disabled = true;
   _renderProgress(

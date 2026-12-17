@@ -1,12 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
-  checkAo3Availability,
-  runAo3PreflightCheck,
   markObservationsAo3Pending,
   resolveAo3PendingObservations,
   syncAo3PendingConfirmBanner,
 } from '../../public/js/ao3-health.js';
-import { handleCopyAo3 } from '../../public/js/export-operations.js';
+import { handleCopyAo3, handleDirectSend } from '../../public/js/export-operations.js';
 import { renderObservations } from '../../public/js/observations.js';
 
 function setupExportDom() {
@@ -15,6 +13,7 @@ function setupExportDom() {
       <div class="export-row">
         <button class="btn btn-primary-action" id="ao-direct-btn">Publiser på AO</button>
         <button class="btn btn-secondary-action" id="copy-ao3-btn">Kopier &amp; åpne AO3-import</button>
+        <div id="ao-direct-status" style="display:none;"></div>
       </div>
       <div id="obs-list"></div>
     </fieldset>
@@ -22,11 +21,12 @@ function setupExportDom() {
   return {
     aoDirectBtn: document.getElementById('ao-direct-btn'),
     copyAo3Btn: document.getElementById('copy-ao3-btn'),
+    aoDirectStatus: document.getElementById('ao-direct-status'),
     obsListEl: document.getElementById('obs-list'),
   };
 }
 
-describe('ao3-health.js — Førehandssjekk og to-stegs stadfesting mot AO3', () => {
+describe('ao3-health.js — Ingen AO3 oppe/nede-blokkering og fungerande to-stegs stadfesting', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.restoreAllMocks();
@@ -36,132 +36,72 @@ describe('ao3-health.js — Førehandssjekk og to-stegs stadfesting mot AO3', ()
     vi.unstubAllGlobals();
   });
 
-  describe('checkAo3Availability', () => {
-    it('kallar mobil.artsobservasjoner.no/core/Sightings med credentials: omit og cache: no-store', async () => {
-      const fetchMock = vi.fn(async () => ({ status: 401 }));
-      const res = await checkAo3Availability({ fetchImpl: fetchMock });
-
-      expect(res).toEqual({ available: true, status: 401 });
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-      const [calledUrl, calledInit] = fetchMock.mock.calls[0];
-      expect(calledUrl).toMatch(/^https:\/\/mobil\.artsobservasjoner\.no\/core\/Sightings\?time=\d+$/);
-      expect(calledInit.method).toBe('GET');
-      expect(calledInit.credentials).toBe('omit');
-      expect(calledInit.cache).toBe('no-store');
-      expect(calledInit.signal).toBeDefined();
-    });
-
-    it.each([200, 204, 401, 403, 405])('reknar HTTP %i som tilgjengeleg', async (status) => {
-      const fetchMock = vi.fn(async () => ({ status }));
-      const res = await checkAo3Availability({ fetchImpl: fetchMock });
-      expect(res).toEqual({ available: true, status });
-    });
-
-    it('returnerer server_error med traceId ved 500 JSON-feil', async () => {
-      const fetchMock = vi.fn(async () => ({
-        status: 500,
-        json: async () => ({ title: 'Error', status: 500, traceId: '00-abc123-xyz-00' }),
-      }));
-      const res = await checkAo3Availability({ fetchImpl: fetchMock });
-      expect(res).toEqual({
-        available: false,
-        reason: 'server_error',
-        status: 500,
-        traceId: '00-abc123-xyz-00',
-      });
-    });
-
-    it('returnerer server_error med traceId: null når 500-respons ikkje har gyldig JSON', async () => {
-      const fetchMock = vi.fn(async () => ({
-        status: 502,
-        json: async () => { throw new Error('invalid json'); },
-      }));
-      const res = await checkAo3Availability({ fetchImpl: fetchMock });
-      expect(res).toEqual({
-        available: false,
-        reason: 'server_error',
-        status: 502,
-        traceId: null,
-      });
-    });
-
-    it('returnerer unreachable ved tidsavbrot (AbortError) eller nettverksfeil (TypeError)', async () => {
-      const abortErr = new DOMException('The operation was aborted', 'AbortError');
-      const resAbort = await checkAo3Availability({
-        fetchImpl: vi.fn(async () => { throw abortErr; }),
-      });
-      expect(resAbort).toEqual({
-        available: false,
-        reason: 'unreachable',
-        status: 0,
-        traceId: null,
-      });
-
-      const resNet = await checkAo3Availability({
-        fetchImpl: vi.fn(async () => { throw new TypeError('Failed to fetch'); }),
-      });
-      expect(resNet).toEqual({
-        available: false,
-        reason: 'unreachable',
-        status: 0,
-        traceId: null,
-      });
-    });
-  });
-
-  describe('runAo3PreflightCheck og blokkering/omprøving i UI', () => {
-    it('viser lastetilstand, deaktiverer knappar ved 500 med traceId og lèt brukaren prøva på nytt', async () => {
+  describe('Publisering og eksport til AO3 utan førehandssjekk', () => {
+    it('handleCopyAo3 kopierer og opnar AO3-import direkte utan oppe/nede-sjekk mot mobil.artsobservasjoner.no', async () => {
       const dom = setupExportDom();
-      const obs = [{ species: { taxonName: 'Havørn' }, count: 1, timestamp: '2026-12-16T12:00:00' }];
-
-      let resolveFirst;
-      const checkFn = vi.fn()
-        .mockImplementationOnce(() => new Promise((r) => { resolveFirst = r; }))
-        .mockImplementationOnce(async () => ({ available: true, status: 401 }));
-
-      const firstPromise = runAo3PreflightCheck(dom, { observations: obs, checkFn, blockDirectBtn: true });
-      const banner = document.getElementById('ao3-health-banner');
-      expect(banner.textContent).toContain('Sjekkar tilgjenge hos Artsobservasjoner…');
-
-      resolveFirst({ available: false, reason: 'server_error', status: 500, traceId: 'trace-999' });
-      const res1 = await firstPromise;
-      expect(res1.available).toBe(false);
-      expect(dom.copyAo3Btn.disabled).toBe(true);
-      expect(dom.copyAo3Btn.dataset.ao3Blocked).toBe('true');
-      expect(dom.aoDirectBtn.disabled).toBe(true);
-      expect(banner.textContent).toContain('serverfeil (500)');
-      expect(banner.textContent).toContain('trace-999');
-
-      // Klikk «Prøv sjekk på nytt»
-      const retryBtn = document.getElementById('ao3-retry-health-btn');
-      expect(retryBtn.textContent).toBe('Prøv sjekk på nytt');
-      retryBtn.click();
-      await vi.waitFor(() => {
-        expect(dom.copyAo3Btn.disabled).toBe(false);
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      const replaceMock = vi.fn();
+      const openSpy = vi.fn(() => ({
+        opener: null,
+        closed: false,
+        location: { replace: replaceMock },
+        close: vi.fn(),
+      }));
+      const fetchSpy = vi.fn(async (url) => {
+        if (String(url).includes('mobil.artsobservasjoner.no')) {
+          throw new Error('Skal ikkje gjera oppe/nede-sjekk mot AO3');
+        }
+        return new Response('{}', { status: 200 });
       });
-      expect(dom.copyAo3Btn.dataset.ao3Blocked).toBeUndefined();
-      expect(dom.aoDirectBtn.disabled).toBe(false);
-      expect(banner.style.display).toBe('none');
+
+      vi.stubGlobal('navigator', { clipboard: { writeText } });
+      vi.stubGlobal('open', openSpy);
+      vi.stubGlobal('fetch', fetchSpy);
+
+      const obs = [{ species: { taxonName: 'Kråke' }, placeName: 'Heime', count: 2, timestamp: '2026-12-16T12:00:00' }];
+      await handleCopyAo3(obs, dom);
+
+      expect(openSpy).toHaveBeenCalledWith('about:blank', '_blank');
+      expect(replaceMock).toHaveBeenCalledWith('https://mobil.artsobservasjoner.no/contribute/import');
+      expect(obs[0].ao3PendingConfirm).toBe(true);
+      expect(document.getElementById('ao3-health-banner')).toBeNull();
+      expect(dom.copyAo3Btn.disabled).toBe(false);
+    });
+
+    it('handleDirectSend publiserer via AO3 utan oppe/nede-sjekk mot mobil.artsobservasjoner.no', async () => {
+      const dom = setupExportDom();
+      localStorage.setItem('ao_username', 'fugl@example.org');
+      localStorage.setItem('ao_tokens', JSON.stringify({ ao3Cookies: { s: 'ok' }, ao3UserId: '42' }));
+
+      const fetchSpy = vi.fn(async (url) => {
+        if (String(url).includes('mobil.artsobservasjoner.no')) {
+          throw new Error('Skal ikkje gjera oppe/nede-sjekk mot AO3');
+        }
+        if (url === '/api/ao3-import') {
+          return new Response(JSON.stringify({ success: true, via: 'ao3', published: true, count: 1 }), { status: 200 });
+        }
+        return new Response('{}', { status: 200 });
+      });
+      vi.stubGlobal('fetch', fetchSpy);
+
+      const obs = [{
+        species: { taxonName: 'Havørn', taxonId: 4221 },
+        placeName: 'Vik',
+        placeId: 100,
+        count: 1,
+        timestamp: '2026-12-16T12:00:00',
+      }];
+      const callbacks = { doRenderObservations: vi.fn(), saveState: vi.fn() };
+
+      await handleDirectSend(obs, dom, callbacks);
+
+      expect(fetchSpy).toHaveBeenCalledWith('/api/ao3-import', expect.objectContaining({ method: 'POST' }));
+      expect(obs[0].sentTs).toBeTruthy();
+      expect(document.getElementById('ao3-health-banner')).toBeNull();
     });
   });
 
   describe('To-stegs stadfesting etter eksport/publisering', () => {
-    it('blokkerer handleCopyAo3 dersom helsesjekken feilar', async () => {
-      const dom = setupExportDom();
-      const openSpy = vi.fn();
-      vi.stubGlobal('window', { ...window, open: openSpy });
-
-      const obs = [{ species: { taxonName: 'Kråke' }, placeName: 'Heime', count: 2, timestamp: '2026-12-16T12:00:00' }];
-      await handleCopyAo3(obs, dom, {
-        checkAo3Fn: async () => ({ available: false, reason: 'server_error', status: 500, traceId: 'err-1' }),
-      });
-
-      expect(openSpy).not.toHaveBeenCalled();
-      expect(obs[0].ao3PendingConfirm).toBeUndefined();
-      expect(obs[0].sentTs).toBeUndefined();
-      expect(dom.copyAo3Btn.disabled).toBe(true);
-    });
-
     it('set status til ventar på stadfesting og støttar både stadfesting og feil-tilbakestilling utan datatap', async () => {
       const dom = setupExportDom();
       const obs = [
@@ -171,7 +111,7 @@ describe('ao3-health.js — Førehandssjekk og to-stegs stadfesting mot AO3', ()
       const doRenderObservations = vi.fn();
       const appendSentBatch = vi.fn();
 
-      // Simuler eksportert til AO3 (available === true)
+      // Simuler eksportert til AO3
       markObservationsAo3Pending(obs);
       expect(obs[0].ao3PendingConfirm).toBe(true);
       expect(obs[0].sentTs).toBeUndefined();
@@ -199,11 +139,9 @@ describe('ao3-health.js — Førehandssjekk og to-stegs stadfesting mot AO3', ()
       expect(document.getElementById('ao3-confirm-banner').style.display).toBe('none');
     });
 
-    it('renderObservations viser ventar-på-stadfesting-merke og respekterer ao3Blocked', () => {
+    it('renderObservations viser ventar-på-stadfesting-merke og held AO3-knappane aktive', () => {
       window.matchMedia = vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
       const dom = setupExportDom();
-      dom.copyAo3Btn.dataset.ao3Blocked = 'true';
-      dom.aoDirectBtn.dataset.ao3Blocked = 'true';
 
       const obs = [
         { species: { taxonName: 'Havørn' }, placeName: 'Vik', count: 1, timestamp: '2026-12-16T12:00:00', ao3PendingConfirm: true },
@@ -213,8 +151,8 @@ describe('ao3-health.js — Førehandssjekk og to-stegs stadfesting mot AO3', ()
       const badge = dom.obsListEl.querySelector('.obs-ao3-pending-badge');
       expect(badge).not.toBeNull();
       expect(badge.title).toBe('Sendt til AO3 – ventar på stadfesting');
-      expect(dom.copyAo3Btn.disabled).toBe(true);
-      expect(dom.aoDirectBtn.disabled).toBe(true);
+      expect(dom.copyAo3Btn.disabled).toBe(false);
+      expect(dom.aoDirectBtn.disabled).toBe(false);
     });
   });
 
