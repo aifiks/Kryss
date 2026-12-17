@@ -22,6 +22,12 @@ import { getCachedRarity, resolveRarityDate } from './rarity.js';
 import { isOfflineMode as isAppOfflineMode } from './offline-db.js';
 import { t } from './i18n.js?v=v1.75.5';
 import { getActiveSearchGroupIds } from './species-group-prefs.js?v=0.10.0';
+import {
+  loadHordalandRules,
+  getLoadedHordalandRules,
+  getHordalandRarityBadgeInfo,
+  resolveHordalandSiteContext,
+} from './hordaland-rules.js';
 
 export { searchSpecies };
 
@@ -141,6 +147,9 @@ function getKommuneCachedEntry(taxonId, state) {
  * Førehandslast cacha kommune-sjeldenheit når lokalitet blir vald eller ved oppstart.
  */
 export async function preloadKommuneRarity(state) {
+  if (resolveHordalandSiteContext(state).inHordaland) {
+    loadHordalandRules().catch(() => {});
+  }
   const siteId = state && state.currentPlaceId;
   if (!siteId || isOfflineForRarity() || typeof fetch !== 'function') return;
   const dateStr = resolveRarityDate(state);
@@ -232,6 +241,11 @@ export function getSpeciesRarityBadgeInfo(item, state = null) {
 
   const nn = isNynorsk();
   const taxonId = item.taxonId ?? item.id;
+  const dateStr = resolveRarityDate(state);
+  const cached = (taxonId && state && state.currentPlaceId && dateStr)
+    ? getCachedRarity(taxonId, state.currentPlaceId, dateStr, state)
+    : null;
+
   if (taxonId && state && state.currentPlaceId) {
     const kommuneEntry = getKommuneCachedEntry(taxonId, state);
     if (kommuneEntry !== undefined) {
@@ -250,15 +264,37 @@ export function getSpeciesRarityBadgeInfo(item, state = null) {
       return null;
     }
 
-    const dateStr = resolveRarityDate(state);
-    const cached = dateStr ? getCachedRarity(taxonId, state.currentPlaceId, dateStr, state) : null;
-    if (cached && cached.warning) {
+    if (cached && !cached.isStale) {
+      if (cached.warning) {
+        return {
+          level: 'rare',
+          label: cached.warning.Header || (nn ? 'Sjeldan art' : 'Sjelden art'),
+        };
+      }
+      if (cached.information) {
+        return {
+          level: 'scarce',
+          label: cached.information.Header || (nn ? 'Sparsam art' : 'Sparsom art'),
+        };
+      }
+    }
+  }
+
+  if (taxonId && String(state?.selectedSpeciesGroup || '8') === '8') {
+    const hordalandBadge = getHordalandRarityBadgeInfo(taxonId, state, dateStr);
+    if (hordalandBadge !== undefined) {
+      return hordalandBadge;
+    }
+  }
+
+  if (cached) {
+    if (cached.warning) {
       return {
         level: 'rare',
         label: cached.warning.Header || (nn ? 'Sjeldan art' : 'Sjelden art'),
       };
     }
-    if (cached && cached.information) {
+    if (cached.information) {
       return {
         level: 'scarce',
         label: cached.information.Header || (nn ? 'Sparsam art' : 'Sparsom art'),
@@ -481,6 +517,20 @@ export function renderResults(state, dom) {
   });
 
   dom.resultCount.textContent = `${state.currentResults.length} treff`;
+  if (!getLoadedHordalandRules() && String(state?.selectedSpeciesGroup || '8') === '8' && resolveHordalandSiteContext(state).inHordaland) {
+    loadHordalandRules().then((loaded) => {
+      if (!loaded || !dom.resultsEl || !Array.isArray(state.currentResults)) return;
+      const byTaxonId = new Map();
+      for (const it of state.currentResults) {
+        const tid = it && (it.taxonId ?? it.id);
+        if (tid != null) byTaxonId.set(String(tid), it);
+      }
+      dom.resultsEl.querySelectorAll('.result-item[data-taxon-id]').forEach((el) => {
+        const it = byTaxonId.get(el.dataset.taxonId);
+        if (it) appendOrUpdateBadge(el, it, state);
+      });
+    }).catch(() => {});
+  }
   scheduleBatchRarityCheck(state, dom);
 }
 

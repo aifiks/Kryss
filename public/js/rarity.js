@@ -20,6 +20,7 @@
 import { getVisitTimeSpan, visitExists } from './visits.js';
 import { getNetworkMode, isOfflineMode as isAppOfflineMode } from './offline-db.js';
 import { aoAuthHeaders, oppdaterAoTokensFraRespons } from './api.js';
+import { getHordalandOfflineWarning, loadHordalandRules, resolveHordalandSiteContext } from './hordaland-rules.js';
 
 const DEBOUNCE_MS = 400;
 const RARITY_CACHE_KEY = 'ao_rarity_cache_v1';
@@ -246,8 +247,22 @@ export function checkRarity(state, dom) {
     showRarityBox(dom, cached.warning);
   }
 
-  // I offline-modus brukes kun lokal cache (aldri nettverkskall)
+  // I offline-modus brukes kun lokal cache (aldri nettverkskall).
+  // Mangler ferskt cacha ValidateSighting-svar, brukes Hordaland-reglene som offline-overstyring.
   if (mode === 'offline') {
+    const hasFreshCache = Boolean(cached && !cached.isStale);
+    if (!hasFreshCache && String(state?.selectedSpeciesGroup || '8') === '8' && resolveHordalandSiteContext(state).inHordaland) {
+      const offlineWarning = getHordalandOfflineWarning(taxonId, state, dateStr);
+      if (offlineWarning) {
+        showRarityBox(dom, offlineWarning);
+      } else {
+        loadHordalandRules().then((loaded) => {
+          if (!loaded || seq !== requestSeq || !isOfflineMode()) return;
+          const lateWarning = getHordalandOfflineWarning(taxonId, state, dateStr);
+          if (lateWarning) showRarityBox(dom, lateWarning);
+        }).catch(() => {});
+      }
+    }
     return;
   }
 
