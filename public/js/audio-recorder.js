@@ -11,7 +11,6 @@ export const WHISPER_SAMPLE_RATE = 16000;
 export const DEFAULT_MIN_DURATION_SEC = 0.25;
 export const DEFAULT_MAX_DURATION_SEC = 12;
 export const DEFAULT_SILENCE_RMS_THRESHOLD = 0.0015;
-export const DEFAULT_WHISPER_PAD_SECONDS = 0.2;
 
 const BLUETOOTH_OR_HANDSFREE_RE = /\bbluetooth\b|hands[\s-]?free|handsfree|\bhfp\b|\bsco\b|airpods|galaxy\s*buds|\bbuds\b|earbuds|earphones|carplay|android\s*auto|\bmy\s*car\b|\bcar\s*(?:audio|kit|bt|handsfree|multimedia|system)\b|\buconnect\b|\bmercedes\b|\bvolvo\b|\btoyota\b|\btesla\b|\bvolkswagen\b|\bvw\b|\bskoda\b|\baudi\b|\bbmw\b|\bford\s*sync\b|\bhyundai\b|\bkia\b|\bnissan\b|\bpolestar\b/i;
 const EXTERNAL_NON_BT_RE = /\busb\b|\bexternal\b|\bekstern\b|\bwired\b|\bkablet\b|\bkabel\b|\bheadset\b|\bheadphone/i;
@@ -285,29 +284,6 @@ export function normalizeAudioVolume(samples, targetPeak = 0.65, maxGain = 12) {
 }
 
 /**
- * Legger til ren stillhet (nuller, standard 200 ms = 3200 samples ved 16 kHz)
- * før og etter korte taleklipp slik at Whispers mel-spektrogram får en ren start
- * og slutt uten å klippe første/siste konsonant.
- *
- * @param {Float32Array} samples
- * @param {number} [sampleRate=WHISPER_SAMPLE_RATE]
- * @param {number} [padSeconds=DEFAULT_WHISPER_PAD_SECONDS]
- * @returns {Float32Array}
- */
-export function padAudioWithSilence(
-    samples,
-    sampleRate = WHISPER_SAMPLE_RATE,
-    padSeconds = DEFAULT_WHISPER_PAD_SECONDS
-) {
-    if (!samples || samples.length === 0) return new Float32Array(0);
-    const padSamples = Math.max(0, Math.round(sampleRate * padSeconds));
-    if (padSamples === 0) return new Float32Array(samples);
-    const out = new Float32Array(samples.length + padSamples * 2);
-    out.set(samples, padSamples);
-    return out;
-}
-
-/**
  * Validerer at lydklippet er langt nok og inneholder tale (ikke bare stillhet).
  *
  * @param {Float32Array} samples
@@ -553,304 +529,69 @@ async function enumerateAudioDevicesSafe(mediaDevices) {
     }
 }
 
-async function openWithConstraints(mediaDevices, deviceId) {
-    // Slå av aggressiv WebRTC noiseSuppression/echoCancellation: de behandler ofte
-    // hvisking og ustemte konsonanter (kr-, gr-, sp-) som støy og kutter starten av ord.
-    const baseAudio = {
-        channelCount: 1,
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: true,
-    };
-    const primaryAudio = deviceId
-        ? { ...baseAudio, deviceId: { exact: deviceId } }
-        : baseAudio;
+async function openMicrophoneStream({ preferInternalMic = true } = {}) {
+    const mediaDevices = globalThis.navigator?.mediaDevices;
+    if (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function') {
+        throw new AudioRecorderError('unsupported', 'Mikrofonopptak støttes ikke i denne nettleseren.');
+    }
 
+    let activeStream;
     try {
-        const primaryStream = await mediaDevices.getUserMedia({ audio: primaryAudio });
-        if (hasLiveAudioTrack(primaryStream)) {
-            return primaryStream;
-        }
-        stopStreamTracks(primaryStream);
-        const fallbackAudio = deviceId ? { deviceId: { exact: deviceId } } : true;
-        const fallbackStream = await mediaDevices.getUserMedia({ audio: fallbackAudio });
-        if (hasLiveAudioTrack(fallbackStream)) {
-            return fallbackStream;
-        }
-        stopStreamTracks(fallbackStream);
-        return null;
+        // Kall getUserMedia({ audio: true }) direkte ved opptaksstart (inne i brukarhandlinga)
+        // med standard talemodus utan overstyrte WebRTC-constraints.
+        activeStream = await mediaDevices.getUserMedia({ audio: true });
     } catch (err) {
-        if (
-            err?.name === 'NotAllowedError' ||
-            err?.name === 'PermissionDeniedError' ||
-            err?.name === 'SecurityError' ||
-            err?.name === 'NotFoundError' ||
-            err?.name === 'DevicesNotFoundError' ||
-            err?.name === 'NotReadableError' ||
-            err?.name === 'TrackStartError'
-        ) {
-            throw classifyMicrophoneError(err);
-        }
-        if (deviceId) {
-            try {
-                const simpleDeviceStream = await mediaDevices.getUserMedia({
-                    audio: { deviceId: { exact: deviceId } },
-                });
-                if (hasLiveAudioTrack(simpleDeviceStream)) {
-                    return simpleDeviceStream;
-                }
-                stopStreamTracks(simpleDeviceStream);
-            } catch {
-                // Fall trygt attende til standardmikrofon under
-            }
-            return null;
-        }
-        try {
-            return await mediaDevices.getUserMedia({ audio: true });
-        } catch (fallbackErr) {
-            throw classifyMicrophoneError(fallbackErr);
-        }
-    }
-}
-
-/**
- * Gjenbrukbar handterar for varm mikrofonstraum (MediaStream) i registreringsbiletet.
- * Held straumen open og gjenbrukar han mellom opptak, lyttar på track.onended og
- * frigjer han umiddelbart når appen blir skjult eller brukaren navigerer vekk.
- *
- * @param {{ preferInternalMic?: boolean }} [options]
- */
-export function createWarmMicrophoneManager(options = {}) {
-    const preferInternalMic = options.preferInternalMic !== false;
-
-    let stream = null;
-    let usedBluetoothMic = false;
-    let acquirePromise = null;
-    let hadActiveStream = false;
-    let destroyed = false;
-    let releaseEpoch = 0;
-    let trackCleanupFns = [];
-
-    function detachTrackListeners() {
-        for (const fn of trackCleanupFns) {
-            try {
-                fn();
-            } catch {
-                // Ignorer
-            }
-        }
-        trackCleanupFns = [];
+        throw classifyMicrophoneError(err);
     }
 
-    function attachTrackListeners(candidateStream) {
-        detachTrackListeners();
-        if (!candidateStream) return;
-        const tracks = typeof candidateStream.getAudioTracks === 'function'
-            ? candidateStream.getAudioTracks()
-            : (typeof candidateStream.getTracks === 'function' ? candidateStream.getTracks() : []);
-        if (!Array.isArray(tracks) || tracks.length === 0) return;
-
-        for (const track of tracks) {
-            if (!track) continue;
-            const onEnded = () => {
-                if (stream !== candidateStream) return;
-                if (!hasLiveAudioTrack(candidateStream)) {
-                    detachTrackListeners();
-                    stream = null;
-                    usedBluetoothMic = false;
-                }
-            };
-            const prevOnEnded = typeof track.onended === 'function' ? track.onended : null;
-            const wrappedOnEnded = (event) => {
-                onEnded(event);
-                if (prevOnEnded) prevOnEnded.call(track, event);
-            };
-            try {
-                track.onended = wrappedOnEnded;
-            } catch {
-                // Ignorer skriveverna eigenskap
-            }
-            if (typeof track.addEventListener === 'function') {
-                track.addEventListener('ended', onEnded);
-            }
-            trackCleanupFns.push(() => {
-                try {
-                    if (track.onended === wrappedOnEnded) {
-                        track.onended = prevOnEnded;
-                    }
-                } catch {
-                    // Ignorer
-                }
-                if (typeof track.removeEventListener === 'function') {
-                    track.removeEventListener('ended', onEnded);
-                }
-            });
-        }
+    if (!hasLiveAudioTrack(activeStream)) {
+        stopStreamTracks(activeStream);
+        throw new AudioRecorderError('no_microphone', 'Fant ingen aktiv mikrofon på enheten.');
     }
 
-    async function requestNewMicrophoneStream() {
-        const mediaDevices = globalThis.navigator?.mediaDevices;
-        if (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function') {
-            throw new AudioRecorderError('unsupported', 'Mikrofonopptak støttes ikke i denne nettleseren.');
-        }
+    const activeTrack = activeStream.getAudioTracks?.()?.[0] || null;
+    const activeLabel = activeTrack?.label || '';
+    const activeIsBt = isBluetoothOrHandsfreeLabel(activeLabel);
+    const activeIsStrongInternal = STRONG_INTERNAL_MIC_RE.test(activeLabel) && !activeIsBt;
 
-        let isBtMic = false;
-        let devices = preferInternalMic ? await enumerateAudioDevicesSafe(mediaDevices) : [];
-        let preferredInternalId = preferInternalMic ? pickInternalMicrophoneDeviceId(devices) : null;
-
-        if (preferredInternalId) {
-            const internalStream = await openWithConstraints(mediaDevices, preferredInternalId);
-            if (internalStream) {
-                const trackLabel = internalStream.getAudioTracks?.()?.[0]?.label || '';
-                isBtMic = isBluetoothOrHandsfreeLabel(trackLabel);
-                return { stream: internalStream, usedBluetoothMic: isBtMic };
-            }
-            preferredInternalId = null;
-        }
-
-        let activeStream = await openWithConstraints(mediaDevices, null);
-        if (!activeStream) {
-            activeStream = await mediaDevices.getUserMedia({ audio: true });
-        }
-
-        // Dersom einingsnamn var skjulte før fyrste mikrofonløyve, sjekk om ein eigen intern
-        // mikrofon no er synleg og byt bort frå standard/Bluetooth-inngangen.
-        if (preferInternalMic && devices.every((d) => !d?.label)) {
-            devices = await enumerateAudioDevicesSafe(mediaDevices);
-            const postPermInternalId = pickInternalMicrophoneDeviceId(devices);
-            const currentTrack = activeStream.getAudioTracks?.()?.[0] || null;
-            const currentDeviceId = currentTrack?.getSettings?.()?.deviceId || '';
-            if (postPermInternalId && postPermInternalId !== currentDeviceId) {
-                stopStreamTracks(activeStream);
-                const switchedStream = await openWithConstraints(mediaDevices, postPermInternalId);
-                if (switchedStream) {
-                    activeStream = switchedStream;
-                    preferredInternalId = postPermInternalId;
-                } else {
-                    activeStream = (await openWithConstraints(mediaDevices, null))
-                        || (await mediaDevices.getUserMedia({ audio: true }));
-                }
-            }
-        }
-
-        const activeLabel = activeStream.getAudioTracks?.()?.[0]?.label || '';
+    let devices = [];
+    let switchedToInternal = false;
+    if (preferInternalMic && typeof mediaDevices.enumerateDevices === 'function') {
+        devices = await enumerateAudioDevicesSafe(mediaDevices);
+        const audioInputs = devices.filter((d) => d && d.kind === 'audioinput');
         const hasBtInDevices = devices.some(
             (d) => d?.kind === 'audioinput' && isBluetoothOrHandsfreeLabel(d.label)
         );
-        isBtMic = isBluetoothOrHandsfreeLabel(activeLabel)
-            || (!preferredInternalId && hasBtInDevices);
-
-        return { stream: activeStream, usedBluetoothMic: isBtMic };
-    }
-
-    function hasLiveStream() {
-        return Boolean(stream && hasLiveAudioTrack(stream));
-    }
-
-    function release({ rememberActive = false } = {}) {
-        releaseEpoch += 1;
-        detachTrackListeners();
-        if (stream) {
-            stopStreamTracks(stream);
-            stream = null;
-        }
-        usedBluetoothMic = false;
-        if (!rememberActive) {
-            hadActiveStream = false;
-        }
-    }
-
-    async function acquire() {
-        if (destroyed) {
-            throw new AudioRecorderError('cancelled', 'Mikrofonhandterar er avslutta.');
-        }
-
-        if (stream) {
-            if (hasLiveAudioTrack(stream)) {
-                hadActiveStream = true;
-                return { stream, warm: true, usedBluetoothMic };
-            }
-            // Straumen vart drepen i bakgrunnen — rydd opp og hent ny sømlaust
-            detachTrackListeners();
-            stopStreamTracks(stream);
-            stream = null;
-            usedBluetoothMic = false;
-        }
-
-        if (acquirePromise) {
-            return acquirePromise;
-        }
-
-        const epochAtStart = releaseEpoch;
-        acquirePromise = (async () => {
-            const res = await requestNewMicrophoneStream();
-            if (destroyed || epochAtStart !== releaseEpoch) {
-                stopStreamTracks(res.stream);
-                throw new AudioRecorderError('cancelled', 'Mikrofonstraum vart stengd under oppstart.');
-            }
-            stream = res.stream;
-            usedBluetoothMic = Boolean(res.usedBluetoothMic);
-            hadActiveStream = true;
-            attachTrackListeners(stream);
-            return { stream, warm: false, usedBluetoothMic };
-        })();
-
-        try {
-            return await acquirePromise;
-        } finally {
-            acquirePromise = null;
-        }
-    }
-
-    async function warmUp() {
-        if (destroyed) return null;
-        if (hasLiveStream()) {
-            hadActiveStream = true;
-            return stream;
-        }
-        try {
-            const res = await acquire();
-            return res?.stream || null;
-        } catch {
-            return null;
-        }
-    }
-
-    async function warmUpIfPermitted() {
-        if (destroyed) return null;
-        if (hasLiveStream()) return stream;
-        const permissions = globalThis.navigator?.permissions;
-        if (!permissions || typeof permissions.query !== 'function') {
-            return null;
-        }
-        try {
-            const status = await permissions.query({ name: 'microphone' });
-            if (status?.state === 'granted' && !destroyed) {
-                if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
-                    return await warmUp();
+        if (audioInputs.length > 1 && (activeIsBt || (hasBtInDevices && !activeIsStrongInternal))) {
+            const internalId = pickInternalMicrophoneDeviceId(devices);
+            const currentDeviceId = activeTrack?.getSettings?.()?.deviceId || '';
+            if (internalId && internalId !== currentDeviceId) {
+                try {
+                    const internalStream = await mediaDevices.getUserMedia({
+                        audio: { deviceId: { exact: internalId } },
+                    });
+                    if (hasLiveAudioTrack(internalStream)) {
+                        stopStreamTracks(activeStream);
+                        activeStream = internalStream;
+                        switchedToInternal = true;
+                    } else {
+                        stopStreamTracks(internalStream);
+                    }
+                } catch {
+                    // Behald opphavleg { audio: true }-straum dersom deviceId-byte feilar
                 }
             }
-        } catch {
-            // Safari støttar ikkje alltid permissions.query({ name: 'microphone' })
         }
-        return null;
     }
 
-    function destroy() {
-        destroyed = true;
-        release({ rememberActive: false });
-    }
+    const finalLabel = activeStream.getAudioTracks?.()?.[0]?.label || '';
+    const hasBtInDevices = devices.some(
+        (d) => d?.kind === 'audioinput' && isBluetoothOrHandsfreeLabel(d.label)
+    );
+    const usedBluetoothMic = isBluetoothOrHandsfreeLabel(finalLabel)
+        || (!switchedToInternal && hasBtInDevices && !STRONG_INTERNAL_MIC_RE.test(finalLabel));
 
-    return {
-        acquire,
-        warmUp,
-        warmUpIfPermitted,
-        release,
-        destroy,
-        hasLiveStream,
-        wasActive: () => hadActiveStream,
-        isBluetoothMic: () => usedBluetoothMic,
-    };
+    return { stream: activeStream, usedBluetoothMic };
 }
 
 /**
@@ -862,8 +603,6 @@ export function createWarmMicrophoneManager(options = {}) {
  *   maxDurationSec?: number,
  *   silenceRmsThreshold?: number,
  *   preferInternalMic?: boolean,
- *   keepStreamWarm?: boolean,
- *   micManager?: ReturnType<typeof createWarmMicrophoneManager>,
  *   onAutoStop?: (resultPromise: Promise<{ audio: Float32Array, sampleRate: number, durationSec: number, rms: number }>) => void,
  * }} [options]
  */
@@ -872,9 +611,6 @@ export function createAudioRecorder(options = {}) {
     const maxDurationSec = options.maxDurationSec ?? DEFAULT_MAX_DURATION_SEC;
     const silenceRmsThreshold = options.silenceRmsThreshold ?? DEFAULT_SILENCE_RMS_THRESHOLD;
     const preferInternalMic = options.preferInternalMic !== false;
-    const keepStreamWarm = Boolean(options.keepStreamWarm);
-    const micManager = options.micManager || createWarmMicrophoneManager({ preferInternalMic });
-    const ownsMicManager = !options.micManager;
     const onAutoStop = typeof options.onAutoStop === 'function' ? options.onAutoStop : null;
 
     let stream = null;
@@ -892,7 +628,7 @@ export function createAudioRecorder(options = {}) {
     let autoStopTimer = null;
     let startedAt = 0;
     let usedBluetoothMic = false;
-    let usedWarmStream = false;
+    let activeStartToken = 0;
 
     function clearAutoStopTimer() {
         if (autoStopTimer !== null) {
@@ -939,17 +675,11 @@ export function createAudioRecorder(options = {}) {
         }
     }
 
-    function releaseStream(opts = {}) {
+    function stopAndClearStream(targetStream = stream) {
         clearAutoStopTimer();
-        stream = null;
-        micManager.release(opts);
-    }
-
-    function finishCaptureStream() {
-        clearAutoStopTimer();
-        stream = null;
-        if (!keepStreamWarm) {
-            micManager.release({ rememberActive: false });
+        stopStreamTracks(targetStream);
+        if (targetStream === stream) {
+            stream = null;
         }
     }
 
@@ -961,12 +691,12 @@ export function createAudioRecorder(options = {}) {
             throw new AudioRecorderError('already_recording', 'Opptak pågår allerede.');
         }
 
+        const startToken = ++activeStartToken;
         chunks = [];
         pcmChunks = [];
         pcmSampleRate = 0;
         hasLivePcm = false;
         selectedMimeType = '';
-        usedWarmStream = false;
         usedBluetoothMic = false;
 
         // Opprett og vekk AudioContext synkront før await getUserMedia slik at iPadOS Safari
@@ -984,9 +714,15 @@ export function createAudioRecorder(options = {}) {
         }
 
         try {
-            const acquired = await micManager.acquire();
+            const acquired = await openMicrophoneStream({ preferInternalMic });
+            if (startToken !== activeStartToken) {
+                stopStreamTracks(acquired.stream);
+                const ctxToClose = liveAudioCtx;
+                liveAudioCtx = null;
+                await closeAudioCtx(ctxToClose);
+                throw new AudioRecorderError('cancelled', 'Opptaket ble avbrutt under oppstart.');
+            }
             stream = acquired.stream;
-            usedWarmStream = Boolean(acquired.warm);
             usedBluetoothMic = Boolean(acquired.usedBluetoothMic);
         } catch (err) {
             const ctxToClose = liveAudioCtx;
@@ -1040,7 +776,7 @@ export function createAudioRecorder(options = {}) {
                 const recorderOptions = selectedMimeType ? { mimeType: selectedMimeType } : undefined;
                 mediaRecorder = new globalThis.MediaRecorder(stream, recorderOptions);
                 mediaRecorder.ondataavailable = (event) => {
-                    if (event.data && event.data.size > 0) {
+                    if (event?.data && event.data.size > 0) {
                         chunks.push(event.data);
                     }
                 };
@@ -1050,7 +786,7 @@ export function createAudioRecorder(options = {}) {
                     const ctxToClose = liveAudioCtx;
                     liveAudioCtx = null;
                     cleanupLivePcm();
-                    releaseStream();
+                    stopAndClearStream();
                     await closeAudioCtx(ctxToClose);
                     throw new AudioRecorderError('unsupported', 'Kunne ikke starte MediaRecorder.', err);
                 }
@@ -1058,7 +794,7 @@ export function createAudioRecorder(options = {}) {
         } else if (!hasLivePcm) {
             const ctxToClose = liveAudioCtx;
             liveAudioCtx = null;
-            releaseStream();
+            stopAndClearStream();
             await closeAudioCtx(ctxToClose);
             throw new AudioRecorderError('unsupported', 'Nettleseren støtter ikke MediaRecorder.');
         }
@@ -1078,7 +814,7 @@ export function createAudioRecorder(options = {}) {
                         const ctxToClose = liveAudioCtx;
                         liveAudioCtx = null;
                         cleanupLivePcm();
-                        releaseStream();
+                        stopAndClearStream();
                         await closeAudioCtx(ctxToClose);
                         throw new AudioRecorderError('unsupported', 'Kunne ikke starte MediaRecorder.', err);
                     }
@@ -1117,6 +853,7 @@ export function createAudioRecorder(options = {}) {
         recording = false;
 
         const recorder = mediaRecorder;
+        const captureStream = stream;
         const fallbackMime = selectedMimeType || 'audio/mp4';
         const mimeType = recorder?.mimeType || fallbackMime;
         const elapsedSec = (Date.now() - startedAt) / 1000;
@@ -1124,9 +861,7 @@ export function createAudioRecorder(options = {}) {
         const capturedSampleRate = pcmSampleRate;
         const livePcmWasActive = hasLivePcm;
         const wasBluetoothMic = usedBluetoothMic;
-        const wasWarmStream = usedWarmStream;
         usedBluetoothMic = false;
-        usedWarmStream = false;
         const ctxToReuse = liveAudioCtx;
         liveAudioCtx = null;
 
@@ -1134,20 +869,70 @@ export function createAudioRecorder(options = {}) {
         if (recorder) {
             try {
                 blob = await new Promise((resolve, reject) => {
-                    recorder.onstop = () => {
+                    let settled = false;
+                    let stopFired = false;
+                    let sawStopData = false;
+                    let dataFlushTimer = null;
+
+                    const finish = () => {
+                        if (settled) return;
+                        settled = true;
+                        if (dataFlushTimer !== null) {
+                            clearTimeout(dataFlushTimer);
+                            dataFlushTimer = null;
+                        }
                         resolve(new Blob(chunks, { type: mimeType }));
                     };
+
+                    const baseOnDataAvailable = recorder.ondataavailable;
+                    recorder.ondataavailable = (event) => {
+                        if (typeof baseOnDataAvailable === 'function') {
+                            baseOnDataAvailable(event);
+                        } else if (event?.data && event.data.size > 0) {
+                            chunks.push(event.data);
+                        }
+                        sawStopData = true;
+                        if (stopFired) {
+                            finish();
+                        }
+                    };
+
+                    recorder.onstop = () => {
+                        stopFired = true;
+                        if (sawStopData) {
+                            finish();
+                            return;
+                        }
+                        // Safari/WebKit kan i sjeldne tilfelle fyra onstop før siste ondataavailable;
+                        // vent kort på siste lydbit før dekoding startar.
+                        dataFlushTimer = setTimeout(finish, 60);
+                    };
+
                     recorder.onerror = (event) => {
+                        if (settled) return;
+                        settled = true;
+                        if (dataFlushTimer !== null) {
+                            clearTimeout(dataFlushTimer);
+                            dataFlushTimer = null;
+                        }
                         reject(new AudioRecorderError('unknown', event?.error?.message || 'Opptaksfeil.', event?.error));
                     };
+
                     try {
                         if (recorder.state !== 'inactive') {
                             recorder.stop();
                         } else {
-                            resolve(new Blob(chunks, { type: mimeType }));
+                            finish();
                         }
                     } catch (err) {
-                        reject(new AudioRecorderError('unknown', 'Kunne ikke avslutte opptaket.', err));
+                        if (!settled) {
+                            settled = true;
+                            if (dataFlushTimer !== null) {
+                                clearTimeout(dataFlushTimer);
+                                dataFlushTimer = null;
+                            }
+                            reject(new AudioRecorderError('unknown', 'Kunne ikke avslutte opptaket.', err));
+                        }
                     }
                 });
             } catch (err) {
@@ -1156,7 +941,8 @@ export function createAudioRecorder(options = {}) {
                     chunks = [];
                     pcmChunks = [];
                     cleanupLivePcm();
-                    finishCaptureStream();
+                    stopAndClearStream(captureStream);
+                    stream = null;
                     await closeAudioCtx(ctxToReuse);
                     throw err;
                 }
@@ -1167,9 +953,9 @@ export function createAudioRecorder(options = {}) {
         chunks = [];
         pcmChunks = [];
         cleanupLivePcm();
-        finishCaptureStream();
+        stopAndClearStream(captureStream);
+        stream = null;
 
-        const micState = wasWarmStream ? 'varm' : 'kald';
         const ctxStateAtStop = ctxToReuse?.state || 'none';
         const rawPcm = livePcmWasActive ? concatFloat32Chunks(capturedPcmChunks) : new Float32Array(0);
         const pcmSamples = rawPcm.length > 0
@@ -1208,8 +994,6 @@ export function createAudioRecorder(options = {}) {
                             source: 'blob_error',
                             ctxState: ctxStateAtStop,
                             mimeType,
-                            micWarm: wasWarmStream,
-                            micState,
                         };
                     }
                     throw err;
@@ -1229,8 +1013,6 @@ export function createAudioRecorder(options = {}) {
                     source: 'empty',
                     ctxState: ctxStateAtStop,
                     mimeType,
-                    micWarm: wasWarmStream,
-                    micState,
                 };
                 throw shortErr;
             }
@@ -1260,8 +1042,6 @@ export function createAudioRecorder(options = {}) {
                 source: audioSource,
                 ctxState: ctxStateAtStop,
                 mimeType,
-                micWarm: wasWarmStream,
-                micState,
             };
             if (err instanceof AudioRecorderError && err.code === 'silence' && wasBluetoothMic) {
                 const btErr = new AudioRecorderError(
@@ -1284,15 +1064,13 @@ export function createAudioRecorder(options = {}) {
             : rawSamples;
         const trimmedDurationMs = Math.round((speechSamples.length / WHISPER_SAMPLE_RATE) * 1000);
         const normalizedAudio = normalizeAudioVolume(speechSamples);
-        const paddedAudio = padAudioWithSilence(normalizedAudio, WHISPER_SAMPLE_RATE, DEFAULT_WHISPER_PAD_SECONDS);
 
         return {
-            audio: paddedAudio,
+            audio: normalizedAudio,
             sampleRate: WHISPER_SAMPLE_RATE,
             durationSec: metrics.durationSec,
             rms: metrics.rms,
             peak: metrics.peak,
-            micWarm: wasWarmStream,
             diag: {
                 rawDurationMs,
                 trimmedDurationMs,
@@ -1303,17 +1081,15 @@ export function createAudioRecorder(options = {}) {
                 source: audioSource,
                 ctxState: ctxStateAtStop,
                 mimeType,
-                micWarm: wasWarmStream,
-                micState,
             },
         };
     }
 
     function cancel() {
+        activeStartToken += 1;
         clearAutoStopTimer();
         recording = false;
         usedBluetoothMic = false;
-        usedWarmStream = false;
         if (mediaRecorder) {
             mediaRecorder.ondataavailable = null;
             mediaRecorder.onstop = null;
@@ -1333,16 +1109,12 @@ export function createAudioRecorder(options = {}) {
         const ctxToClose = liveAudioCtx;
         liveAudioCtx = null;
         void closeAudioCtx(ctxToClose);
-        finishCaptureStream();
+        stopAndClearStream();
+        stream = null;
     }
 
     function destroy() {
         cancel();
-        if (ownsMicManager) {
-            micManager.destroy();
-        } else {
-            micManager.release({ rememberActive: false });
-        }
     }
 
     return {
@@ -1351,11 +1123,6 @@ export function createAudioRecorder(options = {}) {
         start,
         stop,
         cancel,
-        warmUp: () => micManager.warmUp(),
-        warmUpIfPermitted: () => micManager.warmUpIfPermitted(),
-        releaseStream: (opts) => releaseStream(opts),
-        hasWarmStream: () => micManager.hasLiveStream(),
-        wasStreamActive: () => micManager.wasActive(),
         destroy,
     };
 }

@@ -143,16 +143,21 @@ export function initWhisperSettingsUI(root = document) {
             title.textContent = m.label;
             titleLine.appendChild(title);
 
+            const badgeLabel = m.badgeKey ? t(m.badgeKey) : m.badge;
             if (m.active) {
                 const activeBadge = document.createElement('span');
                 activeBadge.className = 'whisper-model-active-badge';
                 activeBadge.style.cssText = 'font-size:0.72em;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(16,185,129,0.22);color:#6ee7b7;border:1px solid rgba(52,211,153,0.45);';
                 activeBadge.textContent = 'Aktiv';
                 titleLine.appendChild(activeBadge);
-            } else if (m.badge) {
+            }
+            if (badgeLabel && (!m.active || m.recommended)) {
                 const tag = document.createElement('span');
-                tag.style.cssText = 'font-size:0.72em;padding:1px 6px;border-radius:999px;background:rgba(148,163,184,0.16);color:var(--muted,#94a3b8);';
-                tag.textContent = m.badge;
+                tag.className = m.recommended ? 'whisper-model-recommended-badge' : 'whisper-model-alt-badge';
+                tag.style.cssText = m.recommended
+                    ? 'font-size:0.72em;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.18);color:#7dd3fc;border:1px solid rgba(56,189,248,0.42);'
+                    : 'font-size:0.72em;padding:1px 6px;border-radius:999px;background:rgba(148,163,184,0.16);color:var(--muted,#94a3b8);';
+                tag.textContent = badgeLabel;
                 titleLine.appendChild(tag);
             }
 
@@ -173,6 +178,15 @@ export function initWhisperSettingsUI(root = document) {
 
             left.appendChild(titleLine);
             left.appendChild(statusLine);
+
+            const descText = m.descriptionKey ? t(m.descriptionKey) : '';
+            if (descText) {
+                const descLine = document.createElement('div');
+                descLine.className = 'whisper-model-desc';
+                descLine.style.cssText = 'font-size:0.76em;line-height:1.35;color:var(--muted,#94a3b8);margin-top:2px;';
+                descLine.textContent = descText;
+                left.appendChild(descLine);
+            }
 
             const actions = document.createElement('div');
             actions.style.cssText = 'display:flex;align-items:center;gap:6px;flex-shrink:0;';
@@ -273,10 +287,6 @@ export function initWhisperSettingsUI(root = document) {
                 }
                 if (rec.source) {
                     parts.push(`${rec.source}${rec.blobSize ? ` (${rec.blobSize} B)` : ''}`);
-                }
-                if (typeof rec.micWarm === 'boolean' || rec.micState) {
-                    const micLabel = rec.micWarm || rec.micState === 'varm' ? 'varm' : 'kald';
-                    parts.push(`mik: ${micLabel}`);
                 }
                 if (rec.error) {
                     parts.push(`Feil: ${rec.error}`);

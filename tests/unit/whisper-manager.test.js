@@ -4,6 +4,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   WHISPER_MODEL_ID,
   WHISPER_STORAGE_KEY,
+  WHISPER_ACTIVE_VARIANT_KEY,
+  WHISPER_APPROX_SIZE_MB,
+  WHISPER_MODEL_VARIANTS,
   TRANSFORMERS_CACHE_NAME,
   WHISPER_RUNTIME_CACHE_NAME,
   CURATED_BIRD_SEED_NAMES,
@@ -150,15 +153,23 @@ describe('whisper-manager kontekstprompter og formatering', () => {
     expect(primary.max_new_tokens).toBe(WHISPER_DECODE_OPTIONS.max_new_tokens);
     expect(fallback.prompt_ids).toBeUndefined();
 
-    // Standard er alltid WASM q8; WebGPU brukar fp32/q4 (aldri fp16 eller q8)
+    // WebGPU (fp32/q4) er tilrådd standard med automatisk fallback til WASM q8 (aldri fp16, webgpu q8 eller rein fp32)
     const workerSrc = readFileSync(resolve(process.cwd(), 'public/js/whisper-worker.js'), 'utf8');
     expect(workerSrc).toContain("device: 'wasm', dtype: 'q8'");
     expect(workerSrc).toContain("encoder_model: 'fp32', decoder_model_merged: 'q4'");
     expect(workerSrc).not.toContain("dtype: 'fp16'");
     expect(workerSrc).not.toContain("device: 'webgpu', dtype: 'q8'");
+    expect(workerSrc).not.toContain("device: 'webgpu', dtype: 'fp32'");
     expect(workerSrc).toContain('onnx.wasm.proxy = false');
     expect(workerSrc).toContain('enqueueWorkerTask');
     expect(workerSrc).toContain('disposeIfPossible');
+
+    // Berre to variantar i innstillingane: webgpu-fp32-q4 (tilrådd, ~200 MB) og wasm-q8 (alternativ)
+    expect(WHISPER_APPROX_SIZE_MB).toBe(200);
+    expect(WHISPER_MODEL_VARIANTS.map((v) => v.id)).toEqual(['webgpu-fp32-q4', 'wasm-q8']);
+    expect(WHISPER_MODEL_VARIANTS[0].recommended).toBe(true);
+    expect(WHISPER_MODEL_VARIANTS[0].approxSizeMB).toBe(200);
+    expect(WHISPER_MODEL_VARIANTS[1].descriptionKey).toBe('settings.whisper.wasm_alt_desc');
   });
 
   it('set numThreads til 1 når crossOriginIsolated eller SharedArrayBuffer manglar (iPadOS Safari-sikring)', () => {
@@ -196,6 +207,7 @@ describe('whisper-manager nedlasting, status, transkripsjon og sletting', () => 
     postMessage(msg) {
       lastPostedMessages.push(msg);
       if (msg.type === 'preload') {
+        const isWasm = msg.modelVariant === 'wasm-q8' || msg.preferredDevice === 'wasm';
         queueMicrotask(() => {
           this.emit({
             type: 'progress',
@@ -203,16 +215,25 @@ describe('whisper-manager nedlasting, status, transkripsjon og sletting', () => 
             percent: 50,
             loadedBytes: 40 * 1024 * 1024,
             totalBytes: 80 * 1024 * 1024,
-            file: 'encoder_model_quantized.onnx',
+            file: isWasm ? 'encoder_model_quantized.onnx' : 'decoder_model_merged_q4.onnx',
           });
-          cacheStore.get(TRANSFORMERS_CACHE_NAME).set(
-            `https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/encoder_model_quantized.onnx`,
-            new Response('onnx-data', { headers: { 'content-length': String(80 * 1024 * 1024) } })
-          );
+          if (isWasm) {
+            cacheStore.get(TRANSFORMERS_CACHE_NAME).set(
+              `https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/encoder_model_quantized.onnx`,
+              new Response('onnx-data', { headers: { 'content-length': String(80 * 1024 * 1024) } })
+            );
+          } else {
+            cacheStore.get(TRANSFORMERS_CACHE_NAME).set(
+              `https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/decoder_model_merged_q4.onnx`,
+              new Response('onnx-data', { headers: { 'content-length': String(80 * 1024 * 1024) } })
+            );
+          }
           this.emit({
             type: 'ready',
             id: msg.id,
-            device: 'wasm',
+            device: isWasm ? 'wasm' : 'webgpu',
+            dtype: isWasm ? 'q8' : 'fp32/q4',
+            variantId: isWasm ? 'wasm-q8' : 'webgpu-fp32-q4',
             modelId: WHISPER_MODEL_ID,
           });
         });
@@ -277,10 +298,12 @@ describe('whisper-manager nedlasting, status, transkripsjon og sletting', () => 
 
   it('laster ned modellen med fremdriftsrapportering, lagrer klar-status og transkriberer i begge moduser', async () => {
     expect(isWhisperModelReady()).toBe(false);
+    expect(getActiveWhisperVariantId()).toBe('webgpu-fp32-q4');
     const progressEvents = [];
 
     const dl = await downloadWhisperModel((p) => progressEvents.push(p));
-    expect(dl.device).toBe('wasm');
+    expect(dl.device).toBe('webgpu');
+    expect(dl.variantId).toBe('webgpu-fp32-q4');
     expect(progressEvents.length).toBeGreaterThan(0);
     expect(progressEvents[0].percent).toBe(50);
     expect(isWhisperModelReady()).toBe(true);
@@ -338,28 +361,33 @@ describe('whisper-manager nedlasting, status, transkripsjon og sletting', () => 
     expect(preloads.length).toBe(1);
   });
 
+  it('migrerer fjerna webgpu-fp32 i localStorage trygt til webgpu-fp32-q4', () => {
+    store[WHISPER_ACTIVE_VARIANT_KEY] = 'webgpu-fp32';
+    expect(getActiveWhisperVariantId()).toBe('webgpu-fp32-q4');
+  });
+
   it('terminerer workeren når ein byter modellvariant med selectWhisperModelVariant()', async () => {
     const tCache = cacheStore.get(TRANSFORMERS_CACHE_NAME);
     tCache.set(`https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/encoder_model_quantized.onnx`, new Response('q8'));
     tCache.set(`https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/decoder_model_merged_quantized.onnx`, new Response('q8'));
     tCache.set(`https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/encoder_model.onnx`, new Response('fp32'));
-    tCache.set(`https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/decoder_model_merged.onnx`, new Response('fp32'));
+    tCache.set(`https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/decoder_model_merged_q4.onnx`, new Response('q4'));
 
     await downloadWhisperModelVariant('wasm-q8');
     const beforeTerms = terminateCount;
 
-    await selectWhisperModelVariant('webgpu-fp32');
+    await selectWhisperModelVariant('webgpu-fp32-q4');
     expect(terminateCount).toBe(beforeTerms + 1);
-    expect(getActiveWhisperVariantId()).toBe('webgpu-fp32');
+    expect(getActiveWhisperVariantId()).toBe('webgpu-fp32-q4');
 
     // Ny transkripsjon skal oppretta ein fersk worker og senda den nye varianten
     await transcribeAudioWithWhisper(new Float32Array(16000), { mode: 'species' });
     const trMsg = lastPostedMessages.filter((m) => m.type === 'transcribe').pop();
     expect(trMsg.options.preferredDevice).toBe('webgpu');
-    expect(trMsg.options.preferredVariantId).toBe('webgpu-fp32');
+    expect(trMsg.options.preferredVariantId).toBe('webgpu-fp32-q4');
   });
 
-  it('slettar éin modell utan å fjerna felles metadata-filer eller delte .onnx-filer når andre modellar er nedlasta', async () => {
+  it('slettar éin modell utan å fjerna felles metadata-filer når andre modellar er nedlasta', async () => {
     const tCache = cacheStore.get(TRANSFORMERS_CACHE_NAME);
     const sharedConfig = `https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/config.json`;
     const sharedTokenizer = `https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/tokenizer.json`;
@@ -367,7 +395,6 @@ describe('whisper-manager nedlasting, status, transkripsjon og sletting', () => 
     const q8Dec = `https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/decoder_model_merged_quantized.onnx`;
     const gpuEnc = `https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/encoder_model.onnx`;
     const gpuQ4Dec = `https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/decoder_model_merged_q4.onnx`;
-    const gpuFp32Dec = `https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/decoder_model_merged.onnx`;
 
     tCache.set(sharedConfig, new Response('{}', { headers: { 'content-length': '1024' } }));
     tCache.set(sharedTokenizer, new Response('{}', { headers: { 'content-length': '2048' } }));
@@ -375,38 +402,28 @@ describe('whisper-manager nedlasting, status, transkripsjon og sletting', () => 
     tCache.set(q8Dec, new Response('q8d', { headers: { 'content-length': String(40 * 1024 * 1024) } }));
     tCache.set(gpuEnc, new Response('gpue', { headers: { 'content-length': String(90 * 1024 * 1024) } }));
     tCache.set(gpuQ4Dec, new Response('gpuq4d', { headers: { 'content-length': String(60 * 1024 * 1024) } }));
-    tCache.set(gpuFp32Dec, new Response('gpuf32d', { headers: { 'content-length': String(120 * 1024 * 1024) } }));
 
-    await selectWhisperModelVariant('webgpu-fp32');
-    expect(getActiveWhisperVariantId()).toBe('webgpu-fp32');
+    await selectWhisperModelVariant('webgpu-fp32-q4');
+    expect(getActiveWhisperVariantId()).toBe('webgpu-fp32-q4');
 
-    // Slett aktiv GPU fp32-modell -> berre decoder_model_merged.onnx skal slettast;
-    // encoder_model.onnx (delt med webgpu-fp32-q4), config.json og tokenizer.json må vera att!
-    const res1 = await deleteWhisperModelVariant('webgpu-fp32');
-    expect(res1.deletedFiles).toBe(1);
-    expect(tCache.has(gpuFp32Dec)).toBe(false);
-    expect(tCache.has(gpuEnc)).toBe(true);
+    // Slett aktiv GPU fp32/q4 -> både decoder_model_merged_q4.onnx og encoder_model.onnx skal slettast,
+    // medan felles metadata og wasm-q8-filer framleis er att
+    const res1 = await deleteWhisperModelVariant('webgpu-fp32-q4');
+    expect(res1.deletedFiles).toBe(2);
+    expect(tCache.has(gpuQ4Dec)).toBe(false);
+    expect(tCache.has(gpuEnc)).toBe(false);
     expect(tCache.has(sharedConfig)).toBe(true);
     expect(tCache.has(sharedTokenizer)).toBe(true);
+    expect(tCache.has(q8Enc)).toBe(true);
     // Skal automatisk falla tilbake til wasm-q8 fordi han framleis er nedlasta
     expect(res1.activeVariantId).toBe('wasm-q8');
     expect(getActiveWhisperVariantId()).toBe('wasm-q8');
     expect(isWhisperModelReady()).toBe(true);
 
-    // Slett GPU fp32/q4 -> no skal både decoder_model_merged_q4.onnx og encoder_model.onnx slettast,
-    // medan felles metadata og wasm-q8-filer framleis er att
-    const res2 = await deleteWhisperModelVariant('webgpu-fp32-q4');
-    expect(res2.deletedFiles).toBe(2);
-    expect(tCache.has(gpuQ4Dec)).toBe(false);
-    expect(tCache.has(gpuEnc)).toBe(false);
-    expect(tCache.has(sharedConfig)).toBe(true);
-    expect(tCache.has(q8Enc)).toBe(true);
-    expect(isWhisperModelReady()).toBe(true);
-
     // Slett siste modell (wasm-q8) -> no skal også felles metadata-filer slettast og Whisper deaktiverast
-    const res3 = await deleteWhisperModelVariant('wasm-q8');
-    expect(res3.remainingVariantIds).toEqual([]);
-    expect(res3.activeVariantId).toBeNull();
+    const res2 = await deleteWhisperModelVariant('wasm-q8');
+    expect(res2.remainingVariantIds).toEqual([]);
+    expect(res2.activeVariantId).toBeNull();
     expect(tCache.has(sharedConfig)).toBe(false);
     expect(tCache.has(sharedTokenizer)).toBe(false);
     expect(isWhisperModelReady()).toBe(false);

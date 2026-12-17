@@ -238,17 +238,17 @@ function formatDtypeLabel(dtype) {
 
 /**
  * Initialiserer ASR-pipelinen.
- * Standard er alltid CPU (WASM q8 med multithreading når crossOriginIsolated === true).
- * Dersom brukaren manuelt vel 'webgpu' i innstillingane, blir WebGPU brukt med
- * fp32 på encoder og q4 på decoder (aldri fp16, som gir numerisk overflow på
- * Adreno/Apple GPU), med automatisk fallback til WASM q8.
+ * Tilrådd standard er GPU (WebGPU med fp32 på encoder og q4 på decoder — aldri fp16,
+ * som gir numerisk overflow på Adreno/Apple GPU), med automatisk fallback til CPU (WASM q8).
+ * Brukaren kan også velja CPU (WASM q8) direkte dersom nettlesaren opplever problem med WebGPU.
  *
  * @param {(info: { status: string, file: string, percent: number, loadedBytes: number, totalBytes: number }) => void} [onProgress]
- * @param {'wasm'|'webgpu'} [preferredDevice='wasm']
+ * @param {'wasm'|'webgpu'} [preferredDevice='webgpu']
  * @returns {Promise<{ transcriber: any, device: 'webgpu'|'wasm', dtype: string, numThreads: number, totalBytes: number }>}
  */
-async function ensureTranscriber(onProgress, preferredDevice = 'wasm', preferredVariantId = '', onLifecycle = null) {
-  const wantedVariant = preferredVariantId || (preferredDevice === 'webgpu' ? 'webgpu-fp32-q4' : 'wasm-q8');
+async function ensureTranscriber(onProgress, preferredDevice = 'webgpu', preferredVariantId = '', onLifecycle = null) {
+  const normalizedVariant = preferredVariantId === 'webgpu-fp32' ? 'webgpu-fp32-q4' : preferredVariantId;
+  const wantedVariant = normalizedVariant || (preferredDevice === 'wasm' ? 'wasm-q8' : 'webgpu-fp32-q4');
   const wantedDevice = wantedVariant.startsWith('webgpu') ? 'webgpu' : 'wasm';
 
   if (transcriberInstance && activeVariantId === wantedVariant) {
@@ -317,16 +317,11 @@ async function ensureTranscriber(onProgress, preferredDevice = 'wasm', preferred
     /** @type {Array<{ id: string, device: 'webgpu'|'wasm', dtype: string | Record<string, string> }>} */
     const candidates = [];
     if (wantedDevice === 'webgpu' && gpu.supported) {
-      if (wantedVariant === 'webgpu-fp32') {
-        candidates.push({ id: 'webgpu-fp32', device: 'webgpu', dtype: 'fp32' });
-      } else {
-        candidates.push({
-          id: 'webgpu-fp32-q4',
-          device: 'webgpu',
-          dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' },
-        });
-        candidates.push({ id: 'webgpu-fp32', device: 'webgpu', dtype: 'fp32' });
-      }
+      candidates.push({
+        id: 'webgpu-fp32-q4',
+        device: 'webgpu',
+        dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' },
+      });
     }
     candidates.push({ id: 'wasm-q8', device: 'wasm', dtype: 'q8' });
 
@@ -456,7 +451,7 @@ async function runTranscription(audio, options = {}, onProgress, onLifecycle = n
     throw new Error('Ugyldig lydbuffer for transkripsjon');
   }
 
-  const preferredDevice = options.preferredDevice === 'webgpu' ? 'webgpu' : 'wasm';
+  const preferredDevice = options.preferredDevice === 'wasm' ? 'wasm' : 'webgpu';
   const preferredVariantId = typeof options.preferredVariantId === 'string' ? options.preferredVariantId : '';
   let info = await ensureTranscriber(onProgress, preferredDevice, preferredVariantId, onLifecycle);
   let { transcriber, device, dtype, numThreads } = info;
@@ -568,7 +563,7 @@ async function runTranscription(audio, options = {}, onProgress, onLifecycle = n
  * Førehandsvarmar modellen med eit lett 0,4 s stille klipp etter innlasting,
  * slik at shader-kompilering (WebGPU) eller WASM-JIT er ferdig før første opptak.
  */
-async function runWarmup(onProgress, preferredDevice = 'wasm', preferredVariantId = '', onLifecycle = null) {
+async function runWarmup(onProgress, preferredDevice = 'webgpu', preferredVariantId = '', onLifecycle = null) {
   const info = await ensureTranscriber(onProgress, preferredDevice, preferredVariantId, onLifecycle);
   if (warmedUp) {
     return { ...info, warmupMs: 0 };
@@ -663,7 +658,7 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
 
     try {
       if (type === 'preload') {
-        const preferredDevice = msg.preferredDevice === 'webgpu' ? 'webgpu' : 'wasm';
+        const preferredDevice = msg.preferredDevice === 'wasm' ? 'wasm' : 'webgpu';
         const preferredVariantId = typeof msg.modelVariant === 'string' ? msg.modelVariant : '';
         const info = await enqueueWorkerTask(() => (
           msg.warmup
@@ -689,7 +684,7 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
       }
 
       if (type === 'warmup') {
-        const preferredDevice = msg.preferredDevice === 'webgpu' ? 'webgpu' : 'wasm';
+        const preferredDevice = msg.preferredDevice === 'wasm' ? 'wasm' : 'webgpu';
         const preferredVariantId = typeof msg.modelVariant === 'string' ? msg.modelVariant : '';
         const info = await enqueueWorkerTask(() => runWarmup(postProgress, preferredDevice, preferredVariantId, postLifecycle));
         self.postMessage({
