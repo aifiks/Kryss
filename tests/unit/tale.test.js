@@ -11,7 +11,8 @@ vi.mock('../../public/js/species_offline.js?v=v1.75.5', () => ({
 }));
 
 const { genererTaleSoketermer, sokArtOgUnderartLokalt, sokArtForGruppe, initTale } = await import('../../public/js/tale.js');
-const { buildSpeciesResultItem } = await import('../../public/js/species-search.js');
+const { buildSpeciesResultItem, renderResults, chooseItem, fetchResults } = await import('../../public/js/species-search.js');
+const { getLocalLearnedPairs } = await import('../../public/js/speech-learning.js');
 const {
   WHISPER_MODEL_ID,
   WHISPER_STORAGE_KEY,
@@ -1149,3 +1150,179 @@ describe('initTale (NB-Whisper offline og iPadOS trykk/berøring i amfibiemodus)
     loadOfflineSpeciesMock.mockResolvedValue([]);
   });
 });
+
+describe('initTale — aktiv stadfesting i resultatlista før talelæring', () => {
+  const store = {};
+
+  function setupTestEnv() {
+    for (const k of Object.keys(store)) delete store[k];
+    store.app_language_v1 = 'nn';
+    searchOfflineSpeciesMock.mockReset();
+    loadOfflineSpeciesMock.mockReset();
+    loadOfflineSpeciesMock.mockResolvedValue([
+      { id: 1001, taxonId: 1001, taxonName: 'havørn', norwegian: 'havørn', nynorsk: 'havørn', scientificName: 'Haliaeetus albicilla', speciesGroupId: '8', antallFunn: 45000 },
+      { id: 1002, taxonId: 1002, taxonName: 'kongeørn', norwegian: 'kongeørn', nynorsk: 'kongeørn', scientificName: 'Aquila chrysaetos', speciesGroupId: '8', antallFunn: 12000 },
+      { id: 1003, taxonId: 1003, taxonName: 'kråke', norwegian: 'kråke', nynorsk: 'kråke', scientificName: 'Corvus cornix', speciesGroupId: '8', antallFunn: 120000 },
+    ]);
+
+    vi.stubGlobal('localStorage', {
+      getItem: vi.fn((key) => store[key] ?? null),
+      setItem: vi.fn((key, value) => { store[key] = String(value); }),
+      removeItem: vi.fn((key) => { delete store[key]; }),
+    });
+
+    document.body.innerHTML = `
+      <div id="tale-boble" class="tale-boble" hidden></div>
+      <div class="input-wrap"><input type="text" id="place" value="Hiskjo" /></div>
+      <div class="input-wrap tale-felt-wrap">
+        <input type="text" id="search" />
+        <button type="button" class="tale-knapp" data-tale-felt="art"></button>
+      </div>
+      <input type="number" id="count" value="1" />
+      <input type="checkbox" id="count-unknown" />
+      <select id="age"><option value="">Ukjend</option></select>
+      <select id="gender"><option value="">Ukjend</option></select>
+      <select id="activity"><option value="23" data-canonical-label="Stasjonær">Stasjonær</option></select>
+      <div id="result-count"></div>
+      <div id="empty-msg" style="display:none;"></div>
+      <div id="results" class="results"></div>
+    `;
+
+    let recInstance = null;
+    window.SpeechRecognition = class MockSpeechRecognition {
+      constructor() { recInstance = this; }
+      start() { this.onstart?.(); }
+      stop() {}
+    };
+
+    const dom = {
+      input: document.getElementById('search'),
+      placeInput: document.getElementById('place'),
+      resultsEl: document.getElementById('results'),
+      resultCount: document.getElementById('result-count'),
+      emptyMsgEl: document.getElementById('empty-msg'),
+      countInput: document.getElementById('count'),
+      countUnknownCheckbox: document.getElementById('count-unknown'),
+      ageSelect: document.getElementById('age'),
+      genderSelect: document.getElementById('gender'),
+      activitySelect: document.getElementById('activity'),
+    };
+    const callbacks = {
+      updateSectionStates: vi.fn(),
+      updateStatus: vi.fn(),
+      getSpeciesGroup: () => '8',
+      getSpeciesGroups: () => ['8'],
+    };
+    const state = {
+      selectedSpeciesGroup: '8',
+      currentResults: [],
+      activeIndex: -1,
+      selectedSpecies: null,
+      observations: [],
+      _callbacks: callbacks,
+    };
+
+    const handle = initTale({
+      state,
+      dom,
+      getSpeciesGroup: () => '8',
+      visResultater: () => renderResults(state, dom),
+      oppdaterSkjema: callbacks.updateSectionStates,
+      velgArt: (item, opts = {}) => {
+        if (!item) return;
+        if (opts?.preserveResults) {
+          const idx = state.activeIndex >= 0 ? state.activeIndex : 0;
+          chooseItem(idx, state, dom, callbacks, { preserveResults: true, item });
+        } else {
+          state.currentResults = [item];
+          state.activeIndex = 0;
+          chooseItem(0, state, dom, callbacks);
+        }
+      },
+    });
+
+    const say = async (transcript) => {
+      document.querySelector('.tale-knapp[data-tale-felt="art"]').click();
+      recInstance.onresult({ results: [Object.assign([{ transcript }], { isFinal: true })] });
+      await new Promise((r) => setTimeout(r, 25));
+    };
+
+    return { state, dom, callbacks, say, handle };
+  }
+
+  afterEach(() => {
+    delete window.SpeechRecognition;
+    delete window.webkitSpeechRecognition;
+    loadOfflineSpeciesMock.mockReset();
+    loadOfflineSpeciesMock.mockResolvedValue([]);
+    vi.unstubAllGlobals();
+  });
+
+  it('lagrar berre gjenkjend art når brukaren aktivt trykkjer på art i resultatlista', async () => {
+    const { dom, say, handle } = setupTestEnv();
+
+    await say('harde ørn');
+    // Sjølv om toppforslaget blir førehandsvalt i feltet, skal ingenting vera lagra før brukaren trykkjer i lista
+    expect(getLocalLearnedPairs()).toEqual([]);
+    const rows = dom.resultsEl.querySelectorAll('.result-item');
+    expect(rows.length).toBeGreaterThan(0);
+
+    // Trykk på art i resultatlista -> no skal paret bli lagra
+    rows[0].click();
+    const pairs = getLocalLearnedPairs();
+    expect(pairs).toHaveLength(1);
+    expect(pairs[0].rawNormalized).toBe('harde ørn');
+    expect(pairs[0].speciesName.toLowerCase()).toBe('havørn');
+
+    handle.destroy();
+  });
+
+  it('lagrar ikkje ved talekommandoar, Enter/stadfesting utan trykk i lista eller ved etterfølgjande manuelt søk', async () => {
+    const { state, dom, callbacks, say, handle } = setupTestEnv();
+
+    // 1. Talekommando med modifikator (auto-valt utan listetrykk) -> aldri lagra
+    await say('to harde ørn');
+    expect(state.selectedSpecies?.taxonName).toBe('havørn');
+    expect(getLocalLearnedPairs()).toEqual([]);
+
+    // 2. Talesøk der brukaren trykkjer Enter utan å klikka i lista -> aldri lagra
+    await say('harde ørn');
+    expect(getLocalLearnedPairs()).toEqual([]);
+    chooseItem(0, state, dom, callbacks); // simulert Enter-val utan confirmedFromList
+    expect(getLocalLearnedPairs()).toEqual([]);
+
+    // 3. Talesøk etterfølgt av skjul/registrering -> aldri lagra, heller ikkje ved neste manuelle søk
+    await say('harde ørn');
+    document.dispatchEvent(new CustomEvent('tale:skjul-forslag'));
+    searchOfflineSpeciesMock.mockResolvedValue([
+      { id: 1003, taxonId: 1003, taxonName: 'kråke', norwegian: 'kråke', nynorsk: 'kråke', scientificName: 'Corvus cornix', speciesGroupId: '8', antallFunn: 120000 },
+    ]);
+    await fetchResults('kråke', state, dom, callbacks);
+    dom.resultsEl.querySelector('.result-item')?.click();
+    expect(getLocalLearnedPairs()).toEqual([]);
+
+    // 4. Talesøk der brukaren redigerer søkjefeltet manuelt og trykkjer på eit manuelt treff -> aldri lagra
+    await say('harde ørn');
+    dom.input.value = 'kråke';
+    dom.input.dispatchEvent(new Event('input', { bubbles: true }));
+    await fetchResults('kråke', state, dom, callbacks);
+    dom.resultsEl.querySelector('.result-item')?.click();
+    expect(getLocalLearnedPairs()).toEqual([]);
+
+    // 5. Talesøk utan treff etterfølgt av manuelt søk og trykk i lista -> aldri lagra
+    await say('heilt ukjent tullord');
+    await fetchResults('kråke', state, dom, callbacks);
+    dom.resultsEl.querySelector('.result-item')?.click();
+    expect(getLocalLearnedPairs()).toEqual([]);
+
+    // 6. Talesøk etterfølgt av observation:committed (aktivitetsknapp utan listetrykk) -> aldri lagra
+    await say('harde ørn');
+    document.dispatchEvent(new CustomEvent('observation:committed'));
+    await fetchResults('kråke', state, dom, callbacks);
+    dom.resultsEl.querySelector('.result-item')?.click();
+    expect(getLocalLearnedPairs()).toEqual([]);
+
+    handle.destroy();
+  });
+});
+

@@ -32,7 +32,7 @@ import { DEFAULT_MAP_CENTER, setAoSiteSuggestions, initLocation, openMap, openMa
 // timer, uten noen SyntaxError som varsler om det (funksjonene fantes jo
 // allerede - bare med gammel logikk). Se species-search.js/
 // observation-commit.js under for samme fiks, og docs/CLAUDE.md.
-import { renderObservations } from './observations.js?v=0.16.9';
+import { renderObservations } from './observations.js?v=0.16.10';
 import { samleFunnPerLokalitet } from './funn-kart.js';
 import { getVisitTimeSpan, isVisitLocked, visitExists, findOpenVisitId } from './visits.js';
 import { apneGruppeRedigering, lagreVentendeKartvalg, hentOgFjernVentendeKartvalg } from './gruppe-redigering.js?v=v1.75.5';
@@ -46,10 +46,10 @@ import { updateSectionStates, pulseSearchFieldAndFocus, syncPairGenderOption } f
 // gang har vært versjonert. Dette var den faktiske årsaken til at Kjetil
 // testet v1.53.25 og fortsatt bare så gammel oppførsel i vanlig søk -
 // nettleseren hans hadde en cachet species-search.js fra v1.53.24.
-import { fetchResults, renderResults, chooseItem, updateSubtaxaCheckboxState } from './species-search.js?v=0.15.1';
+import { fetchResults, renderResults, chooseItem, updateSubtaxaCheckboxState } from './species-search.js?v=0.16.10';
 import { commitObservation, renderActivityPills } from './observation-commit.js?v=0.15.1';
 import { handleExport, handleCopy, handleCopyAndOpen, handleCopyAo3, handleClear, handleDirectSend, oppdaterAoKoHint, aoSendingPagar, syncAo3PendingConfirmBanner }
-  from './export-operations.js?v=0.16.9';
+  from './export-operations.js?v=0.16.10';
 import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.3.3';
 import { openShareDialog } from './share.js';
 import { initAutocomplete } from './autocomplete.js?v=v1.75.5';
@@ -66,15 +66,15 @@ import {
   fetchLocationsWithNetworkMode,
   saveOpportunisticOfflineLocations,
   syncNetworkModeToServiceWorker,
-} from './offline-db.js?v=0.16.9';
+} from './offline-db.js?v=0.16.10';
 import { hentAoMeldinger, totalAoMeldinger } from './ao-messages.js?v=v1.75.5';
 import { initArtsgruppeVelger } from './species-group-nav.js?v=0.16.6';
 import { getActiveSearchGroupIds } from './species-group-prefs.js?v=0.10.0';
 import { initModalTastatur } from './modal-tastatur.js?v=v1.75.5';
-import { initTale } from './tale.js?v=0.16.8';
+import { initTale } from './tale.js?v=0.16.10';
 import { initAoStatus } from './ao-status.js?v=v1.75.5';
 import { aktiveEmner } from './push-varsel.js?v=v1.75.5';
-import { initFeltLayout } from './felt-layout.js?v=0.16.9';
+import { initFeltLayout } from './felt-layout.js?v=0.16.10';
 import { initOnboardingTour } from './onboarding-tour.js?v=0.16.3';
 import { berikArterMedNynorsk } from './species_offline.js?v=0.9.0';
 
