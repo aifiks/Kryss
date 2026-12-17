@@ -20,7 +20,13 @@
 import { getVisitTimeSpan, visitExists } from './visits.js';
 import { getNetworkMode, isOfflineMode as isAppOfflineMode } from './offline-db.js';
 import { aoAuthHeaders, oppdaterAoTokensFraRespons } from './api.js';
-import { getHordalandOfflineWarning, loadHordalandRules, resolveHordalandSiteContext } from './hordaland-rules.js';
+import {
+  getHordalandOfflineAlert,
+  getHordalandTaxonId,
+  getLoadedHordalandRules,
+  loadHordalandRules,
+  resolveHordalandSiteContext,
+} from './hordaland-rules.js';
 
 const DEBOUNCE_MS = 400;
 const RARITY_CACHE_KEY = 'ao_rarity_cache_v1';
@@ -186,13 +192,24 @@ export function resolveRarityDate(state) {
 }
 
 function hideRarityBox(dom) {
-  if (dom.rarityWarning) dom.rarityWarning.style.display = 'none';
+  if (dom.rarityWarning) {
+    dom.rarityWarning.style.display = 'none';
+    if (dom.rarityWarning.dataset) delete dom.rarityWarning.dataset.rarityLevel;
+    dom.rarityWarning.classList?.remove('is-info');
+  }
 }
 
-function showRarityBox(dom, warning) {
+function showRarityBox(dom, warning, level = 'warning') {
   if (!dom.rarityWarning) return;
+  const isInfo = level === 'info';
   dom.rarityWarningHeader.textContent = warning.Header || warning.header || '';
   dom.rarityWarningBody.textContent = warning.Body || warning.body || '';
+  if (dom.rarityWarning.dataset) {
+    dom.rarityWarning.dataset.rarityLevel = isInfo ? 'info' : 'warning';
+  }
+  dom.rarityWarning.classList?.toggle('is-info', isInfo);
+  const iconEl = dom.rarityWarning.querySelector?.('.rarity-warning-icon');
+  if (iconEl) iconEl.textContent = isInfo ? 'ℹ️' : '⚠️';
   dom.rarityWarning.style.display = '';
 }
 
@@ -217,13 +234,22 @@ function resetRarity(dom) {
  * - Online-modus: henter alltid fersk status fra /api/ao-rarity (og lagrer svaret
  *   i lokal cache for senere offline-/hybridbruk).
  */
+function resolveEffectiveTaxonId(sp) {
+  if (!sp) return null;
+  if (sp.taxonId != null) return sp.taxonId;
+  const hordTid = getHordalandTaxonId(sp);
+  if (hordTid != null) return hordTid;
+  if (sp.parentId != null) return sp.parentId;
+  return null;
+}
+
 export function checkRarity(state, dom) {
   const sp = state.selectedSpecies;
-  const taxonId = sp && sp.taxonId;
+  let taxonId = resolveEffectiveTaxonId(sp);
   const siteId = state.currentPlaceId;
   const mode = isOfflineMode() ? 'offline' : getNetworkMode();
 
-  if (!sp || !siteId || (!taxonId && mode !== 'offline')) {
+  if (!sp || !siteId || (!taxonId && !sp.latinName && !sp.scientificName && !sp.latin)) {
     resetRarity(dom);
     return;
   }
@@ -235,10 +261,6 @@ export function checkRarity(state, dom) {
   }
 
   const speciesKey = taxonId || sp.latinName || sp.scientificName || sp.latin || '';
-  if (!speciesKey) {
-    resetRarity(dom);
-    return;
-  }
   const key = `${speciesKey}::${siteId}::${dateStr}::${mode}`;
   if (key === lastKey) return;
   lastKey = key;
@@ -250,7 +272,9 @@ export function checkRarity(state, dom) {
   const cached = taxonId ? getCachedRarity(taxonId, siteId, dateStr, state) : null;
 
   if (cached && cached.warning) {
-    showRarityBox(dom, cached.warning);
+    showRarityBox(dom, cached.warning, 'warning');
+  } else if (cached && cached.information) {
+    showRarityBox(dom, cached.information, 'info');
   }
 
   // I offline-modus brukes kun lokal cache (aldri nettverkskall).
@@ -259,14 +283,14 @@ export function checkRarity(state, dom) {
     const hasFreshCache = Boolean(cached && !cached.isStale);
     if (!hasFreshCache && String(state?.selectedSpeciesGroup || '8') === '8' && resolveHordalandSiteContext(state).inHordaland) {
       const target = taxonId || sp;
-      const offlineWarning = getHordalandOfflineWarning(target, state, dateStr);
-      if (offlineWarning) {
-        showRarityBox(dom, offlineWarning);
+      const offlineAlert = getHordalandOfflineAlert(target, state, dateStr);
+      if (offlineAlert) {
+        showRarityBox(dom, offlineAlert.msg, offlineAlert.level);
       } else {
         loadHordalandRules().then((loaded) => {
           if (!loaded || seq !== requestSeq || !isOfflineMode()) return;
-          const lateWarning = getHordalandOfflineWarning(target, state, dateStr);
-          if (lateWarning) showRarityBox(dom, lateWarning);
+          const lateAlert = getHordalandOfflineAlert(target, state, dateStr);
+          if (lateAlert) showRarityBox(dom, lateAlert.msg, lateAlert.level);
         }).catch(() => {});
       }
     }
@@ -288,8 +312,15 @@ export function checkRarity(state, dom) {
     enqueueRarityFetch(async () => {
       if (seq !== requestSeq || isOfflineMode()) return; // art, sted eller nettverksmodus kan ha endret seg
 
+      if (sp.taxonId == null && !getLoadedHordalandRules()) {
+        await loadHordalandRules().catch(() => {});
+        if (seq !== requestSeq || isOfflineMode()) return;
+      }
+      const fetchTaxonId = resolveEffectiveTaxonId(sp);
+      if (!fetchTaxonId) return;
+
       try {
-        const url = `/api/ao-rarity?taxonId=${encodeURIComponent(taxonId)}`
+        const url = `/api/ao-rarity?taxonId=${encodeURIComponent(fetchTaxonId)}`
           + `&siteId=${encodeURIComponent(siteId)}&date=${encodeURIComponent(dateStr)}`;
         const resp = await fetch(url, { headers });
         if (!resp.ok) return;
@@ -301,14 +332,16 @@ export function checkRarity(state, dom) {
 
         // Husk svaret på telefonen for senere offline- og hybridbruk
         if ('warning' in data || 'information' in data || 'areas' in data) {
-          setCachedRarity(taxonId, siteId, dateStr, data.areas || null, data.warning || null, data.information || null);
+          setCachedRarity(fetchTaxonId, siteId, dateStr, data.areas || null, data.warning || null, data.information || null);
         }
 
         if (seq !== requestSeq) return;
 
         if (data.warning) {
-          showRarityBox(dom, data.warning);
-        } else if ('warning' in data) {
+          showRarityBox(dom, data.warning, 'warning');
+        } else if (data.information) {
+          showRarityBox(dom, data.information, 'info');
+        } else if ('warning' in data || 'information' in data) {
           hideRarityBox(dom);
         }
       } catch (e) {

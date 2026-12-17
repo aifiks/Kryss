@@ -89,3 +89,37 @@ it('støtter AO3-sesjon og header/body med både stor og liten forbokstav', asyn
   expect(dom.rarityWarningHeader.textContent).toBe('Sjelden i AO3');
   expect(dom.rarityWarningBody.textContent).toBe('Krev bilde');
 });
+
+it('viser også blått varsel for sparsame arter (information) frå AO', async () => {
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    json: async () => ({ warning: null, information: { Header: 'Sparsom art', Body: 'Vintergjest' } }),
+  });
+  rarity.checkRarity(state(502), dom);
+  await vi.advanceTimersByTimeAsync(500);
+  expect(fetchSpy).toHaveBeenCalledTimes(1);
+  expect(dom.rarityWarning.style.display).toBe('');
+  expect(dom.rarityWarning.dataset.rarityLevel).toBe('info');
+  expect(dom.rarityWarning.classList.contains('is-info')).toBe(true);
+  expect(dom.rarityWarningHeader.textContent).toBe('Sparsom art');
+});
+
+it('slår opp AO-taxonId for underart utan taxonId (sibirgransongar -> 4461) ved online sjekk', async () => {
+  const { setHordalandRulesForTest } = await import('../../public/js/hordaland-rules.js');
+  setHordalandRulesForTest({
+    '4461': { name: 'gransanger, underarten tristis', sci: 'Phylloscopus collybita tristis', rules: [{ state: 'Meget sjelden (11-100)', warning: '30' }] },
+  });
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    json: async () => ({ warning: { Header: 'Sjelden underart', Body: 'LRSK' } }),
+  });
+  rarity.checkRarity({
+    selectedSpecies: { norwegian: 'sibirgransanger', latinName: 'Phylloscopus collybita tristis', parentId: 4458, isSub: true },
+    currentPlaceId: 200,
+    observations: [],
+  }, dom);
+  await vi.advanceTimersByTimeAsync(500);
+  expect(fetchSpy).toHaveBeenCalledWith(expect.stringContaining('taxonId=4461'), expect.anything());
+  expect(dom.rarityWarningHeader.textContent).toBe('Sjelden underart');
+  setHordalandRulesForTest(null);
+});
