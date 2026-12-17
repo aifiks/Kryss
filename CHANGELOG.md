@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.16.9] - 2026-12-17
+### Endra
+- **Fjerna oppe/nede-sjekken mot AO3:** Appen blokkerer ikkje lenger publisering eller eksport til Artsobservasjoner 3 på grunn av ein feilande førehandssjekk.
+### Retta
+- **Fersk sjekk av usende funn når «Liste / Send» blir opna:** Kvar gong du opnar «Liste / Send», sjekkar appen no på nytt om det ligg upubliserte funn på Artsobservasjoner, utan at du må tvangslukka og starta appen på nytt.
+
 ## [0.16.8] - 2026-12-17
 ### Endra
 - **Fersk mikrofontilgang med standard talemodus per opptak:** `getUserMedia({ audio: true })` blir no kalla direkte i brukaren sitt trykk for kvart taleopptak utan varm gjenbruksstraum eller overstyrte WebRTC-constraints, og alle mikrofonspor blir alltid stoppa etter opptak (betre lyd på iPadOS Safari og Android).

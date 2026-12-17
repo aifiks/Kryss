@@ -648,10 +648,10 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
   if (buttons.exportBtn) buttons.exportBtn.disabled = false;
   if (buttons.copyBtn) buttons.copyBtn.disabled = false;
   if (buttons.copyOpenBtn) buttons.copyOpenBtn.disabled = false;
-  if (buttons.copyAo3Btn) buttons.copyAo3Btn.disabled = buttons.copyAo3Btn.dataset?.ao3Blocked === 'true';
+  if (buttons.copyAo3Btn) buttons.copyAo3Btn.disabled = false;
   if (buttons.shareBtn) buttons.shareBtn.disabled = false;
   if (buttons.clearBtn) buttons.clearBtn.disabled = false;
-  if (buttons.aoDirectBtn) buttons.aoDirectBtn.disabled = buttons.aoDirectBtn.dataset?.ao3Blocked === 'true';
+  if (buttons.aoDirectBtn) buttons.aoDirectBtn.disabled = false;
   if (buttons.obsListToolbar) buttons.obsListToolbar.style.display = 'flex';
   if (buttons.showAllOnMapBtn) buttons.showAllOnMapBtn.disabled = false;
 }

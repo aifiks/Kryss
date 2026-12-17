@@ -145,6 +145,24 @@ describe('oppdaterAoKoHint', () => {
     expect(dom.aoKoHint.innerHTML).toContain('2 funn');
     expect(dom.aoKoHint.innerHTML).toContain('https://mobil.artsobservasjoner.no/contribute/unpublished-sightings');
   });
+
+  it('sjekkar AO på nytt sjølv innanfor cache-tida når force: true blir brukt (t.d. når Liste/Send blir opna)', async () => {
+    const dom = lagDom();
+    svarMed(3);
+
+    await oppdaterAoKoHint(dom);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(dom.aoKoHint.style.display).toBe('block');
+    expect(dom.aoKoHint.innerHTML).toContain('3 funn');
+
+    // Brukaren publiserer/slettar funna hjå AO og opnar «Liste / Send» rett etterpå
+    svarMed(0);
+    await oppdaterAoKoHint(dom, { force: true });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(dom.aoKoHint.style.display).toBe('none');
+  });
 });
+
 
 

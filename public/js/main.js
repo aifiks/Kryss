@@ -32,7 +32,7 @@ import { DEFAULT_MAP_CENTER, setAoSiteSuggestions, initLocation, openMap, openMa
 // timer, uten noen SyntaxError som varsler om det (funksjonene fantes jo
 // allerede - bare med gammel logikk). Se species-search.js/
 // observation-commit.js under for samme fiks, og docs/CLAUDE.md.
-import { renderObservations } from './observations.js?v=0.3.3';
+import { renderObservations } from './observations.js?v=0.16.9';
 import { samleFunnPerLokalitet } from './funn-kart.js';
 import { getVisitTimeSpan, isVisitLocked, visitExists, findOpenVisitId } from './visits.js';
 import { apneGruppeRedigering, lagreVentendeKartvalg, hentOgFjernVentendeKartvalg } from './gruppe-redigering.js?v=v1.75.5';
@@ -48,8 +48,8 @@ import { updateSectionStates, pulseSearchFieldAndFocus, syncPairGenderOption } f
 // nettleseren hans hadde en cachet species-search.js fra v1.53.24.
 import { fetchResults, renderResults, chooseItem, updateSubtaxaCheckboxState } from './species-search.js?v=0.15.1';
 import { commitObservation, renderActivityPills } from './observation-commit.js?v=0.15.1';
-import { handleExport, handleCopy, handleCopyAndOpen, handleCopyAo3, handleClear, handleDirectSend, oppdaterAoKoHint, aoSendingPagar, maybeRunAo3PreflightOnView, syncAo3PendingConfirmBanner }
-  from './export-operations.js?v=0.15.1';
+import { handleExport, handleCopy, handleCopyAndOpen, handleCopyAo3, handleClear, handleDirectSend, oppdaterAoKoHint, aoSendingPagar, syncAo3PendingConfirmBanner }
+  from './export-operations.js?v=0.16.9';
 import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.3.3';
 import { openShareDialog } from './share.js';
 import { initAutocomplete } from './autocomplete.js?v=v1.75.5';
@@ -66,7 +66,7 @@ import {
   fetchLocationsWithNetworkMode,
   saveOpportunisticOfflineLocations,
   syncNetworkModeToServiceWorker,
-} from './offline-db.js?v=v1.75.15';
+} from './offline-db.js?v=0.16.9';
 import { hentAoMeldinger, totalAoMeldinger } from './ao-messages.js?v=v1.75.5';
 import { initArtsgruppeVelger } from './species-group-nav.js?v=0.16.6';
 import { getActiveSearchGroupIds } from './species-group-prefs.js?v=0.10.0';
@@ -74,7 +74,7 @@ import { initModalTastatur } from './modal-tastatur.js?v=v1.75.5';
 import { initTale } from './tale.js?v=0.16.8';
 import { initAoStatus } from './ao-status.js?v=v1.75.5';
 import { aktiveEmner } from './push-varsel.js?v=v1.75.5';
-import { initFeltLayout } from './felt-layout.js?v=0.16.6';
+import { initFeltLayout } from './felt-layout.js?v=0.16.9';
 import { initOnboardingTour } from './onboarding-tour.js?v=0.16.3';
 import { berikArterMedNynorsk } from './species_offline.js?v=0.9.0';
 
@@ -415,7 +415,6 @@ function doRenderObservations() {
   oppdaterSendTomHint();
   oppdaterOverforingsknapper?.();
   syncAo3PendingConfirmBanner(appState.observations, dom, { ...callbacks, showToast });
-  maybeRunAo3PreflightOnView(appState.observations, dom);
 }
 
 /**
@@ -2338,6 +2337,13 @@ window.addEventListener('DOMContentLoaded', () => {
   const autoOpenSearch = Boolean(appState.pendingMapLocationOpenSearch);
   delete appState.pendingMapLocationOpenSearch;
   const feltApi = initFeltLayout(appState, dom, callbacks, { autoOpenSearch });
+  // Sjekk alltid på nytt om det ligg usende funn hjå AO kvar gong «Liste / Send» blir opna.
+  document.addEventListener('felt:sheet-opened', (e) => {
+    const kind = e?.detail?.kind;
+    if (kind === 'list' || kind === 'send') {
+      oppdaterAoKoHint(dom, { force: true });
+    }
+  });
 
   const TOUR_LOCAL_KEYS = [
     'fugleobservasjoner_v1',

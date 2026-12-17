@@ -3963,6 +3963,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (sendSection) sheetBody.appendChild(sendSection);
     if (clearWrap) sheetBody.appendChild(clearWrap);
     sheetBackdrop.hidden = false;
+    try {
+      document.dispatchEvent(new CustomEvent('felt:sheet-opened', { detail: { kind: 'send' } }));
+    } catch { /* ignorer */ }
   }
 
   // ------------------------------------------------------------------
