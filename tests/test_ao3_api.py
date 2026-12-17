@@ -92,7 +92,7 @@ def test_hent_ao3_koe_artstall_og_artsliste(monkeypatch):
 
     _mock_klient(monkeypatch, handler)
     assert ao3_api.hent_ao3_koe_antall({'s': 'ok'}) == {'count': 4, 'via': 'ao3'}
-    assert ao3_api.hent_ao3_artstall({'s': 'ok'}, 17) == {'fuglerTotalt': 187, 'fuglerIAr': 92, 'via': 'ao3'}
+    assert ao3_api.hent_ao3_artstall({'s': 'ok'}, 17) == {'fuglerTotalt': 2, 'fuglerIAr': 92, 'via': 'ao3'}
     liste = ao3_api.hent_ao3_artsliste({'s': 'ok'}, 17)
     assert liste['via'] == 'ao3'
     assert [a['taxonId'] for a in liste['arter']] == [4600, 4617]

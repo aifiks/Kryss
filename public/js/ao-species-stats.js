@@ -9,7 +9,7 @@ import { hasActiveAoLogin, postAoMedFornyelse } from './api.js?v=v1.75.5';
  * bare `null`, som kalleren tolker som «vet ikke».
  */
 
-const CACHE_KEY = 'ao_species_stats_cache_v1';
+const CACHE_KEY = 'ao_species_stats_cache_v2';
 const CACHE_TTL_MS = 30 * 60 * 1000;
 
 let henter = null;
