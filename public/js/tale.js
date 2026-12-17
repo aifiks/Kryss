@@ -1774,8 +1774,9 @@ export function initTale(ctx) {
 
     try {
       const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      const recResult = await resultPromise;
-      const { audio, diag: recDiag } = recResult;
+      let recResult = await resultPromise;
+      let audio = recResult.audio;
+      const { diag: recDiag } = recResult;
       if (recDiag) {
         writeLastRecordingDiagnostics({ ...recDiag, error: '' });
       }
@@ -1833,15 +1834,26 @@ export function initTale(ctx) {
         localSpeciesNames = fraObs;
       }
 
-      const { text, device, dtype, numThreads, durationMs } = await transcribeAudioWithWhisper(audio, {
-        mode,
-        localities,
-        month,
-        speciesGroup,
-        groupName,
-        speciesSeedNames,
-        localSpeciesNames,
-      });
+      let transcription;
+      try {
+        transcription = await transcribeAudioWithWhisper(audio, {
+          mode,
+          localities,
+          month,
+          speciesGroup,
+          groupName,
+          speciesSeedNames,
+          localSpeciesNames,
+        });
+      } finally {
+        audio = null;
+        if (recResult && typeof recResult === 'object') {
+          recResult.audio = null;
+        }
+        recResult = null;
+      }
+
+      const { text, device, dtype, numThreads, durationMs } = transcription;
 
       whisperTenker = false;
       settTilstand('klar');

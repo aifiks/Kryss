@@ -173,16 +173,31 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.16.3" />
+    <link rel="stylesheet" href="/style.css?v=0.16.4" />
   </head>
   <body>
-    <script src="/js/theme.js?v=0.16.3"></script>
+    <script src="/js/theme.js?v=0.16.4"></script>
     <div class="shell">
       <div class="card">
         <header>
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.16.4</span>
+            <span class="version-date">2026-12-17</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li><strong>Livssyklus- og køyretidslogging for NB-Whisper-workeren:</strong> Under Innstillingar viser diagnosefeltet no <code>workerStatus</code> (<code>idle</code>, <code>loading</code>, <code>transcribing</code>, <code>error</code>), worker-ID, øktstatus, talet på WASM-trådar og køyretid for dei siste talesøka, slik at det er lett å sjå om forsøk nr. 2 startar eller heng seg i <code>transcribing</code>.</li>
+          </ul>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li><strong>Trygg gjenbruk av Web Worker og WASM-minne på iPadOS Safari:</strong> NB-Whisper køyrer alltid i éi fast Web Worker med gjenbrukt ONNX-økt, oppgåvene i workeren blir serialiserte i kø så oppvarming og transkribering ikkje kolliderer, <code>numThreads</code> fell trygt tilbake til <code>1</code> (utan proxy-trådar) når <code>crossOriginIsolated</code> eller <code>SharedArrayBuffer</code> manglar, og midlertidige lydbufferar og tensorar blir frigjorde etter kvar inferens.</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">

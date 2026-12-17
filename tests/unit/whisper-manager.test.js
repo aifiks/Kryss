@@ -22,12 +22,14 @@ import {
   transcribeAudioWithWhisper,
   terminateWhisperWorker,
   warmUpWhisperWorker,
+  readWhisperWorkerDiagnostics,
   _setWhisperWorkerFactoryForTests,
 } from '../../public/js/whisper-manager.js';
 import {
   WHISPER_DECODE_OPTIONS,
   buildWhisperOptions,
   isDegenerateTranscript,
+  resolveWasmThreadConfig,
 } from '../../public/js/whisper-worker.js';
 
 describe('whisper-manager kontekstprompter og formatering', () => {
@@ -154,6 +156,20 @@ describe('whisper-manager kontekstprompter og formatering', () => {
     expect(workerSrc).toContain("encoder_model: 'fp32', decoder_model_merged: 'q4'");
     expect(workerSrc).not.toContain("dtype: 'fp16'");
     expect(workerSrc).not.toContain("device: 'webgpu', dtype: 'q8'");
+    expect(workerSrc).toContain('onnx.wasm.proxy = false');
+    expect(workerSrc).toContain('enqueueWorkerTask');
+    expect(workerSrc).toContain('disposeIfPossible');
+  });
+
+  it('set numThreads til 1 når crossOriginIsolated eller SharedArrayBuffer manglar (iPadOS Safari-sikring)', () => {
+    expect(resolveWasmThreadConfig({ crossOriginIsolated: false, SharedArrayBuffer: function SAB() {} }).numThreads).toBe(1);
+    expect(resolveWasmThreadConfig({ crossOriginIsolated: true, SharedArrayBuffer: undefined }).numThreads).toBe(1);
+    expect(resolveWasmThreadConfig({ crossOriginIsolated: false, SharedArrayBuffer: undefined }).numThreads).toBe(1);
+
+    const isolatedCfg = resolveWasmThreadConfig({ crossOriginIsolated: true, SharedArrayBuffer: function SAB() {} });
+    expect(isolatedCfg.canMultiThread).toBe(true);
+    expect(isolatedCfg.numThreads).toBeGreaterThanOrEqual(1);
+    expect(isolatedCfg.numThreads).toBeLessThanOrEqual(4);
   });
 });
 
@@ -397,5 +413,93 @@ describe('whisper-manager nedlasting, status, transkripsjon og sletting', () => 
 
     const overview = await getWhisperModelsStatus();
     expect(overview.models.every((m) => !m.downloaded && !m.active)).toBe(true);
+  });
+
+  it('gjenbrukar same Web Worker-instans mellom søk og loggar workerStatus + køyretid per søk', async () => {
+    let workerCreatedCount = 0;
+    const lifecycleTrace = [];
+
+    class LifecycleMockWorker {
+      constructor() {
+        workerCreatedCount += 1;
+        this.listeners = new Set();
+      }
+      addEventListener(type, fn) {
+        if (type === 'message') this.listeners.add(fn);
+      }
+      emit(data) {
+        for (const fn of this.listeners) fn({ data });
+      }
+      postMessage(msg) {
+        lastPostedMessages.push(msg);
+        if (msg.type === 'transcribe') {
+          const isSecond = lastPostedMessages.filter((m) => m.type === 'transcribe').length >= 2;
+          queueMicrotask(() => {
+            if (!isSecond) {
+              this.emit({ id: msg.id, type: 'lifecycle', workerStatus: 'loading' });
+              lifecycleTrace.push(readWhisperWorkerDiagnostics().workerStatus);
+            }
+            this.emit({ id: msg.id, type: 'lifecycle', workerStatus: 'transcribing' });
+            lifecycleTrace.push(readWhisperWorkerDiagnostics().workerStatus);
+
+            if (msg.options?.initial_prompt?.includes('FEIL_TEST')) {
+              this.emit({ id: msg.id, type: 'error', error: 'Simulert WASM-feil' });
+              return;
+            }
+            this.emit({
+              id: msg.id,
+              type: 'result',
+              text: isSecond ? 'blåmeis' : 'kjøttmeis',
+              device: 'wasm',
+              dtype: 'q8',
+              numThreads: 1,
+              crossOriginIsolated: false,
+              hasSharedArrayBuffer: false,
+              sessionReused: isSecond,
+              sessionLoadCount: 1,
+              durationMs: isSecond ? 140 : 480,
+            });
+          });
+        }
+      }
+      terminate() { terminateCount += 1; }
+    }
+
+    _setWhisperWorkerFactoryForTests(() => new LifecycleMockWorker());
+
+    const res1 = await transcribeAudioWithWhisper(new Float32Array(16000), { mode: 'species' });
+    expect(res1.text).toBe('kjøttmeis');
+    expect(res1.workerId).toBe(1);
+    expect(res1.workerReused).toBe(false);
+    expect(res1.sessionReused).toBe(false);
+
+    const res2 = await transcribeAudioWithWhisper(new Float32Array(16000), { mode: 'species' });
+    expect(res2.text).toBe('blåmeis');
+    expect(res2.workerId).toBe(1);
+    expect(res2.workerReused).toBe(true);
+    expect(res2.sessionReused).toBe(true);
+    expect(workerCreatedCount).toBe(1);
+    expect(lifecycleTrace).toEqual(['loading', 'transcribing', 'transcribing']);
+
+    const diagAfter2 = readWhisperWorkerDiagnostics();
+    expect(diagAfter2.workerStatus).toBe('idle');
+    expect(diagAfter2.workerId).toBe(1);
+    expect(diagAfter2.attemptCount).toBe(2);
+    expect(diagAfter2.sessionLoaded).toBe(true);
+    expect(diagAfter2.history.length).toBe(2);
+    expect(diagAfter2.history[0].attempt).toBe(2);
+    expect(diagAfter2.history[0].sessionReused).toBe(true);
+    expect(typeof diagAfter2.history[0].durationMs).toBe('number');
+    expect(diagAfter2.history[1].attempt).toBe(1);
+
+    await expect(
+      transcribeAudioWithWhisper(new Float32Array(16000), { initialPrompt: 'FEIL_TEST' })
+    ).rejects.toThrow('Simulert WASM-feil');
+
+    const diagAfterErr = readWhisperWorkerDiagnostics();
+    expect(diagAfterErr.workerStatus).toBe('error');
+    expect(diagAfterErr.lastError).toBe('Simulert WASM-feil');
+    expect(diagAfterErr.history[0].status).toBe('error');
+    expect(workerCreatedCount).toBe(1);
   });
 });

@@ -21,6 +21,10 @@ import {
     warmUpWhisperWorker,
     readLastWhisperDiagnostics,
     readLastRecordingDiagnostics,
+    readWhisperWorkerDiagnostics,
+    WHISPER_DIAG_KEY,
+    WHISPER_REC_DIAG_KEY,
+    WHISPER_WORKER_DIAG_KEY,
 } from './whisper-manager.js';
 import {
     getLocalLearnedPairs,
@@ -68,6 +72,7 @@ export function initWhisperSettingsUI(root = document) {
     const sizeInfo = section.querySelector('#whisper-size-info');
     const diagInfo = section.querySelector('#whisper-diag-info');
     const recDiagInfo = section.querySelector('#whisper-rec-diag-info');
+    const workerDiagInfo = section.querySelector('#whisper-worker-diag-info');
     const modelsList = section.querySelector('#whisper-models-list');
     const backendSelect = section.querySelector('#whisper-backend-select');
     const progressWrap = section.querySelector('#whisper-progress-wrap');
@@ -277,6 +282,56 @@ export function initWhisperSettingsUI(root = document) {
             } else {
                 recDiagInfo.textContent = '';
                 recDiagInfo.style.display = 'none';
+            }
+        }
+
+        if (workerDiagInfo) {
+            const wDiag = typeof readWhisperWorkerDiagnostics === 'function'
+                ? readWhisperWorkerDiagnostics()
+                : null;
+            const hasActivity = Boolean(
+                wDiag && (
+                    wDiag.attemptCount > 0 ||
+                    (Array.isArray(wDiag.history) && wDiag.history.length > 0) ||
+                    wDiag.workerStatus !== 'idle' ||
+                    wDiag.sessionLoaded ||
+                    wDiag.lastError
+                )
+            );
+            if (hasActivity) {
+                const statusLabel = wDiag.workerStatus || 'idle';
+                const workerNum = wDiag.workerId > 0 ? `#${wDiag.workerId}` : '–';
+                const sessionLabel = wDiag.sessionLoaded ? 'økt lasta' : 'økt ikkje lasta';
+                const threads = Number(wDiag.numThreads) || 1;
+                const isoParts = [
+                    `${threads} ${threads === 1 ? 'tråd' : 'trådar'}`,
+                    `COI:${wDiag.crossOriginIsolated ? '1' : '0'}`,
+                    `SAB:${wDiag.hasSharedArrayBuffer ? '1' : '0'}`,
+                ].join(' · ');
+                const parts = [`Worker: ${statusLabel} (${workerNum}, ${sessionLabel}, ${isoParts})`];
+                if (Array.isArray(wDiag.history) && wDiag.history.length > 0) {
+                    const runs = wDiag.history.slice(0, 4).map((run) => {
+                        const reuseTxt = run.sessionReused ? 'gjenbrukt' : 'ny';
+                        if (run.status === 'transcribing' || run.status === 'loading') {
+                            return `#${run.attempt}: ${run.status}… (${reuseTxt})`;
+                        }
+                        if (run.status === 'error') {
+                            const ms = typeof run.durationMs === 'number' ? ` ${run.durationMs} ms` : '';
+                            return `#${run.attempt}: error${ms} (${reuseTxt})`;
+                        }
+                        const ms = typeof run.durationMs === 'number' ? `${run.durationMs} ms` : '–';
+                        return `#${run.attempt}: ${ms} (${reuseTxt})`;
+                    });
+                    parts.push(`Søk: ${runs.join(' · ')}`);
+                }
+                if (wDiag.lastError) {
+                    parts.push(`Feil: ${wDiag.lastError}`);
+                }
+                workerDiagInfo.textContent = parts.join(' | ');
+                workerDiagInfo.style.display = 'block';
+            } else {
+                workerDiagInfo.textContent = '';
+                workerDiagInfo.style.display = 'none';
             }
         }
 
@@ -504,8 +559,21 @@ export function initWhisperSettingsUI(root = document) {
     }
 
     window.addEventListener('i18n:language-changed', render);
-    window.addEventListener('whisper:status-changed', () => {
+    window.addEventListener('whisper:status-changed', (e) => {
+        if (e?.detail?.workerStatus && !e?.detail?.status) {
+            render();
+            return;
+        }
         refresh();
+    });
+    window.addEventListener('storage', (e) => {
+        if (
+            e.key === WHISPER_DIAG_KEY ||
+            e.key === WHISPER_REC_DIAG_KEY ||
+            e.key === WHISPER_WORKER_DIAG_KEY
+        ) {
+            render();
+        }
     });
 
     render();

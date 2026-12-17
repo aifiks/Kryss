@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { initWhisperSettingsUI } from '../../public/js/whisper-settings-ui.js';
 import {
   WHISPER_MODEL_ID,
+  WHISPER_WORKER_DIAG_KEY,
   TRANSFORMERS_CACHE_NAME,
   WHISPER_RUNTIME_CACHE_NAME,
   terminateWhisperWorker,
@@ -182,5 +183,48 @@ describe('whisper-settings-ui (Offline taleattkjenning)', () => {
     const wasmRowAfter = list.querySelector('.whisper-model-row[data-variant-id="wasm-q8"]');
     expect(wasmRowAfter.textContent).toContain('Ikkje lasta ned');
     expect(wasmRowAfter.querySelector('.whisper-model-active-badge')).toBeNull();
+  });
+
+  it('viser workerStatus (idle/transcribing/error) og køyretid per søk i debug-visinga', async () => {
+    store[WHISPER_WORKER_DIAG_KEY] = JSON.stringify({
+      workerStatus: 'transcribing',
+      workerId: 1,
+      sessionLoaded: true,
+      attemptCount: 2,
+      numThreads: 1,
+      crossOriginIsolated: false,
+      hasSharedArrayBuffer: false,
+      history: [
+        { attempt: 2, workerId: 1, status: 'transcribing', sessionReused: true, durationMs: null },
+        { attempt: 1, workerId: 1, status: 'idle', sessionReused: false, durationMs: 420 },
+      ],
+    });
+
+    document.body.innerHTML = `
+      <input type="checkbox" id="tale-kommandoer" />
+      <section id="whisper-settings-section">
+        <span id="whisper-status-badge" data-status="not_downloaded">
+          <span id="whisper-status-text"></span>
+        </span>
+        <div id="whisper-size-info"></div>
+        <div id="whisper-diag-info"></div>
+        <div id="whisper-rec-diag-info"></div>
+        <div id="whisper-worker-diag-info"></div>
+        <div id="whisper-models-list"></div>
+        <div id="whisper-error-box"></div>
+      </section>
+    `;
+
+    initWhisperSettingsUI(document);
+    await new Promise((r) => setTimeout(r, 15));
+
+    const workerDiagEl = document.getElementById('whisper-worker-diag-info');
+    expect(workerDiagEl.style.display).toBe('block');
+    expect(workerDiagEl.textContent).toContain('Worker: transcribing');
+    expect(workerDiagEl.textContent).toContain('#1');
+    expect(workerDiagEl.textContent).toContain('økt lasta');
+    expect(workerDiagEl.textContent).toContain('1 tråd');
+    expect(workerDiagEl.textContent).toContain('#2: transcribing… (gjenbrukt)');
+    expect(workerDiagEl.textContent).toContain('#1: 420 ms (ny)');
   });
 });
