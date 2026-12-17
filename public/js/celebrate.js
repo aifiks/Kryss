@@ -84,6 +84,15 @@ function playChime() {
 }
 
 /**
+ * Vis berre fallande konfetti (t.d. når siste steg i omvisinga dukkar opp).
+ * Respekterer prefers-reduced-motion.
+ */
+export function celebrateConfetti() {
+  if (prefersReducedMotion()) return;
+  spawnConfetti();
+}
+
+/**
  * Vis fyrverkeri for en sjelden observasjon. Ikke-blokkerende
  * (pointer-events: none) — brukeren kan fortsette å registrere med én gang.
  */

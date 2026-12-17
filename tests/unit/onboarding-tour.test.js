@@ -779,6 +779,10 @@ describe('omvisingas 16 steg og i18n', () => {
 
     const rings = Array.from(document.querySelectorAll('.kt-ring'));
     expect(rings).toHaveLength(1);
+    expect(rings[0].style.left).toBe('234px');
+    expect(rings[0].style.top).toBe('758px');
+    expect(rings[0].style.width).toBe('132px');
+    expect(rings[0].style.height).toBe('54px');
 
     // Lukking av dialogen gjenopprettar inline-stilane på modal og dialogboks
     document.getElementById('extra-fields-close-btn').click();
@@ -974,5 +978,20 @@ describe('omvisingas 16 steg og i18n', () => {
     birdItem.click();
     vi.advanceTimersByTime(150);
     expect(counter()).toBe('4/16');
+  });
+
+  it('steg 16 (finish) slepper fallande konfetti utan sjeldenheitsbanner når steget dukkar opp', () => {
+    vi.useFakeTimers();
+    const adapter = createMockAdapter();
+    startTour({ startAt: 15, adapter }); // Steg 16
+    expect(counter()).toBe('16/16');
+
+    const overlay = document.querySelector('.rarity-celebration');
+    expect(overlay).toBeTruthy();
+    expect(overlay.querySelectorAll('.rarity-celebration-piece').length).toBeGreaterThan(0);
+    expect(document.querySelector('.rarity-celebration-banner')).toBeNull();
+
+    vi.advanceTimersByTime(3100);
+    expect(document.querySelector('.rarity-celebration')).toBeNull();
   });
 });
