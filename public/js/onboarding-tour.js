@@ -15,6 +15,7 @@
  *    skikkeleg opp ved fullføring, Hopp over, Escape eller pagehide.
  */
 import { t } from './i18n.js?v=0.15.1';
+import { celebrateConfetti } from './celebrate.js';
 
 export const ONBOARDING_STORAGE_KEY = 'kryss_onboarding_done';
 export const TOUR_START_EVENT = 'kryss:start-tour';
@@ -32,7 +33,7 @@ export const TOUR_STEPS = [
   { id: 'select-species', force: true, groups: [['#results', '#art-antall-row', '#felt-thumb-kb']], fallback: ['#art-antall-row', '#search-wrap'] },
   { id: 'activities', force: true, groups: [['#felt-activity-grid']], fallback: ['#felt-activity-block'] },
   { id: 'open-extra', force: true, groups: [['#felt-btn-extra']], fallback: ['#felt-cockpit-grid'] },
-  { id: 'scroll-close-extra', force: true, groups: [['#extra-fields-scroll-body']], fallback: ['#extra-fields-modal > div'] },
+  { id: 'scroll-close-extra', force: true, groups: [['#extra-fields-close-btn']], fallback: ['#extra-fields-modal > div'] },
   { id: 'register-obs', force: true, groups: [['#felt-activity-grid']], fallback: ['#felt-activity-block'] },
   { id: 'open-list', force: true, groups: [['[data-felt-nav="list"]']], fallback: ['#felt-bottom-nav'] },
   { id: 'scroll-send', force: false, groups: [['#obs-list', '.section-handlinger']], fallback: ['#felt-sheet'] },
@@ -1297,7 +1298,7 @@ function setupStepController(step) {
 
       return {
         getTargetSpec: () => ({
-          groups: [['#extra-fields-scroll-body']],
+          groups: [['#extra-fields-close-btn']],
           fallback: ['#extra-fields-modal > div'],
           cardOverlay: 'top-scroll',
           constrainExtraModal: true,
@@ -1433,6 +1434,7 @@ function setupStepController(step) {
       closeExtraModal();
       adapter?.openMenuSheet?.();
       markOnboardingDone();
+      celebrateConfetti();
       scheduleRelayout();
       const settingsLink = document.querySelector('#felt-sheet-body a[href="/settings.html"]');
       if (settingsLink) {

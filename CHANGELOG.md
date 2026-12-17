@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.16.16] - 2026-12-17
+### Lagt til
+- **Konfetti på siste steg i omvisinga:** Når steg 16 («Ferdig!») dukkar opp i omvisinga, fell det konfetti over skjermen på same måte som ved feiring av ein sjeldsynt art.
+### Endra
+- **Steg 9 i omvisinga:** Lyste opp knappen «Lat att» i «Fleire detaljar»-vindauget med spotlight-ring medan resten av innhaldet framleis er udimma og kan rullast.
+
 ## [0.16.15] - 2026-12-17
 ### Lagt til
 - **Direkte trykk på fuglar i steg 3:** Opna spotlight-holet slik at brukaren kan trykkja direkte på «Fuglar» i menyen for å gå vidare, i tillegg til å bruka «Neste»-knappen.
