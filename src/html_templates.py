@@ -575,7 +575,7 @@ def generate_share_page(share, base_url=''):
         if len(steder) > 1:
             beskrivelse += f' +{len(steder) - 1} sted{"er" if len(steder) > 2 else ""}'
 
-    og_image = _html.escape(f'{base_url}/img/og-image.png' if base_url else '/img/og-image.png', quote=True)
+    og_image = _html.escape(f'{base_url}/og-kryss.jpg' if base_url else '/og-kryss.jpg', quote=True)
 
     return f"""<!doctype html>
 <html lang="nb">
@@ -584,10 +584,18 @@ def generate_share_page(share, base_url=''):
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>{tittel}</title>
   <meta name="robots" content="noindex, nofollow" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Kryss" />
   <meta property="og:title" content="{tittel}" />
   <meta property="og:description" content="{beskrivelse}" />
   <meta property="og:image" content="{og_image}" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Kryss – enkel artsregistrering i felt" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="{tittel}" />
+  <meta name="twitter:description" content="{beskrivelse}" />
+  <meta name="twitter:image" content="{og_image}" />
   <link rel="icon" href="/favicon.svg" />
   <style>
     :root {{ color-scheme: light dark; }}

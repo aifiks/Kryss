@@ -38,7 +38,7 @@ def test_share_page_validates_host_and_disables_caching(tmp_path, monkeypatch):
         assert r.status_code == 200
         assert 'evil.example' not in r.text
         assert 'onmouseover' not in r.text
-        assert 'content="/img/og-image.png"' in r.text
+        assert 'content="/og-kryss.jpg"' in r.text
         assert r.headers.get('Cache-Control') == 'no-store'
         assert 'noindex' in (r.headers.get('X-Robots-Tag') or '')
 

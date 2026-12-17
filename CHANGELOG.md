@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.16.11] - 2026-12-17
+### Endra
+- **Oppdatert delingskort og metadata for Kryss:** Lenkjedeling i Messenger, Facebook og andre tenester bruker no oppdatert tittel, skildring, manifest og det nye delingsbiletet `/og-kryss.jpg` (1200×630) for `https://kryss.ifix.no/`.
+
 ## [0.16.10] - 2026-12-17
 ### Retta
 - **Strengare stadfesting av lærte taleord:** Gjenkjenningslista i innstillingane lagrar no berre taleord når du aktivt stadfestar ein gjenkjend art ved å trykkja på arten i resultatlista frå talesøket. Ubekrefta søk, talekommandoar, Enter/«Skjul» og etterfølgjande manuelle søk blir aldri lagde inn.
