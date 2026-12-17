@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.16.18] - 2026-12-17
+### Retta
+- **Rett tal på fugleartar totalt på «Artsobservasjoner»-sida:** Hentar no totaltalet frå `/statistics/TopList/SpeciesList` (same kjelde som artslista og AO2) i staden for `SpeciesPerSpeciesGroupCount`, slik at talet på kortet samsvarar med «Mine fugleartar» og AO2.
+
 ## [0.16.17] - 2026-12-17
 ### Endra
 - **Oppdatert delingsbilete for sosiale medium:** Bytte ut `/og-kryss.jpg` (1200×630) med ny reklameplakat for lenkjedeling i Messenger, Facebook og andre tenester.

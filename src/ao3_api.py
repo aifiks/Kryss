@@ -411,25 +411,12 @@ def hent_ao3_artstall(ao3_cookies, ao3_user_id):
     try:
         i_aar = datetime.now(_OSLO).year
         with _klient(ao3_cookies, timeout=15) as klient:
-            grupper = _ao3_get(
-                klient, '/statistics/TopList/SpeciesPerSpeciesGroupCount',
-                params={'userId': uid},
+            total_svar = _ao3_get(
+                klient, '/statistics/TopList/SpeciesList',
+                params={'PageNumber': 1, 'PageSize': 1, 'userId': uid, 'speciesGroupId': 8},
             ).json()
-            if not isinstance(grupper, list):
+            if not isinstance(total_svar, dict) or 'totalCount' not in total_svar:
                 return None
-            totalt = 0
-            for rad in grupper:
-                if not isinstance(rad, dict):
-                    continue
-                sg = rad.get('speciesGroup')
-                sg_id = rad.get('speciesGroupId')
-                if isinstance(sg, dict):
-                    sg_id = sg.get('id', sg_id)
-                elif sg is not None and sg_id is None:
-                    sg_id = sg
-                if sg_id == 8:
-                    totalt = int(rad.get('totalSpeciesCount') or rad.get('count') or 0)
-                    break
 
             aar_svar = _ao3_get(
                 klient, '/statistics/TopList/SpeciesList',
@@ -438,7 +425,7 @@ def hent_ao3_artstall(ao3_cookies, ao3_user_id):
             if not isinstance(aar_svar, dict) or 'totalCount' not in aar_svar:
                 return None
             return {
-                'fuglerTotalt': totalt,
+                'fuglerTotalt': int(total_svar.get('totalCount') or 0),
                 'fuglerIAr': int(aar_svar.get('totalCount') or 0),
                 'via': 'ao3',
             }
