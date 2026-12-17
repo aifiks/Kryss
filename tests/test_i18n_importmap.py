@@ -97,6 +97,8 @@ def test_importmap_oppdaterer_seg_automatisk_nar_version_js_endrast(tmp_path, mo
     monkeypatch.setattr(server_module, 'PUBLIC_DIR', str(pub_kopi))
     monkeypatch.setattr(server_module, 'APP_NAME_SUFFIX', '')
 
+    with open(os.path.join(REPO_ROOT, 'package.json'), encoding='utf-8') as f:
+        gjeldande = json.load(f)['version']
     srv, port = _start_server()
     try:
         resp = requests.get(f'http://127.0.0.1:{port}/ekstra.html', timeout=5)
@@ -104,8 +106,8 @@ def test_importmap_oppdaterer_seg_automatisk_nar_version_js_endrast(tmp_path, mo
         imports = _extract_importmap(resp.text)['imports']
         assert imports['/js/i18n.js?v=0.17.1'] == '/js/i18n.js?v=0.99.0'
         assert imports['/js/i18n.js?v=v1.75.5'] == '/js/i18n.js?v=0.99.0'
-        assert imports['/js/i18n/nb.js?v=0.17.1'] == '/js/i18n/nb.js?v=0.99.0'
-        assert imports['/js/i18n/nn.js?v=0.17.1'] == '/js/i18n/nn.js?v=0.99.0'
+        assert imports[f'/js/i18n/nb.js?v={gjeldande}'] == '/js/i18n/nb.js?v=0.99.0'
+        assert imports[f'/js/i18n/nn.js?v={gjeldande}'] == '/js/i18n/nn.js?v=0.99.0'
 
         # Manglande HTML-sti under /public/ skal framleis gi 404
         r404 = requests.get(f'http://127.0.0.1:{port}/public/finnes-ikke.html', timeout=5)

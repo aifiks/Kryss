@@ -289,6 +289,7 @@ export function commitObservation(state, dom, callbacks) {
   const rarityHeaderText = dom.rarityWarningHeader ? dom.rarityWarningHeader.textContent : '';
   const rarityBodyText = dom.rarityWarningBody ? dom.rarityWarningBody.textContent : '';
   if (dom.rarityWarning && dom.rarityWarning.style.display !== 'none'
+      && dom.rarityWarning.dataset?.rarityLevel !== 'info'
       && (rarityHeaderText || rarityBodyText)) {
     obs.rarityWarning = {
       header: rarityHeaderText,

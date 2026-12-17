@@ -1,5 +1,12 @@
 # Endringslogg – Kryss
 
+## [0.17.3] - 2026-12-17
+### Lagt til
+- **Varsel for sparsame artar (`information`):** Viser no blått varsel under søkjefeltet for sparsame artar frå AO og Hordaland-reglane (utan konfettifeiring).
+### Retta
+- **Live-validering for underartar utan `taxonId`:** `checkRarity` slår no opp AO-`taxonId` frå Hordaland-reglane (t.d. sibirgransongar → `4461`) eller `parentId`, slik at online-søk mot `/api/ao-rarity` faktisk blir køyrt når du vel ein underart.
+- **Underartar fell tilbake til morart i Hordaland:** Underartar utan eiga oppføring i `ao-hordaland-rules.json` (t.d. svartglente og raudtoppfuglekonge med `ua.`) arvar no varselet frå `parentId`.
+
 ## [0.17.2] - 2026-12-17
 ### Retta
 - **Underartar utan `taxonId` i Hordaland-reglane:** `hordaland-rules.js` slår no opp på vitskapleg namn (`latinName`/`latin`) når `taxonId` manglar i den lokale artslista, slik at t.d. sibirgransongar (`Phylloscopus collybita tristis`) får gul trekant i Hordaland både i artssøket og offline-varselet.

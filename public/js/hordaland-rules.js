@@ -195,9 +195,33 @@ function resolveEntry(taxonOrItem, data, sciIndex) {
         }
       }
     }
+    if (taxonOrItem.parentId != null && data[String(taxonOrItem.parentId)]) {
+      return data[String(taxonOrItem.parentId)];
+    }
     return null;
   }
   return data[String(taxonOrItem)] || null;
+}
+
+/**
+ * Finn AO-taxonId for eit artsobjekt (inkl. underartar utan taxonId i norske_arter.json)
+ * via oppslag på vitskapleg namn i ao-hordaland-rules.json.
+ */
+export function getHordalandTaxonId(taxonOrItem) {
+  if (!taxonOrItem) return null;
+  if (typeof taxonOrItem !== 'object') return Number(taxonOrItem) || null;
+  const direct = taxonOrItem.taxonId ?? taxonOrItem.id;
+  if (direct != null) return Number(direct) || null;
+  if (rulesBySci) {
+    const sciCandidates = [taxonOrItem.latinName, taxonOrItem.scientificName, taxonOrItem.latin];
+    for (const rawSci of sciCandidates) {
+      const sci = typeof rawSci === 'string' ? rawSci.trim().toLowerCase() : '';
+      if (!sci) continue;
+      const mappedId = rulesBySci.get(sci);
+      if (mappedId) return Number(mappedId) || null;
+    }
+  }
+  return null;
 }
 
 /**
@@ -349,10 +373,11 @@ export function getHordalandRarityBadgeInfo(taxonOrItem, state, dateStr = null) 
 }
 
 /**
- * Offline-varselboks for `rarity.js` når brukaren er offline og ikkje har
- * ferskt cacha `ValidateSighting`-svar. Returnerer `{ Header, Body }` eller `null`.
+ * Offline-varsel for `rarity.js` (både sjeldan/'warning' og sparsam/'info') når
+ * brukaren er offline og ikkje har ferskt cacha `ValidateSighting`-svar.
+ * Returnerer `{ level: 'warning' | 'info', msg: { Header, Body } }` eller `null`.
  */
-export function getHordalandOfflineWarning(taxonOrItem, state, dateStr = null) {
+export function getHordalandOfflineAlert(taxonOrItem, state, dateStr = null) {
   if (!rulesData || taxonOrItem == null) return null;
   const ctx = resolveHordalandSiteContext(state);
   if (!ctx.inHordaland) return null;
@@ -360,8 +385,8 @@ export function getHordalandOfflineWarning(taxonOrItem, state, dateStr = null) {
   const hit = lookupHordalandRule(taxonOrItem, dateStr, ctx.municipality);
   if (!hit) return null;
 
-  const level = classifyHordalandRule(hit.rule);
-  if (level !== 'rare') return null;
+  const kind = classifyHordalandRule(hit.rule);
+  if (!kind) return null;
 
   const header = formatHordalandRuleLabel(hit.rule);
   const parts = [];
@@ -370,7 +395,19 @@ export function getHordalandOfflineWarning(taxonOrItem, state, dateStr = null) {
   if (hit.rule.period) parts.push(`Periode: ${hit.rule.period}`);
   if (hit.rule.area && !isCountyWideRule(hit.rule)) parts.push(`Område: ${hit.rule.area}`);
   return {
-    Header: header || 'Sjeldan i Hordaland',
-    Body: parts.join(' · ') || 'Lokal valideringsregel for tidlegare Hordaland.',
+    level: kind === 'rare' ? 'warning' : 'info',
+    msg: {
+      Header: header || (kind === 'rare' ? 'Sjeldan i Hordaland' : 'Sparsam i Hordaland'),
+      Body: parts.join(' · ') || 'Lokal valideringsregel for tidlegare Hordaland.',
+    },
   };
+}
+
+/**
+ * Offline-varselboks for `rarity.js` når brukaren er offline og ikkje har
+ * ferskt cacha `ValidateSighting`-svar. Returnerer `{ Header, Body }` eller `null`.
+ */
+export function getHordalandOfflineWarning(taxonOrItem, state, dateStr = null) {
+  const alert = getHordalandOfflineAlert(taxonOrItem, state, dateStr);
+  return alert && alert.level === 'warning' ? alert.msg : null;
 }

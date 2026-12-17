@@ -173,16 +173,32 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.17.2" />
+    <link rel="stylesheet" href="/style.css?v=0.17.3" />
   </head>
   <body>
-    <script src="/js/theme.js?v=0.17.2"></script>
+    <script src="/js/theme.js?v=0.17.3"></script>
     <div class="shell">
       <div class="card">
         <header>
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.17.3</span>
+            <span class="version-date">2026-12-17</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li><strong>Varsel for sparsame artar (<code>information</code>):</strong> Viser no blått varsel under søkjefeltet for sparsame artar frå AO og Hordaland-reglane (utan konfettifeiring).</li>
+          </ul>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li><strong>Live-validering for underartar utan <code>taxonId</code>:</strong> <code>checkRarity</code> slår no opp AO-<code>taxonId</code> frå Hordaland-reglane (t.d. sibirgransongar → <code>4461</code>) eller <code>parentId</code>, slik at online-søk mot <code>/api/ao-rarity</code> faktisk blir køyrt når du vel ein underart.</li>
+            <li><strong>Underartar fell tilbake til morart i Hordaland:</strong> Underartar utan eiga oppføring i <code>ao-hordaland-rules.json</code> (t.d. svartglente og raudtoppfuglekonge med <code>ua.</code>) arvar no varselet frå <code>parentId</code>.</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">

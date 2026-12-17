@@ -1122,6 +1122,15 @@ input:checked + .slider:before {
   margin-bottom: 2px;
 }
 
+.rarity-warning.is-info {
+  background: rgba(59, 130, 246, 0.12);
+  border-color: var(--accent, #3b82f6);
+}
+
+.rarity-warning.is-info .rarity-warning-text strong {
+  color: var(--accent, #3b82f6);
+}
+
 /* === Deaktiverte handlinger i offline-modus === */
 .is-offline-disabled {
   opacity: 0.38 !important;

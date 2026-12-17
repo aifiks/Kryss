@@ -136,6 +136,31 @@ describe('Integrasjon i species-search.js og rarity.js', () => {
       level: 'rare',
       label: 'Meget sjelden (11-100) (LRSK · Beskrivelse)',
     });
+
+    // Underartar utan eiga oppføring i Hordaland-reglane fell tilbake til parentId
+    const svartglenteSub = {
+      norwegian: 'svartglente, underarten migrans',
+      latinName: 'Milvus migrans migrans',
+      parentId: 3890,
+      antallFunn: 0,
+      isSub: true,
+    };
+    expect(getSpeciesRarityBadgeInfo(svartglenteSub, bomloState)).toEqual({
+      level: 'rare',
+      label: 'Ekstremt sjelden (1-10) (LRSK · Beskrivelse)',
+    });
+
+    const rodtoppSub = {
+      norwegian: 'rødtoppfuglekonge, underarten ignicapilla',
+      latinName: 'Regulus ignicapilla ignicapilla',
+      parentId: 4476,
+      antallFunn: 0,
+      isSub: true,
+    };
+    expect(getSpeciesRarityBadgeInfo(rodtoppSub, bomloState)).toEqual({
+      level: 'rare',
+      label: 'Meget sjelden (11-100) (LRSK · Beskrivelse)',
+    });
   });
 
   it('offline: bruker Hordaland-reglar i rarity.js når ferskt ValidateSighting-svar manglar, men prioriterer fersk cache', () => {
