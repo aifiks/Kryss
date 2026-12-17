@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.16.19] - 2026-12-17
+### Lagt til
+- **Søkjeboks på «Mine fugleartar» (totalt og i år):** Lagt til fortløpande søk på norsk og latinsk artsnamn utan omsyn til store/små bokstavar, med tømmeknapp og oppdatert treftal saman med sorteringa.
+
 ## [0.16.18] - 2026-12-17
 ### Retta
 - **Rett tal på fugleartar totalt på «Artsobservasjoner»-sida:** Hentar no totaltalet frå `/statistics/TopList/SpeciesList` (same kjelde som artslista og AO2) i staden for `SpeciesPerSpeciesGroupCount`, slik at talet på kortet samsvarar med «Mine fugleartar» og AO2.

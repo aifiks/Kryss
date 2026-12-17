@@ -19,6 +19,17 @@
       .faner a { flex: 1; text-align: center; padding: 12px; border-radius: 10px; text-decoration: none;
                  color: var(--text, #e5e7eb); border: 1px solid rgba(148,163,184,0.25); }
       .faner a[aria-current="page"] { background: rgba(59,130,246,0.15); border-color: rgba(59,130,246,0.5); font-weight: 600; }
+      .sok-boks { position: relative; margin-bottom: 10px; }
+      .sok-boks input { width: 100%; box-sizing: border-box; font-size: 16px; padding: 10px 44px 10px 12px;
+                        border-radius: 8px; background: transparent; color: inherit;
+                        border: 1px solid rgba(148,163,184,0.3); min-height: 44px; }
+      .sok-boks input::placeholder { color: var(--muted, #9ca3af); }
+      .sok-boks input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+      .sok-tom { position: absolute; right: 2px; top: 50%; transform: translateY(-50%);
+                 min-width: 40px; min-height: 40px; border: none; background: transparent;
+                 color: var(--muted, #9ca3af); font-size: 1rem; cursor: pointer;
+                 display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; }
+      .sok-tom[hidden] { display: none; }
       .verktoy { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
       .verktoy select { font-size: 16px; padding: 8px; border-radius: 8px; background: transparent; color: inherit;
                         border: 1px solid rgba(148,163,184,0.3); min-height: 44px; }
@@ -57,6 +68,13 @@
         <a id="fane-totalt" href="/mine-arter.html?periode=totalt" data-i18n="mine_arter.tab_total">Totalt</a>
         <a id="fane-aar" href="/mine-arter.html?periode=aar" data-i18n="mine_arter.tab_year">I år</a>
       </nav>
+      <div class="sok-boks">
+        <input id="sok" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+               placeholder="Søk etter art eller latinsk namn …" aria-label="Søk i artslista"
+               data-i18n-attr="placeholder:mine_arter.search_placeholder,aria-label:mine_arter.search_aria" />
+        <button id="sok-tom" class="sok-tom" type="button" hidden aria-label="Tøm søk"
+                data-i18n-attr="aria-label:mine_arter.search_clear_aria">✕</button>
+      </div>
       <div class="verktoy">
         <span id="antall"></span>
         <label><span data-i18n="mine_arter.sort_label">Sorter</span>
@@ -76,11 +94,12 @@
     </div>
 
     <script type="module">
-      import './js/offline-db.js?v=v1.75.5';
+      import './js/offline-db.js?v=0.16.19';
       import { hasActiveAoLogin, postAoMedFornyelse } from './js/api.js?v=v1.75.5';
       import { t, applyTranslations, getLanguage } from './js/i18n.js?v=v1.75.5';
       import { speciesDisplayName } from './js/storage.js?v=v1.75.5';
       import { getSpeciesMeta, translateDedicatedSubspeciesToNynorsk } from './js/species_offline.js?v=v1.75.5';
+      import { filtrerMineArter } from './js/mine-arter-filter.js?v=0.16.19';
 
       // Sjeldanheit = antal registreringar i Noreg (antallFunn i den lokale artslista).
       const SJELDEN_UNDER = 1000;
@@ -95,6 +114,8 @@
       const liste = document.getElementById('liste');
       const sortering = document.getElementById('sortering');
       const antallEl = document.getElementById('antall');
+      const sokInput = document.getElementById('sok');
+      const sokTomBtn = document.getElementById('sok-tom');
       let arter = [];
       let funn = new Map();
       let meldingTilstand = 'loading';
@@ -110,6 +131,10 @@
 
       function artVisingsnavn(art) {
         return speciesDisplayName(art) || art.navn || '';
+      }
+
+      function aktiveArter() {
+        return filtrerMineArter(arter, sokInput.value, artVisingsnavn);
       }
 
       function berikMedLokalArtsliste(raaArter, data) {
@@ -153,7 +178,7 @@
         });
       }
 
-      function oppdaterMelding() {
+      function oppdaterMelding(visingsListe = null) {
         if (meldingTilstand === 'loading') {
           melding.textContent = t('mine_arter.loading');
         } else if (meldingTilstand === 'not_logged_in') {
@@ -165,19 +190,31 @@
         } else if (meldingTilstand === 'network_error') {
           melding.textContent = t('mine_arter.network_error');
         } else if (meldingTilstand === 'loaded') {
-          melding.textContent = arter.length ? '' : t(periode === 'aar' ? 'mine_arter.empty_year' : 'mine_arter.empty_total');
+          if (!arter.length) {
+            melding.textContent = t(periode === 'aar' ? 'mine_arter.empty_year' : 'mine_arter.empty_total');
+          } else if (Array.isArray(visingsListe) && visingsListe.length === 0 && sokInput.value.trim()) {
+            melding.textContent = t('mine_arter.search_no_hits', { query: sokInput.value.trim() });
+          } else {
+            melding.textContent = '';
+          }
         }
       }
 
-      function oppdaterAntall() {
+      function oppdaterAntall(visingsListe = null) {
         if (meldingTilstand !== 'loaded') {
           antallEl.textContent = '';
           return;
         }
-        const sjeldne = arter.filter((a) => nivaa(funn.get(a.taxonId)) === 'sjelden').length;
-        const artTekst = arter.length === 1
-          ? t('mine_arter.species_singular')
-          : t('mine_arter.species_plural', { n: arter.length });
+        const utval = Array.isArray(visingsListe) ? visingsListe : aktiveArter();
+        const erFiltrert = Boolean(sokInput.value.trim());
+        const sjeldne = utval.filter((a) => nivaa(funn.get(a.taxonId)) === 'sjelden').length;
+        const artTekst = erFiltrert
+          ? (utval.length === 1
+            ? t('mine_arter.filtered_count_singular', { total: arter.length })
+            : t('mine_arter.filtered_count', { shown: utval.length, total: arter.length }))
+          : (arter.length === 1
+            ? t('mine_arter.species_singular')
+            : t('mine_arter.species_plural', { n: arter.length }));
         const sjeldneTekst = sjeldne
           ? ` · ${sjeldne === 1 ? t('mine_arter.rare_singular') : t('mine_arter.rare_plural', { n: sjeldne })}`
           : '';
@@ -188,12 +225,14 @@
         const lang = getLanguage();
         const sortLocale = lang === 'nn' ? 'nn' : 'nb';
         const numLocale = lang === 'nn' ? 'nn-NO' : 'nb-NO';
-        const sortert = [...arter];
+        const sortert = [...aktiveArter()];
         if (sortering.value === 'sjelden') {
           sortert.sort((a, b) => (funn.get(a.taxonId) ?? Infinity) - (funn.get(b.taxonId) ?? Infinity));
         } else if (sortering.value === 'navn') {
           sortert.sort((a, b) => artVisingsnavn(a).localeCompare(artVisingsnavn(b), sortLocale));
         }
+        oppdaterAntall(sortert);
+        oppdaterMelding(sortert);
         liste.replaceChildren(...sortert.map((art) => {
           const li = document.createElement('li');
           const antall = funn.get(art.taxonId);
@@ -234,13 +273,28 @@
         document.title = periode === 'aar'
           ? t('mine_arter.page_title_year', { year: iAar })
           : t('mine_arter.page_title');
-        oppdaterMelding();
-        oppdaterAntall();
+        if (meldingTilstand === 'loaded') {
+          tegn();
+        } else {
+          oppdaterMelding();
+          oppdaterAntall();
+        }
+      }
+
+      function handterSok() {
+        sokTomBtn.hidden = !sokInput.value;
         if (meldingTilstand === 'loaded') tegn();
       }
 
       oppdaterSprakOgVisning();
       sortering.addEventListener('change', tegn);
+      sokInput.addEventListener('input', handterSok);
+      sokInput.addEventListener('search', handterSok);
+      sokTomBtn.addEventListener('click', () => {
+        sokInput.value = '';
+        handterSok();
+        sokInput.focus();
+      });
       document.addEventListener('i18n:language-changed', oppdaterSprakOgVisning);
 
       (async () => {
