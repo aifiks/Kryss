@@ -1,5 +1,28 @@
 # Endringslogg – Kryss
 
+## [0.16.15] - 2026-12-17
+### Lagt til
+- **Direkte trykk på fuglar i steg 3:** Opna spotlight-holet slik at brukaren kan trykkja direkte på «Fuglar» i menyen for å gå vidare, i tillegg til å bruka «Neste»-knappen.
+### Retta
+- **Skrivefeil i steg 12 og 15 i omvisinga:** Retta «Blyanten» til liten forbokstav («blyanten») i steg 12, og retta «innstillinga» til «innstillingar» og «startar» til «starta» i steg 15.
+
+## [0.16.14] - 2026-12-17
+### Lagt til
+- **Tvingande steg i omvisinga:** Tvinga trykk på ugleknappen i omvisinga for å opna artsgruppemenyen før neste steg kan visast, og tvinga registrering av art ved å trykkja på ein snøggknapp for aktivitet.
+### Endra
+- **Forenkla omvisinga frå 20 til 16 steg:** Fjerna stega for skjul-dato, demoliste på 20 artar, sletting av éin observasjon og tømming av lista.
+- **Plassering og flyt:** Hjelpetekstboksen for artsgrupper ligg like under artsgruppeboksen med «Neste»-knappen aktiv med det same.
+- **Opplyste element og rettleiing:** Lyst opp heile observasjonslista og send inn-boksen i eitt steg med forklaring av bosspann (sletta) og blyant (redigera), og lyst opp heile menyen med oppdatert rettleiingstekst.
+- **Oppdaterte tekstar:** Oppdatert rettleiing for artssøk («Trykk i søkjefeltet og skriv inn…»), fjerning av ordet «korte» i forkortingar, utvida detaljtekst for funnet og tydeleg sluttbeskjed.
+
+## [0.16.13] - 2026-12-17
+### Endra
+- **Tydeliggjort lokalitetsval i omvisinga (steg 5):** Teksten oppmodar no til å trykkja på ein lokalitet (grøn/gul sirkel eller polygon) i kartet i staden for «ei nål».
+
+## [0.16.12] - 2026-12-17
+### Endra
+- **Midtjustert tommelgrepsknapp (H/V) i topplinja:** Flytta knappen for tommelgrep (H/V) til midten av topplinja når det er god plass, og la han automatisk til høgre for hybrid-knappen ved lite plass på smale mobilskjermar.
+
 ## [0.16.11] - 2026-12-17
 ### Endra
 - **Oppdatert delingskort og metadata for Kryss:** Lenkjedeling i Messenger, Facebook og andre tenester bruker no oppdatert tittel, skildring, manifest og det nye delingsbiletet `/og-kryss.jpg` (1200×630) for `https://kryss.ifix.no/`.
