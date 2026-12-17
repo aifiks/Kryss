@@ -14,6 +14,7 @@ export const WHISPER_STORAGE_KEY = 'kryss_whisper_model_v1';
 export const WHISPER_BACKEND_KEY = 'kryss_whisper_backend_v1';
 export const WHISPER_ACTIVE_VARIANT_KEY = 'kryss_whisper_active_variant_v1';
 export const WHISPER_DIAG_KEY = 'kryss_whisper_last_diag_v1';
+export const WHISPER_WORKER_DIAG_KEY = 'kryss_whisper_worker_diag_v1';
 export const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
 export const WHISPER_RUNTIME_CACHE_NAME = 'kryss-whisper-runtime-v1';
 export const WHISPER_APPROX_SIZE_MB = 180;
@@ -357,6 +358,121 @@ function writeLastWhisperDiagnostics(diag) {
 
 export const WHISPER_REC_DIAG_KEY = 'kryss_whisper_rec_diag_v1';
 
+const MAX_WORKER_DIAG_HISTORY = 6;
+
+function createEmptyWorkerDiagnostics() {
+  const isIsolated = typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated === true;
+  const hasSab = typeof SharedArrayBuffer !== 'undefined';
+  return {
+    workerStatus: 'idle',
+    workerId: 0,
+    workerReused: false,
+    sessionLoaded: false,
+    attemptCount: 0,
+    lastDurationMs: null,
+    lastInferenceMs: null,
+    lastError: null,
+    device: null,
+    dtype: null,
+    numThreads: 1,
+    crossOriginIsolated: isIsolated,
+    hasSharedArrayBuffer: hasSab,
+    history: [],
+    updatedAt: null,
+  };
+}
+
+let workerDiagnosticsState = createEmptyWorkerDiagnostics();
+
+function persistWorkerDiagnostics() {
+  const snapshot = {
+    ...workerDiagnosticsState,
+    history: Array.isArray(workerDiagnosticsState.history)
+      ? workerDiagnosticsState.history.map((item) => ({ ...item }))
+      : [],
+    updatedAt: new Date().toISOString(),
+  };
+  workerDiagnosticsState.updatedAt = snapshot.updatedAt;
+  try {
+    if (typeof globalThis !== 'undefined') {
+      globalThis.__kryssWhisperDebug = snapshot;
+    }
+  } catch {
+    // Ignorer
+  }
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(WHISPER_WORKER_DIAG_KEY, JSON.stringify(snapshot));
+    }
+  } catch {
+    // Ignorer localStorage-feil
+  }
+  return snapshot;
+}
+
+function updateWorkerDiagnostics(patch, { notify = true } = {}) {
+  workerDiagnosticsState = {
+    ...workerDiagnosticsState,
+    ...(patch && typeof patch === 'object' ? patch : {}),
+  };
+  const snapshot = persistWorkerDiagnostics();
+  if (notify) {
+    dispatchWhisperStatusChanged({
+      workerStatus: snapshot.workerStatus,
+      workerId: snapshot.workerId,
+      attemptCount: snapshot.attemptCount,
+      lastDurationMs: snapshot.lastDurationMs,
+    });
+  }
+  return snapshot;
+}
+
+/**
+ * Leser siste lagra worker-livssyklusdiagnose (status, køyretid per søk og worker-gjenbruk).
+ * @returns {{
+ *   workerStatus: 'idle'|'loading'|'transcribing'|'error',
+ *   workerId: number,
+ *   workerReused: boolean,
+ *   sessionLoaded: boolean,
+ *   attemptCount: number,
+ *   lastDurationMs: number|null,
+ *   lastInferenceMs: number|null,
+ *   lastError: string|null,
+ *   device: string|null,
+ *   dtype: string|null,
+ *   numThreads: number,
+ *   crossOriginIsolated: boolean,
+ *   hasSharedArrayBuffer: boolean,
+ *   history: Array<{ attempt: number, workerId: number, status: string, sessionReused: boolean|null, durationMs: number|null, inferenceMs: number|null, startedAt: string, error?: string }>,
+ *   updatedAt: string|null,
+ * }}
+ */
+export function readWhisperWorkerDiagnostics() {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(WHISPER_WORKER_DIAG_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          return {
+            ...createEmptyWorkerDiagnostics(),
+            ...parsed,
+            history: Array.isArray(parsed.history) ? parsed.history : [],
+          };
+        }
+      }
+    }
+  } catch {
+    // Fall tilbake til minnetilstand
+  }
+  return {
+    ...workerDiagnosticsState,
+    history: Array.isArray(workerDiagnosticsState.history)
+      ? workerDiagnosticsState.history.map((item) => ({ ...item }))
+      : [],
+  };
+}
+
 /**
  * Leser siste lagra opptaksdiagnose (varigheit før/etter trim, peak, rms, ev. feil).
  * @returns {{ rawDurationMs?: number, trimmedDurationMs?: number, peak?: number, rms?: number, blobSize?: number, pcmSamples?: number, source?: string, ctxState?: string, mimeType?: string, error?: string, at?: string } | null}
@@ -637,8 +753,9 @@ export async function selectWhisperModelVariant(variantId, options = {}) {
 
 /** @type {Worker|null} */
 let workerInstance = null;
+let workerGeneration = 0;
 let nextRequestId = 1;
-/** @type {Map<number, { resolve: Function, reject: Function, onProgress?: Function }>} */
+/** @type {Map<number, { resolve: Function, reject: Function, onProgress?: Function, onLifecycle?: Function }>} */
 const pendingRequests = new Map();
 /** @type {Promise<any>|null} */
 let activeDownloadPromise = null;
@@ -660,6 +777,8 @@ let customWorkerFactory = null;
  */
 export function _setWhisperWorkerFactoryForTests(factory) {
   terminateWhisperWorker();
+  workerGeneration = 0;
+  workerDiagnosticsState = createEmptyWorkerDiagnostics();
   customWorkerFactory = typeof factory === 'function' ? factory : null;
 }
 
@@ -674,11 +793,27 @@ function getOrCreateWorker() {
     }
     workerInstance = new Worker(WORKER_SCRIPT_URL, { type: 'module' });
   }
+  workerGeneration += 1;
+  workerDiagnosticsState.workerId = workerGeneration;
+  workerDiagnosticsState.sessionLoaded = false;
 
   const handleMessage = (event) => {
     const msg = event?.data;
     if (!msg || typeof msg !== 'object') return;
     const entry = pendingRequests.get(msg.id);
+
+    if (msg.type === 'lifecycle') {
+      const nextStatus = msg.workerStatus;
+      if (nextStatus === 'loading' || nextStatus === 'transcribing' || nextStatus === 'idle' || nextStatus === 'error') {
+        if (entry && typeof entry.onLifecycle === 'function') {
+          entry.onLifecycle(nextStatus);
+        } else {
+          updateWorkerDiagnostics({ workerStatus: nextStatus });
+        }
+      }
+      return;
+    }
+
     if (!entry) return;
 
     if (msg.type === 'progress') {
@@ -716,11 +851,17 @@ function getOrCreateWorker() {
     workerInstance = null;
     workerWarmedUp = false;
     activeWarmUpPromise = null;
+    updateWorkerDiagnostics({
+      workerStatus: 'error',
+      sessionLoaded: false,
+      lastError: message,
+    });
   };
 
   if (typeof workerInstance.addEventListener === 'function') {
     workerInstance.addEventListener('message', handleMessage);
     workerInstance.addEventListener('error', handleError);
+    workerInstance.addEventListener('messageerror', handleError);
   } else {
     workerInstance.onmessage = handleMessage;
     workerInstance.onerror = handleError;
@@ -729,11 +870,11 @@ function getOrCreateWorker() {
   return workerInstance;
 }
 
-function sendWorkerRequest(payload, { onProgress, transfer } = {}) {
+function sendWorkerRequest(payload, { onProgress, onLifecycle, transfer } = {}) {
   const worker = getOrCreateWorker();
   const id = nextRequestId++;
   return new Promise((resolve, reject) => {
-    pendingRequests.set(id, { resolve, reject, onProgress });
+    pendingRequests.set(id, { resolve, reject, onProgress, onLifecycle });
     try {
       if (Array.isArray(transfer) && transfer.length > 0) {
         worker.postMessage({ ...payload, id }, transfer);
@@ -763,6 +904,10 @@ export function terminateWhisperWorker() {
   activeDownloadVariantId = null;
   activeWarmUpPromise = null;
   workerWarmedUp = false;
+  workerDiagnosticsState.sessionLoaded = false;
+  if (workerDiagnosticsState.workerStatus === 'loading' || workerDiagnosticsState.workerStatus === 'transcribing') {
+    workerDiagnosticsState.workerStatus = 'idle';
+  }
   for (const [, entry] of pendingRequests.entries()) {
     entry.reject(new Error('Talemodell-worker ble avsluttet'));
   }
@@ -785,31 +930,69 @@ export function warmUpWhisperWorker() {
     return activeWarmUpPromise;
   }
   const activeVariant = getWhisperModelVariant(getActiveWhisperVariantId());
+  getOrCreateWorker();
+  if (workerDiagnosticsState.workerStatus !== 'transcribing') {
+    updateWorkerDiagnostics({
+      workerStatus: 'loading',
+      workerId: workerGeneration,
+      lastError: null,
+    });
+    console.info(`[Kryss Tale] workerStatus=loading (warmup, worker #${workerGeneration})`);
+  }
   activeWarmUpPromise = sendWorkerRequest({
     type: 'preload',
     warmup: true,
     preferredDevice: activeVariant.device,
     modelVariant: activeVariant.id,
+  }, {
+    onLifecycle: (status) => {
+      if (workerDiagnosticsState.workerStatus !== 'transcribing') {
+        updateWorkerDiagnostics({ workerStatus: status, workerId: workerGeneration });
+      }
+    },
   })
     .then((res) => {
       workerWarmedUp = true;
       const existing = readStoredWhisperMeta();
+      const threads = Number(res?.numThreads) || existing?.numThreads || 1;
       if (existing && existing.ready) {
         writeStoredWhisperMeta({
           ...existing,
           variantId: res?.variantId || activeVariant.id,
           device: res?.device || activeVariant.device,
           dtype: res?.dtype || activeVariant.dtypeLabel,
-          numThreads: Number(res?.numThreads) || existing.numThreads || 1,
+          numThreads: threads,
+        });
+      }
+      if (workerDiagnosticsState.workerStatus !== 'transcribing') {
+        updateWorkerDiagnostics({
+          workerStatus: 'idle',
+          workerId: workerGeneration,
+          sessionLoaded: true,
+          device: res?.device || activeVariant.device,
+          dtype: res?.dtype || activeVariant.dtypeLabel,
+          numThreads: threads,
+          crossOriginIsolated: typeof res?.crossOriginIsolated === 'boolean'
+            ? res.crossOriginIsolated
+            : workerDiagnosticsState.crossOriginIsolated,
+          hasSharedArrayBuffer: typeof res?.hasSharedArrayBuffer === 'boolean'
+            ? res.hasSharedArrayBuffer
+            : workerDiagnosticsState.hasSharedArrayBuffer,
         });
       }
       if (res?.device) {
         console.info(
-          `[Kryss Tale] Warmup ferdig (${res.device}${res.dtype ? `, ${res.dtype}` : ''}, ${res.numThreads || 1} tråd(ar), ${res.warmupMs || 0} ms)`
+          `[Kryss Tale] workerStatus=idle (warmup ferdig: ${res.device}${res.dtype ? `, ${res.dtype}` : ''}, ${threads} tråd(ar), ${res.warmupMs || 0} ms, worker #${workerGeneration})`
         );
       }
     })
-    .catch(() => {
+    .catch((err) => {
+      if (workerDiagnosticsState.workerStatus !== 'transcribing') {
+        updateWorkerDiagnostics({
+          workerStatus: 'error',
+          lastError: err?.message || 'Warmup feila',
+        });
+      }
       // Ignorer forhåndslastingsfeil; vanlig transkripsjon vil håndtere eventuelle feil
     })
     .finally(() => {
@@ -840,7 +1023,14 @@ export function downloadWhisperModelVariant(variantId, options = {}) {
     : (typeof options?.onProgress === 'function' ? options.onProgress : null);
   lastDownloadProgress = { percent: 0, loadedBytes: 0, totalBytes: 0, file: '', status: 'initiate' };
   activeDownloadVariantId = variant.id;
-  dispatchWhisperStatusChanged({ status: 'downloading', variantId: variant.id });
+  getOrCreateWorker();
+  updateWorkerDiagnostics({
+    workerStatus: 'loading',
+    workerId: workerGeneration,
+    sessionLoaded: false,
+    lastError: null,
+  }, { notify: false });
+  dispatchWhisperStatusChanged({ status: 'downloading', variantId: variant.id, workerStatus: 'loading' });
 
   activeDownloadPromise = sendWorkerRequest(
     {
@@ -866,7 +1056,22 @@ export function downloadWhisperModelVariant(variantId, options = {}) {
         downloadedAt: new Date().toISOString(),
       };
       writeStoredWhisperMeta(meta);
-      dispatchWhisperStatusChanged({ status: 'ready', ...meta });
+      updateWorkerDiagnostics({
+        workerStatus: 'idle',
+        workerId: workerGeneration,
+        sessionLoaded: true,
+        device: meta.device,
+        dtype: meta.dtype,
+        numThreads: meta.numThreads,
+        crossOriginIsolated: typeof res?.crossOriginIsolated === 'boolean'
+          ? res.crossOriginIsolated
+          : workerDiagnosticsState.crossOriginIsolated,
+        hasSharedArrayBuffer: typeof res?.hasSharedArrayBuffer === 'boolean'
+          ? res.hasSharedArrayBuffer
+          : workerDiagnosticsState.hasSharedArrayBuffer,
+        lastError: null,
+      }, { notify: false });
+      dispatchWhisperStatusChanged({ status: 'ready', ...meta, workerStatus: 'idle' });
       return {
         variantId: resolvedVariant.id,
         device: meta.device,
@@ -879,7 +1084,17 @@ export function downloadWhisperModelVariant(variantId, options = {}) {
     .catch((err) => {
       // Terminér workeren også ved nedlastingsfeil slik at ødelagt GPU/WASM-tilstand ikkje heng att
       terminateWhisperWorker();
-      dispatchWhisperStatusChanged({ status: isWhisperModelReady() ? 'ready' : 'not_downloaded', variantId: variant.id, error: err?.message });
+      updateWorkerDiagnostics({
+        workerStatus: 'error',
+        sessionLoaded: false,
+        lastError: err?.message || 'Nedlasting feila',
+      }, { notify: false });
+      dispatchWhisperStatusChanged({
+        status: isWhisperModelReady() ? 'ready' : 'not_downloaded',
+        variantId: variant.id,
+        workerStatus: 'error',
+        error: err?.message,
+      });
       throw err;
     })
     .finally(() => {
@@ -1144,43 +1359,157 @@ export async function transcribeAudioWithWhisper(audioFloat32Array, options = {}
           groupName: options.groupName || '',
         });
 
-  // Kopier bufferen dersom den er delt, slik at overføring (transferable) aldri gjør kallet utrygt
-  const audioCopy = new Float32Array(audioFloat32Array);
-
   const activeVariant = getWhisperModelVariant(getActiveWhisperVariantId());
-  const res = await sendWorkerRequest(
-    {
-      type: 'transcribe',
-      audio: audioCopy,
-      options: {
-        language: options.language || 'no',
-        task: options.task || 'transcribe',
-        initial_prompt: initialPrompt,
-        mode,
-        preferredDevice: activeVariant.device,
-        preferredVariantId: activeVariant.id,
-      },
-    },
-    {
-      onProgress: options.onProgress,
-      transfer: [audioCopy.buffer],
-    },
+  const wasWorkerAlreadyCreated = Boolean(workerInstance);
+  getOrCreateWorker();
+  const currentWorkerId = workerGeneration;
+  const attempt = (Number(workerDiagnosticsState.attemptCount) || 0) + 1;
+  const startedWallAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const startedIso = new Date().toISOString();
+  const wasSessionLoaded = Boolean(workerDiagnosticsState.sessionLoaded || workerWarmedUp);
+  const initialStatus = wasSessionLoaded ? 'transcribing' : 'loading';
+
+  const historyEntry = {
+    attempt,
+    workerId: currentWorkerId,
+    status: initialStatus,
+    sessionReused: wasSessionLoaded,
+    durationMs: null,
+    inferenceMs: null,
+    startedAt: startedIso,
+  };
+  const nextHistory = [historyEntry, ...(workerDiagnosticsState.history || [])].slice(0, MAX_WORKER_DIAG_HISTORY);
+
+  updateWorkerDiagnostics({
+    workerStatus: initialStatus,
+    workerId: currentWorkerId,
+    workerReused: wasWorkerAlreadyCreated,
+    attemptCount: attempt,
+    device: activeVariant.device,
+    dtype: activeVariant.dtypeLabel,
+    lastError: null,
+    history: nextHistory,
+  });
+  console.info(
+    `[Kryss Tale] workerStatus=${initialStatus} (søk #${attempt}, worker #${currentWorkerId}${wasWorkerAlreadyCreated ? ' gjenbrukt' : ' ny'})`
   );
+
+  // Kopier bufferen dersom den er delt, slik at overføring (transferable) aldri gjør kallet utrygt
+  let audioCopy = new Float32Array(audioFloat32Array);
+  const transferList = [audioCopy.buffer];
+
+  const updateCurrentHistory = (patch) => {
+    const updated = (workerDiagnosticsState.history || []).map((item) => (
+      item.attempt === attempt && item.startedAt === startedIso
+        ? { ...item, ...patch }
+        : item
+    ));
+    return updated;
+  };
+
+  let res;
+  try {
+    const reqPromise = sendWorkerRequest(
+      {
+        type: 'transcribe',
+        audio: audioCopy,
+        options: {
+          language: options.language || 'no',
+          task: options.task || 'transcribe',
+          initial_prompt: initialPrompt,
+          mode,
+          preferredDevice: activeVariant.device,
+          preferredVariantId: activeVariant.id,
+        },
+      },
+      {
+        onProgress: options.onProgress,
+        onLifecycle: (status) => {
+          updateWorkerDiagnostics({
+            workerStatus: status,
+            history: updateCurrentHistory({ status }),
+          });
+          console.info(`[Kryss Tale] workerStatus=${status} (søk #${attempt}, worker #${currentWorkerId})`);
+        },
+        transfer: transferList,
+      },
+    );
+    audioCopy = null;
+    res = await reqPromise;
+  } catch (err) {
+    audioCopy = null;
+    const endedWallAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const elapsedWallMs = Math.max(0, Math.round(endedWallAt - startedWallAt));
+    const errMsg = err?.message || String(err || 'Ukjend worker-feil');
+    updateWorkerDiagnostics({
+      workerStatus: 'error',
+      lastDurationMs: elapsedWallMs,
+      lastError: errMsg,
+      history: updateCurrentHistory({
+        status: 'error',
+        durationMs: elapsedWallMs,
+        error: errMsg,
+      }),
+    });
+    console.warn(`[Kryss Tale] workerStatus=error (søk #${attempt}, worker #${currentWorkerId}, ${elapsedWallMs} ms): ${errMsg}`);
+    throw err;
+  }
+
+  const endedWallAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const wallDurationMs = Math.max(0, Math.round(endedWallAt - startedWallAt));
+  const inferenceMs = Number(res?.durationMs) || 0;
+  const sessionReused = typeof res?.sessionReused === 'boolean' ? res.sessionReused : wasSessionLoaded;
 
   const result = {
     text: String(res?.text || '').trim(),
     device: res?.device || activeVariant.device,
     dtype: res?.dtype || activeVariant.dtypeLabel,
     numThreads: Number(res?.numThreads) || 1,
-    durationMs: Number(res?.durationMs) || 0,
+    durationMs: inferenceMs,
+    wallDurationMs,
+    workerId: currentWorkerId,
+    workerReused: wasWorkerAlreadyCreated,
+    sessionReused,
     initialPrompt,
   };
+
+  workerWarmedUp = true;
+  updateWorkerDiagnostics({
+    workerStatus: 'idle',
+    workerId: currentWorkerId,
+    workerReused: wasWorkerAlreadyCreated,
+    sessionLoaded: true,
+    lastDurationMs: wallDurationMs,
+    lastInferenceMs: inferenceMs,
+    lastError: null,
+    device: result.device,
+    dtype: result.dtype,
+    numThreads: result.numThreads,
+    crossOriginIsolated: typeof res?.crossOriginIsolated === 'boolean'
+      ? res.crossOriginIsolated
+      : workerDiagnosticsState.crossOriginIsolated,
+    hasSharedArrayBuffer: typeof res?.hasSharedArrayBuffer === 'boolean'
+      ? res.hasSharedArrayBuffer
+      : workerDiagnosticsState.hasSharedArrayBuffer,
+    history: updateCurrentHistory({
+      status: 'idle',
+      sessionReused,
+      durationMs: wallDurationMs,
+      inferenceMs,
+    }),
+  });
+  console.info(
+    `[Kryss Tale] workerStatus=idle (søk #${attempt}, worker #${currentWorkerId}, ${wallDurationMs} ms, inferens ${inferenceMs} ms, økt=${sessionReused ? 'gjenbrukt' : 'ny'})`
+  );
 
   writeLastWhisperDiagnostics({
     device: result.device,
     dtype: result.dtype,
     numThreads: result.numThreads,
     durationMs: result.durationMs,
+    wallDurationMs: result.wallDurationMs,
+    workerId: currentWorkerId,
+    sessionReused,
     rawText: result.text,
   });
 

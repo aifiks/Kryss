@@ -13,6 +13,8 @@ const TRANSFORMERS_CDN_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transfor
 let transformersModule = null;
 /** @type {any} */
 let transcriberPromise = null;
+/** @type {string|null} */
+let loadingVariantId = null;
 /** @type {any} */
 let transcriberInstance = null;
 /** @type {'webgpu'|'wasm'|null} */
@@ -24,7 +26,17 @@ let activeVariantId = null;
 /** @type {number} */
 let activeNumThreads = 1;
 /** @type {boolean} */
+let activeCrossOriginIsolated = false;
+/** @type {boolean} */
+let activeHasSharedArrayBuffer = false;
+/** @type {number} */
+let sessionLoadCount = 0;
+/** @type {number} */
+let cachedTotalBytes = 0;
+/** @type {boolean} */
 let warmedUp = false;
+/** @type {Promise<void>} */
+let workerTaskQueue = Promise.resolve();
 
 /**
  * Sporer nedlastede og totale byte på tvers av alle modellfiler for en jevn,
@@ -32,6 +44,57 @@ let warmedUp = false;
  * @type {Map<string, { loaded: number, total: number, done: boolean }>}
  */
 const fileProgressMap = new Map();
+
+/**
+ * Avgjer trygg tråd-konfigurasjon for ONNX Runtime WASM.
+ * Krev både `crossOriginIsolated === true` og `SharedArrayBuffer` for å bruka fleire trådar;
+ * elles fell me alltid tilbake til `numThreads = 1` så iPadOS Safari / WebKit ikkje heng seg.
+ *
+ * @param {any} [envLike=globalThis]
+ * @returns {{ crossOriginIsolated: boolean, hasSharedArrayBuffer: boolean, canMultiThread: boolean, numThreads: number }}
+ */
+export function resolveWasmThreadConfig(envLike = globalThis) {
+  const isCrossOriginIsolated = Boolean(envLike && envLike.crossOriginIsolated === true);
+  const hasSharedArrayBuffer = Boolean(envLike && typeof envLike.SharedArrayBuffer !== 'undefined');
+  const canMultiThread = isCrossOriginIsolated && hasSharedArrayBuffer;
+  const hw = typeof navigator !== 'undefined' ? (Number(navigator.hardwareConcurrency) || 1) : 1;
+  const numThreads = canMultiThread ? Math.max(1, Math.min(4, hw)) : 1;
+  return {
+    crossOriginIsolated: isCrossOriginIsolated,
+    hasSharedArrayBuffer,
+    canMultiThread,
+    numThreads,
+  };
+}
+
+/**
+ * Frigjer mellombelse tensorar/verdiar dersom objektet har ein `.dispose()`-metode.
+ * @param {any} value
+ */
+function disposeIfPossible(value) {
+  if (!value || typeof value !== 'object') return;
+  if (typeof value.dispose === 'function') {
+    try {
+      value.dispose();
+    } catch {
+      // Ignorer oppryddingsfeil
+    }
+  }
+}
+
+/**
+ * Køyrer worker-oppgåver éi om gongen slik at ONNX-sesjonen aldri får overlappande
+ * `warmup`- og `transcribe`-kall samstundes.
+ *
+ * @template T
+ * @param {() => Promise<T>} fn
+ * @returns {Promise<T>}
+ */
+function enqueueWorkerTask(fn) {
+  const next = workerTaskQueue.then(fn, fn);
+  workerTaskQueue = next.then(() => undefined, () => undefined);
+  return next;
+}
 
 /**
  * Sjekkar om WebGPU er tilgjengeleg og om GPU-adapteret støttar shader-f16.
@@ -67,12 +130,14 @@ async function loadTransformers() {
   if (mod && mod.env) {
     mod.env.allowLocalModels = false;
     mod.env.useBrowserCache = true;
-    const canMultiThread = typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated;
-    const hw = typeof navigator !== 'undefined' ? (Number(navigator.hardwareConcurrency) || 4) : 1;
-    const numThreads = canMultiThread ? Math.max(1, Math.min(4, hw)) : 1;
-    activeNumThreads = numThreads;
+    const threadCfg = resolveWasmThreadConfig(globalThis);
+    activeNumThreads = threadCfg.numThreads;
+    activeCrossOriginIsolated = threadCfg.crossOriginIsolated;
+    activeHasSharedArrayBuffer = threadCfg.hasSharedArrayBuffer;
     if (mod.env.backends?.onnx?.wasm) {
-      mod.env.backends.onnx.wasm.numThreads = numThreads;
+      mod.env.backends.onnx.wasm.numThreads = threadCfg.numThreads;
+      // Me køyrer allereie i ein dedikert Web Worker — ikkje start nestla proxy-worker
+      mod.env.backends.onnx.wasm.proxy = false;
     }
   }
   transformersModule = mod;
@@ -182,31 +247,59 @@ function formatDtypeLabel(dtype) {
  * @param {'wasm'|'webgpu'} [preferredDevice='wasm']
  * @returns {Promise<{ transcriber: any, device: 'webgpu'|'wasm', dtype: string, numThreads: number, totalBytes: number }>}
  */
-async function ensureTranscriber(onProgress, preferredDevice = 'wasm', preferredVariantId = '') {
+async function ensureTranscriber(onProgress, preferredDevice = 'wasm', preferredVariantId = '', onLifecycle = null) {
   const wantedVariant = preferredVariantId || (preferredDevice === 'webgpu' ? 'webgpu-fp32-q4' : 'wasm-q8');
   const wantedDevice = wantedVariant.startsWith('webgpu') ? 'webgpu' : 'wasm';
 
   if (transcriberInstance && activeVariantId === wantedVariant) {
-    let totalBytes = 0;
-    for (const entry of fileProgressMap.values()) totalBytes += entry.total || entry.loaded;
     return {
       transcriber: transcriberInstance,
       device: activeDevice || 'wasm',
       dtype: activeDtype || 'q8',
       variantId: activeVariantId,
       numThreads: activeNumThreads,
-      totalBytes,
+      crossOriginIsolated: activeCrossOriginIsolated,
+      hasSharedArrayBuffer: activeHasSharedArrayBuffer,
+      sessionReused: true,
+      sessionLoadCount,
+      totalBytes: cachedTotalBytes,
     };
+  }
+
+  if (transcriberPromise) {
+    if (loadingVariantId === wantedVariant) {
+      return transcriberPromise;
+    }
+    try {
+      await transcriberPromise;
+    } catch {
+      // Ignorer feil frå tidlegare lasting før me prøver ny variant
+    }
+    if (transcriberInstance && activeVariantId === wantedVariant) {
+      return {
+        transcriber: transcriberInstance,
+        device: activeDevice || 'wasm',
+        dtype: activeDtype || 'q8',
+        variantId: activeVariantId,
+        numThreads: activeNumThreads,
+        crossOriginIsolated: activeCrossOriginIsolated,
+        hasSharedArrayBuffer: activeHasSharedArrayBuffer,
+        sessionReused: true,
+        sessionLoadCount,
+        totalBytes: cachedTotalBytes,
+      };
+    }
   }
 
   if (transcriberInstance && activeVariantId !== wantedVariant) {
     await unloadTranscriber();
   }
 
-  if (transcriberPromise) {
-    return transcriberPromise;
+  if (typeof onLifecycle === 'function') {
+    onLifecycle('loading');
   }
 
+  loadingVariantId = wantedVariant;
   transcriberPromise = (async () => {
     fileProgressMap.clear();
     const [{ pipeline }, gpu] = await Promise.all([
@@ -268,11 +361,14 @@ async function ensureTranscriber(onProgress, preferredDevice = 'wasm', preferred
     activeDevice = chosen.device;
     activeDtype = formatDtypeLabel(chosen.dtype);
     activeVariantId = chosen.id;
+    sessionLoadCount += 1;
 
     let totalBytes = 0;
     for (const entry of fileProgressMap.values()) {
       totalBytes += entry.total || entry.loaded;
     }
+    cachedTotalBytes = totalBytes;
+    fileProgressMap.clear();
 
     return {
       transcriber: instance,
@@ -280,15 +376,23 @@ async function ensureTranscriber(onProgress, preferredDevice = 'wasm', preferred
       dtype: activeDtype,
       variantId: activeVariantId,
       numThreads: activeNumThreads,
+      crossOriginIsolated: activeCrossOriginIsolated,
+      hasSharedArrayBuffer: activeHasSharedArrayBuffer,
+      sessionReused: false,
+      sessionLoadCount,
       totalBytes,
     };
   })().catch((err) => {
-    transcriberPromise = null;
     transcriberInstance = null;
     activeDevice = null;
     activeDtype = null;
     activeVariantId = null;
+    cachedTotalBytes = 0;
+    fileProgressMap.clear();
     throw err;
+  }).finally(() => {
+    transcriberPromise = null;
+    loadingVariantId = null;
   });
 
   return transcriberPromise;
@@ -347,97 +451,133 @@ function extractTranscriptText(output) {
  * @param {Float32Array} audio
  * @param {{ language?: string, task?: string, initial_prompt?: string }} [options]
  */
-async function runTranscription(audio, options = {}, onProgress) {
+async function runTranscription(audio, options = {}, onProgress, onLifecycle = null) {
   if (!(audio instanceof Float32Array) || audio.length === 0) {
     throw new Error('Ugyldig lydbuffer for transkripsjon');
   }
 
   const preferredDevice = options.preferredDevice === 'webgpu' ? 'webgpu' : 'wasm';
   const preferredVariantId = typeof options.preferredVariantId === 'string' ? options.preferredVariantId : '';
-  let { transcriber, device, dtype, numThreads } = await ensureTranscriber(onProgress, preferredDevice, preferredVariantId);
+  let info = await ensureTranscriber(onProgress, preferredDevice, preferredVariantId, onLifecycle);
+  let { transcriber, device, dtype, numThreads } = info;
+  const sessionReused = Boolean(info.sessionReused);
   const { primary, fallback } = buildWhisperOptions(transcriber, options);
+
+  if (typeof onLifecycle === 'function') {
+    onLifecycle('transcribing');
+  }
 
   const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
   let text = '';
+  let audioRef = audio;
   try {
-    const output = await transcriber(audio, primary);
-    text = extractTranscriptText(output);
-  } catch (err) {
-    // Hvis prompt_ids/initial_prompt ikke støttes av en spesifikk runtime-versjon, prøv uten prompt
-    if (primary !== fallback) {
+    let output = null;
+    try {
+      output = await transcriber(audioRef, primary);
+      text = extractTranscriptText(output);
+    } catch (err) {
+      // Hvis prompt_ids/initial_prompt ikke støttes av en spesifikk runtime-versjon, prøv uten prompt
+      if (primary !== fallback) {
+        let retryOutput = null;
+        try {
+          retryOutput = await transcriber(audioRef, fallback);
+          text = extractTranscriptText(retryOutput);
+        } catch (retryErr) {
+          if (device !== 'webgpu') throw retryErr;
+          text = '';
+        } finally {
+          disposeIfPossible(retryOutput);
+          retryOutput = null;
+        }
+      } else if (device !== 'webgpu') {
+        throw err;
+      }
+    } finally {
+      disposeIfPossible(output);
+      output = null;
+    }
+
+    // Hvis kontekst-prompt ga tom eller degenerert utdata (f.eks. «!!!!!»), prøv én gang uten prompt
+    if (isDegenerateTranscript(text) && primary !== fallback) {
+      let retryOutput = null;
       try {
-        const retryOutput = await transcriber(audio, fallback);
+        retryOutput = await transcriber(audioRef, fallback);
         text = extractTranscriptText(retryOutput);
-      } catch (retryErr) {
-        if (device !== 'webgpu') throw retryErr;
-        text = '';
+      } catch {
+        // Behold opprinnelig utdata og filtrer under
+      } finally {
+        disposeIfPossible(retryOutput);
+        retryOutput = null;
       }
-    } else if (device !== 'webgpu') {
-      throw err;
     }
-  }
 
-  // Hvis kontekst-prompt ga tom eller degenerert utdata (f.eks. «!!!!!»), prøv én gang uten prompt
-  if (isDegenerateTranscript(text) && primary !== fallback) {
-    try {
-      const retryOutput = await transcriber(audio, fallback);
-      text = extractTranscriptText(retryOutput);
-    } catch {
-      // Behold opprinnelig utdata og filtrer under
-    }
-  }
-
-  // Dersom eksperimentell WebGPU gav tom eller degenerert utdata, fall automatisk tilbake til WASM q8
-  if (device === 'webgpu' && isDegenerateTranscript(text)) {
-    console.warn('[Kryss Tale] WebGPU gav tom/ugyldig utdata — fell automatisk tilbake til WASM q8.');
-    const wasmInfo = await ensureTranscriber(onProgress, 'wasm');
-    transcriber = wasmInfo.transcriber;
-    device = wasmInfo.device;
-    dtype = wasmInfo.dtype;
-    numThreads = wasmInfo.numThreads;
-    const wasmOpts = buildWhisperOptions(transcriber, options);
-    try {
-      const out = await transcriber(audio, wasmOpts.primary);
-      text = extractTranscriptText(out);
-      if (isDegenerateTranscript(text) && wasmOpts.primary !== wasmOpts.fallback) {
-        const retryOut = await transcriber(audio, wasmOpts.fallback);
+    // Dersom eksperimentell WebGPU gav tom eller degenerert utdata, fall automatisk tilbake til WASM q8
+    if (device === 'webgpu' && isDegenerateTranscript(text)) {
+      console.warn('[Kryss Tale] WebGPU gav tom/ugyldig utdata — fell automatisk tilbake til WASM q8.');
+      const wasmInfo = await ensureTranscriber(onProgress, 'wasm', '', onLifecycle);
+      transcriber = wasmInfo.transcriber;
+      device = wasmInfo.device;
+      dtype = wasmInfo.dtype;
+      numThreads = wasmInfo.numThreads;
+      const wasmOpts = buildWhisperOptions(transcriber, options);
+      let out = null;
+      let retryOut = null;
+      try {
+        out = await transcriber(audioRef, wasmOpts.primary);
+        text = extractTranscriptText(out);
+        if (isDegenerateTranscript(text) && wasmOpts.primary !== wasmOpts.fallback) {
+          retryOut = await transcriber(audioRef, wasmOpts.fallback);
+          text = extractTranscriptText(retryOut);
+        }
+      } catch {
+        retryOut = await transcriber(audioRef, wasmOpts.fallback);
         text = extractTranscriptText(retryOut);
+      } finally {
+        disposeIfPossible(out);
+        disposeIfPossible(retryOut);
+        out = null;
+        retryOut = null;
       }
-    } catch {
-      const retryOut = await transcriber(audio, wasmOpts.fallback);
-      text = extractTranscriptText(retryOut);
     }
+
+    if (isDegenerateTranscript(text)) {
+      text = '';
+    }
+
+    warmedUp = true;
+    const endedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+
+    return {
+      text,
+      device,
+      dtype,
+      numThreads,
+      crossOriginIsolated: activeCrossOriginIsolated,
+      hasSharedArrayBuffer: activeHasSharedArrayBuffer,
+      sessionReused,
+      sessionLoadCount,
+      durationMs: Math.max(0, Math.round(endedAt - startedAt)),
+    };
+  } finally {
+    // Slepp referansen til lydbufferen straks inferensen er ferdig så GC kan frigjera minnet
+    audioRef = null;
   }
-
-  if (isDegenerateTranscript(text)) {
-    text = '';
-  }
-
-  warmedUp = true;
-  const endedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
-
-  return {
-    text,
-    device,
-    dtype,
-    numThreads,
-    durationMs: Math.max(0, Math.round(endedAt - startedAt)),
-  };
 }
 
 /**
  * Førehandsvarmar modellen med eit lett 0,4 s stille klipp etter innlasting,
  * slik at shader-kompilering (WebGPU) eller WASM-JIT er ferdig før første opptak.
  */
-async function runWarmup(onProgress, preferredDevice = 'wasm', preferredVariantId = '') {
-  const info = await ensureTranscriber(onProgress, preferredDevice, preferredVariantId);
+async function runWarmup(onProgress, preferredDevice = 'wasm', preferredVariantId = '', onLifecycle = null) {
+  const info = await ensureTranscriber(onProgress, preferredDevice, preferredVariantId, onLifecycle);
   if (warmedUp) {
     return { ...info, warmupMs: 0 };
   }
   const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  let silence = new Float32Array(6400); // 0,4 s @ 16 kHz
+  let warmupOut = null;
   try {
-    const silence = new Float32Array(6400); // 0,4 s @ 16 kHz
-    await info.transcriber(silence, {
+    warmupOut = await info.transcriber(silence, {
       ...WHISPER_DECODE_OPTIONS,
       max_new_tokens: 1,
       language: 'no',
@@ -446,6 +586,10 @@ async function runWarmup(onProgress, preferredDevice = 'wasm', preferredVariantI
     warmedUp = true;
   } catch (err) {
     console.warn('[Kryss Tale] Warmup feila (ikkje kritisk):', err?.message || err);
+  } finally {
+    disposeIfPossible(warmupOut);
+    warmupOut = null;
+    silence = null;
   }
   const endedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
   return {
@@ -461,9 +605,11 @@ async function unloadTranscriber() {
   const inst = transcriberInstance;
   transcriberInstance = null;
   transcriberPromise = null;
+  loadingVariantId = null;
   activeDevice = null;
   activeDtype = null;
   activeVariantId = null;
+  cachedTotalBytes = 0;
   warmedUp = false;
   fileProgressMap.clear();
   if (inst && typeof inst.dispose === 'function') {
@@ -485,28 +631,45 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
       self.postMessage({ id, type: 'progress', ...progress });
     };
 
-    try {
-      if (type === 'status') {
-        self.postMessage({
-          id,
-          type: 'status',
-          loaded: Boolean(transcriberInstance),
-          warmedUp,
-          device: activeDevice,
-          dtype: activeDtype,
-          variantId: activeVariantId,
-          numThreads: activeNumThreads,
-          modelId: MODEL_ID,
-        });
-        return;
-      }
+    const postLifecycle = (workerStatus) => {
+      self.postMessage({ id, type: 'lifecycle', workerStatus });
+    };
 
+    if (type === 'status') {
+      self.postMessage({
+        id,
+        type: 'status',
+        loaded: Boolean(transcriberInstance),
+        warmedUp,
+        device: activeDevice,
+        dtype: activeDtype,
+        variantId: activeVariantId,
+        numThreads: activeNumThreads,
+        crossOriginIsolated: activeCrossOriginIsolated,
+        hasSharedArrayBuffer: activeHasSharedArrayBuffer,
+        sessionLoadCount,
+        modelId: MODEL_ID,
+      });
+      return;
+    }
+
+    let transferredAudio = null;
+    if (type === 'transcribe') {
+      transferredAudio = msg.audio instanceof Float32Array
+        ? msg.audio
+        : new Float32Array(msg.audio || []);
+      msg.audio = null;
+    }
+
+    try {
       if (type === 'preload') {
         const preferredDevice = msg.preferredDevice === 'webgpu' ? 'webgpu' : 'wasm';
         const preferredVariantId = typeof msg.modelVariant === 'string' ? msg.modelVariant : '';
-        const info = msg.warmup
-          ? await runWarmup(postProgress, preferredDevice, preferredVariantId)
-          : await ensureTranscriber(postProgress, preferredDevice, preferredVariantId);
+        const info = await enqueueWorkerTask(() => (
+          msg.warmup
+            ? runWarmup(postProgress, preferredDevice, preferredVariantId, postLifecycle)
+            : ensureTranscriber(postProgress, preferredDevice, preferredVariantId, postLifecycle)
+        ));
         self.postMessage({
           id,
           type: 'ready',
@@ -514,6 +677,10 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
           dtype: info.dtype,
           variantId: info.variantId,
           numThreads: info.numThreads,
+          crossOriginIsolated: info.crossOriginIsolated,
+          hasSharedArrayBuffer: info.hasSharedArrayBuffer,
+          sessionReused: Boolean(info.sessionReused),
+          sessionLoadCount: info.sessionLoadCount,
           totalBytes: info.totalBytes,
           warmupMs: info.warmupMs || 0,
           modelId: MODEL_ID,
@@ -524,26 +691,33 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
       if (type === 'warmup') {
         const preferredDevice = msg.preferredDevice === 'webgpu' ? 'webgpu' : 'wasm';
         const preferredVariantId = typeof msg.modelVariant === 'string' ? msg.modelVariant : '';
-        const { device, dtype, variantId, numThreads, totalBytes, warmupMs } = await runWarmup(postProgress, preferredDevice, preferredVariantId);
+        const info = await enqueueWorkerTask(() => runWarmup(postProgress, preferredDevice, preferredVariantId, postLifecycle));
         self.postMessage({
           id,
           type: 'warmed',
-          device,
-          dtype,
-          variantId,
-          numThreads,
-          totalBytes,
-          warmupMs,
+          device: info.device,
+          dtype: info.dtype,
+          variantId: info.variantId,
+          numThreads: info.numThreads,
+          crossOriginIsolated: info.crossOriginIsolated,
+          hasSharedArrayBuffer: info.hasSharedArrayBuffer,
+          sessionReused: Boolean(info.sessionReused),
+          sessionLoadCount: info.sessionLoadCount,
+          totalBytes: info.totalBytes,
+          warmupMs: info.warmupMs,
           modelId: MODEL_ID,
         });
         return;
       }
 
       if (type === 'transcribe') {
-        const audio = msg.audio instanceof Float32Array
-          ? msg.audio
-          : new Float32Array(msg.audio || []);
-        const result = await runTranscription(audio, msg.options || {}, postProgress);
+        const result = await enqueueWorkerTask(async () => {
+          try {
+            return await runTranscription(transferredAudio, msg.options || {}, postProgress, postLifecycle);
+          } finally {
+            transferredAudio = null;
+          }
+        });
         self.postMessage({
           id,
           type: 'result',
@@ -553,13 +727,14 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
       }
 
       if (type === 'unload') {
-        await unloadTranscriber();
+        await enqueueWorkerTask(() => unloadTranscriber());
         self.postMessage({ id, type: 'unloaded' });
         return;
       }
 
       self.postMessage({ id, type: 'error', error: `Ukjent worker-kommando: ${String(type)}` });
     } catch (err) {
+      transferredAudio = null;
       self.postMessage({
         id,
         type: 'error',

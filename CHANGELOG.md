@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.16.4] - 2026-12-17
+### Lagt til
+- **Livssyklus- og køyretidslogging for NB-Whisper-workeren:** Under Innstillingar viser diagnosefeltet no `workerStatus` (`idle`, `loading`, `transcribing`, `error`), worker-ID, øktstatus, talet på WASM-trådar og køyretid for dei siste talesøka, slik at det er lett å sjå om forsøk nr. 2 startar eller heng seg i `transcribing`.
+### Retta
+- **Trygg gjenbruk av Web Worker og WASM-minne på iPadOS Safari:** NB-Whisper køyrer alltid i éi fast Web Worker med gjenbrukt ONNX-økt, oppgåvene i workeren blir serialiserte i kø så oppvarming og transkribering ikkje kolliderer, `numThreads` fell trygt tilbake til `1` (utan proxy-trådar) når `crossOriginIsolated` eller `SharedArrayBuffer` manglar, og midlertidige lydbufferar og tensorar blir frigjorde etter kvar inferens.
+
 ## [0.16.3] - 2026-12-16
 ### Endra
 - **Spegvend ugle-emoji:** Ugle-emojien oppe til høgre er no spegvend når artsgruppe fugl er vald, slik at ugla ser inn mot senter av skjermen i staden for ut mot skjermkanten.
