@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.17.2] - 2026-12-17
+### Retta
+- **Underartar utan `taxonId` i Hordaland-reglane:** `hordaland-rules.js` slår no opp på vitskapleg namn (`latinName`/`latin`) når `taxonId` manglar i den lokale artslista, slik at t.d. sibirgransongar (`Phylloscopus collybita tristis`) får gul trekant i Hordaland både i artssøket og offline-varselet.
+
 ## [0.17.1] - 2026-12-17
 ### Retta
 - **Oppdaterte tekstar med ein gong etter versjonsbyte:** Serveren legg no automatisk inn eit oppdatert importkart på alle HTML-sider, og Service Workeren hentar alltid ferske språkordbøker når appen er på nett. Dermed slepp du engelske plasshaldarnøklar eller å starta appen på nytt for å få nye tekstar etter ei oppdatering.

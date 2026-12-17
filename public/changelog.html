@@ -173,16 +173,27 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.17.1" />
+    <link rel="stylesheet" href="/style.css?v=0.17.2" />
   </head>
   <body>
-    <script src="/js/theme.js?v=0.17.1"></script>
+    <script src="/js/theme.js?v=0.17.2"></script>
     <div class="shell">
       <div class="card">
         <header>
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.17.2</span>
+            <span class="version-date">2026-12-17</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li><strong>Underartar utan <code>taxonId</code> i Hordaland-reglane:</strong> <code>hordaland-rules.js</code> slår no opp på vitskapleg namn (<code>latinName</code>/<code>latin</code>) når <code>taxonId</code> manglar i den lokale artslista, slik at t.d. sibirgransongar (<em>Phylloscopus collybita tristis</em>) får gul trekant i Hordaland både i artssøket og offline-varselet.</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">

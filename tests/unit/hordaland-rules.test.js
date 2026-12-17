@@ -121,6 +121,21 @@ describe('Integrasjon i species-search.js og rarity.js', () => {
       currentPlaceMunicipality: 'Stavanger',
     };
     expect(getSpeciesRarityBadgeInfo(stillits, rogalandState)?.level).toBe('scarce');
+
+    // Underart utan taxonId i norske_arter.json (t.d. sibirgransongar) skal matcha på latinName
+    const sibirgransongar = {
+      norwegian: 'sibirgransanger',
+      nynorsk: 'sibirgransongar',
+      latin: 'P. c. tristis',
+      latinName: 'Phylloscopus collybita tristis',
+      antallFunn: 0,
+      isSub: true,
+    };
+    const sibirBadge = getSpeciesRarityBadgeInfo(sibirgransongar, bomloState);
+    expect(sibirBadge).toEqual({
+      level: 'rare',
+      label: 'Meget sjelden (11-100) (LRSK · Beskrivelse)',
+    });
   });
 
   it('offline: bruker Hordaland-reglar i rarity.js når ferskt ValidateSighting-svar manglar, men prioriterer fersk cache', () => {
