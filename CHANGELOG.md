@@ -1,5 +1,10 @@
 # Endringslogg – Kryss
 
+## [0.17.0] - 2026-12-17
+### Lagt til
+- **Offline-first sjeldenheitsreglar for Hordaland:** Integrerte `ao-hordaland-rules.json` i appen og Service Workeren (`STATIC_ASSETS`), med støtte for sesongperiodar over nyttår, kommunereglar (t.d. Bømlo og Os), LRSK/NSKF-komité og dokumentasjonskrav.
+- **Lokal ikonstyring i artssøkeboksen:** Viser gul trekant eller blå `i` i søkelista ut frå lokale reglar for tidlegare Hordaland både online og offline, medan live-validering mot AO3 (`ValidateSighting`) er urørt online og ferske cacha AO3-svar har prioritet offline.
+
 ## [0.16.19] - 2026-12-17
 ### Lagt til
 - **Søkjeboks på «Mine fugleartar» (totalt og i år):** Lagt til fortløpande søk på norsk og latinsk artsnamn utan omsyn til store/små bokstavar, med tømmeknapp og oppdatert treftal saman med sorteringa.

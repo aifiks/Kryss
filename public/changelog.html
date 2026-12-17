@@ -173,16 +173,28 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.16.19" />
+    <link rel="stylesheet" href="/style.css?v=0.17.0" />
   </head>
   <body>
-    <script src="/js/theme.js?v=0.16.19"></script>
+    <script src="/js/theme.js?v=0.17.0"></script>
     <div class="shell">
       <div class="card">
         <header>
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.17.0</span>
+            <span class="version-date">2026-12-17</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li><strong>Offline-first sjeldenheitsreglar for Hordaland:</strong> Integrerte <code>ao-hordaland-rules.json</code> i appen og Service Workeren, med støtte for sesongperiodar over nyttår, kommunereglar (t.d. Bømlo og Os), LRSK/NSKF-komité og dokumentasjonskrav.</li>
+            <li><strong>Lokal ikonstyring i artssøkeboksen:</strong> Viser gul trekant eller blå <code>i</code> i søkelista ut frå lokale reglar for tidlegare Hordaland både online og offline, medan live-validering mot AO3 er urørt online og ferske cacha AO3-svar har prioritet offline.</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">

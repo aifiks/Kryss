@@ -2,7 +2,7 @@
  * Service Worker for Kryss (PWA app-shell og kartflis-cache).
  */
 
-const CACHE_NAME = 'kryss-v440';
+const CACHE_NAME = 'kryss-v441';
 const MAP_TILE_CACHE_NAME = 'kryss-kartverket-tiles-v1';
 const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
 const WHISPER_RUNTIME_CACHE_NAME = 'kryss-whisper-runtime-v1';
@@ -130,9 +130,11 @@ const STATIC_ASSETS = [
 '/js/ao-messages.js',
 '/js/ao-species-stats.js',
 '/js/mine-arter-filter.js',
+'/js/hordaland-rules.js',
 '/data/activities.json',
 '/data/norske_arter.json',
 '/data/norske_arter_hierarki.json',
+'/data/ao-hordaland-rules.json',
 '/data/pattedyr_lister.json',
 '/data/artsgrupper/index.json',
 '/data/artsgrupper/gruppe_1.json',
