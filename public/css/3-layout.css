@@ -88,6 +88,10 @@ header {
   flex-shrink: 0;
 }
 
+.app-header #felt-hand-btn {
+  flex-shrink: 0;
+}
+
 .app-header .mode-pill {
   margin-left: 0;
   min-width: 44px;

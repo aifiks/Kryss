@@ -2225,10 +2225,14 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   // ------------------------------------------------------------------
   // 2. Toppknapper (H/V tommelgrep, lys/mørk modus)
   // ------------------------------------------------------------------
-  const handBtn = document.createElement('button');
-  handBtn.type = 'button';
-  handBtn.className = 'felt-top-btn';
-  handBtn.id = 'felt-hand-btn';
+  const appHeader = document.querySelector('.app-header');
+  let handBtn = document.getElementById('felt-hand-btn');
+  if (!handBtn) {
+    handBtn = document.createElement('button');
+    handBtn.type = 'button';
+    handBtn.className = 'felt-top-btn';
+    handBtn.id = 'felt-hand-btn';
+  }
 
   const themeBtn = document.createElement('button');
   themeBtn.type = 'button';
@@ -2239,6 +2243,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
   if (headerActions) {
     headerActions.prepend(themeBtn);
+  }
+  if (appHeader && headerActions && handBtn.parentElement !== appHeader) {
+    appHeader.insertBefore(handBtn, headerActions);
+  } else if (!handBtn.parentElement && headerActions) {
     headerActions.prepend(handBtn);
   }
 

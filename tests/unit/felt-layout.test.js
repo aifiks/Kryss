@@ -2683,6 +2683,19 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
     expect(omHtml).toContain('/js/force-update.js');
   });
 
+  it('midtjusterer tommelgrepsknappen (H/V) i topplinja og plasserer han mellom title og header-actions', () => {
+    const feltCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');
+    expect(feltCss).toContain('grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr) !important;');
+    expect(feltCss).toContain('body.layout-tommel.page-report #felt-hand-btn');
+    expect(feltCss).toContain('grid-column: 2;');
+    expect(feltCss).toContain('justify-self: center;');
+
+    const indexHtml = fs.readFileSync(path.resolve(__dirname, '../../public/index.html'), 'utf-8');
+    const arterHtml = fs.readFileSync(path.resolve(__dirname, '../../public/arter.html'), 'utf-8');
+    expect(indexHtml).toContain('<button type="button" class="felt-top-btn" id="felt-hand-btn"');
+    expect(arterHtml).toContain('<button type="button" class="felt-top-btn" id="felt-hand-btn"');
+  });
+
   it('bruker «Publiser på AO» og gir meir plass til minikartet i etterregistrering utan klipping', () => {
     const indexHtml = fs.readFileSync(path.resolve(__dirname, '../../public/index.html'), 'utf-8');
     const arterHtml = fs.readFileSync(path.resolve(__dirname, '../../public/arter.html'), 'utf-8');

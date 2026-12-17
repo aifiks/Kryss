@@ -327,7 +327,7 @@ function expectedOffsetDate(days) {
   return { iso: `${yyyy}-${mm}-${dd}`, date: `${dd}.${mm}.${yyyy}` };
 }
 
-describe('omvisingas 20 steg og i18n', () => {
+describe('omvisingas 16 steg og i18n', () => {
   beforeEach(() => {
     window.localStorage.clear();
     window.localStorage.setItem('app_language_v1', 'nn');
@@ -341,7 +341,7 @@ describe('omvisingas 20 steg og i18n', () => {
     vi.useRealTimers();
   });
 
-  it('har nøyaktig 20 unike steg i riktig rekkjefølgje', () => {
+  it('har nøyaktig 16 unike steg i riktig rekkjefølgje', () => {
     expect(TOUR_STEPS.map((s) => s.id)).toEqual([
       'login',
       'species-group',
@@ -351,14 +351,10 @@ describe('omvisingas 20 steg og i18n', () => {
       'select-species',
       'activities',
       'open-extra',
-      'hide-until',
       'scroll-close-extra',
       'register-obs',
       'open-list',
-      'demo-list',
-      'delete-one',
       'scroll-send',
-      'clear-list',
       'voice',
       'open-menu',
       'settings-info',
@@ -366,7 +362,7 @@ describe('omvisingas 20 steg og i18n', () => {
     ]);
   });
 
-  it('alle 20 steg og tilleggsnøklar finst i både nynorsk og bokmål', () => {
+  it('alle 16 steg og tilleggsnøklar finst i både nynorsk og bokmål', () => {
     const keys = [
       'felt.site.loading',
       'tour.dialog_label',
@@ -380,29 +376,34 @@ describe('omvisingas 20 steg og i18n', () => {
       'tour.demo_gps_btn',
       'tour.demo_gps_failed',
       'tour.demo_send_blocked',
-      'tour.hide_until_wrong',
-      'tour.step.species-group.body_reorder',
       'tour.step.gps.body_waiting',
       'tour.step.activities.task_same_row',
       'tour.step.activities.task_cross_row',
       'tour.step.activities.task_scroll',
-      'tour.step.scroll-close-extra.body_close',
-      'tour.step.scroll-send.body_explain',
-      'tour.step.clear-list.body_confirm',
     ];
     TOUR_STEPS.forEach((s) => keys.push(`tour.step.${s.id}.title`, `tour.step.${s.id}.body`));
     keys.forEach((k) => {
       expect(nn[k], `nn mangler ${k}`).toBeTruthy();
       expect(nb[k], `nb mangler ${k}`).toBeTruthy();
     });
-    expect(nn['tour.step.finish.body']).toBe('No er du klar! Hugs å sjekka ut fleire alternativ i innstillingane.');
-    expect(nb['tour.step.finish.body']).toBe('Nå er du klar! Husk å sjekke ut flere alternativer i innstillingene.');
+    expect(nn['tour.step.select-site.body']).toContain('Trykk på ein lokalitet (grøn/gul sirkel eller polygon)');
+    expect(nb['tour.step.select-site.body']).toContain('Trykk på en lokalitet (grønn/gul sirkel eller polygon)');
+    expect(nn['tour.step.select-species.body']).toContain('Trykk i søkjefeltet og skriv inn');
+    expect(nb['tour.step.select-species.body']).toContain('Trykk i søkefeltet og skriv inn');
+    expect(nn['tour.step.scroll-close-extra.body']).toBe('Her kan du leggja til fleire detaljar om funnet, i tillegg til å skjula det og leggja til bilete.');
+    expect(nb['tour.step.scroll-close-extra.body']).toBe('Her kan du legge til flere detaljer om funnet, i tillegg til å skjule det og legge til bilde.');
+    expect(nn['tour.step.scroll-send.body']).toContain('Her er eit oversyn over observasjonane');
+    expect(nb['tour.step.scroll-send.body']).toContain('Her er en oversikt over observasjonene');
+    expect(nn['tour.step.settings-info.body']).toContain('Frå menyen finn du vegen til meir hjelp');
+    expect(nb['tour.step.settings-info.body']).toContain('Fra menyen finner du veien til mer hjelp');
+    expect(nn['tour.step.finish.body']).toBe('Ferdig! Du er no klar til å ta i bruk appen.');
+    expect(nb['tour.step.finish.body']).toBe('Ferdig! Du er nå klar til å ta i bruk appen.');
   });
 
-  it('steg 1 opnar med 1/20, Neste aktiv og 1 fullskjerms blocker', () => {
+  it('steg 1 opnar med 1/16, Neste aktiv og 1 fullskjerms blocker', () => {
     const adapter = createMockAdapter();
     expect(startTour({ adapter })).toBe(true);
-    expect(counter()).toBe('1/20');
+    expect(counter()).toBe('1/16');
     expect(document.querySelector('[data-kt="prev"]').disabled).toBe(true);
     expect(document.querySelector('[data-kt="next"]').disabled).toBe(false);
     expect(document.querySelector('.kt-badge').hidden).toBe(true);
@@ -410,22 +411,31 @@ describe('omvisingas 20 steg og i18n', () => {
     expect(document.body.dataset.kryssTour).toBe('1');
   });
 
-  it('tvingande steg held Neste aktiv og klikkbar, tillèt ArrowRight og lagar blocker-panel rundt holet', () => {
+  it('steg 2 tvingar trykk på ugla, steg 3 tillèt Neste med det same', () => {
+    vi.useFakeTimers();
     const adapter = createMockAdapter();
     startTour({ startAt: 1, adapter });
-    expect(counter()).toBe('2/20');
-    expect(document.querySelector('[data-kt="next"]').disabled).toBe(false);
+    expect(counter()).toBe('2/16');
+    // Neste-knapp er låst på steg 2
+    expect(document.querySelector('[data-kt="next"]').disabled).toBe(true);
     expect(document.querySelector('.kt-badge').hidden).toBe(false);
     expect(document.querySelectorAll('.kt-blocker').length).toBeGreaterThanOrEqual(2);
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    expect(counter()).toBe('3/20');
-
-    // Tilbake til steg 2 og klikk Neste direkte
-    clickBtn('prev');
-    expect(counter()).toBe('2/20');
+    // Trykk på Neste skal ikkje gå vidare
     clickBtn('next');
-    expect(counter()).toBe('3/20');
+    expect(counter()).toBe('2/16');
+
+    // ArrowRight skal heller ikkje gå vidare
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(counter()).toBe('2/16');
+
+    // Trykk på ugleknappen tvingar hopp til steg 3
+    document.getElementById('species-group-trigger').click();
+    vi.advanceTimersByTime(150);
+    expect(counter()).toBe('3/16');
+
+    // Steg 3 har Neste-knapp aktiv med det same
+    expect(document.querySelector('[data-kt="next"]').disabled).toBe(false);
 
     // Hopp over og Escape verkar alltid
     clickBtn('skip');
@@ -433,45 +443,38 @@ describe('omvisingas 20 steg og i18n', () => {
     expect(hasCompletedOnboarding()).toBe(true);
   });
 
-  it('steg 2 og 3: opnar artsgruppemeny utan å kutta lista, reordrar med dra/slepp og vel Fuglar', () => {
+  it('steg 2 og 3: tvingar trykk på ugleknappen og vel Fuglar eller trykkjer Neste', () => {
     vi.useFakeTimers();
     const adapter = createMockAdapter();
     startTour({ startAt: 1, adapter });
 
     // Fase A: trykk på ugleknappen
     document.getElementById('species-group-trigger').click();
-    vi.advanceTimersByTime(50);
-    expect(document.querySelector('.kt-body').textContent).toBe(nn['tour.step.species-group.body_reorder']);
-    const menu = document.querySelector('.species-group-menu');
-    expect(menu.style.maxHeight).toMatch(/^\d+px$/);
-
-    // Fase B: reordring fullført -> går til steg 3 (Fuglar) og gjenopprettar meny-maxHeight
-    document.dispatchEvent(new CustomEvent('speciesgroup:reordered'));
     vi.advanceTimersByTime(150);
-    expect(counter()).toBe('3/20');
+    expect(counter()).toBe('3/16');
 
     // Steg 3: vel Fuglar
     document.dispatchEvent(new CustomEvent('speciesgroup:tour-selected', { detail: { groupId: '8' } }));
     vi.advanceTimersByTime(150);
-    expect(counter()).toBe('4/20');
+    expect(counter()).toBe('4/16');
   });
 
-  it('steg 12 (open-list): går automatisk vidare når Liste/Send blir opna via felt:sheet-opened', () => {
+  it('steg 11 (open-list): går automatisk vidare når Liste/Send blir opna via felt:sheet-opened', () => {
     vi.useFakeTimers();
     const adapter = createMockAdapter();
-    startTour({ startAt: 11, adapter });
-    expect(counter()).toBe('12/20');
+    startTour({ startAt: 10, adapter });
+    expect(counter()).toBe('11/16');
 
     document.dispatchEvent(new CustomEvent('felt:sheet-opened', { detail: { kind: 'list' } }));
     vi.advanceTimersByTime(150);
-    expect(counter()).toBe('13/20');
+    expect(counter()).toBe('12/16');
   });
 
   it('steg 4: GPS-feil viser demo-posisjon-knapp som let brukaren gå vidare til steg 5', () => {
     vi.useFakeTimers();
     const adapter = createMockAdapter();
     startTour({ startAt: 3, adapter });
-    expect(counter()).toBe('4/20');
+    expect(counter()).toBe('4/16');
 
     document.getElementById('felt-mini-map-recenter').click();
     expect(document.querySelector('.kt-body').textContent).toBe(nn['tour.step.gps.body_waiting']);
@@ -482,7 +485,7 @@ describe('omvisingas 20 steg og i18n', () => {
     fallbackBtn.click();
     vi.advanceTimersByTime(100);
     expect(adapter.state.demoPosApplied).toBe(1);
-    expect(counter()).toBe('5/20');
+    expect(counter()).toBe('5/16');
   });
 
   it('steg 5 og 6: vel lokalitet, søk opp og vel art via trefflista og gå vidare til steg 7', () => {
@@ -493,7 +496,7 @@ describe('omvisingas 20 steg og i18n', () => {
 
     document.dispatchEvent(new CustomEvent('lokalitet:valgt'));
     vi.advanceTimersByTime(150);
-    expect(counter()).toBe('6/20');
+    expect(counter()).toBe('6/16');
     expect(adapter.state.speciesPrepared).toBe(1);
 
     // Lys opp artssøkefelt og treffliste, vel art med ekte chooseItem()
@@ -524,7 +527,7 @@ describe('omvisingas 20 steg og i18n', () => {
     adapter.setSelectedSpecies(searchState.selectedSpecies);
     vi.advanceTimersByTime(150);
 
-    expect(counter()).toBe('7/20');
+    expect(counter()).toBe('7/16');
     expect(adapter.state.selectedSpecies?.norwegianName).toBe('Blåmeis');
   });
 
@@ -537,58 +540,37 @@ describe('omvisingas 20 steg og i18n', () => {
 
     document.dispatchEvent(new CustomEvent('felt:activity-reordered', { detail: { sameRow: true, crossRow: false } }));
     expect(document.querySelector('[data-task="same-row"]').classList.contains('is-done')).toBe(true);
-    expect(counter()).toBe('7/20');
+    expect(counter()).toBe('7/16');
 
     document.dispatchEvent(new CustomEvent('felt:activity-scrolled'));
     expect(document.querySelector('[data-task="scroll"]').classList.contains('is-done')).toBe(true);
-    expect(counter()).toBe('7/20');
+    expect(counter()).toBe('7/16');
 
     document.dispatchEvent(new CustomEvent('felt:activity-reordered', { detail: { sameRow: false, crossRow: true } }));
     expect(document.querySelector('[data-task="cross-row"]').classList.contains('is-done')).toBe(true);
     vi.advanceTimersByTime(450);
-    expect(counter()).toBe('8/20');
+    expect(counter()).toBe('8/16');
   });
 
-  it('steg 8, 9 og 10: opnar Fleire detaljar, validerer +2 dagar dato, scrollar ned og lukkar', () => {
+  it('steg 8 og 9: opnar Fleire detaljar, informerer om funnet og lukkar med Lat att', () => {
     vi.useFakeTimers();
     const adapter = createMockAdapter();
     startTour({ startAt: 7, adapter });
     expect(adapter.state.demoLocationEnsured).toBe(1);
 
-    // Steg 8
+    // Steg 8 (open-extra)
     document.getElementById('felt-btn-extra').click();
     vi.advanceTimersByTime(250);
-    expect(counter()).toBe('9/20');
+    expect(counter()).toBe('9/16');
 
-    // Steg 9: feil dato gir hint, riktig dato (+2 dagar) går vidare
-    const { iso: targetIso, date: targetDate } = expectedOffsetDate(2);
-    const { iso: wrongIso } = expectedOffsetDate(1);
-    expect(document.querySelector('.kt-body').textContent).toContain(targetDate);
-
-    const input = document.getElementById('extra-hide-until');
-    input.value = wrongIso;
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-    expect(document.querySelector('.kt-hint').hidden).toBe(false);
-    expect(counter()).toBe('9/20');
-
-    input.value = targetIso;
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-    vi.advanceTimersByTime(250);
-    expect(counter()).toBe('10/20');
-
-    // Steg 10: rull til botn og lukk modal
-    const scrollBody = document.getElementById('extra-fields-scroll-body');
+    // Steg 9: Fleire detaljar
     expect(document.querySelector('.kt-body').textContent).toBe(nn['tour.step.scroll-close-extra.body']);
-    scrollBody.scrollTop = 800;
-    scrollBody.dispatchEvent(new Event('scroll'));
-    expect(document.querySelector('.kt-body').textContent).toBe(nn['tour.step.scroll-close-extra.body_close']);
-
     document.getElementById('extra-fields-close-btn').click();
     vi.advanceTimersByTime(250);
-    expect(counter()).toBe('11/20');
+    expect(counter()).toBe('10/16');
   });
 
-  it('steg 11: trykk på aktivitetsknapp gjennomfører ekte registrering og går vidare til steg 12', () => {
+  it('steg 10: tvingar å registrera art ved å trykkja på snøggknapp', () => {
     vi.useFakeTimers();
     const adapter = createMockAdapter();
     const selectedSpecies = {
@@ -656,95 +638,73 @@ describe('omvisingas 20 steg og i18n', () => {
       });
     });
 
-    startTour({ startAt: 10, adapter });
-    expect(counter()).toBe('11/20');
+    startTour({ startAt: 9, adapter });
+    expect(counter()).toBe('10/16');
+    expect(document.querySelector('[data-kt="next"]').disabled).toBe(true);
     expect(adapter.state.registerObsPrepared).toBe(1);
     expect(adapter.state.selectedSpecies?.norwegianName).toBe('Blåmeis');
+
+    // Neste-knapp kan ikkje gå vidare utan registrering
+    clickBtn('next');
+    expect(counter()).toBe('10/16');
 
     actBtn.click();
     vi.advanceTimersByTime(160);
 
     expect(appState.observations).toHaveLength(1);
     expect(appState.observations[0].species.taxonName).toBe('Cyanistes caeruleus');
-    expect(counter()).toBe('12/20');
+    expect(counter()).toBe('11/16');
   });
 
-  it('steg 11–16: registrer demo-funn, opne liste med 20 artar, slett éin, rull til Send inn, slett lista', () => {
+  it('steg 10–12: registrer demo-funn, opne liste og vis oversyn over observasjonar og sending', () => {
     vi.useFakeTimers();
     const adapter = createMockAdapter();
-    startTour({ startAt: 10, adapter });
+    startTour({ startAt: 9, adapter });
     expect(adapter.state.demoSpeciesEnsured).toBe(1);
 
-    // Steg 11: observation:committed
+    // Steg 10: observation:committed
     document.dispatchEvent(new CustomEvent('observation:committed'));
     vi.advanceTimersByTime(250);
-    expect(counter()).toBe('12/20');
+    expect(counter()).toBe('11/16');
 
-    // Steg 12: opne liste
+    // Steg 11: opne liste
     adapter.openListSheet();
     document.querySelector('[data-felt-nav="list"]').click();
     vi.advanceTimersByTime(250);
-    expect(counter()).toBe('13/20');
+    expect(counter()).toBe('12/16');
     expect(adapter.state.demo20Populated).toBe(1);
-    expect(adapter.getObservationCount()).toBe(20);
 
     // Sperre mot ekte sending/innlogging under omvisinga
     document.getElementById('share-btn').click();
     expect(document.querySelector('.kt-hint').textContent).toBe(nn['tour.demo_send_blocked']);
 
-    // Steg 14: slett éin observasjon (20 -> 19)
-    clickBtn('next');
-    expect(counter()).toBe('14/20');
-    expect(document.querySelectorAll('.kt-ring')).toHaveLength(1);
-    adapter.setObsCount(19);
-    document.querySelector('#obs-list .delete-obs-btn').click();
-    vi.advanceTimersByTime(250);
-    expect(counter()).toBe('15/20');
-
-    // Steg 15: rullar automatisk til botnen og viser forklaringa med ein gong
-    const sheetBody = document.querySelector('#felt-sheet .felt-sheet-body');
-    expect(sheetBody.scrollTop).toBeGreaterThan(0);
+    // Steg 12: lyser opp liste og send-boks, Neste er aktiv
     expect(document.querySelector('[data-kt="next"]').disabled).toBe(false);
-    expect(document.querySelector('.kt-body').textContent).toBe(nn['tour.step.scroll-send.body_explain']);
+    expect(document.querySelector('.kt-body').textContent).toBe(nn['tour.step.scroll-send.body']);
     clickBtn('next');
-    expect(counter()).toBe('16/20');
-
-    // Steg 16: Tøm liste + stadfestingsmodal
-    const confirmModal = document.createElement('div');
-    confirmModal.id = 'clear-observations-confirm-modal';
-    confirmModal.innerHTML = '<button type="button" data-confirm-action="ok">Tøm lista</button>';
-    confirmModal.getBoundingClientRect = () => rect(20, 260, 350, 180);
-    confirmModal.querySelector('[data-confirm-action="ok"]').getBoundingClientRect = () => rect(200, 380, 150, 42);
-    document.body.appendChild(confirmModal);
-    document.getElementById('clear-btn').click();
-    vi.advanceTimersByTime(60);
-    expect(document.querySelector('.kt-body').textContent).toBe(nn['tour.step.clear-list.body_confirm']);
-
-    adapter.setObsCount(0);
-    confirmModal.querySelector('[data-confirm-action="ok"]').click();
-    vi.advanceTimersByTime(180);
-    expect(counter()).toBe('17/20');
+    expect(counter()).toBe('13/16');
   });
 
-  it('steg 17–20: tale-piler, opne Meny, Innstillingar-forklaring og fullføring gjenopprettar ekte data', () => {
+  it('steg 13–16: tale-piler, opne Meny, heile menyen opplyst og fullføring gjenopprettar ekte data', () => {
     vi.useFakeTimers();
     const adapter = createMockAdapter();
-    startTour({ startAt: 16, adapter });
-    expect(counter()).toBe('17/20');
+    startTour({ startAt: 12, adapter });
+    expect(counter()).toBe('13/16');
     expect(document.querySelectorAll('.kt-arrow-line')).toHaveLength(2);
 
     clickBtn('next');
-    expect(counter()).toBe('18/20');
+    expect(counter()).toBe('14/16');
 
     adapter.openMenuSheet();
     document.querySelector('[data-felt-nav="menu"]').click();
     vi.advanceTimersByTime(250);
-    expect(counter()).toBe('19/20');
+    expect(counter()).toBe('15/16');
+    expect(document.querySelector('.kt-body').textContent).toContain('Frå menyen finn du vegen til meir hjelp');
 
     clickBtn('next');
-    expect(counter()).toBe('20/20');
+    expect(counter()).toBe('16/16');
     expect(hasCompletedOnboarding()).toBe(true);
-    expect(document.querySelector('.kt-body').textContent).toBe('No er du klar! Hugs å sjekka ut fleire alternativ i innstillingane.');
+    expect(document.querySelector('.kt-body').textContent).toBe('Ferdig! Du er no klar til å ta i bruk appen.');
 
     const settingsLink = document.querySelector('#felt-sheet-body a[href="/settings.html"]');
     settingsLink.addEventListener('click', (e) => e.preventDefault());
@@ -758,7 +718,7 @@ describe('omvisingas 20 steg og i18n', () => {
     Object.defineProperty(window, 'innerWidth', { value: 360, configurable: true });
     Object.defineProperty(window, 'innerHeight', { value: 640, configurable: true });
     const adapter = createMockAdapter();
-    startTour({ startAt: 12, adapter }); // Steg 13 (demo-list)
+    startTour({ startAt: 11, adapter }); // Steg 12 (scroll-send)
     const card = document.querySelector('.kt-card');
     const top = parseFloat(card.style.top);
     const left = parseFloat(card.style.left);
@@ -784,10 +744,10 @@ describe('omvisingas 20 steg og i18n', () => {
     document.dispatchEvent(new CustomEvent(TOUR_START_EVENT));
     vi.advanceTimersByTime(1000);
     expect(isTourActive()).toBe(true);
-    expect(counter()).toBe('1/20');
+    expect(counter()).toBe('1/16');
   });
 
-  it('steg 10: held kortet øvst og heile dialogboksen udimma i fase A og fase B, med ring på rullekropp og Lat att, og ryddar stilar', () => {
+  it('steg 9: held kortet øvst og heile dialogboksen udimma, med ring på rullekropp og Lat att', () => {
     vi.useFakeTimers();
     const adapter = createMockAdapter();
     const extraModal = document.getElementById('extra-fields-modal');
@@ -795,8 +755,8 @@ describe('omvisingas 20 steg og i18n', () => {
     extraModal.style.alignItems = 'center';
     extraDialog.style.maxHeight = '85vh';
 
-    startTour({ startAt: 9, adapter });
-    expect(counter()).toBe('10/20');
+    startTour({ startAt: 8, adapter });
+    expect(counter()).toBe('9/16');
 
     const maskCoversDialog = () => {
       const dr = extraDialog.getBoundingClientRect();
@@ -809,7 +769,6 @@ describe('omvisingas 20 steg og i18n', () => {
       return cuts.some((c) => c.left <= dr.left && c.top <= dr.top && c.right >= dr.right && c.bottom >= dr.bottom);
     };
 
-    // Fase A: kortet øvst med data-place="above", dialogen plassert under kortet og udimma i SVG-maska
     const card = document.querySelector('.kt-card');
     expect(card.dataset.place).toBe('above');
     expect(parseFloat(card.style.top)).toBe(8);
@@ -818,60 +777,21 @@ describe('omvisingas 20 steg og i18n', () => {
     expect(parseFloat(extraDialog.style.maxHeight)).toBeGreaterThan(140);
     expect(maskCoversDialog()).toBe(true);
 
-    const ringsA = Array.from(document.querySelectorAll('.kt-ring'));
-    expect(ringsA).toHaveLength(1);
-    const ringATop = parseFloat(ringsA[0].style.top);
-    const ringABottom = ringATop + parseFloat(ringsA[0].style.height);
-    expect(ringABottom).toBeLessThan(786); // Ikkje botnmenyen
-
-    // Rull til botn -> Fase B: kortet held seg øvst, heile dialogen framleis udimma og klikkbar, berre 1 ring rundt Lat att
-    const scrollBody = document.getElementById('extra-fields-scroll-body');
-    scrollBody.scrollTop = 800;
-    scrollBody.dispatchEvent(new Event('scroll'));
-    vi.advanceTimersByTime(50);
-
-    expect(card.dataset.place).toBe('above');
-    expect(parseFloat(card.style.top)).toBe(8);
-    expect(maskCoversDialog()).toBe(true);
-
-    const blockersB = Array.from(document.querySelectorAll('.kt-blocker'));
-    expect(blockersB.some((b) => parseFloat(b.style.top) === 0 && parseFloat(b.style.height) <= 24)).toBe(true);
-
-    const ringsB = Array.from(document.querySelectorAll('.kt-ring'));
-    expect(ringsB).toHaveLength(1);
-    const ringBTop = parseFloat(ringsB[0].style.top);
-    const ringBHeight = parseFloat(ringsB[0].style.height);
-    expect(ringBTop).toBeGreaterThanOrEqual(750);
-    expect(ringBHeight).toBeLessThan(80);
+    const rings = Array.from(document.querySelectorAll('.kt-ring'));
+    expect(rings).toHaveLength(1);
 
     // Lukking av dialogen gjenopprettar inline-stilane på modal og dialogboks
     document.getElementById('extra-fields-close-btn').click();
     vi.advanceTimersByTime(200);
-    expect(counter()).toBe('11/20');
+    expect(counter()).toBe('10/16');
     expect(extraModal.style.alignItems).toBe('center');
     expect(extraDialog.style.marginTop).toBe('');
     expect(extraDialog.style.maxHeight).toBe('85vh');
   });
 
-  it('steg 9 -> 10 -> Førre tilbake til steg 9 held seg på 9/20 sjølv når datoen alt er sett', () => {
-    vi.useFakeTimers();
-    const adapter = createMockAdapter();
-    const { iso } = expectedOffsetDate(2);
-    document.getElementById('extra-hide-until').value = iso;
-
-    startTour({ startAt: 9, adapter });
-    expect(counter()).toBe('10/20');
-
-    clickBtn('prev');
-    vi.advanceTimersByTime(300);
-    expect(counter()).toBe('9/20');
-    expect(document.querySelector('#extra-fields-modal > div').style.marginTop).toBe('');
-  });
-
   it('held Liste/Send og Meny opne gjennom alle stega (med toggle-simulering som i felt-layout) og ryddar ved Førre', () => {
     vi.useFakeTimers();
     const adapter = createMockAdapter();
-    // Overstyr adapter til å bruka forceOpen-kontrakt slik real feltApi gjer
     let openKind = null;
     adapter.openListSheet = ({ forceOpen = true } = {}) => {
       const bd = document.getElementById('felt-sheet-backdrop');
@@ -905,99 +825,61 @@ describe('omvisingas 20 steg og i18n', () => {
       origClose();
     };
 
-    startTour({ startAt: 11, adapter }); // 12/20 open-list
+    startTour({ startAt: 10, adapter }); // 11/16 open-list
     expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(true);
 
     adapter.openListSheet({ forceOpen: false });
     document.dispatchEvent(new CustomEvent('felt:sheet-opened', { detail: { kind: 'list' } }));
     vi.advanceTimersByTime(150);
-    expect(counter()).toBe('13/20');
+    expect(counter()).toBe('12/16');
     expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(false);
     expect(document.getElementById('felt-sheet').classList.contains('is-list')).toBe(true);
 
-    // Gå tilbake til steg 12 -> arket blir lukka og hoppar ikkje tilbake til 13
+    // Gå tilbake til steg 11 -> arket blir lukka og hoppar ikkje tilbake til 12
     clickBtn('prev');
     vi.advanceTimersByTime(200);
-    expect(counter()).toBe('12/20');
+    expect(counter()).toBe('11/16');
     expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(true);
 
-    // Opne lista på nytt og gå gjennom 13, 14, 15, 16
+    // Opne lista på nytt og gå gjennom 12
     adapter.openListSheet({ forceOpen: false });
     document.dispatchEvent(new CustomEvent('felt:sheet-opened', { detail: { kind: 'list' } }));
     vi.advanceTimersByTime(150);
-    expect(counter()).toBe('13/20');
+    expect(counter()).toBe('12/16');
 
     clickBtn('next');
-    expect(counter()).toBe('14/20');
-    expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(false);
+    expect(counter()).toBe('13/16');
 
-    clickBtn('next');
-    expect(counter()).toBe('15/20');
-    expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(false);
-    expect(document.querySelector('.kt-badge').hidden).toBe(true);
-
-    clickBtn('next');
-    expect(counter()).toBe('16/20');
-    expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(false);
-
-    // Gå til steg 17 -> 16 med Førre -> repopulerer demo-lista og blir ståande på 16/20
-    adapter.setObsCount(0);
-    clickBtn('next');
-    expect(counter()).toBe('17/20');
-    clickBtn('prev');
-    vi.advanceTimersByTime(200);
-    expect(counter()).toBe('16/20');
-    expect(adapter.getObservationCount()).toBe(20);
-    expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(false);
-
-    // Gå til steg 18 (open-menu), opne Meny og gå vidare til 19 og 20
+    // Gå til steg 14 (open-menu), opne Meny og gå vidare til 15 og 16
     closeTour();
-    startTour({ startAt: 17, adapter });
-    expect(counter()).toBe('18/20');
+    startTour({ startAt: 13, adapter });
+    expect(counter()).toBe('14/16');
     adapter.openMenuSheet({ forceOpen: false });
     document.dispatchEvent(new CustomEvent('felt:sheet-opened', { detail: { kind: 'menu' } }));
     vi.advanceTimersByTime(150);
-    expect(counter()).toBe('19/20');
+    expect(counter()).toBe('15/16');
     expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(false);
     expect(document.getElementById('felt-sheet').classList.contains('is-menu')).toBe(true);
 
-    // Førre til steg 18 lukkar menyarket og blir ståande på 18
+    // Førre til steg 14 lukkar menyarket og blir ståande på 14
     clickBtn('prev');
     vi.advanceTimersByTime(200);
-    expect(counter()).toBe('18/20');
+    expect(counter()).toBe('14/16');
     expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(true);
 
-    // Opne meny og gå vidare til 19 og 20
+    // Opne meny og gå vidare til 15 og 16
     adapter.openMenuSheet({ forceOpen: false });
     document.dispatchEvent(new CustomEvent('felt:sheet-opened', { detail: { kind: 'menu' } }));
     vi.advanceTimersByTime(150);
-    expect(counter()).toBe('19/20');
+    expect(counter()).toBe('15/16');
     clickBtn('next');
-    expect(counter()).toBe('20/20');
+    expect(counter()).toBe('16/16');
     expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(false);
     expect(document.getElementById('felt-sheet').classList.contains('is-menu')).toBe(true);
     expect(document.querySelector('.kt-badge').hidden).toBe(true);
   });
 
-  it('steg 16: ryddar bort open stadfestingsdialog når brukaren går til Neste eller Førre', () => {
-    const adapter = createMockAdapter();
-    startTour({ startAt: 15, adapter });
-    expect(counter()).toBe('16/20');
-
-    const confirmModal = document.createElement('div');
-    confirmModal.id = 'clear-observations-confirm-modal';
-    const cancelSpy = vi.fn();
-    confirmModal.innerHTML = '<button type="button" data-confirm-action="cancel">Avbryt</button><button type="button" data-confirm-action="ok">Tøm</button>';
-    confirmModal.querySelector('[data-confirm-action="cancel"]').addEventListener('click', cancelSpy);
-    document.body.appendChild(confirmModal);
-
-    clickBtn('prev');
-    expect(counter()).toBe('15/20');
-    expect(cancelSpy).toHaveBeenCalledTimes(1);
-    expect(document.getElementById('clear-observations-confirm-modal')).toBeNull();
-  });
-
-  it('steg 15: klipper spotlight mot rulleområdet i arket og klemmer ikkje boksen til 140px ved høgt mål', () => {
+  it('steg 12: klipper spotlight mot rulleområdet i arket og klemmer ikkje boksen til 140px ved høgt mål', () => {
     const adapter = createMockAdapter();
     const sheetBody = document.querySelector('#felt-sheet .felt-sheet-body');
     const sendSection = document.querySelector('.section-handlinger');
@@ -1006,8 +888,8 @@ describe('omvisingas 20 steg og i18n', () => {
     // Simuler høg .section-handlinger som stikk over toppen av #felt-sheet-body
     sendSection.getBoundingClientRect = () => rect(12, 80, 366, 620);
 
-    startTour({ startAt: 14, adapter }); // Steg 15 (scroll-send)
-    expect(counter()).toBe('15/20');
+    startTour({ startAt: 11, adapter }); // Steg 12 (scroll-send)
+    expect(counter()).toBe('12/16');
     expect(document.querySelector('.kt-badge').hidden).toBe(true);
 
     const card = document.querySelector('.kt-card');
@@ -1055,16 +937,42 @@ describe('omvisingas 20 steg og i18n', () => {
     expect(document.querySelector('.kt-body').textContent).toBe(nn['tour.step.species-group.body']);
 
     lazyTrigger.click();
-    vi.advanceTimersByTime(40);
-    expect(document.querySelector('.kt-body').textContent).toBe(nn['tour.step.species-group.body_reorder']);
-
-    document.dispatchEvent(new CustomEvent('speciesgroup:reordered'));
     vi.advanceTimersByTime(150);
-    expect(counter()).toBe('3/20');
+    expect(counter()).toBe('3/16');
 
     document.dispatchEvent(new CustomEvent('speciesgroup:tour-selected', { detail: { groupId: '8' } }));
     vi.advanceTimersByTime(150);
-    expect(counter()).toBe('4/20');
+    expect(counter()).toBe('4/16');
     expect(lazyMenu.style.display).toBe('none');
+  });
+
+  it('steg 3 (pick-birds) har allowHoleInteraction, tillèt neste-knapp og går vidare ved direkte trykk på fuglar', () => {
+    vi.useFakeTimers();
+    const adapter = createMockAdapter();
+    const pickBirdsStep = TOUR_STEPS.find((s) => s.id === 'pick-birds');
+    expect(pickBirdsStep.force).toBe(false);
+    expect(pickBirdsStep.allowHoleInteraction).toBe(true);
+
+    startTour({ startAt: 2, adapter }); // Steg 3
+    expect(counter()).toBe('3/16');
+
+    // Neste-knapp er aktiv
+    const nextBtn = document.querySelector('[data-kt="next"]');
+    expect(nextBtn.disabled).toBe(false);
+
+    // Blocker dekker ikkje heile skjermen fordi holet er ope
+    const blockers = document.querySelectorAll('.kt-blocker');
+    // Ikkje eitt einaste panel som dekker 0,0,vw,vh
+    const fullScreenBlocker = Array.from(blockers).find(
+      (b) => b.style.width === `${window.innerWidth}px` && b.style.height === `${window.innerHeight}px`,
+    );
+    expect(fullScreenBlocker).toBeUndefined();
+
+    // Direkte trykk på fugle-elementet i menyen fører vidare til steg 4
+    const birdItem = document.querySelector('.species-group-menu-item[data-group-id="8"]');
+    expect(birdItem).toBeTruthy();
+    birdItem.click();
+    vi.advanceTimersByTime(150);
+    expect(counter()).toBe('4/16');
   });
 });

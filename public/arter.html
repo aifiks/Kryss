@@ -13,10 +13,10 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="darkreader-lock" />
     <title>Kryss – registrering til Artsobservasjoner</title>
-    <link rel="stylesheet" href="style.css?v=0.16.11" />
+    <link rel="stylesheet" href="style.css?v=0.16.15" />
   </head>
   <body class="page-report">
-    <script src="/js/theme.js?v=0.16.11"></script>
+    <script src="/js/theme.js?v=0.16.15"></script>
     <script>
       (function () {
         try {
@@ -65,6 +65,7 @@
             <button type="button" class="pill mode-pill" id="mode-pill" title="Klikk for å bytte mellom Felt og Etterregistrering" aria-label="Modus: Felt. Trykk for å bytte til Etterregistrering."><span id="mode-pill-text">Felt</span><span class="mode-pill-short" aria-hidden="true">Etterreg.</span><svg class="mode-pill-swap" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5h14"/><path d="M13.5 4.5 17.5 8.5 13.5 12.5"/><path d="M21 15.5H7"/><path d="M10.5 11.5 6.5 15.5 10.5 19.5"/></svg></button>
             <button type="button" class="pill offline-toggle-pill" id="offline-mode-toggle" title="Bytt mellom Online, Hybrid og Offline-modus" aria-pressed="mixed" aria-label="Nettverksmodus: Hybrid."><span id="offline-mode-toggle-text"></span></button>
           </div>
+          <button type="button" class="felt-top-btn" id="felt-hand-btn" aria-label="Tommelgrep: Høgre. Trykk for å byta til Venstre." title="Hand: Høgre">H</button>
           <div class="header-actions">
             <a href="/profil.html" id="ao-status-dot" class="ao-status-dot" aria-label="Ikke innlogget mot Artsobservasjoner. Trykk for å logge inn.">Logg inn</a>
             <a href="/artsobservasjoner.html#ao-messages-section" id="ao-mail-link" class="header-mail-link" style="display:none;color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; transition: all 0.2s; align-items: center;" title="Meldinger fra Artsobservasjoner" aria-label="Meldinger fra Artsobservasjoner" data-i18n-attr="title:index.mail_link_title,aria-label:index.mail_link_title">✉️<span id="ao-mail-badge-count" class="header-mail-badge"></span></a>
@@ -411,9 +412,9 @@
         </div><!-- /tablet-layout -->
       </div>
     </div>
-    <script type="module" src="/js/arter.js?v=0.16.11"></script>
-    <footer class="footer-credit">Versjon <span id="version">0.16.11</span>  |  <button type="button" id="force-update-btn" data-i18n="settings.update.btn" style="background:none;border:none;padding:0;font:inherit;font-size:inherit !important;line-height:inherit;color:var(--accent);cursor:pointer;">🔄 Hent nyeste versjon</button>  |  <a href="/om.html" style="color:var(--accent);text-decoration:none;">Om</a>  |  <a href="/changelog.html" style="color:var(--accent);text-decoration:none;">Endringslogg</a>  |  <a href="/feedback.html" data-i18n="index.feedback_link" style="color:var(--accent);text-decoration:none;">Gi tilbakemelding</a>  |  <a href="/vilkar.html" style="color:var(--accent);text-decoration:none;">Vilkår</a>  |  © 2026 Espen Bore Hollund</footer>
-    <script type="module" src="/js/force-update.js?v=0.16.11"></script>
+    <script type="module" src="/js/arter.js?v=0.16.15"></script>
+    <footer class="footer-credit">Versjon <span id="version">0.16.15</span>  |  <button type="button" id="force-update-btn" data-i18n="settings.update.btn" style="background:none;border:none;padding:0;font:inherit;font-size:inherit !important;line-height:inherit;color:var(--accent);cursor:pointer;">🔄 Hent nyeste versjon</button>  |  <a href="/om.html" style="color:var(--accent);text-decoration:none;">Om</a>  |  <a href="/changelog.html" style="color:var(--accent);text-decoration:none;">Endringslogg</a>  |  <a href="/feedback.html" data-i18n="index.feedback_link" style="color:var(--accent);text-decoration:none;">Gi tilbakemelding</a>  |  <a href="/vilkar.html" style="color:var(--accent);text-decoration:none;">Vilkår</a>  |  © 2026 Espen Bore Hollund</footer>
+    <script type="module" src="/js/force-update.js?v=0.16.15"></script>
 
     <!-- Modal: Medobservatører (delt JS i medobs-modal.js) -->
     <div id="medobs-modal" style="display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,0.5);align-items:center;justify-content:center;">
