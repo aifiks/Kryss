@@ -15,24 +15,28 @@
     <meta name="theme-color" content="#ffffff" />
     <meta name="color-scheme" content="light dark" />
     <meta name="darkreader-lock" />
-    <title>Kryss – rask artsregistrering til Artsobservasjoner</title>
-    <meta name="description" content="Rask digital feltnotatbok for artsobservasjoner. Registrer art, antall og aktivitet på sekunder – med enhåndsmodus og offline talesøk. Publiser rett til Artsobservasjoner.no." />
+    <title>Kryss – Enkel artsregistrering i felt</title>
+    <meta name="description" content="Registrer fuglar og natur raskt i felt med kart, fellesturar og krysselister." />
     <link rel="canonical" href="https://kryss.ifix.no/" />
     <script type="application/ld+json">
-      {"@context":"https://schema.org","@type":"WebApplication","name":"Kryss","url":"https://kryss.ifix.no/","applicationCategory":"UtilitiesApplication","operatingSystem":"iOS, Android, nettleser","inLanguage":"nb","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"NOK"},"description":"Gratis app for å registrere artsobservasjoner i felt og sende dem rett til Artsobservasjoner.no. Virker uten dekning."}
+      {"@context":"https://schema.org","@type":"WebApplication","name":"Kryss","url":"https://kryss.ifix.no/","applicationCategory":"UtilitiesApplication","operatingSystem":"iOS, Android, nettleser","inLanguage":"nb","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"NOK"},"description":"Registrer fuglar og natur raskt i felt med kart, fellesturar og krysselister."}
     </script>
     <!-- Deling på sosiale medier -->
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://kryss.ifix.no/" />
     <meta property="og:site_name" content="Kryss" />
     <meta property="og:locale" content="nb_NO" />
-    <meta property="og:url" content="https://kryss.ifix.no/" />
-    <meta property="og:title" content="Kryss – rask artsregistrering til Artsobservasjoner" />
-    <meta property="og:description" content="Registrer art, antall og aktivitet på sekunder – med enhåndsmodus og offline talesøk. Fungerer offline." />
-    <meta property="og:image" content="https://kryss.ifix.no/img/og-image.png?v=kryss-1" />
+    <meta property="og:title" content="Kryss – Enkel artsregistrering i felt" />
+    <meta property="og:description" content="Registrer fuglar og natur raskt i felt med kart, fellesturar og krysselister." />
+    <meta property="og:image" content="https://kryss.ifix.no/og-kryss.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Kryss – enkel artsregistrering i felt" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="stylesheet" href="style.css?v=0.16.10" />
+    <meta name="twitter:title" content="Kryss – Enkel artsregistrering i felt" />
+    <meta name="twitter:description" content="Registrer fuglar og natur raskt i felt med kart, fellesturar og krysselister." />
+    <meta name="twitter:image" content="https://kryss.ifix.no/og-kryss.jpg" />
+    <link rel="stylesheet" href="style.css?v=0.16.11" />
     <script>
       // Husk valgt artsgruppe (f.eks. pattedyr) ved navigering til undersider og tilbake til /
       (function () {
@@ -52,7 +56,7 @@
     </script>
   </head>
   <body class="page-report">
-    <script src="/js/theme.js?v=0.16.10"></script>
+    <script src="/js/theme.js?v=0.16.11"></script>
     <script>
       (function () {
         try {
@@ -661,13 +665,13 @@
       </div>
 
     </div>
-    <script type="module" src="/js/main.js?v=0.16.10"></script>
+    <script type="module" src="/js/main.js?v=0.16.11"></script>
     <script type="module">
       // Registrer Service Worker for offline-støtte.
       // Versjonert URL: Cloudflare overstyrer origin sin max-age=300 med 4 timer, så
       // en endret /sw.js kan bli liggende i edge-cachen og aldri nå installerte apper.
       // Bruk inline versjon her: /js/version.js kan selv være cachet i gammel versjon.
-      const VERSION = '0.16.10';
+      const VERSION = '0.16.11';
       if ('serviceWorker' in navigator) {
         const hadController = Boolean(navigator.serviceWorker.controller);
         navigator.serviceWorker.register(`/sw.js?v=${VERSION}`, { updateViaCache: 'none' }).catch(() => {});
@@ -691,9 +695,9 @@
       }
     </script>
     <footer class="footer-credit">Versjon <span id="version"></span>  |  <button type="button" id="force-update-btn" data-i18n="settings.update.btn" style="background:none;border:none;padding:0;font:inherit;font-size:inherit !important;line-height:inherit;color:var(--accent);cursor:pointer;">🔄 Hent nyeste versjon</button>  |  <a href="/om.html" style="color:var(--accent);text-decoration:none;">Om</a>  |  <a href="/changelog.html" style="color:var(--accent);text-decoration:none;">Endringslogg</a>  |  <a href="/feedback.html" data-i18n="index.feedback_link" style="color:var(--accent);text-decoration:none;">Gi tilbakemelding</a>  |  <a href="/vilkar.html" style="color:var(--accent);text-decoration:none;">Vilkår</a>  |  © 2026 Espen Bore Hollund</footer>
-    <script type="module" src="/js/force-update.js?v=0.16.10"></script>
+    <script type="module" src="/js/force-update.js?v=0.16.11"></script>
     <script type="module">
-      const VERSION = '0.16.10';
+      const VERSION = '0.16.11';
       document.getElementById('version').textContent = VERSION;
     </script>
 
