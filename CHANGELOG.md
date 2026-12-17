@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.16.17] - 2026-12-17
+### Endra
+- **Oppdatert delingsbilete for sosiale medium:** Bytte ut `/og-kryss.jpg` (1200×630) med ny reklameplakat for lenkjedeling i Messenger, Facebook og andre tenester.
+
 ## [0.16.16] - 2026-12-17
 ### Lagt til
 - **Konfetti på siste steg i omvisinga:** Når steg 16 («Ferdig!») dukkar opp i omvisinga, fell det konfetti over skjermen på same måte som ved feiring av ein sjeldsynt art.
