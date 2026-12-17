@@ -173,16 +173,48 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.16.4" />
+    <link rel="stylesheet" href="/style.css?v=0.16.6" />
   </head>
   <body>
-    <script src="/js/theme.js?v=0.16.4"></script>
+    <script src="/js/theme.js?v=0.16.6"></script>
     <div class="shell">
       <div class="card">
         <header>
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.16.6</span>
+            <span class="version-date">2026-12-17</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li><strong>Dra-og-slepp av artsgrupper på iPad:</strong> Artsgruppemenyen handterer no touch-hendingar (<code>touchstart</code>, <code>touchmove</code> og <code>touchend</code>) direkte utan at iPadOS Safari avbryt dra-gesten med <code>pointercancel</code>, vertikal rulling eller innebygd lenkedrag.</li>
+            <li><strong>Ingen merking av tekst eller GUI-element ved langtrykk:</strong> Rapporteringsskjermen og «Liste / Send» hindrar no merking av tekst, lenkjeførehandsvising og nettlesarmeny ved langtrykk på knappar, tabellar og andre GUI-element, medan vanlege skrivefelt framleis kan redigerast.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.16.5</span>
+            <span class="version-date">2026-12-17</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li><strong>Varm/kald-indikator i opptaksdiagnosen:</strong> Debug-linja for siste opptak under Innstillingar viser no <code>mik: varm</code> eller <code>mik: kald</code> ved sidan av tid, peak, rms og blob-storleik.</li>
+          </ul>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li><strong>Varm mikrofonstraum i registreringsbiletet:</strong> Når brukaren først har starta taleopptak (eller alt har gitt mikrofonløyve), blir <code>MediaStream</code> halden varm og gjenbrukt mellom klipp for å unngå kald oppstart, og blir straks frigjord ved <code>visibilitychange</code> (<code>hidden</code>), <code>pagehide</code> og navigasjon vekk (med trygg gjenoppvarming når brukaren vender tilbake).</li>
+            <li><strong>350 ms post-roll og 200 ms padding til NB-Whisper:</strong> Ved stopp går UI umiddelbart til «Tolkar…» medan opptaket ventar 350 ms før <code>stop()</code> (kan avbrytast reint ved nytt opptak), og stillheitsfilteret legg til 200 ms stillheit før og etter talen før sending til Whisper-workeren.</li>
+          </ul>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li><strong>Tryggare <code>getUserMedia</code>-oppsett:</strong> Oppheld <code>echoCancellation: false</code>, <code>noiseSuppression: false</code>, <code>autoGainControl: true</code> og <code>channelCount: 1</code> med fallback til <code>{ audio: true }</code> dersom nettlesaren avviser constraints, og handterer <code>track.onended</code> sømlaust.</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">

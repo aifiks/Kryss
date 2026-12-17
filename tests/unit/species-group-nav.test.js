@@ -535,4 +535,82 @@ describe('species-group-nav – artsgruppemeny utan unødig rulling', () => {
       }
     }
   });
+
+  it('støttar iPad-touch dra-og-slepp på lenkje-artsgrupper sjølv om nettlesaren sender pointercancel', async () => {
+    vi.useFakeTimers();
+    try {
+      const vibrateMock = vi.fn(() => true);
+      Object.defineProperty(navigator, 'vibrate', { value: vibrateMock, configurable: true });
+
+      currentMockGroups = [
+        { id: '8', nameNb: 'Fugler', nameNn: 'Fuglar', icon: '🦉', enabled: true },
+        { id: '9', nameNb: 'Amfibier og reptiler', nameNn: 'Amfibium og reptil', icon: '🐸', enabled: true },
+        { id: '1', nameNb: 'Karplanter', nameNn: 'Karplantar', icon: '🌿', enabled: true },
+      ];
+      const navigateMock = vi.fn();
+      triggerBtn.getBoundingClientRect = () => ({
+        top: 12, bottom: 56, left: 316, right: 360, width: 44, height: 44,
+      });
+
+      await initArtsgruppeVelger({ currentGroupId: '8', triggerBtn, iconEl, navigate: navigateMock });
+      triggerBtn.click();
+
+      const menu = document.querySelector('.species-group-menu');
+      const items = menu.querySelectorAll('.species-group-menu-item[data-group-id]');
+      expect(items[0].tagName).toBe('A');
+      expect(Array.from(items).map((el) => el.dataset.groupId)).toEqual(['8', '9', '1']);
+      expect(menu.dataset.scrollable).toBe('false');
+
+      items[0].getBoundingClientRect = () => ({ left: 10, right: 200, top: 60, bottom: 104, width: 190, height: 44 });
+      items[1].getBoundingClientRect = () => ({ left: 10, right: 200, top: 106, bottom: 150, width: 190, height: 44 });
+      items[2].getBoundingClientRect = () => ({ left: 10, right: 200, top: 152, bottom: 196, width: 190, height: 44 });
+
+      const dispatchTouch = (target, type, clientX, clientY, identifier = 7) => {
+        const ev = new Event(type, { bubbles: true, cancelable: true });
+        const touchObj = { identifier, clientX, clientY, target };
+        ev.touches = type === 'touchend' || type === 'touchcancel' ? [] : [touchObj];
+        ev.changedTouches = [touchObj];
+        target.dispatchEvent(ev);
+        return ev;
+      };
+
+      // 1. Finger ned på '1' (Karplantar) + Safari pointerdown/pointercancel med pointerType='touch'
+      dispatchTouch(items[2], 'touchstart', 50, 170, 7);
+      const safariPointerDown = new Event('pointerdown', { bubbles: true });
+      safariPointerDown.pointerType = 'touch';
+      safariPointerDown.pointerId = 99;
+      items[2].dispatchEvent(safariPointerDown);
+
+      vi.advanceTimersByTime(460);
+      expect(menu.classList.contains('is-reordering')).toBe(true);
+      expect(document.querySelector('.species-group-item-floating')).not.toBeNull();
+
+      // iPadOS Safari kan avbryta peikaren ved loddrett rørsle – det skal IKKJE stoppa touch-drainga
+      const safariPointerCancel = new Event('pointercancel', { bubbles: true });
+      safariPointerCancel.pointerType = 'touch';
+      safariPointerCancel.pointerId = 99;
+      window.dispatchEvent(safariPointerCancel);
+      expect(menu.classList.contains('is-reordering')).toBe(true);
+
+      // 2. Dra fingeren opp over '8' (Fuglar) -> preventDefault på touchmove + flytt i DOM
+      const moveEv = dispatchTouch(window, 'touchmove', 50, 75, 7);
+      expect(moveEv.defaultPrevented).toBe(true);
+
+      // 3. Slepp fingeren -> lagra ny rekkjefølgje og avslutt utan å navigera
+      dispatchTouch(window, 'touchend', 50, 75, 7);
+      expect(JSON.parse(localStorage.getItem(ORDER_SPECIES_GROUPS_KEY))).toEqual(['1', '8', '9']);
+      expect(menu.classList.contains('is-reordering')).toBe(false);
+
+      const postDragClick = new MouseEvent('click', { bubbles: true, cancelable: true });
+      items[2].dispatchEvent(postDragClick);
+      expect(postDragClick.defaultPrevented).toBe(true);
+      expect(navigateMock).not.toHaveBeenCalled();
+
+      const layoutCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/3-layout.css'), 'utf-8');
+      expect(layoutCss).toContain('.species-group-menu[data-scrollable="false"] .species-group-menu-item');
+      expect(layoutCss).toContain('-webkit-user-drag: none;');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

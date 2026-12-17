@@ -86,10 +86,10 @@ import {
 import { hentAoMeldinger, totalAoMeldinger } from './ao-messages.js?v=v1.75.5';
 import { checkRarity } from './rarity.js';
 import { fyllArtsgruppeSkjema, artsgruppeVisningsnavn } from './gruppe-skjema.js?v=v1.75.5';
-import { initArtsgruppeVelger, urlForArtsgruppe } from './species-group-nav.js?v=0.16.3';
+import { initArtsgruppeVelger, urlForArtsgruppe } from './species-group-nav.js?v=0.16.6';
 import { getActiveSearchGroupIds } from './species-group-prefs.js?v=0.10.0';
-import { initTale } from './tale.js?v=0.16.4';
-import { initFeltLayout } from './felt-layout.js?v=0.15.1';
+import { initTale } from './tale.js?v=0.16.5';
+import { initFeltLayout } from './felt-layout.js?v=0.16.6';
 import { initOnboardingTour } from './onboarding-tour.js?v=0.16.3';
 import { hentAktivFellestur, forlatFellestur } from './fellestur-client.js';
 import { lastSpeil } from './fellestur-sync.js';

@@ -115,6 +115,7 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
   let menuDragState = null;
   let suppressNextMenuClick = false;
   let menuAutoScrollRaf = null;
+  let lastTouchEndAt = 0;
 
   function prefersReducedMotion() {
     return (
@@ -136,6 +137,11 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
     isMenuReordering = true;
     menuEl.classList.add('is-reordering');
     menuEl.dataset.reordering = 'true';
+    // Lås vertikal rulling når alle punkta allereie får plass så iPadOS Safari
+    // ikkje stel vertikal dra-gest til rulling.
+    if (menuEl.dataset.scrollable === 'false') {
+      menuEl.style.overflowY = 'hidden';
+    }
     utlosFlytteVibrasjon(FLYTT_VIBRASJON_MS);
   }
 
@@ -148,6 +154,7 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
     if (menuEl) {
       menuEl.classList.remove('is-reordering');
       delete menuEl.dataset.reordering;
+      menuEl.style.overflowY = 'auto';
     }
   }
 
@@ -315,7 +322,7 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
       suppressNextMenuClick = true;
       setTimeout(() => {
         suppressNextMenuClick = false;
-      }, 250);
+      }, 350);
       if (commitReorder && changed) {
         saveDomMenuOrder(listEl);
         exitMenuReorderMode();
@@ -476,7 +483,7 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
           row.style.cssText =
             'display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 10px;' +
             'box-sizing:border-box;border-radius:7px;line-height:1.2;cursor:pointer;user-select:none;' +
-            '-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y;' +
+            '-webkit-user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none;user-drag:none;' +
             'color:var(--color-text, var(--text, #e5e7eb));font-size:0.94rem;' +
             (isChecked ? 'background:var(--color-accent-soft, var(--accent-soft, rgba(59,130,246,0.18)));font-weight:600;' : '');
 
@@ -489,6 +496,10 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
 
           cb.addEventListener('change', (e) => {
             e.stopPropagation();
+            if (isMenuReordering || suppressNextMenuClick) {
+              cb.checked = !cb.checked;
+              return;
+            }
             const res = toggleCheckedSpeciesGroup(itemGid, enabledGroups, gid);
             if (!res.changed) {
               // Siste hake kan ikkje fjernast
@@ -520,7 +531,7 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
           item.style.cssText =
             'display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 10px;' +
             'box-sizing:border-box;border-radius:7px;text-decoration:none;line-height:1.2;' +
-            'user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y;' +
+            'user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none;user-drag:none;' +
             'color:var(--color-text, var(--text, #e5e7eb));font-size:0.94rem;' +
             (erAktiv ? 'background:var(--color-accent-soft, var(--accent-soft, rgba(59,130,246,0.18)));font-weight:600;' : '');
           item.textContent = `${g.icon || '🌿'} ${artsgruppeVisningsnavn(g, nn)}`;
@@ -791,6 +802,7 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
       'display:none;position:fixed;z-index:2000;min-width:210px;max-width:calc(100vw - 16px);' +
       'overflow-y:auto;overscroll-behavior:contain;' +
       '-webkit-overflow-scrolling:touch;padding:6px;border-radius:10px;box-sizing:border-box;' +
+      'user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;' +
       'background:var(--color-card-bg, var(--card-bg, #0f172a));' +
       'border:1px solid var(--border-color-medium, var(--border, rgba(148,163,184,0.28)));' +
       'box-shadow:var(--shadow-md, 0 12px 28px rgba(0,0,0,0.45));';
@@ -813,7 +825,7 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
     }, true);
 
     listEl.addEventListener('contextmenu', (e) => {
-      if (e.target.closest('.species-group-menu-item')) {
+      if (e.target.closest('.species-group-menu-item') || menuEl.contains(e.target)) {
         e.preventDefault();
       }
     });
@@ -824,22 +836,21 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
       }
     });
 
-    listEl.addEventListener('pointerdown', (e) => {
-      if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
-      const itemEl = e.target.closest('.species-group-menu-item[data-group-id]');
-      if (!itemEl || !listEl.contains(itemEl)) return;
-      // Må ha minst to synlege grupper for å kunna endra rekkjefølgje
-      if (listEl.querySelectorAll('.species-group-menu-item[data-group-id]').length < 2) return;
-
+    function beginMenuPress(source, clientX, clientY, itemEl, idOpts = {}) {
+      if (menuDragState) {
+        clearTimeout(menuDragState.holdTimer);
+      }
       menuDragState = {
-        pointerId: e.pointerId,
-        pointerType: e.pointerType || 'mouse',
+        source,
+        touchId: idOpts.touchId ?? null,
+        pointerId: idOpts.pointerId ?? null,
+        pointerType: idOpts.pointerType || (source === 'touch' ? 'touch' : 'mouse'),
         itemEl,
         listEl,
-        startX: e.clientX,
-        startY: e.clientY,
-        lastClientX: e.clientX,
-        lastClientY: e.clientY,
+        startX: clientX,
+        startY: clientY,
+        lastClientX: clientX,
+        lastClientY: clientY,
         active: false,
         changed: false,
         floatingClone: null,
@@ -847,6 +858,134 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
         cloneStartTop: 0,
         holdTimer: null,
       };
+    }
+
+    function moveMenuDrag(clientX, clientY, e) {
+      if (!menuDragState) return;
+      menuDragState.lastClientX = clientX;
+      menuDragState.lastClientY = clientY;
+      const dx = clientX - menuDragState.startX;
+      const dy = clientY - menuDragState.startY;
+      if (!menuDragState.active) {
+        const tol = menuDragState.source === 'touch' || menuDragState.pointerType === 'touch'
+          ? 10
+          : MENU_MOVE_TOLERANCE_PX;
+        if (Math.hypot(dx, dy) > tol) {
+          clearTimeout(menuDragState.holdTimer);
+          menuDragState.holdTimer = null;
+          menuDragState = null;
+        }
+        return;
+      }
+
+      if (e && e.cancelable !== false) {
+        e.preventDefault();
+      }
+      if (menuDragState.floatingClone) {
+        menuDragState.floatingClone.style.left = `${menuDragState.cloneStartLeft + dx}px`;
+        menuDragState.floatingClone.style.top = `${menuDragState.cloneStartTop + dy}px`;
+      }
+
+      const hitEl = findMenuItemAtPoint(menuDragState.listEl, clientX, clientY, menuDragState.itemEl);
+      if (hitEl && swapMenuItemsWithFlip(menuDragState.listEl, menuDragState.itemEl, hitEl)) {
+        menuDragState.changed = true;
+      }
+
+      if (menuAutoScrollRaf === null && typeof requestAnimationFrame === 'function' && menuEl) {
+        const rect = menuEl.getBoundingClientRect();
+        if (
+          menuEl.scrollHeight > menuEl.clientHeight &&
+          (clientY < rect.top + MENU_EDGE_SCROLL_PX || clientY > rect.bottom - MENU_EDGE_SCROLL_PX)
+        ) {
+          menuAutoScrollRaf = requestAnimationFrame(runMenuAutoScroll);
+        }
+      }
+    }
+
+    // --- Touch-handtering (iPadOS Safari / mobil) ---
+    // Me brukar touchstart/touchmove/touchend direkte for touch i staden for
+    // pointer-hendingar, fordi iPadOS Safari sender pointercancel når ein dreg
+    // loddrett på ei lenkje (<a href>) inni ein scrollbar behaldar.
+    listEl.addEventListener('touchstart', (e) => {
+      if (!e.touches || e.touches.length !== 1) {
+        if (menuDragState && !menuDragState.active) {
+          clearTimeout(menuDragState.holdTimer);
+          menuDragState = null;
+        }
+        return;
+      }
+      const touch = e.touches[0];
+      const itemEl =
+        (e.target && typeof e.target.closest === 'function'
+          ? e.target.closest('.species-group-menu-item[data-group-id]')
+          : null) ||
+        findMenuItemAtPoint(listEl, touch.clientX, touch.clientY, null);
+      if (!itemEl || !listEl.contains(itemEl)) return;
+      if (listEl.querySelectorAll('.species-group-menu-item[data-group-id]').length < 2) return;
+
+      beginMenuPress('touch', touch.clientX, touch.clientY, itemEl, {
+        touchId: touch.identifier,
+        pointerType: 'touch',
+      });
+
+      if (isMenuReordering) {
+        if (e.cancelable) e.preventDefault();
+        startMenuFloatingDrag(menuDragState);
+      } else {
+        menuDragState.holdTimer = setTimeout(() => {
+          if (!menuDragState) return;
+          enterMenuReorderMode();
+          startMenuFloatingDrag(menuDragState);
+        }, MENU_LONG_PRESS_MS);
+      }
+    }, { passive: false });
+
+    const findMatchingTouch = (touchList, touchId) => {
+      if (!touchList || touchList.length === 0) return null;
+      if (touchId == null) return touchList[0];
+      for (let i = 0; i < touchList.length; i += 1) {
+        if (touchList[i].identifier === touchId) return touchList[i];
+      }
+      return null;
+    };
+
+    window.addEventListener('touchmove', (e) => {
+      if (!menuDragState || menuDragState.source !== 'touch') return;
+      const touch = findMatchingTouch(e.touches, menuDragState.touchId) ||
+        findMatchingTouch(e.changedTouches, menuDragState.touchId);
+      if (!touch) return;
+      moveMenuDrag(touch.clientX, touch.clientY, e);
+    }, { passive: false });
+
+    const handleTouchEnd = (e, commitReorder) => {
+      lastTouchEndAt = Date.now();
+      if (!menuDragState || menuDragState.source !== 'touch') return;
+      if (menuDragState.touchId != null && e.changedTouches && e.changedTouches.length > 0) {
+        const matched = findMatchingTouch(e.changedTouches, menuDragState.touchId);
+        if (!matched) return;
+      }
+      if (menuDragState.active && e.cancelable) {
+        e.preventDefault();
+      }
+      finishMenuDrag(commitReorder);
+    };
+    window.addEventListener('touchend', (e) => handleTouchEnd(e, true), { passive: false });
+    window.addEventListener('touchcancel', (e) => handleTouchEnd(e, false));
+
+    // --- Mus / penn (desktop og testar) ---
+    listEl.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') return;
+      if (e.pointerType === 'mouse' && Date.now() - lastTouchEndAt < 500) return;
+      if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+      const itemEl = e.target.closest('.species-group-menu-item[data-group-id]');
+      if (!itemEl || !listEl.contains(itemEl)) return;
+      // Må ha minst to synlege grupper for å kunna endra rekkjefølgje
+      if (listEl.querySelectorAll('.species-group-menu-item[data-group-id]').length < 2) return;
+
+      beginMenuPress('pointer', e.clientX, e.clientY, itemEl, {
+        pointerId: e.pointerId,
+        pointerType: e.pointerType || 'mouse',
+      });
 
       if (isMenuReordering) {
         e.preventDefault();
@@ -888,51 +1027,24 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
       }
     });
 
-    window.addEventListener('touchmove', (e) => {
-      if (menuDragState && menuDragState.active) {
-        e.preventDefault();
-      }
-    }, { passive: false });
-
     window.addEventListener('pointermove', (e) => {
-      if (!menuDragState || e.pointerId !== menuDragState.pointerId) return;
-      menuDragState.lastClientX = e.clientX;
-      menuDragState.lastClientY = e.clientY;
-      const dx = e.clientX - menuDragState.startX;
-      const dy = e.clientY - menuDragState.startY;
-      if (!menuDragState.active) {
-        const tol = menuDragState.pointerType === 'touch' ? 10 : MENU_MOVE_TOLERANCE_PX;
-        if (Math.hypot(dx, dy) > tol) {
-          clearTimeout(menuDragState.holdTimer);
-          menuDragState.holdTimer = null;
-        }
-        return;
-      }
-
-      e.preventDefault();
-      if (menuDragState.floatingClone) {
-        menuDragState.floatingClone.style.left = `${menuDragState.cloneStartLeft + dx}px`;
-        menuDragState.floatingClone.style.top = `${menuDragState.cloneStartTop + dy}px`;
-      }
-
-      const hitEl = findMenuItemAtPoint(menuDragState.listEl, e.clientX, e.clientY, menuDragState.itemEl);
-      if (hitEl && swapMenuItemsWithFlip(menuDragState.listEl, menuDragState.itemEl, hitEl)) {
-        menuDragState.changed = true;
-      }
-
-      if (menuAutoScrollRaf === null && typeof requestAnimationFrame === 'function' && menuEl) {
-        const rect = menuEl.getBoundingClientRect();
-        if (
-          menuEl.scrollHeight > menuEl.clientHeight &&
-          (e.clientY < rect.top + MENU_EDGE_SCROLL_PX || e.clientY > rect.bottom - MENU_EDGE_SCROLL_PX)
-        ) {
-          menuAutoScrollRaf = requestAnimationFrame(runMenuAutoScroll);
-        }
-      }
+      if (e.pointerType === 'touch') return;
+      if (!menuDragState || menuDragState.source !== 'pointer' || e.pointerId !== menuDragState.pointerId) return;
+      moveMenuDrag(e.clientX, e.clientY, e);
     });
 
-    window.addEventListener('pointerup', () => finishMenuDrag(true));
-    window.addEventListener('pointercancel', () => finishMenuDrag(false));
+    window.addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'touch') return;
+      if (!menuDragState || menuDragState.source !== 'pointer') return;
+      if (menuDragState.pointerId != null && e.pointerId != null && e.pointerId !== menuDragState.pointerId) return;
+      finishMenuDrag(true);
+    });
+    window.addEventListener('pointercancel', (e) => {
+      if (e.pointerType === 'touch') return;
+      if (!menuDragState || menuDragState.source !== 'pointer') return;
+      if (menuDragState.pointerId != null && e.pointerId != null && e.pointerId !== menuDragState.pointerId) return;
+      finishMenuDrag(false);
+    });
 
     const footerEl = document.createElement('div');
     footerEl.className = 'species-group-menu-footer';
@@ -946,6 +1058,7 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
     customizeBtn.style.cssText =
       'display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 10px;' +
       'box-sizing:border-box;border:0;border-radius:7px;background:transparent;cursor:pointer;' +
+      'user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;' +
       'text-align:left;font:inherit;font-size:0.92rem;font-weight:500;' +
       'color:var(--color-muted, var(--muted, #94a3b8));';
     customizeBtn.addEventListener('click', (e) => {
@@ -961,6 +1074,8 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
     // element som stoppar bobling eller manglar click-bobling på mobil lukkar menyen.
     const handleOutsidePress = (e) => {
       if (!menuEl || menuEl.style.display === 'none') return;
+      if (menuDragState || suppressNextMenuClick) return;
+      if (e.type === 'pointerdown' && e.pointerType === 'mouse' && Date.now() - lastTouchEndAt < 500) return;
       const rawTarget = e.target;
       const node = rawTarget && rawTarget.nodeType === 3 ? rawTarget.parentNode : rawTarget;
       if (document.body?.dataset?.kryssTour === '1' && node?.closest?.('#kryss-tour')) return;
@@ -1040,7 +1155,10 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
     const maxH = isTour ? Math.min(availableH, Math.max(150, Math.round(vh * 0.44))) : availableH;
     menu.style.maxHeight = `${maxH}px`;
     menu.style.right = `${Math.max(8, Math.round(vw - rect.right))}px`;
+    menu.style.overflowY = 'auto';
     menu.style.display = 'block';
+    const needsScroll = (menu.scrollHeight || 0) > (menu.clientHeight || 0) + 2;
+    menu.dataset.scrollable = needsScroll ? 'true' : 'false';
     triggerBtn.setAttribute('aria-expanded', 'true');
 
     const activeItem = menu.querySelector('[aria-current="page"], .is-active');

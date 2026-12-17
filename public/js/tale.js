@@ -14,7 +14,7 @@
 import * as speciesOffline from './species_offline.js?v=v1.75.5';
 import { sokArter } from './species-search.js?v=v1.75.5';
 import { t } from './i18n.js?v=v1.75.5';
-import { createAudioRecorder, AudioRecorderError } from './audio-recorder.js?v=0.8.16';
+import { createAudioRecorder, AudioRecorderError } from './audio-recorder.js?v=0.16.5';
 import {
   isWhisperModelReady,
   transcribeAudioWithWhisper,
@@ -811,18 +811,23 @@ export function initTale(ctx) {
     ? (window.SpeechRecognition || window.webkitSpeechRecognition || null)
     : null;
 
+  const POST_ROLL_MS = Number.isFinite(ctx?.postRollMs) ? Math.max(0, ctx.postRollMs) : 350;
+
   let aktivKnapp = knapper[0];
   let aktivFelt = aktivKnapp?.dataset?.taleFelt || 'art';
   let aktivGjenkjenning = null;
   let stoppTimer = null;
+  let postRollTimer = null;
   let whisperOpptakPaagaar = false;
   let whisperStartPending = false;
+  let whisperPostRollPending = false;
   let whisperTenker = false;
   let pointerDownAt = 0;
   let pendingReleaseAction = null;
   let ignorerKlikkTil = 0;
   let lastVoiceSpeciesContext = null;
   let suppressNextLearning = false;
+  let taleCleanedUp = false;
 
   initSpeechLearningSync();
 
@@ -867,6 +872,7 @@ export function initTale(ctx) {
 
   const recorder = createAudioRecorder({
     maxDurationSec: MAKS_SEK,
+    keepStreamWarm: true,
     onAutoStop: (resultPromise) => {
       void behandleWhisperResultat(resultPromise, aktivFelt);
     },
@@ -1761,10 +1767,36 @@ export function initTale(ctx) {
     ];
   }
 
+  function clearPostRollTimer() {
+    if (postRollTimer !== null) {
+      clearTimeout(postRollTimer);
+      postRollTimer = null;
+    }
+  }
+
+  function avbrytPostRoll({ cancelRecorder = true, resetUi = true } = {}) {
+    clearPostRollTimer();
+    const wasPending = whisperPostRollPending;
+    whisperPostRollPending = false;
+    if (wasPending) {
+      whisperTenker = false;
+      if (cancelRecorder && recorder.isRecording()) {
+        recorder.cancel();
+      }
+      if (resetUi) {
+        settTilstand('klar');
+        skjulBoble();
+      }
+    }
+    return wasPending;
+  }
+
   /**
    * Kjører NB-Whisper på ferdig 16 kHz mono lydopptak i Web Worker.
    */
   async function behandleWhisperResultat(resultPromise, felt) {
+    clearPostRollTimer();
+    whisperPostRollPending = false;
     whisperOpptakPaagaar = false;
     whisperStartPending = false;
     pendingReleaseAction = null;
@@ -1859,13 +1891,14 @@ export function initTale(ctx) {
       settTilstand('klar');
 
       const trimmed = String(text || '').trim();
+      const micTag = recDiag?.micState || (recDiag?.micWarm ? 'varm' : 'kald');
       if (!trimmed) {
         writeLastRecordingDiagnostics({
           ...(recDiag && typeof recDiag === 'object' ? recDiag : {}),
           error: 'whisper_empty',
         });
         console.info(
-          `[Kryss Tale] ${device} (${dtype}, ${numThreads} tråd(ar)) | opptak/resampling: ${resampleMs} ms | inferens: ${durationMs} ms | resultat: tomt`
+          `[Kryss Tale] ${device} (${dtype}, ${numThreads} tråd(ar), mik=${micTag}) | opptak/resampling: ${resampleMs} ms | inferens: ${durationMs} ms | resultat: tomt`
         );
         visBoble(t('tale.heard_nothing'), true);
         return;
@@ -1881,7 +1914,7 @@ export function initTale(ctx) {
       const tMatchEnd = typeof performance !== 'undefined' ? performance.now() : Date.now();
       const matchMs = Math.max(0, Math.round(tMatchEnd - tMatchStart));
       console.info(
-        `[Kryss Tale] ${device} (${dtype}, ${numThreads} tråd(ar)) | opptak/resampling: ${resampleMs} ms | inferens: ${durationMs} ms | matching: ${matchMs} ms | «${trimmed}»`
+        `[Kryss Tale] ${device} (${dtype}, ${numThreads} tråd(ar), mik=${micTag}) | opptak/resampling: ${resampleMs} ms | inferens: ${durationMs} ms | matching: ${matchMs} ms | «${trimmed}»`
       );
     } catch (err) {
       whisperTenker = false;
@@ -1897,7 +1930,7 @@ export function initTale(ctx) {
   }
 
   async function startWhisperOpptak() {
-    if (whisperStartPending || whisperOpptakPaagaar || whisperTenker) return;
+    if (taleCleanedUp || whisperStartPending || whisperOpptakPaagaar || whisperPostRollPending || whisperTenker) return;
     lastVoiceSpeciesContext = null;
     whisperStartPending = true;
     // Start lasting av WASM-modellen fra Cache Storage parallelt med opptaket
@@ -1908,7 +1941,7 @@ export function initTale(ctx) {
       const releaseAction = pendingReleaseAction;
       pendingReleaseAction = null;
 
-      if (releaseAction === 'cancel') {
+      if (taleCleanedUp || releaseAction === 'cancel') {
         recorder.cancel();
         whisperOpptakPaagaar = false;
         settTilstand('klar');
@@ -1934,9 +1967,34 @@ export function initTale(ctx) {
   }
 
   function stoppWhisperOpptak() {
-    if (!whisperOpptakPaagaar) return;
-    const resultPromise = recorder.stop();
-    void behandleWhisperResultat(resultPromise, aktivFelt);
+    if (!whisperOpptakPaagaar || whisperPostRollPending) return;
+    const feltSnapshot = aktivFelt;
+    whisperOpptakPaagaar = false;
+    whisperPostRollPending = true;
+    whisperTenker = true;
+    // Oppdater UI umiddelbart så brukaren ser at opptaket blir tolka medan post-roll fangar slutten av ordet
+    settTilstand('tenker');
+    visBoble(t('tale.transcribing'), false, 0);
+
+    const finalizeStop = () => {
+      postRollTimer = null;
+      whisperPostRollPending = false;
+      if (taleCleanedUp || !recorder.isRecording()) {
+        whisperTenker = false;
+        settTilstand('klar');
+        skjulBoble();
+        return;
+      }
+      const resultPromise = recorder.stop();
+      void behandleWhisperResultat(resultPromise, feltSnapshot);
+    };
+
+    if (POST_ROLL_MS <= 0) {
+      finalizeStop();
+      return;
+    }
+    clearPostRollTimer();
+    postRollTimer = setTimeout(finalizeStop, POST_ROLL_MS);
   }
 
   /**
@@ -2243,7 +2301,13 @@ export function initTale(ctx) {
   }
 
   function handterPointerDown(felt, knappOverride = null) {
-    if (!isWhisperModelReady() || whisperTenker) return;
+    if (taleCleanedUp || !isWhisperModelReady()) return;
+
+    if (whisperPostRollPending) {
+      avbrytPostRoll({ cancelRecorder: true, resetUi: false });
+    } else if (whisperTenker) {
+      return;
+    }
 
     if (whisperStartPending) {
       ignorerKlikkTil = Date.now() + 450;
@@ -2278,7 +2342,13 @@ export function initTale(ctx) {
       ignorerKlikkTil = 0;
       return;
     }
-    if (whisperTenker || whisperStartPending) return;
+    if (taleCleanedUp || whisperStartPending) return;
+
+    if (whisperPostRollPending) {
+      avbrytPostRoll({ cancelRecorder: true, resetUi: false });
+    } else if (whisperTenker) {
+      return;
+    }
 
     if (isWhisperModelReady()) {
       if (whisperOpptakPaagaar) {
@@ -2327,26 +2397,82 @@ export function initTale(ctx) {
     handterToggle(felt);
   }, sigOpts);
 
+  function frigjorMikrofonVedPause({ permanent = false } = {}) {
+    detachPointerEndListeners();
+    pointerDownAt = 0;
+    if (whisperStartPending) {
+      pendingReleaseAction = 'cancel';
+    }
+    avbrytPostRoll({ cancelRecorder: true, resetUi: true });
+    if (whisperOpptakPaagaar || recorder.isRecording()) {
+      recorder.cancel();
+      whisperOpptakPaagaar = false;
+      whisperTenker = false;
+      settTilstand('klar');
+      skjulBoble();
+    }
+    if (permanent) {
+      taleCleanedUp = true;
+      recorder.destroy();
+    } else {
+      recorder.releaseStream({ rememberActive: true });
+    }
+  }
+
+  const erTaleAktivert = () => {
+    try {
+      return localStorage.getItem('taleKommandoer_v1') !== '0';
+    } catch {
+      return true;
+    }
+  };
+
+  document.addEventListener('visibilitychange', () => {
+    if (taleCleanedUp) return;
+    if (document.visibilityState === 'hidden') {
+      frigjorMikrofonVedPause({ permanent: false });
+    } else if (document.visibilityState === 'visible') {
+      if (
+        recorder.wasStreamActive() &&
+        !recorder.hasWarmStream() &&
+        isWhisperModelReady() &&
+        erTaleAktivert()
+      ) {
+        // Prøv å varma opp straumen att ved retur til biletet; Safari kan krevja brukargest
+        void Promise.resolve(recorder.warmUp()).catch(() => {});
+      }
+    }
+  }, sigOpts);
+
+  window.addEventListener('pagehide', () => {
+    frigjorMikrofonVedPause({ permanent: false });
+  }, sigOpts);
+
+  if (signal) {
+    signal.addEventListener('abort', () => {
+      frigjorMikrofonVedPause({ permanent: true });
+    }, { once: true });
+  }
+
   // Førehandsvarm lokal talemodell først etter at hovud-UI/kart er ferdig lasta,
   // og berre når modellen allereie er lasta ned og talefunksjonen er aktivert.
-  if (typeof window !== 'undefined' && isWhisperModelReady()) {
-    let taleAktiv = true;
-    try { taleAktiv = localStorage.getItem('taleKommandoer_v1') !== '0'; } catch { /* */ }
-    if (taleAktiv) {
-      const startIdleWarmup = () => {
-        if (typeof window.requestIdleCallback === 'function') {
-          window.requestIdleCallback(() => { void warmUpWhisperWorker(); }, { timeout: 2500 });
-        } else {
-          setTimeout(() => { void warmUpWhisperWorker(); }, 1500);
-        }
-      };
-      if (document.readyState === 'complete') {
-        setTimeout(startIdleWarmup, 400);
-      } else {
-        window.addEventListener('load', () => setTimeout(startIdleWarmup, 400), { once: true });
-      }
+  if (typeof window !== 'undefined' && isWhisperModelReady() && erTaleAktivert()) {
+    const startIdleWarmup = () => {
+      if (taleCleanedUp) return;
+      void warmUpWhisperWorker();
+      void recorder.warmUpIfPermitted();
+    };
+    if (document.readyState === 'complete') {
+      setTimeout(startIdleWarmup, 400);
+    } else {
+      window.addEventListener('load', () => setTimeout(startIdleWarmup, 400), sigOpts ? { ...sigOpts, once: true } : { once: true });
     }
   }
 
   settTilstand('klar');
+
+  return {
+    destroy: () => frigjorMikrofonVedPause({ permanent: true }),
+    hasWarmStream: () => recorder.hasWarmStream(),
+  };
 }

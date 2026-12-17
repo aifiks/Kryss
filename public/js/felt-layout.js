@@ -6157,6 +6157,39 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     syncAll();
   });
 
+  // Hindre utilsikta tekstmerking og nettlesar-kontekstmeny ved langtrykk på
+  // rapporteringsskjermen og i Liste / Send, medan skrivefelt framleis kan redigerast.
+  const erRedigerbartTekstfelt = (target) => {
+    const el = target && target.nodeType === 3 ? target.parentElement : target;
+    if (!el || typeof el.closest !== 'function') return false;
+    const felt = el.closest('input, textarea, [contenteditable="true"]');
+    if (!felt) return false;
+    if (felt === dom.input && (isThumbKbEnabled() || thumbKbOpen || loupeActive)) {
+      return false;
+    }
+    if (felt.tagName === 'INPUT') {
+      const type = String(felt.type || 'text').toLowerCase();
+      if (['checkbox', 'radio', 'button', 'submit', 'reset', 'range'].includes(type)) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  document.addEventListener('selectstart', (e) => {
+    if (!card.isConnected || !document.body?.classList?.contains('page-report')) return;
+    if (!erRedigerbartTekstfelt(e.target)) {
+      e.preventDefault();
+    }
+  });
+
+  document.addEventListener('contextmenu', (e) => {
+    if (!card.isConnected || !document.body?.classList?.contains('page-report')) return;
+    if (!erRedigerbartTekstfelt(e.target)) {
+      e.preventDefault();
+    }
+  });
+
   if (dom.countInput && !(dom.countUnknownCheckbox && dom.countUnknownCheckbox.checked) && !dom.countInput.value.trim()) {
     dom.countInput.value = '1';
   }

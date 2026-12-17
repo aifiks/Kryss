@@ -96,6 +96,51 @@ body.layout-tommel.page-report .felt-option-btn {
   -webkit-touch-callout: none;
 }
 
+/* Hindre merking av tekst og GUI-element ved langtrykk på rapporteringsskjermen
+   og i Liste / Send, medan vanleg tekstredigering i input/textarea framleis fungerer. */
+body.page-report,
+body.page-report *:not(input):not(textarea):not([contenteditable="true"]),
+body.page-report .felt-sheet,
+body.page-report .felt-sheet *:not(input):not(textarea):not([contenteditable="true"]),
+body.page-report .section-liste,
+body.page-report .section-liste *:not(input):not(textarea):not([contenteditable="true"]),
+body.page-report .section-handlinger,
+body.page-report .section-handlinger *:not(input):not(textarea):not([contenteditable="true"]),
+body.page-report .tablet-list-column,
+body.page-report .tablet-list-column *:not(input):not(textarea):not([contenteditable="true"]) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+body.page-report input,
+body.page-report textarea,
+body.page-report [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+body.page-report input[type="checkbox"],
+body.page-report input[type="radio"],
+body.page-report input[type="button"],
+body.page-report input[type="submit"],
+body.page-report input[type="reset"],
+body.page-report input[type="range"] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+body.page-report a,
+body.page-report img,
+body.page-report svg,
+body.page-report button,
+body.page-report [role="button"] {
+  -webkit-user-drag: none;
+  user-drag: none;
+}
+
 body.layout-tommel.page-report button:focus:not(:focus-visible),
 body.layout-tommel.page-report a:focus:not(:focus-visible),
 body.layout-tommel.page-report [role="button"]:focus:not(:focus-visible) {

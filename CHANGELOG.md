@@ -1,5 +1,19 @@
 # Endringslogg – Kryss
 
+## [0.16.6] - 2026-12-17
+### Retta
+- **Dra-og-slepp av artsgrupper på iPad:** Artsgruppemenyen handterer no touch-hendingar (`touchstart`, `touchmove` og `touchend`) direkte utan at iPadOS Safari avbryt dra-gesten med `pointercancel`, vertikal rulling eller innebygd lenkedrag.
+- **Ingen merking av tekst eller GUI-element ved langtrykk:** Rapporteringsskjermen og «Liste / Send» hindrar no merking av tekst, lenkjeførehandsvising og nettlesarmeny ved langtrykk på knappar, tabellar og andre GUI-element, medan vanlege skrivefelt framleis kan redigerast.
+
+## [0.16.5] - 2026-12-17
+### Lagt til
+- **Varm/kald-indikator i opptaksdiagnosen:** Debug-linja for siste opptak under Innstillingar viser no `mik: varm` eller `mik: kald` ved sidan av tid, peak, rms og blob-storleik.
+### Endra
+- **Varm mikrofonstraum i registreringsbiletet:** Når brukaren først har starta taleopptak (eller alt har gitt mikrofonløyve), blir `MediaStream` halden varm og gjenbrukt mellom klipp for å unngå kald oppstart, og blir straks frigjord ved `visibilitychange` (`hidden`), `pagehide` og navigasjon vekk (med trygg gjenoppvarming når brukaren vender tilbake).
+- **350 ms post-roll og 200 ms padding til NB-Whisper:** Ved stopp går UI umiddelbart til «Tolkar…» medan opptaket ventar 350 ms før `stop()` (kan avbrytast reint ved nytt opptak), og stillheitsfilteret legg til 200 ms stillheit før og etter talen før sending til Whisper-workeren.
+### Retta
+- **Tryggare `getUserMedia`-oppsett:** Oppheld `echoCancellation: false`, `noiseSuppression: false`, `autoGainControl: true` og `channelCount: 1` med fallback til `{ audio: true }` dersom nettlesaren avviser constraints, og handterer `track.onended` sømlaust.
+
 ## [0.16.4] - 2026-12-17
 ### Lagt til
 - **Livssyklus- og køyretidslogging for NB-Whisper-workeren:** Under Innstillingar viser diagnosefeltet no `workerStatus` (`idle`, `loading`, `transcribing`, `error`), worker-ID, øktstatus, talet på WASM-trådar og køyretid for dei siste talesøka, slik at det er lett å sjå om forsøk nr. 2 startar eller heng seg i `transcribing`.
