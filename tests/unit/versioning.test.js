@@ -17,6 +17,8 @@ describe('Versjonering og endringslogg (Kryss)', () => {
     expect(APP_VERSION).toBe(pkg.version);
 
     expect(read('public/js/offline-db.js')).toContain(`/sw.js?v=${pkg.version}`);
+    expect(read('public/js/i18n.js')).toContain(`./i18n/nb.js?v=${pkg.version}`);
+    expect(read('public/js/i18n.js')).toContain(`./i18n/nn.js?v=${pkg.version}`);
     expect(read('public/style.css')).toContain(`8-felt-layout.css?v=${pkg.version}`);
     expect(read('public/index.html')).toContain(`const VERSION = '${pkg.version}';`);
     expect(read('public/arter.html')).toContain(`<span id="version">${pkg.version}</span>`);

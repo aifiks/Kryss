@@ -206,6 +206,7 @@ Følg alltid **Semantic Versioning (`MAJOR.MINOR.PATCH`)** med start på `0.1.0`
    - `public/arter.html` (`<span id="version">`, `/js/arter.js?v=X.Y.Z`, `/js/force-update.js?v=X.Y.Z`)
    - `public/map.html` (`/js/map.js?v=X.Y.Z`)
    - `public/js/offline-db.js` (`SERVICE_WORKER_URL = '/sw.js?v=X.Y.Z'`)
+   - `public/js/i18n.js` (`./i18n/nb.js?v=X.Y.Z` og `./i18n/nn.js?v=X.Y.Z`)
    - `public/style.css` (`@import url('css/8-felt-layout.css?v=X.Y.Z')`)
    - **Bump `CACHE_NAME` i `public/sw.js`** (`kryss-vNN` / `enkel-ao-vNN` → `vNN+1`) ved frontend-endringar, så installerte PWA-ar hentar ny JS/CSS. Nye JS/data-filer (`< 100 KB`) må òg inn i `STATIC_ASSETS`.
 3. **Oppdater `CHANGELOG.md` og `public/changelog.html`:**

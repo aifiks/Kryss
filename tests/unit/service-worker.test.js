@@ -249,3 +249,59 @@ it('cachar aldri admin-stiar (/s/), delingslenkjer (/d/) eller /og-bilde/ i app-
   expect(context.isAppShellRequest(new Request('https://example.test/api/health'))).toBe(false);
 });
 
+it.each(['hybrid', 'online'])('revaliderer alltid i18n-filer mot nettverket i %s på produksjonsvert', async (mode) => {
+  await syncNetworkModeToServiceWorker(mode);
+  const fetchMock = vi.fn(async (req) => new Response(`fersk:${new URL(req.url).pathname}`));
+  const { context } = worker(fetchMock);
+  const cache = await cachesMock.open(vm.runInContext('CACHE_NAME', context));
+
+  for (const [path, query] of [
+    ['/js/i18n.js', '?v=v1.75.5'],
+    ['/js/i18n/nb.js', '?v=0.15.1'],
+    ['/js/i18n/nn.js', '?v=0.15.1'],
+  ]) {
+    const req = new Request(`https://example.test${path}${query}`);
+    await cache.put(req, new Response('gammal i cache'));
+    await cache.put(path, new Response('gammal uversjonert'));
+
+    const resp = await context.handleAppShellFetch(req);
+    expect(await resp.text()).toBe(`fersk:${path}`);
+    expect(fetchMock).toHaveBeenCalledWith(req, { cache: 'no-cache' });
+    expect(await (await cache.match(req)).text()).toBe(`fersk:${path}`);
+    expect(await (await cache.match(path)).text()).toBe(`fersk:${path}`);
+  }
+});
+
+it('brukar cacha i18n-ordbok utan nettverkskall i offline-modus', async () => {
+  await syncNetworkModeToServiceWorker('offline');
+  const fetchMock = vi.fn(async () => new Response('skal ikkje kallast'));
+  const { context } = worker(fetchMock);
+  const cache = await cachesMock.open(vm.runInContext('CACHE_NAME', context));
+  const req = new Request('https://example.test/js/i18n/nn.js?v=0.17.1');
+  await cache.put(req, new Response('lagra offline-ordbok'));
+
+  const resp = await context.handleAppShellFetch(req);
+  expect(await resp.text()).toBe('lagra offline-ordbok');
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('cache-bustar i18n-ressursar ved installasjon og lagrar under reine stiar', async () => {
+  const fetchMock = vi.fn(async () => new Response('fersk i18n'));
+  const { handlers, context } = worker(fetchMock);
+  const cacheName = vm.runInContext('CACHE_NAME', context);
+
+  let installing;
+  handlers.install({ waitUntil: (promise) => { installing = promise; } });
+  await installing;
+
+  const fetchedUrls = fetchMock.mock.calls.map(([arg]) => String(arg));
+  expect(fetchedUrls).toContain(`/js/i18n.js?_sw=${encodeURIComponent(cacheName)}`);
+  expect(fetchedUrls).toContain(`/js/i18n/nb.js?_sw=${encodeURIComponent(cacheName)}`);
+  expect(fetchedUrls).toContain(`/js/i18n/nn.js?_sw=${encodeURIComponent(cacheName)}`);
+
+  const cache = await cachesMock.open(cacheName);
+  expect(await (await cache.match('/js/i18n.js')).text()).toBe('fersk i18n');
+  expect(await (await cache.match('/js/i18n/nb.js')).text()).toBe('fersk i18n');
+  expect(await (await cache.match('/js/i18n/nn.js')).text()).toBe('fersk i18n');
+});
+

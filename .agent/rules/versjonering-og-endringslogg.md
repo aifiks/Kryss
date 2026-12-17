@@ -15,7 +15,7 @@ Følg alltid Semantic Versioning (`MAJOR.MINOR.PATCH`), med start på `0.1.0`. K
 Sørg for at versjonsnummeret alltid er synkronisert på alle relevante stader i prosjektet ved kvar endring:
 - `package.json` (`"version"`)
 - `public/js/version.js` (`VERSION` og `APP_VERSION`, som visast i «Om»-sida, hjelp og footer)
-- Inline `VERSION` og versjonerte ressursreferansar (`?v=X.Y.Z`) i `public/index.html`, `public/arter.html`, `public/map.html`, `public/js/offline-db.js` (`SERVICE_WORKER_URL`) og `public/style.css`
+- Inline `VERSION` og versjonerte ressursreferansar (`?v=X.Y.Z`) i `public/index.html`, `public/arter.html`, `public/map.html`, `public/js/offline-db.js` (`SERVICE_WORKER_URL`), `public/js/i18n.js` (`nb.js?v=X.Y.Z` og `nn.js?v=X.Y.Z`) og `public/style.css`
 - `CACHE_NAME` i `public/sw.js` (auk `enkel-ao-vNN` ved frontend-endringar slik at installerte PWA-ar hentar ny kode)
 - Øvst i `CHANGELOG.md` og `public/changelog.html`
 

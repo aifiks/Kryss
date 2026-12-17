@@ -28,6 +28,7 @@ export default {
   'common.create': 'Opprett',
   'common.add': 'Legg til',
   'common.close': 'Lat att',
+  'common.unknown_error': 'Ukjend feil',
 
   'coobserver.empty': 'Ingen medobservatørar er lagde til – legg til under.',
   'coobserver.max_alert': 'Maks {max} medobservatørar per observasjon.',
@@ -201,6 +202,7 @@ export default {
   'location.select_placeholder': 'Vel lokalitet...',
   'location.idle_hint': 'Trykk «Hent lokalitetar» før registrering.',
   'location.geolocation_unsupported': 'Geolokasjon vert ikkje støtta i denne nettlesaren.',
+  'location.not_supported': 'Geolokasjon vert ikkje støtta i denne nettlesaren.',
   'location.fetching': 'Hentar posisjon …',
   'location.fetched_prefix': 'Posisjon er henta',
   'location.fetch_failed': 'Kunne ikkje henta posisjon. Sjekk appløyve og prøv igjen.',
@@ -963,6 +965,7 @@ export default {
   'obs.time_to_future': 'Til-tidspunkt er fram i tid — AO underkjenner observasjonen',
   'obs.count_required': 'Du må fylla inn antal, eller skru på «Tillat ukjent antal» i innstillingar.',
   'obs.count_positive': 'Antal må vera eit positivt tal.',
+  'obs.pair_even_count_required': '«I par» krev partals-antal individ (2, 4, 6 …).',
   'obs.quota_confirm_remove_photo': 'Det er ikkje plass til å lagra endringane på denne eininga.\n\nVil du fjerna biletet frå denne observasjonen for å få plass? Biletet er då borte for godt.\nTrykk Avbryt viss du heller vil frigjera plass først (t.d. tømma gamle observasjonar).',
   'obs.quota_photo_too_large': 'Biletet var for stort til å lagrast på denne eininga (tom lagringsplass). Resten av endringane er lagra.',
   'obs.quota_photo_removed': 'Endringane er lagra, men biletet måtte fjernast for å få plass.',

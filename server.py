@@ -143,6 +143,141 @@ STAGING_ICON_MAP = {
     '/apple-touch-icon.png': '/apple-touch-icon-staging.png',
 }
 
+_APP_VERSJON_RE = re.compile(r"""export\s+const\s+VERSION\s*=\s*['"]([^'"]+)['"]""")
+_I18N_IMPORT_RE = re.compile(r"""(i18n(?:/(?:nb|nn))?\.js\?v=[A-Za-z0-9._-]+)""")
+_HEAD_SEK_RE = re.compile(r'<head\b[^>]*>(.*?)</head>', re.IGNORECASE | re.DOTALL)
+_MODULE_SCRIPT_RE = re.compile(r'<script\b[^>]*type\s*=\s*["\']module["\']', re.IGNORECASE)
+_IMPORTMAP_SCRIPT_RE = re.compile(r'<script\b[^>]*type\s*=\s*["\']importmap["\']', re.IGNORECASE)
+_STANDARD_I18N_STIER = (
+    '/js/i18n.js',
+    '/js/i18n.js?v=v1.75.5',
+    '/js/i18n.js?v=v1.75.27',
+    '/js/i18n.js?v=v1.60.30',
+    '/js/i18n.js?v=0.15.1',
+    '/js/i18n/nb.js',
+    '/js/i18n/nn.js',
+    '/js/i18n/nb.js?v=0.15.1',
+    '/js/i18n/nn.js?v=0.15.1',
+)
+_i18n_importmap_cache = {}
+_i18n_importmap_lock = threading.Lock()
+
+
+def _fil_mtime_ns(filsti):
+    """Returner modifikasjonstid i nanosekund, eller 0 om fila manglar."""
+    try:
+        return os.stat(filsti).st_mtime_ns
+    except OSError:
+        return 0
+
+
+def _les_app_versjon(public_dir=None):
+    """Les aktiv appversjon frå public/js/version.js (fungerer òg i Docker-imaget)."""
+    rot = public_dir or PUBLIC_DIR
+    versjon_sti = os.path.join(rot, 'js', 'version.js')
+    try:
+        with open(versjon_sti, encoding='utf-8') as f:
+            treff = _APP_VERSJON_RE.search(f.read())
+            if treff:
+                return treff.group(1).strip()
+    except OSError:
+        pass
+    return ''
+
+
+def _bygg_i18n_importmap_tag(public_dir=None):
+    """Bygg ein <script type="importmap">-tagg som styrer alle i18n-importar til aktiv versjon.
+
+    Me mellomlagrar resultatet på (rot, versjon, mtime) så HTML-leveringa ikkje
+    skannar disken på kvar einaste førespurnad, medan testar som endrar
+    PUBLIC_DIR eller version.js alltid får ferskt innhald.
+    """
+    rot = os.path.realpath(public_dir or PUBLIC_DIR)
+    versjon = _les_app_versjon(rot)
+    if not versjon:
+        return ''
+
+    cache_nokkel = (
+        rot,
+        versjon,
+        _fil_mtime_ns(os.path.join(rot, 'js', 'version.js')),
+        _fil_mtime_ns(os.path.join(rot, 'js', 'i18n.js')),
+    )
+    with _i18n_importmap_lock:
+        lagra = _i18n_importmap_cache.get(cache_nokkel)
+        if lagra is not None:
+            return lagra
+
+    stiar = set(_STANDARD_I18N_STIER)
+    try:
+        for namn in os.listdir(rot):
+            if namn.endswith('.html'):
+                with open(os.path.join(rot, namn), encoding='utf-8', errors='ignore') as f:
+                    for treff in _I18N_IMPORT_RE.findall(f.read()):
+                        stiar.add(f'/js/{treff}')
+    except OSError:
+        pass
+
+    js_dir = os.path.join(rot, 'js')
+    try:
+        for namn in os.listdir(js_dir):
+            if namn.endswith('.js'):
+                with open(os.path.join(js_dir, namn), encoding='utf-8', errors='ignore') as f:
+                    for treff in _I18N_IMPORT_RE.findall(f.read()):
+                        stiar.add(f'/js/{treff}')
+    except OSError:
+        pass
+
+    imports = {}
+    for sti in sorted(stiar):
+        if sti.startswith('/js/i18n/nb.js'):
+            maal = f'/js/i18n/nb.js?v={versjon}'
+        elif sti.startswith('/js/i18n/nn.js'):
+            maal = f'/js/i18n/nn.js?v={versjon}'
+        else:
+            maal = f'/js/i18n.js?v={versjon}'
+        if sti != maal:
+            imports[sti] = maal
+
+    if not imports:
+        tag = ''
+    else:
+        json_tekst = json.dumps(
+            {'imports': imports},
+            ensure_ascii=False,
+            separators=(',', ':'),
+            sort_keys=True,
+        ).replace('</', '<\\/')
+        tag = f'<script type="importmap">{json_tekst}</script>'
+
+    with _i18n_importmap_lock:
+        _i18n_importmap_cache.clear()
+        _i18n_importmap_cache[cache_nokkel] = tag
+    return tag
+
+
+def _injiser_i18n_importmap(html_tekst, public_dir=None):
+    """Set inn i18n-importmap i <head> før første modulscript eller </head>."""
+    if _IMPORTMAP_SCRIPT_RE.search(html_tekst):
+        return html_tekst
+    tag = _bygg_i18n_importmap_tag(public_dir)
+    if not tag:
+        return html_tekst
+
+    head_treff = _HEAD_SEK_RE.search(html_tekst)
+    if not head_treff:
+        return html_tekst
+
+    head_innhald = head_treff.group(1)
+    modul_treff = _MODULE_SCRIPT_RE.search(head_innhald)
+    if modul_treff:
+        innsett_pos = head_treff.start(1) + modul_treff.start()
+        return html_tekst[:innsett_pos] + tag + '\n    ' + html_tekst[innsett_pos:]
+
+    slutt_pos = head_treff.end(1)
+    return html_tekst[:slutt_pos] + f'    {tag}\n  ' + html_tekst[slutt_pos:]
+
+
 # Enkel in-memory statistikk (beskyttet av lock)
 _stats_lock = threading.Lock()
 _stats = {
@@ -3308,6 +3443,29 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(payload)
 
+    def _send_html_file(self, filsti):
+        """Send HTML-fil med i18n-importmap og eventuell staging-merking."""
+        try:
+            with open(filsti, encoding='utf-8') as f:
+                html = f.read()
+        except Exception as e:
+            logger.warning(f'[HTML] Kunne ikkje lesa {filsti}: {e}')
+            return False
+
+        if APP_NAME_SUFFIX and os.path.realpath(filsti) == os.path.realpath(os.path.join(PUBLIC_DIR, 'index.html')):
+            # Match hele meta-tagen: `content="Kryss"` alene treffer også
+            # og:site_name lenger nede i head.
+            html = html.replace(
+                'name="apple-mobile-web-app-title" content="Kryss"',
+                f'name="apple-mobile-web-app-title" content="Kryss{APP_NAME_SUFFIX}"',
+            )
+            for prod_icon, staging_icon in STAGING_ICON_MAP.items():
+                html = html.replace(f'href="{prod_icon}"', f'href="{staging_icon}"')
+
+        html = _injiser_i18n_importmap(html)
+        self._send_html_response(html)
+        return True
+
     def _send_env_index(self):
         """Serve index.html med miljømerket iOS-navn og nedtonede ikoner.
 
@@ -3315,24 +3473,7 @@ class Handler(SimpleHTTPRequestHandler):
         `short_name`, så merkingen må inn begge steder. Returnerer False hvis
         noe gikk galt — da serveres filen statisk som vanlig.
         """
-        try:
-            with open(os.path.join(PUBLIC_DIR, 'index.html'), encoding='utf-8') as f:
-                html = f.read()
-        except Exception as e:
-            logger.warning(f'[INDEX] Kunne ikke generere miljømerket index: {e}')
-            return False
-
-        # Match hele meta-tagen: `content="Kryss"` alene treffer også
-        # og:site_name lenger nede i head.
-        html = html.replace(
-            'name="apple-mobile-web-app-title" content="Kryss"',
-            f'name="apple-mobile-web-app-title" content="Kryss{APP_NAME_SUFFIX}"',
-        )
-        for prod_icon, staging_icon in STAGING_ICON_MAP.items():
-            html = html.replace(f'href="{prod_icon}"', f'href="{staging_icon}"')
-
-        self._send_html_response(html)
-        return True
+        return self._send_html_file(os.path.join(PUBLIC_DIR, 'index.html'))
 
     def _handle_static_files(self, parsed):
         """Håndter statiske filer."""
@@ -3362,8 +3503,10 @@ class Handler(SimpleHTTPRequestHandler):
                 # Pene URL-er uten filendelse faller tilbake til index.html
                 self.path = '/public/index.html'
 
-        if APP_NAME_SUFFIX and self.path == '/public/index.html':
-            if self._send_env_index():
+        path_no_query = self.path.split('?', 1)[0]
+        if path_no_query.endswith('.html'):
+            fil = self.translate_path(self.path)
+            if fil and os.path.isfile(fil) and self._send_html_file(fil):
                 return
 
         return super().do_GET()
