@@ -3475,4 +3475,50 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       document.removeEventListener('felt:sheet-opened', onSheetOpen);
     }
   });
+
+  it('hindrar merking av tekst og kontekstmeny ved langtrykk på rapporteringsskjermen og Liste / Send, men let skrivefelt vera redigerbare', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildReportDom();
+    const feltApi = initFeltLayout({ observations: [{ id: 1 }], selectedSpecies: null }, dom, {});
+
+    // 1. CSS i 8-felt-layout.css skal dekkja body.page-report, .felt-sheet, .section-liste,
+    //    .section-handlinger og .tablet-list-column, og oppheva for skrivefelt.
+    const feltCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');
+    expect(feltCss).toMatch(/body\.page-report,\s*body\.page-report \*:not\(input\):not\(textarea\):not\(\[contenteditable="true"\]\)[\s\S]*-webkit-user-select:\s*none;[\s\S]*user-select:\s*none;[\s\S]*-webkit-touch-callout:\s*none;/);
+    expect(feltCss).toContain('body.page-report .section-liste');
+    expect(feltCss).toContain('body.page-report .section-handlinger');
+    expect(feltCss).toContain('body.page-report .felt-sheet');
+    expect(feltCss).toMatch(/body\.page-report input,\s*body\.page-report textarea,\s*body\.page-report \[contenteditable="true"\]\s*\{[^}]*user-select:\s*text;/s);
+
+    // 2. selectstart og contextmenu blir stoppa på vanleg GUI-tekst i både hovudskjerm og Liste / Send
+    const placeLabel = document.getElementById('loc-pinned-label');
+    const listSelectEv = new Event('selectstart', { bubbles: true, cancelable: true });
+    placeLabel.dispatchEvent(listSelectEv);
+    expect(listSelectEv.defaultPrevented).toBe(true);
+
+    feltApi.openListSheet({ forceOpen: true });
+    const listSection = document.querySelector('.section-liste');
+    const sendSection = document.querySelector('.section-handlinger');
+    const sheetTitle = document.getElementById('felt-sheet-title');
+
+    for (const target of [sheetTitle, listSection, sendSection]) {
+      const selEv = new Event('selectstart', { bubbles: true, cancelable: true });
+      target.dispatchEvent(selEv);
+      expect(selEv.defaultPrevented).toBe(true);
+
+      const ctxEv = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      target.dispatchEvent(ctxEv);
+      expect(ctxEv.defaultPrevented).toBe(true);
+    }
+
+    // 3. Ekte tekstfelt (#place) held fram med å tillata tekstmerking og kontekstmeny
+    const placeInput = document.getElementById('place');
+    const placeSelEv = new Event('selectstart', { bubbles: true, cancelable: true });
+    placeInput.dispatchEvent(placeSelEv);
+    expect(placeSelEv.defaultPrevented).toBe(false);
+
+    const placeCtxEv = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    placeInput.dispatchEvent(placeCtxEv);
+    expect(placeCtxEv.defaultPrevented).toBe(false);
+  });
 });

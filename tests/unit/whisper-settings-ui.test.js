@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { initWhisperSettingsUI } from '../../public/js/whisper-settings-ui.js';
 import {
   WHISPER_MODEL_ID,
+  WHISPER_REC_DIAG_KEY,
   WHISPER_WORKER_DIAG_KEY,
   TRANSFORMERS_CACHE_NAME,
   WHISPER_RUNTIME_CACHE_NAME,
@@ -186,6 +187,16 @@ describe('whisper-settings-ui (Offline taleattkjenning)', () => {
   });
 
   it('viser workerStatus (idle/transcribing/error) og køyretid per søk i debug-visinga', async () => {
+    store[WHISPER_REC_DIAG_KEY] = JSON.stringify({
+      rawDurationMs: 740,
+      trimmedDurationMs: 520,
+      peak: 0.42,
+      rms: 0.085,
+      blobSize: 4096,
+      source: 'pcm',
+      micWarm: true,
+      micState: 'varm',
+    });
     store[WHISPER_WORKER_DIAG_KEY] = JSON.stringify({
       workerStatus: 'transcribing',
       workerId: 1,
@@ -217,6 +228,13 @@ describe('whisper-settings-ui (Offline taleattkjenning)', () => {
 
     initWhisperSettingsUI(document);
     await new Promise((r) => setTimeout(r, 15));
+
+    const recDiagEl = document.getElementById('whisper-rec-diag-info');
+    expect(recDiagEl.style.display).toBe('block');
+    expect(recDiagEl.textContent).toContain('740 ms → 520 ms');
+    expect(recDiagEl.textContent).toContain('peak 0.4200 / rms 0.0850');
+    expect(recDiagEl.textContent).toContain('pcm (4096 B)');
+    expect(recDiagEl.textContent).toContain('mik: varm');
 
     const workerDiagEl = document.getElementById('whisper-worker-diag-info');
     expect(workerDiagEl.style.display).toBe('block');

@@ -15,6 +15,7 @@ const { buildSpeciesResultItem } = await import('../../public/js/species-search.
 const {
   WHISPER_MODEL_ID,
   WHISPER_STORAGE_KEY,
+  WHISPER_REC_DIAG_KEY,
   _setWhisperWorkerFactoryForTests,
   terminateWhisperWorker,
 } = await import('../../public/js/whisper-manager.js?v=v1.75.25');
@@ -596,9 +597,11 @@ describe('initTale (NB-Whisper offline og iPadOS trykk/berøring i amfibiemodus)
           if (delayGetUserMediaMs > 0) {
             await new Promise((r) => setTimeout(r, delayGetUserMediaMs));
           }
+          const localStopSpy = trackStopSpy;
+          const track = { stop: localStopSpy, readyState: 'live' };
           return {
-            getTracks: () => [{ stop: trackStopSpy, readyState: 'live' }],
-            getAudioTracks: () => [{ stop: trackStopSpy, readyState: 'live' }],
+            getTracks: () => [track],
+            getAudioTracks: () => [track],
           };
         }),
       },
@@ -759,7 +762,7 @@ describe('initTale (NB-Whisper offline og iPadOS trykk/berøring i amfibiemodus)
     knapp.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
     knapp.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
-    await new Promise((r) => setTimeout(r, 40));
+    await new Promise((r) => setTimeout(r, 400));
     expect(velgArt).toHaveBeenCalledTimes(1);
     expect(state.selectedSpecies?.taxonName).toBe('nordfirfisle');
     expect(document.getElementById('search').value).toBe('nordfirfisle');
@@ -794,7 +797,7 @@ describe('initTale (NB-Whisper offline og iPadOS trykk/berøring i amfibiemodus)
 
     // Brukaren slepper fingeren utanfor sjølve knappen (på document)
     document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
-    await new Promise((r) => setTimeout(r, 40));
+    await new Promise((r) => setTimeout(r, 400));
 
     expect(velgArt).toHaveBeenCalledTimes(1);
     expect(state.selectedSpecies?.taxonName).toBe('nordfirfisle');
@@ -860,7 +863,7 @@ describe('initTale (NB-Whisper offline og iPadOS trykk/berøring i amfibiemodus)
     knapp.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
     knapp.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
     knapp.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    await new Promise((r) => setTimeout(r, 40));
+    await new Promise((r) => setTimeout(r, 400));
 
     expect(velgArt).toHaveBeenCalledTimes(1);
     expect(state.selectedSpecies?.taxonName).toBe('nordfirfisle');
@@ -923,7 +926,7 @@ describe('initTale (NB-Whisper offline og iPadOS trykk/berøring i amfibiemodus)
     document.dispatchEvent(new CustomEvent('tale:pointerdown', { detail: { felt: 'art' } }));
     document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
     document.dispatchEvent(new CustomEvent('tale:toggle', { detail: { felt: 'art' } }));
-    await new Promise((r) => setTimeout(r, 40));
+    await new Promise((r) => setTimeout(r, 400));
 
     expect(velgArt).toHaveBeenCalledTimes(1);
     expect(knapp.dataset.tilstand).toBe('klar');
@@ -938,7 +941,7 @@ describe('initTale (NB-Whisper offline og iPadOS trykk/berøring i amfibiemodus)
 
     document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
     document.dispatchEvent(new CustomEvent('tale:toggle', { detail: { felt: 'art' } }));
-    await new Promise((r) => setTimeout(r, 40));
+    await new Promise((r) => setTimeout(r, 400));
 
     expect(velgArt).toHaveBeenCalledTimes(1);
     expect(state.selectedSpecies?.taxonName).toBe('nordfirfisle');
@@ -1000,7 +1003,7 @@ describe('initTale (NB-Whisper offline og iPadOS trykk/berøring i amfibiemodus)
     knapp.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
     knapp.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
     knapp.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    await new Promise((r) => setTimeout(r, 40));
+    await new Promise((r) => setTimeout(r, 400));
 
     expect(boble.hidden).toBe(true);
     expect(state.voiceConfirmPending).toBe(true);
@@ -1031,6 +1034,132 @@ describe('initTale (NB-Whisper offline og iPadOS trykk/berøring i amfibiemodus)
     expect(confEl?.nextElementSibling).toBe(badgeEl);
     expect(rareWithConf.lastElementChild).toBe(badgeEl);
 
+    loadOfflineSpeciesMock.mockReset();
+    loadOfflineSpeciesMock.mockResolvedValue([]);
+  });
+
+  it('held mikrofonstraum varm mellom opptak, frigjer ved hidden/pagehide/unmount og varmar opp att ved visible', async () => {
+    const env = installWhisperAndRecorderMocks({ delayGetUserMediaMs: 0, transcript: 'kråke' });
+    loadOfflineSpeciesMock.mockResolvedValue([
+      { id: 10, taxonId: 10, taxonName: 'kråke', norwegian: 'kråke', speciesGroupId: '8', antallFunn: 120000 },
+    ]);
+    const state = { selectedSpeciesGroup: '8', currentResults: [], activeIndex: -1, selectedSpecies: null, observations: [] };
+
+    const handle = initTale({
+      state,
+      dom: { input: document.getElementById('search'), placeInput: document.getElementById('place'), resultsEl: document.getElementById('results') },
+      getSpeciesGroup: () => '8',
+      postRollMs: 20,
+      visResultater: vi.fn(),
+      oppdaterSkjema: vi.fn(),
+    });
+
+    // Opnar ikkje mikrofon før brukaren trykkjer
+    expect(env.getCalls()).toBe(0);
+
+    const knapp = document.querySelector('.tale-knapp[data-tale-felt="art"]');
+    // 1. opptak (kald)
+    knapp.click();
+    await new Promise((r) => setTimeout(r, 15));
+    env.feedSpeech();
+    knapp.click();
+    await new Promise((r) => setTimeout(r, 50));
+
+    expect(env.getCalls()).toBe(1);
+    expect(trackStopSpy).not.toHaveBeenCalled();
+    expect(handle.hasWarmStream()).toBe(true);
+    const diag1 = JSON.parse(store[WHISPER_REC_DIAG_KEY]);
+    expect(diag1.micWarm).toBe(false);
+    expect(diag1.micState).toBe('kald');
+
+    // Verifiser 200 ms padding (3200 nullar før og etter) i sendt buffer til Whisper-workeren
+    const firstAudio = env.workerMessages.find((m) => m.type === 'transcribe')?.audio;
+    expect(firstAudio).toBeInstanceOf(Float32Array);
+    expect(firstAudio[0]).toBe(0);
+    expect(firstAudio[3199]).toBe(0);
+    expect(firstAudio[firstAudio.length - 1]).toBe(0);
+
+    // 2. opptak (varm straum gjenbrukt — ingen nytt getUserMedia-kall)
+    knapp.click();
+    await new Promise((r) => setTimeout(r, 15));
+    env.feedSpeech();
+    knapp.click();
+    await new Promise((r) => setTimeout(r, 50));
+
+    expect(env.getCalls()).toBe(1);
+    expect(trackStopSpy).not.toHaveBeenCalled();
+    const diag2 = JSON.parse(store[WHISPER_REC_DIAG_KEY]);
+    expect(diag2.micWarm).toBe(true);
+    expect(diag2.micState).toBe('varm');
+
+    // Når skjermen/appen blir skjult: straumen blir stoppa umiddelbart
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(trackStopSpy).toHaveBeenCalledTimes(1);
+    expect(handle.hasWarmStream()).toBe(false);
+
+    // Når brukaren returnerer til registreringsbiletet: prøver å varma opp straumen att
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await new Promise((r) => setTimeout(r, 15));
+    expect(env.getCalls()).toBe(2);
+    expect(handle.hasWarmStream()).toBe(true);
+
+    // pagehide frigjer òg straumen umiddelbart
+    window.dispatchEvent(new Event('pagehide'));
+    expect(trackStopSpy).toHaveBeenCalledTimes(2);
+    expect(handle.hasWarmStream()).toBe(false);
+
+    handle.destroy();
+    loadOfflineSpeciesMock.mockReset();
+    loadOfflineSpeciesMock.mockResolvedValue([]);
+  });
+
+  it('oppdaterer UI til «Tolkar…» med det same ved stopp, ventar 350 ms post-roll og avbryt reint ved nytt opptak', async () => {
+    const env = installWhisperAndRecorderMocks({ delayGetUserMediaMs: 0, transcript: 'kråke' });
+    loadOfflineSpeciesMock.mockResolvedValue([
+      { id: 10, taxonId: 10, taxonName: 'kråke', norwegian: 'kråke', speciesGroupId: '8', antallFunn: 120000 },
+    ]);
+    const state = { selectedSpeciesGroup: '8', currentResults: [], activeIndex: -1, selectedSpecies: null, observations: [] };
+
+    const handle = initTale({
+      state,
+      dom: { input: document.getElementById('search'), placeInput: document.getElementById('place'), resultsEl: document.getElementById('results') },
+      getSpeciesGroup: () => '8',
+      visResultater: vi.fn(),
+      oppdaterSkjema: vi.fn(),
+    });
+
+    const knapp = document.querySelector('.tale-knapp[data-tale-felt="art"]');
+    const boble = document.getElementById('tale-boble');
+
+    // Start opptak #1
+    knapp.click();
+    await new Promise((r) => setTimeout(r, 15));
+    env.feedSpeech();
+
+    // Stopp opptak #1 -> UI skal bli «tenker» / «Tolkar…» umiddelbart, men transcribe skal IKKE ha gått føre 350 ms
+    knapp.click();
+    expect(knapp.dataset.tilstand).toBe('tenker');
+    expect(boble.textContent).toContain('Tolkar');
+    await new Promise((r) => setTimeout(r, 120));
+    expect(env.workerMessages.filter((m) => m.type === 'transcribe').length).toBe(0);
+
+    // Start opptak #2 midt i post-roll -> skal avbryta post-roll #1 reint utan å senda til Whisper
+    knapp.click();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(knapp.dataset.tilstand).toBe('opptak');
+    await new Promise((r) => setTimeout(r, 300));
+    expect(env.workerMessages.filter((m) => m.type === 'transcribe').length).toBe(0);
+
+    // Stopp opptak #2 og vent ut dei fulle 350 ms -> berre éin transkripsjon blir køyrd
+    env.feedSpeech();
+    knapp.click();
+    expect(knapp.dataset.tilstand).toBe('tenker');
+    await new Promise((r) => setTimeout(r, 400));
+    expect(env.workerMessages.filter((m) => m.type === 'transcribe').length).toBe(1);
+
+    handle.destroy();
     loadOfflineSpeciesMock.mockReset();
     loadOfflineSpeciesMock.mockResolvedValue([]);
   });

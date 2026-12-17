@@ -274,6 +274,10 @@ export function initWhisperSettingsUI(root = document) {
                 if (rec.source) {
                     parts.push(`${rec.source}${rec.blobSize ? ` (${rec.blobSize} B)` : ''}`);
                 }
+                if (typeof rec.micWarm === 'boolean' || rec.micState) {
+                    const micLabel = rec.micWarm || rec.micState === 'varm' ? 'varm' : 'kald';
+                    parts.push(`mik: ${micLabel}`);
+                }
                 if (rec.error) {
                     parts.push(`Feil: ${rec.error}`);
                 }
