@@ -2,7 +2,7 @@
  * Service Worker for Kryss (PWA app-shell og kartflis-cache).
  */
 
-const CACHE_NAME = 'kryss-v439';
+const CACHE_NAME = 'kryss-v440';
 const MAP_TILE_CACHE_NAME = 'kryss-kartverket-tiles-v1';
 const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
 const WHISPER_RUNTIME_CACHE_NAME = 'kryss-whisper-runtime-v1';
@@ -129,6 +129,7 @@ const STATIC_ASSETS = [
 // modul-importen feiler offline — samme fallgruve som kart-visning.js over.
 '/js/ao-messages.js',
 '/js/ao-species-stats.js',
+'/js/mine-arter-filter.js',
 '/data/activities.json',
 '/data/norske_arter.json',
 '/data/norske_arter_hierarki.json',

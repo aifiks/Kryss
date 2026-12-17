@@ -1546,6 +1546,12 @@ export default {
   'mine_arter.empty_year': 'Ingen fugleartar registrerte i år enno.',
   'mine_arter.empty_total': 'Ingen fugleartar registrerte enno.',
   'mine_arter.network_error': 'Fekk ikkje henta artane. Sjekk nettsambandet og prøv igjen.',
+  'mine_arter.search_placeholder': 'Søk etter art eller latinsk namn …',
+  'mine_arter.search_aria': 'Søk i artslista',
+  'mine_arter.search_clear_aria': 'Tøm søk',
+  'mine_arter.search_no_hits': 'Ingen treff for «{query}».',
+  'mine_arter.filtered_count': '{shown} av {total} artar',
+  'mine_arter.filtered_count_singular': '1 av {total} artar',
   // Omvising (public/js/onboarding-tour.js)
   'tour.dialog_label': 'Omvising av Kryss',
   'tour.step_aria': 'Steg {n} av {total}',
