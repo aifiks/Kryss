@@ -218,10 +218,12 @@ function resetRarity(dom) {
  *   i lokal cache for senere offline-/hybridbruk).
  */
 export function checkRarity(state, dom) {
-  const taxonId = state.selectedSpecies && state.selectedSpecies.taxonId;
+  const sp = state.selectedSpecies;
+  const taxonId = sp && sp.taxonId;
   const siteId = state.currentPlaceId;
+  const mode = isOfflineMode() ? 'offline' : getNetworkMode();
 
-  if (!taxonId || !siteId) {
+  if (!sp || !siteId || (!taxonId && mode !== 'offline')) {
     resetRarity(dom);
     return;
   }
@@ -232,8 +234,12 @@ export function checkRarity(state, dom) {
     return;
   }
 
-  const mode = isOfflineMode() ? 'offline' : getNetworkMode();
-  const key = `${taxonId}::${siteId}::${dateStr}::${mode}`;
+  const speciesKey = taxonId || sp.latinName || sp.scientificName || sp.latin || '';
+  if (!speciesKey) {
+    resetRarity(dom);
+    return;
+  }
+  const key = `${speciesKey}::${siteId}::${dateStr}::${mode}`;
   if (key === lastKey) return;
   lastKey = key;
   const seq = ++requestSeq;
@@ -241,7 +247,7 @@ export function checkRarity(state, dom) {
   hideRarityBox(dom);
   if (debounceTimer) clearTimeout(debounceTimer);
 
-  const cached = getCachedRarity(taxonId, siteId, dateStr, state);
+  const cached = taxonId ? getCachedRarity(taxonId, siteId, dateStr, state) : null;
 
   if (cached && cached.warning) {
     showRarityBox(dom, cached.warning);
@@ -252,13 +258,14 @@ export function checkRarity(state, dom) {
   if (mode === 'offline') {
     const hasFreshCache = Boolean(cached && !cached.isStale);
     if (!hasFreshCache && String(state?.selectedSpeciesGroup || '8') === '8' && resolveHordalandSiteContext(state).inHordaland) {
-      const offlineWarning = getHordalandOfflineWarning(taxonId, state, dateStr);
+      const target = taxonId || sp;
+      const offlineWarning = getHordalandOfflineWarning(target, state, dateStr);
       if (offlineWarning) {
         showRarityBox(dom, offlineWarning);
       } else {
         loadHordalandRules().then((loaded) => {
           if (!loaded || seq !== requestSeq || !isOfflineMode()) return;
-          const lateWarning = getHordalandOfflineWarning(taxonId, state, dateStr);
+          const lateWarning = getHordalandOfflineWarning(target, state, dateStr);
           if (lateWarning) showRarityBox(dom, lateWarning);
         }).catch(() => {});
       }

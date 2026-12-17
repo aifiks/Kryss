@@ -280,8 +280,8 @@ export function getSpeciesRarityBadgeInfo(item, state = null) {
     }
   }
 
-  if (taxonId && String(state?.selectedSpeciesGroup || '8') === '8') {
-    const hordalandBadge = getHordalandRarityBadgeInfo(taxonId, state, dateStr);
+  if (String(state?.selectedSpeciesGroup || '8') === '8') {
+    const hordalandBadge = getHordalandRarityBadgeInfo(item, state, dateStr);
     if (hordalandBadge !== undefined) {
       return hordalandBadge;
     }

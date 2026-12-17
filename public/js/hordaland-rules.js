@@ -53,7 +53,20 @@ const HORDALAND_MUNICIPALITIES = new Set([
 ]);
 
 let rulesData = null;
+let rulesBySci = null;
 let loadPromise = null;
+
+function buildSciIndex(data) {
+  const map = new Map();
+  if (!data || typeof data !== 'object') return map;
+  for (const [tid, entry] of Object.entries(data)) {
+    const sci = typeof entry?.sci === 'string' ? entry.sci.trim().toLowerCase() : '';
+    if (sci && !map.has(sci)) {
+      map.set(sci, tid);
+    }
+  }
+  return map;
+}
 
 /**
  * Last inn /data/ao-hordaland-rules.json éin gong og hald i minnet.
@@ -71,6 +84,7 @@ export async function loadHordalandRules() {
       const parsed = await resp.json();
       if (parsed && typeof parsed === 'object') {
         rulesData = parsed;
+        rulesBySci = buildSciIndex(parsed);
         return rulesData;
       }
       return null;
@@ -86,6 +100,7 @@ export async function loadHordalandRules() {
 /** Berre for einingstestar: set regeldata synkront (eller null for å nullstilla). */
 export function setHordalandRulesForTest(data) {
   rulesData = data && typeof data === 'object' ? data : null;
+  rulesBySci = rulesData ? buildSciIndex(rulesData) : null;
   loadPromise = null;
 }
 
@@ -161,14 +176,39 @@ function ruleStrictnessRank(rule) {
   return warningRank * 100 + evidenceRank * 10 + committeeRank;
 }
 
+function resolveEntry(taxonOrItem, data, sciIndex) {
+  if (taxonOrItem == null) return null;
+  if (typeof taxonOrItem === 'object') {
+    const tid = taxonOrItem.taxonId ?? taxonOrItem.id;
+    if (tid != null && data[String(tid)]) {
+      return data[String(tid)];
+    }
+    const sciCandidates = [taxonOrItem.latinName, taxonOrItem.scientificName, taxonOrItem.latin];
+    for (const rawSci of sciCandidates) {
+      const sci = typeof rawSci === 'string' ? rawSci.trim().toLowerCase() : '';
+      if (!sci) continue;
+      const mappedId = sciIndex ? sciIndex.get(sci) : null;
+      if (mappedId && data[mappedId]) return data[mappedId];
+      for (const entry of Object.values(data)) {
+        if (typeof entry?.sci === 'string' && entry.sci.trim().toLowerCase() === sci) {
+          return entry;
+        }
+      }
+    }
+    return null;
+  }
+  return data[String(taxonOrItem)] || null;
+}
+
 /**
- * Slår opp aktiv regel for `(taxonId, dateStr, municipalityName)` i Hordaland-reglane.
+ * Slår opp aktiv regel for `(taxonOrItem, dateStr, municipalityName)` i Hordaland-reglane.
  * Returnerer `{ rule, taxon }` eller `null` når reglar ikkje er lasta / arten manglar.
  */
-export function lookupHordalandRule(taxonId, dateStr = null, municipalityName = null, dataOverride = null) {
+export function lookupHordalandRule(taxonOrItem, dateStr = null, municipalityName = null, dataOverride = null) {
   const data = dataOverride || rulesData;
-  if (!data || taxonId == null) return null;
-  const entry = data[String(taxonId)];
+  if (!data || taxonOrItem == null) return null;
+  const sciIndex = dataOverride ? null : rulesBySci;
+  const entry = resolveEntry(taxonOrItem, data, sciIndex);
   if (!entry || !Array.isArray(entry.rules) || entry.rules.length === 0) return null;
 
   const mmDd = toMmDd(dateStr);
@@ -295,12 +335,12 @@ export function resolveHordalandSiteContext(state) {
  * - `null` når lokaliteten er i Hordaland og arten har ein regel utan ikon (t.d. "Vanlig")
  * - `undefined` når reglar ikkje gjeld (utanfor Hordaland, ikkje lasta, eller arten manglar)
  */
-export function getHordalandRarityBadgeInfo(taxonId, state, dateStr = null) {
-  if (!rulesData || taxonId == null) return undefined;
+export function getHordalandRarityBadgeInfo(taxonOrItem, state, dateStr = null) {
+  if (!rulesData || taxonOrItem == null) return undefined;
   const ctx = resolveHordalandSiteContext(state);
   if (!ctx.inHordaland) return undefined;
 
-  const hit = lookupHordalandRule(taxonId, dateStr, ctx.municipality);
+  const hit = lookupHordalandRule(taxonOrItem, dateStr, ctx.municipality);
   if (!hit) return undefined;
 
   const level = classifyHordalandRule(hit.rule);
@@ -312,12 +352,12 @@ export function getHordalandRarityBadgeInfo(taxonId, state, dateStr = null) {
  * Offline-varselboks for `rarity.js` når brukaren er offline og ikkje har
  * ferskt cacha `ValidateSighting`-svar. Returnerer `{ Header, Body }` eller `null`.
  */
-export function getHordalandOfflineWarning(taxonId, state, dateStr = null) {
-  if (!rulesData || taxonId == null) return null;
+export function getHordalandOfflineWarning(taxonOrItem, state, dateStr = null) {
+  if (!rulesData || taxonOrItem == null) return null;
   const ctx = resolveHordalandSiteContext(state);
   if (!ctx.inHordaland) return null;
 
-  const hit = lookupHordalandRule(taxonId, dateStr, ctx.municipality);
+  const hit = lookupHordalandRule(taxonOrItem, dateStr, ctx.municipality);
   if (!hit) return null;
 
   const level = classifyHordalandRule(hit.rule);
