@@ -1,5 +1,10 @@
 # Endringslogg – Kryss
 
+## [0.17.1] - 2026-12-17
+### Retta
+- **Oppdaterte tekstar med ein gong etter versjonsbyte:** Serveren legg no automatisk inn eit oppdatert importkart på alle HTML-sider, og Service Workeren hentar alltid ferske språkordbøker når appen er på nett. Dermed slepp du engelske plasshaldarnøklar eller å starta appen på nytt for å få nye tekstar etter ei oppdatering.
+- **Manglande tekstnøklar:** Lagt inn tekstar på nynorsk og bokmål for manglande posisjonsstøtte i nettlesaren, partalskrav ved «I par» i talekommando og ukjend feil i taleinnstillingane.
+
 ## [0.17.0] - 2026-12-17
 ### Lagt til
 - **Offline-first sjeldenheitsreglar for Hordaland:** Integrerte `ao-hordaland-rules.json` i appen og Service Workeren (`STATIC_ASSETS`), med støtte for sesongperiodar over nyttår, kommunereglar (t.d. Bømlo og Os), LRSK/NSKF-komité og dokumentasjonskrav.

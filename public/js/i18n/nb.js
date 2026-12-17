@@ -29,6 +29,7 @@ export default {
   'common.create': 'Opprett',
   'common.add': 'Legg til',
   'common.close': 'Lukk',
+  'common.unknown_error': 'Ukjent feil',
 
   'coobserver.empty': 'Ingen medobservatører lagt til ennå — legg til under.',
   'coobserver.max_alert': 'Maks {max} medobservatører per observasjon.',
@@ -202,6 +203,7 @@ export default {
   'location.select_placeholder': 'Velg lokasjon...',
   'location.idle_hint': 'Trykk «Hent lokasjoner» før registrering.',
   'location.geolocation_unsupported': 'Geolokasjon støttes ikke i denne nettleseren.',
+  'location.not_supported': 'Geolokasjon støttes ikke i denne nettleseren.',
   'location.fetching': 'Henter lokasjon …',
   'location.fetched_prefix': 'Lokasjon hentet',
   'location.fetch_failed': 'Kunne ikke hente lokasjon. Sjekk tillatelser og prøv igjen.',
@@ -964,6 +966,7 @@ export default {
   'obs.time_to_future': 'Til-tidspunkt er frem i tid — AO underkjenner observasjonen',
   'obs.count_required': 'Du må fylle inn antall, eller skru på «Tillat ukjent antall» i innstillinger.',
   'obs.count_positive': 'Antall må være et positivt tall.',
+  'obs.pair_even_count_required': '«I par» krever partall antall individer (2, 4, 6 …).',
   'obs.quota_confirm_remove_photo': 'Det er ikke plass til å lagre endringene på denne enheten.\n\nVil du fjerne bildet fra denne observasjonen for å få plass? Bildet er da borte for godt.\nTrykk Avbryt hvis du heller vil frigjøre plass først (f.eks. tømme gamle observasjoner).',
   'obs.quota_photo_too_large': 'Bildet var for stort til å lagres på denne enheten (tom lagringsplass). Resten av endringene er lagret.',
   'obs.quota_photo_removed': 'Endringene er lagret, men bildet måtte fjernes for å få plass.',

@@ -215,5 +215,46 @@ describe('nynorsk rettskriving og grensesnitt', () => {
       globalThis.fetch = origFetch;
     }
   });
-});
 
+  it('alle data-i18n-attributt og statiske t()-kall i public/ finst i både nb.js og nn.js', () => {
+    const publicDir = path.resolve(__dirname, '../../public');
+    const jsDir = path.join(publicDir, 'js');
+    const filer = [
+      ...fs.readdirSync(publicDir)
+        .filter((n) => n.endsWith('.html'))
+        .map((n) => path.join(publicDir, n)),
+      ...fs.readdirSync(jsDir)
+        .filter((n) => n.endsWith('.js') && n !== 'i18n.js')
+        .map((n) => path.join(jsDir, n)),
+    ];
+
+    const manglande = [];
+    for (const fil of filer) {
+      const tekst = fs.readFileSync(fil, 'utf-8');
+      const rel = path.relative(path.resolve(__dirname, '../..'), fil);
+
+      for (const m of tekst.matchAll(/data-i18n(?:-html)?="([^"]+)"/g)) {
+        const nokkel = m[1];
+        if (!(nokkel in nb) || !(nokkel in nn)) {
+          manglande.push(`${rel} [data-i18n]: ${nokkel}`);
+        }
+      }
+      for (const m of tekst.matchAll(/data-i18n-attr="([^"]+)"/g)) {
+        for (const par of m[1].split(',')) {
+          const [, nokkel] = par.split(':').map((s) => s.trim());
+          if (nokkel && (!(nokkel in nb) || !(nokkel in nn))) {
+            manglande.push(`${rel} [data-i18n-attr]: ${nokkel}`);
+          }
+        }
+      }
+      for (const m of tekst.matchAll(/\b(?:t|tr)\(\s*['"]([a-z0-9_.-]+)['"]/g)) {
+        const nokkel = m[1];
+        if (nokkel.includes('.') && (!(nokkel in nb) || !(nokkel in nn))) {
+          manglande.push(`${rel} [t()]: ${nokkel}`);
+        }
+      }
+    }
+
+    expect(manglande).toEqual([]);
+  });
+});

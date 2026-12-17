@@ -24,9 +24,10 @@ Sørg for at versjonsnummeret alltid er synkronisert på alle relevante stader i
 4. `public/arter.html` (`<span id="version">`, `/js/arter.js?v=X.Y.Z`, `/js/force-update.js?v=X.Y.Z`)
 5. `public/map.html` (`/js/map.js?v=X.Y.Z`)
 6. `public/js/offline-db.js` (`SERVICE_WORKER_URL = '/sw.js?v=X.Y.Z'`)
-7. `public/style.css` (`@import url('css/8-felt-layout.css?v=X.Y.Z')`)
-8. `public/sw.js`: Auk `CACHE_NAME` (`enkel-ao-vNN` → `enkel-ao-v(NN+1)`) når frontend-filer er endra.
-9. Øvst i `CHANGELOG.md` og `public/changelog.html`.
+7. `public/js/i18n.js` (`./i18n/nb.js?v=X.Y.Z` og `./i18n/nn.js?v=X.Y.Z`)
+8. `public/style.css` (`@import url('css/8-felt-layout.css?v=X.Y.Z')`)
+9. `public/sw.js`: Auk `CACHE_NAME` (`enkel-ao-vNN` → `enkel-ao-v(NN+1)`) når frontend-filer er endra.
+10. Øvst i `CHANGELOG.md` og `public/changelog.html`.
 
 ## 3. Reglar for `CHANGELOG.md` (og `public/changelog.html`)
 

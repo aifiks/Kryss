@@ -2,7 +2,7 @@
  * Service Worker for Kryss (PWA app-shell og kartflis-cache).
  */
 
-const CACHE_NAME = 'kryss-v441';
+const CACHE_NAME = 'kryss-v442';
 const MAP_TILE_CACHE_NAME = 'kryss-kartverket-tiles-v1';
 const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
 const WHISPER_RUNTIME_CACHE_NAME = 'kryss-whisper-runtime-v1';
@@ -199,13 +199,21 @@ if (timer) clearTimeout(timer);
 }
 }
 
+function isI18nPath(pathname) {
+return pathname === '/js/i18n.js' || pathname.startsWith('/js/i18n/');
+}
+
 async function cacheAssetsInBatches(cache, assets, batchSize, timeoutMs) {
 let hadFailure = false;
 for (let i = 0; i < assets.length; i += batchSize) {
 const batch = assets.slice(i, i + batchSize);
 const results = await Promise.allSettled(
 batch.map(async (asset) => {
-const resp = await fetchAssetWithTimeout(asset, timeoutMs);
+const fetchUrl =
+typeof asset === 'string' && !asset.includes('?') && isI18nPath(asset)
+? `${asset}?_sw=${encodeURIComponent(CACHE_NAME)}`
+: asset;
+const resp = await fetchAssetWithTimeout(fetchUrl, timeoutMs);
 await cache.put(asset, resp);
 }),
 );
@@ -530,13 +538,16 @@ const isReloadRequest = request && request.cache === 'reload';
 // hentes fra nettet selv om en eldre eller uversjonert kopi ligger i cachen.
 // På dev/preview-verter (localhost / AI Studio) endres JS uten versjonsbump, så der
 // må filene alltid revalideres mot serveren når appen er online.
+// i18n-filer (/js/i18n.js og /js/i18n/*.js) blir alltid revaliderte når appen er
+// online/hybrid, så nye tekstnøklar etter oppdatering ikkje gir engelske nøkkelnamn.
 const url = new URL(request.url);
+const isI18nAsset = isI18nPath(url.pathname);
 const isDevHost =
   url.hostname === 'localhost' ||
   url.hostname === '127.0.0.1' ||
   url.hostname.startsWith('ais-dev-') ||
   url.hostname.startsWith('ais-pre-');
-if (!isReloadRequest && cache && !isDevHost && request.mode !== 'navigate' && /^\?v=v?\d+\.\d+\.\d+$/.test(url.search) &&
+if (!isReloadRequest && cache && !isDevHost && !isI18nAsset && request.mode !== 'navigate' && /^\?v=v?\d+\.\d+\.\d+$/.test(url.search) &&
     (/^\/js\/.+\.js$/.test(url.pathname) || url.pathname === '/style.css')) {
 const cached = await cache.match(request).catch(() => null);
 if (cached) return cached;
@@ -570,6 +581,12 @@ await cache.put(
 request,
 typeof netResponse.clone === 'function' ? netResponse.clone() : netResponse,
 );
+if (isI18nAsset && url.search) {
+await cache.put(
+url.pathname,
+typeof netResponse.clone === 'function' ? netResponse.clone() : netResponse,
+);
+}
 } catch {
 // Ignorer lagringsfeil
 }
