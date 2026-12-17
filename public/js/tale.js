@@ -826,10 +826,15 @@ export function initTale(ctx) {
   let pendingReleaseAction = null;
   let ignorerKlikkTil = 0;
   let lastVoiceSpeciesContext = null;
+  let voiceSearchSeq = 0;
   let suppressNextLearning = false;
   let taleCleanedUp = false;
 
   initSpeechLearningSync();
+
+  const clearVoiceLearningContext = () => {
+    lastVoiceSpeciesContext = null;
+  };
 
   const hentArtslisteForGruppe = (gruppe) => {
     if (gruppe === '8') {
@@ -843,8 +848,12 @@ export function initTale(ctx) {
     return [];
   };
 
-  const registrerValgtArtFraTale = (species) => {
+  const registrerValgtArtFraTale = (species, taleSearchId = null) => {
     if (suppressNextLearning || !species || !lastVoiceSpeciesContext) return;
+    if (taleSearchId == null || taleSearchId !== lastVoiceSpeciesContext.searchId) {
+      lastVoiceSpeciesContext = null;
+      return;
+    }
     if ((Date.now() - lastVoiceSpeciesContext.timestamp) > 60000) {
       lastVoiceSpeciesContext = null;
       return;
@@ -861,14 +870,21 @@ export function initTale(ctx) {
     });
   };
 
+  // Berre gjenkjende artar som blir aktivt stadfesta ved trykk på art i resultatlista
+  // frå talesøk skal leggjast inn i den sjølvlærande ordlista.
   document.addEventListener('species:selected', (e) => {
-    registrerValgtArtFraTale(e?.detail?.species);
+    if (suppressNextLearning) return;
+    const detail = e?.detail || {};
+    if (!detail.confirmedFromList || !detail.fromVoiceSearch) {
+      clearVoiceLearningContext();
+      return;
+    }
+    registrerValgtArtFraTale(detail.species, detail.taleSearchId);
   }, sigOpts);
 
-  document.addEventListener('tale:art-valgt', (e) => {
-    if (e?.detail?.pendingConfirm) return;
-    registrerValgtArtFraTale(e?.detail?.item);
-  }, sigOpts);
+  if (ctx?.dom?.input && typeof ctx.dom.input.addEventListener === 'function') {
+    ctx.dom.input.addEventListener('input', clearVoiceLearningContext, sigOpts);
+  }
 
   const recorder = createAudioRecorder({
     maxDurationSec: MAKS_SEK,
@@ -962,8 +978,14 @@ export function initTale(ctx) {
     boble.classList.remove('har-kandidater', 'feil');
   }
 
-  document.addEventListener('tale:skjul-forslag', skjulBoble, sigOpts);
-  document.addEventListener('observation:committed', skjulBoble, sigOpts);
+  document.addEventListener('tale:skjul-forslag', () => {
+    clearVoiceLearningContext();
+    skjulBoble();
+  }, sigOpts);
+  document.addEventListener('observation:committed', () => {
+    clearVoiceLearningContext();
+    skjulBoble();
+  }, sigOpts);
   document.addEventListener('pointerdown', (e) => {
     if (!boble || boble.hidden || !boble.classList.contains('har-kandidater')) return;
     const target = e.target;
@@ -1093,7 +1115,7 @@ export function initTale(ctx) {
     }));
   }
 
-  function lagTaleResultatListeFraMatch(match) {
+  function lagTaleResultatListeFraMatch(match, searchId = null) {
     const rawCands = Array.isArray(match?.candidates) && match.candidates.length > 0
       ? match.candidates
       : (match?.topMatch ? [match.topMatch] : []);
@@ -1111,7 +1133,15 @@ export function initTale(ctx) {
       const pct = Number.isFinite(cand.confidence)
         ? Math.round(cand.confidence)
         : Math.round((cand.score ?? 0) * 100);
-      out.push({ ...item, _taleConfidence: pct });
+      const entry = { ...item, _taleConfidence: pct };
+      if (searchId != null) {
+        Object.defineProperty(entry, '_taleSearchId', {
+          value: searchId,
+          enumerable: false,
+          configurable: true,
+        });
+      }
+      out.push(entry);
       if (out.length >= 12) break;
     }
     return out;
@@ -1119,8 +1149,24 @@ export function initTale(ctx) {
 
   function visTaleArtTreff(match, extraDetail = {}) {
     const { state, dom } = ctx || {};
-    const candidateItems = lagTaleResultatListeFraMatch(match);
-    if (!candidateItems.length) return false;
+    const searchId = ++voiceSearchSeq;
+    const candidateItems = lagTaleResultatListeFraMatch(match, searchId);
+    if (!candidateItems.length) {
+      clearVoiceLearningContext();
+      return false;
+    }
+
+    const rawQuery = String(extraDetail?.rawSpeciesQuery || match?.transcript || '').trim();
+    const group = normaliserArtsgruppeId(extraDetail?.speciesGroup || aktivArtsgruppe());
+    lastVoiceSpeciesContext = rawQuery
+      ? {
+          searchId,
+          rawSpeciesQuery: rawQuery,
+          speciesGroup: group,
+          model: extraDetail?.model || 'nb-whisper-base',
+          timestamp: Date.now(),
+        }
+      : null;
 
     const topItem = match?.topMatch?.item || candidateItems[0];
     const topLabel = match?.topMatch?.label || speciesDisplayName(topItem) || '';
@@ -1607,21 +1653,13 @@ export function initTale(ctx) {
    * i lokal artsbase, med ett-trykks bekreftelse ved uvanlige funn.
    */
   async function anvendWhisperArtResultat(transcript, meta = {}) {
+    clearVoiceLearningContext();
     const lang = hentBrukerSprak();
     const { state, dom } = ctx || {};
     const cmd = parseVoiceCommand(transcript, { activities: hentAktuelleAktivitetValg() });
     const speciesQuery = cmd.speciesQuery || transcript;
     const speciesGroup = aktivArtsgruppe();
     const erFugl = speciesGroup === '8';
-
-    lastVoiceSpeciesContext = speciesQuery
-      ? {
-          rawSpeciesQuery: speciesQuery,
-          speciesGroup,
-          model: meta.model || 'nb-whisper-base',
-          timestamp: Date.now(),
-        }
-      : null;
 
     let match;
     if (erFugl) {
@@ -1680,7 +1718,12 @@ export function initTale(ctx) {
         return;
       }
 
-      visTaleArtTreff(match, { command: cmd });
+      visTaleArtTreff(match, {
+        command: cmd,
+        rawSpeciesQuery: speciesQuery,
+        speciesGroup,
+        model: meta.model || 'nb-whisper-base',
+      });
       return;
     }
 
@@ -1691,6 +1734,7 @@ export function initTale(ctx) {
    * Behandler transkribert lokalitetsresultat (Modus B) med auto-valg (>80 %) eller hurtigknapper.
    */
   async function anvendLokalitetResultat(transcript, localities) {
+    clearVoiceLearningContext();
     const { dom } = ctx || {};
     const match = matchLocalityTranscript(transcript, localities);
 
@@ -2002,6 +2046,7 @@ export function initTale(ctx) {
    * Fallback: eksisterende lokal Web Speech API-søk når NB-Whisper-modellen ikke er lastet ned.
    */
   async function anvendWebSpeechSok(alternativer, felt) {
+    clearVoiceLearningContext();
     if (felt === 'lokasjon') {
       const localities = await hentLokalitetListe();
       await anvendLokalitetResultat(alternativer[0] || '', localities);
@@ -2020,14 +2065,6 @@ export function initTale(ctx) {
     const { state, dom } = ctx || {};
     const speciesGroup = aktivArtsgruppe();
     const erFugl = speciesGroup === '8';
-    lastVoiceSpeciesContext = firstRaw
-      ? {
-          rawSpeciesQuery: firstRaw,
-          speciesGroup,
-          model: 'web-speech',
-          timestamp: Date.now(),
-        }
-      : null;
 
     let res;
     if (erFugl) {
@@ -2093,7 +2130,14 @@ export function initTale(ctx) {
             maxCandidates: Math.max(12, res.treff.length),
           });
       if (scored?.topMatch) {
-        visTaleArtTreff(scored, { source: res.source, vistTekst: res.vistTekst, query: res.query });
+        visTaleArtTreff(scored, {
+          source: res.source,
+          vistTekst: res.vistTekst,
+          query: res.query,
+          rawSpeciesQuery: firstRaw || res.vistTekst,
+          speciesGroup,
+          model: 'web-speech',
+        });
       } else {
         const fallbackCands = res.treff.map((item, idx) => ({
           item,
@@ -2106,7 +2150,14 @@ export function initTale(ctx) {
           topMatch: fallbackCands[0],
           candidates: fallbackCands,
           confidence: fallbackCands[0].confidence,
-        }, { source: res.source, vistTekst: res.vistTekst, query: res.query });
+        }, {
+          source: res.source,
+          vistTekst: res.vistTekst,
+          query: res.query,
+          rawSpeciesQuery: firstRaw || res.vistTekst,
+          speciesGroup,
+          model: 'web-speech',
+        });
       }
       return;
     }
@@ -2143,6 +2194,7 @@ export function initTale(ctx) {
   }
 
   function startWebSpeechGjenkjenning() {
+    clearVoiceLearningContext();
     if (!SpeechRec) {
       visBoble(t('tale.unsupported'), true);
       return;

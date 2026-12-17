@@ -473,7 +473,7 @@ export function renderResults(state, dom) {
       item,
       index === state.activeIndex,
       () => {
-        chooseItem(index, state, dom, state._callbacks);
+        chooseItem(index, state, dom, state._callbacks, { confirmedFromList: true });
       },
       state
     );
@@ -485,7 +485,7 @@ export function renderResults(state, dom) {
 }
 
 export function chooseItem(index, state, dom, callbacks, options = {}) {
-  const { preserveResults = false } = options || {};
+  const { preserveResults = false, confirmedFromList = false } = options || {};
   const item = state.currentResults[index] || options?.item;
   if (!item) return;
 
@@ -493,6 +493,17 @@ export function chooseItem(index, state, dom, callbacks, options = {}) {
     clearTimeout(state.debounceTimer);
     state.debounceTimer = null;
   }
+
+  const wasVoiceConfirmPending = Boolean(
+    state.voiceConfirmPending ||
+    dom?.input?.dataset?.voiceConfirmPending === 'true'
+  );
+  // Berre aktive trykk på ei rad i resultatlista frå talesøk gjeld som stadfesta talelæring.
+  const isVoiceListItem = Boolean(
+    confirmedFromList &&
+    !preserveResults &&
+    (wasVoiceConfirmPending || item?._taleSearchId != null)
+  );
 
   state.selectedSpecies = item;
 
@@ -502,7 +513,14 @@ export function chooseItem(index, state, dom, callbacks, options = {}) {
   dom.input.value = speciesDisplayName(item);
   dom.input.classList.add('species-selected');
   try {
-    document.dispatchEvent(new CustomEvent('species:selected', { detail: { species: item } }));
+    document.dispatchEvent(new CustomEvent('species:selected', {
+      detail: {
+        species: item,
+        confirmedFromList: Boolean(confirmedFromList),
+        fromVoiceSearch: isVoiceListItem,
+        taleSearchId: item?._taleSearchId ?? null,
+      },
+    }));
   } catch { /* Ignorer i miljø utan CustomEvent. */ }
 
   if (!preserveResults) {
@@ -578,7 +596,7 @@ export function chooseItem(index, state, dom, callbacks, options = {}) {
     dom.activitySelect.focus();
   }
 
-  callbacks.updateSectionStates();
+  callbacks?.updateSectionStates?.();
 }
 
 /**
@@ -960,6 +978,10 @@ export async function sokArter(term, options = {}) {
 export async function fetchResults(term, state, dom, callbacks) {
   updateSubtaxaCheckboxState();
   const q = term.trim();
+  state.voiceConfirmPending = false;
+  if (dom?.input) {
+    delete dom.input.dataset.voiceConfirmPending;
+  }
 
   if (!q.length) {
     state.currentResults = [];

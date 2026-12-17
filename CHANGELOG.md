@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.16.10] - 2026-12-17
+### Retta
+- **Strengare stadfesting av lærte taleord:** Gjenkjenningslista i innstillingane lagrar no berre taleord når du aktivt stadfestar ein gjenkjend art ved å trykkja på arten i resultatlista frå talesøket. Ubekrefta søk, talekommandoar, Enter/«Skjul» og etterfølgjande manuelle søk blir aldri lagde inn.
+
 ## [0.16.9] - 2026-12-17
 ### Endra
 - **Fjerna oppe/nede-sjekken mot AO3:** Appen blokkerer ikkje lenger publisering eller eksport til Artsobservasjoner 3 på grunn av ein feilande førehandssjekk.
