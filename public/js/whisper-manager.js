@@ -17,41 +17,34 @@ export const WHISPER_DIAG_KEY = 'kryss_whisper_last_diag_v1';
 export const WHISPER_WORKER_DIAG_KEY = 'kryss_whisper_worker_diag_v1';
 export const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
 export const WHISPER_RUNTIME_CACHE_NAME = 'kryss-whisper-runtime-v1';
-export const WHISPER_APPROX_SIZE_MB = 180;
+export const WHISPER_APPROX_SIZE_MB = 200;
 
 export const WHISPER_MODEL_VARIANTS = Object.freeze([
   {
+    id: 'webgpu-fp32-q4',
+    label: 'GPU · WebGPU (fp32/q4)',
+    badge: 'Tilrådd',
+    badgeKey: 'settings.whisper.badge_recommended',
+    recommended: true,
+    device: 'webgpu',
+    dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' },
+    dtypeLabel: 'fp32/q4',
+    approxSizeMB: 200,
+    detectFiles: ['decoder_model_merged_q4.onnx'],
+    onnxFiles: ['encoder_model.onnx', 'decoder_model_merged_q4.onnx'],
+  },
+  {
     id: 'wasm-q8',
     label: 'CPU · WASM (q8)',
-    badge: 'Anbefalt',
+    badge: 'Alternativ',
+    badgeKey: 'settings.whisper.badge_alternative',
+    descriptionKey: 'settings.whisper.wasm_alt_desc',
     device: 'wasm',
     dtype: 'q8',
     dtypeLabel: 'q8',
     approxSizeMB: 174,
     detectFiles: ['decoder_model_merged_quantized.onnx', 'encoder_model_quantized.onnx', 'model_quantized.onnx'],
     onnxFiles: ['encoder_model_quantized.onnx', 'decoder_model_merged_quantized.onnx', 'model_quantized.onnx'],
-  },
-  {
-    id: 'webgpu-fp32-q4',
-    label: 'GPU · WebGPU (fp32/q4)',
-    badge: 'Eksperimentell',
-    device: 'webgpu',
-    dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' },
-    dtypeLabel: 'fp32/q4',
-    approxSizeMB: 195,
-    detectFiles: ['decoder_model_merged_q4.onnx'],
-    onnxFiles: ['encoder_model.onnx', 'decoder_model_merged_q4.onnx'],
-  },
-  {
-    id: 'webgpu-fp32',
-    label: 'GPU · WebGPU (fp32)',
-    badge: 'Eksperimentell',
-    device: 'webgpu',
-    dtype: 'fp32',
-    dtypeLabel: 'fp32',
-    approxSizeMB: 290,
-    detectFiles: ['decoder_model_merged.onnx'],
-    onnxFiles: ['encoder_model.onnx', 'decoder_model_merged.onnx'],
   },
 ]);
 
@@ -264,7 +257,7 @@ function writeStoredWhisperMeta(meta) {
 }
 
 /**
- * Returnerer aktiv modellvariant-ID ('wasm-q8', 'webgpu-fp32-q4' eller 'webgpu-fp32').
+ * Returnerer aktiv modellvariant-ID ('webgpu-fp32-q4' som standard, eller 'wasm-q8').
  * @returns {string}
  */
 export function getActiveWhisperVariantId() {
@@ -274,14 +267,17 @@ export function getActiveWhisperVariantId() {
       if (stored && WHISPER_MODEL_VARIANTS.some((v) => v.id === stored)) {
         return stored;
       }
-      if (localStorage.getItem(WHISPER_BACKEND_KEY) === 'webgpu') {
+      if (stored === 'webgpu-fp32') {
         return 'webgpu-fp32-q4';
+      }
+      if (localStorage.getItem(WHISPER_BACKEND_KEY) === 'wasm') {
+        return 'wasm-q8';
       }
     }
   } catch {
     // Ignorer
   }
-  return 'wasm-q8';
+  return 'webgpu-fp32-q4';
 }
 
 function writeActiveWhisperVariantId(variantId) {
@@ -298,7 +294,7 @@ function writeActiveWhisperVariantId(variantId) {
 }
 
 /**
- * Returnerer føretrekt talemotor ('wasm' som standard, eller 'webgpu').
+ * Returnerer føretrekt talemotor ('webgpu' som standard, eller 'wasm').
  * @returns {'wasm'|'webgpu'}
  */
 export function getPreferredWhisperBackend() {
@@ -643,6 +639,9 @@ export async function getWhisperModelsStatus(options = {}) {
       id: variant.id,
       label: variant.label,
       badge: variant.badge,
+      badgeKey: variant.badgeKey || null,
+      recommended: Boolean(variant.recommended),
+      descriptionKey: variant.descriptionKey || null,
       device: variant.device,
       dtypeLabel: variant.dtypeLabel,
       approxSizeMB: variant.approxSizeMB,
@@ -1220,7 +1219,7 @@ export async function deleteWhisperModelVariant(variantId, options = {}) {
       deletedFiles,
     });
   } else if (variant.id === currentActiveId) {
-    const preferredFallback = remainingVariants.find((v) => v.id === 'wasm-q8') || remainingVariants[0];
+    const preferredFallback = remainingVariants.find((v) => v.id === 'webgpu-fp32-q4') || remainingVariants[0];
     writeActiveWhisperVariantId(preferredFallback.id);
     nextActiveVariantId = preferredFallback.id;
     const existing = readStoredWhisperMeta();

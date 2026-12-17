@@ -9,7 +9,6 @@ import {
   linearResample,
   trimSilence,
   normalizeAudioVolume,
-  padAudioWithSilence,
   validateRecordedAudio,
   resampleAudioBufferTo16kHz,
   createAudioRecorder,
@@ -94,13 +93,6 @@ describe('audio-recorder DSP-hjelpere', () => {
     const silent = new Float32Array(1600);
     const silentOut = normalizeAudioVolume(silent);
     expect(computePeak(silentOut)).toBe(0);
-
-    // Polstring legger til 250 ms ren stillhet på begge sider
-    const padded = padAudioWithSilence(new Float32Array([0.5, -0.5]), 16000, 0.25);
-    expect(padded.length).toBe(2 + 4000 * 2);
-    expect(padded[0]).toBe(0);
-    expect(padded[4000]).toBeCloseTo(0.5, 5);
-    expect(padded[padded.length - 1]).toBe(0);
   });
 
   it('klassifiserer mikrofonfeil riktig', () => {
@@ -174,14 +166,7 @@ describe('createAudioRecorder livssyklus', () => {
 
     await rec.start();
     expect(rec.isRecording()).toBe(true);
-    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith({
-      audio: {
-        channelCount: 1,
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: true,
-      },
-    });
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith({ audio: true });
 
     const result = await rec.stop();
     expect(rec.isRecording()).toBe(false);
@@ -358,11 +343,18 @@ describe('createAudioRecorder livssyklus', () => {
   });
 
   it('opnar intern mikrofon med exact deviceId når Bluetooth handsfree er tilkopla', async () => {
-    const mockStream = {
-      getTracks: () => [{ stop: trackStopSpy, readyState: 'live', label: 'Speakerphone' }],
-      getAudioTracks: () => [{ stop: trackStopSpy, readyState: 'live', label: 'Speakerphone' }],
+    const btStopSpy = vi.fn();
+    const btStream = {
+      getTracks: () => [{ stop: btStopSpy, readyState: 'live', label: 'Bluetooth headset', getSettings: () => ({ deviceId: 'bt-1' }) }],
+      getAudioTracks: () => [{ stop: btStopSpy, readyState: 'live', label: 'Bluetooth headset', getSettings: () => ({ deviceId: 'bt-1' }) }],
     };
-    const getUserMedia = vi.fn().mockResolvedValue(mockStream);
+    const internalStream = {
+      getTracks: () => [{ stop: trackStopSpy, readyState: 'live', label: 'Speakerphone', getSettings: () => ({ deviceId: 'spk-1' }) }],
+      getAudioTracks: () => [{ stop: trackStopSpy, readyState: 'live', label: 'Speakerphone', getSettings: () => ({ deviceId: 'spk-1' }) }],
+    };
+    const getUserMedia = vi.fn()
+      .mockResolvedValueOnce(btStream)
+      .mockResolvedValueOnce(internalStream);
     vi.stubGlobal('navigator', {
       mediaDevices: {
         enumerateDevices: vi.fn().mockResolvedValue([
@@ -376,42 +368,34 @@ describe('createAudioRecorder livssyklus', () => {
 
     const rec = createAudioRecorder();
     await rec.start();
-    expect(getUserMedia).toHaveBeenCalledWith({
+    expect(getUserMedia).toHaveBeenCalledTimes(2);
+    expect(getUserMedia.mock.calls[0][0]).toEqual({ audio: true });
+    expect(getUserMedia.mock.calls[1][0]).toEqual({
       audio: {
-        channelCount: 1,
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: true,
         deviceId: { exact: 'spk-1' },
       },
     });
+    expect(btStopSpy).toHaveBeenCalledTimes(1);
 
     const result = await rec.stop();
     expect(result.sampleRate).toBe(16000);
     expect(trackStopSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('byter til intern mikrofon etter fyrste løyve når etikettar først var tomme', async () => {
+  it('behald { audio: true }-straumen dersom byte til exact deviceId feilar', async () => {
     const firstStopSpy = vi.fn();
-    const internalStopSpy = vi.fn();
     const firstStream = {
-      getTracks: () => [{ stop: firstStopSpy, readyState: 'live', label: 'Bluetooth headset', getSettings: () => ({ deviceId: 'bt-1' }) }],
-      getAudioTracks: () => [{ stop: firstStopSpy, readyState: 'live', label: 'Bluetooth headset', getSettings: () => ({ deviceId: 'bt-1' }) }],
-    };
-    const internalStream = {
-      getTracks: () => [{ stop: internalStopSpy, readyState: 'live', label: 'Speakerphone', getSettings: () => ({ deviceId: 'spk-1' }) }],
-      getAudioTracks: () => [{ stop: internalStopSpy, readyState: 'live', label: 'Speakerphone', getSettings: () => ({ deviceId: 'spk-1' }) }],
+      getTracks: () => [{ stop: firstStopSpy, readyState: 'live', label: 'Default', getSettings: () => ({ deviceId: 'default' }) }],
+      getAudioTracks: () => [{ stop: firstStopSpy, readyState: 'live', label: 'Default', getSettings: () => ({ deviceId: 'default' }) }],
     };
 
-    const enumerateDevices = vi.fn()
-      .mockResolvedValueOnce([{ kind: 'audioinput', deviceId: '', label: '' }])
-      .mockResolvedValueOnce([
-        { kind: 'audioinput', deviceId: 'bt-1', label: 'Bluetooth headset' },
-        { kind: 'audioinput', deviceId: 'spk-1', label: 'Speakerphone' },
-      ]);
+    const enumerateDevices = vi.fn().mockResolvedValue([
+      { kind: 'audioinput', deviceId: 'bt-1', label: 'Bluetooth headset' },
+      { kind: 'audioinput', deviceId: 'spk-1', label: 'Speakerphone' },
+    ]);
     const getUserMedia = vi.fn()
       .mockResolvedValueOnce(firstStream)
-      .mockResolvedValueOnce(internalStream);
+      .mockRejectedValueOnce(new Error('OverconstrainedError'));
 
     vi.stubGlobal('navigator', {
       mediaDevices: { enumerateDevices, getUserMedia },
@@ -419,20 +403,17 @@ describe('createAudioRecorder livssyklus', () => {
 
     const rec = createAudioRecorder();
     await rec.start();
-    expect(firstStopSpy).toHaveBeenCalledTimes(1);
+    expect(firstStopSpy).not.toHaveBeenCalled();
     expect(getUserMedia).toHaveBeenCalledTimes(2);
+    expect(getUserMedia.mock.calls[0][0]).toEqual({ audio: true });
     expect(getUserMedia).toHaveBeenLastCalledWith({
       audio: {
-        channelCount: 1,
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: true,
         deviceId: { exact: 'spk-1' },
       },
     });
 
     await rec.stop();
-    expect(internalStopSpy).toHaveBeenCalledTimes(1);
+    expect(firstStopSpy).toHaveBeenCalledTimes(1);
   });
 
   it('kastar bluetooth_silence når opptak fell attende til Bluetooth/handsfree og gir berre stillheit', async () => {
@@ -478,111 +459,85 @@ describe('createAudioRecorder livssyklus', () => {
     }
   });
 
-  it('legg til 200 ms stillheit (3200 nullar ved 16 kHz) før og etter talen som standard', () => {
-    const padded = padAudioWithSilence(new Float32Array([0.4, -0.4]));
-    expect(padded.length).toBe(2 + 3200 * 2);
-    expect(padded[0]).toBe(0);
-    expect(padded[3199]).toBe(0);
-    expect(padded[3200]).toBeCloseTo(0.4, 5);
-    expect(padded[3201]).toBeCloseTo(-0.4, 5);
-    expect(padded[3202]).toBe(0);
-    expect(padded[padded.length - 1]).toBe(0);
-  });
-
-  it('fell attende til { audio: true } dersom nettlesaren avviser getUserMedia-constraints', async () => {
-    const getUserMedia = vi.fn()
-      .mockRejectedValueOnce(Object.assign(new Error('Unsupported constraints'), { name: 'ConstraintNotSatisfiedError' }))
-      .mockResolvedValueOnce({
-        getTracks: () => [{ stop: trackStopSpy, readyState: 'live' }],
-        getAudioTracks: () => [{ stop: trackStopSpy, readyState: 'live' }],
-      });
-
-    vi.stubGlobal('navigator', {
-      mediaDevices: { getUserMedia },
-    });
-
+  it('legg ikkje til kunstig null-padding før eller etter trimma tale', async () => {
     const rec = createAudioRecorder();
     await rec.start();
-    expect(getUserMedia).toHaveBeenCalledTimes(2);
-    expect(getUserMedia.mock.calls[0][0]).toEqual({
-      audio: {
-        channelCount: 1,
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: true,
-      },
-    });
-    expect(getUserMedia.mock.calls[1][0]).toEqual({ audio: true });
-    await rec.stop();
+    const res = await rec.stop();
+    expect(res.audio.length).toBeGreaterThan(4000);
+    expect(Math.abs(res.audio[1])).toBeGreaterThan(0.01);
+    expect(Math.abs(res.audio[res.audio.length - 2])).toBeGreaterThan(0.01);
   });
 
-  it('held straumen varm mellom opptak med keepStreamWarm, handterer track.onended og loggar varm/kald', async () => {
-    let streamCount = 0;
-    const streams = [];
+  it('opnar { audio: true } på nytt ved kvart opptak, stoppar alle spor etter stopp og utelat varm/kald frå diag', async () => {
+    const stopSpies = [];
     const getUserMedia = vi.fn(async () => {
-      streamCount += 1;
       const stopSpy = vi.fn();
+      stopSpies.push(stopSpy);
       const track = {
         stop: () => {
           track.readyState = 'ended';
           stopSpy();
         },
         readyState: 'live',
-        onended: null,
       };
-      const s = {
-        id: streamCount,
-        track,
-        stopSpy,
+      return {
         getTracks: () => [track],
         getAudioTracks: () => [track],
       };
-      streams.push(s);
-      return s;
     });
 
     vi.stubGlobal('navigator', {
       mediaDevices: { getUserMedia },
     });
 
-    const rec = createAudioRecorder({ keepStreamWarm: true });
+    const rec = createAudioRecorder();
 
-    // 1. opptak: kald start
     await rec.start();
     const res1 = await rec.stop();
     expect(getUserMedia).toHaveBeenCalledTimes(1);
-    expect(res1.micWarm).toBe(false);
-    expect(res1.diag.micWarm).toBe(false);
-    expect(res1.diag.micState).toBe('kald');
-    expect(streams[0].stopSpy).not.toHaveBeenCalled();
-    expect(rec.hasWarmStream()).toBe(true);
+    expect(getUserMedia).toHaveBeenLastCalledWith({ audio: true });
+    expect(stopSpies[0]).toHaveBeenCalledTimes(1);
+    expect('micWarm' in res1.diag).toBe(false);
+    expect('micState' in res1.diag).toBe(false);
+    expect(res1.diag.rawDurationMs).toBeGreaterThan(0);
+    expect(res1.diag.trimmedDurationMs).toBeGreaterThan(0);
+    expect(res1.diag.peak).toBeGreaterThan(0);
+    expect(res1.diag.rms).toBeGreaterThan(0);
+    expect(res1.diag.blobSize).toBe(4);
 
-    // 2. opptak: gjenbrukar varm straum utan nytt getUserMedia-kall
     await rec.start();
     const res2 = await rec.stop();
-    expect(getUserMedia).toHaveBeenCalledTimes(1);
-    expect(res2.micWarm).toBe(true);
-    expect(res2.diag.micWarm).toBe(true);
-    expect(res2.diag.micState).toBe('varm');
-
-    // Simuler at OS drep straumen i bakgrunnen via readyState='ended' + track.onended
-    streams[0].track.readyState = 'ended';
-    streams[0].track.onended?.();
-    expect(rec.hasWarmStream()).toBe(false);
-
-    // 3. opptak: hentar ny straum sømlaust (kald)
-    await rec.start();
-    const res3 = await rec.stop();
     expect(getUserMedia).toHaveBeenCalledTimes(2);
-    expect(res3.micWarm).toBe(false);
-    expect(res3.diag.micState).toBe('kald');
-
-    // releaseStream() stoppar aktiv straum umiddelbart
-    rec.releaseStream({ rememberActive: true });
-    expect(streams[1].stopSpy).toHaveBeenCalledTimes(1);
-    expect(rec.hasWarmStream()).toBe(false);
-    expect(rec.wasStreamActive()).toBe(true);
+    expect(getUserMedia).toHaveBeenLastCalledWith({ audio: true });
+    expect(stopSpies[1]).toHaveBeenCalledTimes(1);
+    expect('micWarm' in res2.diag).toBe(false);
+    expect('micState' in res2.diag).toBe(false);
 
     rec.destroy();
+  });
+
+  it('ventar på siste ondataavailable før dekoding sjølv om onstop fyrer fyrst (iPadOS Safari)', async () => {
+    vi.stubGlobal('MediaRecorder', class SafariOrderMediaRecorder {
+      static isTypeSupported(mime) { return mime === 'audio/mp4'; }
+      constructor() {
+        this.state = 'inactive';
+        this.mimeType = 'audio/mp4';
+      }
+      start() { this.state = 'recording'; }
+      stop() {
+        this.state = 'inactive';
+        this.onstop?.();
+        setTimeout(() => {
+          this.ondataavailable?.({ data: new Blob([new Uint8Array([9, 8, 7, 6])], { type: 'audio/mp4' }) });
+        }, 15);
+      }
+    });
+
+    const rec = createAudioRecorder();
+    await rec.start();
+    const res = await rec.stop();
+    expect(res.diag.blobSize).toBe(4);
+    expect(res.audio.length).toBeGreaterThan(4000);
+    expect(trackStopSpy).toHaveBeenCalledTimes(1);
   });
 });

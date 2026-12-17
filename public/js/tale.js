@@ -14,7 +14,7 @@
 import * as speciesOffline from './species_offline.js?v=v1.75.5';
 import { sokArter } from './species-search.js?v=v1.75.5';
 import { t } from './i18n.js?v=v1.75.5';
-import { createAudioRecorder, AudioRecorderError } from './audio-recorder.js?v=0.16.5';
+import { createAudioRecorder, AudioRecorderError } from './audio-recorder.js?v=0.16.8';
 import {
   isWhisperModelReady,
   transcribeAudioWithWhisper,
@@ -872,7 +872,6 @@ export function initTale(ctx) {
 
   const recorder = createAudioRecorder({
     maxDurationSec: MAKS_SEK,
-    keepStreamWarm: true,
     onAutoStop: (resultPromise) => {
       void behandleWhisperResultat(resultPromise, aktivFelt);
     },
@@ -1891,14 +1890,13 @@ export function initTale(ctx) {
       settTilstand('klar');
 
       const trimmed = String(text || '').trim();
-      const micTag = recDiag?.micState || (recDiag?.micWarm ? 'varm' : 'kald');
       if (!trimmed) {
         writeLastRecordingDiagnostics({
           ...(recDiag && typeof recDiag === 'object' ? recDiag : {}),
           error: 'whisper_empty',
         });
         console.info(
-          `[Kryss Tale] ${device} (${dtype}, ${numThreads} tråd(ar), mik=${micTag}) | opptak/resampling: ${resampleMs} ms | inferens: ${durationMs} ms | resultat: tomt`
+          `[Kryss Tale] ${device} (${dtype}, ${numThreads} tråd(ar)) | opptak/resampling: ${resampleMs} ms | inferens: ${durationMs} ms | resultat: tomt`
         );
         visBoble(t('tale.heard_nothing'), true);
         return;
@@ -1914,7 +1912,7 @@ export function initTale(ctx) {
       const tMatchEnd = typeof performance !== 'undefined' ? performance.now() : Date.now();
       const matchMs = Math.max(0, Math.round(tMatchEnd - tMatchStart));
       console.info(
-        `[Kryss Tale] ${device} (${dtype}, ${numThreads} tråd(ar), mik=${micTag}) | opptak/resampling: ${resampleMs} ms | inferens: ${durationMs} ms | matching: ${matchMs} ms | «${trimmed}»`
+        `[Kryss Tale] ${device} (${dtype}, ${numThreads} tråd(ar)) | opptak/resampling: ${resampleMs} ms | inferens: ${durationMs} ms | matching: ${matchMs} ms | «${trimmed}»`
       );
     } catch (err) {
       whisperTenker = false;
@@ -1960,6 +1958,9 @@ export function initTale(ctx) {
       pendingReleaseAction = null;
       whisperOpptakPaagaar = false;
       settTilstand('klar');
+      if (err?.code === 'cancelled') {
+        return;
+      }
       const errMsg = err?.code ? `${err.code}: ${err.message || ''}` : (err?.message || String(err || 'ukjend feil'));
       writeLastRecordingDiagnostics({ error: `start(${errMsg})` });
       visBoble(feilmeldingForOpptak(err), true);
@@ -2404,7 +2405,7 @@ export function initTale(ctx) {
       pendingReleaseAction = 'cancel';
     }
     avbrytPostRoll({ cancelRecorder: true, resetUi: true });
-    if (whisperOpptakPaagaar || recorder.isRecording()) {
+    if (whisperStartPending || whisperOpptakPaagaar || recorder.isRecording()) {
       recorder.cancel();
       whisperOpptakPaagaar = false;
       whisperTenker = false;
@@ -2414,8 +2415,6 @@ export function initTale(ctx) {
     if (permanent) {
       taleCleanedUp = true;
       recorder.destroy();
-    } else {
-      recorder.releaseStream({ rememberActive: true });
     }
   }
 
@@ -2431,16 +2430,6 @@ export function initTale(ctx) {
     if (taleCleanedUp) return;
     if (document.visibilityState === 'hidden') {
       frigjorMikrofonVedPause({ permanent: false });
-    } else if (document.visibilityState === 'visible') {
-      if (
-        recorder.wasStreamActive() &&
-        !recorder.hasWarmStream() &&
-        isWhisperModelReady() &&
-        erTaleAktivert()
-      ) {
-        // Prøv å varma opp straumen att ved retur til biletet; Safari kan krevja brukargest
-        void Promise.resolve(recorder.warmUp()).catch(() => {});
-      }
     }
   }, sigOpts);
 
@@ -2455,12 +2444,11 @@ export function initTale(ctx) {
   }
 
   // Førehandsvarm lokal talemodell først etter at hovud-UI/kart er ferdig lasta,
-  // og berre når modellen allereie er lasta ned og talefunksjonen er aktivert.
+  // og berre når modellen allereie er lasta ned og talefunksjonen er aktivert (rører ikkje mikrofonen).
   if (typeof window !== 'undefined' && isWhisperModelReady() && erTaleAktivert()) {
     const startIdleWarmup = () => {
       if (taleCleanedUp) return;
       void warmUpWhisperWorker();
-      void recorder.warmUpIfPermitted();
     };
     if (document.readyState === 'complete') {
       setTimeout(startIdleWarmup, 400);
@@ -2473,6 +2461,5 @@ export function initTale(ctx) {
 
   return {
     destroy: () => frigjorMikrofonVedPause({ permanent: true }),
-    hasWarmStream: () => recorder.hasWarmStream(),
   };
 }

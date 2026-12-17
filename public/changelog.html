@@ -173,16 +173,45 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.16.6" />
+    <link rel="stylesheet" href="/style.css?v=0.16.8" />
   </head>
   <body>
-    <script src="/js/theme.js?v=0.16.6"></script>
+    <script src="/js/theme.js?v=0.16.8"></script>
     <div class="shell">
       <div class="card">
         <header>
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.16.8</span>
+            <span class="version-date">2026-12-17</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li><strong>Fersk mikrofontilgang med standard talemodus per opptak:</strong> <code>getUserMedia({ audio: true })</code> blir no kalla direkte i brukaren sitt trykk for kvart taleopptak utan varm gjenbruksstraum eller overstyrte WebRTC-constraints, og alle mikrofonspor blir alltid stoppa etter opptak (betre lyd på iPadOS Safari og Android).</li>
+            <li><strong>Fjerna kunstig null-padding og varm/kald-indikator:</strong> NB-Whisper får no rein trimma tale utan 200 ms kunstig stillheit før og etter, og diagnose-linja under Innstillingar viser berre opptakstid, peak, rms og blob-storleik.</li>
+          </ul>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li><strong>Behalde 350 ms post-roll og trygg Safari-avslutning:</strong> Ved stopp går UI straks til «Tolkar…» og ventar 350 ms før <code>mediaRecorder.stop()</code>, samstundes som avslutninga ventar reint på siste <code>ondataavailable</code> før dekoding startar.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.16.7</span>
+            <span class="version-date">2026-12-17</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li><strong>WebGPU (fp32/q4) som tilrådd talemodell (~200 MB):</strong> GPU · WebGPU (<code>fp32/q4</code>) er no tilrådd standard for offline NB-Whisper i innstillingane med estimert storleik ca. 200 MB.</li>
+            <li><strong>CPU · WASM (q8) som alternativ:</strong> CPU-modellen er tydeleg merkt som alternativ dersom du opplever problem med WebGPU (<code>fp32/q4</code>) i nettlesaren.</li>
+            <li><strong>Rein WebGPU (fp32) fjerna:</strong> Den tyngste rein <code>fp32</code>-varianten er fjerna frå innstillingane (tidlegare val blir automatisk ført over til <code>fp32/q4</code>).</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">

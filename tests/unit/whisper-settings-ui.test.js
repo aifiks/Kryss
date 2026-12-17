@@ -26,6 +26,7 @@ describe('whisper-settings-ui (Offline taleattkjenning)', () => {
     }
     postMessage(msg) {
       if (msg.type === 'preload') {
+        const isWasm = msg.modelVariant === 'wasm-q8' || msg.preferredDevice === 'wasm';
         queueMicrotask(() => {
           this.emit({
             type: 'progress',
@@ -35,13 +36,15 @@ describe('whisper-settings-ui (Offline taleattkjenning)', () => {
             totalBytes: 80 * 1024 * 1024,
           });
           cacheStore.get(TRANSFORMERS_CACHE_NAME).set(
-            `https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/model_quantized.onnx`,
+            `https://huggingface.co/${WHISPER_MODEL_ID}/resolve/main/${isWasm ? 'model_quantized.onnx' : 'decoder_model_merged_q4.onnx'}`,
             new Response('onnx', { headers: { 'content-length': String(80 * 1024 * 1024) } }),
           );
           this.emit({
             type: 'ready',
             id: msg.id,
-            device: 'wasm',
+            device: isWasm ? 'wasm' : 'webgpu',
+            dtype: isWasm ? 'q8' : 'fp32/q4',
+            variantId: isWasm ? 'wasm-q8' : 'webgpu-fp32-q4',
             totalBytes: 80 * 1024 * 1024,
           });
         });
@@ -123,7 +126,7 @@ describe('whisper-settings-ui (Offline taleattkjenning)', () => {
 
     expect(statusText.textContent).toBe('Klar til bruk offline');
     expect(sizeInfo.textContent).toContain('Lagra lokalt: ca. 80,0 MB');
-    expect(sizeInfo.textContent).toContain('CPU (WASM');
+    expect(sizeInfo.textContent).toContain('GPU (WebGPU');
     expect(deleteBtn.style.display).toBe('');
     expect(deleteBtn.textContent).toBe('Slett modell');
     expect(downloadBtn.style.display).toBe('none');
@@ -160,9 +163,16 @@ describe('whisper-settings-ui (Offline taleattkjenning)', () => {
 
     const list = document.getElementById('whisper-models-list');
     const rows = list.querySelectorAll('.whisper-model-row');
-    expect(rows.length).toBe(3);
-    expect(list.textContent).toContain('CPU · WASM (q8)');
-    expect(list.textContent).toContain('GPU · WebGPU (fp32)');
+    expect(rows.length).toBe(2);
+    expect(rows[0].dataset.variantId).toBe('webgpu-fp32-q4');
+    expect(rows[0].textContent).toContain('GPU · WebGPU (fp32/q4)');
+    expect(rows[0].textContent).toContain('Tilrådd');
+    expect(rows[0].textContent).toContain('~200 MB');
+    expect(rows[1].dataset.variantId).toBe('wasm-q8');
+    expect(rows[1].textContent).toContain('CPU · WASM (q8)');
+    expect(rows[1].textContent).toContain('Alternativ');
+    expect(rows[1].textContent).toContain('problem med WebGPU (fp32/q4)');
+    expect(list.textContent).not.toContain('GPU · WebGPU (fp32)');
     expect(list.textContent).toContain('Ikkje lasta ned');
 
     // Last ned CPU · WASM (q8)
@@ -194,8 +204,6 @@ describe('whisper-settings-ui (Offline taleattkjenning)', () => {
       rms: 0.085,
       blobSize: 4096,
       source: 'pcm',
-      micWarm: true,
-      micState: 'varm',
     });
     store[WHISPER_WORKER_DIAG_KEY] = JSON.stringify({
       workerStatus: 'transcribing',
@@ -234,7 +242,7 @@ describe('whisper-settings-ui (Offline taleattkjenning)', () => {
     expect(recDiagEl.textContent).toContain('740 ms → 520 ms');
     expect(recDiagEl.textContent).toContain('peak 0.4200 / rms 0.0850');
     expect(recDiagEl.textContent).toContain('pcm (4096 B)');
-    expect(recDiagEl.textContent).toContain('mik: varm');
+    expect(recDiagEl.textContent).not.toContain('mik:');
 
     const workerDiagEl = document.getElementById('whisper-worker-diag-info');
     expect(workerDiagEl.style.display).toBe('block');

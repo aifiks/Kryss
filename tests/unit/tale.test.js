@@ -1038,7 +1038,7 @@ describe('initTale (NB-Whisper offline og iPadOS trykk/berøring i amfibiemodus)
     loadOfflineSpeciesMock.mockResolvedValue([]);
   });
 
-  it('held mikrofonstraum varm mellom opptak, frigjer ved hidden/pagehide/unmount og varmar opp att ved visible', async () => {
+  it('opnar { audio: true } direkte ved kvart opptak, stoppar spora etter post-roll og held ikkje varm straum', async () => {
     const env = installWhisperAndRecorderMocks({ delayGetUserMediaMs: 0, transcript: 'kråke' });
     loadOfflineSpeciesMock.mockResolvedValue([
       { id: 10, taxonId: 10, taxonName: 'kråke', norwegian: 'kråke', speciesGroupId: '8', antallFunn: 120000 },
@@ -1056,59 +1056,44 @@ describe('initTale (NB-Whisper offline og iPadOS trykk/berøring i amfibiemodus)
 
     // Opnar ikkje mikrofon før brukaren trykkjer
     expect(env.getCalls()).toBe(0);
+    expect(handle.hasWarmStream).toBeUndefined();
 
-    const knapp = document.querySelector('.tale-knapp[data-tale-felt="art"]');
-    // 1. opptak (kald)
-    knapp.click();
-    await new Promise((r) => setTimeout(r, 15));
-    env.feedSpeech();
-    knapp.click();
-    await new Promise((r) => setTimeout(r, 50));
-
-    expect(env.getCalls()).toBe(1);
-    expect(trackStopSpy).not.toHaveBeenCalled();
-    expect(handle.hasWarmStream()).toBe(true);
-    const diag1 = JSON.parse(store[WHISPER_REC_DIAG_KEY]);
-    expect(diag1.micWarm).toBe(false);
-    expect(diag1.micState).toBe('kald');
-
-    // Verifiser 200 ms padding (3200 nullar før og etter) i sendt buffer til Whisper-workeren
-    const firstAudio = env.workerMessages.find((m) => m.type === 'transcribe')?.audio;
-    expect(firstAudio).toBeInstanceOf(Float32Array);
-    expect(firstAudio[0]).toBe(0);
-    expect(firstAudio[3199]).toBe(0);
-    expect(firstAudio[firstAudio.length - 1]).toBe(0);
-
-    // 2. opptak (varm straum gjenbrukt — ingen nytt getUserMedia-kall)
-    knapp.click();
-    await new Promise((r) => setTimeout(r, 15));
-    env.feedSpeech();
-    knapp.click();
-    await new Promise((r) => setTimeout(r, 50));
-
-    expect(env.getCalls()).toBe(1);
-    expect(trackStopSpy).not.toHaveBeenCalled();
-    const diag2 = JSON.parse(store[WHISPER_REC_DIAG_KEY]);
-    expect(diag2.micWarm).toBe(true);
-    expect(diag2.micState).toBe('varm');
-
-    // Når skjermen/appen blir skjult: straumen blir stoppa umiddelbart
-    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
-    document.dispatchEvent(new Event('visibilitychange'));
-    expect(trackStopSpy).toHaveBeenCalledTimes(1);
-    expect(handle.hasWarmStream()).toBe(false);
-
-    // Når brukaren returnerer til registreringsbiletet: prøver å varma opp straumen att
+    // visibilitychange === 'visible' skal heller ikkje opna mikrofonen
     Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
     await new Promise((r) => setTimeout(r, 15));
-    expect(env.getCalls()).toBe(2);
-    expect(handle.hasWarmStream()).toBe(true);
+    expect(env.getCalls()).toBe(0);
 
-    // pagehide frigjer òg straumen umiddelbart
-    window.dispatchEvent(new Event('pagehide'));
+    const knapp = document.querySelector('.tale-knapp[data-tale-felt="art"]');
+    // 1. opptak
+    knapp.click();
+    await new Promise((r) => setTimeout(r, 15));
+    env.feedSpeech();
+    knapp.click();
+    await new Promise((r) => setTimeout(r, 50));
+
+    expect(env.getCalls()).toBe(1);
+    expect(trackStopSpy).toHaveBeenCalledTimes(1);
+    const diag1 = JSON.parse(store[WHISPER_REC_DIAG_KEY]);
+    expect('micWarm' in diag1).toBe(false);
+    expect('micState' in diag1).toBe(false);
+    expect(diag1.rawDurationMs).toBeGreaterThan(0);
+
+    // Verifiser at det IKKE er lagt til 200 ms (3200 nullar) kunstig padding rundt lyden
+    const firstAudio = env.workerMessages.find((m) => m.type === 'transcribe')?.audio;
+    expect(firstAudio).toBeInstanceOf(Float32Array);
+    expect(Math.abs(firstAudio[1])).toBeGreaterThan(0.01);
+    expect(Math.abs(firstAudio[firstAudio.length - 2])).toBeGreaterThan(0.01);
+
+    // 2. opptak: hentar fersk straum og stoppar han att etter post-roll
+    knapp.click();
+    await new Promise((r) => setTimeout(r, 15));
+    env.feedSpeech();
+    knapp.click();
+    await new Promise((r) => setTimeout(r, 50));
+
+    expect(env.getCalls()).toBe(2);
     expect(trackStopSpy).toHaveBeenCalledTimes(2);
-    expect(handle.hasWarmStream()).toBe(false);
 
     handle.destroy();
     loadOfflineSpeciesMock.mockReset();

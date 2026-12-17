@@ -1,5 +1,18 @@
 # Endringslogg – Kryss
 
+## [0.16.8] - 2026-12-17
+### Endra
+- **Fersk mikrofontilgang med standard talemodus per opptak:** `getUserMedia({ audio: true })` blir no kalla direkte i brukaren sitt trykk for kvart taleopptak utan varm gjenbruksstraum eller overstyrte WebRTC-constraints, og alle mikrofonspor blir alltid stoppa etter opptak (betre lyd på iPadOS Safari og Android).
+- **Fjerna kunstig null-padding og varm/kald-indikator:** NB-Whisper får no rein trimma tale utan 200 ms kunstig stillheit før og etter, og diagnose-linja under Innstillingar viser berre opptakstid, peak, rms og blob-storleik.
+### Retta
+- **Behalde 350 ms post-roll og trygg Safari-avslutning:** Ved stopp går UI straks til «Tolkar…» og ventar 350 ms før `mediaRecorder.stop()`, samstundes som avslutninga ventar reint på siste `ondataavailable` før dekoding startar.
+
+## [0.16.7] - 2026-12-17
+### Endra
+- **WebGPU (fp32/q4) som tilrådd talemodell (~200 MB):** GPU · WebGPU (`fp32/q4`) er no tilrådd standard for offline NB-Whisper i innstillingane med estimert storleik ca. 200 MB.
+- **CPU · WASM (q8) som alternativ:** CPU-modellen er tydeleg merkt som alternativ dersom du opplever problem med WebGPU (`fp32/q4`) i nettlesaren.
+- **Rein WebGPU (fp32) fjerna:** Den tyngste rein `fp32`-varianten er fjerna frå innstillingane (tidlegare val blir automatisk ført over til `fp32/q4`).
+
 ## [0.16.6] - 2026-12-17
 ### Retta
 - **Dra-og-slepp av artsgrupper på iPad:** Artsgruppemenyen handterer no touch-hendingar (`touchstart`, `touchmove` og `touchend`) direkte utan at iPadOS Safari avbryt dra-gesten med `pointercancel`, vertikal rulling eller innebygd lenkedrag.
