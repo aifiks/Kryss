@@ -12,11 +12,19 @@ Følg alltid Semantic Versioning (`MAJOR.MINOR.PATCH`), med start på `0.1.0`. K
 - **PATCH (`0.1.X`):** Auk med `+1` ved feilrettingar, justering av eksisterande UI/fargar/layout, oppdatering av artslister/namn eller ytelsesforbetringar utan ny funksjonalitet.
 
 ### 2. Kor versjonen skal oppdaterast
-Sørg for at versjonsnummeret alltid er synkronisert på alle relevante stader i prosjektet ved kvar endring:
+Bruk skriptet **`tools/bump_version.py`** i staden for manuell redigering — det synkroniserer alle relevante filer, aukar `CACHE_NAME` i `public/sw.js` og oppdaterer `CHANGELOG.md` og `public/changelog.html` samstundes:
+```bash
+python3 tools/bump_version.py patch --fixed "**Emne:** Kort skildring."
+python3 tools/bump_version.py minor --added "**Emne:** Kort skildring."
+python3 tools/bump_version.py --check   # kontroller synk
+```
+(Støttar òg `--changed`, `--dry-run`, `--no-sw` og `--date ÅÅÅÅ-MM-DD`.)
+
+Skriptet held desse filene synkroniserte:
 - `package.json` (`"version"`)
 - `public/js/version.js` (`VERSION` og `APP_VERSION`, som visast i «Om»-sida, hjelp og footer)
-- Inline `VERSION` og versjonerte ressursreferansar (`?v=X.Y.Z`) i `public/index.html`, `public/arter.html`, `public/map.html`, `public/js/offline-db.js` (`SERVICE_WORKER_URL`), `public/js/i18n.js` (`nb.js?v=X.Y.Z` og `nn.js?v=X.Y.Z`) og `public/style.css`
-- `CACHE_NAME` i `public/sw.js` (auk `enkel-ao-vNN` ved frontend-endringar slik at installerte PWA-ar hentar ny kode)
+- Inline `VERSION` og versjonerte ressursreferansar (`?v=X.Y.Z`) i `public/index.html`, `public/arter.html`, `public/map.html`, `public/artsobservasjoner.html`, `public/profil.html`, `public/js/offline-db.js` (`SERVICE_WORKER_URL`), `public/js/i18n.js` (`nb.js?v=X.Y.Z` og `nn.js?v=X.Y.Z`), `public/js/map.js` og `public/style.css`
+- `CACHE_NAME` i `public/sw.js` (auk `kryss-vNN` ved frontend-endringar slik at installerte PWA-ar hentar ny kode)
 - Øvst i `CHANGELOG.md` og `public/changelog.html`
 
 ### 3. Reglar for `CHANGELOG.md` (og `public/changelog.html`)

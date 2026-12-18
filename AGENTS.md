@@ -49,13 +49,10 @@ peikar.
   NAS-en krev eksplisitt godkjenning frå eigaren.
 - **Automatisk versjonering og endringslogg ved kvar kodeendring.** Følg
   Semantic Versioning (`MAJOR.MINOR.PATCH`, start på `0.1.0`) — sjå `GEMINI.md`
-  og `.agent/rules/versjonering-og-endringslogg.md`. Å auka `MAJOR` (`0`) skal
-  ALDRI skje automatisk. Ved kvar endring: vurder `MINOR` (ny artsgruppe eller
-  større feltverktøy) vs. `PATCH` (feilretting, farge-/UI-justering eller
-  artslisteoppdatering), oppdater `package.json`, `public/js/version.js` og
-  synkroniserte HTML/SW-referansar (`CACHE_NAME` i `public/sw.js`), og legg
-  inn ny oppføring på nynorsk (a-infinitiv) øvst i `CHANGELOG.md` og
-  `public/changelog.html`.
+  og `.agent/rules/versjonering-og-endringslogg.md`. Bruk
+  **`python3 tools/bump_version.py patch|minor`** (med `--added`/`--changed`/`--fixed`
+  og eventuelt `--dry-run` / `--check` / `--no-sw`) i staden for å redigera alle
+  filene manuelt. Å auka `MAJOR` (`0`) skal ALDRI skje automatisk.
 
 ## Dette skal aldri følgja med i ein commit
 

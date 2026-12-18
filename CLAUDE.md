@@ -199,7 +199,7 @@ Følg alltid **Semantic Versioning (`MAJOR.MINOR.PATCH`)** med start på `0.1.0`
    - `MAJOR` (`0` → `1`): Hald `0` heilt til brukaren eksplisitt ber om `1.0.0`.
    - `MINOR` (`0.X.0`): Auk med `+1` og nullstill `PATCH` til `0` ved ny funksjonalitet eller nye artsgrupper (t.d. pattedyr, sommarfuglar, plantar, nye eksportverktøy, større UI-modular).
    - `PATCH` (`0.1.X`): Auk med `+1` ved feilrettingar, justering av eksisterande UI/fargar/layout, artslisteoppdateringar eller ytelsesforbetringar utan ny funksjonalitet.
-2. **Synkroniser versjonsnummeret alle stader:**
+2. **Synkroniser versjonsnummeret alle stader (bruk `python3 tools/bump_version.py patch|minor --added/--changed/--fixed ...`, og `--check` for kontroll):**
    - `package.json` (`"version"`)
    - `public/js/version.js` (`VERSION` og `APP_VERSION`, nytta i `om.html`, `help.html`, `feedback.html` og menyar)
    - `public/index.html` (to inline `VERSION`-konstantar for SW og footer + `?v=X.Y.Z` på `style.css`, `/js/main.js`, `/js/force-update.js`)
