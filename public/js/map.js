@@ -882,38 +882,83 @@ if (toggleLabelsBtn) {
 
 const offlinePanel = document.getElementById('offline-area-panel');
 let offlineSelectMode = false;
+const GPS_WATCH_MAX_DURATION_MS = 22000;
+const GPS_UPDATE_MIN_DISTANCE_M = 5;
+const GPS_UPDATE_MIN_ACCURACY_DELTA_M = 5;
+
 let userMarker = null;
+let lastPersistedUserPos = null;
+let mapGpsWatchId = null;
+let mapGpsWatchTimer = null;
+
+function clearMapGpsWatch() {
+  if (mapGpsWatchTimer !== null) {
+    clearTimeout(mapGpsWatchTimer);
+    mapGpsWatchTimer = null;
+  }
+  if (
+    mapGpsWatchId !== null &&
+    typeof navigator !== 'undefined' &&
+    navigator.geolocation &&
+    typeof navigator.geolocation.clearWatch === 'function'
+  ) {
+    navigator.geolocation.clearWatch(mapGpsWatchId);
+  }
+  mapGpsWatchId = null;
+}
 
 function updateUserPositionOnMap({ lat, lon, accuracy }) {
   if (typeof lat !== 'number' || typeof lon !== 'number' || isNaN(lat) || isNaN(lon)) return;
 
+  const wasAvailable = isUserPositionAvailable;
   isUserPositionAvailable = true;
   userPosition.lat = lat;
   userPosition.lon = lon;
   userPosition.accuracy = accuracy;
   userPosition.isFallback = false;
+  data.userPosition = { lat, lon, accuracy, isFallback: false };
 
   userLocationPane.style.display = '';
 
-  let popupContent = `<strong>${t('map.your_position')}</strong>`;
-  if (accuracy) popupContent += `<br>${t('map.accuracy', { m: Math.round(accuracy) })}`;
-
+  const createdMarker = !userMarker;
   if (!userMarker) {
     userMarker = L.circleMarker([lat, lon], {
       pane: 'userLocationPane', color: '#ffffff', fillColor: '#2563eb', fillOpacity: 1, radius: 13, weight: 4,
     }).addTo(map);
-  } else {
+  }
+
+  const movedM = lastPersistedUserPos
+    ? haversine(lastPersistedUserPos.lat, lastPersistedUserPos.lon, lat, lon)
+    : Infinity;
+  const prevAcc = lastPersistedUserPos && typeof lastPersistedUserPos.accuracy === 'number'
+    ? lastPersistedUserPos.accuracy
+    : null;
+  const currAcc = typeof accuracy === 'number' ? accuracy : null;
+  const accuracyChanged = (prevAcc === null) !== (currAcc === null)
+    || (prevAcc !== null && currAcc !== null && Math.abs(currAcc - prevAcc) >= GPS_UPDATE_MIN_ACCURACY_DELTA_M);
+  const isMeaningfulChange = createdMarker
+    || !wasAvailable
+    || !lastPersistedUserPos
+    || (movedM != null && movedM > GPS_UPDATE_MIN_DISTANCE_M)
+    || accuracyChanged;
+
+  if (!isMeaningfulChange) return;
+
+  if (!createdMarker) {
     userMarker.setLatLng([lat, lon]);
   }
+
+  let popupContent = `<strong>${t('map.your_position')}</strong>`;
+  if (accuracy) popupContent += `<br>${t('map.accuracy', { m: Math.round(accuracy) })}`;
   userMarker.bindPopup(popupContent);
 
-  if (missingLocationBanner) {
+  if (missingLocationBanner && missingLocationBanner.style.display !== 'none') {
     missingLocationBanner.style.display = 'none';
     updateBannerAndOfflinePanelLayout();
   }
 
   saveLastKnownPosition({ lat, lon, accuracy });
-  data.userPosition = { lat, lon, accuracy, isFallback: false };
+  lastPersistedUserPos = { lat, lon, accuracy: currAcc };
 }
 
 if (isUserPositionAvailable) {
@@ -925,16 +970,16 @@ if (isUserPositionAvailable) {
 function handleGeolocationDenied() {
   isUserPositionAvailable = false;
   userPosition.isFallback = true;
+  lastPersistedUserPos = null;
   clearLastKnownPosition();
   if (userMarker) {
     try { map.removeLayer(userMarker); } catch (_) {}
     userMarker = null;
   }
   userLocationPane.style.display = 'none';
-  if (mapGpsWatchId !== null && navigator.geolocation && typeof navigator.geolocation.clearWatch === 'function') {
-    navigator.geolocation.clearWatch(mapGpsWatchId);
-    mapGpsWatchId = null;
-  }
+  clearMapGpsWatch();
+  const btn = document.getElementById('gps-recenter-btn');
+  if (btn) btn.classList.remove('is-locating');
   if (missingLocationBanner) {
     missingLocationBanner.textContent = t('map.banner.no_position');
     missingLocationBanner.style.display = 'block';
@@ -942,16 +987,19 @@ function handleGeolocationDenied() {
   }
 }
 
-let mapGpsWatchId = null;
-if (typeof navigator !== 'undefined' && 'geolocation' in navigator && typeof navigator.geolocation.watchPosition === 'function') {
+if (
+  typeof navigator !== 'undefined' &&
+  'geolocation' in navigator &&
+  typeof navigator.geolocation.watchPosition === 'function' &&
+  (typeof document === 'undefined' || document.visibilityState !== 'hidden')
+) {
   mapGpsWatchId = navigator.geolocation.watchPosition(
     (pos) => {
       if (!pos || !pos.coords) return;
       const { latitude, longitude, accuracy } = pos.coords;
       updateUserPositionOnMap({ lat: latitude, lon: longitude, accuracy });
       if (typeof accuracy === 'number' && accuracy <= 20 && mapGpsWatchId !== null) {
-        navigator.geolocation.clearWatch(mapGpsWatchId);
-        mapGpsWatchId = null;
+        clearMapGpsWatch();
       }
     },
     (err) => {
@@ -962,15 +1010,15 @@ if (typeof navigator !== 'undefined' && 'geolocation' in navigator && typeof nav
     },
     { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },
   );
+  mapGpsWatchTimer = setTimeout(clearMapGpsWatch, GPS_WATCH_MAX_DURATION_MS);
 
-  const clearMapGpsWatch = () => {
-    if (mapGpsWatchId !== null) {
-      navigator.geolocation.clearWatch(mapGpsWatchId);
-      mapGpsWatchId = null;
-    }
-  };
   window.addEventListener('pagehide', clearMapGpsWatch);
   window.addEventListener('beforeunload', clearMapGpsWatch);
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') clearMapGpsWatch();
+    });
+  }
 }
 
 let gpsToggleTarget = 'gps'; // 'gps' | 'site'
@@ -1036,6 +1084,31 @@ function updateGpsToggleButtonUi(siteTarget) {
   btn.setAttribute('aria-label', label);
 }
 
+const GPS_FLY_MAX_DISTANCE_M = 2000;
+const GPS_FLY_DURATION_S = 0.4;
+
+function moveMapToTarget(lat, lon, targetZoom) {
+  const currentCenter = typeof map.getCenter === 'function' ? map.getCenter() : null;
+  const currentZoom = typeof map.getZoom === 'function' ? map.getZoom() : targetZoom;
+  const distM = currentCenter
+    ? haversine(currentCenter.lat, currentCenter.lng, lat, lon)
+    : null;
+  // Ved lang avstand hoppar me direkte så 120 Hz + skjermopptak slepp tunge mellomframes.
+  if (distM != null && distM > GPS_FLY_MAX_DISTANCE_M) {
+    map.setView([lat, lon], targetZoom, { animate: false });
+    return;
+  }
+  if (currentZoom === targetZoom && typeof map.panTo === 'function') {
+    map.panTo([lat, lon], { animate: true, duration: GPS_FLY_DURATION_S });
+    return;
+  }
+  if (typeof map.flyTo === 'function') {
+    map.flyTo([lat, lon], targetZoom, { duration: GPS_FLY_DURATION_S });
+  } else {
+    map.setView([lat, lon], targetZoom, { animate: true, duration: GPS_FLY_DURATION_S });
+  }
+}
+
 let gpsRecenterSeq = 0;
 
 function recenterToGps() {
@@ -1047,17 +1120,14 @@ function recenterToGps() {
     if (btn) btn.classList.remove('is-locating');
     userHasMovedMap = true;
     const targetZoom = Math.max(map.getZoom(), GEOLOCATION_ZOOM_LEVEL);
-    if (typeof map.flyTo === 'function') {
-      map.flyTo([selectedSite.lat, selectedSite.lon], targetZoom, { duration: 1.0 });
-    } else {
-      map.setView([selectedSite.lat, selectedSite.lon], targetZoom, { animate: true });
-    }
+    moveMapToTarget(selectedSite.lat, selectedSite.lon, targetZoom);
     gpsToggleTarget = 'gps';
     updateGpsToggleButtonUi(selectedSite);
     return;
   }
 
-  if (btn) btn.classList.add('is-locating');
+  // Stopp pågåande watchPosition så ikkje to high-accuracy GPS-søk køyrer samstundes.
+  clearMapGpsWatch();
 
   if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
     if (btn) btn.classList.remove('is-locating');
@@ -1069,6 +1139,8 @@ function recenterToGps() {
     return;
   }
 
+  if (btn) btn.classList.add('is-locating');
+
   navigator.geolocation.getCurrentPosition(
     (pos) => {
       if (reqSeq !== gpsRecenterSeq) return;
@@ -1078,11 +1150,7 @@ function recenterToGps() {
       const { latitude, longitude, accuracy } = pos.coords;
       updateUserPositionOnMap({ lat: latitude, lon: longitude, accuracy });
       const targetZoom = Math.max(map.getZoom(), GEOLOCATION_ZOOM_LEVEL);
-      if (typeof map.flyTo === 'function') {
-        map.flyTo([latitude, longitude], targetZoom, { duration: 1.0 });
-      } else {
-        map.setView([latitude, longitude], targetZoom, { animate: true });
-      }
+      moveMapToTarget(latitude, longitude, targetZoom);
       const siteAfter = resolveSelectedSiteCoords();
       if (siteAfter) {
         gpsToggleTarget = 'site';
@@ -1099,8 +1167,7 @@ function recenterToGps() {
       }
       const fallback = isUserPositionAvailable ? userPosition : loadLastKnownPosition();
       if (fallback && typeof fallback.lat === 'number' && typeof fallback.lon === 'number') {
-        if (typeof map.flyTo === 'function') map.flyTo([fallback.lat, fallback.lon], Math.max(map.getZoom(), 13), { duration: 0.8 });
-        else map.setView([fallback.lat, fallback.lon], Math.max(map.getZoom(), 13), { animate: true });
+        moveMapToTarget(fallback.lat, fallback.lon, Math.max(map.getZoom(), 13));
       }
       if (missingLocationBanner) {
         missingLocationBanner.textContent = t('map.banner.gps_failed');
