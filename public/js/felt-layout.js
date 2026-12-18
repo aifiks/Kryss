@@ -21,6 +21,7 @@
 
 import { t, getLanguage, setLanguage } from './i18n.js?v=v1.75.27';
 import {
+  MAX_ACTIVITY_PILLS_PER_ROW,
   loadActivityPills,
   saveActivityPills,
   activityDisplayName,
@@ -379,6 +380,22 @@ export function splitPillsIntoBalancedRows(items, maxRowWidthPx = 280) {
       return a.idx - b.idx;
     })
     .map((entry) => entry.row);
+}
+
+/**
+ * Sikra at inga av dei to aktivitetsradene har fleire enn `maxPerRow` knappar
+ * (standard 10 per rad, inntil 20 totalt), utan å endra rekkjefølgja.
+ */
+export function enforceMaxPerRow(rows, maxPerRow = MAX_ACTIVITY_PILLS_PER_ROW) {
+  const r0 = Array.isArray(rows?.[0]) ? rows[0].slice() : [];
+  const r1 = Array.isArray(rows?.[1]) ? rows[1].slice() : [];
+  while (r0.length > maxPerRow) {
+    r1.unshift(r0.pop());
+  }
+  while (r1.length > maxPerRow) {
+    r0.push(r1.shift());
+  }
+  return [r0, r1];
 }
 
 export function initFeltLayout(appState, dom, callbacks, options = {}) {
@@ -2201,6 +2218,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   window.addEventListener('pageshow', () => {
     syncMiniMapWithNetworkOrPref({ forceRedraw: true });
     refreshPrivateSitesForMiniMap({ forceSync: true });
+    if (typeof syncActivityUI === 'function') syncActivityUI();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
@@ -2598,6 +2616,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           <button type="button" class="felt-rail-btn is-more" id="felt-act-more"></button>
         </div>
         <div class="felt-activity-grid" id="felt-activity-grid" role="group"></div>
+        <a href="/aktivitetsknappar.html?fra=rapport" class="felt-act-add-btn" id="felt-act-add" aria-label="Tilpass aktivitets-snøggknappar" title="Tilpass aktivitets-snøggknappar">+</a>
       </div>
     </div>
   `;
@@ -2623,6 +2642,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   const caBtn = cockpitGrid.querySelector('#felt-btn-ca');
   const unknownBtn = cockpitGrid.querySelector('#felt-btn-unknown');
   const moreActBtn = cockpitGrid.querySelector('#felt-act-more');
+  const addActBtn = cockpitGrid.querySelector('#felt-act-add');
 
   setupPillsDragToScroll(ageScrollEl);
   initRullehint(ageScrollEl);
@@ -4355,6 +4375,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   function movePillIntoRowWithFlip(draggedBtn, targetRow, clientX) {
     if (!draggedBtn || !targetRow) return false;
     const otherPills = Array.from(targetRow.querySelectorAll('.felt-act-btn')).filter((el) => el !== draggedBtn);
+    if (draggedBtn.parentNode !== targetRow && otherPills.length >= MAX_ACTIVITY_PILLS_PER_ROW) {
+      return false;
+    }
     let insertBeforeEl = null;
     if (Number.isFinite(clientX)) {
       for (const pill of otherPills) {
@@ -4403,7 +4426,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const reordered = domIdxs.map((i) => current[i]);
     saveActivityPills(reordered, gid);
     if (rowEls.length >= 2) {
-      saveActivityRow1Count(rowEls[0].querySelectorAll('.felt-act-btn').length, gid);
+      const rawRow0Len = rowEls[0].querySelectorAll('.felt-act-btn').length;
+      const minRow0 = Math.max(0, reordered.length - MAX_ACTIVITY_PILLS_PER_ROW);
+      const clampedRow0 = Math.min(MAX_ACTIVITY_PILLS_PER_ROW, Math.max(minRow0, rawRow0Len));
+      saveActivityRow1Count(clampedRow0, gid);
     }
     syncActivityUI();
   }
@@ -4424,6 +4450,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       let nextRow0Count = currentRow0Count;
       if (fromRow === 0 && toRow === 1) nextRow0Count = Math.max(0, currentRow0Count - 1);
       else if (fromRow === 1 && toRow === 0) nextRow0Count = Math.min(next.length, currentRow0Count + 1);
+      const minRow0 = Math.max(0, next.length - MAX_ACTIVITY_PILLS_PER_ROW);
+      nextRow0Count = Math.min(MAX_ACTIVITY_PILLS_PER_ROW, Math.max(minRow0, nextRow0Count));
       saveActivityPills(next, gid);
       saveActivityRow1Count(nextRow0Count, gid);
       syncActivityUI();
@@ -4440,8 +4468,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const row1Items = current.slice(currentRow0Count);
     let moved;
     if (fromRow === 0 && fromIndex < row0Items.length) {
+      if (toRow === 1 && row1Items.length >= MAX_ACTIVITY_PILLS_PER_ROW) return false;
       [moved] = row0Items.splice(fromIndex, 1);
     } else if (fromIndex >= currentRow0Count) {
+      if (toRow === 0 && row0Items.length >= MAX_ACTIVITY_PILLS_PER_ROW) return false;
       [moved] = row1Items.splice(fromIndex - currentRow0Count, 1);
     } else {
       return false;
@@ -4449,8 +4479,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (toRow === 0) row0Items.push(moved);
     else row1Items.push(moved);
 
-    saveActivityPills([...row0Items, ...row1Items], gid);
-    saveActivityRow1Count(row0Items.length, gid);
+    const [clampedRow0, clampedRow1] = enforceMaxPerRow([row0Items, row1Items], MAX_ACTIVITY_PILLS_PER_ROW);
+    saveActivityPills([...clampedRow0, ...clampedRow1], gid);
+    saveActivityRow1Count(clampedRow0.length, gid);
     syncActivityUI();
     try {
       document.dispatchEvent(new CustomEvent('felt:activity-reordered', {
@@ -5056,6 +5087,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     activityBlock.classList.toggle('is-disabled', !ready);
     moreActBtn.hidden = !hasActivities;
     moreActBtn.disabled = !ready || !hasActivities;
+    if (addActBtn) {
+      addActBtn.hidden = !hasActivities;
+      const configureLabel = t('felt.activity.configure_aria');
+      addActBtn.setAttribute('aria-label', configureLabel);
+      addActBtn.title = configureLabel;
+      addActBtn.href = `/aktivitetsknappar.html?gruppe=${encodeURIComponent(gid)}&fra=rapport`;
+    }
 
     activityTitle.textContent = hasActivities ? t('felt.activity.heading') : t('felt.register.heading');
     if (!hasLocation) {
@@ -5107,7 +5145,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     let rows;
     if (customRow1Count !== null) {
       const split = Math.max(0, Math.min(decorated.length, customRow1Count));
-      rows = [decorated.slice(0, split), decorated.slice(split)];
+      rows = enforceMaxPerRow([decorated.slice(0, split), decorated.slice(split)], MAX_ACTIVITY_PILLS_PER_ROW);
+    } else if (decorated.length > 8) {
+      const split = Math.floor(decorated.length / 2);
+      rows = enforceMaxPerRow([decorated.slice(0, split), decorated.slice(split)], MAX_ACTIVITY_PILLS_PER_ROW);
     } else {
       const balanced = splitPillsIntoBalancedRows(decorated);
       if (balanced.length === 0) {
@@ -5119,6 +5160,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       } else {
         rows = [balanced.slice(0, -1).flat(), balanced[balanced.length - 1]];
       }
+      rows = enforceMaxPerRow(rows, MAX_ACTIVITY_PILLS_PER_ROW);
     }
 
     const maxRowWidth = Math.max(0, ...rows.map(estimatePillRowWidthPx));

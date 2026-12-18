@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="nb">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Aktivitets-hurtigknapper – Kryss</title>
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="style.css?v=0.5.0" />
+    <style>
+      .pills-page-card {
+        max-width: 680px;
+        width: 100%;
+        box-sizing: border-box;
+        margin: 12px auto 24px auto;
+        padding: 12px 20px 24px 20px;
+        overflow: visible;
+      }
+      body.theme-light {
+        background: #ffffff !important;
+        color: #1a1a1a !important;
+      }
+      @media (min-width: 720px) {
+        .pills-page-card {
+          border: 1px solid rgba(148,163,184,0.18);
+          border-radius: 12px;
+        }
+      }
+      @media (max-width: 719px) {
+        .pills-page-card {
+          margin-top: 4px;
+          padding: 8px 14px 20px 14px;
+        }
+      }
+      body.theme-light input[type="text"],
+      body.theme-light select {
+        background: #ffffff !important;
+        color: #1a1a1a !important;
+        border-color: #cbd5e1 !important;
+      }
+      .theme-seg {
+        display: flex;
+        flex-wrap: wrap;
+        width: 100%;
+        gap: 6px;
+      }
+      .theme-seg-btn {
+        flex: 1 1 auto;
+        min-height: 44px;
+        padding: 9px 12px;
+        font-size: 0.95em;
+        font-family: inherit;
+        background: transparent;
+        color: var(--color-text, #e5e7eb);
+        border: 1px solid var(--border-color-medium, rgba(148,163,184,0.35));
+        border-radius: 10px;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background 0.15s, color 0.15s;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .theme-seg-btn[aria-checked="true"] {
+        background: var(--color-accent, #3b82f6);
+        color: #fff;
+        font-weight: 600;
+      }
+      .theme-seg-btn:not([aria-checked="true"]):hover {
+        background: var(--color-accent-soft, rgba(59,130,246,0.15));
+      }
+      /* Dra-og-slepp for aktivitetsknapper */
+      .pill-config-row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        width: 100%;
+        padding: 2px 0;
+        border-radius: 8px;
+        background: transparent;
+        border: 1px solid transparent;
+        transition: background 0.15s, border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+      }
+      .pill-config-row.is-dragging {
+        opacity: 0.45;
+        background: rgba(59, 130, 246, 0.15);
+        border: 1px dashed #3b82f6;
+      }
+      .pill-config-row.is-touch-dragging {
+        opacity: 0.96;
+        background: #1e293b;
+        border: 1px solid #3b82f6;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+        transform: scale(1.02);
+        z-index: 100;
+      }
+      body.theme-light .pill-config-row.is-touch-dragging {
+        background: #ffffff;
+        border-color: #3b82f6;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+      }
+      .pill-drag-handle {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 44px;
+        font-size: 1.35em;
+        color: var(--muted, #94a3b8);
+        cursor: grab;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: none;
+        border-radius: 6px;
+        flex-shrink: 0;
+        transition: color 0.15s, background 0.15s;
+      }
+      .pill-drag-handle:hover,
+      .pill-drag-handle:active {
+        color: #3b82f6;
+        background: rgba(59, 130, 246, 0.12);
+      }
+      .pill-drag-handle:active {
+        cursor: grabbing;
+      }
+      .pills-count-info {
+        font-size: 0.88em;
+        font-variant-numeric: tabular-nums;
+        color: var(--muted, #94a3b8);
+        margin-top: 2px;
+      }
+      .pills-actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+        margin-top: 12px;
+      }
+      .pills-actions button,
+      .pills-actions select {
+        min-height: 44px;
+      }
+      .pills-footer-links {
+        margin-top: 28px;
+        display: flex;
+        justify-content: center;
+        gap: 18px;
+        flex-wrap: wrap;
+      }
+      .pills-footer-links a {
+        color: #3b82f6;
+        text-decoration: none;
+        font-size: 0.98em;
+        padding: 8px 4px;
+      }
+    </style>
+  </head>
+  <body style="margin:0;min-height:100vh;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:radial-gradient(circle at top,#1f2937 0,#020617 55%);color:var(--text,#e5e7eb);padding:6px 0 0 0;">
+    <script src="/js/theme.js"></script>
+    <div class="pills-page-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;">
+        <h2 style="margin:0;" data-i18n="settings.pills.heading">Aktivitets-hurtigknapper (0-20)</h2>
+        <a id="pills-back-top" href="/settings.html" style="color:#3b82f6;text-decoration:none;font-size:0.9rem;padding:8px 10px;border-radius:8px;white-space:nowrap;" data-i18n="settings.pills.back_settings">← Tilbake til innstillinger</a>
+      </div>
+
+      <p style="font-size:0.92em;color:var(--muted,#aaa);margin:0 0 12px 0;line-height:1.45;" data-i18n="settings.pills.desc">
+        Velg hvilke aktiviteter som vises som hurtigknapper. Maks 20 (inntil 10 per rad). Dra i symbolet ⠿ for å endre rekkefølgen.
+        Skriv eventuelt et kort navn (maks 5 tegn) i «Kort»-feltet for mer kompakte knapper – tomt felt viser fullt navn.
+      </p>
+
+      <div class="theme-seg" id="pills-species-group-seg" role="radiogroup" aria-label="Artsgruppe for hurtigknapper" data-i18n-attr="aria-label:settings.pills.group_aria" style="margin-bottom:10px;">
+        <button type="button" class="theme-seg-btn" data-pills-group="8" role="radio" aria-checked="true" data-i18n="settings.pills.group_birds">🦉 Fugl</button>
+        <button type="button" class="theme-seg-btn" data-pills-group="11" role="radio" aria-checked="false" data-i18n="settings.pills.group_mammals">🦌 Pattedyr</button>
+      </div>
+
+      <div id="pills-count-info" class="pills-count-info" role="status" aria-live="polite" style="margin-bottom:10px;"></div>
+
+      <div id="activity-pills-config" style="width: 100%; display: flex; flex-direction: column; gap: 8px;">
+        <!-- Genererast dynamisk via JavaScript -->
+      </div>
+
+      <div class="pills-actions">
+        <button type="button" id="add-activity-pill" data-i18n="settings.pills.add_btn"
+                style="padding: 8px 16px; background: var(--accent); color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 0.95em;">
+          + Legg til aktivitet
+        </button>
+        <label for="short-max-len" data-i18n="settings.pills.short_max_label"
+               style="align-self: center; font-size: 0.95em; color: var(--text);">Maks lengde</label>
+        <select id="short-max-len" aria-label="Maks lengde på forkortelser" data-i18n-attr="aria-label:settings.pills.short_max_label"
+                style="align-self: center; width: 64px; padding: 8px; border-radius: 6px; border: 1px solid rgba(148,163,184,0.45); background: rgba(15,23,42,0.95); color: var(--text); font-size: 16px;">
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3" selected>3</option>
+          <option value="4">4</option>
+          <option value="5">5</option>
+        </select>
+        <button type="button" id="suggest-short-names" data-i18n="settings.pills.suggest_btn"
+                style="padding: 8px 16px; background: transparent; color: var(--text); border: 1px solid var(--accent); border-radius: 6px; cursor: pointer; font-size: 0.95em;">
+          Foreslå forkortelser
+        </button>
+        <button type="button" id="save-activity-pills" data-i18n="settings.pills.save_btn"
+                style="padding: 8px 16px; background: var(--accent); color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 0.95em;">
+          💾 Lagre
+        </button>
+        <span id="pills-saved-indicator" data-i18n="settings.pills.saved_indicator"
+              style="align-self: center; font-size: 0.9em; color: #22c55e; opacity: 0; transition: opacity 0.25s;">
+          ✓ Lagret
+        </span>
+      </div>
+
+      <div class="pills-footer-links">
+        <a id="pills-back-bottom" href="/settings.html" data-i18n="settings.pills.back_settings">← Tilbake til innstillinger</a>
+        <a id="pills-report-link" href="/" data-i18n="settings.pills.back_report">← Tilbake til rapportering</a>
+      </div>
+    </div>
+
+    <script type="module">
+      import './js/offline-db.js?v=v1.75.5';
+      import {
+        MAX_ACTIVITY_PILLS,
+        loadActivityPills,
+        saveActivityPills,
+        suggestActivityShort,
+        isAutoSuggestedShort,
+        loadShortMaxLen,
+        saveShortMaxLen,
+        activityDisplayName,
+        activityBokmalName,
+      } from './js/storage.js?v=v1.75.5';
+      import { loadActivities, loadSpeciesGroupsIndex, loadSpeciesGroupLists } from './js/api.js?v=v1.75.5';
+      import { t, applyTranslations, getLanguage } from './js/i18n.js?v=v1.75.5';
+
+      const params = new URLSearchParams(window.location.search);
+      const initialGroup = (params.get('gruppe') || '8').trim() || '8';
+      const fromParam = (params.get('fra') || '').trim();
+
+      function resolveReportHref(groupId) {
+        const gid = String(groupId || '8').trim();
+        return gid === '8' ? '/' : `/arter.html?gruppe=${encodeURIComponent(gid)}`;
+      }
+
+      function updateBackLinks(groupId) {
+        const backTop = document.getElementById('pills-back-top');
+        const backBottom = document.getElementById('pills-back-bottom');
+        const reportLink = document.getElementById('pills-report-link');
+        const reportHref = resolveReportHref(groupId);
+        if (reportLink) reportLink.href = reportHref;
+        if (fromParam === 'rapport') {
+          if (backTop) {
+            backTop.href = reportHref;
+            backTop.dataset.i18n = 'settings.pills.back_report';
+            backTop.textContent = t('settings.pills.back_report');
+          }
+          if (backBottom) {
+            backBottom.href = '/settings.html';
+            backBottom.dataset.i18n = 'settings.pills.back_settings';
+            backBottom.textContent = t('settings.pills.back_settings');
+          }
+          if (reportLink) {
+            reportLink.style.display = 'none';
+          }
+        } else {
+          if (backTop) {
+            backTop.href = '/settings.html';
+            backTop.dataset.i18n = 'settings.pills.back_settings';
+            backTop.textContent = t('settings.pills.back_settings');
+          }
+          if (backBottom) {
+            backBottom.href = '/settings.html';
+            backBottom.dataset.i18n = 'settings.pills.back_settings';
+            backBottom.textContent = t('settings.pills.back_settings');
+          }
+          if (reportLink) {
+            reportLink.style.display = '';
+          }
+        }
+      }
+
+      applyTranslations();
+      document.documentElement.lang = getLanguage();
+      document.title = t('settings.pills.page_title');
+      updateBackLinks(initialGroup);
+
+      let availableActivities = [];
+      let activePillsGroup = initialGroup;
+      const activitiesByGroup = {};
+      const defaultPillsByGroup = {};
+      let isInitializing = true;
+      let draggedRow = null;
+
+      async function getActivitiesForGroup(groupId) {
+        const gruppe = String(groupId || '8').trim();
+        if (!activitiesByGroup[gruppe]) {
+          if (gruppe !== '8') {
+            const lister = await loadSpeciesGroupLists(gruppe);
+            activitiesByGroup[gruppe] = Array.isArray(lister.activities) ? lister.activities : [];
+          } else {
+            activitiesByGroup[gruppe] = await loadActivities();
+          }
+        }
+        return activitiesByGroup[gruppe];
+      }
+
+      function updatePillsGroupLabels() {
+        const groupSeg = document.getElementById('pills-species-group-seg');
+        if (!groupSeg) return;
+        const nn = getLanguage() === 'nn';
+        groupSeg.querySelectorAll('[data-pills-group]').forEach((btn) => {
+          if (!btn.dataset.nameNb && !btn.dataset.nameNn) return;
+          const label = (nn ? btn.dataset.nameNn : btn.dataset.nameNb) || btn.dataset.nameNb || `Artsgruppe ${btn.dataset.pillsGroup}`;
+          btn.textContent = `${btn.dataset.icon || '🌿'} ${label}`;
+        });
+      }
+
+      function updateCountInfo(container) {
+        const infoEl = document.getElementById('pills-count-info');
+        if (!infoEl || !container) return;
+        infoEl.textContent = t('settings.pills.count_info', { n: container.children.length });
+      }
+
+      function updateAddButtonState(addBtn, container) {
+        if (!addBtn || !container) return;
+        const count = container.children.length;
+        if (count >= MAX_ACTIVITY_PILLS) {
+          addBtn.disabled = true;
+          addBtn.style.opacity = '0.5';
+          addBtn.style.cursor = 'not-allowed';
+          addBtn.textContent = t('settings.pills.max_reached');
+        } else {
+          addBtn.disabled = false;
+          addBtn.style.opacity = '1';
+          addBtn.style.cursor = 'pointer';
+          addBtn.textContent = t('settings.pills.add_btn');
+        }
+        updateCountInfo(container);
+      }
+
+      let savedTimer = null;
+      function flashSaved() {
+        if (isInitializing) return;
+        const el = document.getElementById('pills-saved-indicator');
+        if (!el) return;
+        el.style.opacity = '1';
+        if (savedTimer) clearTimeout(savedTimer);
+        savedTimer = setTimeout(() => { el.style.opacity = '0'; }, 1200);
+      }
+
+      function savePillsFromUI(container) {
+        const rows = container.querySelectorAll('.pill-config-row');
+        const pills = Array.from(rows).map((row) => {
+          const select = row.querySelector('select');
+          const shortInput = row.querySelector('.pill-short-input');
+          const selectedOption = select.options[select.selectedIndex];
+          const pill = {
+            label: activityBokmalName(selectedOption.textContent),
+            value: selectedOption.value,
+          };
+          const short = (shortInput.value || '').trim().slice(0, 5);
+          if (short) pill.short = short;
+          return pill;
+        });
+
+        saveActivityPills(pills, activePillsGroup);
+        flashSaved();
+      }
+
+      function nextActivityForPill(activities, existingValues) {
+        if (!Array.isArray(activities) || activities.length === 0) {
+          return null;
+        }
+        const used = new Set(Array.from(existingValues || [], (v) => String(v ?? '')));
+        const next = activities.find((a) => !used.has(String(a.value ?? '')));
+        if (next) return next;
+        return activities.find((a) => a.selected) || activities[0];
+      }
+
+      function addPillRow(container, pill) {
+        const row = document.createElement('div');
+        row.className = 'pill-config-row';
+        row.draggable = true;
+
+        const dragHandle = document.createElement('div');
+        dragHandle.className = 'pill-drag-handle';
+        dragHandle.textContent = '⠿';
+        dragHandle.title = 'Dra for å endra rekkjefølgje (eller bruk piltastar)';
+        dragHandle.setAttribute('aria-label', 'Dra for å endra rekkjefølgje');
+        dragHandle.setAttribute('role', 'button');
+        dragHandle.setAttribute('tabindex', '0');
+
+        dragHandle.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            const prev = row.previousElementSibling;
+            if (prev) {
+              container.insertBefore(row, prev);
+              savePillsFromUI(container);
+              dragHandle.focus();
+            }
+          } else if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            const next = row.nextElementSibling;
+            if (next) {
+              container.insertBefore(row, next.nextElementSibling);
+              savePillsFromUI(container);
+              dragHandle.focus();
+            }
+          }
+        });
+
+        row.addEventListener('dragstart', (e) => {
+          draggedRow = row;
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', '');
+          requestAnimationFrame(() => {
+            row.classList.add('is-dragging');
+          });
+        });
+        row.addEventListener('dragend', () => {
+          row.classList.remove('is-dragging');
+          draggedRow = null;
+          savePillsFromUI(container);
+        });
+
+        let isTouching = false;
+        dragHandle.addEventListener('touchstart', (e) => {
+          if (e.touches.length !== 1) return;
+          isTouching = true;
+          row.classList.add('is-touch-dragging');
+        }, { passive: false });
+
+        dragHandle.addEventListener('touchmove', (e) => {
+          if (!isTouching || e.touches.length !== 1) return;
+          e.preventDefault();
+          const touch = e.touches[0];
+          const elUnder = document.elementFromPoint(touch.clientX, touch.clientY);
+          const targetRow = elUnder ? elUnder.closest('.pill-config-row') : null;
+          if (targetRow && targetRow !== row && targetRow.parentNode === container) {
+            const rect = targetRow.getBoundingClientRect();
+            const midY = rect.top + rect.height / 2;
+            if (touch.clientY < midY) {
+              container.insertBefore(row, targetRow);
+            } else {
+              container.insertBefore(row, targetRow.nextSibling);
+            }
+          }
+        }, { passive: false });
+
+        const finishTouch = () => {
+          if (isTouching) {
+            isTouching = false;
+            row.classList.remove('is-touch-dragging');
+            savePillsFromUI(container);
+          }
+        };
+
+        dragHandle.addEventListener('touchend', finishTouch);
+        dragHandle.addEventListener('touchcancel', finishTouch);
+
+        const select = document.createElement('select');
+        select.style.cssText = 'flex: 1; min-width: 0; min-height: 44px; padding: 8px; border-radius: 6px; border: 1px solid rgba(148,163,184,0.45); background: rgba(15,23,42,0.95); color: var(--text); font-size: 16px;';
+
+        const noneOpt = document.createElement('option');
+        noneOpt.value = '';
+        noneOpt.textContent = t('index.common.not_specified');
+        if (pill && pill.value === '') {
+          noneOpt.selected = true;
+        }
+        select.appendChild(noneOpt);
+
+        availableActivities.forEach((activity) => {
+          const option = document.createElement('option');
+          option.value = activity.value;
+          option.textContent = activityDisplayName(activity.label);
+          if (pill && pill.value === activity.value) {
+            option.selected = true;
+          } else if (!pill && activity.selected) {
+            option.selected = true;
+          }
+          select.appendChild(option);
+        });
+
+        const shortInput = document.createElement('input');
+        shortInput.type = 'text';
+        shortInput.className = 'pill-short-input';
+        shortInput.maxLength = 5;
+        shortInput.placeholder = t('settings.pills.short_placeholder');
+        shortInput.title = t('settings.pills.short_title');
+        shortInput.style.cssText = 'width: 84px; min-height: 44px; flex-shrink: 0; padding: 8px; border-radius: 6px; border: 1px solid rgba(148,163,184,0.45); background: rgba(15,23,42,0.95); color: var(--text); font-size: 16px; box-sizing: border-box;';
+        if (pill && pill.short) {
+          shortInput.value = pill.short;
+        }
+        shortInput.addEventListener('input', () => {
+          savePillsFromUI(container);
+        });
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.type = 'button';
+        deleteBtn.textContent = '🗑️';
+        deleteBtn.title = t('settings.pills.remove_title');
+        deleteBtn.setAttribute('aria-label', t('settings.pills.remove_title'));
+        deleteBtn.style.cssText = 'min-width: 44px; min-height: 44px; padding: 8px 10px; background: transparent; border: 1px solid var(--border, rgba(100,116,139,0.3)); border-radius: 6px; cursor: pointer; font-size: 1em; flex-shrink: 0; opacity: 0.75; transition: opacity 0.2s;';
+        deleteBtn.addEventListener('click', () => {
+          row.remove();
+          savePillsFromUI(container);
+          updateAddButtonState(document.getElementById('add-activity-pill'), container);
+        });
+
+        select.addEventListener('change', () => {
+          savePillsFromUI(container);
+        });
+
+        row.appendChild(dragHandle);
+        row.appendChild(select);
+        row.appendChild(shortInput);
+        row.appendChild(deleteBtn);
+        container.appendChild(row);
+
+        savePillsFromUI(container);
+      }
+
+      async function initActivityPillsConfig() {
+        const container = document.getElementById('activity-pills-config');
+        const addBtn = document.getElementById('add-activity-pill');
+        const groupSeg = document.getElementById('pills-species-group-seg');
+
+        if (groupSeg) {
+          const index = await loadSpeciesGroupsIndex();
+          const enabledGroups = (index.groups || []).filter((g) => g && g.enabled);
+          const groupsWithActivities = [];
+          for (const g of enabledGroups) {
+            const gid = String(g.id);
+            const acts = await getActivitiesForGroup(gid);
+            if (acts.length > 0) groupsWithActivities.push(g);
+          }
+          if (groupsWithActivities.length > 0) {
+            groupSeg.innerHTML = '';
+            groupsWithActivities.forEach((g) => {
+              const gid = String(g.id);
+              if (Array.isArray(g.defaultPills)) defaultPillsByGroup[gid] = g.defaultPills;
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'theme-seg-btn';
+              btn.setAttribute('role', 'radio');
+              btn.setAttribute('aria-checked', String(gid === activePillsGroup));
+              btn.dataset.pillsGroup = gid;
+              btn.dataset.nameNb = g.nameNb || '';
+              btn.dataset.nameNn = g.nameNn || '';
+              btn.dataset.icon = g.icon || '🌿';
+              btn.addEventListener('click', () => {
+                if (gid !== activePillsGroup) renderPillsForGroup(gid);
+              });
+              groupSeg.appendChild(btn);
+            });
+            if (!groupsWithActivities.some((g) => String(g.id) === activePillsGroup)) {
+              activePillsGroup = String(groupsWithActivities[0].id);
+            }
+            updatePillsGroupLabels();
+          }
+        }
+
+        async function renderPillsForGroup(groupId) {
+          const gruppe = String(groupId || '8').trim();
+          activePillsGroup = gruppe;
+          updateBackLinks(gruppe);
+          if (groupSeg) {
+            groupSeg.querySelectorAll('[data-pills-group]').forEach((btn) => {
+              btn.setAttribute('aria-checked', String(btn.dataset.pillsGroup === gruppe));
+            });
+          }
+          isInitializing = true;
+          availableActivities = await getActivitiesForGroup(gruppe);
+          container.innerHTML = '';
+          const savedPills = loadActivityPills(gruppe, defaultPillsByGroup[gruppe] || null);
+          savedPills.forEach((pill) => {
+            addPillRow(container, pill);
+          });
+          isInitializing = false;
+          updateAddButtonState(addBtn, container);
+        }
+
+        container.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          if (!draggedRow) return;
+          e.dataTransfer.dropEffect = 'move';
+          const targetRow = e.target.closest('.pill-config-row');
+          if (targetRow && targetRow !== draggedRow && targetRow.parentNode === container) {
+            const rect = targetRow.getBoundingClientRect();
+            const midY = rect.top + rect.height / 2;
+            if (e.clientY < midY) {
+              container.insertBefore(draggedRow, targetRow);
+            } else {
+              container.insertBefore(draggedRow, targetRow.nextSibling);
+            }
+          }
+        });
+
+        container.addEventListener('drop', (e) => {
+          e.preventDefault();
+          if (draggedRow) {
+            draggedRow.classList.remove('is-dragging');
+            draggedRow = null;
+            savePillsFromUI(container);
+          }
+        });
+
+        await renderPillsForGroup(activePillsGroup);
+
+        addBtn.addEventListener('click', () => {
+          if (container.children.length < MAX_ACTIVITY_PILLS) {
+            const existingValues = Array.from(
+              container.querySelectorAll('.pill-config-row select'),
+              (sel) => sel.value
+            );
+            const next = nextActivityForPill(availableActivities, existingValues);
+            const initialPill = next ? { value: next.value } : null;
+            addPillRow(container, initialPill);
+            updateAddButtonState(addBtn, container);
+          }
+        });
+
+        const shortMaxSelect = document.getElementById('short-max-len');
+        shortMaxSelect.value = String(loadShortMaxLen());
+        shortMaxSelect.addEventListener('change', () => {
+          saveShortMaxLen(parseInt(shortMaxSelect.value, 10));
+        });
+
+        document.getElementById('suggest-short-names').addEventListener('click', () => {
+          const maxLen = parseInt(shortMaxSelect.value, 10) || 3;
+          container.querySelectorAll('.pill-config-row').forEach((row) => {
+            const select = row.querySelector('select');
+            const shortInput = row.querySelector('.pill-short-input');
+            const option = select.options[select.selectedIndex];
+            const label = option.textContent;
+            const value = option.value;
+            const suggestion = suggestActivityShort(label, maxLen, value);
+            if (suggestion && isAutoSuggestedShort(shortInput.value, label, value)) {
+              shortInput.value = suggestion;
+            }
+          });
+          savePillsFromUI(container);
+        });
+
+        document.getElementById('save-activity-pills').addEventListener('click', () => {
+          savePillsFromUI(container);
+        });
+      }
+
+      function relabelActivityPillOptions(container) {
+        const labelByValue = new Map(availableActivities.map((a) => [a.value, a.label]));
+        container.querySelectorAll('.pill-config-row select').forEach((select) => {
+          Array.from(select.options).forEach((opt) => {
+            if (opt.value === '') {
+              opt.textContent = t('index.common.not_specified');
+              return;
+            }
+            const nbLabel = labelByValue.get(opt.value);
+            if (nbLabel) opt.textContent = activityDisplayName(nbLabel);
+          });
+        });
+      }
+
+      initActivityPillsConfig();
+      document.addEventListener('i18n:language-changed', () => {
+        document.documentElement.lang = getLanguage();
+        document.title = t('settings.pills.page_title');
+        updateBackLinks(activePillsGroup);
+        relabelActivityPillOptions(document.getElementById('activity-pills-config'));
+        updatePillsGroupLabels();
+        updateCountInfo(document.getElementById('activity-pills-config'));
+      });
+    </script>
+  </body>
+</html>

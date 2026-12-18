@@ -1,5 +1,13 @@
 # Endringslogg – Kryss
 
+## [0.25.0] - 2026-12-18
+### Lagt til
+- **Eiga side for aktivitets-snøggknappar:** Skilde ut innstillingane for aktivitets-snøggknappar til ei eiga side (aktivitetsknappar.html), med lenkje frå innstillingane og +-knapp heilt til høgre for snøggknappane i rapporteringsvindauget.
+### Endra
+- **Inntil 20 snøggknappar:** Tillèt no inntil 20 aktivitets-snøggknappar totalt, avgrensa til maks 10 per rad.
+### Retta
+- **Full breidd på Medobs og Fleire aktivitetar:** Tvinger breidda slik at heile teksten alltid får plass inne i knappane utan avkutting.
+
 ## [0.24.1] - 2026-12-18
 ### Retta
 - **Tastatur ved talesøk:** Talesøk framkallar no ikkje lenger tastaturet automatisk før du eksplisitt trykkjer i søkjefeltet. Trykk på krysset (×) for å avvisa forslag held tastaturet lukka.

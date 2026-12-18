@@ -2730,7 +2730,7 @@ body.layout-tommel.page-report.theme-light .felt-activity-block.is-disabled .fel
 
 .felt-activity-split {
   display: flex;
-  align-items: flex-end;
+  align-items: stretch;
   justify-content: space-between;
   gap: 8px;
   width: 100%;
@@ -2738,24 +2738,40 @@ body.layout-tommel.page-report.theme-light .felt-activity-block.is-disabled .fel
 }
 
 body.layout-tommel.page-report[data-hand="left"] .felt-activity-split {
-  flex-direction: row-reverse;
+  flex-direction: row;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-activity-left {
+  order: 3;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-activity-grid {
+  order: 1;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-act-add-btn {
+  order: 2;
 }
 
 .felt-activity-left {
-  flex: 1 1 auto;
-  min-width: 72px;
+  flex: 0 0 auto;
+  width: max-content;
+  min-width: max-content;
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
   gap: 5px;
 }
 
 .felt-activity-left .felt-rail-btn {
   width: 100%;
+  min-width: max-content;
   min-height: 40px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding: 4px 8px;
+  overflow: visible;
+  text-overflow: clip;
+  padding: 4px 10px;
+  flex-shrink: 0;
 }
 
 .felt-activity-left .felt-rail-btn.is-medobs {
@@ -2763,14 +2779,58 @@ body.layout-tommel.page-report[data-hand="left"] .felt-activity-split {
 }
 
 .felt-activity-grid {
-  flex: 0 1 auto;
-  width: max-content;
+  flex: 1 1 auto;
+  width: auto;
   min-width: 0;
-  max-width: calc(100% - 80px);
+  max-width: 100%;
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
   align-items: stretch;
   gap: 5px;
+}
+
+.felt-act-add-btn {
+  flex: 0 0 auto;
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 1.5px dashed var(--felt-border-strong);
+  background: var(--felt-surface);
+  color: var(--felt-ink-secondary);
+  font-family: var(--felt-sans);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  pointer-events: auto;
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+}
+
+.felt-act-add-btn:hover,
+.felt-act-add-btn:focus-visible {
+  border-color: var(--felt-cta);
+  color: var(--felt-ink);
+  background: var(--felt-subtle);
+}
+
+.felt-act-add-btn:active {
+  background: var(--felt-subtle);
+  border-color: var(--felt-cta);
+}
+
+.felt-act-add-btn[hidden] {
+  display: none !important;
 }
 
 .felt-activity-grid.is-reordering,
@@ -2816,7 +2876,7 @@ body.layout-tommel.page-report[data-hand="left"] .felt-activity-split {
   display: flex;
   flex-wrap: nowrap;
   gap: 6px;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: center;
   width: 100%;
   max-width: 100%;
@@ -2858,17 +2918,8 @@ body.layout-tommel.page-report[data-hand="left"] .felt-activity-split {
   mask-image: linear-gradient(to right, transparent, #000 20px, #000 calc(100% - 28px), rgba(0, 0, 0, 0.55) calc(100% - 12px), transparent);
 }
 
-.felt-activity-row:has(> .felt-act-btn:only-child) {
-  justify-content: flex-start;
-}
-
-.felt-activity-row > .felt-act-btn:only-child {
+.felt-activity-row > .felt-act-btn:first-child {
   margin-left: auto;
-}
-
-body.layout-tommel.page-report[data-hand="left"] .felt-activity-row > .felt-act-btn:only-child {
-  margin-left: 0;
-  margin-right: auto;
 }
 
 .felt-activity-row.is-empty-row {

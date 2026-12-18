@@ -31,7 +31,7 @@ const {
   saveCurrentPrivatePlace,
   loadCurrentPrivatePlace,
 } = await import('../../public/js/storage.js');
-const { initFeltLayout, splitPillsIntoBalancedRows } = await import('../../public/js/felt-layout.js');
+const { initFeltLayout, splitPillsIntoBalancedRows, enforceMaxPerRow } = await import('../../public/js/felt-layout.js');
 
 function buildReportDom() {
   document.body.innerHTML = `
@@ -3757,5 +3757,56 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
     firePtr(window, 'pointerup', { pointerId: 6, clientX: 220, clientY: 150 });
     expect(chooseItemMock).toHaveBeenCalledTimes(1);
     expect(kbWrap.hidden).toBe(true);
+  });
+
+  it('tvinger full breidd på Medobs/Fleire aktivitetar, har +-knapp til høgre og avgrensar til 20 snøggknappar / 10 per rad', () => {
+    // enforceMaxPerRow balanserer utan å bryta rekkjefølgja
+    const twenty = Array.from({ length: 20 }, (_, i) => i);
+    const [a0, a1] = enforceMaxPerRow([twenty.slice(0, 14), twenty.slice(14)], 10);
+    expect(a0).toHaveLength(10);
+    expect(a1).toHaveLength(10);
+    expect([...a0, ...a1]).toEqual(twenty);
+
+    const [b0, b1] = enforceMaxPerRow([twenty.slice(0, 3), twenty.slice(3)], 10);
+    expect(b0).toHaveLength(10);
+    expect(b1).toHaveLength(10);
+    expect([...b0, ...b1]).toEqual(twenty);
+
+    // Lagring og lasting støttar 20, men avgrensar over 20
+    const twentyTwo = Array.from({ length: 22 }, (_, i) => ({
+      value: String(i + 1),
+      label: `Aktivitet ${i + 1}`,
+      short: `A${i + 1}`,
+    }));
+    saveActivityPills(twentyTwo, '8');
+
+    const dom = buildReportDom();
+    document.body.classList.add('layout-tommel', 'page-report');
+    const state = {
+      observations: [],
+      selectedSpecies: { taxonName: 'Kjøttmeis', nynorsk: 'kjøtmeis' },
+      selectedSpeciesGroup: '8',
+    };
+    initFeltLayout(state, dom, { doCommit: vi.fn() });
+
+    const rows = Array.from(document.querySelectorAll('#felt-activity-grid .felt-activity-row'));
+    expect(rows).toHaveLength(2);
+    expect(rows[0].querySelectorAll('.felt-act-btn')).toHaveLength(10);
+    expect(rows[1].querySelectorAll('.felt-act-btn')).toHaveLength(10);
+
+    // +-knapp ligg alltid heilt til høgre etter #felt-activity-grid
+    const addBtn = document.getElementById('felt-act-add');
+    expect(addBtn).not.toBeNull();
+    expect(addBtn.tagName).toBe('A');
+    expect(addBtn.getAttribute('href')).toContain('/aktivitetsknappar.html');
+    expect(addBtn.getAttribute('href')).toContain('gruppe=8');
+    expect(addBtn.textContent.trim()).toBe('+');
+    expect(addBtn.previousElementSibling?.id).toBe('felt-activity-grid');
+
+    // CSS tvinger breidd på Medobs/Fleire aktivitetar utan ellipsis/klipping
+    const feltCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');
+    expect(feltCss).toMatch(/\.felt-activity-left\s*\{[^}]*flex:\s*0 0 auto;[^}]*min-width:\s*max-content;/s);
+    expect(feltCss).toMatch(/\.felt-activity-left\s+\.felt-rail-btn\s*\{[^}]*min-width:\s*max-content;[^}]*white-space:\s*nowrap;[^}]*overflow:\s*visible;/s);
+    expect(feltCss).toMatch(/\.felt-act-add-btn\s*\{[^}]*min-width:\s*44px;/s);
   });
 });

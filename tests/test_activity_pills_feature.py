@@ -38,8 +38,14 @@ def test_observation_commit_uses_dynamic_pills():
 
 
 def test_settings_has_new_ui():
-    """Verifiser at settings.html har nytt UI"""
+    """Verifiser at innstillingane for aktivitetsknappar er flytta til eiga side og lenkja frå settings.html"""
     with open('public/settings.html', 'r') as f:
+        settings_content = f.read()
+
+    assert 'activity-pills-config' not in settings_content
+    assert '/aktivitetsknappar.html' in settings_content
+
+    with open('public/aktivitetsknappar.html', 'r') as f:
         content = f.read()
 
     # Skal IKKE ha gammelt UI
@@ -48,16 +54,17 @@ def test_settings_has_new_ui():
     # Skal ha nytt UI
     assert 'activity-pills-config' in content
     assert 'add-activity-pill' in content
-    assert 'Aktivitets-hurtigknapper (0-8)' in content
+    assert 'Aktivitets-hurtigknapper (0-20)' in content
 
 
 def test_settings_imports_correct_modules():
-    """Verifiser at settings.html importerer riktige moduler"""
-    with open('public/settings.html', 'r') as f:
+    """Verifiser at aktivitetsknappar.html importerer riktige moduler"""
+    with open('public/aktivitetsknappar.html', 'r') as f:
         content = f.read()
 
     assert 'loadActivityPills' in content
     assert 'saveActivityPills' in content
+    assert 'MAX_ACTIVITY_PILLS' in content
     assert 'suggestActivityShort' in content
     assert 'short-max-len' in content
     assert re.search(r'import\s*\{[^}]*loadActivities[^}]*\}\s*from', content) is not None
@@ -119,8 +126,8 @@ def test_no_breaking_changes():
 
 
 def test_settings_has_init_function():
-    """Verifiser at settings.html har initieringsfunksjon"""
-    with open('public/settings.html', 'r') as f:
+    """Verifiser at aktivitetsknappar.html har initieringsfunksjon"""
+    with open('public/aktivitetsknappar.html', 'r') as f:
         content = f.read()
 
     assert 'initActivityPillsConfig' in content

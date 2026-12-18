@@ -52,8 +52,11 @@ test.describe('Konfigurerbare Aktivitetspills', () => {
     expect(pills[1]).toBe('Rastande');
   });
 
-  test('settings-siden viser pill-konfigurasjon', async ({ page }) => {
+  test('settings-siden lenker til aktivitetsknappar.html som viser pill-konfigurasjon', async ({ page }) => {
     await page.goto(`${BASE_URL}/settings.html`);
+    const link = page.locator('a[href="/aktivitetsknappar.html"]');
+    await expect(link).toBeVisible();
+    await link.click();
 
     await page.waitForSelector('#activity-pills-config', { timeout: 5000 });
 
@@ -64,8 +67,8 @@ test.describe('Konfigurerbare Aktivitetspills', () => {
     expect(rows.length).toBe(6);
   });
 
-  test('kan legge til ny pill i settings', async ({ page }) => {
-    await page.goto(`${BASE_URL}/settings.html`);
+  test('kan legge til ny pill i aktivitetsknappar.html', async ({ page }) => {
+    await page.goto(`${BASE_URL}/aktivitetsknappar.html`);
     await page.waitForSelector('#activity-pills-config', { timeout: 5000 });
 
     await page.click('#add-activity-pill');
@@ -82,8 +85,8 @@ test.describe('Konfigurerbare Aktivitetspills', () => {
     expect(saved.pills.length).toBe(7);
   });
 
-  test('kan fjerne pill i settings', async ({ page }) => {
-    await page.goto(`${BASE_URL}/settings.html`);
+  test('kan fjerne pill i aktivitetsknappar.html', async ({ page }) => {
+    await page.goto(`${BASE_URL}/aktivitetsknappar.html`);
     await page.waitForSelector('#activity-pills-config', { timeout: 5000 });
 
     const deleteButtons = await page.$$('.pill-config-row button');
@@ -102,12 +105,12 @@ test.describe('Konfigurerbare Aktivitetspills', () => {
     expect(saved.pills.length).toBe(5);
   });
 
-  test('maks 8 pills - knapp disables', async ({ page }) => {
-    await page.goto(`${BASE_URL}/settings.html`);
+  test('maks 20 pills - knapp disables', async ({ page }) => {
+    await page.goto(`${BASE_URL}/aktivitetsknappar.html`);
     await page.waitForSelector('#activity-pills-config', { timeout: 5000 });
 
-    // Legg til 2 pills (me har 6 default, så totalt blir 8)
-    for (let i = 0; i < 2; i++) {
+    // Legg til 14 pills (me har 6 default, så totalt blir 20)
+    for (let i = 0; i < 14; i++) {
       await page.click('#add-activity-pill');
     }
 
@@ -116,11 +119,11 @@ test.describe('Konfigurerbare Aktivitetspills', () => {
     expect(isDisabled).toBe(true);
 
     const btnText = await addBtn?.textContent();
-    expect(btnText).toMatch(/Maks 8 aktivitet(ar|er)/);
+    expect(btnText).toMatch(/Maks 20 aktivitet(ar|er)/);
   });
 
-  test('endringer i settings reflekteres på index.html', async ({ page }) => {
-    await page.goto(`${BASE_URL}/settings.html`);
+  test('endringer i aktivitetsknappar.html reflekteres på index.html', async ({ page }) => {
+    await page.goto(`${BASE_URL}/aktivitetsknappar.html`);
     await page.waitForSelector('#activity-pills-config', { timeout: 5000 });
 
     // Endre første dropdown til «Song/spel, ikkje hekking» (value 26)
@@ -142,7 +145,7 @@ test.describe('Konfigurerbare Aktivitetspills', () => {
   });
 
   test('0 pills - ingen pills vises', async ({ page }) => {
-    await page.goto(`${BASE_URL}/settings.html`);
+    await page.goto(`${BASE_URL}/aktivitetsknappar.html`);
     await page.waitForSelector('#activity-pills-config', { timeout: 5000 });
 
     const deleteButtons = await page.$$('.pill-config-row button');
