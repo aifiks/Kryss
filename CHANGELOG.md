@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.18.0] - 2026-12-18
+### Endra
+- **Oppdatert hjelpeside:** Heile hjelpesida er revidert og tilpassa at appen kan brukast til å rapportera alle artsgrupper som er rapporterbare på Artsobservasjoner.
+
 ## [0.17.7] - 2026-12-18
 ### Endra
 - **Fjerna den gamle «Skjul lokalitetar»-knappen i fullskjermkartet:** Knappen som tidlegare dukka opp i offline-modus og ved offline-områdeval er no fjerna, sidan funksjonen allereie ligg i «Skjul namn»-knappen.
