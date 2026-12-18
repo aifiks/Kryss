@@ -41,10 +41,10 @@ describe('Versjonering og endringslogg (Kryss)', () => {
     expect(changelogHtml).not.toContain('v1.0');
   });
 
-  it('importerer getLanguage i modulblokka i public/settings.html der updatePillsGroupLabels brukar han', () => {
-    const settingsHtml = read('public/settings.html');
-    expect(settingsHtml).toMatch(/import\s*\{[^}]*\bgetLanguage\b[^}]*\}\s*from\s*['"]\.\/js\/i18n\.js[^'"]*['"]/);
-    expect(settingsHtml).toContain('updatePillsGroupLabels();');
+  it('importerer getLanguage i modulblokka i public/aktivitetsknappar.html der updatePillsGroupLabels brukar han', () => {
+    const pillsHtml = read('public/aktivitetsknappar.html');
+    expect(pillsHtml).toMatch(/import\s*\{[^}]*\bgetLanguage\b[^}]*\}\s*from\s*['"]\.\/js\/i18n\.js[^'"]*['"]/);
+    expect(pillsHtml).toContain('updatePillsGroupLabels();');
   });
 
   it('sikrer at både AI Studio og Antigravity har reglar og skill for versjonering og endringslogg', () => {

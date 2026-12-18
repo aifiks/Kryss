@@ -1099,6 +1099,9 @@ export const DEFAULT_MAMMAL_ACTIVITY_PILLS = [
   { label: 'Lokkelyd, øvrige lyder', value: '27' }
 ];
 
+export const MAX_ACTIVITY_PILLS = 20;
+export const MAX_ACTIVITY_PILLS_PER_ROW = 10;
+
 function activityPillsKey(speciesGroup = '8') {
   const gid = String(speciesGroup || '8').trim();
   if (gid === '8') return ACTIVITY_PILLS_KEY;
@@ -1107,16 +1110,16 @@ function activityPillsKey(speciesGroup = '8') {
 }
 
 /**
- * Lagre konfigurasjon av aktivitetspills
- * @param {Array<{label: string, value: string, short?: string}>} pills - Array av pill-objekter.
- *   `short` er valgfritt kortnavn (maks 5 tegn) som vises på hurtigknappen i stedet for fullt navn.
+ * Lagra konfigurasjon av aktivitetssnøggknappar (inntil 20 totalt, 10 per rad)
+ * @param {Array<{label: string, value: string, short?: string}>} pills - Array av pill-objekt.
+ *   `short` er valfritt kortnamn (maks 5 teikn) som visast på snøggknappen i staden for fullt namn.
  * @param {string|number} [speciesGroup='8'] - Artsgruppe ('8' = fugl, '11' = pattedyr)
  */
 export function saveActivityPills(pills, speciesGroup = '8') {
   try {
     const config = {
       version: 1,
-      pills: pills.slice(0, 8).map(p => {
+      pills: pills.slice(0, MAX_ACTIVITY_PILLS).map(p => {
         const pill = { label: p.label, value: p.value };
         const short = (p.short || '').trim().slice(0, 5);
         if (short) pill.short = short; // tomt kortnavn utelates → vis fullt navn
@@ -1130,7 +1133,7 @@ export function saveActivityPills(pills, speciesGroup = '8') {
 }
 
 /**
- * Last konfigurasjon av aktivitetspills
+ * Lasta konfigurasjon av aktivitetssnøggknappar
  * @param {string|number} [speciesGroup='8'] - Artsgruppe-ID ('8' = fugl, '11' = pattedyr, m.fl.)
  * @param {Array<{label: string, value: string}>|null} [fallbackPills=null] - Standardpiller fra index.json for andre grupper
  * @returns {Array<{label: string, value: string, short?: string}>}
@@ -1142,7 +1145,7 @@ export function loadActivityPills(speciesGroup = '8', fallbackPills = null) {
     if (raw) {
       const config = JSON.parse(raw);
       if (config.version === 1 && Array.isArray(config.pills)) {
-        return config.pills.slice(0, 8);
+        return config.pills.slice(0, MAX_ACTIVITY_PILLS);
       }
     }
   } catch (e) {
