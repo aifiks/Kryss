@@ -5136,9 +5136,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       rows = enforceMaxPerRow(rows, MAX_ACTIVITY_PILLS_PER_ROW);
     }
 
-    const maxRowWidth = Math.max(0, ...rows.map(estimatePillRowWidthPx));
-    moreActBtn.textContent = maxRowWidth <= 200 ? t('felt.activity.more_full') : t('felt.activity.more');
-    moreActBtn.title = t('felt.activity.more_full');
+    const moreLabel = t('felt.activity.more_full');
+    moreActBtn.textContent = moreLabel;
+    moreActBtn.title = moreLabel;
 
     const dropHintRaw = t('felt.activity.drop_here');
     const configureLabelRaw = t('felt.activity.configure_aria');

@@ -3807,6 +3807,12 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
     });
     expect(document.getElementById('felt-act-add')).toBeNull();
 
+    // #felt-act-more viser alltid heile teksten sjølv med 20 knappar (fast breidd)
+    const moreBtn = document.getElementById('felt-act-more');
+    expect(moreBtn).not.toBeNull();
+    expect(moreBtn.textContent.trim()).toBe(moreBtn.title.trim());
+    expect(moreBtn.textContent.trim()).toMatch(/Fle(i)?re aktivitet(a)?r/);
+
     // CSS tvinger breidd på Medobs/Fleire aktivitetar utan ellipsis/klipping
     const feltCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');
     expect(feltCss).toMatch(/\.felt-activity-left\s*\{[^}]*flex:\s*0 0 auto;[^}]*min-width:\s*max-content;/s);
