@@ -1389,7 +1389,7 @@ function renderSites(sitesToRender, { fitToBounds = false } = {}) {
         if (!isNaN(accuracyM) && accuracyM > 0) {
           const radiusCircle = L.circle([lat, lon], {
             pane: 'siteRadiusPane',
-            radius: accuracyM, color: strokeColor, weight: 2, opacity: 0.85, fillColor: polygonColor, fillOpacity: isYellow ? 0.28 : 0.14, dashArray: '5 5'
+            radius: accuracyM, color: strokeColor, weight: 2, opacity: 0.85, fillColor: polygonColor, fillOpacity: 0, dashArray: '5 5'
           }).addTo(siteShapesGroup).bindPopup(popupHtml);
           radiusCircle.on('click', () => { if (visNavn(visning)) selectLocation(siteName, site.id ?? null, isMine); });
           siteShapeLayers.push(radiusCircle);

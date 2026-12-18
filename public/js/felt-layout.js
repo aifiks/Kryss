@@ -1236,7 +1236,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           opacity: 0.85,
           dashArray: '5 5',
           fillColor: color,
-          fillOpacity: isYellowSite(geo) ? 0.28 : 0.12,
+          fillOpacity: 0,
           interactive: true,
           className: 'felt-mini-map-site-radius',
           ...radiusPaneOpts,
@@ -1397,7 +1397,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
             opacity: 0.86,
             dashArray: '5 5',
             fillColor: accent,
-            fillOpacity: yellow ? 0.22 : 0.14,
+            fillOpacity: 0,
             interactive: false,
             className: 'felt-site-shape-pulse',
             ...radiusPaneOpts,
@@ -3005,6 +3005,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   obsSection.appendChild(thumbKbWrap);
 
   const thumbKbPanel = thumbKbWrap.querySelector('#felt-thumb-kb-panel');
+  const thumbKbKeys = thumbKbWrap.querySelector('#felt-kb-keys');
   const kbResizeHandle = thumbKbWrap.querySelector('#felt-kb-resize-handle');
 
   function applyKbSize(next) {
@@ -3598,25 +3599,32 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     } finally {
       isDispatchingThumbInput = false;
     }
-    syncAll();
   }
 
   // Mousedown preventDefault slik at tastetrykk ikke stjeler fokus fra #search
   thumbKbWrap.addEventListener('mousedown', (e) => e.preventDefault());
 
+  // Hindre scroll, zoom og forseinka touch-klikk på sjølve tastane
+  if (thumbKbKeys) {
+    thumbKbKeys.addEventListener('touchstart', (e) => {
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+  }
+
   let backspaceHoldTimer = null;
   let backspaceRepeatTimer = null;
+  let backspacePointerId = null;
   function clearBackspaceRepeat() {
     clearTimeout(backspaceHoldTimer);
     clearInterval(backspaceRepeatTimer);
     backspaceHoldTimer = null;
     backspaceRepeatTimer = null;
+    backspacePointerId = null;
   }
 
   const spaceBtn = thumbKbWrap.querySelector('#felt-kb-space-btn');
   let spaceHoldTimer = null;
   let spaceTrackpadActive = false;
-  let suppressNextSpaceClick = false;
   let spacePointerId = null;
   let spaceStartX = 0;
   let spaceStartY = 0;
@@ -3628,7 +3636,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (spacePointerId !== null) {
       window.removeEventListener('pointermove', onSpacePointerMove);
       window.removeEventListener('pointerup', onSpacePointerUp);
-      window.removeEventListener('pointercancel', onSpacePointerUp);
+      window.removeEventListener('pointercancel', onSpacePointerCancel);
     }
     spacePointerId = null;
     if (spaceTrackpadActive) {
@@ -3660,49 +3668,172 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
   function onSpacePointerUp(ev) {
     if (spacePointerId !== null && ev && ev.pointerId !== undefined && ev.pointerId !== spacePointerId) return;
+    const wasTrackpad = spaceTrackpadActive;
+    const dx = typeof ev?.clientX === 'number' ? Math.abs(ev.clientX - spaceStartX) : 0;
+    const dy = typeof ev?.clientY === 'number' ? Math.abs(ev.clientY - spaceStartY) : 0;
+    endSpaceTrackpad();
+    if (!wasTrackpad && dx <= 28 && dy <= 28) {
+      handleThumbKey(' ');
+    }
+  }
+
+  function onSpacePointerCancel(ev) {
+    if (spacePointerId !== null && ev && ev.pointerId !== undefined && ev.pointerId !== spacePointerId) return;
     endSpaceTrackpad();
   }
 
+  // Aktiv peikar-sporing per pointerId slik at rask tommelskriving med overlappande trykk
+  // registrerer alle tastar straks på pointerdown (og finn næraste tast i 3px-glipa)
+  const activeKeyPointers = new Map();
+  const suppressedClicksByBtn = new WeakMap();
+
+  function markClickSuppressed(btn) {
+    if (!btn) return;
+    const now = Date.now();
+    const prev = suppressedClicksByBtn.get(btn);
+    const count = prev && now - prev.ts < 600 ? prev.count + 1 : 1;
+    suppressedClicksByBtn.set(btn, { count, ts: now });
+  }
+
+  function consumeSuppressedClick(btn) {
+    if (!btn) return false;
+    const entry = suppressedClicksByBtn.get(btn);
+    if (!entry || entry.count <= 0) return false;
+    if (Date.now() - entry.ts >= 600) {
+      suppressedClicksByBtn.delete(btn);
+      return false;
+    }
+    entry.count -= 1;
+    if (entry.count <= 0) suppressedClicksByBtn.delete(btn);
+    return true;
+  }
+
+  function syncKeyPressedVisual(btn) {
+    if (!btn) return;
+    let stillHeld = false;
+    for (const info of activeKeyPointers.values()) {
+      if (info.btn === btn) {
+        stillHeld = true;
+        break;
+      }
+    }
+    btn.classList.toggle('is-pressed', stillHeld);
+  }
+
+  function findKbKeyButton(target, clientX, clientY) {
+    const direct = target && typeof target.closest === 'function' ? target.closest('[data-kb-key]') : null;
+    if (direct) return direct;
+    if (!thumbKbKeys || !target || !thumbKbKeys.contains(target)) return null;
+    if (typeof clientX !== 'number' || typeof clientY !== 'number' || (clientX === 0 && clientY === 0)) {
+      return null;
+    }
+    let bestBtn = null;
+    let bestDistSq = 14 * 14;
+    const keys = thumbKbKeys.querySelectorAll('[data-kb-key]');
+    for (const btn of keys) {
+      const r = btn.getBoundingClientRect();
+      if (!r || r.width <= 0 || r.height <= 0) continue;
+      const dx = clientX < r.left ? r.left - clientX : clientX > r.right ? clientX - r.right : 0;
+      const dy = clientY < r.top ? r.top - clientY : clientY > r.bottom ? clientY - r.bottom : 0;
+      const distSq = dx * dx + dy * dy;
+      if (distSq <= bestDistSq) {
+        bestDistSq = distSq;
+        bestBtn = btn;
+      }
+    }
+    return bestBtn;
+  }
+
+  function onWindowKeyPointerEnd(ev) {
+    const pid = ev && ev.pointerId !== undefined ? ev.pointerId : 1;
+    const info = activeKeyPointers.get(pid);
+    if (!info) return;
+    activeKeyPointers.delete(pid);
+    syncKeyPressedVisual(info.btn);
+
+    if (backspacePointerId === pid) {
+      clearBackspaceRepeat();
+    }
+
+    if (activeKeyPointers.size === 0) {
+      window.removeEventListener('pointerup', onWindowKeyPointerEnd);
+      window.removeEventListener('pointercancel', onWindowKeyPointerEnd);
+    }
+
+    if (ev?.type === 'pointerup' && info.key === 'ENTER') {
+      const panelRect = thumbKbPanel?.getBoundingClientRect?.();
+      const hasCoords = typeof ev.clientX === 'number' && typeof ev.clientY === 'number';
+      const insidePanel =
+        !panelRect ||
+        !panelRect.width ||
+        !hasCoords ||
+        (ev.clientX >= panelRect.left - 24 &&
+          ev.clientX <= panelRect.right + 24 &&
+          ev.clientY >= panelRect.top - 24 &&
+          ev.clientY <= panelRect.bottom + 24);
+      if (insidePanel) {
+        handleThumbKey('ENTER');
+      }
+    }
+  }
+
   thumbKbWrap.addEventListener('pointerdown', (e) => {
-    const keyBtn = e.target.closest('[data-kb-key]');
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const keyBtn = findKbKeyButton(e.target, e.clientX, e.clientY);
     if (!keyBtn) return;
+    if (e.cancelable) e.preventDefault();
+
     const key = keyBtn.dataset.kbKey;
+    const pid = e.pointerId !== undefined ? e.pointerId : 1;
+    const hadActive = activeKeyPointers.size > 0;
+    activeKeyPointers.set(pid, { btn: keyBtn, key });
+    keyBtn.classList.add('is-pressed');
+    markClickSuppressed(keyBtn);
+
+    if (!hadActive) {
+      window.addEventListener('pointerup', onWindowKeyPointerEnd);
+      window.addEventListener('pointercancel', onWindowKeyPointerEnd);
+    }
+
     if (key === 'BACKSPACE') {
       clearBackspaceRepeat();
+      backspacePointerId = pid;
+      handleThumbKey('BACKSPACE');
       backspaceHoldTimer = setTimeout(() => {
         backspaceRepeatTimer = setInterval(() => handleThumbKey('BACKSPACE'), 75);
       }, 380);
-    } else if (key === ' ' && (dom.input?.value || '').length > 0) {
-      endSpaceTrackpad();
-      spacePointerId = e.pointerId !== undefined ? e.pointerId : 1;
-      spaceStartX = e.clientX || 0;
-      spaceStartY = e.clientY || 0;
-      spaceStartCaret = clampCaretIndex(caretIndex);
-      spaceHoldTimer = setTimeout(() => {
-        spaceTrackpadActive = true;
-        suppressNextSpaceClick = true;
-        caretModeActive = true;
-        delete dom.input.dataset.pendingClear;
-        dom.input.classList.remove('is-marked');
-        spaceBtn?.classList.add('is-trackpad');
-        loupeActive = true;
-        syncSearchCaretState();
-        updateTextLoupe();
-      }, 260);
-      window.addEventListener('pointermove', onSpacePointerMove);
-      window.addEventListener('pointerup', onSpacePointerUp);
-      window.addEventListener('pointercancel', onSpacePointerUp);
+    } else if (key === ' ') {
+      if ((dom.input?.value || '').length > 0) {
+        endSpaceTrackpad();
+        spacePointerId = pid;
+        spaceStartX = e.clientX || 0;
+        spaceStartY = e.clientY || 0;
+        spaceStartCaret = clampCaretIndex(caretIndex);
+        spaceHoldTimer = setTimeout(() => {
+          spaceTrackpadActive = true;
+          caretModeActive = true;
+          delete dom.input.dataset.pendingClear;
+          dom.input.classList.remove('is-marked');
+          spaceBtn?.classList.add('is-trackpad');
+          loupeActive = true;
+          syncSearchCaretState();
+          updateTextLoupe();
+        }, 260);
+        window.addEventListener('pointermove', onSpacePointerMove);
+        window.addEventListener('pointerup', onSpacePointerUp);
+        window.addEventListener('pointercancel', onSpacePointerCancel);
+      } else {
+        handleThumbKey(' ');
+      }
+    } else if (key !== 'ENTER') {
+      handleThumbKey(key);
     }
   });
-  thumbKbWrap.addEventListener('pointerup', clearBackspaceRepeat);
-  thumbKbWrap.addEventListener('pointercancel', clearBackspaceRepeat);
-  thumbKbWrap.addEventListener('pointerleave', clearBackspaceRepeat);
 
   thumbKbWrap.addEventListener('click', (e) => {
     const keyBtn = e.target.closest('[data-kb-key]');
     if (keyBtn) {
-      if (keyBtn.dataset.kbKey === ' ' && suppressNextSpaceClick) {
-        suppressNextSpaceClick = false;
+      if (consumeSuppressedClick(keyBtn)) {
         return;
       }
       handleThumbKey(keyBtn.dataset.kbKey);
@@ -6092,10 +6223,20 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     syncMiniMap();
   });
 
+  function syncAfterSpeciesInput() {
+    syncLocationVisibility();
+    syncCountUI();
+    syncActivityUI();
+    syncAttributesAndRail();
+  }
+
   // Reager på alle ekte skjema-, liste- og språkhendelser
+  if (dom.input) {
+    dom.input.addEventListener('input', syncAfterSpeciesInput);
+    dom.input.addEventListener('change', syncAll);
+  }
   const syncEvents = ['input', 'change'];
   [
-    dom.input,
     dom.countInput,
     dom.countEstimatedCheckbox,
     dom.countUnknownCheckbox,

@@ -3534,4 +3534,154 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
     placeInput.dispatchEvent(placeCtxEv);
     expect(placeCtxEv.defaultPrevented).toBe(false);
   });
+
+  it('gjer radiuslokalitetar gjennomsiktige inni (fillOpacity: 0) i minikartet og plasserer laste-indikatoren rett under lokalitetsboksen', async () => {
+    const circleRecords = [];
+    const makeLayer = (records, coords, opts) => {
+      const layer = {
+        coords,
+        opts,
+        addTo: vi.fn(() => layer),
+        bindTooltip: vi.fn(() => layer),
+        on: vi.fn(() => layer),
+      };
+      records.push(layer);
+      return layer;
+    };
+
+    window.L = {
+      map: vi.fn(() => ({
+        createPane: vi.fn(() => ({ style: {} })),
+        setView: vi.fn(),
+        flyTo: vi.fn(),
+        fitBounds: vi.fn(),
+        invalidateSize: vi.fn(),
+        removeLayer: vi.fn(),
+      })),
+      tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
+      layerGroup: vi.fn(() => ({ addTo: vi.fn(() => ({ clearLayers: vi.fn() })) })),
+      circleMarker: vi.fn((coords, opts) => makeLayer([], coords, opts)),
+      polygon: vi.fn((coords, opts) => makeLayer([], coords, opts)),
+      marker: vi.fn((coords, opts) => makeLayer([], coords, opts)),
+      divIcon: vi.fn((opts) => opts),
+      circle: vi.fn((coords, opts) => makeLayer(circleRecords, coords, opts)),
+    };
+
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildReportDom();
+      const state = {
+        observations: [],
+        selectedSpecies: null,
+        currentPlaceName: 'Valt radius',
+        currentPlaceId: 1,
+        currentPlaceCoords: { lat: 59.80, lon: 5.20, acc: 800 },
+        currentAoSites: [
+          { id: 1, name: 'Valt radius', lat: 59.80, lon: 5.20, raw: { accuracy: 800 } },
+          { id: 2, name: 'Nabolokalitet', lat: 59.802, lon: 5.202, raw: { accuracy: 300 } },
+        ],
+      };
+
+      initFeltLayout(state, dom, { selectLocation: vi.fn() });
+      await Promise.resolve();
+      await Promise.resolve();
+
+      const otherRadius = circleRecords.find((c) => c.opts?.className === 'felt-mini-map-site-radius');
+      const selectedRadius = circleRecords.find((c) => c.opts?.className === 'felt-site-shape-pulse');
+      expect(otherRadius?.opts?.fillOpacity).toBe(0);
+      expect(otherRadius?.opts?.fill).not.toBe(false);
+      expect(otherRadius?.opts?.interactive).toBe(true);
+      expect(selectedRadius?.opts?.fillOpacity).toBe(0);
+
+      const feltCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');
+      expect(feltCss).toMatch(/@keyframes felt-site-shape-breathe\s*\{[\s\S]*?fill-opacity:\s*0;/);
+      expect(feltCss).toMatch(/@keyframes felt-site-shape-breathe-yellow\s*\{[\s\S]*?fill-opacity:\s*0;/);
+      expect(feltCss).toMatch(
+        /body\.layout-tommel\.page-report\s+\.felt-mini-map-spinner\s*\{[^}]*position:\s*absolute;[^}]*top:\s*45px;[^}]*left:\s*50%;[^}]*transform:\s*translateX\(-50%\);[^}]*z-index:\s*1005;[^}]*pointer-events:\s*none;/s
+      );
+      expect(feltCss).toContain('.felt-mini-map-toast:not([hidden]) + .felt-mini-map-spinner');
+    } finally {
+      delete window.L;
+    }
+  });
+
+  it('registrerer tastetrykk på minitastaturet straks på pointerdown utan dobbeltskriving, støttar overlappande tommelrykk og glipetreff', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildReportDom();
+    const state = {
+      observations: [],
+      selectedSpecies: null,
+      currentResults: [{ taxonName: 'Gråmåke', nynorsk: 'gråmåse' }],
+      activeIndex: 0,
+    };
+
+    initFeltLayout(state, dom, {});
+    dom.input.click();
+
+    const kbWrap = document.getElementById('felt-thumb-kb');
+    const kbKeys = document.getElementById('felt-kb-keys');
+    const keyG = kbWrap.querySelector('[data-kb-key="g"]');
+    const keyR = kbWrap.querySelector('[data-kb-key="r"]');
+    const keySpace = kbWrap.querySelector('[data-kb-key=" "]');
+    const keyBack = kbWrap.querySelector('[data-kb-key="BACKSPACE"]');
+    const keyEnter = kbWrap.querySelector('[data-kb-key="ENTER"]');
+
+    const firePtr = (target, type, extra = {}) => {
+      const ev = new Event(type, { bubbles: true, cancelable: true });
+      Object.assign(ev, extra);
+      target.dispatchEvent(ev);
+      return ev;
+    };
+
+    // 1. touchstart på tastefeltet hindrar standardhandtering (scroll/zoom/forseinka klikk)
+    const tsEv = firePtr(keyG, 'touchstart');
+    expect(tsEv.defaultPrevented).toBe(true);
+
+    // 2. Overlappande tommeltrykk: pointer 1 ned på 'g', pointer 2 ned på 'r' før pointer 1 slepp
+    firePtr(keyG, 'pointerdown', { pointerId: 1, clientX: 50, clientY: 50 });
+    expect(dom.input.value).toBe('g');
+    expect(keyG.classList.contains('is-pressed')).toBe(true);
+
+    firePtr(keyR, 'pointerdown', { pointerId: 2, clientX: 80, clientY: 50 });
+    expect(dom.input.value).toBe('gr');
+    expect(keyR.classList.contains('is-pressed')).toBe(true);
+
+    // Etterfølgjande click etter pointerdown skal ikkje dobbeltskriva
+    keyG.click();
+    keyR.click();
+    expect(dom.input.value).toBe('gr');
+
+    // pointerup på window fjernar is-pressed
+    firePtr(window, 'pointerup', { pointerId: 1 });
+    expect(keyG.classList.contains('is-pressed')).toBe(false);
+    expect(keyR.classList.contains('is-pressed')).toBe(true);
+    firePtr(window, 'pointerup', { pointerId: 2 });
+    expect(keyR.classList.contains('is-pressed')).toBe(false);
+
+    // 3. Trykk i 3px-glipa mellom tastar treffer næraste tast
+    keyG.getBoundingClientRect = () => ({ left: 40, top: 40, right: 64, bottom: 72, width: 24, height: 32 });
+    keyR.getBoundingClientRect = () => ({ left: 67, top: 40, right: 91, bottom: 72, width: 24, height: 32 });
+    const row0 = kbKeys.querySelector('.felt-kb-row-0');
+    firePtr(row0, 'pointerdown', { pointerId: 3, clientX: 65, clientY: 56 });
+    expect(dom.input.value).toBe('grg');
+    firePtr(window, 'pointerup', { pointerId: 3 });
+
+    // 4. Backspace verkar straks på pointerdown
+    firePtr(keyBack, 'pointerdown', { pointerId: 4, clientX: 200, clientY: 120 });
+    expect(dom.input.value).toBe('gr');
+    firePtr(window, 'pointerup', { pointerId: 4 });
+
+    // 5. Mellomrom med tekst set inn mellomrom på pointerup (beheld langtrykk-styreflate)
+    firePtr(keySpace, 'pointerdown', { pointerId: 5, clientX: 100, clientY: 150 });
+    expect(dom.input.value).toBe('gr');
+    firePtr(window, 'pointerup', { pointerId: 5, clientX: 102, clientY: 152 });
+    expect(dom.input.value).toBe('gr ');
+
+    // 6. Neste/Lat att lukkar tastaturet fyrst på pointerup så trykket ikkje lek ned til botnmenyen
+    firePtr(keyEnter, 'pointerdown', { pointerId: 6, clientX: 220, clientY: 150 });
+    expect(kbWrap.hidden).toBe(false);
+    firePtr(window, 'pointerup', { pointerId: 6, clientX: 220, clientY: 150 });
+    expect(chooseItemMock).toHaveBeenCalledTimes(1);
+    expect(kbWrap.hidden).toBe(true);
+  });
 });

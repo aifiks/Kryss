@@ -173,16 +173,32 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.17.4" />
+    <link rel="stylesheet" href="/style.css?v=0.17.5" />
   </head>
   <body>
-    <script src="/js/theme.js?v=0.17.4"></script>
+    <script src="/js/theme.js?v=0.17.5"></script>
     <div class="shell">
       <div class="card">
         <header>
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.17.5</span>
+            <span class="version-date">2026-12-18</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li><strong>Gjennomsiktig fyll på radiuslokalitetar:</strong> Radiuslokalitetar på både fullskjermkartet og minikartet har no heilt gjennomsiktig fyll (<code>fillOpacity: 0</code>) slik at bakgrunnskartet kjem tydeleg fram, medan sentersirkel, ytre stiplet linje og trykkflata inni sirkelen er uendra.</li>
+            <li><strong>Plassering av «Lastar lokalitetar»-indikatoren:</strong> Flytta «Lastar lokalitetar» til rett under lokalitetsboksen øvst i minikartet med fast overlegg og <code>pointer-events: none</code>, slik at indikatoren korkje forskyver innhaldet eller blokkerer trykk og panorering på kartet.</li>
+          </ul>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li><strong>Meir responsivt minitastatur på mobil:</strong> Minitastaturet registrerer no bokstavar og slettetast direkte på <code>pointerdown</code> med fleirfingerstøtte, nærmaste-tast-treff i mellomromma mellom tastane og utan unødvendig nyoppteikning av minikartet ved kvart tastetrykk, slik at rask tommelskriving ikkje lenger mister trykk.</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">
