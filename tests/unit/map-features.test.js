@@ -155,6 +155,25 @@ describe('Map features: default OSM, dynamic attribution, zoom 15, and GPS recen
     expect(mapJs).not.toContain('toggle-offline-markers-btn');
     expect(mapJs).not.toContain('updateOfflineMarkersVisibility');
   });
+
+  it('13. let brukaren oppretta ny privat lokalitet oppå eksisterande polygon, radius, markørar og klynger i pin-drop-modus', () => {
+    expect(mapJs).toContain("const pinDropPane = map.createPane('pinDropPane')");
+    expect(mapJs).toContain('pinDropPane.style.zIndex = 660');
+    expect(mapJs).toContain("pane: 'pinDropPane'");
+    expect(mapJs).toContain("container.classList.add('map-pin-drop-mode')");
+    expect(mapJs).toContain("container.classList.remove('map-pin-drop-mode')");
+    expect(mapJs).toContain('if (pinDropMode) return;');
+    expect(mapJs).toContain('if (pinDropMode || !visNavn(visning)) return;');
+    expect(mapJs).toContain("if (typeof map.closePopup === 'function') map.closePopup();");
+    expect(mapJs).toContain('interactive: false');
+
+    expect(mapHtml).toContain('#map.map-pin-drop-mode .leaflet-siteRadius-pane');
+    expect(mapHtml).toContain('#map.map-pin-drop-mode .leaflet-sitePolygon-pane');
+    expect(mapHtml).toContain('#map.map-pin-drop-mode .leaflet-marker-pane');
+    expect(mapHtml).toContain('#map.map-pin-drop-mode .leaflet-overlay-pane');
+    expect(mapHtml).toContain('#map.map-pin-drop-mode .leaflet-userLocation-pane');
+    expect(mapHtml).toContain('pointer-events: none !important;');
+  });
 });
 
 
