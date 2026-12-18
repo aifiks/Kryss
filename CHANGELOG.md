@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.18.1] - 2026-12-18
+### Retta
+- **Oppretta private lokalitetar kvar som helst i kartet:** Når du trykkjer `+` for å leggja inn ein ny privat lokalitet i fullskjermkartet, går trykk no rett gjennom eksisterande polygon-lokalitetar, radius-sirklar, punktmarkørar, klynger, hjelpelinjer og eigen posisjon. Det gjeld både private og ålmenne lokalitetar, så du kan plassera ny lokalitet kvar som helst utan å velja ein annan lokalitet i staden.
+
 ## [0.18.0] - 2026-12-18
 ### Endra
 - **Oppdatert hjelpeside:** Heile hjelpesida er revidert og tilpassa at appen kan brukast til å rapportera alle artsgrupper som er rapporterbare på Artsobservasjoner.

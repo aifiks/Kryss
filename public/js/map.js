@@ -530,6 +530,9 @@ sitePolygonPane.style.zIndex = 410;
 const userLocationPane = map.createPane('userLocationPane');
 userLocationPane.style.zIndex = 650;
 
+const pinDropPane = map.createPane('pinDropPane');
+pinDropPane.style.zIndex = 660;
+
 let activeTileUrlTemplate = OSM_URL_TEMPLATE;
 const preferredBaseLayer = loadPreferredBaseLayerName();
 let activeBaseLayerName = 'OpenStreetMap';
@@ -1205,6 +1208,7 @@ const siteLayerGroup = (
 
 if (typeof siteLayerGroup.on === 'function') {
   siteLayerGroup.on('clusterclick', (event) => {
+    if (pinDropMode) return;
     const cluster = event && event.layer;
     if (!cluster) return;
     const childMarkers = typeof cluster.getAllChildMarkers === 'function' ? cluster.getAllChildMarkers() : [];
@@ -1379,7 +1383,7 @@ function renderSites(sitesToRender, { fitToBounds = false } = {}) {
           pane: 'sitePolygonPane',
           color: strokeColor, weight: 2.5, opacity: 0.92, fillColor: polygonColor, fillOpacity: isYellow ? 0.36 : 0.18
         }).addTo(siteShapesGroup).bindPopup(popupHtml);
-        polygon.on('click', () => { if (visNavn(visning)) selectLocation(siteName, site.id ?? null, isMine); });
+        polygon.on('click', () => { if (pinDropMode || !visNavn(visning)) return; selectLocation(siteName, site.id ?? null, isMine); });
         polygonLayers.push(polygon);
         siteShapeLayers.push(polygon);
       }
@@ -1391,7 +1395,7 @@ function renderSites(sitesToRender, { fitToBounds = false } = {}) {
             pane: 'siteRadiusPane',
             radius: accuracyM, color: strokeColor, weight: 2, opacity: 0.85, fillColor: polygonColor, fillOpacity: 0, dashArray: '5 5'
           }).addTo(siteShapesGroup).bindPopup(popupHtml);
-          radiusCircle.on('click', () => { if (visNavn(visning)) selectLocation(siteName, site.id ?? null, isMine); });
+          radiusCircle.on('click', () => { if (pinDropMode || !visNavn(visning)) return; selectLocation(siteName, site.id ?? null, isMine); });
           siteShapeLayers.push(radiusCircle);
         }
       }
@@ -1425,7 +1429,7 @@ function renderSites(sitesToRender, { fitToBounds = false } = {}) {
       marker.on('add', () => { if (!visNavn(visning)) marker.closeTooltip(); });
       siteLabelMarkers.push(marker);
 
-      marker.on('click', () => { if (visNavn(visning)) selectLocation(siteName, site.id ?? null, isMine); });
+      marker.on('click', () => { if (pinDropMode || !visNavn(visning)) return; selectLocation(siteName, site.id ?? null, isMine); });
 
       bounds.extend([lat, lon]);
       siteCount++;
@@ -1755,7 +1759,7 @@ function updateAccuracyCircle(latlng) {
   if (accuracyCircle) { map.removeLayer(accuracyCircle); accuracyCircle = null; }
   const radiusM = parseInt(accuracySelect.value, 10) || 0;
   if (radiusM > 0) {
-    accuracyCircle = L.circle(latlng, { radius: radiusM, color: '#ef4444', weight: 2, dashArray: '5 5', fillColor: '#ef4444', fillOpacity: 0.12 }).addTo(map);
+    accuracyCircle = L.circle(latlng, { radius: radiusM, color: '#ef4444', weight: 2, dashArray: '5 5', fillColor: '#ef4444', fillOpacity: 0.12, interactive: false }).addTo(map);
   }
 }
 function removeAccuracyCircle() {
@@ -1765,12 +1769,21 @@ function removeAccuracyCircle() {
 function enterPinDropMode() {
   if (typeof offlineSelectMode !== 'undefined' && offlineSelectMode) exitOfflineSelectMode();
   pinDropMode = true;
+  if (typeof map.closePopup === 'function') map.closePopup();
+  const container = map.getContainer();
+  if (container) {
+    container.classList.add('map-pin-drop-mode');
+    container.style.cursor = 'crosshair';
+  }
   fab.style.display = 'none'; hint.style.display = 'block'; cancelPinBtn.style.display = 'block';
-  map.getContainer().style.cursor = 'crosshair';
 
   mapClickHandler = (e) => {
     if (dropMarker) map.removeLayer(dropMarker);
-    dropMarker = L.marker(e.latlng, { icon: L.icon({ iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png', shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png', iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34], shadowSize: [41, 41] }), draggable: true }).addTo(map);
+    dropMarker = L.marker(e.latlng, {
+      pane: 'pinDropPane',
+      icon: L.icon({ iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png', shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png', iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34], shadowSize: [41, 41] }),
+      draggable: true
+    }).addTo(map);
     updateAccuracyCircle(e.latlng);
     dropMarker.on('drag', (ev) => updateAccuracyCircle(ev.target.getLatLng()));
     dropMarker.on('dragend', (ev) => { const p = ev.target.getLatLng(); stedsnavnForslag.oppdater(p.lat, p.lng); });
@@ -1785,7 +1798,11 @@ function enterPinDropMode() {
 function exitPinDropMode() {
   pinDropMode = false;
   hint.style.display = 'none'; cancelPinBtn.style.display = 'none'; panel.style.display = 'none';
-  map.getContainer().style.cursor = '';
+  const container = map.getContainer();
+  if (container) {
+    container.classList.remove('map-pin-drop-mode');
+    container.style.cursor = '';
+  }
   if (mapClickHandler) { map.off('click', mapClickHandler); mapClickHandler = null; }
   if (dropMarker) { map.removeLayer(dropMarker); dropMarker = null; }
   removeAccuracyCircle();

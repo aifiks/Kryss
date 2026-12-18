@@ -674,7 +674,7 @@
           <div class="icon-item"><span class="ic">H / V</span><div><strong>Tommelgrep</strong><span>Øverst: hurtigbytte mellom høyre- og venstrehåndsmodus</span></div></div>
           <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></span><div><strong>Tema</strong><span>Øverst: måne/sol for mørkt/lyst tema</span></div></div>
           <div class="icon-item"><span class="ic ic-login-demo"><span class="ic-login-pill">Logg inn</span><span class="ic-login-circle">ES</span></span><div><strong>AO-status</strong><span>Øverst: lenke til innlogging, eller liten sirkel med initialene til pålogget bruker</span></div></div>
-          <div class="icon-item"><span class="ic">🦉</span><div><strong>Artsgruppe</strong><span>Øverst til høyre: bytt mellom alle artsgrupper</span></div></div>
+          <div class="icon-item"><span class="ic">🦉</span><div><strong>Artsgruppe</strong><span>Øverst til høyre: bytt mellom artsgrupper, sorter med dra og slipp, eller velg <strong>Tilpass…</strong></span></div></div>
           <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></span><div><strong>Talesøk</strong><span>I søkefeltet: snakk inn artsnavn (lokal taleattkjenning, virker offline)</span></div></div>
           <div class="icon-item"><span class="ic"><span class="ic-key">ua.</span></span><div><strong>Underarter</strong><span>I søkefeltet: vis også underarter i artssøket</span></div></div>
           <div class="icon-item"><span class="ic ic-detaljer-grid" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="2" y1="2" x2="22" y2="22"/></svg><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8.5 12.5 2.5 2.5 4.5-5.5"/></svg></span><div><strong>Detaljer</strong><span>Boks til venstre: bilde, kommentar, skjul til dato og flere felt</span></div></div>
@@ -716,10 +716,23 @@
         </div>
         <ul>
           <li><strong class="mode-felt-txt">Felt (grønn)</strong> – for registrering i felt. Tidspunkt settes automatisk til «nå».</li>
-          <li><strong class="mode-etter-txt">Etterreg. (gul/oransje)</strong> – for å registrere fra tidligere tidspunkter. Du velger dato og eventuelt fra/til-klokkeslett.</li>
-          <li><strong>Online / Hybrid / Offline</strong> – styrer om appen henter arter og steder fra nett, bruker lokal buffer i tillegg (Hybrid), eller jobber helt uten nett (Offline).</li>
+          <li><strong class="mode-etter-txt">Etterreg. (gul/oransje)</strong> – for å registrere fra tidligere tidspunkter. Feltet under artssøket endres slik at du selv velger dato og eventuelt fra/til-klokkeslett.</li>
+          <li><strong>Hybrid / Offline / Online</strong> – trykk på knappen for å veksle mellom modusene (starter i <strong>Hybrid</strong>):
+            <ul>
+              <li><strong>Online</strong> – henter alltid ny informasjon fra nettet (for eksempel lokaliteter og kartfliser).</li>
+              <li><strong>Hybrid</strong> (standard) – henter bare det som mangler fra nettet, og bruker ellers det som allerede ligger lokalt.</li>
+              <li><strong>Offline</strong> – hindrer appen i å bruke internett (mobildata og Wi-Fi).</li>
+            </ul>
+          </li>
         </ul>
         <p>I etterregistreringsmodus kan du søke etter stedsnavn med autocomplete direkte fra AO.</p>
+
+        <h3>Artsgrupper i topplinja</h3>
+        <p>Trykk på artsgruppe-ikonet øverst til høyre (f.eks. <strong>🦉</strong>) for å velge mellom alle artsgruppene som er rapporterbare på Artsobservasjoner.</p>
+        <ul>
+          <li><strong>Endre rekkefølge:</strong> Hold inne på en artsgruppe i menyen, dra og slipp for å sortere dem slik du vil.</li>
+          <li><strong>Tilpass…</strong> (nederst i menyen): Her kan du slå på <strong>Flervalg i søk</strong> (viser avkrysningsbokser i menyen slik at du kan søke i flere artsgrupper samtidig) og velge hvilke <strong>Synlige artsgrupper</strong> som skal vises i menyen. Minst én artsgruppe må alltid være synlig.</li>
+        </ul>
 
         <h3>Tommeltastatur og talesøk</h3>
         <p>Når du trykker i artsfeltet, åpnes det innebygde norske tommeltastaturet nederst (med Æ, Ø, Å og automatisk artsforslag). Du kan når som helst bytte til vanlig systemtastatur med tastaturknappen, eller slå av tommeltastaturet i innstillingene.</p>
@@ -1098,7 +1111,7 @@
           <div class="icon-item"><span class="ic">H / V</span><div><strong>Tommelgrep</strong><span>Øvst: snøggbyte mellom høgre- og venstrehandsmodus</span></div></div>
           <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></span><div><strong>Tema</strong><span>Øvst: måne/sol for mørkt/lyst tema</span></div></div>
           <div class="icon-item"><span class="ic ic-login-demo"><span class="ic-login-pill">Logg inn</span><span class="ic-login-circle">ES</span></span><div><strong>AO-status</strong><span>Øvst: lenkje til innlogging, eller liten sirkel med initialane til pålogga brukar</span></div></div>
-          <div class="icon-item"><span class="ic">🦉</span><div><strong>Artsgruppe</strong><span>Øvst til høgre: byt mellom alle artsgrupper</span></div></div>
+          <div class="icon-item"><span class="ic">🦉</span><div><strong>Artsgruppe</strong><span>Øvst til høgre: byt mellom artsgrupper, sorter med dra og slepp, eller vel <strong>Tilpass…</strong></span></div></div>
           <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></span><div><strong>Talesøk</strong><span>I søkjefeltet: snakk inn artsnamn (lokal taleattkjenning, verkar offline)</span></div></div>
           <div class="icon-item"><span class="ic"><span class="ic-key">ua.</span></span><div><strong>Underartar</strong><span>I søkjefeltet: vis òg underartar i artssøket</span></div></div>
           <div class="icon-item"><span class="ic ic-detaljer-grid" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="2" y1="2" x2="22" y2="22"/></svg><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8.5 12.5 2.5 2.5 4.5-5.5"/></svg></span><div><strong>Detaljar</strong><span>Boks til venstre: bilete, kommentar, skjul til dato og fleire felt</span></div></div>
@@ -1140,10 +1153,23 @@
         </div>
         <ul>
           <li><strong class="mode-felt-txt">Felt (grøn)</strong> – for registrering i felt. Tidspunkt vert automatisk sett til «no».</li>
-          <li><strong class="mode-etter-txt">Etterreg. (gul/oransje)</strong> – for å registrera frå tidlegare tidspunkt. Du vel dato og eventuelt frå/til-klokkeslett.</li>
-          <li><strong>Online / Hybrid / Offline</strong> – styrer om appen hentar artar og stader frå nett, brukar lokal mellomlagring i tillegg (Hybrid), eller jobbar heilt utan nett (Offline).</li>
+          <li><strong class="mode-etter-txt">Etterreg. (gul/oransje)</strong> – for å registrera frå tidlegare tidspunkt. Feltet under artssøket endrar seg slik at du sjølv vel dato og eventuelt frå/til-klokkeslett.</li>
+          <li><strong>Hybrid / Offline / Online</strong> – trykk på knappen for å veksla mellom modusane (startar i <strong>Hybrid</strong>):
+            <ul>
+              <li><strong>Online</strong> – hentar alltid ny informasjon frå nettet (til dømes lokalitetar og kartfliser).</li>
+              <li><strong>Hybrid</strong> (standard) – hentar berre det som manglar frå nettet, og brukar elles det som alt ligg lokalt.</li>
+              <li><strong>Offline</strong> – hindrar appen i å bruka internett (mobildata og Wi-Fi).</li>
+            </ul>
+          </li>
         </ul>
         <p>I etterregistreringsmodus kan du søkja etter stadnamn med autofullføring direkte frå AO.</p>
+
+        <h3>Artsgrupper i topplinja</h3>
+        <p>Trykk på artsgruppe-ikonet øvst til høgre (t.d. <strong>🦉</strong>) for å velja mellom alle artsgruppene som er rapporterbare på Artsobservasjoner.</p>
+        <ul>
+          <li><strong>Endra rekkjefølgje:</strong> Hald inne på ei artsgruppe i menyen, dra og slepp for å sortera dei slik du vil.</li>
+          <li><strong>Tilpass…</strong> (nedst i menyen): Her kan du slå på <strong>Fleirval i søk</strong> (viser avkryssingsboksar i menyen slik at du kan søkja i fleire artsgrupper samtidig) og velja kva <strong>Synlege artsgrupper</strong> som skal visast i menyen. Minst éi artsgruppe må alltid vera synleg.</li>
+        </ul>
 
         <h3>Tommeltastatur og talesøk</h3>
         <p>Når du trykkjer i artsfeltet, opnar det innebygde norske tommeltastaturet nedst (med Æ, Ø, Å og automatisk artsforslag). Du kan når som helst byta til vanleg systemtastatur med tastaturknappen, eller slå av tommeltastaturet i innstillingane.</p>

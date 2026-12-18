@@ -593,6 +593,27 @@
       display: none !important;
     }
 
+    /* I pin-drop-modus skal trykk alltid gå rett gjennom til kartet, slik at
+       ein kan oppretta nye private lokalitetar oppå polygon, radius-sirklar,
+       punktmarkørar, klynger, hjelpelinjer og eigen posisjon. Den nye
+       markøren ligg i eige pinDropPane og kan framleis dragast. */
+    #map.map-pin-drop-mode .leaflet-siteRadius-pane,
+    #map.map-pin-drop-mode .leaflet-siteRadius-pane *,
+    #map.map-pin-drop-mode .leaflet-sitePolygon-pane,
+    #map.map-pin-drop-mode .leaflet-sitePolygon-pane *,
+    #map.map-pin-drop-mode .leaflet-overlay-pane,
+    #map.map-pin-drop-mode .leaflet-overlay-pane *,
+    #map.map-pin-drop-mode .leaflet-marker-pane,
+    #map.map-pin-drop-mode .leaflet-marker-pane *,
+    #map.map-pin-drop-mode .leaflet-userLocation-pane,
+    #map.map-pin-drop-mode .leaflet-userLocation-pane *,
+    #map.map-pin-drop-mode .leaflet-tooltip-pane,
+    #map.map-pin-drop-mode .leaflet-tooltip-pane *,
+    #map.map-pin-drop-mode .leaflet-popup-pane,
+    #map.map-pin-drop-mode .leaflet-popup-pane * {
+      pointer-events: none !important;
+    }
+
     /* Styling for velg-knapp i popup */
     .leaflet-popup-content button {
       background: #22c55e;
@@ -1502,7 +1523,7 @@
        egen HTTP-cache holde fast på en utdatert map.js i opptil 4 timer etter deploy,
        selv om siden lastes på nytt — helt til noe endrer selve URL-en. Samme mønster
        som main.js i index.html. -->
-  <script type="module" src="/js/map.js?v=0.18.0"></script>
+  <script type="module" src="/js/map.js?v=0.18.1"></script>
   <script>
     (function() {
       var banner = document.getElementById('map-species-group-banner');
