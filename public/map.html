@@ -829,43 +829,68 @@
       background: #d97706;
     }
 
-    /* Grønn hake for start av nedlasting til venstre for øvre venstre hjørne */
-    .offline-check-hit {
-      width: 48px;
-      height: 48px;
-      display: flex;
+    /* Midtstilt GUI-knapp nedst i fullskjermkartet for nedlasting av valt offline-område */
+    .offline-download-action-btn {
+      display: none;
+      position: fixed;
+      bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1010;
       align-items: center;
       justify-content: center;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-    .offline-check-btn {
-      width: 44px;
-      height: 44px;
-      border-radius: 50%;
-      background: #22c55e;
-      color: #ffffff;
-      border: 3px solid #ffffff;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 0 0 2px rgba(34, 197, 94, 0.6);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: transform 0.15s ease, background 0.15s ease;
-      padding: 0;
-      outline: none;
-    }
-    .offline-check-btn:hover {
-      transform: scale(1.12);
+      gap: 8px;
+      min-height: 44px;
+      max-width: calc(100vw - 24px);
+      padding: 10px 18px;
       background: #16a34a;
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.2;
+      white-space: nowrap;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      transition: background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
     }
-    .offline-check-btn:active {
-      transform: scale(0.95);
+    .offline-download-action-btn:hover {
+      background: #15803d;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
     }
-    .offline-check-btn.is-offline-blocked {
+    .offline-download-action-btn:active {
+      transform: translateX(-50%) scale(0.97);
+    }
+    .offline-download-action-btn:disabled {
+      opacity: 0.9;
+      cursor: wait;
+    }
+    .offline-download-action-btn.is-offline-blocked,
+    .offline-download-action-btn.is-offline-blocked:hover {
       background: #9ca3af;
+      color: #f3f4f6;
       border-color: #f3f4f6;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+      cursor: not-allowed;
+    }
+    .offline-download-action-btn.is-offline-blocked:active {
+      transform: translateX(-50%);
+    }
+    .offline-download-action-btn svg {
+      flex-shrink: 0;
+    }
+    .offline-download-action-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    @media (max-width: 420px) {
+      .offline-download-action-btn {
+        padding: 8px 12px;
+        font-size: 14px;
+        gap: 6px;
+      }
     }
 
     .map-sites-status {
@@ -1331,7 +1356,6 @@
   </div>
   <button type="button" class="obs-map-summary" id="obs-map-summary" style="display:none;" title="Tilpass kartet til alle funn" data-i18n-attr="title:map.observations.fit_all_title"></button>
   <div class="map-thumb-tools">
-    <button type="button" class="back-btn" id="toggle-offline-markers-btn" style="display:none;" title="Skjul eller vis lokalitetsmarkører i offline-modus" data-i18n="map.offline.toggle_markers.hide">📍 Skjul lokaliteter</button>
     <!-- 6 (øverst): Ny lokalitet -->
     <button class="add-site-fab" id="add-site-fab" style="display: none;" title="Opprett ny lokasjon" data-i18n-attr="title:map.create_site_heading">+</button>
     <!-- 5: Kartlagsvelger (Leaflet L.control.layers monteres her) -->
@@ -1368,6 +1392,22 @@
     <!-- 0 (nederst): Attende -->
     <a href="/" class="back-btn" id="map-back-btn" data-i18n="settings.back_link">← Tilbake</a>
   </div>
+
+  <!-- Midtstilt GUI-knapp nedst i fullskjermkartet for nedlasting av valt offline-område -->
+  <button
+    type="button"
+    class="offline-download-action-btn"
+    id="download-offline-area-btn"
+    aria-label="Last ned område"
+    data-i18n-attr="aria-label:map.offline_download_btn"
+  >
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+      <polyline points="7 10 12 15 17 10"></polyline>
+      <line x1="12" y1="15" x2="12" y2="3"></line>
+    </svg>
+    <span class="offline-download-action-label" id="download-offline-area-label" data-i18n="map.offline_download_btn">Last ned område</span>
+  </button>
 
   <div id="map"></div>
 
@@ -1462,7 +1502,7 @@
        egen HTTP-cache holde fast på en utdatert map.js i opptil 4 timer etter deploy,
        selv om siden lastes på nytt — helt til noe endrer selve URL-en. Samme mønster
        som main.js i index.html. -->
-  <script type="module" src="/js/map.js?v=0.17.5"></script>
+  <script type="module" src="/js/map.js?v=0.17.7"></script>
   <script>
     (function() {
       var banner = document.getElementById('map-species-group-banner');

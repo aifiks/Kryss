@@ -630,11 +630,11 @@ if (isObservationsOverviewMode) {
     'offline-area-controls',
     'toggle-offline-area-btn',
     'offline-areas-list-btn',
-    'toggle-offline-markers-btn',
     'add-site-fab',
     'missing-location-banner',
     'map-sites-status',
     'offline-area-panel',
+    'download-offline-area-btn',
     'map-species-group-banner',
   ].forEach((id) => {
     const el = document.getElementById(id);
@@ -1849,7 +1849,6 @@ if (createBtn) createBtn.addEventListener('click', async () => {
 });
 
 const toggleOfflineBtn = document.getElementById('toggle-offline-area-btn');
-const toggleOfflineMarkersBtn = document.getElementById('toggle-offline-markers-btn');
 const offlineAreasListBtn = document.getElementById('offline-areas-list-btn');
 if (offlineAreasListBtn) {
   // Sikre at knappen har listeikon og er skjult ved oppstart (vises kun i områdevalg)
@@ -1878,6 +1877,12 @@ const offlineDimsEl = document.getElementById('offline-area-dims');
 const offlineLimitMsgEl = document.getElementById('offline-area-limit-msg');
 const cancelOfflineBtn = document.getElementById('cancel-offline-area-btn');
 const downloadOfflineBtn = document.getElementById('download-offline-area-btn');
+const downloadOfflineLabelEl = document.getElementById('download-offline-area-label');
+
+function setDownloadOfflineBtnText(text) {
+  if (downloadOfflineLabelEl) downloadOfflineLabelEl.textContent = text;
+  else if (downloadOfflineBtn) downloadOfflineBtn.textContent = text;
+}
 
 const offlineOverlayPane = map.createPane('offlineOverlayPane');
 offlineOverlayPane.style.zIndex = 380;
@@ -1889,8 +1894,8 @@ offlineAreaPane.style.zIndex = 620;
 const offlineHandlesPane = map.createPane('offlineHandlesPane');
 offlineHandlesPane.style.zIndex = 750;
 
-let showOfflineMarkers = true, currentOfflineBounds = null, offlineRectLayer = null, offlineCenterMarker = null;
-let offlineCheckMarker = null, offlineDarkOverlayLayer = null;
+let currentOfflineBounds = null, offlineRectLayer = null, offlineCenterMarker = null;
+let offlineDarkOverlayLayer = null;
 const offlineCornerMarkers = {};
 let isBoxDragging = false, boxDragStartLatLng = null, boxDragStartCenter = null;
 let isDownloadingArea = false;
@@ -1905,28 +1910,6 @@ function updateBannerAndOfflinePanelLayout() {
     offlinePanel.style.removeProperty('transform');
   }
   requestAnimationFrame(syncTopLeftBannersPosition);
-}
-
-function updateOfflineMarkersVisibility(visible) {
-  showOfflineMarkers = visible;
-  if (visible) {
-    labelMarkers.forEach((m) => { if (!map.hasLayer(m)) m.addTo(map); });
-    // anvendVisning() avgjør selv om siteLayerGroup skal på kartet og hvilke
-    // tooltips som skal stå åpne. La den gjøre det her også, ellers kjemper
-    // de to knappene: står visningen på «skjul alt», ville denne ellers dratt
-    // lokalitetene inn igjen bak ryggen på brukeren.
-    anvendVisning();
-  } else {
-    if (map.hasLayer(siteShapesGroup)) map.removeLayer(siteShapesGroup);
-    if (map.hasLayer(siteLinksGroup)) map.removeLayer(siteLinksGroup);
-    if (map.hasLayer(siteLayerGroup)) map.removeLayer(siteLayerGroup);
-    labelMarkers.forEach((m) => { if (map.hasLayer(m)) map.removeLayer(m); });
-  }
-  if (toggleOfflineMarkersBtn) toggleOfflineMarkersBtn.textContent = offlineMarkersBtnText(visible);
-}
-
-function offlineMarkersBtnText(visible) {
-  return visible ? t('map.offline.toggle_markers.hide') : t('map.offline.toggle_markers.show');
 }
 
 function formatKm(meters) { return (meters / 1000).toFixed(1).replace('.', ','); }
@@ -1951,14 +1934,6 @@ function updateOfflineUI(clamped = false) {
     offlineCenterMarker.setLatLng([(north + south) / 2, (east + west) / 2]);
     const handleEl = offlineCenterMarker.getElement()?.querySelector('.offline-move-handle');
     if (handleEl) handleEl.classList.toggle('is-clamped', clamped);
-  }
-
-  if (offlineCheckMarker) {
-    offlineCheckMarker.setLatLng([north, west]);
-    const checkBtnEl = offlineCheckMarker.getElement()?.querySelector('.offline-check-btn');
-    if (checkBtnEl) {
-      checkBtnEl.classList.toggle('is-offline-blocked', isOfflineMode());
-    }
   }
 
   const { widthM, heightM } = getBoundsDimensionsMeters(currentOfflineBounds);
@@ -2123,46 +2098,6 @@ async function updateOfflineDarkOverlay() {
   }
 }
 
-function createOfflineCheckMarker(latLng) {
-  const dlLabel = escapeHtml(t('map.offline_download_this'));
-  const marker = L.marker(latLng, {
-    icon: L.divIcon({
-      className: '',
-      html: `
-        <div class="offline-check-hit" title="${dlLabel}">
-          <button type="button" class="offline-check-btn" id="offline-check-download-btn" aria-label="${dlLabel}" title="${dlLabel}">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
-          </button>
-        </div>
-      `,
-      iconSize: [48, 48],
-      iconAnchor: [56, 24],
-    }),
-    pane: 'offlineHandlesPane',
-    zIndexOffset: 2500,
-  }).addTo(map);
-
-  const checkBtnEl = marker.getElement()?.querySelector('.offline-check-btn');
-  if (checkBtnEl) {
-    checkBtnEl.classList.toggle('is-offline-blocked', isOfflineMode());
-    checkBtnEl.addEventListener('click', (e) => {
-      e.stopPropagation();
-      e.preventDefault();
-      startOfflineAreaDownload();
-    });
-    checkBtnEl.addEventListener('touchstart', (e) => {
-      e.stopPropagation();
-    });
-    checkBtnEl.addEventListener('mousedown', (e) => {
-      e.stopPropagation();
-    });
-  }
-
-  return marker;
-}
-
 function enterOfflineSelectMode() {
   if (pinDropMode) exitPinDropMode();
   offlineSelectMode = true;
@@ -2173,8 +2108,12 @@ function enterOfflineSelectMode() {
 
   if (toggleOfflineBtn) toggleOfflineBtn.textContent = t('map.offline_close_select');
   if (offlineAreasListBtn) offlineAreasListBtn.style.display = 'flex';
-  if (toggleOfflineMarkersBtn) { toggleOfflineMarkersBtn.style.display = 'flex'; toggleOfflineMarkersBtn.textContent = offlineMarkersBtnText(showOfflineMarkers); }
   if (offlinePanel) offlinePanel.style.display = 'block';
+  if (downloadOfflineBtn) {
+    downloadOfflineBtn.style.display = 'inline-flex';
+    if (!isDownloadingArea) setDownloadOfflineBtnText(t('map.offline_download_btn'));
+  }
+  updateDownloadButtonOfflineState();
   refreshMapOfflineStorageStats();
   updateBannerAndOfflinePanelLayout();
 
@@ -2193,8 +2132,6 @@ function enterOfflineSelectMode() {
   offlineCornerMarkers.ne = createCornerHandleMarker('ne', [north, east]);
   offlineCornerMarkers.se = createCornerHandleMarker('se', [south, east]);
   offlineCornerMarkers.sw = createCornerHandleMarker('sw', [south, west]);
-
-  offlineCheckMarker = createOfflineCheckMarker([north, west]);
 
   offlineCenterMarker = L.marker([(north + south) / 2, (east + west) / 2], {
     icon: L.divIcon({ className: '', html: `<div class="offline-handle-hit-center" title="${escapeHtml(t('map.offline_drag_center'))}"><div class="offline-move-handle">✥</div></div>`, iconSize: [56, 56], iconAnchor: [28, 28] }),
@@ -2217,25 +2154,21 @@ function enterOfflineSelectMode() {
 
 function exitOfflineSelectMode() {
   stopMapBoxDrag(); offlineSelectMode = false;
-  if (!showOfflineMarkers) updateOfflineMarkersVisibility(true);
   if (toggleOfflineBtn) toggleOfflineBtn.textContent = t('map.offline_open_btn');
   if (offlineAreasListBtn) offlineAreasListBtn.style.display = 'none';
-  if (toggleOfflineMarkersBtn) toggleOfflineMarkersBtn.style.display = isOfflineMode() ? 'flex' : 'none';
   if (offlinePanel) offlinePanel.style.display = 'none';
+  if (downloadOfflineBtn) downloadOfflineBtn.style.display = 'none';
   updateBannerAndOfflinePanelLayout();
 
   if (offlineRectLayer) { map.removeLayer(offlineRectLayer); offlineRectLayer = null; }
   if (offlineCenterMarker) { map.removeLayer(offlineCenterMarker); offlineCenterMarker = null; }
-  if (offlineCheckMarker) { map.removeLayer(offlineCheckMarker); offlineCheckMarker = null; }
   if (offlineDarkOverlayLayer) { map.removeLayer(offlineDarkOverlayLayer); offlineDarkOverlayLayer = null; }
   Object.keys(offlineCornerMarkers).forEach((key) => {
     if (offlineCornerMarkers[key]) { map.removeLayer(offlineCornerMarkers[key]); delete offlineCornerMarkers[key]; }
   });
 }
 
-if (toggleOfflineMarkersBtn && isOfflineMode()) toggleOfflineMarkersBtn.style.display = 'flex';
 if (toggleOfflineBtn) toggleOfflineBtn.addEventListener('click', () => { offlineSelectMode ? exitOfflineSelectMode() : enterOfflineSelectMode(); });
-if (toggleOfflineMarkersBtn) toggleOfflineMarkersBtn.addEventListener('click', () => updateOfflineMarkersVisibility(!showOfflineMarkers));
 if (cancelOfflineBtn) cancelOfflineBtn.addEventListener('click', exitOfflineSelectMode);
 
 const tileDownloadProgressEl = document.getElementById('tile-download-progress');
@@ -2269,20 +2202,13 @@ function setTileDownloadProgressVisible(visible, text = t('map.offline.downloadi
   }
 }
 
-const OFFLINE_DOWNLOAD_BLOCKED_MESSAGE = 'Kan ikke laste ned kart. Du er offline!';
-
-/** Offline-modus: gjør nedlastingsknapper grå (men trykkbare, så vi kan forklare hvorfor). */
+/** Offline-modus: gjer nedlastingsknappen grå (men trykkbar, så me kan forklara kvifor). */
 function updateDownloadButtonOfflineState() {
   const blocked = isOfflineMode();
   if (downloadOfflineBtn) {
     downloadOfflineBtn.classList.toggle('is-offline-blocked', blocked);
     downloadOfflineBtn.setAttribute('aria-disabled', blocked ? 'true' : 'false');
-    downloadOfflineBtn.title = blocked ? OFFLINE_DOWNLOAD_BLOCKED_MESSAGE : '';
-  }
-  const checkBtnEl = offlineCheckMarker?.getElement()?.querySelector('.offline-check-btn');
-  if (checkBtnEl) {
-    checkBtnEl.classList.toggle('is-offline-blocked', blocked);
-    checkBtnEl.title = blocked ? OFFLINE_DOWNLOAD_BLOCKED_MESSAGE : t('map.offline_download_this');
+    downloadOfflineBtn.title = blocked ? t('map.offline.download_blocked') : t('map.offline_download_this');
   }
 }
 updateDownloadButtonOfflineState();
@@ -2292,18 +2218,16 @@ window.addEventListener('storage', updateDownloadButtonOfflineState);
 async function startOfflineAreaDownload() {
   if (isDownloadingArea) return;
   if (isOfflineMode()) {
-    openMessageModal(OFFLINE_DOWNLOAD_BLOCKED_MESSAGE);
+    openMessageModal(t('map.offline.download_blocked'));
     return;
   }
   if (!currentOfflineBounds) return;
   const targetBounds = { ...currentOfflineBounds };
 
   isDownloadingArea = true;
-  const checkBtnEl = offlineCheckMarker?.getElement()?.querySelector('.offline-check-btn');
-  if (checkBtnEl) checkBtnEl.disabled = true;
   if (downloadOfflineBtn) {
     downloadOfflineBtn.disabled = true;
-    downloadOfflineBtn.textContent = t('map.offline.downloading_locations');
+    setDownloadOfflineBtnText(t('map.offline.downloading_locations'));
   }
   setTileDownloadProgressVisible(true, t('map.offline.downloading_locations'), 10);
 
@@ -2363,7 +2287,7 @@ async function startOfflineAreaDownload() {
     let failedCount = 0;
 
     if (tilesAlreadyDownloaded) {
-      if (downloadOfflineBtn) downloadOfflineBtn.textContent = t('map.offline.tiles_already_saved');
+      if (downloadOfflineBtn) setDownloadOfflineBtnText(t('map.offline.tiles_already_saved'));
     } else {
       setTileDownloadProgressVisible(true, `${t('map.offline.downloading_tiles')} (0/${tilesToDownload.length})`, 25);
       const result = await downloadTilesInBatches(tilesToDownload, {
@@ -2373,7 +2297,7 @@ async function startOfflineAreaDownload() {
           const pct = total > 0 ? 25 + (completed / total) * 70 : 50;
           const progressText = `${t('map.offline.downloading_tiles_short')} (${completed}/${total}) …`;
           setTileDownloadProgressVisible(true, progressText, pct);
-          if (downloadOfflineBtn) downloadOfflineBtn.textContent = progressText;
+          if (downloadOfflineBtn) setDownloadOfflineBtnText(progressText);
         },
       });
       failedCount = result.failed || 0;
@@ -2395,10 +2319,9 @@ async function startOfflineAreaDownload() {
   } finally {
     setTileDownloadProgressVisible(false);
     isDownloadingArea = false;
-    if (checkBtnEl) checkBtnEl.disabled = false;
     if (downloadOfflineBtn) {
       downloadOfflineBtn.disabled = false;
-      downloadOfflineBtn.textContent = t('map.offline_download_btn');
+      setDownloadOfflineBtnText(t('map.offline_download_btn'));
     }
   }
 }
@@ -2608,12 +2531,11 @@ refreshMapOfflineStorageStats();
 
 startMapUI();
 
-// toggle-labels-btn (tekst/tittel) og toggle-offline-markers-btn eies av
-// anvendVisning()/updateOfflineMarkersVisibility(), ikke statisk data-i18n-
-// markup - de leser allerede aktivt språk via t()/tFor(), men må kjøres på
-// nytt for at et språkbytte skal vises uten en full sideoppfriskning.
+// toggle-labels-btn (tekst/tittel) blir eigd av anvendVisning(), ikkje statisk
+// data-i18n-markup — den les allereie aktivt språk via t()/tFor(), men må køyrast
+// på nytt for at eit språkbyte skal visast utan full sideoppfrisking.
 document.addEventListener('i18n:language-changed', () => {
   if (isObservationsOverviewMode) return;
   if (typeof anvendVisning === 'function') anvendVisning();
-  if (typeof updateOfflineMarkersVisibility === 'function') updateOfflineMarkersVisibility(showOfflineMarkers);
+  if (typeof updateDownloadButtonOfflineState === 'function') updateDownloadButtonOfflineState();
 });

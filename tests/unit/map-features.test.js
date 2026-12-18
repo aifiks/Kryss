@@ -130,6 +130,31 @@ describe('Map features: default OSM, dynamic attribution, zoom 15, and GPS recen
     expect(radiusMatch[0]).not.toContain('fill: false');
     expect(radiusMatch[0]).toContain('fillColor: polygonColor');
   });
+
+  it('11. fjernar den grøne haka ved offline-boksen og viser midtstilt «Last ned område»-knapp nedst i fullskjermkartet', () => {
+    expect(mapHtml).not.toContain('offline-check-btn');
+    expect(mapHtml).not.toContain('offline-check-hit');
+    expect(mapJs).not.toContain('createOfflineCheckMarker');
+    expect(mapJs).not.toContain('offline-check-download-btn');
+
+    expect(mapHtml).toContain('id="download-offline-area-btn"');
+    expect(mapHtml).toContain('Last ned område');
+    expect(mapHtml).toMatch(
+      /\.offline-download-action-btn\s*\{[^}]*bottom:\s*calc\(16px[^}]*left:\s*50%;[^}]*transform:\s*translateX\(-50%\);/s
+    );
+    expect(mapJs).toContain("downloadOfflineBtn.style.display = 'inline-flex'");
+    expect(mapJs).toContain("downloadOfflineBtn.style.display = 'none'");
+    expect(mapJs).toContain("downloadOfflineBtn.addEventListener('click', startOfflineAreaDownload)");
+  });
+
+  it('12. brukar i18n for offline-nedlastingsvarsel og fjernar den gamle «Skjul lokalitetar»-knappen', () => {
+    expect(mapJs).toContain("t('map.offline.download_blocked')");
+    expect(mapJs).not.toContain('Kan ikke laste ned kart. Du er offline!');
+
+    expect(mapHtml).not.toContain('id="toggle-offline-markers-btn"');
+    expect(mapJs).not.toContain('toggle-offline-markers-btn');
+    expect(mapJs).not.toContain('updateOfflineMarkersVisibility');
+  });
 });
 
 

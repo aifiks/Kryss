@@ -1,5 +1,15 @@
 # Endringslogg – Kryss
 
+## [0.17.7] - 2026-12-18
+### Endra
+- **Fjerna den gamle «Skjul lokalitetar»-knappen i fullskjermkartet:** Knappen som tidlegare dukka opp i offline-modus og ved offline-områdeval er no fjerna, sidan funksjonen allereie ligg i «Skjul namn»-knappen.
+### Retta
+- **Nynorsk melding ved blokkert kartnedlasting i offline-modus:** Meldinga «Kan ikkje lasta ned kart. Du er offline!» bruker no språkordboka og følgjer aktivt språk (nynorsk og bokmål).
+
+## [0.17.6] - 2026-12-18
+### Endra
+- **Ny nedlastingsknapp for offline-område i fullskjermkartet:** Fjerna den grøne haka som hang ved utvalsboksen, og la inn ein tydeleg «Last ned område»-knapp midtstilt nedst i fullskjermkartet.
+
 ## [0.17.5] - 2026-12-18
 ### Endra
 - **Gjennomsiktig fyll på radiuslokalitetar:** Radiuslokalitetar på både fullskjermkartet og minikartet har no heilt gjennomsiktig fyll (`fillOpacity: 0`) slik at bakgrunnskartet kjem tydeleg fram, medan sentersirkel, ytre stiplet linje og trykkflata inni sirkelen er uendra.

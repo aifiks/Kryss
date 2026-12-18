@@ -19,7 +19,7 @@ test('kartet fullfører oppstart med GPS-posisjon og kan velge et offline-områd
   })));
   await page.goto(`${BASE}/map.html`);
   await page.locator('#toggle-offline-area-btn').click();
-  await expect(page.locator('#offline-check-download-btn')).toBeVisible();
+  await expect(page.locator('#download-offline-area-btn')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
