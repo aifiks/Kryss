@@ -175,11 +175,7 @@
 
       <div id="pills-count-info" class="pills-count-info" role="status" aria-live="polite" style="margin-bottom:10px;"></div>
 
-      <div id="activity-pills-config" style="width: 100%; display: flex; flex-direction: column; gap: 8px;">
-        <!-- Genererast dynamisk via JavaScript -->
-      </div>
-
-      <div class="pills-actions">
+      <div class="pills-actions" style="margin-top:0;margin-bottom:12px;">
         <button type="button" id="add-activity-pill" data-i18n="settings.pills.add_btn"
                 style="padding: 8px 16px; background: var(--accent); color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 0.95em;">
           + Legg til aktivitet
@@ -208,6 +204,10 @@
         </span>
       </div>
 
+      <div id="activity-pills-config" style="width: 100%; display: flex; flex-direction: column; gap: 8px;">
+        <!-- Genererast dynamisk via JavaScript -->
+      </div>
+
       <div class="pills-footer-links">
         <a id="pills-back-bottom" href="/settings.html" data-i18n="settings.pills.back_settings">← Tilbake til innstillinger</a>
         <a id="pills-report-link" href="/" data-i18n="settings.pills.back_report">← Tilbake til rapportering</a>
@@ -218,8 +218,11 @@
       import './js/offline-db.js?v=v1.75.5';
       import {
         MAX_ACTIVITY_PILLS,
+        MAX_ACTIVITY_PILLS_PER_ROW,
         loadActivityPills,
         saveActivityPills,
+        loadActivityRow1Count,
+        saveActivityRow1Count,
         suggestActivityShort,
         isAutoSuggestedShort,
         loadShortMaxLen,
@@ -374,7 +377,7 @@
         return activities.find((a) => a.selected) || activities[0];
       }
 
-      function addPillRow(container, pill) {
+      function addPillRow(container, pill, insertIndex = null) {
         const row = document.createElement('div');
         row.className = 'pill-config-row';
         row.draggable = true;
@@ -500,7 +503,12 @@
         deleteBtn.setAttribute('aria-label', t('settings.pills.remove_title'));
         deleteBtn.style.cssText = 'min-width: 44px; min-height: 44px; padding: 8px 10px; background: transparent; border: 1px solid var(--border, rgba(100,116,139,0.3)); border-radius: 6px; cursor: pointer; font-size: 1em; flex-shrink: 0; opacity: 0.75; transition: opacity 0.2s;';
         deleteBtn.addEventListener('click', () => {
+          const customRow1Count = loadActivityRow1Count(activePillsGroup);
+          const idx = Array.from(container.children).indexOf(row);
           row.remove();
+          if (customRow1Count !== null && idx >= 0 && idx < customRow1Count) {
+            saveActivityRow1Count(Math.max(0, customRow1Count - 1), activePillsGroup);
+          }
           savePillsFromUI(container);
           updateAddButtonState(document.getElementById('add-activity-pill'), container);
         });
@@ -513,7 +521,11 @@
         row.appendChild(select);
         row.appendChild(shortInput);
         row.appendChild(deleteBtn);
-        container.appendChild(row);
+        if (insertIndex !== null && insertIndex >= 0 && insertIndex < container.children.length) {
+          container.insertBefore(row, container.children[insertIndex]);
+        } else {
+          container.appendChild(row);
+        }
 
         savePillsFromUI(container);
       }
@@ -606,14 +618,27 @@
         await renderPillsForGroup(activePillsGroup);
 
         addBtn.addEventListener('click', () => {
-          if (container.children.length < MAX_ACTIVITY_PILLS) {
+          const currentCount = container.children.length;
+          if (currentCount < MAX_ACTIVITY_PILLS) {
             const existingValues = Array.from(
               container.querySelectorAll('.pill-config-row select'),
               (sel) => sel.value
             );
             const next = nextActivityForPill(availableActivities, existingValues);
             const initialPill = next ? { value: next.value } : null;
-            addPillRow(container, initialPill);
+            const customRow1Count = loadActivityRow1Count(activePillsGroup);
+            if (customRow1Count !== null) {
+              const r0Count = Math.min(MAX_ACTIVITY_PILLS_PER_ROW, Math.max(0, Math.min(currentCount, customRow1Count)));
+              const r1Count = currentCount - r0Count;
+              if (r0Count <= r1Count && r0Count < MAX_ACTIVITY_PILLS_PER_ROW) {
+                saveActivityRow1Count(r0Count + 1, activePillsGroup);
+                addPillRow(container, initialPill, r0Count);
+              } else {
+                addPillRow(container, initialPill, null);
+              }
+            } else {
+              addPillRow(container, initialPill);
+            }
             updateAddButtonState(addBtn, container);
           }
         });

@@ -3794,14 +3794,18 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
     expect(rows[0].querySelectorAll('.felt-act-btn')).toHaveLength(10);
     expect(rows[1].querySelectorAll('.felt-act-btn')).toHaveLength(10);
 
-    // +-knapp ligg alltid heilt til høgre etter #felt-activity-grid
-    const addBtn = document.getElementById('felt-act-add');
-    expect(addBtn).not.toBeNull();
-    expect(addBtn.tagName).toBe('A');
-    expect(addBtn.getAttribute('href')).toContain('/aktivitetsknappar.html');
-    expect(addBtn.getAttribute('href')).toContain('gruppe=8');
-    expect(addBtn.textContent.trim()).toBe('+');
-    expect(addBtn.previousElementSibling?.id).toBe('felt-activity-grid');
+    // +-knapp ligg alltid heilt til høgre inni kvar aktivitetsrad
+    const rowAddBtns = rows.map((row) => row.querySelector('.felt-act-add-btn'));
+    rowAddBtns.forEach((addBtn, rowIdx) => {
+      expect(addBtn).not.toBeNull();
+      expect(addBtn.tagName).toBe('A');
+      expect(addBtn.getAttribute('href')).toContain('/aktivitetsknappar.html');
+      expect(addBtn.getAttribute('href')).toContain('gruppe=8');
+      expect(addBtn.textContent.trim()).toBe('+');
+      expect(addBtn.dataset.feltRowAdd).toBe(String(rowIdx));
+      expect(rows[rowIdx].lastElementChild).toBe(addBtn);
+    });
+    expect(document.getElementById('felt-act-add')).toBeNull();
 
     // CSS tvinger breidd på Medobs/Fleire aktivitetar utan ellipsis/klipping
     const feltCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');

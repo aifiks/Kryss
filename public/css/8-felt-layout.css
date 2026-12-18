@@ -2749,10 +2749,6 @@ body.layout-tommel.page-report[data-hand="left"] .felt-activity-grid {
   order: 1;
 }
 
-body.layout-tommel.page-report[data-hand="left"] .felt-act-add-btn {
-  order: 2;
-}
-
 .felt-activity-left {
   flex: 0 0 auto;
   width: max-content;
@@ -2794,8 +2790,8 @@ body.layout-tommel.page-report[data-hand="left"] .felt-act-add-btn {
   flex: 0 0 auto;
   width: 44px;
   min-width: 44px;
-  min-height: 44px;
-  align-self: stretch;
+  height: 40px;
+  min-height: 40px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2804,7 +2800,7 @@ body.layout-tommel.page-report[data-hand="left"] .felt-act-add-btn {
   background: var(--felt-surface);
   color: var(--felt-ink-secondary);
   font-family: var(--felt-sans);
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 600;
   line-height: 1;
   text-decoration: none;
@@ -2924,10 +2920,14 @@ body.layout-tommel.page-report[data-hand="left"] .felt-act-add-btn {
 
 .felt-activity-row.is-empty-row {
   min-width: 170px;
-  padding: 0 12px;
-  justify-content: center;
+  padding: 0 0 0 12px;
+  justify-content: flex-end;
   border: 1.5px dashed var(--felt-border-strong);
   background: transparent;
+}
+
+.felt-activity-row.is-empty-row .felt-activity-drop-hint {
+  margin: 0 auto;
 }
 
 .felt-activity-drop-hint {

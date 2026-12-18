@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.25.1] - 2026-12-18
+### Endra
+- **Aktivitetssnøggknappar:** Flytta +-knappen inn heilt til høgre i kvar aktivitetsrad, slik at han rullar med når knappane fyller opp rada.
+- **Innstillingar for aktivitetsknappar:** Flytta «+ Legg til aktivitet» og handlingsknappane over lista så knappen held plassen sin når du legg til mange nye aktivitetar.
+- **Radfordeling ved nye aktivitetar:** Nye aktivitetar som blir lagde til i innstillingane blir no fordelte annakvar i rad 1 og rad 2 på rapporteringssida.
+
 ## [0.25.0] - 2026-12-18
 ### Lagt til
 - **Eiga side for aktivitets-snøggknappar:** Skilde ut innstillingane for aktivitets-snøggknappar til ei eiga side (aktivitetsknappar.html), med lenkje frå innstillingane og +-knapp heilt til høgre for snøggknappane i rapporteringsvindauget.

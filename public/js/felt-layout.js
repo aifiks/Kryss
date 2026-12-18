@@ -24,6 +24,8 @@ import {
   MAX_ACTIVITY_PILLS_PER_ROW,
   loadActivityPills,
   saveActivityPills,
+  loadActivityRow1Count,
+  saveActivityRow1Count,
   activityDisplayName,
   activityBokmalName,
   speciesDisplayName,
@@ -184,29 +186,7 @@ const EXTRA_GENDER_QUICK_PILLS = [
 const ALL_GENDER_QUICK_PILLS = [...GENDER_QUICK_PILLS, ...EXTRA_GENDER_QUICK_PILLS];
 const THUMB_KB_MODE_KEY = 'ao_thumb_kb_v2';
 const THUMB_KB_SIZE_KEY = 'ao_thumb_kb_size_v1';
-const ACTIVITY_ROW1_COUNT_PREFIX = 'ao_felt_act_row1_v1_';
 const DEFAULT_KB_SIZE = { widthPct: 80, heightPx: 214 };
-
-function loadActivityRow1Count(gid) {
-  try {
-    const raw = localStorage.getItem(`${ACTIVITY_ROW1_COUNT_PREFIX}${gid}`);
-    if (raw === null || raw === '') return null;
-    const n = Number(raw);
-    return Number.isInteger(n) && n >= 0 ? n : null;
-  } catch {
-    return null;
-  }
-}
-
-function saveActivityRow1Count(count, gid) {
-  const clean = Math.max(0, Math.round(Number(count) || 0));
-  try {
-    localStorage.setItem(`${ACTIVITY_ROW1_COUNT_PREFIX}${gid}`, String(clean));
-  } catch {
-    // Ignorer ved full lagring
-  }
-  return clean;
-}
 
 /**
  * Finn samme lokalitetsfarge som på Artsobservasjoner og i hovedkartet (map.js):
@@ -2616,7 +2596,6 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           <button type="button" class="felt-rail-btn is-more" id="felt-act-more"></button>
         </div>
         <div class="felt-activity-grid" id="felt-activity-grid" role="group"></div>
-        <a href="/aktivitetsknappar.html?fra=rapport" class="felt-act-add-btn" id="felt-act-add" aria-label="Tilpass aktivitets-snøggknappar" title="Tilpass aktivitets-snøggknappar">+</a>
       </div>
     </div>
   `;
@@ -2642,7 +2621,6 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   const caBtn = cockpitGrid.querySelector('#felt-btn-ca');
   const unknownBtn = cockpitGrid.querySelector('#felt-btn-unknown');
   const moreActBtn = cockpitGrid.querySelector('#felt-act-more');
-  const addActBtn = cockpitGrid.querySelector('#felt-act-add');
 
   setupPillsDragToScroll(ageScrollEl);
   initRullehint(ageScrollEl);
@@ -4307,7 +4285,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         hint = document.createElement('span');
         hint.className = 'felt-activity-drop-hint';
         hint.textContent = hintText;
-        rowEl.appendChild(hint);
+        const addBtn = rowEl.querySelector('.felt-act-add-btn');
+        rowEl.insertBefore(hint, addBtn || null);
       } else if (hasPills && hint) {
         hint.remove();
       }
@@ -4400,7 +4379,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (insertBeforeEl) {
       targetRow.insertBefore(draggedBtn, insertBeforeEl);
     } else {
-      targetRow.appendChild(draggedBtn);
+      const addBtn = targetRow.querySelector('.felt-act-add-btn');
+      targetRow.insertBefore(draggedBtn, addBtn || null);
     }
 
     syncEmptyRowPlaceholders();
@@ -5087,13 +5067,6 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     activityBlock.classList.toggle('is-disabled', !ready);
     moreActBtn.hidden = !hasActivities;
     moreActBtn.disabled = !ready || !hasActivities;
-    if (addActBtn) {
-      addActBtn.hidden = !hasActivities;
-      const configureLabel = t('felt.activity.configure_aria');
-      addActBtn.setAttribute('aria-label', configureLabel);
-      addActBtn.title = configureLabel;
-      addActBtn.href = `/aktivitetsknappar.html?gruppe=${encodeURIComponent(gid)}&fra=rapport`;
-    }
 
     activityTitle.textContent = hasActivities ? t('felt.activity.heading') : t('felt.register.heading');
     if (!hasLocation) {
@@ -5168,7 +5141,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     moreActBtn.title = t('felt.activity.more_full');
 
     const dropHintRaw = t('felt.activity.drop_here');
-    const sig = `${gid}:${customRow1Count ?? 'auto'}:${dropHintRaw}:${rows
+    const configureLabelRaw = t('felt.activity.configure_aria');
+    const sig = `${gid}:${customRow1Count ?? 'auto'}:${dropHintRaw}:${configureLabelRaw}:${rows
       .map((row) => row.map((item) => `${item.idx}:${item.p.value ?? ''}:${item.labelNb}:${item.display}`).join(','))
       .join('|')}`;
     if (sig === renderedActivitySig) {
@@ -5186,6 +5160,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     renderedActivityGid = gid;
 
     const dropHintText = escapeHtml(dropHintRaw);
+    const configureLabel = escapeHtml(configureLabelRaw);
+    const addHref = `/aktivitetsknappar.html?gruppe=${encodeURIComponent(gid)}&fra=rapport`;
     activityGrid.innerHTML = rows
       .map(
         (row, rowIdx) => `
@@ -5201,6 +5177,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
                       )
                       .join('')
               }
+              <a href="${addHref}" class="felt-act-add-btn" data-felt-row-add="${rowIdx}" draggable="false" aria-label="${configureLabel}" title="${configureLabel}">+</a>
             </div>
             <div class="felt-activity-scroll-track" data-felt-row-track="${rowIdx}" aria-hidden="true" hidden>
               <div class="felt-activity-scroll-thumb" data-felt-row-thumb="${rowIdx}"></div>
