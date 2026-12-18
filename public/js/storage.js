@@ -1109,6 +1109,31 @@ function activityPillsKey(speciesGroup = '8') {
   return `activityPills_group_${gid}_v1`;
 }
 
+export const ACTIVITY_ROW1_COUNT_PREFIX = 'ao_felt_act_row1_v1_';
+
+export function loadActivityRow1Count(speciesGroup = '8') {
+  const gid = String(speciesGroup || '8').trim();
+  try {
+    const raw = localStorage.getItem(`${ACTIVITY_ROW1_COUNT_PREFIX}${gid}`);
+    if (raw === null || raw === '') return null;
+    const n = Number(raw);
+    return Number.isInteger(n) && n >= 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveActivityRow1Count(count, speciesGroup = '8') {
+  const gid = String(speciesGroup || '8').trim();
+  const clean = Math.max(0, Math.round(Number(count) || 0));
+  try {
+    localStorage.setItem(`${ACTIVITY_ROW1_COUNT_PREFIX}${gid}`, String(clean));
+  } catch {
+    // Ignorer ved full lagring
+  }
+  return clean;
+}
+
 /**
  * Lagra konfigurasjon av aktivitetssnøggknappar (inntil 20 totalt, 10 per rad)
  * @param {Array<{label: string, value: string, short?: string}>} pills - Array av pill-objekt.
