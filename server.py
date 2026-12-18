@@ -101,6 +101,7 @@ from src import ao_edit
 from src.ao_coobserver import fjern_meg
 from src.ao_observers import observer_setup, observere_fra_rad, slaa_opp_alias, valider_aliaser
 from src.ao_delete import slett_funn, er_rapportor, gjelder_gruppe
+from src.ao_delete_site import slett_privat_lokalitet
 from src import arbeidsliste_store
 from src.arbeidsliste_auth import hent_ao_konto, hent_ao_konto_ao3, hent_ao_konto_detaljer
 
@@ -390,7 +391,7 @@ AO_SKRIV_WINDOW_SEC = 600
 _AO_SKRIV_STIAR = frozenset({
     '/api/ao-import', '/api/ao-import-stream', '/api/ao3-import', '/api/ao-upload-image',
     '/api/ao-sighting-save', '/api/ao-create-site', '/api/ao-delete-sighting',
-    '/api/ao-remove-me',
+    '/api/ao-delete-site', '/api/ao-remove-me',
 })
 
 # Opne proxy-oppslag mot AO, Nominatim og Kartverket. Kvar førespurnad her blir
@@ -718,6 +719,10 @@ class Handler(SimpleHTTPRequestHandler):
             self._handle_ao_my_sightings_post()
             return
 
+        if parsed.path == '/api/ao-site-sightings':
+            self._handle_ao_site_sightings_post()
+            return
+
         if parsed.path == '/api/ao-remove-me':
             self._handle_ao_remove_me_post()
             return
@@ -728,6 +733,10 @@ class Handler(SimpleHTTPRequestHandler):
 
         if parsed.path == '/api/ao-delete-sighting':
             self._handle_ao_delete_sighting_post()
+            return
+
+        if parsed.path == '/api/ao-delete-site':
+            self._handle_ao_delete_site_post()
             return
 
         if parsed.path == '/api/ao-upload-image':
@@ -1911,6 +1920,32 @@ class Handler(SimpleHTTPRequestHandler):
             logger.error(f'[AO-FUNN] Kunne ikke hente egne funn: {e}')
             self._send_json({'sightings': [], 'total': 0, 'truncated': False, 'error': True}, status=200)
 
+    def _handle_ao_site_sightings_post(self):
+        """Funn registrerte på éin lokalitet via AO3 SearchAsList (rein lesing, på førespurnad)."""
+        try:
+            data = self._read_json_body()
+            ao3_cookies, ao3_uid = self._les_ao3_auth(data)
+            if not (ao3_cookies and ao3_uid):
+                self._send_json({
+                    'sightings': [], 'total': 0, 'page': 1, 'pageSize': 20,
+                    'hasMore': False, 'needsLogin': True, 'requiresAo3': True,
+                }, status=200)
+                return
+
+            site_id = data.get('siteId')
+            page = data.get('page') or 1
+            page_size = data.get('pageSize') or 20
+            res = ao3_api.hent_ao3_funn_pa_lokalitet(
+                ao3_cookies, ao3_uid, site_id=site_id, page=page, page_size=page_size,
+            )
+            self._send_json(res, status=200)
+        except Exception as e:
+            logger.error(f'[AO3-LOKALITET-FUNN] Feil ved henting av funn på lokalitet: {type(e).__name__}')
+            self._send_json({
+                'sightings': [], 'total': 0, 'page': 1, 'pageSize': 20,
+                'hasMore': False, 'error': True,
+            }, status=200)
+
     def _handle_ao_remove_me_post(self):
         """Fjern gjeldende bruker som medobservatør, aldri rapportøren."""
         try:
@@ -1963,6 +1998,23 @@ class Handler(SimpleHTTPRequestHandler):
             logger.warning('[AO-SLETT] Forespørselen feilet: %s', type(exc).__name__)
             self._send_json({'ok': False, 'error': 'Kunne ikke behandle forespørselen.'},
                             status=200)
+
+    def _handle_ao_delete_site_post(self):
+        """Slett ein tom privat lokalitet via AO2 etter eigarskaps- og nullfunnsjekk."""
+        try:
+            data = self._read_json_body()
+            ao3_cookies, ao3_uid = self._les_ao3_auth(data)
+            res = slett_privat_lokalitet(
+                data.get('loginToken'),
+                data.get('authCookie'),
+                data.get('siteId'),
+                ao3_cookies=ao3_cookies,
+                ao3_user_id=ao3_uid,
+            )
+            self._send_json(res, status=200)
+        except Exception as exc:
+            logger.warning('[AO-SLETT-LOK] Førespurnaden feila: %s', type(exc).__name__)
+            self._send_json({'ok': False, 'error': 'Kunne ikkje behandla førespurnaden.'}, status=200)
 
     # ---------------------------------------------------------------
     # Endring av et publisert funn hos AO
@@ -2602,7 +2654,8 @@ class Handler(SimpleHTTPRequestHandler):
         er_ao3_primar = data.get('allowAo3') is not False and kopi_eier is None and '@' in username
 
         if er_ao3_primar:
-            # Start AO2-innlogging ikkje-blokkerande i bakgrunnen (for ev. AO2-fallback seinare).
+            # Start AO2-innlogging parallelt (brukt både til samtidig innlogging og AO2-fallback).
+            vil_ha_begge = data.get('includeAo2') is True
             ao2_pool = ThreadPoolExecutor(max_workers=1)
             ao2_future = ao2_pool.submit(login_to_ao, username, password)
             try:
@@ -2611,8 +2664,25 @@ class Handler(SimpleHTTPRequestHandler):
                     med_lokaliteter=data.get('includePrivateSites') is True,
                 )
                 if ao3_res is not None:
-                    logger.info(f'[AO3-LOGIN] Vellykket via AO3 (reason={reason})')
-                    self._send_json(ao3_res)
+                    svar = dict(ao3_res)
+                    har_ao2 = False
+                    if vil_ha_begge:
+                        try:
+                            ao2_res = ao2_future.result(timeout=8)
+                            if (
+                                isinstance(ao2_res, dict)
+                                and ao2_res.get('authCookie')
+                                and ao2_res.get('loginToken')
+                            ):
+                                svar['authCookie'] = ao2_res['authCookie']
+                                svar['loginToken'] = ao2_res['loginToken']
+                                if ao2_res.get('userId') and not svar.get('userId'):
+                                    svar['userId'] = ao2_res['userId']
+                                har_ao2 = True
+                        except Exception as e:
+                            logger.warning(f'[AO-LOGIN] AO2 utilgjengeleg under samtidig innlogging ({type(e).__name__})')
+                    logger.info(f'[AO3-LOGIN] Vellykket via AO3 (ao2={har_ao2}, reason={reason})')
+                    self._send_json(svar)
                     return
 
                 # AO3 svara None (feil passord eller AO3 nede) -> sjekk bakgrunns-AO2.
