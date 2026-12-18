@@ -1,25 +1,25 @@
 /**
- * Kjerne-i18n for Kryss. Erstatter den boolske isNynorsk()/
- * window.__isNynorsk()-modellen (se docs/i18n-arkitektur-analyse.md) med en
- * språkkode og en nøkkel→streng-oppslagstabell, slik at et tredje språk
- * (engelsk) er å legge til en ordbok og en linje i SUPPORTED_LANGUAGES -
- * ikke å skrive om hvert kallsted i appen.
+- Kjerne-i18n for Kryss. Erstatter den boolske isNynorsk()/
+- window.__isNynorsk()-modellen (sjå docs/i18n-arkitektur-analyse.md) med ein
+- språkkode og ein nøkkel→streng-oppslagstabell, slik at eit tredje språk
+- (engelsk) er å leggja til ei ordbok og ei linje i SUPPORTED_LANGUAGES -
+- ikkje å skriva om kvar kallstad i appen.
  *
- * Ingen bygg-prosess kjører over frontend-koden (ren <script type="module">,
- * se CLAUDE.md), så ordbøkene er ES-moduler og ikke JSON - det sparer en
- * ekstra fetch og passer stilen resten av public/js/ allerede bruker.
+- Ingen bygg-prosess køyrer over frontend-koden (rein <script type="module">,
+- sjå CLAUDE.md), så ordbøkene er ES-modular og ikkje JSON - det sparar ein
+- ekstra fetch og passar stilen resten av public/js/ allereie brukar.
  */
 import nb from './i18n/nb.js?v=0.17.7';
 import nn from './i18n/nn.js?v=0.17.7';
 
-// Navnet er videreført fra Espens opprinnelige nynorsk-arbeid (samme nøkkel
-// brukes av den tidlige, ikke-modul-baserte sjekken i theme.js før denne
-// modulen er lastet - se der for hvorfor).
+// Namnet er vidareført frå Espens opphavlege nynorsk-arbeid (same nøkkel
+// vert brukt av den tidlege, ikkje-modul-baserte sjekken i theme.js før denne
+// modulen er lasta - sjå der for kvifor).
 const LANGUAGE_KEY = 'app_language_v1';
-// Bakoverkompatibel med den enda eldre, kun art-spesifikke
-// nynorsk_artsnavn_v1-nøkkelen i storage.js - en bruker som allerede har
-// valgt nynorsk skal ikke falle tilbake til bokmål bare fordi denne modulen
-// ble innført etter at valget ble lagret.
+// Bakoverkompatibel med den endå eldre, berre art-spesifikke
+// nynorsk_artsnavn_v1-nøkkelen i storage.js - ein brukar som allereie har
+// valt nynorsk skal ikkje falla tilbake til bokmål berre fordi denne modulen
+// vart innført etter at valet vart lagra.
 const LEGACY_NYNORSK_KEY = 'nynorsk_artsnavn_v1';
 
 const DICTIONARIES = { nb, nn };
@@ -43,53 +43,53 @@ function readStoredLanguage() {
     const stored = normalizeLanguage(window.localStorage.getItem(LANGUAGE_KEY));
     if (stored) return stored;
 
-    // Bakoverkompatibilitet med den gamle artsnavn-nøkkelen dersom
-    // app_language_v1 ikke er skrevet ennå.
+    // Bakoverkompatibilitet med den gamle artsnamn-nøkkelen dersom
+    // app_language_v1 ikkje er skriven enno.
     const legacy = window.localStorage.getItem(LEGACY_NYNORSK_KEY);
     if (legacy === '1') return 'nn';
     if (legacy === '0') return 'nb';
   } catch (e) {
-    // localStorage utilgjengelig (f.eks. privat nettlesing) - bruk default.
+    // localStorage utilgjengeleg (t.d. privat nettlesing) - bruk default.
   }
 
   return null;
 }
 
 /**
- * Aktivt språk. Leser localStorage på hvert kall, uten mellomlagring i minnet
- * - samme "ingen cache" som resten av storage.js sine load*()-funksjoner.
+- Aktivt språk. Leser localStorage på kvart kall, utan mellomlagring i minnet
+- - same "ingen cache" som resten av storage.js sine load*()-funksjonar.
  *
- * Bevisst valg, ikke en forglemt optimalisering: denne modulen importeres
- * under flere ulike `?v=`-suffikser fra forskjellige filer (se
- * "Versjonering" i CLAUDE.md), og ES-moduler med forskjellig URL (inkl.
- * query-streng) er FORSKJELLIGE modulinstanser med hver sin modul-tilstand.
- * En cachet verdi her ville dermed kunnet gå ut av synk mellom instanser -
- * oppdaget i tests/unit/coobserver-picker.test.js, der setLanguage() fra én
- * instans ikke nådde t() sin cache i en annen. Direkte localStorage-lesing
- * deler alltid samme kilde uansett hvor mange modulinstanser som finnes.
- * @returns {string} språkkode, f.eks. 'nb' eller 'nn'
+- Medvite val, ikkje ei gløymd optimalisering: denne modulen vert importert
+- under fleire ulike `?v=`-suffiks frå forskjellige filer (sjå
+- "Versjonering" i CLAUDE.md), og ES-modular med forskjellig URL (inkl.
+- query-streng) er FORSKJELLIGE modulinstansar med kvar sin modul-tilstand.
+- Ein cacha verdi her ville dermed kunna gå ut av synk mellom instansar -
+- oppdaga i tests/unit/coobserver-picker.test.js, der setLanguage() frå éin
+- instans ikkje nådde t() sin cache i ein annan. Direkte localStorage-lesing
+- deler alltid same kjelde uansett kor mange modulinstansar som finst.
+- @returns {string} språkkode, t.d. 'nb' eller 'nn'
  */
 export function getLanguage() {
   return readStoredLanguage() || DEFAULT_LANGUAGE;
 }
 
 /**
- * Convenience-sjekk for det smale tilfellet der bare bokmål/nynorsk er
- * relevant (artsnavn, AO-aktivitetskoder) - se activityDisplayName() i
- * storage.js. Resten av appen bør bruke t()/getLanguage(), ikke denne.
- * @returns {boolean}
+- Convenience-sjekk for det smale tilfellet der berre bokmål/nynorsk er
+- relevant (artsnamn, AO-aktivitetskoder) - sjå activityDisplayName() i
+- storage.js. Resten av appen bør bruka t()/getLanguage(), ikkje denne.
+- @returns {boolean}
  */
 export function isNynorsk() {
   return getLanguage() === 'nn';
 }
 
 /**
- * Bytt aktivt språk. Lagrer valget og speiler det inn i den gamle
- * nynorsk_artsnavn_v1-nøkkelen, slik at ikke-migrert kode (speciesDisplayName
- * i storage.js m.fl.) fortsetter å virke korrekt gjennom overgangsperioden -
- * se migreringsplanen i docs/i18n-arkitektur-analyse.md.
- * @param {string} code
- * @returns {boolean} true hvis språket ble satt (gyldig kode)
+- Byt aktivt språk. Lagrar valet og speglar det inn i den gamle
+- nynorsk_artsnavn_v1-nøkkelen, slik at ikkje-migrert kode (speciesDisplayName
+- i storage.js m.fl.) held fram å verka korrekt gjennom overgangsperioden -
+- sjå migreringsplanen i docs/i18n-arkitektur-analyse.md.
+- @param {string} code
+- @returns {boolean} true viss språket vart sett (gyldig kode)
  */
 export function setLanguage(code) {
   const norm = normalizeLanguage(code);
@@ -100,8 +100,8 @@ export function setLanguage(code) {
       window.localStorage.setItem(LANGUAGE_KEY, norm);
       window.localStorage.setItem(LEGACY_NYNORSK_KEY, norm === 'nn' ? '1' : '0');
     } catch (e) {
-      // Lagring feilet (full kvote) - språket gjelder likevel for denne
-      // sideinnlastingen, det er ikke verre enn andre innstillinger her.
+      // Lagring feila (full kvote) - språket gjeld likevel for denne
+      // sideinnlastinga, det er ikkje verre enn andre innstillingar her.
     }
   }
 
@@ -117,23 +117,23 @@ export function setLanguage(code) {
 }
 
 /**
- * Oversett en nøkkel til et EKSPLISITT språk, uten å lese getLanguage(). For
- * rene funksjoner som selv tar språk som parameter (f.eks. kart-visning.js
- * sin knappetekst()/knappetittel()) - slik forblir de testbare uten
- * localStorage/DOM, i stedet for at hver av dem skriver sin egen lokale
- * erNynorsk(lang)-variant. t() under er bekvemmelighetsvarianten som leser
- * aktivt språk selv.
- * @param {string} lang
- * @param {string} key
- * @param {Record<string, string|number>} [vars] - enkel {navn}-interpolasjon
- * @returns {string}
+- Set om ein nøkkel til eit EKSPLISITT språk, utan å lesa getLanguage(). For
+- reine funksjonar som sjølv tek språk som parameter (t.d. kart-visning.js
+- sin knappetekst()/knappetittel()) - slik blir dei testbare utan
+- localStorage/DOM, i staden for at kvar av dei skriv sin eigen lokale
+- erNynorsk(lang)-variant. t() under er bekvemmelegheitsvarianten som les
+- aktivt språk sjølv.
+- @param {string} lang
+- @param {string} key
+- @param {Record<string, string|number>} [vars] - enkel {navn}-interpolasjon
+- @returns {string}
  */
 export function tFor(lang, key, vars) {
   const dict = DICTIONARIES[lang] || DICTIONARIES[DEFAULT_LANGUAGE];
   let text = (dict && dict[key]) ?? DICTIONARIES[DEFAULT_LANGUAGE][key] ?? DICTIONARIES.nb[key];
 
   if (text === undefined) {
-    console.warn(`i18n: mangler oversettelse for nøkkel "${key}"`);
+    console.warn(`i18n: manglar omsetjing for nøkkel "${key}"`);
     return key;
   }
 
@@ -147,31 +147,31 @@ export function tFor(lang, key, vars) {
 }
 
 /**
- * Oversett en nøkkel til aktivt språk (getLanguage()). Mangler nøkkelen i
- * aktivt språk, brukes bokmål som fallback; mangler den der også, logges en
- * advarsel og selve nøkkelen returneres - en synlig "ukjent.key" i
- * grensesnittet er langt lettere å oppdage i test/felt enn en stille tom
- * streng.
- * @param {string} key
- * @param {Record<string, string|number>} [vars]
- * @returns {string}
+- Set om ein nøkkel til aktivt språk (getLanguage()). Manglar nøkkelen i
+- aktivt språk, vert DEFAULT_LANGUAGE brukt som fallback og deretter bokmål;
+- manglar han der òg, vert det logga ei åtvaring og sjølve nøkkelen returnert -
+- ein synleg "ukjent.key" i grensesnittet er langt lettare å oppdaga i
+- test/felt enn ein stille tom streng.
+- @param {string} key
+- @param {Record<string, string|number>} [vars]
+- @returns {string}
  */
 export function t(key, vars) {
   return tFor(getLanguage(), key, vars);
 }
 
 /**
- * Sett tekst/attributter fra data-i18n-markup under `root` til aktivt språk.
- * Kjøres automatisk av setLanguage(), og bør også kjøres én gang ved
- * sideinnlasting (f.eks. fra main.js) for at startspråket skal vises riktig.
+- Set tekst/attributt frå data-i18n-markup under `root` til aktivt språk.
+- Vert køyrt automatisk av setLanguage(), og bør òg køyrast éin gong ved
+- sideinnlasting (t.d. frå main.js) for at startspråket skal visast riktig.
  *
- * - `data-i18n="nøkkel"` setter textContent
- * - `data-i18n-html="nøkkel"` setter innerHTML - KUN for de få nøklene som
- *   bevisst inneholder enkel, utvikler-skrevet markup (en lenke, <strong>) -
- *   aldri for noe som inneholder brukerinnhold eller interpolerte variabler
- * - `data-i18n-attr="placeholder:nøkkel,title:annen.nøkkel"` setter
- *   attributter i stedet for textContent (kommaseparert liste av par)
- * @param {Document|Element} [root]
+- - `data-i18n="nøkkel"` set textContent
+- - `data-i18n-html="nøkkel"` set innerHTML - BERRE for dei få nøklane som
+-   medvite inneheld enkel, utviklar-skriven markup (ei lenkje, <strong>) -
+-   aldri for noko som inneheld brukarinnhald eller interpolerte variablar
+- - `data-i18n-attr="placeholder:nøkkel,title:annen.nøkkel"` set
+-   attributt i staden for textContent (kommaseparert liste av par)
+- @param {Document|Element} [root]
  */
 export function applyTranslations(root) {
   const scope = root || (typeof document !== 'undefined' ? document : null);
@@ -195,10 +195,10 @@ export function applyTranslations(root) {
 }
 
 /**
- * Språkene appen faktisk har en ordbok for, i visningsrekkefølge - brukes av
- * settings.html til å bygge språkvelgeren fra denne ene listen i stedet for
- * å hardkode alternativene der også.
- * @returns {{code: string, label: string}[]}
+- Språka appen faktisk har ei ordbok for, i visningsrekkjefølgje - vert brukt av
+- settings.html til å byggja språkveljaren frå denne eine lista i staden for
+- å hardkoda alternativa der òg.
+- @returns {{code: string, label: string}[]}
  */
 export function getAvailableLanguages() {
   return SUPPORTED_LANGUAGES.map((code) => ({ code, label: t(`settings.language.${code}`) }));
