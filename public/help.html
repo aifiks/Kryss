@@ -690,22 +690,51 @@
           <div class="legend-row"><span class="dot dot-yellow"></span><span><strong>Gul</strong> <span class="lbl">– private lokaliteter</span></span></div>
           <div class="legend-row"><span class="dot dot-red"></span><span><strong>Rød nål</strong> <span class="lbl">– ny lokasjon under opprettelse (blir gul når den er lagret)</span></span></div>
         </div>
-        <p><strong>Polygoner</strong> (fargede omriss) er områdelokaliteter, f.eks. innsjøer. Trykk på et punkt eller område for å velge lokaliteten. Din egen GPS-posisjon vises som en blå prikk.</p>
+        <p><strong>Polygoner, sirkler og klynger:</strong> Fargede omriss er områdelokaliteter (f.eks. innsjøer), stiplede sirkler viser lokalitetens radius/nøyaktighet, og nummererte sirkler samler flere lokaliteter når du zoomer ut. Trykk på et punkt eller område for å velge lokaliteten. Din egen GPS-posisjon vises som en blå prikk.</p>
 
-        <p><strong>Kartlag og kontroller:</strong> Nede til høyre på minikartet (speiles i venstrehåndsmodus) kan du bytte mellom OpenStreetMap, Kartverket Topo og Kartverket Gråtone, åpne fullskjermkart, hoppe mellom GPS-posisjon og valgt lokalitet, samt zoome (+/−).</p>
+        <p><strong>Kartlag og kontroller:</strong> Til høyre på minikartet (speiles i venstrehåndsmodus) kan du bytte mellom OpenStreetMap, Kartverket Topo og Kartverket Gråtone, åpne fullskjermkart, hoppe mellom GPS-posisjon («Min posisjon») og valgt lokalitet, og zoome (+/−).</p>
 
         <p><strong>Panorer for å se andre steder:</strong> Dra kartet dit du vil, så hentes lokalitetene for det nye området automatisk – med samme søkeradius som du allerede har valgt.</p>
+
+        <h3>Lokalitetsliste og søk</h3>
+        <p>Trykk på lokalitetsnavnet midtstilt øverst på minikartet for å åpne <strong>Lokalitet</strong>-panelet. Øverst ser du GPS-status (nøyaktighet og klokkeslett), og herfra kan du:</p>
+        <ul>
+          <li>Trykke <strong>Hent lokaliteter</strong> for å oppdatere listen ved posisjonen din, eller <strong>Kart</strong> for å åpne fullskjermkartet.</li>
+          <li>Justere <strong>Radius</strong> (glidebryter i km) og bytte <strong>Sortering</strong> mellom <strong>Gruppert</strong> og <strong>Avstand</strong> (meter fra deg).</li>
+          <li>Søke i <strong>Stedsnavn</strong>-feltet – eventuelt med mikrofon-ikonet til høyre for talesøk.</li>
+          <li>Velge lokalitet i listen (viser avstand og kommune) og avslutte med <strong>Ferdig</strong>.</li>
+        </ul>
+
+        <h3>Fullskjermkart og visningsvalg</h3>
+        <p>Åpne fullskjermkartet via fullskjermknappen på minikartet eller <strong>Kart</strong> i lokalitetspanelet. På høyre side (speiles i venstrehåndsmodus) har du blå <strong>+</strong> (opprett ny lokalitet), kartlag, GPS-sentrering (blir rød når kartet er flyttet vekk fra posisjonen din) og zoom (+/−). Nederst til høyre ligger visningsknappen, <strong>📦 Offline-område</strong> og <strong>Tilbake</strong>. Visningsknappen veksler i denne rekkefølgen:</p>
+        <ul>
+          <li><strong>— Skjul linjer</strong> (standardvisning) – viser punkter, polygoner, stiplede sirkler og klynger uten navn. Trykk for å skjule linjer/markeringer i kartvisningen (knappen blir <strong>Skjul alt</strong>).</li>
+          <li><strong>Skjul alt</strong> – trykk for å skjule alle lokalitetslag så bare bakgrunnskartet vises (knappen blir <strong>Vis alt</strong>).</li>
+          <li><strong>Vis alt</strong> – trykk for å vise lokalitetene med navn og avstand (knappen blir <strong>Skjul navn</strong>).</li>
+          <li><strong>Skjul navn</strong> – trykk for å skjule navnene og gå tilbake til standardvisningen (<strong>— Skjul linjer</strong>).</li>
+        </ul>
 
         <div class="tip">
           <strong>Hvorfor private lokaliteter?</strong> Private lokaliteter er dine egne lokaliteter som du selv eier og har kontroll over i Artsobservasjoner. De er også nyttige i områder med få offentlige lokaliteter. Dine egne private lokaliteter vises alltid på kartet, mens andres private lokaliteter er skjult som standard (kan slås på under <strong>Innstillinger</strong>).
         </div>
 
         <h3>Opprett ny lokasjon</h3>
-        <p>Mangler det en lokalitet? Når du er innlogget i AO (<strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → AO-konto</strong>), kan du opprette en ny privat lokalitet på to måter:</p>
-        <ul>
-          <li><strong>Fra minikartet (på GPS-posisjonen din):</strong> Trykk på lokalitetsnavnet midtstilt øverst på kartet (eller på kortet for manglende lokalitet) for å åpne lokalitetslisten, og trykk på <strong>➕</strong>-knappen ved siden av GPS/Kart. Skriv inn navn (eller velg et stedsnavnforslag) og velg nøyaktighet (<code>25–500 m</code>, standard <code>50 m</code>).</li>
-          <li><strong>Fra fullskjermkartet (valgfri plassering):</strong> Åpne fullskjermkartet og trykk på <strong>+</strong>-knappen til høyre (speiles i venstrehåndsmodus). Trykk på kartet for å plassere en rød nål (du kan dra den for å finjustere), skriv inn navn og velg nøyaktighet (<code>25–500 m</code> eller <strong>Punktobservasjon</strong>, standard <code>50 m</code>).</li>
-        </ul>
+        <p>Mangler det en lokalitet? Når du er innlogget i AO (<strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → AO-konto</strong>), oppretter du en ny privat lokalitet fra <strong>fullskjermkartet</strong>:</p>
+        <ol>
+          <li>Trykk på den blå <strong>+</strong>-knappen til høyre (speiles i venstrehåndsmodus).</li>
+          <li>Trykk på kartet der lokaliteten skal ligge for å plassere en rød markør (<strong>Avbryt</strong> lukker uten å lagre).</li>
+          <li>Skriv inn <strong>Navn</strong> – eller velg et av forslagene under <strong>Navneforslag i nærheten</strong> (fra Kartverket) – og velg <strong>Nøyaktighet</strong> (<code>25–500 m</code> eller <strong>Punktobservasjon</strong>, standard <code>50 m</code>).</li>
+          <li>Trykk <strong>Opprett</strong>. Lokaliteten vises med en gang som gul nål i appen (merket <em>Privat</em>), og appen bekrefter at den opprettes i AO ved første innsending.</li>
+        </ol>
+
+        <h3 id="offline-omrade">📦 Offline-område</h3>
+        <p>Skal du til områder med dårlig dekning, kan du lagre både kartfliser og lokaliteter på forhånd fra fullskjermkartet:</p>
+        <ol>
+          <li>Trykk <strong>📦 Offline-område</strong> nederst til høyre på fullskjermkartet.</li>
+          <li>Flytt og endre størrelsen på den blå rammen ved å dra i midten, hjørnene eller sidene.</li>
+          <li>Trykk <strong>Last ned område</strong>. Appen viser framdriften underveis (antall nedlastede enheter) og en oppsummering av hvor mange offentlige og private lokaliteter og kartfliser som er lagret.</li>
+          <li>Trykk på <strong>liste-knappen</strong> ved siden av <strong>Lukk områdeval</strong> for å åpne <strong>Nedlasta område</strong>, der du ser lagrede områder (omtrentlig antall lokaliteter og størrelse i km) og kan slette dem med søppelkasseikonet.</li>
+        </ol>
 
         <h2 id="registrere">✓ Registrere observasjoner</h2>
 
@@ -992,7 +1021,7 @@
         </div>
 
         <h3>Offline-støtte</h3>
-        <p>Appen fungerer uten nettforbindelse. Artssøk bruker en hurtigbuffer, men underarter er kun tilgjengelig online. Observasjoner lagres lokalt uansett.</p>
+        <p>Appen fungerer uten nettforbindelse. Du kan laste ned kartfliser og lokaliteter på forhånd via <a href="#offline-omrade" style="color:var(--accent);text-decoration:none;">Offline-område</a> på fullskjermkartet. Artssøk bruker en hurtigbuffer, men underarter er kun tilgjengelig online. Observasjoner lagres lokalt uansett.</p>
 
         <h3>Lagring av data</h3>
         <ul>
@@ -1017,7 +1046,7 @@
         <p>Skriv minst 2–3 tegn. Hvis fortsatt tomt, kan det være et midlertidig problem med Artsobservasjoner-APIet.</p>
 
         <h3>Stedsnavn foreslås ikke</h3>
-        <p>Forslagene kommer fra Artsobservasjoner. Hvis ingen vises, finnes kanskje ingen registrerte lokaliteter i nærheten. Du kan opprette en ny lokalitet ved å trykke på lokalitetsnavnet midtstilt øverst på kartet og trykke på <strong>➕</strong>-knappen ved siden av GPS/Kart (eller <strong>+</strong> på fullskjermkartet).</p>
+        <p>Forslagene kommer fra Artsobservasjoner. Hvis ingen vises, finnes kanskje ingen registrerte lokaliteter i nærheten. Du kan opprette en ny lokalitet ved å åpne fullskjermkartet og trykke på den blå <strong>+</strong>-knappen.</p>
 
         <h2>Om appen</h2>
         <p>Kryss drives av <strong>Espen Bore Hollund</strong>. Appen bygger på fri kildekode fra <a href="https://github.com/kjetil-salo/enkel-ao" rel="noopener" style="color: var(--accent); text-decoration: none;">Kjetil Salomonsen</a>.</p>
@@ -1127,22 +1156,51 @@
           <div class="legend-row"><span class="dot dot-yellow"></span><span><strong>Gul</strong> <span class="lbl">– private lokalitetar</span></span></div>
           <div class="legend-row"><span class="dot dot-red"></span><span><strong>Raud nål</strong> <span class="lbl">– ny lokalitet under oppretting (vert gul når han er lagra)</span></span></div>
         </div>
-        <p><strong>Polygon</strong> (farga omriss) er områdelokalitetar, t.d. innsjøar. Trykk på eit punkt eller område for å velja lokaliteten. Di eiga GPS-plassering vert vist som ein blå prikk.</p>
+        <p><strong>Polygon, sirklar og klynger:</strong> Farga omriss er områdelokalitetar (t.d. innsjøar), stipla sirklar viser radius/nøyaktigheit for lokaliteten, og nummererte sirklar samlar fleire lokalitetar når du zoomar ut. Trykk på eit punkt eller område for å velja lokaliteten. Di eiga GPS-plassering vert vist som ein blå prikk.</p>
 
-        <p><strong>Kartlag og kontrollar:</strong> Nede til høgre på minikartet (speglast i venstrehandsmodus) kan du byta mellom OpenStreetMap, Kartverket Topo og Kartverket Gråtone, opna fullskjermkart, hoppa mellom GPS-posisjon og vald lokalitet, samt zooma (+/−).</p>
+        <p><strong>Kartlag og kontrollar:</strong> Til høgre på minikartet (speglast i venstrehandsmodus) kan du byta mellom OpenStreetMap, Kartverket Topo og Kartverket Gråtone, opna fullskjermkart, hoppa mellom GPS-posisjon («Min posisjon») og vald lokalitet, og zooma (+/−).</p>
 
         <p><strong>Panorer for å sjå andre stader:</strong> Dra kartet dit du vil, så vert lokalitetane for det nye området automatisk henta – med same søkjeradius som du alt har valt.</p>
+
+        <h3>Lokalitetsliste og søk</h3>
+        <p>Trykk på lokalitetsnamnet midtstilt øvst på minikartet for å opna <strong>Lokalitet</strong>-panelet. Øvst ser du GPS-status (nøyaktigheit og klokkeslett), og herfrå kan du:</p>
+        <ul>
+          <li>Trykkja <strong>Hent lokalitetar</strong> for å oppdatera lista ved posisjonen din, eller <strong>Kart</strong> for å opna fullskjermkartet.</li>
+          <li>Justera <strong>Radius</strong> (glidebrytar i km) og byta <strong>Sortering</strong> mellom <strong>Gruppert</strong> og <strong>Avstand</strong> (meter frå deg).</li>
+          <li>Søkja i <strong>Stadnamn</strong>-feltet – eventuelt med mikrofon-ikonet til høgre for talesøk.</li>
+          <li>Velja lokalitet i lista (viser avstand og kommune) og avslutta med <strong>Ferdig</strong>.</li>
+        </ul>
+
+        <h3>Fullskjermkart og visingsval</h3>
+        <p>Opna fullskjermkartet via fullskjermknappen på minikartet eller <strong>Kart</strong> i lokalitetspanelet. På høgre side (speglast i venstrehandsmodus) har du blå <strong>+</strong> (opprett ny lokalitet), kartlag, GPS-sentrering (vert raud når kartet er flytt vekk frå posisjonen din) og zoom (+/−). Nedst til høgre ligg visingsknappen, <strong>📦 Offline-område</strong> og <strong>Attende</strong>. Visingsknappen vekslar i denne rekkjefølgja:</p>
+        <ul>
+          <li><strong>— Skjul linjer</strong> (standardvising) – viser punkt, polygon, stipla sirklar og klynger utan namn. Trykk for å skjula linjer/markeringar i kartvisinga (knappen vert <strong>Skjul alt</strong>).</li>
+          <li><strong>Skjul alt</strong> – trykk for å skjula alle lokalitetslag så berre bakgrunnskartet vert vist (knappen vert <strong>Vis alt</strong>).</li>
+          <li><strong>Vis alt</strong> – trykk for å visa lokalitetane med namn og avstand (knappen vert <strong>Skjul namn</strong>).</li>
+          <li><strong>Skjul namn</strong> – trykk for å skjula namna og gå tilbake til standardvisinga (<strong>— Skjul linjer</strong>).</li>
+        </ul>
 
         <div class="tip">
           <strong>Kvifor private lokalitetar?</strong> Private lokalitetar er dine eigne lokalitetar som du sjølv eig og har kontroll over i Artsobservasjoner. Dei er òg gode å ha i område der det finst få ålmenne lokalitetar. Dine eigne private lokalitetar vert alltid viste på kartet, medan andre brukarar sine private lokalitetar er skjulte som standard (kan slåast på under <strong>Innstillingar</strong>).
         </div>
 
         <h3>Opprett ny lokalitet</h3>
-        <p>Manglar det ein lokalitet? Når du er innlogga i AO (<strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → AO-konto</strong>), kan du oppretta ein ny privat lokalitet på to måtar:</p>
-        <ul>
-          <li><strong>Frå minikartet (på GPS-posisjonen din):</strong> Trykk på lokalitetsnamnet midtstilt øvst på kartet (eller på kortet for manglande lokalitet) for å opna lokalitetslista, og trykk på <strong>➕</strong>-knappen ved sida av GPS/Kart. Skriv inn namn (eller vel eit stadnamnforslag) og vel nøyaktigheit (<code>25–500 m</code>, standard <code>50 m</code>).</li>
-          <li><strong>Frå fullskjermkartet (valfri plassering):</strong> Opna fullskjermkartet og trykk på <strong>+</strong>-knappen til høgre (speglast i venstrehandsmodus). Trykk på kartet for å setja ei raud nål (du kan dra henne for å finjustera), skriv inn namn og vel nøyaktigheit (<code>25–500 m</code> eller <strong>Punktobservasjon</strong>, standard <code>50 m</code>).</li>
-        </ul>
+        <p>Manglar det ein lokalitet? Når du er innlogga i AO (<strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → AO-konto</strong>), opprettar du ein ny privat lokalitet frå <strong>fullskjermkartet</strong>:</p>
+        <ol>
+          <li>Trykk på den blå <strong>+</strong>-knappen til høgre (speglast i venstrehandsmodus).</li>
+          <li>Trykk på kartet der lokaliteten skal liggja for å plassera ei raud markering (<strong>Avbryt</strong> lukkar utan å lagra).</li>
+          <li>Skriv inn <strong>Namn</strong> – eller vel eit av forslaga under <strong>Namnforslag i nærleiken</strong> (frå Kartverket) – og vel <strong>Nøyaktigheit</strong> (<code>25–500 m</code> eller <strong>Punktobservasjon</strong>, standard <code>50 m</code>).</li>
+          <li>Trykk <strong>Opprett</strong>. Lokaliteten vert vist med éin gong som gul nål i appen (merkt <em>Privat</em>), og appen stadfestar at han vert oppretta i AO ved første innsending.</li>
+        </ol>
+
+        <h3 id="offline-omrade">📦 Offline-område</h3>
+        <p>Skal du til område med dårleg dekning, kan du lagra både kartfliser og lokalitetar på førehand frå fullskjermkartet:</p>
+        <ol>
+          <li>Trykk <strong>📦 Offline-område</strong> nedst til høgre på fullskjermkartet.</li>
+          <li>Flytt og endra storleiken på den blå ramma ved å dra i midten, hjørna eller sidene.</li>
+          <li>Trykk <strong>Last ned område</strong>. Appen viser framdrifta undervegs (tal nedlasta einingar) og ei oppsummering av kor mange offentlege og private lokalitetar og kartfliser som er lagra.</li>
+          <li>Trykk på <strong>liste-knappen</strong> ved sida av <strong>Lukk områdeval</strong> for å opna <strong>Nedlasta område</strong>, der du ser lagra område (omtrentleg tal lokalitetar og storleik i km) og kan sletta dei med søppelkasseikonet.</li>
+        </ol>
 
         <h2 id="registrere">✓ Registrera observasjonar</h2>
 
@@ -1429,7 +1487,7 @@
         </div>
 
         <h3>Offline-støtte</h3>
-        <p>Appen verkar utan nettsamband. Artssøk brukar ein snøggbuffer. Observasjonar vert lagra lokalt uansett.</p>
+        <p>Appen verkar utan nettsamband. Du kan lasta ned kartfliser og lokalitetar på førehand via <a href="#offline-omrade" style="color:var(--accent);text-decoration:none;">Offline-område</a> på fullskjermkartet. Artssøk brukar ein snøggbuffer. Observasjonar vert lagra lokalt uansett.</p>
 
         <h3>Lagring av data</h3>
         <ul>
@@ -1454,7 +1512,7 @@
         <p>Skriv minst 2–3 teikn. Om det framleis er tomt, kan det vera eit mellombels problem med Artsobservasjoner-API-et.</p>
 
         <h3>Stadnamn vert ikkje føreslege</h3>
-        <p>Forslaga kjem frå Artsobservasjoner. Om ingen vert viste, finst det kanskje ingen registrerte lokalitetar i nærleiken. Du kan oppretta ein ny lokalitet ved å trykkja på lokalitetsnamnet midtstilt øvst på kartet og trykkja på <strong>➕</strong>-knappen ved sida av GPS/Kart (eller <strong>+</strong> på fullskjermkartet).</p>
+        <p>Forslaga kjem frå Artsobservasjoner. Om ingen vert viste, finst det kanskje ingen registrerte lokalitetar i nærleiken. Du kan oppretta ein ny lokalitet ved å opna fullskjermkartet og trykkja på den blå <strong>+</strong>-knappen.</p>
 
         <h2>Om appen</h2>
         <p>Kryss vert driven av <strong>Espen Bore Hollund</strong>. Appen byggjer på fri kjeldekode frå <a href="https://github.com/kjetil-salo/enkel-ao" rel="noopener" style="color: var(--accent); text-decoration: none;">Kjetil Salomonsen</a>.</p>
