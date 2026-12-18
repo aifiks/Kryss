@@ -4052,6 +4052,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (typeof callbacks.expandLocation === 'function') {
       callbacks.expandLocation();
     }
+    sheetBody.scrollTop = 0;
   }
 
   function openListSheet({ forceOpen = false } = {}) {
@@ -5952,11 +5953,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     methodBtn.addEventListener('click', openDiscoveryMethodSheet);
   }
 
-  // Når «Hent lokalitetar» finner posisjon og fyller ut forslagslista, utvid
-  // lokalitetsarket og rull innholdet opp så oppdagede lokaliteter vises godt.
+  // Når «Hent lokalitetar» finn posisjon og fyller ut forslagslista, utvid
+  // lokalitetsarket utan å scrolla ned forbi toppstatusen («Lokalitetar innanfor ...»).
   const aoSitesDropdown = document.getElementById('ao-sites-dropdown');
   const aoSitesInfo = document.getElementById('ao-sites');
-  const scrollDiscoveredSitesIntoView = () => {
+  const expandSiteSheetForDiscoveredSites = () => {
     if (activeSheetKind !== 'site') return;
     const hasDropdown =
       aoSitesDropdown &&
@@ -5966,26 +5967,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       aoSitesInfo &&
       aoSitesInfo.style.display !== 'none' &&
       aoSitesInfo.textContent.trim().length > 0;
-    const target = hasDropdown ? aoSitesDropdown : hasInfo ? aoSitesInfo : null;
-    if (!target) return;
+    if (!hasDropdown && !hasInfo) return;
     sheetEl.classList.add('is-tall');
-    const scrollNow = () => {
-      const scrollTarget =
-        hasDropdown && aoSitesDropdown.closest?.('.row')
-          ? aoSitesDropdown.closest('.row')
-          : target;
-      if (typeof scrollTarget.scrollIntoView === 'function') {
-        scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
-    };
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(scrollNow);
-    } else {
-      scrollNow();
-    }
   };
   if (typeof MutationObserver !== 'undefined') {
-    const sitesObserver = new MutationObserver(scrollDiscoveredSitesIntoView);
+    const sitesObserver = new MutationObserver(expandSiteSheetForDiscoveredSites);
     if (aoSitesDropdown) {
       sitesObserver.observe(aoSitesDropdown, { attributes: true, attributeFilter: ['style'], childList: true });
     }

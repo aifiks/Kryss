@@ -434,17 +434,6 @@ export async function saveOfflineAreaLocations(bounds, sites, options = {}) {
     downloadedAt,
   };
 
-  // Oppdater alltid in-memory speil i tillegg til IndexedDB (erstatt gamle oppføringer for samme areaId)
-  for (const [k, v] of memoryFallback.locations.entries()) {
-    if (v && v.areaId === areaId) {
-      memoryFallback.locations.delete(k);
-    }
-  }
-  memoryFallback.areas.set(areaId, areaRecord);
-  records.forEach((rec) => {
-    memoryFallback.locations.set(rec.key, rec);
-  });
-
   const db = await openOfflineDb().catch(() => null);
   if (db) {
     await new Promise((resolve, reject) => {
@@ -474,6 +463,17 @@ export async function saveOfflineAreaLocations(bounds, sites, options = {}) {
         db.close();
         reject(err || new Error('Kunne ikke lagre offline-område i IndexedDB'));
       };
+    });
+  } else {
+    // Kun reserve i minne dersom IndexedDB ikkje er tilgjengeleg
+    for (const [k, v] of memoryFallback.locations.entries()) {
+      if (v && v.areaId === areaId) {
+        memoryFallback.locations.delete(k);
+      }
+    }
+    memoryFallback.areas.set(areaId, areaRecord);
+    records.forEach((rec) => {
+      memoryFallback.locations.set(rec.key, rec);
     });
   }
 
@@ -568,13 +568,10 @@ export async function saveOpportunisticOfflineLocations(sites, bounds = null) {
     };
   });
 
-  records.forEach((rec) => {
-    memoryFallback.locations.set(rec.key, rec);
-  });
-
   const db = await openOfflineDb().catch(() => null);
+  let persistedInDb = false;
   if (db) {
-    await new Promise((resolve, reject) => {
+    persistedInDb = await new Promise((resolve, reject) => {
       const tx = db.transaction([OFFLINE_LOCATIONS_STORE], 'readwrite');
       const locationsStore = tx.objectStore(OFFLINE_LOCATIONS_STORE);
 
@@ -584,14 +581,19 @@ export async function saveOpportunisticOfflineLocations(sites, bounds = null) {
 
       tx.oncomplete = () => {
         db.close();
-        resolve();
+        resolve(true);
       };
       tx.onerror = () => {
         const err = tx.error;
         db.close();
         reject(err || new Error('Kunne ikke lagre opportunistiske lokaliteter i IndexedDB'));
       };
-    }).catch(() => {});
+    }).catch(() => false);
+  }
+  if (!persistedInDb) {
+    records.forEach((rec) => {
+      memoryFallback.locations.set(rec.key, rec);
+    });
   }
 
   return { savedCount: records.length };

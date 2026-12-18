@@ -1358,7 +1358,10 @@ export async function transcribeAudioWithWhisper(audioFloat32Array, options = {}
           groupName: options.groupName || '',
         });
 
-  const activeVariant = getWhisperModelVariant(getActiveWhisperVariantId());
+  const isWasmFallbackRetry = Boolean(options._isWasmFallbackRetry);
+  const activeVariant = isWasmFallbackRetry
+    ? getWhisperModelVariant('wasm-q8')
+    : getWhisperModelVariant(getActiveWhisperVariantId());
   const wasWorkerAlreadyCreated = Boolean(workerInstance);
   getOrCreateWorker();
   const currentWorkerId = workerGeneration;
@@ -1419,6 +1422,7 @@ export async function transcribeAudioWithWhisper(audioFloat32Array, options = {}
           mode,
           preferredDevice: activeVariant.device,
           preferredVariantId: activeVariant.id,
+          delegateWasmFallback: activeVariant.device === 'webgpu' && !isWasmFallbackRetry,
         },
       },
       {
@@ -1452,6 +1456,16 @@ export async function transcribeAudioWithWhisper(audioFloat32Array, options = {}
     });
     console.warn(`[Kryss Tale] workerStatus=error (søk #${attempt}, worker #${currentWorkerId}, ${elapsedWallMs} ms): ${errMsg}`);
     throw err;
+  }
+
+  if (res?.fallbackToWasm && !isWasmFallbackRetry) {
+    console.warn('[Kryss Tale] Terminerer WebGPU-worker og startar fersk worker med WASM q8.');
+    terminateWhisperWorker();
+    return transcribeAudioWithWhisper(audioFloat32Array, {
+      ...options,
+      initialPrompt,
+      _isWasmFallbackRetry: true,
+    });
   }
 
   const endedWallAt = typeof performance !== 'undefined' ? performance.now() : Date.now();

@@ -827,6 +827,22 @@ function oppdaterEtterregMerke() {
   merke.style.display = '';
 }
 
+function handlePrivateSitesUpdatedInLocation() {
+  if (!dom.placeInput) return;
+  const vis = !erEtterregistreringsmodus();
+  appState.currentAoSites = setAoSiteSuggestions(
+    hentUfiltrerteLokaliteter(),
+    appState.currentPosition,
+    vis ? dom.aoSitesDropdown : null,
+    dom.aoSitesEl,
+    dom.placeInput,
+    makeSetCurrentPlaceAndUpdate(),
+    appState.currentAoSizeMeters,
+    appState.locationSortMode,
+  );
+  updateLocationTuningVisibility();
+}
+
 function expandLocation() {
   // Åpner man ① for å bytte plass, er man ute av etterregistreringen — det er
   // den enkle veien tilbake til vanlig «nå»-registrering på samme lokalitet.
@@ -866,21 +882,8 @@ function expandLocation() {
     updateLocationTuningVisibility();
   }
 
-  window.addEventListener('ao:private-sites-updated', () => {
-    if (!dom.placeInput) return;
-    const vis = !erEtterregistreringsmodus();
-    appState.currentAoSites = setAoSiteSuggestions(
-      hentUfiltrerteLokaliteter(),
-      appState.currentPosition,
-      vis ? dom.aoSitesDropdown : null,
-      dom.aoSitesEl,
-      dom.placeInput,
-      makeSetCurrentPlaceAndUpdate(),
-      appState.currentAoSizeMeters,
-      appState.locationSortMode,
-    );
-    updateLocationTuningVisibility();
-  });
+  window.removeEventListener('ao:private-sites-updated', handlePrivateSitesUpdatedInLocation);
+  window.addEventListener('ao:private-sites-updated', handlePrivateSitesUpdatedInLocation);
   // location.js sin initLocation() fester ALDRI noen click-listener på locBtn
   // hvis nettleseren mangler geolokasjon-støtte (navigator.geolocation) i det
   // hele tatt — da blir .click() en total no-op, og locBtn.disabled forblir

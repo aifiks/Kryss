@@ -17,6 +17,7 @@ import { t } from './i18n.js?v=v1.75.5';
 import { createAudioRecorder, AudioRecorderError } from './audio-recorder.js?v=0.16.8';
 import {
   isWhisperModelReady,
+  terminateWhisperWorker,
   transcribeAudioWithWhisper,
   warmUpWhisperWorker,
   writeLastRecordingDiagnostics,
@@ -2478,35 +2479,61 @@ export function initTale(ctx) {
     }
   };
 
+  const BACKGROUND_WHISPER_TERMINATE_MS = 45000;
+  let backgroundTerminateTimer = null;
+
+  function avbrytBakgrunnsTerminering() {
+    if (backgroundTerminateTimer !== null) {
+      clearTimeout(backgroundTerminateTimer);
+      backgroundTerminateTimer = null;
+    }
+  }
+
+  function planleggBakgrunnsTerminering() {
+    avbrytBakgrunnsTerminering();
+    if (!isWhisperModelReady()) return;
+    backgroundTerminateTimer = setTimeout(() => {
+      backgroundTerminateTimer = null;
+      if (document.visibilityState === 'hidden') {
+        terminateWhisperWorker();
+      }
+    }, BACKGROUND_WHISPER_TERMINATE_MS);
+  }
+
   document.addEventListener('visibilitychange', () => {
     if (taleCleanedUp) return;
     if (document.visibilityState === 'hidden') {
       frigjorMikrofonVedPause({ permanent: false });
+      planleggBakgrunnsTerminering();
+    } else if (document.visibilityState === 'visible') {
+      avbrytBakgrunnsTerminering();
     }
   }, sigOpts);
 
   window.addEventListener('pagehide', () => {
+    avbrytBakgrunnsTerminering();
     frigjorMikrofonVedPause({ permanent: false });
+    if (isWhisperModelReady()) {
+      terminateWhisperWorker();
+    }
   }, sigOpts);
 
   if (signal) {
     signal.addEventListener('abort', () => {
+      avbrytBakgrunnsTerminering();
       frigjorMikrofonVedPause({ permanent: true });
     }, { once: true });
   }
 
-  // Førehandsvarm lokal talemodell først etter at hovud-UI/kart er ferdig lasta,
-  // og berre når modellen allereie er lasta ned og talefunksjonen er aktivert (rører ikkje mikrofonen).
-  if (typeof window !== 'undefined' && isWhisperModelReady() && erTaleAktivert()) {
-    const startIdleWarmup = () => {
-      if (taleCleanedUp) return;
-      void warmUpWhisperWorker();
-    };
-    if (document.readyState === 'complete') {
-      setTimeout(startIdleWarmup, 400);
-    } else {
-      window.addEventListener('load', () => setTimeout(startIdleWarmup, 400), sigOpts ? { ...sigOpts, once: true } : { once: true });
-    }
+  // Lat oppvarming: last modellen frå Cache Storage først når brukaren fokuserer
+  // artsfeltet eller trykkjer mikrofonen (ikkje ved kvar sideinnlasting).
+  const varmOppWhisperLat = () => {
+    if (taleCleanedUp || !isWhisperModelReady() || !erTaleAktivert()) return;
+    void warmUpWhisperWorker();
+  };
+  const speciesInputForWarmup = ctx?.dom?.input;
+  if (speciesInputForWarmup && typeof speciesInputForWarmup.addEventListener === 'function') {
+    speciesInputForWarmup.addEventListener('focus', varmOppWhisperLat, sigOpts);
   }
 
   settTilstand('klar');
