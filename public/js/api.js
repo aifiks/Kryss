@@ -481,8 +481,8 @@ async function tryAutoRelogin() {
  * lokaliteter polygon. Hent dem fra AO i bakgrunnen og meld fra med en hendelse som
  * map.js fletter inn. Blokkerer aldri det raske svaret.
  */
-function hentEgneIBakgrunnen(url, headers, konto) {
-  fetch(`${url}&kilde=egne`, { headers })
+function hentEgneIBakgrunnen(url, headers, konto, signal) {
+  fetch(`${url}&kilde=egne`, signal ? { headers, signal } : { headers })
     .then(r => (r.ok ? r.json() : null))
     .then(d => {
       if (!d || !Array.isArray(d.sites) || !d.sites.length || !sammeKontoKontekst(konto)) return;
@@ -500,7 +500,8 @@ function hentEgneIBakgrunnen(url, headers, konto) {
  * @param {boolean} isRetry - Om dette er et retry etter auto-relogin
  * @returns {Promise<Array>} - Liste med lokaliteter
  */
-export async function fetchAoSites(lat, lon, sizeMeters = 1000, isRetry = false) {
+export async function fetchAoSites(lat, lon, sizeMeters = 1000, isRetry = false, options = {}) {
+  const signal = options && options.signal ? options.signal : undefined;
   const konto = kontoKontekst();
   let url = `/api/ao-sites?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&size=${encodeURIComponent(sizeMeters)}`;
 
@@ -525,14 +526,14 @@ export async function fetchAoSites(lat, lon, sizeMeters = 1000, isRetry = false)
     // Ignorer feil ved parsing
   }
 
-  const resp = await fetch(url, { headers });
+  const resp = await fetch(url, signal ? { headers, signal } : { headers });
   if (!resp.ok) {
     return [];
   }
 
   const data = await resp.json();
   if (!data || !sammeKontoKontekst(konto)) return [];
-  if (data.lokal && hadTokens) hentEgneIBakgrunnen(url, headers, konto);
+  if (data.lokal && hadTokens) hentEgneIBakgrunnen(url, headers, konto, signal);
 
   // Håndter refreshed auth cookie / rotert logintoken hvis mottatt
   if (data.refreshedAuthCookie || data.refreshedLoginToken) {
@@ -552,9 +553,9 @@ export async function fetchAoSites(lat, lon, sizeMeters = 1000, isRetry = false)
   if (!isRetry && data.authRequired && !data.refreshedAuthCookie && hadTokens) {
     console.log('[AO] Backend indikerer ugyldig auth, prøver frontend auto-relogin...');
     const reloginOk = await tryAutoRelogin();
-    if (!sammeKontoKontekst(konto)) return [];
+    if (!sammeKontoKontekst(konto) || (signal && signal.aborted)) return [];
     if (reloginOk) {
-      return fetchAoSites(lat, lon, sizeMeters, true);
+      return fetchAoSites(lat, lon, sizeMeters, true, options);
     }
     // Nettbrudd eller et uforståelig svar betyr ikke at sesjonen er utløpt.
     // Behold tokenene; bare eksplisitt utlogging eller kontobytte skal fjerne dem.
@@ -575,8 +576,9 @@ export async function fetchAoSites(lat, lon, sizeMeters = 1000, isRetry = false)
  * @param {boolean} [isRetry=false]
  * @returns {Promise<Array>}
  */
-export async function fetchAoSitesByBounds(bounds, isRetry = false) {
+export async function fetchAoSitesByBounds(bounds, isRetry = false, options = {}) {
   if (!bounds) return [];
+  const signal = options && options.signal ? options.signal : undefined;
   const konto = kontoKontekst();
   const north = Number(bounds.north);
   const south = Number(bounds.south);
@@ -617,12 +619,12 @@ export async function fetchAoSitesByBounds(bounds, isRetry = false) {
     // Ignorer feil ved parsing
   }
 
-  const resp = await fetch(url, { headers });
+  const resp = await fetch(url, signal ? { headers, signal } : { headers });
   if (!resp.ok) return [];
 
   const data = await resp.json();
   if (!data || !sammeKontoKontekst(konto)) return [];
-  if (data.lokal && hadTokens) hentEgneIBakgrunnen(url, headers, konto);
+  if (data.lokal && hadTokens) hentEgneIBakgrunnen(url, headers, konto, signal);
 
   if (data.refreshedAuthCookie || data.refreshedLoginToken) {
     const savedTokens = oppdaterAoTokensFraRespons(data);
@@ -635,9 +637,9 @@ export async function fetchAoSitesByBounds(bounds, isRetry = false) {
 
   if (!isRetry && data.authRequired && !data.refreshedAuthCookie && hadTokens) {
     const reloginOk = await tryAutoRelogin();
-    if (!sammeKontoKontekst(konto)) return [];
+    if (!sammeKontoKontekst(konto) || (signal && signal.aborted)) return [];
     if (reloginOk) {
-      return fetchAoSitesByBounds(bounds, true);
+      return fetchAoSitesByBounds(bounds, true, options);
     }
     // Et usikkert gjeninnloggingsforsøk skal ikke slette lagret sesjon.
   }
@@ -689,7 +691,7 @@ function saveBboxCacheEntries(entries) {
  * @param {number} radiusMeters
  * @returns {Promise<Array>}
  */
-export async function fetchAoSitesCached(lat, lon, radiusMeters) {
+export async function fetchAoSitesCached(lat, lon, radiusMeters, options = {}) {
   const now = Date.now();
   const userKey = localStorage.getItem('ao_username') || '__anon__';
   const entries = getBboxCacheEntries().filter(e => now - e.ts < BBOX_CACHE_TTL);
@@ -702,11 +704,13 @@ export async function fetchAoSitesCached(lat, lon, radiusMeters) {
   });
   if (hit) {
     // Svar fra lokal base mangler egne lokaliteters polygon; hent dem også ved cache-treff.
-    if (hit.sites.some(s => s && s._source === 'local_db')) fetchAoSites(lat, lon, radiusMeters).catch(() => {});
+    if (hit.sites.some(s => s && s._source === 'local_db')) {
+      fetchAoSites(lat, lon, radiusMeters, false, options).catch(() => {});
+    }
     return hit.sites;
   }
 
-  const sites = await fetchAoSites(lat, lon, radiusMeters);
+  const sites = await fetchAoSites(lat, lon, radiusMeters, false, options);
 
   // Ikke cache et tomt resultat: backend degraderer alltid ekstern-API-feil
   // til en tom, men HTTP 200-liste (se CLAUDE.md, "External API Error

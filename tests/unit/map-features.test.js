@@ -55,13 +55,11 @@ describe('Map features: default OSM, dynamic attribution, zoom 15, and GPS recen
     expect(mapHtml).toContain('#map.map-hide-labels .site-label');
     expect(mapHtml).toContain('display: none !important;');
 
-    // map.js skal håndtere DOM-klasse og håndheve lukking ved zoom og animasjoner
+    // map.js skal styre synlegheit via CSS-klassa map-hide-labels utan closeTooltip/openTooltip-løkker
     expect(mapJs).toContain('applyLabelsVisibilityDom');
     expect(mapJs).toContain('enforceLabelsVisibility');
-    // Tilstanden er tre-trinns nå (kart-visning.js), men mekanismen er den
-    // samme: Leaflet åpner en permanent tooltip på nytt når laget legges til,
-    // så den må lukkes igjen på 'add' når navn er skrudd av.
-    expect(mapJs).toContain("marker.on('add', () => { if (!visNavn(visning)) marker.closeTooltip(); });");
+    expect(mapJs).not.toContain('marker.openTooltip()');
+    expect(mapJs).not.toContain('marker.closeTooltip()');
     expect(mapJs).toContain("map.on('zoomend', enforceLabelsVisibility);");
   });
 

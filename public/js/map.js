@@ -329,6 +329,7 @@ function initMap(centerPosition) {
     maxZoom: 19,
     zoomControl: false,
     attributionControl: false,
+    preferCanvas: true,
   }).setView([centerLat, centerLon], initialZoom);
 
   if (L.control && typeof L.control.attribution === 'function') {
@@ -817,20 +818,14 @@ function applyLabelsVisibilityDom() {
  * og etter hver renderSites(), så en panorer-oppdatering ikke smetter inn
  * lokaliteter brukeren har valgt å skjule.
  */
-function anvendVisning() {
-  // Hele laggruppa av/på kartet med ett grep. Legges nye lag inn i en gruppe
-  // som IKKE er på kartet (f.eks. fra en panorer-oppdatering), havner de
-  // heller ikke på kartet — derfor trengs ingen egen bokføring for det
-  // tilfellet, og en skjult panorering kan ikke smette lokaliteter inn igjen.
-  // BEGGE laggruppene: markørene ligger i siteLayerGroup, mens polygoner og
-  // radius-sirkler ligger i siteShapesGroup (lagt til i offline-arbeidet).
-  // Tar vi bare den første, blir flatene stående igjen og «skjul alt» dekker
-  // fortsatt kartet — nettopp det knappen finnes for å rydde unna.
-  // Zoom-logikken i updateShapeVisibility() legger og fjerner ENKELTLAG inne i
-  // gruppa, så den er uavhengig av om gruppa selv er på kartet.
+function anvendVisning({ bringPolygonsToFront = false } = {}) {
+  let shapesReAdded = false;
   if (visLokaliteter(visning)) {
     if (!map.hasLayer(siteLayerGroup)) siteLayerGroup.addTo(map);
-    if (!map.hasLayer(siteShapesGroup)) siteShapesGroup.addTo(map);
+    if (!map.hasLayer(siteShapesGroup)) {
+      siteShapesGroup.addTo(map);
+      shapesReAdded = true;
+    }
     if (visLinjer(visning)) {
       if (!map.hasLayer(siteLinksGroup)) siteLinksGroup.addTo(map);
     } else if (map.hasLayer(siteLinksGroup)) {
@@ -842,35 +837,15 @@ function anvendVisning() {
     if (map.hasLayer(siteLinksGroup)) map.removeLayer(siteLinksGroup);
   }
 
+  // Vis/skjul site-label-tooltips berre via CSS-klassa map-hide-labels (ingen synkron
+  // openTooltip/closeTooltip-løkke over alle markørar).
   applyLabelsVisibilityDom();
 
-  // Tooltip-tilstanden MÅ settes ETTER at lagene er lagt tilbake på kartet:
-  // Leaflet åpner en permanent tooltip på nytt av seg selv når laget legges
-  // til. Uten denne rekkefølgen ville et hopp fra «skjul alt» rett tilbake
-  // til navn-av-tilstanden fått navnene til å dukke opp igjen uoppfordret.
-  const navnSynlige = visNavn(visning);
-  [...labelMarkers, ...siteLabelMarkers].forEach((marker) => {
-    if (!marker) return;
-    if (navnSynlige) {
-      if (typeof marker.openTooltip === 'function') marker.openTooltip();
-    } else if (typeof marker.closeTooltip === 'function') {
-      marker.closeTooltip();
-    }
-  });
-
-  // Løft polygonene over eventuelle overlappende radius-sirkler PÅ NYTT. Må
-  // skje her, ikke bare i renderSites(), av to grunner:
-  //   1. `map.removeLayer(siteLayerGroup)` river SVG-elementene ut av DOM-en,
-  //      og `addTo(map)` legger dem tilbake i gruppas egen innsettings-
-  //      rekkefølge — altså nøyaktig den tegnerekkefølgen bringToFront() fins
-  //      for å overstyre. Uten dette falt polygonet bak sirkelen etter en tur
-  //      innom «skjul alt», og brukeren fant ikke noe sted å trykke for å
-  //      velge det (samme symptom som feltrapporten 01.10.2026).
-  //   2. Tegnes det nye lag mens gruppa er av kartet (panorering i skjult
-  //      tilstand), er `bringToFront()` den gang et stille no-op.
-  // bringToFront() på et lag som ikke er på kartet er ufarlig, så dette kan
-  // kalles ubetinget.
-  sistePolygonLag.forEach((polygon) => polygon.bringToFront());
+  // Løft polygonene over eventuelle overlappende radius-sirkler når laget blir
+  // teikna på nytt eller lagt tilbake på kartet etter «skjul alt».
+  if (bringPolygonsToFront || shapesReAdded) {
+    sistePolygonLag.forEach((polygon) => polygon.bringToFront());
+  }
 
   if (toggleLabelsBtn) {
     toggleLabelsBtn.textContent = knappetekst(visning, getLanguage());
@@ -881,7 +856,7 @@ function anvendVisning() {
 }
 
 function enforceLabelsVisibility() {
-  anvendVisning();
+  applyLabelsVisibilityDom();
 }
 
 function setVisning(nyVisning) {
@@ -939,11 +914,7 @@ function updateUserPositionOnMap({ lat, lon, accuracy }) {
   }
 
   saveLastKnownPosition({ lat, lon, accuracy });
-  try {
-    const stored = JSON.parse(localStorage.getItem('mapData') || '{}');
-    stored.userPosition = { lat, lon, accuracy, isFallback: false };
-    localStorage.setItem('mapData', JSON.stringify(stored));
-  } catch (_) {}
+  data.userPosition = { lat, lon, accuracy, isFallback: false };
 }
 
 if (isUserPositionAvailable) {
@@ -1284,19 +1255,91 @@ map.on('movestart zoomstart', nullstillFlisTeller);
 map.on('zoomend moveend', scheduleShapeVisibilityUpdate);
 map.on('zoomend', enforceLabelsVisibility);
 
+function createSharedPinIcon(fill, stroke) {
+  const pinSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25 41" width="25" height="41"><path d="M12.5 0C5.6 0 0 5.6 0 12.5c0 9.4 12.5 28.5 12.5 28.5S25 21.9 25 12.5C25 5.6 19.4 0 12.5 0z" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/><circle cx="12.5" cy="12.5" r="4.8" fill="#ffffff"/></svg>`;
+  return L.icon({
+    iconUrl: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(pinSvg)}`,
+    iconSize: [25, 41],
+    iconAnchor: [12, 41],
+    popupAnchor: [1, -34],
+  });
+}
+
+const SHARED_PIN_ICONS = {
+  green: createSharedPinIcon('#22c55e', '#14532d'), // Ålmen fuglelokalitet: grøn
+  darkGreen: createSharedPinIcon('#15803d', '#052e16'), // Superlokalitet: mørkegrøn
+  yellow: createSharedPinIcon('#eab308', '#713f12'), // Privat lokalitet: gul
+};
+const SHARED_POLYGON_ANCHOR_ICON = L.divIcon({
+  className: 'site-polygon-anchor',
+  html: '',
+  iconSize: [0, 0],
+  iconAnchor: [0, 0],
+});
+
+let lastRenderedSignature = null;
+let lastRenderedCount = 0;
+let renderSitesTimer = null;
+let pendingRenderSites = null;
+let pendingRenderOptions = null;
+
+function computeSitesRenderSignature(sitesToRender) {
+  if (!Array.isArray(sitesToRender)) return 'none';
+  const showPrivate = !hideOthersPrivateInMap && shouldShowOthersPrivateSites();
+  const hasLogin = hasActiveAoLogin();
+  const parts = [`${sitesToRender.length}|${showPrivate ? 1 : 0}|${hasLogin ? 1 : 0}|${manuallyPlacedSiteIds.size}`];
+  for (let i = 0; i < sitesToRender.length; i++) {
+    const s = sitesToRender[i];
+    if (!s) continue;
+    const raw = s.raw;
+    const poly = raw && raw.isPolygon && Array.isArray(raw.polygonCoordinates) ? raw.polygonCoordinates : null;
+    const polyKey = poly && poly.length > 0
+      ? `P${poly.length}:${poly[0][0]},${poly[0][1]},${poly[poly.length - 1][0]},${poly[poly.length - 1][1]}`
+      : '';
+    const acc = raw?.accuracy ?? raw?.Accuracy ?? s.acc ?? '';
+    parts.push(`${s.id ?? ''}:${s.name ?? ''}:${s.lat ?? ''}:${s.lon ?? ''}:${s.isMine ? 1 : 0}:${s.isPrivate ? 1 : 0}:${s.isSuper ? 1 : 0}:${s.parentId ?? ''}:${acc}:${polyKey}`);
+  }
+  return parts.join(';');
+}
+
+function scheduleRenderSites(sitesToRender, options = {}, delayMs = 120) {
+  pendingRenderSites = sitesToRender;
+  pendingRenderOptions = options;
+  clearTimeout(renderSitesTimer);
+  renderSitesTimer = setTimeout(() => {
+    const nextSites = pendingRenderSites;
+    const nextOptions = pendingRenderOptions || {};
+    pendingRenderSites = null;
+    pendingRenderOptions = null;
+    renderSitesTimer = null;
+    renderSites(nextSites, nextOptions);
+  }, delayMs);
+}
+
 // Når kartet svarer fra den lokale basen, kommer brukerens egne lokaliteter med polygon
 // litt etter, fra AO (hentEgneIBakgrunnen i api.js). Flett dem inn og tegn på nytt.
 window.addEventListener('ao_egne_lokaliteter', (e) => {
   const egne = (e.detail?.sites || []).map((s) => ({ ...s, isMine: true }));
   if (!egne.length) return;
+  const baseList = pendingRenderSites || currentRenderedSites;
   const egneById = new Map(egne.map((s) => [s.id, s]));
-  const merged = currentRenderedSites.map((s) => (egneById.has(s.id) ? { ...s, ...egneById.get(s.id) } : s));
+  const merged = baseList.map((s) => (egneById.has(s.id) ? { ...s, ...egneById.get(s.id) } : s));
   const finnes = new Set(merged.map((s) => s.id));
   egne.forEach((s) => { if (!finnes.has(s.id)) merged.push(s); });
-  renderSites(merged, { fitToBounds: false });
+  scheduleRenderSites(merged, { fitToBounds: false });
 });
 
-function renderSites(sitesToRender, { fitToBounds = false } = {}) {
+function renderSites(sitesToRender, { fitToBounds = false, force = false } = {}) {
+  clearTimeout(renderSitesTimer);
+  renderSitesTimer = null;
+  pendingRenderSites = null;
+  pendingRenderOptions = null;
+
+  const signature = computeSitesRenderSignature(sitesToRender);
+  if (!force && !fitToBounds && signature === lastRenderedSignature) {
+    return lastRenderedCount;
+  }
+
   if (Array.isArray(sitesToRender)) currentRenderedSites = sitesToRender;
   siteLayerGroup.clearLayers();
   siteShapesGroup.clearLayers();
@@ -1347,16 +1390,19 @@ function renderSites(sitesToRender, { fitToBounds = false } = {}) {
       if (site.id != null) renderedSiteGeoById.set(String(site.id), geoEntry);
       if (site.name) renderedSiteGeoByName.set(String(site.name).trim().toLowerCase(), geoEntry);
 
-      let polygonColor, strokeColor;
+      let polygonColor, strokeColor, pinIcon;
       if (site.isSuper) {
         polygonColor = '#15803d'; // Superlokalitet: mørkegrøn
         strokeColor = '#052e16';
+        pinIcon = SHARED_PIN_ICONS.darkGreen;
       } else if (isPrivate || isMine) {
         polygonColor = '#eab308'; // Privat lokalitet: gul
         strokeColor = '#713f12';
+        pinIcon = SHARED_PIN_ICONS.yellow;
       } else {
         polygonColor = '#22c55e'; // Ålmen fuglelokalitet: grøn
         strokeColor = '#14532d';
+        pinIcon = SHARED_PIN_ICONS.green;
       }
 
       const siteName = site.name || t('map.unknown_site');
@@ -1400,21 +1446,16 @@ function renderSites(sitesToRender, { fitToBounds = false } = {}) {
         }
       }
 
-      const pinSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25 41" width="25" height="41"><path d="M12.5 0C5.6 0 0 5.6 0 12.5c0 9.4 12.5 28.5 12.5 28.5S25 21.9 25 12.5C25 5.6 19.4 0 12.5 0z" fill="${polygonColor}" stroke="${strokeColor}" stroke-width="1.5"/><circle cx="12.5" cy="12.5" r="4.8" fill="#ffffff"/></svg>`;
-      const markerIconUrl = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(pinSvg)}`;
       // Polygon-lokaliteter får ingen synlig nål i «senteret»: polygonet er selve markeringen.
       // En usynlig anker-markør beholdes, slik at navnelappen og samlesirkelen fortsatt virker.
       const marker = L.marker([lat, lon], hasPolygon
         ? {
-            icon: L.divIcon({ className: 'site-polygon-anchor', html: '', iconSize: [0, 0], iconAnchor: [0, 0] }),
+            icon: SHARED_POLYGON_ANCHOR_ICON,
             interactive: false,
             keyboard: false,
           }
         : {
-            icon: L.icon({
-              iconUrl: markerIconUrl,
-              iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34]
-            })
+            icon: pinIcon,
           }).addTo(siteLayerGroup);
       if (!hasPolygon) marker.bindPopup(popupHtml);
       if (site.id != null) markerBySiteId.set(String(site.id), marker);
@@ -1425,8 +1466,6 @@ function renderSites(sitesToRender, { fitToBounds = false } = {}) {
       if (isMine) tooltipClasses.push('mine-label');
       if (site.isSuper) tooltipClasses.push('super-label');
       marker.bindTooltip(tooltipText, { permanent: true, direction: 'top', className: tooltipClasses.join(' '), offset: hasPolygon ? [0, -4] : [0, -35] });
-      if (!visNavn(visning)) marker.closeTooltip();
-      marker.on('add', () => { if (!visNavn(visning)) marker.closeTooltip(); });
       siteLabelMarkers.push(marker);
 
       marker.on('click', () => { if (pinDropMode || !visNavn(visning)) return; selectLocation(siteName, site.id ?? null, isMine); });
@@ -1456,6 +1495,9 @@ function renderSites(sitesToRender, { fitToBounds = false } = {}) {
     sistePolygonLag = polygonLayers;
   }
 
+  lastRenderedSignature = signature;
+  lastRenderedCount = siteCount;
+
   if (fitToBounds && siteCount > 0) map.fitBounds(bounds, { padding: [50, 50], animate: false });
   scheduleShapeVisibilityUpdate();
   showDownloadedSitesFeedback(publicSiteCount, privateSiteCount);
@@ -1463,7 +1505,7 @@ function renderSites(sitesToRender, { fitToBounds = false } = {}) {
   // Håndhev gjeldende visning på det nylig tegnede: lagene over ble lagt inn
   // i siteLayerGroup uten hensyn til om brukeren har skjult navn eller alt.
   // Uten dette ville en panorer-oppdatering smettet lokalitetene inn igjen.
-  anvendVisning();
+  anvendVisning({ bringPolygonsToFront: true });
 
   return siteCount;
 }
@@ -1498,8 +1540,36 @@ const MIN_REFETCH_DISTANCE_M = Math.max(150, AUTO_FETCH_RADIUS_M / 4);
 
 let lastFetchedCenter = { lat: map.getCenter().lat, lon: map.getCenter().lng };
 let moveendTimer = null;
+let privateSitesUpdatedTimer = null;
 let fetchSeq = 0;
+let mapFetchAbortController = null;
+let shapesFetchAbortController = null;
 const lokalitetsstatus = document.getElementById('map-sites-status');
+
+function createFetchSignal(kind) {
+  if (kind === 'shapes') {
+    if (shapesFetchAbortController) shapesFetchAbortController.abort();
+    shapesFetchAbortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    return shapesFetchAbortController ? shapesFetchAbortController.signal : undefined;
+  }
+  if (mapFetchAbortController) mapFetchAbortController.abort();
+  mapFetchAbortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  return mapFetchAbortController ? mapFetchAbortController.signal : undefined;
+}
+
+function abortActiveMapFetches() {
+  if (mapFetchAbortController) {
+    mapFetchAbortController.abort();
+    mapFetchAbortController = null;
+  }
+  if (shapesFetchAbortController) {
+    shapesFetchAbortController.abort();
+    shapesFetchAbortController = null;
+  }
+  clearTimeout(moveendTimer);
+  clearTimeout(privateSitesUpdatedTimer);
+  clearTimeout(renderSitesTimer);
+}
 
 map.on('moveend', handleMapMoveEnd);
 
@@ -1523,6 +1593,8 @@ async function hentFormerForSynligeEgneLokaliteter(liste, seq) {
   if (!mangler.length) return false;
   mangler.forEach((sid) => privateShapeFetchedIds.add(sid));
 
+  const signal = createFetchSignal('shapes');
+
   try {
     const qs = new URLSearchParams({
       north: north.toFixed(5),
@@ -1531,7 +1603,7 @@ async function hentFormerForSynligeEgneLokaliteter(liste, seq) {
       west: west.toFixed(5),
       ids: mangler.join(','),
     });
-    const resp = await fetch(`/api/private-site-shapes?${qs.toString()}`);
+    const resp = await fetch(`/api/private-site-shapes?${qs.toString()}`, signal ? { signal } : undefined);
     if (!resp.ok) {
       mangler.forEach((sid) => privateShapeFetchedIds.delete(sid));
       return false;
@@ -1547,18 +1619,21 @@ async function hentFormerForSynligeEgneLokaliteter(liste, seq) {
     if (oppdatert) {
       lagrePrivateFormerTilCache();
     }
-    if (oppdatert && seq === fetchSeq) {
-      renderSites(hentAlleEgnePrivateLokaliteter({ tillatUbekreftetRadius: true }), { fitToBounds: false });
+    if (oppdatert && seq === fetchSeq && !(signal && signal.aborted)) {
+      scheduleRenderSites(hentAlleEgnePrivateLokaliteter({ tillatUbekreftetRadius: true }), { fitToBounds: false });
     }
     return oppdatert;
-  } catch (_) {
+  } catch (err) {
     mangler.forEach((sid) => privateShapeFetchedIds.delete(sid));
+    if (err && err.name === 'AbortError') return false;
     // Best-effort: ved feil vises fortsatt punkt og nøyaktighet fra cachen
     return false;
   }
 }
 
 async function hentOgTegnLokaliteter(center, seq) {
+  const signal = createFetchSignal('sites');
+
   if (onlyOwnPrivateSites) {
     // For ikke-fugl vises kun egne private lokaliteter — unngå unødige bbox-kall mot AO.
     if (hasActiveAoLogin() && !hasFreshPrivateSitesCache()) {
@@ -1571,12 +1646,12 @@ async function hentOgTegnLokaliteter(center, seq) {
         if (seq === fetchSeq) lokalitetsstatus?.replaceChildren();
       }
     }
-    if (seq !== fetchSeq) return;
+    if (seq !== fetchSeq || (signal && signal.aborted)) return;
     const kanHenteFormer = !isOfflineMode() && map.getZoom() >= 12;
     const egne = hentAlleEgnePrivateLokaliteter({ tillatUbekreftetRadius: !kanHenteFormer });
     const hentetNye = kanHenteFormer ? await hentFormerForSynligeEgneLokaliteter(egne, seq) : false;
-    if (!hentetNye && seq === fetchSeq) {
-      renderSites(hentAlleEgnePrivateLokaliteter({ tillatUbekreftetRadius: true }), { fitToBounds: false });
+    if (!hentetNye && seq === fetchSeq && !(signal && signal.aborted)) {
+      scheduleRenderSites(hentAlleEgnePrivateLokaliteter({ tillatUbekreftetRadius: true }), { fitToBounds: false });
     }
     return;
   }
@@ -1587,22 +1662,29 @@ async function hentOgTegnLokaliteter(center, seq) {
     .map((site) => ({ ...site, isMine: true, isPrivate: true }));
   lokalitetsstatus?.replaceChildren(t('map.fetching_sites'));
   try {
-    const { sites: bboxSites } = await fetchLocationsWithNetworkMode(center.lat, center.lng, AUTO_FETCH_RADIUS_M, {
-      ensureTokens: ensureAoPrivateSites, fetchOnline: fetchAoSitesCached, persistOpportunistic: true,
+    const fetchResult = await fetchLocationsWithNetworkMode(center.lat, center.lng, AUTO_FETCH_RADIUS_M, {
+      ensureTokens: ensureAoPrivateSites,
+      fetchOnline: (lat, lon, radius) => fetchAoSitesCached(lat, lon, radius, signal ? { signal } : {}),
+      persistOpportunistic: true,
       onCachedSites(cachedSites) {
-        if (seq !== fetchSeq) return;
+        if (seq !== fetchSeq || (signal && signal.aborted)) return;
         // Eiendomsmerking i offline-lageret kan være fra en tidligere konto.
         const offentlige = cachedSites.filter((site) => !site.isMine && !isOthersPrivateSite(site));
         const lokale = mergeCachedSites(offentlige, egneLokaliteter());
         if (lokale.length === 0) return;
-        renderSites(lokale, { fitToBounds: false });
+        scheduleRenderSites(lokale, { fitToBounds: false });
         lokalitetsstatus?.replaceChildren();
       },
     }).catch((feil) => {
+      if ((feil && feil.name === 'AbortError') || (signal && signal.aborted)) {
+        return { sites: [], aborted: true };
+      }
       if (!egneLokaliteter().length) throw feil;
       return { sites: [] };
     });
-    if (seq !== fetchSeq || (!bboxSites.length && !egneLokaliteter().length)) return;
+    if (fetchResult.aborted || seq !== fetchSeq || (signal && signal.aborted)) return;
+    const bboxSites = fetchResult.sites || [];
+    if (!bboxSites.length && !egneLokaliteter().length) return;
 
     const merged = mergeAoSitesWithPrivateCache(
       mergeCachedSites(egneLokaliteter(), bboxSites),
@@ -1610,7 +1692,7 @@ async function hentOgTegnLokaliteter(center, seq) {
       sizeMeters,
       hideOthersPrivateInMap ? { includeOthersPrivate: false } : {},
     );
-    renderSites(merged, { fitToBounds: false });
+    scheduleRenderSites(merged, { fitToBounds: false });
   } finally {
     if (seq === fetchSeq) lokalitetsstatus?.replaceChildren();
   }
@@ -1622,6 +1704,7 @@ if (!isOfflineMode() && (!onlyOwnPrivateSites || hasActiveAoLogin())) {
   const startCenter = map.getCenter();
   lastFetchedCenter = { lat: startCenter.lat, lon: startCenter.lng };
   hentOgTegnLokaliteter(startCenter, ++fetchSeq).catch((e) => {
+    if (e && e.name === 'AbortError') return;
     console.warn('Kunne ikke hente lokaliteter ved kartoppstart:', e);
   });
 }
@@ -1636,7 +1719,10 @@ window.addEventListener('ao:private-sites-updated', () => {
       labelMarkers.splice(i, 1);
     }
   }
-  hentOgTegnLokaliteter(map.getCenter(), ++fetchSeq).catch(() => {});
+  clearTimeout(privateSitesUpdatedTimer);
+  privateSitesUpdatedTimer = setTimeout(() => {
+    hentOgTegnLokaliteter(map.getCenter(), ++fetchSeq).catch(() => {});
+  }, 120);
 });
 
 function lagreSistKartSenter() {
@@ -1648,8 +1734,14 @@ function lagreSistKartSenter() {
   } catch (e) {}
 }
 
-window.addEventListener('pagehide', lagreSistKartSenter);
-window.addEventListener('beforeunload', lagreSistKartSenter);
+window.addEventListener('pagehide', () => {
+  abortActiveMapFetches();
+  lagreSistKartSenter();
+});
+window.addEventListener('beforeunload', () => {
+  abortActiveMapFetches();
+  lagreSistKartSenter();
+});
 
 function handleMapMoveEnd() {
   lagreSistKartSenter();
@@ -1657,9 +1749,6 @@ function handleMapMoveEnd() {
   clearTimeout(moveendTimer);
   moveendTimer = setTimeout(async () => {
     const center = map.getCenter();
-    if (onlyOwnPrivateSites && !isOfflineMode()) {
-      hentFormerForSynligeEgneLokaliteter(hentAlleEgnePrivateLokaliteter(), fetchSeq);
-    }
     const moved = haversine(lastFetchedCenter.lat, lastFetchedCenter.lon, center.lat, center.lng);
     if (moved != null && moved < MIN_REFETCH_DISTANCE_M) return;
 
@@ -1691,6 +1780,7 @@ function handleMapMoveEnd() {
     try {
       await hentOgTegnLokaliteter(center, seq);
     } catch (e) {
+      if (e && e.name === 'AbortError') return;
       if (isHybridMode()) {
         try {
           const offlineSites = await getOfflineLocationsInBounds(createCenteredBounds(center.lat, center.lng, AUTO_FETCH_RADIUS_M * 2, AUTO_FETCH_RADIUS_M * 2));
@@ -1824,8 +1914,6 @@ function addNewSiteMarker(name, lat, lon, siteId) {
   const marker = L.marker([lat, lon], { icon: L.icon({ iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-blue.png', shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png', iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34], shadowSize: [41, 41] }) }).addTo(map);
   marker._siteId = siteId != null ? String(siteId) : null;
   marker.bindTooltip(`★ ${escapeHtml(name)}`, { permanent: true, direction: 'top', className: 'site-label mine-label', offset: [0, -35] });
-  if (!visNavn(visning)) marker.closeTooltip();
-  marker.on('add', () => { if (!visNavn(visning)) marker.closeTooltip(); });
   labelMarkers.push(marker);
   marker.bindPopup(`<strong>★ ${escapeHtml(name)}</strong><br><em>${t('map.just_created')}</em>`);
 }
