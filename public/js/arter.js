@@ -49,7 +49,7 @@ import {
   updateCreateSiteBtnVisibility,
   initCreateSite,
 } from './location.js?v=v1.75.5';
-import { renderObservations } from './observations.js?v=0.17.5';
+import { renderObservations } from './observations.js?v=0.17.7';
 import { samleFunnPerLokalitet } from './funn-kart.js';
 import { getVisitTimeSpan, isVisitLocked, visitExists, findOpenVisitId } from './visits.js';
 import { apneGruppeRedigering, lagreVentendeKartvalg, hentOgFjernVentendeKartvalg } from './gruppe-redigering.js?v=v1.75.5';
@@ -60,8 +60,8 @@ import {
   renderResults,
   chooseItem,
   updateSubtaxaCheckboxState,
-} from './species-search.js?v=0.17.5';
-import { commitObservation, renderActivityPills } from './observation-commit.js?v=0.17.5';
+} from './species-search.js?v=0.17.7';
+import { commitObservation, renderActivityPills } from './observation-commit.js?v=0.17.7';
 import {
   handleCopyAndOpen,
   handleCopyAo3,
@@ -70,7 +70,7 @@ import {
   oppdaterAoKoHint,
   aoSendingPagar,
   syncAo3PendingConfirmBanner,
-} from './export-operations.js?v=0.17.5';
+} from './export-operations.js?v=0.17.7';
 import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.3.3';
 import { openShareDialog } from './share.js';
 import { initAutocomplete } from './autocomplete.js?v=v1.75.5';
@@ -81,15 +81,15 @@ import {
   isOfflineMode,
   syncNetworkModeToServiceWorker,
   getAllOfflineLocations,
-} from './offline-db.js?v=0.17.5';
+} from './offline-db.js?v=0.17.7';
 import { hentAoMeldinger, totalAoMeldinger } from './ao-messages.js?v=v1.75.5';
 import { checkRarity } from './rarity.js';
 import { fyllArtsgruppeSkjema, artsgruppeVisningsnavn } from './gruppe-skjema.js?v=v1.75.5';
 import { initArtsgruppeVelger, urlForArtsgruppe } from './species-group-nav.js?v=0.16.6';
 import { getActiveSearchGroupIds } from './species-group-prefs.js?v=0.10.0';
-import { initTale } from './tale.js?v=0.17.5';
-import { initFeltLayout } from './felt-layout.js?v=0.17.5';
-import { initOnboardingTour } from './onboarding-tour.js?v=0.17.5';
+import { initTale } from './tale.js?v=0.17.7';
+import { initFeltLayout } from './felt-layout.js?v=0.17.7';
+import { initOnboardingTour } from './onboarding-tour.js?v=0.17.7';
 import { hentAktivFellestur, forlatFellestur } from './fellestur-client.js';
 import { lastSpeil } from './fellestur-sync.js';
 import { lukkInnhentetListe } from './arbeidsliste-lokal.js';
