@@ -19,29 +19,71 @@ const MAX_SIDE = 1600;
 // Eksportert fordi «Tidligere sendt» trenger nøyaktig samme nedskalering når et
 // bilde legges på et allerede publisert funn, uten å trenge resten av velgeren.
 // Et Z9-bilde er 40–60 MB; uten dette ville det gått rått gjennom JSON-bodyen.
-export function downscaleImage(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        let { width, height } = img;
-        if (width > MAX_SIDE || height > MAX_SIDE) {
-          if (width > height) { height = Math.round(height * MAX_SIDE / width); width = MAX_SIDE; }
-          else { width = Math.round(width * MAX_SIDE / height); height = MAX_SIDE; }
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', 0.85));
-      };
+function computeScaledSize(width, height) {
+  let w = width;
+  let h = height;
+  if (w > MAX_SIDE || h > MAX_SIDE) {
+    if (w > h) {
+      h = Math.round(h * MAX_SIDE / w);
+      w = MAX_SIDE;
+    } else {
+      w = Math.round(w * MAX_SIDE / h);
+      h = MAX_SIDE;
+    }
+  }
+  return { width: w, height: h };
+}
+
+function drawAndExportJpeg(source, srcWidth, srcHeight) {
+  const { width, height } = computeScaledSize(srcWidth, srcHeight);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  try {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Kunne ikke lese bildet');
+    ctx.drawImage(source, 0, 0, width, height);
+    return canvas.toDataURL('image/jpeg', 0.85);
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
+async function loadImageViaObjectUrl(file) {
+  const objectUrl = URL.createObjectURL(file);
+  const img = new Image();
+  try {
+    await new Promise((resolve, reject) => {
+      img.onload = () => resolve();
       img.onerror = () => reject(new Error('Kunne ikke lese bildet'));
-      img.src = reader.result;
-    };
-    reader.onerror = () => reject(new Error('Kunne ikke lese filen'));
-    reader.readAsDataURL(file);
-  });
+      img.src = objectUrl;
+    });
+    return drawAndExportJpeg(img, img.naturalWidth || img.width, img.naturalHeight || img.height);
+  } finally {
+    img.onload = null;
+    img.onerror = null;
+    img.src = '';
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+export async function downscaleImage(file) {
+  if (typeof createImageBitmap === 'function') {
+    let bitmap = null;
+    try {
+      bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      return drawAndExportJpeg(bitmap, bitmap.width, bitmap.height);
+    } catch {
+      // Fall tilbake til objectURL + <img> dersom nettlesaren avviser opsjonane eller formatet
+    } finally {
+      if (bitmap && typeof bitmap.close === 'function') {
+        try { bitmap.close(); } catch { /* Ignorer */ }
+      }
+      bitmap = null;
+    }
+  }
+  return loadImageViaObjectUrl(file);
 }
 
 /**

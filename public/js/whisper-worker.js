@@ -506,8 +506,27 @@ async function runTranscription(audio, options = {}, onProgress, onLifecycle = n
       }
     }
 
-    // Dersom eksperimentell WebGPU gav tom eller degenerert utdata, fall automatisk tilbake til WASM q8
+    // Dersom eksperimentell WebGPU gav tom eller degenerert utdata, fall automatisk tilbake til WASM q8.
+    // Når hovudtråden ber om delegert fallback (delegateWasmFallback), returnerer me eit flagg
+    // slik at WebGPU-workeren kan terminérast og frigjera GPU-bufferar før WASM q8 lastast i ein fersk worker.
     if (device === 'webgpu' && isDegenerateTranscript(text)) {
+      if (options?.delegateWasmFallback) {
+        console.warn('[Kryss Tale] WebGPU gav tom/ugyldig utdata — bed hovudtråden om å starta fersk WASM q8-worker.');
+        warmedUp = true;
+        const endedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        return {
+          text: '',
+          device,
+          dtype,
+          numThreads,
+          crossOriginIsolated: activeCrossOriginIsolated,
+          hasSharedArrayBuffer: activeHasSharedArrayBuffer,
+          sessionReused,
+          sessionLoadCount,
+          fallbackToWasm: true,
+          durationMs: Math.max(0, Math.round(endedAt - startedAt)),
+        };
+      }
       console.warn('[Kryss Tale] WebGPU gav tom/ugyldig utdata — fell automatisk tilbake til WASM q8.');
       const wasmInfo = await ensureTranscriber(onProgress, 'wasm', '', onLifecycle);
       transcriber = wasmInfo.transcriber;

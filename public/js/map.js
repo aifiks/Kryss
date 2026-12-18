@@ -1333,10 +1333,15 @@ function createSharedPinIcon(fill, stroke) {
   });
 }
 
+const SHARED_SITE_COLORS = {
+  green: { fill: '#22c55e', stroke: '#14532d' }, // Ålmen fuglelokalitet: grøn
+  darkGreen: { fill: '#15803d', stroke: '#052e16' }, // Superlokalitet: mørkegrøn
+  yellow: { fill: '#eab308', stroke: '#713f12' }, // Privat lokalitet: gul
+};
 const SHARED_PIN_ICONS = {
-  green: createSharedPinIcon('#22c55e', '#14532d'), // Ålmen fuglelokalitet: grøn
-  darkGreen: createSharedPinIcon('#15803d', '#052e16'), // Superlokalitet: mørkegrøn
-  yellow: createSharedPinIcon('#eab308', '#713f12'), // Privat lokalitet: gul
+  green: createSharedPinIcon(SHARED_SITE_COLORS.green.fill, SHARED_SITE_COLORS.green.stroke),
+  darkGreen: createSharedPinIcon(SHARED_SITE_COLORS.darkGreen.fill, SHARED_SITE_COLORS.darkGreen.stroke),
+  yellow: createSharedPinIcon(SHARED_SITE_COLORS.yellow.fill, SHARED_SITE_COLORS.yellow.stroke),
 };
 const SHARED_POLYGON_ANCHOR_ICON = L.divIcon({
   className: 'site-polygon-anchor',
@@ -1480,16 +1485,16 @@ function renderSites(sitesToRender, { fitToBounds = false, force = false } = {})
 
       let polygonColor, strokeColor, pinIcon;
       if (site.isSuper) {
-        polygonColor = '#15803d'; // Superlokalitet: mørkegrøn
-        strokeColor = '#052e16';
+        polygonColor = SHARED_SITE_COLORS.darkGreen.fill; // Superlokalitet: mørkegrøn
+        strokeColor = SHARED_SITE_COLORS.darkGreen.stroke;
         pinIcon = SHARED_PIN_ICONS.darkGreen;
       } else if (isPrivate || isMine) {
-        polygonColor = '#eab308'; // Privat lokalitet: gul
-        strokeColor = '#713f12';
+        polygonColor = SHARED_SITE_COLORS.yellow.fill; // Privat lokalitet: gul
+        strokeColor = SHARED_SITE_COLORS.yellow.stroke;
         pinIcon = SHARED_PIN_ICONS.yellow;
       } else {
-        polygonColor = '#22c55e'; // Ålmen fuglelokalitet: grøn
-        strokeColor = '#14532d';
+        polygonColor = SHARED_SITE_COLORS.green.fill; // Ålmen fuglelokalitet: grøn
+        strokeColor = SHARED_SITE_COLORS.green.stroke;
         pinIcon = SHARED_PIN_ICONS.green;
       }
 
@@ -1803,6 +1808,7 @@ window.addEventListener('ao:private-sites-updated', () => {
     const m = labelMarkers[i];
     if (m && m._siteId && !gyldigeIder.has(m._siteId)) {
       manuallyPlacedSiteIds.delete(m._siteId);
+      if (m._radiusLayer) map.removeLayer(m._radiusLayer);
       map.removeLayer(m);
       labelMarkers.splice(i, 1);
     }
@@ -1997,10 +2003,23 @@ function showPanelStatus(msg, isError) {
   panelStatus.style.color = isError ? '#ef4444' : '#22c55e';
 }
 
-function addNewSiteMarker(name, lat, lon, siteId) {
+function addNewSiteMarker(name, lat, lon, siteId, accuracyM = 0) {
   if (siteId != null) manuallyPlacedSiteIds.add(String(siteId));
-  const marker = L.marker([lat, lon], { icon: L.icon({ iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-blue.png', shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png', iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34], shadowSize: [41, 41] }) }).addTo(map);
+  // Nyoppretta privat lokalitet skal bruka same gule nål og radiussirkel som andre private lokalitetar
+  const marker = L.marker([lat, lon], { icon: SHARED_PIN_ICONS.yellow }).addTo(map);
   marker._siteId = siteId != null ? String(siteId) : null;
+  if (accuracyM > 0) {
+    marker._radiusLayer = L.circle([lat, lon], {
+      pane: 'siteRadiusPane',
+      radius: accuracyM,
+      color: SHARED_SITE_COLORS.yellow.stroke,
+      weight: 2,
+      opacity: 0.85,
+      fillColor: SHARED_SITE_COLORS.yellow.fill,
+      fillOpacity: 0,
+      dashArray: '5 5',
+    }).addTo(map);
+  }
   marker.bindTooltip(`★ ${escapeHtml(name)}`, { permanent: true, direction: 'top', className: 'site-label mine-label', offset: [0, -35] });
   labelMarkers.push(marker);
   marker.bindPopup(`<strong>★ ${escapeHtml(name)}</strong><br><em>${t('map.just_created')}</em>`);
@@ -2021,17 +2040,41 @@ if (createBtn) createBtn.addEventListener('click', async () => {
     const loggedIn = await ensureAoTokens();
     if (!loggedIn) { showPanelStatus(t('map.create_login_failed'), true); createBtn.disabled = false; return; }
     showPanelStatus(t('map.create_site.creating'), false);
-    const result = await createAoSite(name, latlng.lat, latlng.lng, parseInt(accuracySelect.value));
+    const accuracyM = parseInt(accuracySelect.value, 10) || 0;
+    const result = await createAoSite(name, latlng.lat, latlng.lng, accuracyM);
     if (result.success) {
       showPanelStatus(result.message || t('map.create_site.created'), false);
       if (dropMarker) { map.removeLayer(dropMarker); dropMarker = null; }
       removeAccuracyCircle();
       stedsnavnForslag.tom();
-      addNewSiteMarker(name, latlng.lat, latlng.lng, result.siteId);
+      const newSiteId = (result.siteId > 0 || result.pending) ? result.siteId : null;
+      const newSiteGeo = {
+        lat: latlng.lat,
+        lon: latlng.lng,
+        isMine: true,
+        isPrivate: true,
+        isSuper: false,
+        ...(accuracyM > 0 ? { acc: accuracyM } : {}),
+      };
+      if (newSiteId != null) renderedSiteGeoById.set(String(newSiteId), newSiteGeo);
+      renderedSiteGeoByName.set(String(name).trim().toLowerCase(), newSiteGeo);
+      addNewSiteMarker(name, latlng.lat, latlng.lng, result.siteId, accuracyM);
       if (!result.pending) {
-        saveOpportunisticOfflineLocations([{ id: result.siteId > 0 ? result.siteId : undefined, name, lat: latlng.lat, lon: latlng.lng, isMine: true, isPrivate: true }]).catch(() => {});
+        saveOpportunisticOfflineLocations([{
+          id: result.siteId > 0 ? result.siteId : undefined,
+          name,
+          lat: latlng.lat,
+          lon: latlng.lng,
+          isMine: true,
+          isPrivate: true,
+          ...(accuracyM > 0 ? { acc: accuracyM } : {}),
+          raw: {
+            isPrivate: true,
+            ...(accuracyM > 0 ? { accuracy: accuracyM } : {}),
+          },
+        }]).catch(() => {});
       }
-      setTimeout(() => selectLocation(name, (result.siteId > 0 || result.pending) ? result.siteId : null, true), 1500);
+      setTimeout(() => selectLocation(name, newSiteId, true, newSiteGeo), 1500);
     } else {
       showPanelStatus(result.message || result.error || t('location.create_unknown_error'), true);
       createBtn.disabled = false;
