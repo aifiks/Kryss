@@ -329,7 +329,6 @@ function initMap(centerPosition) {
     maxZoom: 19,
     zoomControl: false,
     attributionControl: false,
-    preferCanvas: true,
   }).setView([centerLat, centerLon], initialZoom);
 
   if (L.control && typeof L.control.attribution === 'function') {
@@ -964,12 +963,14 @@ if (typeof navigator !== 'undefined' && 'geolocation' in navigator && typeof nav
     { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },
   );
 
-  window.addEventListener('beforeunload', () => {
+  const clearMapGpsWatch = () => {
     if (mapGpsWatchId !== null) {
       navigator.geolocation.clearWatch(mapGpsWatchId);
       mapGpsWatchId = null;
     }
-  });
+  };
+  window.addEventListener('pagehide', clearMapGpsWatch);
+  window.addEventListener('beforeunload', clearMapGpsWatch);
 }
 
 let gpsToggleTarget = 'gps'; // 'gps' | 'site'
@@ -1282,6 +1283,20 @@ let lastRenderedCount = 0;
 let renderSitesTimer = null;
 let pendingRenderSites = null;
 let pendingRenderOptions = null;
+let isMapMoving = false;
+let deferredRenderAfterMove = null;
+
+map.on('movestart', () => {
+  isMapMoving = true;
+});
+map.on('moveend', () => {
+  isMapMoving = false;
+  if (deferredRenderAfterMove) {
+    const { sitesToRender: nextSites, options: nextOptions } = deferredRenderAfterMove;
+    deferredRenderAfterMove = null;
+    renderSites(nextSites, nextOptions);
+  }
+});
 
 function computeSitesRenderSignature(sitesToRender) {
   if (!Array.isArray(sitesToRender)) return 'none';
@@ -1312,6 +1327,11 @@ function scheduleRenderSites(sitesToRender, options = {}, delayMs = 120) {
     pendingRenderSites = null;
     pendingRenderOptions = null;
     renderSitesTimer = null;
+    // Ikkje riv ned/bygg opp laga midt under drag eller inertia-animasjon
+    if (isMapMoving) {
+      deferredRenderAfterMove = { sitesToRender: nextSites, options: nextOptions };
+      return;
+    }
     renderSites(nextSites, nextOptions);
   }, delayMs);
 }
@@ -1321,7 +1341,7 @@ function scheduleRenderSites(sitesToRender, options = {}, delayMs = 120) {
 window.addEventListener('ao_egne_lokaliteter', (e) => {
   const egne = (e.detail?.sites || []).map((s) => ({ ...s, isMine: true }));
   if (!egne.length) return;
-  const baseList = pendingRenderSites || currentRenderedSites;
+  const baseList = pendingRenderSites || deferredRenderAfterMove?.sitesToRender || currentRenderedSites;
   const egneById = new Map(egne.map((s) => [s.id, s]));
   const merged = baseList.map((s) => (egneById.has(s.id) ? { ...s, ...egneById.get(s.id) } : s));
   const finnes = new Set(merged.map((s) => s.id));
@@ -1334,6 +1354,7 @@ function renderSites(sitesToRender, { fitToBounds = false, force = false } = {})
   renderSitesTimer = null;
   pendingRenderSites = null;
   pendingRenderOptions = null;
+  deferredRenderAfterMove = null;
 
   const signature = computeSitesRenderSignature(sitesToRender);
   if (!force && !fitToBounds && signature === lastRenderedSignature) {
