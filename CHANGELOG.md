@@ -1,5 +1,12 @@
 # Endringslogg – Kryss
 
+## [0.17.5] - 2026-12-18
+### Endra
+- **Gjennomsiktig fyll på radiuslokalitetar:** Radiuslokalitetar på både fullskjermkartet og minikartet har no heilt gjennomsiktig fyll (`fillOpacity: 0`) slik at bakgrunnskartet kjem tydeleg fram, medan sentersirkel, ytre stiplet linje og trykkflata inni sirkelen er uendra.
+- **Plassering av «Lastar lokalitetar»-indikatoren:** Flytta «Lastar lokalitetar» til rett under lokalitetsboksen øvst i minikartet med fast overlegg og `pointer-events: none`, slik at indikatoren korkje forskyver innhaldet eller blokkerer trykk og panorering på kartet.
+### Retta
+- **Meir responsivt minitastatur på mobil:** Minitastaturet registrerer no bokstavar og slettetast direkte på `pointerdown` med fleirfingerstøtte, nærmaste-tast-treff i mellomromma mellom tastane og utan unødvendig nyoppteikning av minikartet ved kvart tastetrykk, slik at rask tommelskriving ikkje lenger mister trykk.
+
 ## [0.17.4] - 2026-12-18
 ### Retta
 - **Skjerma artar gir ikkje lenger konfetti eller varseltrekant:** Meldingar om at «funn skjermes» frå Artsobservasjonar (t.d. hønsehauk på Bømlo) blir no viste som blå informasjonsboks under søkjefeltet i staden for å bli rekna som gul-trekant-art. Dermed utløyser dei ikkje lenger konfetti ved registrering eller gul varseltrekant (`⚠️`) i rapporteringslista, òg for tidlegare cacha eller registrerte funn.

@@ -945,9 +945,9 @@ body.layout-tommel.page-report[data-hand="left"] .felt-mini-map-toast {
 
 body.layout-tommel.page-report .felt-mini-map-spinner {
   position: absolute;
-  top: 50%;
+  top: 45px;
   left: 50%;
-  transform: translate(-50%, -50%);
+  transform: translateX(-50%);
   z-index: 1005;
   display: inline-flex;
   align-items: center;
@@ -965,6 +965,10 @@ body.layout-tommel.page-report .felt-mini-map-spinner {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.34);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
+}
+
+body.layout-tommel.page-report .felt-mini-map-toast:not([hidden]) + .felt-mini-map-spinner {
+  top: 72px;
 }
 
 body.layout-tommel.page-report .felt-mini-map-spinner[hidden] {
@@ -1292,12 +1296,12 @@ body.layout-tommel.page-report .felt-mini-map-card[data-site-color="#eab308"] .f
 
 @keyframes felt-site-shape-breathe {
   0%, 100% {
-    fill-opacity: 0.08;
+    fill-opacity: 0;
     stroke-opacity: 0.64;
     stroke-width: 2px;
   }
   50% {
-    fill-opacity: 0.17;
+    fill-opacity: 0;
     stroke-opacity: 0.84;
     stroke-width: 2.5px;
   }
@@ -1305,12 +1309,12 @@ body.layout-tommel.page-report .felt-mini-map-card[data-site-color="#eab308"] .f
 
 @keyframes felt-site-shape-breathe-yellow {
   0%, 100% {
-    fill-opacity: 0.12;
+    fill-opacity: 0;
     stroke-opacity: 0.72;
     stroke-width: 2.2px;
   }
   50% {
-    fill-opacity: 0.25;
+    fill-opacity: 0;
     stroke-opacity: 0.92;
     stroke-width: 2.9px;
   }
@@ -3246,6 +3250,11 @@ body.layout-tommel.page-report[data-hand="left"] .felt-kb-size-group {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .felt-kb-row {
@@ -3253,6 +3262,7 @@ body.layout-tommel.page-report[data-hand="left"] .felt-kb-size-group {
   min-height: 0;
   display: flex;
   gap: 3px;
+  touch-action: none;
 }
 
 .felt-kb-key {
@@ -3270,10 +3280,15 @@ body.layout-tommel.page-report[data-hand="left"] .felt-kb-size-group {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  touch-action: manipulation;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-.felt-kb-key:active {
+.felt-kb-key:active,
+.felt-kb-key.is-pressed {
   background: var(--felt-warm-soft);
   border-color: var(--felt-warm);
   color: var(--felt-warm);

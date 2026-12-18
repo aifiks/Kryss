@@ -122,6 +122,14 @@ describe('Map features: default OSM, dynamic attribution, zoom 15, and GPS recen
     expect(mapJs).toContain('function syncTopLeftBannersPosition()');
     expect(mapJs).toContain('requestAnimationFrame(syncTopLeftBannersPosition);');
   });
+
+  it('10. gjer fyllet på radiuslokalitetar heilt gjennomsiktig med fillOpacity: 0 (ikkje fill: false)', () => {
+    const radiusMatch = mapJs.match(/const radiusCircle = L\.circle\([\s\S]*?\)\.addTo\(siteShapesGroup\)/);
+    expect(radiusMatch).not.toBeNull();
+    expect(radiusMatch[0]).toContain('fillOpacity: 0');
+    expect(radiusMatch[0]).not.toContain('fill: false');
+    expect(radiusMatch[0]).toContain('fillColor: polygonColor');
+  });
 });
 
 
