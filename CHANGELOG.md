@@ -1,5 +1,10 @@
 # Endringslogg – Kryss
 
+## [0.25.2] - 2026-12-18
+### Endra
+- **Fleire aktivitetar som i AO3:** Sorterte aktivitetslista i same rekkjefølgje som i Artsobservasjoner og la til gruppeoverskriftene (Sikker reproduksjon, Sannsynleg reproduksjon, Mogleg reproduksjon, Stasjonær, Trekkjande/migrerande, Spor og Daud).
+- **Ingen duplikate snøggknappar:** Hindra at same aktivitet kan veljast eller leggjast til fleire gonger i innstillingane for snøggknappar, og når du legg til ein ny knapp blir den høgaste ubrukte aktiviteten i lista vald automatisk.
+
 ## [0.25.1] - 2026-12-18
 ### Endra
 - **Aktivitetssnøggknappar:** Flytta +-knappen inn heilt til høgre i kvar aktivitetsrad, slik at han rullar med når knappane fyller opp rada.

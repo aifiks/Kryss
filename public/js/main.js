@@ -1826,6 +1826,7 @@ async function init() {
       const opt = document.createElement('option');
       opt.value = a.value;
       opt.dataset.canonicalLabel = a.label;
+      if (a.group) opt.dataset.activityGroup = a.group;
       opt.textContent = activityDisplayName(a.label);
       if (a.selected) opt.selected = true;
       dom.activitySelect.appendChild(opt);

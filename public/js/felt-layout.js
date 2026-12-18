@@ -5514,6 +5514,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
             const opt = document.createElement('option');
             opt.value = a.value;
             opt.dataset.canonicalLabel = a.label;
+            if (a.group) opt.dataset.activityGroup = a.group;
             opt.textContent = activityDisplayName(a.label);
             sel.appendChild(opt);
           });
@@ -5528,19 +5529,29 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       value: opt.value,
       canonical: opt.dataset?.canonicalLabel || activityBokmalName((opt.textContent || '').trim()),
       label: opt.textContent?.trim() || '',
+      group: opt.dataset?.activityGroup || '',
     }));
 
+    let lastGroup = '';
     const html = `
       <div class="felt-option-list" id="felt-all-activities-list">
         ${options
-          .map(
-            (o) => `
+          .map((o) => {
+            let heading = '';
+            if (o.group && o.group !== lastGroup) {
+              lastGroup = o.group;
+              const groupKey = `felt.activity.group.${o.group}`;
+              const groupLabel = t(groupKey);
+              if (groupLabel && groupLabel !== groupKey) {
+                heading = `<div class="felt-option-group-head" data-act-group="${escapeHtml(o.group)}">${escapeHtml(groupLabel)}</div>`;
+              }
+            }
+            return `${heading}
               <button type="button" class="felt-option-btn" data-act-idx="${o.idx}" data-act-val="${escapeHtml(o.value)}" data-act-nb="${escapeHtml(o.canonical)}">
                 <span>${escapeHtml(o.label)}</span>
                 <span class="felt-option-sub">→</span>
-              </button>
-            `
-          )
+              </button>`;
+          })
           .join('')}
       </div>
     `;
