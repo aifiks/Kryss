@@ -18,7 +18,7 @@ import {
 } from './species_offline.js?v=v1.75.5';
 import { speciesDisplayName, loadNynorskArtsnavn, isNynorsk } from './storage.js?v=v1.75.5';
 import { sjeldenhetsgruppe } from './species-matcher.js?v=v1.75.5';
-import { getCachedRarity, resolveRarityDate } from './rarity.js';
+import { getCachedRarity, normalizeRarityMessages, resolveRarityDate } from './rarity.js';
 import { isOfflineMode as isAppOfflineMode } from './offline-db.js';
 import { t } from './i18n.js?v=v1.75.5';
 import { getActiveSearchGroupIds } from './species-group-prefs.js?v=0.10.0';
@@ -230,6 +230,12 @@ function createRaritySvg(level) {
   return svg;
 }
 
+function messageLabel(msg, fallback) {
+  if (!msg) return fallback;
+  if (typeof msg === 'string') return msg.trim() || fallback;
+  return String(msg.Header ?? msg.header ?? msg.Body ?? msg.body ?? '').trim() || fallback;
+}
+
 /**
  * Finn sjeldenheitsmerke for ein art i søkelista:
  * 1. Kommune-cache (inkl. negativ cache -> null utan nasjonal fallback)
@@ -245,36 +251,39 @@ export function getSpeciesRarityBadgeInfo(item, state = null) {
   const cached = (taxonId && state && state.currentPlaceId && dateStr)
     ? getCachedRarity(taxonId, state.currentPlaceId, dateStr, state)
     : null;
+  const cachedNorm = cached ? normalizeRarityMessages(cached.warning, cached.information) : null;
 
   if (taxonId && state && state.currentPlaceId) {
     const kommuneEntry = getKommuneCachedEntry(taxonId, state);
     if (kommuneEntry !== undefined) {
-      if (kommuneEntry && kommuneEntry.warning) {
+      if (!kommuneEntry) return null;
+      const kommuneNorm = normalizeRarityMessages(kommuneEntry.warning, kommuneEntry.information);
+      if (kommuneNorm.warning) {
         return {
           level: 'rare',
-          label: kommuneEntry.warning.Header || (nn ? 'Sjeldan art' : 'Sjelden art'),
+          label: messageLabel(kommuneNorm.warning, nn ? 'Sjeldan art' : 'Sjelden art'),
         };
       }
-      if (kommuneEntry && kommuneEntry.information) {
+      if (kommuneNorm.information) {
         return {
           level: 'scarce',
-          label: kommuneEntry.information.Header || (nn ? 'Sparsam art' : 'Sparsom art'),
+          label: messageLabel(kommuneNorm.information, nn ? 'Sparsam art' : 'Sparsom art'),
         };
       }
       return null;
     }
 
-    if (cached && !cached.isStale) {
-      if (cached.warning) {
+    if (cached && !cached.isStale && cachedNorm) {
+      if (cachedNorm.warning) {
         return {
           level: 'rare',
-          label: cached.warning.Header || (nn ? 'Sjeldan art' : 'Sjelden art'),
+          label: messageLabel(cachedNorm.warning, nn ? 'Sjeldan art' : 'Sjelden art'),
         };
       }
-      if (cached.information) {
+      if (cachedNorm.information) {
         return {
           level: 'scarce',
-          label: cached.information.Header || (nn ? 'Sparsam art' : 'Sparsom art'),
+          label: messageLabel(cachedNorm.information, nn ? 'Sparsam art' : 'Sparsom art'),
         };
       }
     }
@@ -287,17 +296,17 @@ export function getSpeciesRarityBadgeInfo(item, state = null) {
     }
   }
 
-  if (cached) {
-    if (cached.warning) {
+  if (cached && cachedNorm) {
+    if (cachedNorm.warning) {
       return {
         level: 'rare',
-        label: cached.warning.Header || (nn ? 'Sjeldan art' : 'Sjelden art'),
+        label: messageLabel(cachedNorm.warning, nn ? 'Sjeldan art' : 'Sjelden art'),
       };
     }
-    if (cached.information) {
+    if (cachedNorm.information) {
       return {
         level: 'scarce',
-        label: cached.information.Header || (nn ? 'Sparsam art' : 'Sparsom art'),
+        label: messageLabel(cachedNorm.information, nn ? 'Sparsam art' : 'Sparsom art'),
       };
     }
   }

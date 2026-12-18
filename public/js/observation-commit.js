@@ -13,6 +13,7 @@ import { isValidPairCount } from './form-state.js?v=v1.75.5';
 import { initRullehint, oppdaterRullehint } from './pill-rullehint.js?v=v1.75.5';
 import { initPillSortering } from './pill-sortering.js';
 import { getCachedPrivateSites } from './api.js?v=v1.75.5';
+import { isSkjermingOnlyMessage } from './rarity.js';
 
 /**
  * Rund et tidspunkt til nærmeste 5 minutter (sekunder nulles). Ville det
@@ -288,9 +289,12 @@ export function commitObservation(state, dom, callbacks) {
   // kun Body) — krev derfor bare at boksen faktisk vises, ikke at header har tekst.
   const rarityHeaderText = dom.rarityWarningHeader ? dom.rarityWarningHeader.textContent : '';
   const rarityBodyText = dom.rarityWarningBody ? dom.rarityWarningBody.textContent : '';
+  const isInfoRarity = dom.rarityWarning?.dataset?.rarityLevel === 'info'
+    || dom.rarityWarning?.classList?.contains('is-info');
   if (dom.rarityWarning && dom.rarityWarning.style.display !== 'none'
-      && dom.rarityWarning.dataset?.rarityLevel !== 'info'
-      && (rarityHeaderText || rarityBodyText)) {
+      && !isInfoRarity
+      && (rarityHeaderText || rarityBodyText)
+      && !isSkjermingOnlyMessage(rarityHeaderText, rarityBodyText)) {
     obs.rarityWarning = {
       header: rarityHeaderText,
       body: rarityBodyText,

@@ -308,3 +308,27 @@ def test_server_endpoints_kommune_and_batch(tmp_path):
         assert s2["status"] == 200
         assert "88" in s2["payload"]["entries"]
         assert "89" not in s2["payload"]["entries"]
+
+
+def test_kommune_and_batch_normalize_skjerming_warning(tmp_path):
+    db = _make_db(tmp_path)
+    _insert_site(db, 601, municipality="Bømlo", areas_csv="4613")
+    ctx = db.get_site_rarity_context(601)
+    week = iso_week_no("2026-06-01")
+    db.set_rarity_entries(
+        ctx["area_key"],
+        week,
+        [(3853, {"Header": "Funn skjermes", "Body": "Hønsehauk"}, None)],
+    )
+
+    kommune_res = api_handlers.get_ao_rarity_kommune(601, date_str="2026-06-01", location_db=db)
+    assert kommune_res["entries"]["3853"] == {
+        "warning": None,
+        "information": {"Header": "Funn skjermes", "Body": "Hønsehauk"},
+    }
+
+    batch_res, _, _ = api_handlers.get_ao_rarity_batch(601, [3853], date_str="2026-06-01", location_db=db)
+    assert batch_res["entries"]["3853"] == {
+        "warning": None,
+        "information": {"Header": "Funn skjermes", "Body": "Hønsehauk"},
+    }

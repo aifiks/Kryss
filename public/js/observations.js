@@ -9,6 +9,7 @@ import { toLocalISOString } from './utils.js';
 import { getObservationVisitKey, setVisitLocked } from './visits.js';
 import { openEditModal } from './edit-modal.js?v=v1.75.5';
 import { isValidPairCount } from './form-state.js?v=v1.60.30';
+import { isSkjermingOnlyMessage } from './rarity.js';
 
 function erParObservasjon(obs) {
   return !!(obs && genderBokmalName(obs.gender || '') === 'I par');
@@ -266,7 +267,9 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
       }
       // Sjeldenhetsvarsel fanget ved registrering — ellers er AOs advarsel
       // usynlig igjen så snart man har gått videre til neste art.
-      if (obs.rarityWarning && (obs.rarityWarning.header || obs.rarityWarning.body)) {
+      if (obs.rarityWarning
+          && (obs.rarityWarning.header || obs.rarityWarning.body)
+          && !isSkjermingOnlyMessage(obs.rarityWarning.header, obs.rarityWarning.body)) {
         const rarityMerke = document.createElement('span');
         rarityMerke.className = 'obs-rarity-badge';
         rarityMerke.textContent = '⚠️';
