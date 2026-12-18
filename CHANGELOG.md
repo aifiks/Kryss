@@ -1,5 +1,48 @@
 # Endringslogg – Kryss
 
+## [0.24.0] - 2026-12-18
+### Lagt til
+- **Samtidig AO2- og AO3-innlogging:** Når du loggar inn med e-postadresse og passord på profilsida, loggar appen deg no inn på både AO3 og AO2 samstundes dersom begge tenestene er oppe. Om AO2 er nede, held AO3-innlogginga fram som før.
+
+## [0.23.0] - 2026-12-18
+### Lagt til
+- **Sprett-opp-vindauge med funn:** Når du vel ein privat lokalitet på «Artsobservasjoner»-sida, opnar appen no eit sprett-opp-vindauge med det same og hentar automatisk antal funn og funnlista for lokaliteten.
+### Endra
+- **Alltid synleg sletteknapp for tom lokalitet:** Når ein lokalitet har 0 funn, visast «Slett tom lokalitet» alltid tydeleg — viss AO2- eller AO3-innlogging manglar, er knappen deaktivert med forklaring og lenkje til profilsida.
+### Retta
+- **Vald lokalitet ved retur frå fullskjermkartet:** Når du trykkjer på ein privat lokalitet i fullskjermkartet med berre private lokalitetar, blir lokaliteten no automatisk vald og opna når du kjem tilbake til «Artsobservasjoner»-sida.
+
+## [0.22.0] - 2026-12-18
+### Lagt til
+- **Sletting av tomme private lokalitetar:** Når du sjekkar funn på ein privat lokalitet på «Artsobservasjoner»-sida og lokaliteten har **0 funn**, får du no knappen **«Slett tom lokalitet»** med tydeleg to-stegs stadfesting før sletting via AO2. Backenden dobbeltsjekkar både at lokaliteten er din og at han framleis er tom før han blir sletta.
+### Endra
+- **Oppdatert notat om lokalitetsstyring:** Teksten i detaljpanelet forklarer no at tomme private lokalitetar kan slettast direkte frå Kryss når du er innlogga på både AO2 og AO3, medan redigering framleis må gjerast på Artsobservasjoner.no.
+
+## [0.21.1] - 2026-12-18
+### Endra
+- **Tok bort sortering på antal observasjonar:** Private lokalitetar blir igjen sorterte alfabetisk etter namn, sidan AO3 ikkje leverer funntal per lokalitet i liste-API-et.
+### Retta
+- **Rett språk på artsnamn:** Funnlista for kvar lokalitet viser no artsnamna på aktivt appspråk (nynorsk eller bokmål) via den lokale artslista.
+
+## [0.21.0] - 2026-12-18
+### Lagt til
+- **Sortering av private lokalitetar:** Du kan no velja mellom **Namn** og **Antal observasjonar** på «Artsobservasjoner»-sida. Trykk på **Antal observasjonar** éin gong til for å snu rekkjefølgja mellom flest (↓) og færrest/tomme (↑). Sjekka funntal blir lagra lokalt per konto og visast direkte i lista.
+
+## [0.20.0] - 2026-12-18
+### Lagt til
+- **Vis funn per lokalitet:** I detaljpanelet for private lokalitetar på «Artsobservasjoner»-sida kan du no trykkja «Vis funn på lokaliteten» for å sjå om lokaliteten er tom eller bla gjennom alle registrerte funn via AO3 (med «Last fleire» og direkte lenkje til kvart funn).
+### Endra
+- **Tydelegare informasjon om sletting:** Notatet i detaljpanelet viser no tydeleg at AO3 ikkje støttar redigering eller sletting av private lokalitetar enno, slik at tomme lokalitetar må slettast på Artsobservasjoner.no (AO2).
+
+## [0.19.1] - 2026-12-18
+### Retta
+- **AO3-lenkje for private lokalitetar:** Lenkja til «Opna på Artsobservasjoner» frå detaljpanelet peikar no til `mobil.artsobservasjoner.no/my-sites` for AO3-lokalitetar.
+
+## [0.19.0] - 2026-12-18
+### Lagt til
+- **Søk og kartvisning for private lokalitetar:** På «Artsobservasjoner»-sida kan du no søkja i dei private lokalitetane dine etter namn eller kommune, og veksla mellom liste og interaktivt kart med polygon og nøyaktigheitssirkel.
+- **Detaljpanel og fullskjermkart:** Vel ein lokalitet i lista eller på kartet for å sjå kommune, koordinatar og nøyaktigheit, og opna ho direkte i fullskjermkartet i Kryss eller hjå Artsobservasjoner.
+
 ## [0.18.1] - 2026-12-18
 ### Retta
 - **Oppretta private lokalitetar kvar som helst i kartet:** Når du trykkjer `+` for å leggja inn ein ny privat lokalitet i fullskjermkartet, går trykk no rett gjennom eksisterande polygon-lokalitetar, radius-sirklar, punktmarkørar, klynger, hjelpelinjer og eigen posisjon. Det gjeld både private og ålmenne lokalitetar, så du kan plassera ny lokalitet kvar som helst utan å velja ein annan lokalitet i staden.

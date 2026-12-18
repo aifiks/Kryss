@@ -471,3 +471,55 @@ def test_ao3_sjeldenhet_skjerming_blir_information(monkeypatch):
     begge = ao3_api.sjekk_ao3_sjeldenhet({'s': 'ok'}, 3901, 300, '2026-06-01')
     assert begge['warning'] == {'Header': 'Ekstremt sjelden', 'Body': 'Krev LRSK-rapport'}
     assert begge['information'] == {'Header': 'Funn skjermes', 'Body': 'Skjermes automatisk'}
+
+
+def test_ao3_funn_pa_lokalitet_sender_site_ids_utan_datofilter(monkeypatch):
+    sendt_payloads = []
+
+    def handter(req):
+        if req.url.path == '/core/SightingSearch/SearchAsList':
+            payload = json.loads(req.content)
+            sendt_payloads.append(payload)
+            site_ids = payload.get('searchParameters', {}).get('siteIds', [])
+            if site_ids == [977924]:
+                return httpx.Response(200, json={'totalCount': 0, 'sightings': []})
+            return httpx.Response(200, json={
+                'totalCount': 2778,
+                'sightings': [
+                    {
+                        'sightingId': 42428032,
+                        'taxon': {'id': 4372, 'vernacularName': {'name': 'kjøttmeis'}, 'scientificName': {'name': 'Parus major'}},
+                        'site': {'id': 977934, 'name': 'Haugavegen'},
+                        'reporter': {'id': 17, 'userAlias': 'rep'},
+                        'observers': [{'id': 17, 'userAlias': 'rep'}],
+                        'quantity': 3,
+                        'startDate': '2026-12-16T23:00:00Z',
+                        'startTime': '14:27',
+                        'hasImages': False,
+                    },
+                ],
+            })
+        return httpx.Response(404)
+
+    _mock_klient(monkeypatch, handter)
+
+    tom = ao3_api.hent_ao3_funn_pa_lokalitet({'s': 'ok'}, 17, 977924, page=1, page_size=5)
+    assert tom['total'] == 0
+    assert tom['sightings'] == []
+    assert tom['hasMore'] is False
+    assert tom['via'] == 'ao3'
+
+    full = ao3_api.hent_ao3_funn_pa_lokalitet({'s': 'ok'}, 17, 977934, page=1, page_size=5)
+    assert sendt_payloads[1]['searchParameters'] == {'siteIds': [977934]}
+    assert 'lastNumberOfDays' not in sendt_payloads[1]['searchParameters']
+    assert 'myObservations' not in sendt_payloads[1]['searchParameters']
+    assert sendt_payloads[1]['pagination'] == {'pageNumber': 1, 'pageSize': 5}
+    assert full['total'] == 2778
+    assert full['hasMore'] is True
+    assert full['sightings'][0]['sightingId'] == 42428032
+    assert full['sightings'][0]['date'] == '2026-12-17'
+
+    ugyldig = ao3_api.hent_ao3_funn_pa_lokalitet({'s': 'ok'}, 17, 'abc')
+    assert ugyldig['error'] is True
+    assert len(sendt_payloads) == 2
+

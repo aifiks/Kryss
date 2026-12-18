@@ -944,6 +944,66 @@ def hent_ao3_mine_funn(ao3_cookies, ao3_user_id, days=DEFAULT_DAYS, limit=DEFAUL
         return {'sightings': [], 'total': 0, 'truncated': False, 'error': True}
 
 
+def hent_ao3_funn_pa_lokalitet(ao3_cookies, ao3_user_id, site_id, page=1, page_size=20):
+    """Hent alle funn registrerte på éin lokalitet frå AO3 SearchAsList.
+
+    Brukaren si stadfesta kallform mot /core/SightingSearch/SearchAsList:
+      searchParameters: { siteIds: [site_id] } (ingen datogrense, ingen myObservations).
+    """
+    uid = gyldig_positiv_id(ao3_user_id)
+    if not uid:
+        return {'sightings': [], 'total': 0, 'page': 1, 'pageSize': 20, 'hasMore': False, 'needsLogin': True}
+    sid = gyldig_positiv_id(site_id)
+    if not sid:
+        return {'sightings': [], 'total': 0, 'page': 1, 'pageSize': 20, 'hasMore': False, 'error': True}
+    try:
+        side = max(1, min(int(page or 1), 500))
+        storrelse = max(1, min(int(page_size or 20), 50))
+    except (TypeError, ValueError):
+        side, storrelse = 1, 20
+
+    payload = {
+        'searchParameters': {
+            'siteIds': [sid],
+        },
+        'pagination': {'pageNumber': side, 'pageSize': storrelse},
+        'sortOrder': {'sortBy': 'StartDate', 'sortDescending': True},
+    }
+
+    try:
+        with _klient(ao3_cookies, timeout=20) as klient:
+            data = _ao3_post(klient, '/core/SightingSearch/SearchAsList', json_body=payload).json()
+        rader = data.get('sightings')
+        if not isinstance(rader, list):
+            return {'sightings': [], 'total': 0, 'page': side, 'pageSize': storrelse, 'hasMore': False, 'error': True}
+        totalt_raw = data.get('totalCount')
+        try:
+            totalt = max(0, int(totalt_raw)) if totalt_raw is not None else len(rader)
+        except (TypeError, ValueError):
+            totalt = len(rader)
+        funn = []
+        for rad in rader:
+            if not isinstance(rad, dict):
+                continue
+            norm = _formater_sok_rad(rad, uid)
+            if norm['sightingId']:
+                funn.append(norm)
+        har_fleire = (side * storrelse) < totalt and len(rader) > 0
+        return {
+            'sightings': funn,
+            'total': totalt,
+            'page': side,
+            'pageSize': storrelse,
+            'hasMore': bool(har_fleire),
+            'via': 'ao3',
+        }
+    except Ao3SessionExpired:
+        return {'sightings': [], 'total': 0, 'page': side, 'pageSize': storrelse, 'hasMore': False, 'needsLogin': True}
+    except Exception as e:
+        logger.warning(f'[AO3-LOKALITET-FUNN] Kunne ikkje henta funn for lokalitet {sid}: {type(e).__name__}')
+        return {'sightings': [], 'total': 0, 'page': side, 'pageSize': storrelse, 'hasMore': False, 'error': True}
+
+
 def _formater_observatorar(detalj):
     ut = []
     for o in (detalj.get('observers') or []):

@@ -249,6 +249,30 @@ export function lagrePrivateAoLokaliteter(sites, via, { ufullstendig = false } =
 }
 
 /**
+ * Fjern éin sletta privat lokalitet frå lokal cache slik at liste og kart
+ * blir oppdaterte med ein gong.
+ * @param {string|number} siteId
+ * @returns {boolean} true viss lokaliteten låg i cachen og vart fjerna
+ */
+export function removeCachedPrivateSite(siteId) {
+  if (siteId == null) return false;
+  try {
+    const raw = localStorage.getItem(PRIVATE_SITES_KEY);
+    if (!raw) return false;
+    const innslag = JSON.parse(raw);
+    if (!innslag || !Array.isArray(innslag.sites)) return false;
+    const target = String(siteId);
+    const nextSites = innslag.sites.filter((s) => !s || String(s.id) !== target);
+    if (nextSites.length === innslag.sites.length) return false;
+    innslag.sites = nextSites;
+    localStorage.setItem(PRIVATE_SITES_KEY, JSON.stringify(innslag));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Oppdater lagrede AO-tokens med det serveren eventuelt sendte tilbake etter en
  * stille sesjonsfornyelse — BÅDE en ny `.ASPXAUTHNO` og et eventuelt nytt, rotert
  * `logintoken`. AO gir et logintoken nøyaktig ÉN vellykket stille revival (se

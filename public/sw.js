@@ -2,7 +2,7 @@
  * Service Worker for Kryss (PWA app-shell og kartflis-cache).
  */
 
-const CACHE_NAME = 'kryss-v450';
+const CACHE_NAME = 'kryss-v458';
 const MAP_TILE_CACHE_NAME = 'kryss-kartverket-tiles-v1';
 const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
 const WHISPER_RUNTIME_CACHE_NAME = 'kryss-whisper-runtime-v1';
@@ -117,6 +117,7 @@ const STATIC_ASSETS = [
 '/js/map-tiles.js',
 '/js/offline-area.js',
 '/js/offline-db.js',
+'/js/private-sites-ui.js',
 // map.js importerer denne. Står den ikke her, blir den slettet ved neste
 // versjon (activate rydder alle andre cacher), og da feiler ES-modul-importen
 // offline — hele map.js evalueres aldri, og kartet blir blankt.

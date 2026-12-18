@@ -9,6 +9,7 @@ import { saveLastKnownPosition, loadLastKnownPosition, clearLastKnownPosition } 
 import { haversine } from './utils.js';
 import { t, getLanguage, applyTranslations } from './i18n.js?v=v1.75.5';
 import { byggFunnPopupDom, lagFunnSirkelStorrelse } from './funn-kart.js';
+import { byggReturUrlMedSiteId } from './private-sites-ui.js?v=0.24.0';
 
 applyTranslations(); // statisk data-i18n-markup i map.html (back-lenke, FAB, opprett-panel)
 // Versjonert import: HARD avhengighet til navngitte eksporter i en modul som
@@ -115,13 +116,31 @@ if (isUserPositionAvailable) {
   userPosition = { ...DEFAULT_MAP_CENTER, isFallback: true };
 }
 
-// Startutsnitt frå minikartet (overstyrer GPS-sentrering når det finst)
+const mapUrlParams = new URLSearchParams(window.location.search);
+const urlLat = Number(mapUrlParams.get('lat'));
+const urlLon = Number(mapUrlParams.get('lon'));
+const urlZoom = mapUrlParams.has('zoom') ? Number(mapUrlParams.get('zoom')) : NaN;
+const hasValidUrlView = Boolean(
+  mapUrlParams.has('lat')
+    && mapUrlParams.has('lon')
+    && Number.isFinite(urlLat) && urlLat >= -90 && urlLat <= 90
+    && Number.isFinite(urlLon) && urlLon >= -180 && urlLon <= 180
+);
+const urlInitialView = hasValidUrlView
+  ? {
+      lat: urlLat,
+      lon: urlLon,
+      ...(Number.isFinite(urlZoom) ? { zoom: Math.min(19, Math.max(0, urlZoom)) } : {}),
+    }
+  : null;
+
+// Startutsnitt frå URL eller minikartet (overstyrer GPS-sentrering når det finst)
 const hasValidInitialView = Boolean(
   data.initialView
     && typeof data.initialView.lat === 'number' && !isNaN(data.initialView.lat)
     && typeof data.initialView.lon === 'number' && !isNaN(data.initialView.lon)
 );
-const initialView = hasValidInitialView
+const initialView = urlInitialView || (hasValidInitialView
   ? {
       lat: data.initialView.lat,
       lon: data.initialView.lon,
@@ -129,11 +148,10 @@ const initialView = hasValidInitialView
         ? { zoom: Math.min(19, Math.max(0, data.initialView.zoom)) }
         : {}),
     }
-  : null;
+  : null);
 const initialMapCenter = initialView || userPosition;
 
 const sizeMeters = (typeof data.sizeMeters === 'number' && data.sizeMeters > 0) ? data.sizeMeters : 1000;
-const mapUrlParams = new URLSearchParams(window.location.search);
 const isObservationsOverviewMode = data.mode === 'observations' || mapUrlParams.get('mode') === 'funn';
 const rawReturnTo = mapUrlParams.get('returnTo') || data.returnTo || '/';
 const returnToUrl = (typeof rawReturnTo === 'string' && rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//'))
@@ -1916,7 +1934,7 @@ function selectLocation(locationName, locationId, isMine = false, explicitCoords
   } else {
     localStorage.removeItem('selectedLocationCoords');
   }
-  window.location.href = returnToUrl;
+  window.location.href = byggReturUrlMedSiteId(returnToUrl, locationId);
 }
 window.selectLocation = selectLocation;
 
