@@ -16,7 +16,15 @@ Følg alltid Semantic Versioning (`MAJOR.MINOR.PATCH`), med start på `0.1.0`. K
 
 ## 2. Kor versjonen skal oppdaterast
 
-Sørg for at versjonsnummeret alltid er synkronisert på alle relevante stader i prosjektet ved kvar endring:
+Bruk skriptet **`tools/bump_version.py`** i staden for manuell redigering:
+```bash
+python3 tools/bump_version.py patch --fixed "**Emne:** Kort skildring."
+python3 tools/bump_version.py minor --added "**Emne:** Kort skildring."
+python3 tools/bump_version.py --check
+```
+(Støttar òg `--changed`, `--dry-run`, `--no-sw` og `--date ÅÅÅÅ-MM-DD`.)
+
+Skriptet held desse stadene synkroniserte:
 
 1. `package.json` (`"version"`)
 2. `public/js/version.js` (`VERSION` og `APP_VERSION` — nytta i «Om»-sida, hjelp og footer)
