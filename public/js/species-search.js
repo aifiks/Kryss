@@ -606,7 +606,7 @@ export function chooseItem(index, state, dom, callbacks, options = {}) {
   } else {
     dom.countInput.value = '1';
     dom.countInput.dataset.isDefault = '1';
-    if (!(document.body && document.body.classList.contains('layout-tommel'))) {
+    if (!preserveResults && !(document.body && document.body.classList.contains('layout-tommel'))) {
       dom.countInput.focus();
     }
     dom.countInput.classList.remove('focus-flash');
@@ -651,7 +651,7 @@ export function chooseItem(index, state, dom, callbacks, options = {}) {
     dom.genderSelect.disabled = false;
   }
 
-  if (utenAntall && dom.activitySelect) {
+  if (!preserveResults && utenAntall && dom.activitySelect) {
     dom.activitySelect.focus();
   }
 

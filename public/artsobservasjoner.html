@@ -8,7 +8,7 @@
     <link rel="icon" href="/favicon.png" type="image/png" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <link rel="manifest" href="/manifest.json">
-    <link rel="stylesheet" href="style.css?v=0.24.0" />
+    <link rel="stylesheet" href="style.css?v=0.24.1" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
       crossorigin="" />
@@ -624,12 +624,12 @@
       crossorigin=""></script>
 
     <script type="module">
-      import { t, applyTranslations, getLanguage } from './js/i18n.js?v=0.24.0';
-      import { hentAoMeldinger, hentAoInnboksForhandsvisning, hentAoSamtaleSisteMelding, hentAoDriftsmeldingerForhandsvisning } from './js/ao-messages.js?v=0.24.0';
-      import { hentAoArtstall } from './js/ao-species-stats.js?v=0.24.0';
-      import { aoAuthBody, getCachedPrivateSites, ensureAoTokens, fetchAndCachePrivateSites, hasActiveAoLogin, removeCachedPrivateSite } from './js/api.js?v=0.24.0';
-      import { createBaseMapLayers, resolveInitialBaseLayerName, savePreferredBaseLayerName } from './js/map-tiles.js?v=0.24.0';
-      import { berikFunnMedArtsnavn, visSentArtNavn } from './js/sendt-handlinger.js?v=0.24.0';
+      import { t, applyTranslations, getLanguage } from './js/i18n.js?v=0.24.1';
+      import { hentAoMeldinger, hentAoInnboksForhandsvisning, hentAoSamtaleSisteMelding, hentAoDriftsmeldingerForhandsvisning } from './js/ao-messages.js?v=0.24.1';
+      import { hentAoArtstall } from './js/ao-species-stats.js?v=0.24.1';
+      import { aoAuthBody, getCachedPrivateSites, ensureAoTokens, fetchAndCachePrivateSites, hasActiveAoLogin, removeCachedPrivateSite } from './js/api.js?v=0.24.1';
+      import { createBaseMapLayers, resolveInitialBaseLayerName, savePreferredBaseLayerName } from './js/map-tiles.js?v=0.24.1';
+      import { berikFunnMedArtsnavn, visSentArtNavn } from './js/sendt-handlinger.js?v=0.24.1';
       import {
         erGyldigLokalitetKoordinat,
         filtrerPrivateLokalitetar,
@@ -637,7 +637,7 @@
         byggFullskjermKartUrl,
         byggAoLokalitetLenke,
         hentLokalitetPolygonLatLng,
-      } from './js/private-sites-ui.js?v=0.24.0';
+      } from './js/private-sites-ui.js?v=0.24.1';
 
       applyTranslations();
       document.title = t('ao_page.page_title');

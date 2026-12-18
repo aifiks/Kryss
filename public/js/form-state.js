@@ -148,7 +148,7 @@ export function updateFieldHighlights(dom, selectedSpecies, hasCount) {
   }
 }
 
-export function pulseSearchFieldAndFocus(state, dom) {
+export function pulseSearchFieldAndFocus(state, dom, { skipFocus = false } = {}) {
   if (state.searchPulseTimeout) {
     clearTimeout(state.searchPulseTimeout);
     state.searchPulseTimeout = null;
@@ -163,7 +163,9 @@ export function pulseSearchFieldAndFocus(state, dom) {
     });
   });
 
-  dom.input.focus({ preventScroll: true });
+  if (!skipFocus) {
+    dom.input.focus({ preventScroll: true });
+  }
 
   state.searchPulseTimeout = setTimeout(() => {
     dom.input.classList.remove('field-highlight');

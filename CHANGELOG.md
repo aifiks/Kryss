@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.24.1] - 2026-12-18
+### Retta
+- **Tastatur ved talesøk:** Talesøk framkallar no ikkje lenger tastaturet automatisk før du eksplisitt trykkjer i søkjefeltet. Trykk på krysset (×) for å avvisa forslag held tastaturet lukka.
+
 ## [0.24.0] - 2026-12-18
 ### Lagt til
 - **Samtidig AO2- og AO3-innlogging:** Når du loggar inn med e-postadresse og passord på profilsida, loggar appen deg no inn på både AO3 og AO2 samstundes dersom begge tenestene er oppe. Om AO2 er nede, held AO3-innlogginga fram som før.

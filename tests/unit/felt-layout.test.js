@@ -3128,6 +3128,80 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
     }
   });
 
+  it('framkallar ikkje tastatur ved talesøk eller ved trykk på × for å avvisa forslag', () => {
+    vi.useFakeTimers();
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildReportDom();
+      dom.resultsEl = document.getElementById('results');
+      dom.resultCount = document.createElement('div');
+      dom.resultCount.id = 'result-count';
+      const state = { observations: [], selectedSpecies: null, currentResults: [], activeIndex: -1 };
+      initFeltLayout(state, dom, { updateSectionStates: vi.fn() });
+
+      const thumbKb = document.getElementById('felt-thumb-kb');
+      const clearBtn = document.getElementById('felt-clear-search');
+      const focusSpy = vi.spyOn(dom.input, 'focus');
+
+      const triggerVoiceSuggestion = () => {
+        const species = { taxonId: 10, taxonName: 'kråke', nynorsk: 'kråke', scientificName: 'Corvus corone' };
+        state.selectedSpecies = species;
+        state.currentResults = [species];
+        state.activeIndex = 0;
+        state.voiceConfirmPending = true;
+        dom.input.value = 'kråke';
+        dom.input.classList.add('species-selected');
+        dom.input.dataset.voiceConfirmPending = 'true';
+        document.dispatchEvent(new CustomEvent('tale:sokt', { detail: { pendingConfirm: true } }));
+      };
+
+      // 1. Tommeltastatur-modus: opptak og taleforslag opnar ikkje tastaturet
+      document.dispatchEvent(new CustomEvent('tale:tilstand', { detail: { tilstand: 'opptak', felt: 'art' } }));
+      triggerVoiceSuggestion();
+      expect(thumbKb.hidden).toBe(true);
+      expect(document.body.classList.contains('felt-kb-open')).toBe(false);
+      expect(focusSpy).not.toHaveBeenCalled();
+
+      // 2. Trykk på × for å avvisa taleforslag held tastaturet lukka
+      clearBtn.click();
+      expect(dom.input.value).toBe('');
+      expect(state.voiceConfirmPending).toBe(false);
+      expect(thumbKb.hidden).toBe(true);
+      expect(document.body.classList.contains('felt-kb-open')).toBe(false);
+      expect(focusSpy).not.toHaveBeenCalled();
+
+      // 3. Trykk på × når tastaturet ikkje er ope (t.d. 0 treff frå talesøk) opnar det heller ikkje
+      dom.input.value = 'feilord';
+      dom.input.dispatchEvent(new Event('input', { bubbles: true }));
+      clearBtn.click();
+      expect(dom.input.value).toBe('');
+      expect(thumbKb.hidden).toBe(true);
+      expect(document.body.classList.contains('felt-kb-open')).toBe(false);
+      expect(focusSpy).not.toHaveBeenCalled();
+
+      // 4. Eksplisitt trykk i søkefeltet opnar tommeltastaturet som venta
+      dom.input.click();
+      expect(thumbKb.hidden).toBe(false);
+      expect(document.body.classList.contains('felt-kb-open')).toBe(true);
+
+      // 5. OS-tastatur-modus: start av taleopptak og avvising med × fokuserer ikkje feltet
+      localStorage.setItem('ao_thumb_kb_v2', 'os');
+      focusSpy.mockClear();
+      document.dispatchEvent(new CustomEvent('tale:tilstand', { detail: { tilstand: 'opptak', felt: 'art' } }));
+      expect(thumbKb.hidden).toBe(true);
+      expect(document.body.classList.contains('felt-kb-open')).toBe(false);
+
+      triggerVoiceSuggestion();
+      clearBtn.click();
+      expect(dom.input.value).toBe('');
+      expect(document.body.classList.contains('felt-kb-open')).toBe(false);
+      expect(focusSpy).not.toHaveBeenCalled();
+    } finally {
+      localStorage.removeItem('ao_thumb_kb_v2');
+      vi.useRealTimers();
+    }
+  });
+
   it('gjer det mogleg å siderulla aktivitetssnøggknappane med uavhengig rulling og rullehint per rad', () => {
     vi.useFakeTimers();
     try {
