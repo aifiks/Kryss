@@ -3936,6 +3936,22 @@ body.layout-tommel.page-report[data-hand="left"] .felt-numpad-wrap {
   flex-shrink: 0;
 }
 
+.felt-option-group-head {
+  padding: 10px 13px 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--felt-ink-muted);
+  background: var(--felt-subtle);
+  border-bottom: 1px solid var(--felt-border);
+  flex-shrink: 0;
+}
+
+.felt-option-list > .felt-option-group-head:first-child {
+  border-radius: 11px 11px 0 0;
+}
+
 .felt-option-btn {
   min-height: 46px;
   padding: 10px 13px;

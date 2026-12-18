@@ -321,14 +321,43 @@
         infoEl.textContent = t('settings.pills.count_info', { n: container.children.length });
       }
 
+      function getSelectedActivityValues(container) {
+        return Array.from(
+          container.querySelectorAll('.pill-config-row select'),
+          (sel) => String(sel.value ?? '')
+        );
+      }
+
+      function syncActivitySelectOptions(container) {
+        if (!container) return;
+        const selects = Array.from(container.querySelectorAll('.pill-config-row select'));
+        const usedByOther = selects.map((sel) => String(sel.value ?? ''));
+        selects.forEach((sel, rowIdx) => {
+          const ownVal = usedByOther[rowIdx];
+          const taken = new Set(usedByOther.filter((_, i) => i !== rowIdx));
+          Array.from(sel.options).forEach((opt) => {
+            const val = String(opt.value ?? '');
+            opt.disabled = val !== ownVal && taken.has(val);
+          });
+        });
+      }
+
       function updateAddButtonState(addBtn, container) {
         if (!addBtn || !container) return;
         const count = container.children.length;
+        const hasUnused = availableActivities.length === 0
+          ? true
+          : Boolean(nextActivityForPill(availableActivities, getSelectedActivityValues(container)));
         if (count >= MAX_ACTIVITY_PILLS) {
           addBtn.disabled = true;
           addBtn.style.opacity = '0.5';
           addBtn.style.cursor = 'not-allowed';
           addBtn.textContent = t('settings.pills.max_reached');
+        } else if (!hasUnused) {
+          addBtn.disabled = true;
+          addBtn.style.opacity = '0.5';
+          addBtn.style.cursor = 'not-allowed';
+          addBtn.textContent = t('settings.pills.add_btn');
         } else {
           addBtn.disabled = false;
           addBtn.style.opacity = '1';
@@ -372,9 +401,7 @@
           return null;
         }
         const used = new Set(Array.from(existingValues || [], (v) => String(v ?? '')));
-        const next = activities.find((a) => !used.has(String(a.value ?? '')));
-        if (next) return next;
-        return activities.find((a) => a.selected) || activities[0];
+        return activities.find((a) => !used.has(String(a.value ?? ''))) || null;
       }
 
       function addPillRow(container, pill, insertIndex = null) {
@@ -510,11 +537,14 @@
             saveActivityRow1Count(Math.max(0, customRow1Count - 1), activePillsGroup);
           }
           savePillsFromUI(container);
+          syncActivitySelectOptions(container);
           updateAddButtonState(document.getElementById('add-activity-pill'), container);
         });
 
         select.addEventListener('change', () => {
+          syncActivitySelectOptions(container);
           savePillsFromUI(container);
+          updateAddButtonState(document.getElementById('add-activity-pill'), container);
         });
 
         row.appendChild(dragHandle);
@@ -527,6 +557,7 @@
           container.appendChild(row);
         }
 
+        syncActivitySelectOptions(container);
         savePillsFromUI(container);
       }
 
@@ -620,11 +651,12 @@
         addBtn.addEventListener('click', () => {
           const currentCount = container.children.length;
           if (currentCount < MAX_ACTIVITY_PILLS) {
-            const existingValues = Array.from(
-              container.querySelectorAll('.pill-config-row select'),
-              (sel) => sel.value
-            );
+            const existingValues = getSelectedActivityValues(container);
             const next = nextActivityForPill(availableActivities, existingValues);
+            if (availableActivities.length > 0 && !next) {
+              updateAddButtonState(addBtn, container);
+              return;
+            }
             const initialPill = next ? { value: next.value } : null;
             const customRow1Count = loadActivityRow1Count(activePillsGroup);
             if (customRow1Count !== null) {
