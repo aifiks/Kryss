@@ -3195,7 +3195,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     syncAll();
   }
 
-  function closeKeyboard() {
+  function closeKeyboard({ hideBubble = true } = {}) {
     const wasKbOpen =
       thumbKbOpen ||
       document.body.classList.contains('felt-kb-open') ||
@@ -3207,7 +3207,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     document.body.classList.remove('felt-kb-open', 'felt-thumb-kb-open');
     document.documentElement.style.removeProperty('--felt-vvh');
     document.documentElement.style.removeProperty('--felt-vvt');
-    if (dom.input?.classList.contains('species-selected')) {
+    if (hideBubble && dom.input?.classList.contains('species-selected')) {
       document.dispatchEvent(new CustomEvent('tale:skjul-forslag'));
     }
     if (dom.input && document.activeElement === dom.input) {
@@ -5841,15 +5841,29 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   });
 
   clearSearchBtn.addEventListener('mousedown', (e) => e.preventDefault());
-  clearSearchBtn.addEventListener('click', () => {
+  clearSearchBtn.addEventListener('click', (e) => {
     if (!dom.input) return;
+    e.stopPropagation();
+    const wasVoiceConfirmPending = hasVoiceConfirmPending();
+    const wasKbOpen =
+      thumbKbOpen ||
+      document.body.classList.contains('felt-kb-open') ||
+      document.body.classList.contains('felt-thumb-kb-open') ||
+      (!isThumbKbEnabled() && (userWantsOsKb || document.activeElement === dom.input));
     clearVoiceConfirmState();
     caretIndex = 0;
     caretModeActive = false;
     hideTextLoupe();
     dom.input.value = '';
     dom.input.dispatchEvent(new Event('input', { bubbles: true }));
-    if (isThumbKbEnabled()) {
+    if (wasVoiceConfirmPending) {
+      document.dispatchEvent(new CustomEvent('tale:skjul-forslag'));
+    }
+    // Ved avvising av taleforslag eller når tastaturet ikkje alt er ope, skal
+    // trykk på × ikkje framkalla tastaturet før brukaren trykkjer i feltet.
+    if (wasVoiceConfirmPending || !wasKbOpen) {
+      closeKeyboard({ hideBubble: false });
+    } else if (isThumbKbEnabled()) {
       openThumbKeyboard();
     } else {
       userWantsOsKb = true;
@@ -6037,10 +6051,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   });
 
   document.addEventListener('tale:tilstand', (e) => {
-    if (!snakkNavTab) return;
     const tilstand = e.detail?.tilstand || 'klar';
     const erOpptak = tilstand === 'opptak';
     const erTenker = tilstand === 'tenker';
+    if (erOpptak && e.detail?.felt !== 'lokasjon') {
+      closeKeyboard({ hideBubble: false });
+    }
+    if (!snakkNavTab) return;
     snakkNavTab.dataset.tilstand = tilstand;
     snakkNavTab.classList.toggle('is-recording', erOpptak);
     snakkNavTab.classList.toggle('is-thinking', erTenker);
@@ -6197,8 +6214,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   document.addEventListener('lokalitet:valgt', () => {
     if (!card.isConnected) return;
     syncMiniMap({ forceCenter: true });
-    if (suppressNextAutoKbOnSiteSelect || document.body?.dataset?.kryssTour === '1') {
+    if (
+      suppressNextAutoKbOnSiteSelect ||
+      appState.suppressAutoKbOnSiteSelect ||
+      document.body?.dataset?.kryssTour === '1'
+    ) {
       suppressNextAutoKbOnSiteSelect = false;
+      appState.suppressAutoKbOnSiteSelect = false;
       syncAll();
     } else {
       activateSearchKeyboard();
@@ -6284,6 +6306,15 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   });
   document.addEventListener('tale:sokt', () => {
     if (!card.isConnected) return;
+    if (
+      thumbKbOpen ||
+      userWantsOsKb ||
+      document.activeElement === dom.input ||
+      document.body.classList.contains('felt-kb-open') ||
+      document.body.classList.contains('felt-thumb-kb-open')
+    ) {
+      closeKeyboard({ hideBubble: false });
+    }
     caretModeActive = false;
     caretIndex = (dom.input?.value || '').length;
     syncAll();

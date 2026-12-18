@@ -1019,7 +1019,9 @@ function makeSetCurrentPlaceAndUpdate() {
     }
     updateSectionStates(appState, dom);
     collapseLocation();
-    pulseSearchFieldAndFocus(appState, dom);
+    pulseSearchFieldAndFocus(appState, dom, {
+      skipFocus: Boolean(appState.suppressAutoKbOnSiteSelect),
+    });
     varsleLokalitetValgt();
   };
 }
@@ -1862,7 +1864,12 @@ async function init() {
     },
     velgLokalitet: (site) => {
       if (!site || !site.name) return;
-      makeSetCurrentPlaceAndUpdate()(site.name, site.id ?? null, Boolean(site.isMine), site);
+      appState.suppressAutoKbOnSiteSelect = true;
+      try {
+        makeSetCurrentPlaceAndUpdate()(site.name, site.id ?? null, Boolean(site.isMine), site);
+      } finally {
+        appState.suppressAutoKbOnSiteSelect = false;
+      }
     },
     hentLokaliteter: async () => {
       const offlineSites = await getAllOfflineLocations().catch(() => []);
