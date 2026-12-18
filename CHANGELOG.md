@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.25.3] - 2026-12-18
+### Retta
+- **Aktivitets-snøggknappar:** Sikra at «Ikkje oppgjeve» aldri blir lagt til automatisk som snøggknapp (krev ekte ubrukt aktivitet med verdi).
+
 ## [0.25.2] - 2026-12-18
 ### Endra
 - **Fleire aktivitetar som i AO3:** Sorterte aktivitetslista i same rekkjefølgje som i Artsobservasjoner og la til gruppeoverskriftene (Sikker reproduksjon, Sannsynleg reproduksjon, Mogleg reproduksjon, Stasjonær, Trekkjande/migrerande, Spor og Daud).
