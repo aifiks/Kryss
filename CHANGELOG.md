@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.17.4] - 2026-12-18
+### Retta
+- **Skjerma artar gir ikkje lenger konfetti eller varseltrekant:** Meldingar om at «funn skjermes» frå Artsobservasjonar (t.d. hønsehauk på Bømlo) blir no viste som blå informasjonsboks under søkjefeltet i staden for å bli rekna som gul-trekant-art. Dermed utløyser dei ikkje lenger konfetti ved registrering eller gul varseltrekant (`⚠️`) i rapporteringslista, òg for tidlegare cacha eller registrerte funn.
+
 ## [0.17.3] - 2026-12-17
 ### Lagt til
 - **Varsel for sparsame artar (`information`):** Viser no blått varsel under søkjefeltet for sparsame artar frå AO og Hordaland-reglane (utan konfettifeiring).

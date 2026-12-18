@@ -373,6 +373,31 @@ describe('commitObservation — sjeldenhetsvarsel-feiring', () => {
     expect(toast).not.toBeNull();
     expect(toast.textContent).toContain('lagt til');
   });
+
+  it('trigger ikke konfetti eller lagrer rarityWarning for «Funn skjermes» (info eller rå tekst)', () => {
+    const state = nyState();
+    state.selectedSpecies = { taxonId: 3853, taxonName: 'Hønsehauk' };
+    const dom = nyDom();
+    dom.rarityWarning.style.display = '';
+    dom.rarityWarning.dataset.rarityLevel = 'info';
+    dom.rarityWarning.classList.add('is-info');
+    dom.rarityWarningHeader.textContent = 'Funn skjermes';
+    dom.rarityWarningBody.textContent = 'Funn av denne arten blir automatisk skjermet.';
+
+    commitObservation(state, dom, nyeCallbacks());
+
+    expect(state.observations[0].rarityWarning).toBeUndefined();
+    expect(celebrateRareFind).not.toHaveBeenCalled();
+
+    // Sjølv utan info-klasse/dataset skal rein skjermingstekst ikkje gi konfetti
+    const domRaw = nyDom();
+    domRaw.rarityWarning.style.display = '';
+    domRaw.rarityWarningHeader.textContent = 'Funn skjermes';
+    commitObservation(state, domRaw, nyeCallbacks());
+
+    expect(state.observations[0].rarityWarning).toBeUndefined();
+    expect(celebrateRareFind).not.toHaveBeenCalled();
+  });
 });
 
 describe('Angre registrering', () => {

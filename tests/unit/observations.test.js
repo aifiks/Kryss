@@ -583,5 +583,30 @@ describe('renderObservations besøk', () => {
     expect(observations[0].count).toBe(4);
     expect(saveState).toHaveBeenCalledTimes(1);
   });
+
+  it('viser gul varseltrekant for ekte sjeldenheitsvarsel, men skjuler han for gammalt «Funn skjermes»-varsel', () => {
+    const observations = [
+      {
+        species: { taxonName: 'Hønsehauk' },
+        placeName: 'Bømlo',
+        count: 1,
+        timestamp: '2026-07-03T08:00:00',
+        rarityWarning: { header: 'Funn skjermes', body: 'Arten er sensitiv' },
+      },
+      {
+        species: { taxonName: 'Slagugle' },
+        placeName: 'Bømlo',
+        count: 1,
+        timestamp: '2026-07-03T08:05:00',
+        rarityWarning: { header: 'Ekstremt sjelden', body: 'Krev LRSK-dokumentasjon' },
+      },
+    ];
+    const obsListEl = document.createElement('div');
+    renderObservations(observations, obsListEl, {}, vi.fn());
+
+    const badges = obsListEl.querySelectorAll('.obs-rarity-badge');
+    expect(badges).toHaveLength(1);
+    expect(badges[0].getAttribute('aria-label')).toContain('Ekstremt sjelden');
+  });
 });
 

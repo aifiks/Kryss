@@ -233,6 +233,19 @@ class TestCheckTaxonRarity:
         monkeypatch.setattr('httpx.Client', lambda **kw: FakeClient(handler))
         assert check_taxon_rarity(1, '12', '2026-09-12', 'cookie') is None
 
+    def test_skjerming_warning_reclassified_to_information(self, monkeypatch):
+        def handler(url, **kw):
+            return FakeResponse({
+                'Warning': {'Header': 'Funn skjermes', 'Body': 'Sensitiv art'},
+                'Information': None,
+            })
+        monkeypatch.setattr('httpx.Client', lambda **kw: FakeClient(handler))
+        result = check_taxon_rarity(3853, '4613', '2026-09-12', 'cookie')
+        assert result == {
+            'warning': None,
+            'information': {'Header': 'Funn skjermes', 'Body': 'Sensitiv art'},
+        }
+
 
 # ============================================================================
 # get_ao_rarity (orkestrering)

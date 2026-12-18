@@ -704,6 +704,76 @@ def _reins_valideringstekst(tekst, fallback=''):
     return t
 
 
+_SKJERMING_RE = re.compile(r'skjerm(?:es|et|ast|ing|a)\b', re.IGNORECASE)
+_SJELDENHET_REGEL_RE = re.compile(
+    r'\b(?:sjelden|sjeldan|ekstremt|ikke funnet|ikkje funne|ikke spontan|ikkje spontan|uregelmessig|sparsom|sparsam|lrsk|nskf|beskrivelse|dokumentasjon)\b',
+    re.IGNORECASE,
+)
+
+
+def _er_skjermingsmelding(header, body=''):
+    """Returner True når ei AO-melding berre handlar om skjerming (t.d. «Funn skjermes»), ikkje sjeldenheit."""
+    if isinstance(header, dict):
+        h = str(header.get('Header') or header.get('header') or '').strip()
+        b = str(header.get('Body') or header.get('body') or '').strip()
+    elif header is None:
+        return False
+    else:
+        h = str(header).strip()
+        b = str(body or '').strip()
+
+    samla = '\n'.join(p for p in (h, b) if p)
+    if not samla or not _SKJERMING_RE.search(samla):
+        return False
+
+    if h:
+        if _SJELDENHET_REGEL_RE.search(h):
+            return False
+        if _SKJERMING_RE.search(h):
+            for blokk in re.split(r'\n\s*\n', b):
+                blokk = blokk.strip()
+                if blokk and _SJELDENHET_REGEL_RE.search(blokk) and not _SKJERMING_RE.search(blokk):
+                    return False
+            return True
+
+    return not _SJELDENHET_REGEL_RE.search(samla)
+
+
+def _slaa_saman_rarity_meldingar(forste, andre):
+    """Slå saman to AO-meldingar (dict eller streng) til éi melding."""
+    if not forste:
+        return andre
+    if not andre:
+        return forste
+
+    def _til_dict(m):
+        if isinstance(m, dict):
+            return (
+                str(m.get('Header') or m.get('header') or '').strip(),
+                str(m.get('Body') or m.get('body') or '').strip(),
+            )
+        return (str(m).strip(), '')
+
+    h1, b1 = _til_dict(forste)
+    h2, b2 = _til_dict(andre)
+    if not (h1 or b1):
+        return andre
+    if not (h2 or b2):
+        return forste
+    deler = [
+        f'{h}: {b}' if h and b else (b or h)
+        for h, b in ((h1, b1), (h2, b2))
+    ]
+    return {'Header': h1 or h2, 'Body': '\n\n'.join(deler)}
+
+
+def _normaliser_skjerming_i_rarity(warning, information):
+    """Flytt rein skjermingsmelding frå `warning` til `information` slik at ho ikkje utløyser sjeldenheitsvarsel."""
+    if warning and _er_skjermingsmelding(warning):
+        return None, _slaa_saman_rarity_meldingar(information, warning)
+    return warning, information
+
+
 def sjekk_ao3_sjeldenhet(ao3_cookies, taxon_id, site_id, date_str, location_db=None):
     """Sjekk AO3 si sanntidsvurdering for art × lokalitet × dato."""
     tid = gyldig_positiv_id(taxon_id)
@@ -763,7 +833,7 @@ def sjekk_ao3_sjeldenhet(ao3_cookies, taxon_id, site_id, date_str, location_db=N
         if not (overskrift or tekst):
             continue
         post = {'Header': overskrift, 'Body': tekst}
-        if nivaa == 'Warning':
+        if nivaa == 'Warning' and not _er_skjermingsmelding(overskrift, tekst):
             advarslar.append(post)
         else:
             info.append(post)

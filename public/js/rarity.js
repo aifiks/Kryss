@@ -103,12 +103,85 @@ function resolveAreasForSite(siteId, state) {
   return map[String(siteId)] || null;
 }
 
+const SKJERMING_RE = /skjerm(?:es|et|ast|ing|a)\b/i;
+const RARITY_RULE_RE = /\b(?:sjelden|sjeldan|ekstremt|ikke funnet|ikkje funne|ikke spontan|ikkje spontan|uregelmessig|sparsom|sparsam|lrsk|nskf|beskrivelse|dokumentasjon)\b/i;
+
+function extractMessageParts(headerOrMsg, body = '') {
+  if (headerOrMsg && typeof headerOrMsg === 'object') {
+    return {
+      header: String(headerOrMsg.Header ?? headerOrMsg.header ?? '').trim(),
+      body: String(headerOrMsg.Body ?? headerOrMsg.body ?? '').trim(),
+    };
+  }
+  return {
+    header: String(headerOrMsg ?? '').trim(),
+    body: String(body ?? '').trim(),
+  };
+}
+
+/**
+ * Returnerer true når ei AO-melding berre handlar om skjerming (t.d. «Funn skjermes»),
+ * ikkje sjeldenheit eller dokumentasjonskrav.
+ */
+export function isSkjermingOnlyMessage(headerOrMsg, body = '') {
+  if (!headerOrMsg && !body) return false;
+  const { header, body: cleanBody } = extractMessageParts(headerOrMsg, body);
+  const combined = [header, cleanBody].filter(Boolean).join('\n');
+  if (!combined || !SKJERMING_RE.test(combined)) return false;
+
+  if (header) {
+    if (RARITY_RULE_RE.test(header)) return false;
+    if (SKJERMING_RE.test(header)) {
+      for (const rawBlock of cleanBody.split(/\n\s*\n/)) {
+        const block = rawBlock.trim();
+        if (block && RARITY_RULE_RE.test(block) && !SKJERMING_RE.test(block)) {
+          return false;
+        }
+      }
+      return true;
+    }
+  }
+
+  return !RARITY_RULE_RE.test(combined);
+}
+
+function mergeRarityMessages(first, second) {
+  if (!first) return second || null;
+  if (!second) return first || null;
+  const p1 = extractMessageParts(first);
+  const p2 = extractMessageParts(second);
+  if (!p1.header && !p1.body) return second;
+  if (!p2.header && !p2.body) return first;
+  const parts = [p1, p2].map((p) => (p.header && p.body ? `${p.header}: ${p.body}` : (p.body || p.header)));
+  return {
+    Header: p1.header || p2.header,
+    Body: parts.join('\n\n'),
+  };
+}
+
+/**
+ * Flytt rein skjermingsmelding frå `warning` til `information` slik at ho aldri
+ * gir gul trekant eller konfetti, men framleis viser meldinga til brukaren.
+ */
+export function normalizeRarityMessages(warning, information = null) {
+  if (warning && isSkjermingOnlyMessage(warning)) {
+    return {
+      warning: null,
+      information: mergeRarityMessages(information, warning),
+    };
+  }
+  return {
+    warning: warning || null,
+    information: information || null,
+  };
+}
+
 /**
  * Slå opp sjeldenhetsdata i telefonens lokale cache.
  * Sjekker først på Areas-streng (delt mellom lokaliteter i samme kommune/region),
  * deretter direkte på siteId.
  *
- * @returns {{ warning: {Header?: string, Body?: string}|null, ts: number, isStale: boolean } | null}
+ * @returns {{ warning: {Header?: string, Body?: string}|null, information?: {Header?: string, Body?: string}|null, ts: number, isStale: boolean } | null}
  */
 export function getCachedRarity(taxonId, siteId, dateStr, state = null) {
   if (!taxonId || !siteId || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr || '')) return null;
@@ -125,17 +198,23 @@ export function getCachedRarity(taxonId, siteId, dateStr, state = null) {
   if (!entry || typeof entry.ts !== 'number') return null;
 
   const isStale = Date.now() - entry.ts > RARITY_TTL_MS;
+  const norm = normalizeRarityMessages(entry.warning || null, entry.information || null);
   return {
-    warning: entry.warning || null,
-    information: entry.information || null,
+    warning: norm.warning,
+    information: norm.information,
     ts: entry.ts,
     isStale,
   };
 }
 
 function normalizeRarityMessage(msg) {
-  const headerVal = msg && (msg.Header || msg.header || '');
-  const bodyVal = msg && (msg.Body || msg.body || '');
+  if (!msg) return null;
+  if (typeof msg === 'string') {
+    const trimmed = msg.trim();
+    return trimmed ? { Header: trimmed, Body: '' } : null;
+  }
+  const headerVal = String(msg.Header ?? msg.header ?? '').trim();
+  const bodyVal = String(msg.Body ?? msg.body ?? '').trim();
   return headerVal || bodyVal ? { Header: headerVal, Body: bodyVal } : null;
 }
 
@@ -146,9 +225,13 @@ export function setCachedRarity(taxonId, siteId, dateStr, areasCsv, warning, inf
   if (!taxonId || !siteId || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr || '')) return;
   const now = Date.now();
 
+  const norm = normalizeRarityMessages(
+    normalizeRarityMessage(warning),
+    normalizeRarityMessage(information),
+  );
   const record = {
-    warning: normalizeRarityMessage(warning),
-    information: normalizeRarityMessage(information),
+    warning: norm.warning,
+    information: norm.information,
     ts: now,
   };
 
@@ -202,8 +285,9 @@ function hideRarityBox(dom) {
 function showRarityBox(dom, warning, level = 'warning') {
   if (!dom.rarityWarning) return;
   const isInfo = level === 'info';
-  dom.rarityWarningHeader.textContent = warning.Header || warning.header || '';
-  dom.rarityWarningBody.textContent = warning.Body || warning.body || '';
+  const parts = extractMessageParts(warning);
+  dom.rarityWarningHeader.textContent = parts.header;
+  dom.rarityWarningBody.textContent = parts.body;
   if (dom.rarityWarning.dataset) {
     dom.rarityWarning.dataset.rarityLevel = isInfo ? 'info' : 'warning';
   }
@@ -211,6 +295,20 @@ function showRarityBox(dom, warning, level = 'warning') {
   const iconEl = dom.rarityWarning.querySelector?.('.rarity-warning-icon');
   if (iconEl) iconEl.textContent = isInfo ? 'ℹ️' : '⚠️';
   dom.rarityWarning.style.display = '';
+}
+
+function displayRarityResult(dom, warning, information) {
+  const norm = normalizeRarityMessages(warning, information);
+  if (norm.warning) {
+    const msgToShow = norm.information && isSkjermingOnlyMessage(norm.information)
+      ? mergeRarityMessages(norm.warning, norm.information)
+      : norm.warning;
+    showRarityBox(dom, msgToShow, 'warning');
+  } else if (norm.information) {
+    showRarityBox(dom, norm.information, 'info');
+  } else {
+    hideRarityBox(dom);
+  }
 }
 
 function resetRarity(dom) {
@@ -271,10 +369,8 @@ export function checkRarity(state, dom) {
 
   const cached = taxonId ? getCachedRarity(taxonId, siteId, dateStr, state) : null;
 
-  if (cached && cached.warning) {
-    showRarityBox(dom, cached.warning, 'warning');
-  } else if (cached && cached.information) {
-    showRarityBox(dom, cached.information, 'info');
+  if (cached && (cached.warning || cached.information)) {
+    displayRarityResult(dom, cached.warning, cached.information);
   }
 
   // I offline-modus brukes kun lokal cache (aldri nettverkskall).
@@ -337,12 +433,8 @@ export function checkRarity(state, dom) {
 
         if (seq !== requestSeq) return;
 
-        if (data.warning) {
-          showRarityBox(dom, data.warning, 'warning');
-        } else if (data.information) {
-          showRarityBox(dom, data.information, 'info');
-        } else if ('warning' in data || 'information' in data) {
-          hideRarityBox(dom);
+        if (data.warning || data.information || 'warning' in data || 'information' in data) {
+          displayRarityResult(dom, data.warning || null, data.information || null);
         }
       } catch (e) {
         // Nettverksfeil e.l. - behold eventuelt cacha varsel på skjermen, stille no-op

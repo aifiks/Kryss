@@ -6,6 +6,8 @@
  * kombinert med lokal sjeldenhets- og observasjonscache i appen.
  */
 
+import { isSkjermingOnlyMessage } from './rarity.js';
+
 export const SEASON_MULTIPLIERS = Object.freeze({
   IN_SEASON: 1.05,
   SHOULDER: 0.92,
@@ -725,9 +727,14 @@ export function readLocalSeasonalContext(options = {}) {
           const entryMonth = Number(dateMatch[2]);
           if (entryMonth !== month) continue;
 
-          if (entry && entry.warning === null) {
+          const hasRarityWarning = Boolean(
+            entry && entry.warning
+            && (entry.warning.Header || entry.warning.Body || typeof entry.warning === 'string')
+            && !isSkjermingOnlyMessage(entry.warning)
+          );
+          if (entry && (!entry.warning || !hasRarityWarning)) {
             locallyConfirmedTaxonIds.add(String(taxonId));
-          } else if (entry && entry.warning && (entry.warning.Header || entry.warning.Body)) {
+          } else if (hasRarityWarning) {
             locallyRareTaxonIds.add(String(taxonId));
           }
         }

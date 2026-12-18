@@ -27,6 +27,7 @@ from src.utils import mask_token
 
 
 # Import for å hente CSRF tokens
+from src.ao3_api import _normaliser_skjerming_i_rarity
 from src.ao_import_httpx import AO2_DRIFTSFEIL, fetch_csrf_tokens
 from src.species_groups import (
     hent_stoettede_artsgrupper,
@@ -1800,10 +1801,25 @@ def check_taxon_rarity(taxon_id, areas_csv: str, date_str: str, auth_cookie: str
             )
             response.raise_for_status()
             data = response.json()
-        return {'warning': data.get('Warning'), 'information': data.get('Information')}
+        warning, information = _normaliser_skjerming_i_rarity(data.get('Warning'), data.get('Information'))
+        return {'warning': warning, 'information': information}
     except Exception as e:
         logger.warning(f'[AO-RARITY] ValidateTaxonAndArea feilet for taxon={taxon_id}: {e}')
         return None
+
+
+def _normaliser_skjerming_i_entries(entries: dict) -> dict:
+    """Normaliser eksisterande kommune-cache-oppføringar slik at gamle skjermingsvarsel blir handsama som information."""
+    if not isinstance(entries, dict):
+        return {}
+    ut = {}
+    for tid_key, entry in entries.items():
+        if not isinstance(entry, dict):
+            ut[tid_key] = entry
+            continue
+        w, info = _normaliser_skjerming_i_rarity(entry.get('warning'), entry.get('information'))
+        ut[tid_key] = {'warning': w, 'information': info}
+    return ut
 
 
 def get_ao_rarity(taxon_id, site_id, date_str: str, user_id: str = None, login_token: str = None,
@@ -1852,6 +1868,9 @@ def get_ao_rarity(taxon_id, site_id, date_str: str, user_id: str = None, login_t
 
     result = check_taxon_rarity(taxon_id, areas_csv, date_str, auth_cookie, login_token)
     if result is not None:
+        w, info = _normaliser_skjerming_i_rarity(result.get('warning'), result.get('information'))
+        result['warning'] = w
+        result['information'] = info
         result['areas'] = areas_csv
         if location_db and hasattr(location_db, 'get_site_rarity_context') and hasattr(location_db, 'set_rarity_entries'):
             try:
@@ -1935,7 +1954,7 @@ def get_ao_rarity_kommune(site_id, date_str: str = None, location_db=None) -> di
     if not area_key:
         return {'areaKey': None, 'weekNo': week_no, 'entries': {}}
 
-    entries = location_db.get_rarity_for_area_week(area_key, week_no)
+    entries = _normaliser_skjerming_i_entries(location_db.get_rarity_for_area_week(area_key, week_no))
     return {'areaKey': area_key, 'weekNo': week_no, 'entries': entries}
 
 
@@ -1967,7 +1986,9 @@ def get_ao_rarity_batch(site_id, taxon_ids, date_str: str = None,
     area_key = ctx.get('area_key') if ctx else None
     areas_csv = ctx.get('areas_csv') if ctx else None
 
-    entries = location_db.get_rarity_for_area_week(area_key, week_no, taxon_ids=clean_ids) if area_key else {}
+    entries = _normaliser_skjerming_i_entries(
+        location_db.get_rarity_for_area_week(area_key, week_no, taxon_ids=clean_ids)
+    ) if area_key else {}
     missing = [tid for tid in clean_ids if str(tid) not in entries]
 
     is_logged_in = bool(login_token and (auth_cookie or user_id))
@@ -1993,7 +2014,9 @@ def get_ao_rarity_batch(site_id, taxon_ids, date_str: str = None,
             if not area_key:
                 area_key = normalise_area_key(areas_csv=areas_csv)
                 if area_key:
-                    entries = location_db.get_rarity_for_area_week(area_key, week_no, taxon_ids=clean_ids)
+                    entries = _normaliser_skjerming_i_entries(
+                        location_db.get_rarity_for_area_week(area_key, week_no, taxon_ids=clean_ids)
+                    )
                     missing = [tid for tid in clean_ids if str(tid) not in entries]
 
     if not areas_csv or not area_key or not missing:
@@ -2006,8 +2029,9 @@ def get_ao_rarity_batch(site_id, taxon_ids, date_str: str = None,
         )
         if res is None:
             continue
-        w = res.get('warning') or None
-        info = res.get('information') or None
+        w, info = _normaliser_skjerming_i_rarity(res.get('warning') or None, res.get('information') or None)
+        w = w or None
+        info = info or None
         new_to_cache.append((tid, w, info))
         entries[str(tid)] = {'warning': w, 'information': info}
 

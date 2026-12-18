@@ -123,3 +123,44 @@ it('slår opp AO-taxonId for underart utan taxonId (sibirgransongar -> 4461) ved
   expect(dom.rarityWarningHeader.textContent).toBe('Sjelden underart');
   setHordalandRulesForTest(null);
 });
+
+it('viser «Funn skjermes» som blå info-melding og ikkje warning-varsel, også frå gammal cache', async () => {
+  localStorage.setItem('ao_rarity_cache_v1', JSON.stringify({
+    [`site:200::3853::${date}`]: {
+      warning: { Header: 'Funn skjermes', Body: 'Sensitiv art i hekketida' },
+      information: null,
+      ts: Date.now(),
+    },
+  }));
+  localStorage.setItem('network_mode_v1', 'hybrid');
+
+  const cached = rarity.getCachedRarity(3853, 200, date);
+  expect(cached.warning).toBeNull();
+  expect(cached.information).toEqual({ Header: 'Funn skjermes', Body: 'Sensitiv art i hekketida' });
+
+  rarity.checkRarity(state(3853), dom);
+  await vi.advanceTimersByTimeAsync(500);
+  expect(dom.rarityWarning.style.display).toBe('');
+  expect(dom.rarityWarning.dataset.rarityLevel).toBe('info');
+  expect(dom.rarityWarning.classList.contains('is-info')).toBe(true);
+  expect(dom.rarityWarningHeader.textContent).toBe('Funn skjermes');
+});
+
+it('beheld warning-nivå når art både er ekte gul-trekant-art og har «Funn skjermes»', async () => {
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      warning: { Header: 'Ekstremt sjelden', Body: 'Krev LRSK-dokumentasjon' },
+      information: { Header: 'Funn skjermes', Body: 'Hekkelokalitet blir skjerma' },
+    }),
+  });
+
+  rarity.checkRarity(state(3901), dom);
+  await vi.advanceTimersByTimeAsync(500);
+  expect(fetchSpy).toHaveBeenCalledTimes(1);
+  expect(dom.rarityWarning.dataset.rarityLevel).toBe('warning');
+  expect(dom.rarityWarning.classList.contains('is-info')).toBe(false);
+  expect(dom.rarityWarningHeader.textContent).toBe('Ekstremt sjelden');
+  expect(dom.rarityWarningBody.textContent).toContain('Krev LRSK-dokumentasjon');
+  expect(dom.rarityWarningBody.textContent).toContain('Funn skjermes');
+});

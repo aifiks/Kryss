@@ -179,5 +179,47 @@ describe('Sjeldenheitsmerke i artslista (blå i og gul trekant)', () => {
     expect(updatedBadge).not.toBeNull();
     expect(updatedBadge?.getAttribute('aria-label')).toBe('Sparsam på Voss');
   });
+
+  it('gir ikkje gul trekant når kommune-cache eller lokal cache berre har «Funn skjermes»', async () => {
+    const today = new Date();
+    const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const week = isoWeekNo(dateStr);
+
+    localStorage.setItem('ao_kommune_rarity_v1', JSON.stringify({
+      buckets: {
+        [`Bømlo::${week}`]: {
+          entries: {
+            3853: { warning: { Header: 'Funn skjermes', Body: 'Sensitiv art' }, information: null },
+            3854: { warning: 'Funn skjermes', information: null },
+          },
+          ts: Date.now(),
+        },
+      },
+      siteMap: {
+        [`702::${week}`]: 'Bømlo',
+      },
+    }));
+
+    const stateKommune = { currentPlaceId: 702, observations: [{ date: dateStr }] };
+    const badgeObj = getSpeciesRarityBadgeInfo({ taxonId: 3853, taxonName: 'hønsehauk', antallFunn: 75680 }, stateKommune);
+    expect(badgeObj?.level).toBe('scarce');
+    expect(badgeObj?.label).toBe('Funn skjermes');
+
+    const badgeStr = getSpeciesRarityBadgeInfo({ taxonId: 3854, taxonName: 'testart', antallFunn: 50000 }, stateKommune);
+    expect(badgeStr?.level).toBe('scarce');
+    expect(badgeStr?.label).toBe('Funn skjermes');
+
+    // Lokalitetscache (ao_rarity_cache_v1) med gammal skjerming i warning
+    localStorage.setItem('ao_rarity_cache_v1', JSON.stringify({
+      [`site:703::3853::${dateStr}`]: {
+        warning: { Header: 'Funn skjermes', Body: 'Funn av arten blir skjermet' },
+        information: null,
+        ts: Date.now(),
+      },
+    }));
+    const stateSite = { currentPlaceId: 703, observations: [{ date: dateStr }] };
+    const badgeCached = getSpeciesRarityBadgeInfo({ taxonId: 3853, taxonName: 'hønsehauk', antallFunn: 75680 }, stateSite);
+    expect(badgeCached?.level).toBe('scarce');
+  });
 });
 

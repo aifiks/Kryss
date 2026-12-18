@@ -443,3 +443,31 @@ def test_ao3_mine_funn_brukar_last_number_of_days_og_norsk_dato(monkeypatch):
     assert 'speciesGroupIds' not in sp
     assert res['sightings'][0]['date'] == '2026-12-15'
     assert res['sightings'][1]['date'] == '2026-06-15'
+
+
+def test_ao3_sjeldenhet_skjerming_blir_information(monkeypatch):
+    def handler(req):
+        if req.url.path == '/core/Sites/300':
+            return httpx.Response(200, json={'latitude': 59.75, 'longitude': 5.25})
+        if req.url.path == '/core/ValidationRules/ValidateSighting':
+            tid = req.json if hasattr(req, 'json') else json.loads(req.content.decode())
+            taxon = tid.get('taxonId')
+            if taxon == 3853:
+                return httpx.Response(200, json={'messages': [
+                    {'warningLevel': 'Warning', 'header': 'Funn skjermes', 'body': 'Hønsehauk blir skjerma.'},
+                ]})
+            return httpx.Response(200, json={'messages': [
+                {'warningLevel': 'Warning', 'header': 'Ekstremt sjelden', 'body': 'Krev LRSK-rapport'},
+                {'warningLevel': 'Warning', 'header': 'Funn skjermes', 'body': 'Skjermes automatisk'},
+            ]})
+        return httpx.Response(404)
+
+    _mock_klient(monkeypatch, handler)
+
+    hauk = ao3_api.sjekk_ao3_sjeldenhet({'s': 'ok'}, 3853, 300, '2026-06-01')
+    assert hauk['warning'] is None
+    assert hauk['information'] == {'Header': 'Funn skjermes', 'Body': 'Hønsehauk blir skjerma.'}
+
+    begge = ao3_api.sjekk_ao3_sjeldenhet({'s': 'ok'}, 3901, 300, '2026-06-01')
+    assert begge['warning'] == {'Header': 'Ekstremt sjelden', 'Body': 'Krev LRSK-rapport'}
+    assert begge['information'] == {'Header': 'Funn skjermes', 'Body': 'Skjermes automatisk'}
