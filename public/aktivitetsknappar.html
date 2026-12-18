@@ -345,9 +345,7 @@
       function updateAddButtonState(addBtn, container) {
         if (!addBtn || !container) return;
         const count = container.children.length;
-        const hasUnused = availableActivities.length === 0
-          ? true
-          : Boolean(nextActivityForPill(availableActivities, getSelectedActivityValues(container)));
+        const hasUnused = Boolean(nextActivityForPill(availableActivities, getSelectedActivityValues(container)));
         if (count >= MAX_ACTIVITY_PILLS) {
           addBtn.disabled = true;
           addBtn.style.opacity = '0.5';
@@ -400,8 +398,11 @@
         if (!Array.isArray(activities) || activities.length === 0) {
           return null;
         }
-        const used = new Set(Array.from(existingValues || [], (v) => String(v ?? '')));
-        return activities.find((a) => !used.has(String(a.value ?? ''))) || null;
+        const used = new Set(Array.from(existingValues || [], (v) => String(v ?? '').trim()));
+        return activities.find((a) => {
+          const val = String(a?.value ?? '').trim();
+          return val !== '' && !used.has(val);
+        }) || null;
       }
 
       function addPillRow(container, pill, insertIndex = null) {
@@ -653,11 +654,11 @@
           if (currentCount < MAX_ACTIVITY_PILLS) {
             const existingValues = getSelectedActivityValues(container);
             const next = nextActivityForPill(availableActivities, existingValues);
-            if (availableActivities.length > 0 && !next) {
+            if (!next) {
               updateAddButtonState(addBtn, container);
               return;
             }
-            const initialPill = next ? { value: next.value } : null;
+            const initialPill = { value: next.value };
             const customRow1Count = loadActivityRow1Count(activePillsGroup);
             if (customRow1Count !== null) {
               const r0Count = Math.min(MAX_ACTIVITY_PILLS_PER_ROW, Math.max(0, Math.min(currentCount, customRow1Count)));
