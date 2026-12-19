@@ -3955,4 +3955,69 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       expect(document.getElementById('felt-btn-medobs').textContent.trim()).toBe('Medobs');
     }
   });
+
+  it('synkroniserer aktivitetsknappar, kjønn/eining og offentleg lokalitet i tommelmodus ved speciesgroup:switched', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildMammalReportDom();
+    dom.placeInput.value = 'Øygarden fuglestasjon';
+    const appState = {
+      observations: [],
+      selectedSpeciesGroup: '8',
+      selectedSpecies: { taxonName: 'Kjøttmeis', speciesGroupId: '8' },
+      currentPlaceName: 'Øygarden fuglestasjon',
+      currentPlaceId: 777,
+      currentPlaceCoords: { lat: 60.5, lon: 4.8, isSite: true, isMine: false, isPrivate: false },
+      groupMeta: { id: '8', nameNb: 'Fugler', icon: '🦉', defaultPills: [] },
+      groupLists: { activities: [{ label: 'Stasjonær', value: '23' }] },
+    };
+
+    initFeltLayout(appState, dom, {
+      getSpeciesGroup: () => appState.selectedSpeciesGroup,
+      getSpeciesGroups: () => ['8', '14', '4'],
+      doCommit: vi.fn(),
+    });
+
+    // Byt til Fisk ('14')
+    appState.selectedSpeciesGroup = '14';
+    appState.selectedSpecies = { taxonName: 'Paddetorsk', speciesGroupId: '14' };
+    appState.groupLists = {
+      activities: [{ label: 'Gytende', value: '50' }],
+      stages: [{ label: 'Voksen' }],
+      genders: [{ label: 'Hann' }, { label: 'Hunn' }],
+      units: [{ label: 'Individ', selected: true }],
+      discoveryMethods: [{ label: 'Observasjon', selected: true }],
+    };
+    dom.activitySelect.innerHTML = '<option value="">Ikke oppgitt</option><option value="50" data-canonical-label="Gytende">Gytende</option>';
+    dom.unitSelect.innerHTML = '<option value="">Ikke oppgitt</option><option value="Individ" selected>Individ</option>';
+    dom.discoveryMethodSelect.innerHTML = '<option value="">Ikke oppgitt</option><option value="Observasjon" selected>Observasjon</option>';
+    document.dispatchEvent(new CustomEvent('speciesgroup:switched', {
+      detail: { groupId: '14', groupMeta: { id: '14', nameNb: 'Fisker', defaultPills: [{ label: 'Gytende', value: '50' }] }, groupLists: appState.groupLists },
+    }));
+
+    expect(document.getElementById('felt-btn-unit').hidden).toBe(false);
+    expect(document.getElementById('felt-btn-method').hidden).toBe(false);
+    // Offentleg fuglelokalitet skal IKKJE få (Privat)-suffiks når '8' er med i fleirval
+    expect(document.getElementById('loc-pinned-name').textContent).toBe('Øygarden fuglestasjon');
+
+    // Byt til Sopp ('4') utan aktivitetar -> "Registrer funn"
+    appState.selectedSpeciesGroup = '4';
+    appState.selectedSpecies = { taxonName: 'Spiss fleinsopp', speciesGroupId: '4' };
+    appState.groupLists = {
+      activities: [],
+      stages: [],
+      genders: [],
+      units: [{ label: 'Fruktlegeme', selected: true }],
+      discoveryMethods: [],
+    };
+    dom.activitySelect.innerHTML = '<option value="">Ikke oppgitt</option>';
+    dom.genderSelect.innerHTML = '<option value="">Ikke oppgitt</option>';
+    document.dispatchEvent(new CustomEvent('speciesgroup:switched', {
+      detail: { groupId: '4', groupMeta: { id: '4', nameNb: 'Sopp', defaultPills: [] }, groupLists: appState.groupLists },
+    }));
+
+    const registerBtn = document.querySelector('#felt-activity-grid .felt-act-btn');
+    expect(registerBtn).not.toBeNull();
+    expect(registerBtn.textContent).toMatch(/Registrer/);
+    expect(document.getElementById('felt-gender-group').hidden).toBe(true);
+  });
 });

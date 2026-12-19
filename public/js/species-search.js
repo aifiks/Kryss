@@ -566,6 +566,12 @@ export function chooseItem(index, state, dom, callbacks, options = {}) {
 
   state.selectedSpecies = item;
 
+  const itemGid = item?.speciesGroupId != null ? String(item.speciesGroupId).trim() : '';
+  const currentGid = String(state?.selectedSpeciesGroup || '').trim();
+  if (itemGid && /^\d+$/.test(itemGid) && currentGid && itemGid !== currentGid) {
+    callbacks?.onSpeciesGroupSwitch?.(itemGid, item);
+  }
+
   // Viser displayName (nynorsk hvis valgt), men item.taxonName forblir
   // uendret bokmål - det er DET som faktisk havner i state.selectedSpecies
   // og til slutt sendes til AO, uavhengig av hva som står i feltet her.

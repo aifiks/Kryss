@@ -18,6 +18,7 @@ vi.stubGlobal('localStorage', {
 
 const publicDir = path.resolve(__dirname, '../../public');
 const indexJson = JSON.parse(fs.readFileSync(path.join(publicDir, 'data/artsgrupper/index.json'), 'utf-8'));
+const activitiesJson = JSON.parse(fs.readFileSync(path.join(publicDir, 'data/activities.json'), 'utf-8'));
 const fuglJson = JSON.parse(fs.readFileSync(path.join(publicDir, 'data/norske_arter.json'), 'utf-8'));
 const amfJson = JSON.parse(fs.readFileSync(path.join(publicDir, 'data/artsgrupper/arter_9.json'), 'utf-8'));
 const plantJson = JSON.parse(fs.readFileSync(path.join(publicDir, 'data/artsgrupper/arter_1.json'), 'utf-8'));
@@ -32,6 +33,14 @@ vi.stubGlobal(
       json: async () => data,
     });
     if (u.includes('/data/artsgrupper/index.json')) return okJson(indexJson);
+    if (u.includes('/data/activities.json')) return okJson(activitiesJson);
+    const grpMatch = u.match(/\/data\/artsgrupper\/gruppe_(\d+)\.json/);
+    if (grpMatch) {
+      const grpPath = path.join(publicDir, `data/artsgrupper/gruppe_${grpMatch[1]}.json`);
+      if (fs.existsSync(grpPath)) {
+        return okJson(JSON.parse(fs.readFileSync(grpPath, 'utf-8')));
+      }
+    }
     if (u.includes('/data/norske_arter.json')) return okJson(fuglJson);
     if (u.includes('/data/artsgrupper/arter_9.json')) return okJson(amfJson);
     if (u.includes('/data/artsgrupper/arter_1.json')) return okJson(plantJson);
@@ -49,8 +58,11 @@ import {
   setMultiSelectEnabled,
   toggleCheckedSpeciesGroup,
 } from '../../public/js/species-group-prefs.js';
-import { sokArter } from '../../public/js/species-search.js';
+import { sokArter, chooseItem } from '../../public/js/species-search.js';
 import { commitObservation } from '../../public/js/observation-commit.js';
+import { preloadSpeciesGroupLists } from '../../public/js/api.js';
+import { byttAktivArtsgruppe, normaliserArtsgruppeLister } from '../../public/js/gruppe-skjema.js';
+import { updateSectionStates } from '../../public/js/form-state.js';
 
 const testGroups = [
   { id: '8', nameNb: 'Fugler', nameNn: 'Fuglar', icon: '🦉', enabled: true },
@@ -204,5 +216,158 @@ describe('sokArter – fleirval på tvers av artsgrupper', () => {
     commitObservation(state, dom, callbacks);
     expect(state.observations.length).toBe(1);
     expect(state.observations[0].speciesGroupId).toBe(9);
+  });
+
+  it('byter aktiv artsgruppe og oppdaterer aktivitetskategoriar når brukaren vel art frå anna gruppe i fleirvalsøk', async () => {
+    document.body.innerHTML = '';
+    const mkInput = (value = '') => {
+      const el = document.createElement('input');
+      el.value = value;
+      return el;
+    };
+    const mkSelect = () => document.createElement('select');
+    const mkDiv = () => document.createElement('div');
+    const mkCheckbox = () => {
+      const el = document.createElement('input');
+      el.type = 'checkbox';
+      return el;
+    };
+
+    const ageWrap = mkDiv();
+    const genderWrap = mkDiv();
+    const ageGenderRow = mkDiv();
+    const unitWrap = mkDiv();
+    const discoveryMethodWrap = mkDiv();
+    const extraGroupFieldsRow = mkDiv();
+    const sectionObservasjon = document.createElement('section');
+    const sectionAktivitet = document.createElement('div');
+
+    const dom = {
+      placeInput: mkInput('Bergen sentrum'),
+      input: mkInput(''),
+      resultsEl: mkDiv(),
+      resultCount: mkDiv(),
+      countInput: mkInput('1'),
+      countEstimatedCheckbox: mkCheckbox(),
+      countUnknownCheckbox: mkCheckbox(),
+      activitySelect: mkSelect(),
+      activitySubmitBtn: document.createElement('button'),
+      activityPillsEl: mkDiv(),
+      ageSelect: mkSelect(),
+      genderSelect: mkSelect(),
+      unitSelect: mkSelect(),
+      discoveryMethodSelect: mkSelect(),
+      genderPairHint: mkDiv(),
+      ageWrap,
+      genderWrap,
+      ageGenderRow,
+      unitWrap,
+      discoveryMethodWrap,
+      extraGroupFieldsRow,
+      sectionObservasjon,
+      sectionAktivitet,
+      rarityWarning: mkDiv(),
+      rarityWarningHeader: mkDiv(),
+      rarityWarningBody: mkDiv(),
+    };
+
+    const state = {
+      selectedSpeciesGroup: '8',
+      enabledSpeciesGroups: indexJson.groups.filter((g) => g.enabled),
+      groupMeta: indexJson.groups.find((g) => String(g.id) === '8'),
+      groupLists: normaliserArtsgruppeLister('8', { activities: activitiesJson }),
+      observations: [],
+      currentResults: [],
+      activeIndex: -1,
+      selectedSpecies: null,
+      currentPlaceName: 'Bergen sentrum',
+      currentPlaceId: 500,
+    };
+
+    // Set gamal fugle-lastActivity for å stadfesta at den ikkje smittar over på fisk
+    localStorage.setItem('lastActivity', 'Overflygende');
+    localStorage.setItem('lastActivity_8', 'Overflygende');
+
+    await preloadSpeciesGroupLists(['8', '14', '4']);
+
+    const activeChangedEvents = [];
+    const switchedEvents = [];
+    document.addEventListener('speciesgroup:active-changed', (e) => activeChangedEvents.push(e.detail));
+    document.addEventListener('speciesgroup:switched', (e) => switchedEvents.push(e.detail));
+
+    const commitSpy = vi.fn();
+    const callbacks = {
+      updateSectionStates: () => updateSectionStates(state, dom),
+      onSpeciesGroupSwitch: (newGroupId) =>
+        byttAktivArtsgruppe(newGroupId, state, dom, {
+          commitFn: commitSpy,
+          updateSectionStates: () => updateSectionStates(state, dom),
+        }),
+    };
+
+    // 1. Vel fisk (t.d. paddetorsk / havpadde, group 14) frå søket
+    const fishItem = {
+      taxonId: 91234,
+      taxonName: 'paddetorsk',
+      scientificName: 'Raniceps raninus',
+      speciesGroupId: '14',
+    };
+    state.currentResults = [fishItem];
+    state.activeIndex = 0;
+    chooseItem(0, state, dom, callbacks);
+
+    expect(state.selectedSpeciesGroup).toBe('14');
+    const fishActs = Array.from(dom.activitySelect.options).map((o) => o.dataset?.canonicalLabel || o.textContent);
+    expect(fishActs).toContain('Gyting');
+    expect(fishActs).not.toContain('Overflygende');
+    expect(dom.unitSelect.options.length).toBeGreaterThan(1);
+    expect(dom.discoveryMethodSelect.options.length).toBeGreaterThan(1);
+    expect(extraGroupFieldsRow.style.display).toBe('flex');
+    expect(dom.activitySelect.selectedIndex).toBe(0); // Fugl sin lastActivity skal ikkje smitta
+
+    // 2. Vel sopp (t.d. spiss fleinsopp, group 4) -> ingen aktivitetar, skjul alder/kjønn
+    const mushroomItem = {
+      taxonId: 40001,
+      taxonName: 'spiss fleinsopp',
+      scientificName: 'Psilocybe semilanceata',
+      speciesGroupId: '4',
+    };
+    state.currentResults = [mushroomItem];
+    state.activeIndex = 0;
+    chooseItem(0, state, dom, callbacks);
+
+    expect(state.selectedSpeciesGroup).toBe('4');
+    expect(dom.activitySelect.options.length).toBe(1);
+    expect(dom.activityPillsEl.querySelectorAll('.activity-pill').length).toBe(0);
+    expect(genderWrap.style.display).toBe('none');
+    expect(ageWrap.style.display).toBe('');
+    expect(extraGroupFieldsRow.style.display).toBe('flex');
+
+    // 3. Vel fugl (t.d. kjøttmeis, group 8) -> tilbake til fulle fuglelister
+    const birdItem = {
+      taxonId: 4374,
+      taxonName: 'kjøttmeis',
+      scientificName: 'Parus major',
+      speciesGroupId: '8',
+    };
+    state.currentResults = [birdItem];
+    state.activeIndex = 0;
+    chooseItem(0, state, dom, callbacks);
+
+    expect(state.selectedSpeciesGroup).toBe('8');
+    const birdActs = Array.from(dom.activitySelect.options).map((o) => o.dataset?.canonicalLabel || o.textContent);
+    expect(birdActs).toContain('Stasjonær');
+    expect(birdActs).toContain('Næringssøkende');
+    const ageVals = Array.from(dom.ageSelect.options).map((o) => o.value);
+    expect(ageVals).toContain('Adult');
+    expect(ageVals).toContain('1K');
+    const genderVals = Array.from(dom.genderSelect.options).map((o) => o.value);
+    expect(genderVals).toEqual(['', 'Hann', 'Hunn', 'Hunnfarget', 'I par']);
+    expect(ageGenderRow.style.display).toBe('flex');
+    expect(genderWrap.style.display).toBe('');
+    expect(extraGroupFieldsRow.style.display).toBe('none');
+
+    expect(activeChangedEvents.map((d) => d.groupId)).toEqual(['14', '4', '8']);
+    expect(switchedEvents.map((d) => d.groupId)).toEqual(['14', '4', '8']);
   });
 });
