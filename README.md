@@ -66,10 +66,6 @@ npm test                 # Køyr mot live server på localhost:3000
 - **Ingen sentral brukarlagring av observasjonar:** Observasjonar og innloggingsøkter blir lagra lokalt i nettlesaren din (`localStorage` / `IndexedDB`) til du sender dei til Artsobservasjoner.no eller tømer lista.
 - Serveren fungerer som proxy mot Artsobservasjoner, Kartverket og Nominatim (med valfri, anonymisert statistikk og brukarinnsendte tilbakemeldingar/delingslenkjer).
 
-## Drift og deploy
-
-Kryss køyrer i Docker (`Dockerfile`, `docker-compose.yml`) på Synology DS923+ NAS bak Cloudflare (`kryss.ifix.no`), med helsesjekk på `/health`.
-
 ## Versjon og endringslogg
 
 Appen følgjer Semantic Versioning (`0.MINOR.PATCH`). Sjå [CHANGELOG.md](CHANGELOG.md) og [public/changelog.html](public/changelog.html) for gjeldande versjon og full historikk.
