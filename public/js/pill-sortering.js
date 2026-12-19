@@ -10,8 +10,8 @@
  * (`activityPills_v1`).
  */
 
-import { saveActivityPills } from './storage.js?v=0.27.1';
-import { utlosFlytteVibrasjon, FLYTT_VIBRASJON_MS } from './haptics.js?v=0.27.1';
+import { saveActivityPills } from './storage.js?v=0.27.2';
+import { utlosFlytteVibrasjon, FLYTT_VIBRASJON_MS } from './haptics.js?v=0.27.2';
 
 export const LANG_TRYKK_MS = 450;
 export const BEVEGELSE_TERSKEL_PX = 8;

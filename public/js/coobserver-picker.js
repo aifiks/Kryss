@@ -7,9 +7,9 @@
  * Skiller seg fra medobs-modalen i index.html (som styrer master-lista og hvem som
  * er «aktiv som standard») — denne velger bare hvem som gjelder for ÉN observasjon.
  */
-import { loadMedobs, saveMedobs } from './storage.js?v=0.27.1';
+import { loadMedobs, saveMedobs } from './storage.js?v=0.27.2';
 import { attachAoObserverAutocomplete } from './ao-observer-autocomplete.js';
-import { t } from './i18n.js?v=0.27.1';
+import { t } from './i18n.js?v=0.27.2';
 
 const MEDOBS_MAX = 10;
 

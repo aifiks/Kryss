@@ -8,7 +8,7 @@
  *   når eit funn brukar eitt av felta under (eller ikkje har e-post/innhenta).
  */
 
-import { t } from './i18n.js?v=0.27.1';
+import { t } from './i18n.js?v=0.27.2';
 
 export const AO2_FIELD_DOCS = Object.freeze({
   interesting: {

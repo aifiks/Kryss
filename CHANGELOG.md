@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.27.2] - 2026-12-19
+### Retta
+- **Periodeveljar på Tidlegare sende:** Lèt «Siste X dagar» følgja innhaldsbreidda med mindre luft i staden for å ta halve rada, slik at datoboksen får betre plass.
+
 ## [0.27.1] - 2026-12-19
 ### Endra
 - **Datoveljar på Tidlegare sende:** «Siste X dagar» og datoveljaren står no alltid på same rad (òg etter at ein dato er vald), med ei lita overskrift («Vel dato») over datoveljaren.

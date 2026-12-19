@@ -6,7 +6,7 @@ import {
   lagVarselIkonHtml,
   byggDagsbildeGalleriListe,
   nesteGalleriIndeks,
-} from '../../public/js/sendt-visning.js?v=0.27.1';
+} from '../../public/js/sendt-visning.js?v=0.27.2';
 import { setHordalandRulesForTest } from '../../public/js/hordaland-rules.js';
 import { setCachedRarity } from '../../public/js/rarity.js';
 

@@ -14,7 +14,7 @@
  * Rene funksjoner uten DOM eller Leaflet, så de kan enhetstestes — selve
  * koblingen mot kartlagene ligger i map.js.
  */
-import { tFor, DEFAULT_LANGUAGE } from './i18n.js?v=0.27.1';
+import { tFor, DEFAULT_LANGUAGE } from './i18n.js?v=0.27.2';
 
 /** @typedef {'alt'|'kun-pins'|'uten-linjer'|'ingen'} Visning */
 

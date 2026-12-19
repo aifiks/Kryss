@@ -6,7 +6,7 @@
  * og sletting av éin og éin modell.
  */
 
-import { t } from './i18n.js?v=0.27.1';
+import { t } from './i18n.js?v=0.27.2';
 import {
     getWhisperModelStatus,
     getWhisperModelsStatus,
@@ -25,7 +25,7 @@ import {
     WHISPER_DIAG_KEY,
     WHISPER_REC_DIAG_KEY,
     WHISPER_WORKER_DIAG_KEY,
-} from './whisper-manager.js?v=0.27.1';
+} from './whisper-manager.js?v=0.27.2';
 import {
     getLocalLearnedPairs,
     deleteLocalLearnedPair,
@@ -33,7 +33,7 @@ import {
     isShareCorrectionsEnabled,
     setShareCorrectionsEnabled,
     flushShareOutboxIfOnline,
-} from './speech-learning.js?v=0.27.1';
+} from './speech-learning.js?v=0.27.2';
 
 const TALE_KEY = 'taleKommandoer_v1';
 

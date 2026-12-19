@@ -7,7 +7,7 @@
  * toasten som må være diskré fordi den vises på hver eneste art.
  */
 
-import { t } from './i18n.js?v=0.27.1';
+import { t } from './i18n.js?v=0.27.2';
 
 const EMOJI = ['🎉', '✨', '🎆', '⭐', '💫'];
 const PIECE_COUNT = 50;

@@ -16,7 +16,7 @@ import {
     evaluateSpeciesSeasonality,
     readLocalSeasonalContext,
     buildSeasonalSpeciesSeedNames,
-} from './species-phenology.js?v=0.27.1';
+} from './species-phenology.js?v=0.27.2';
 
 export {
     SEASON_MULTIPLIERS,

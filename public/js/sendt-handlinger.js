@@ -1,8 +1,8 @@
-import { loadActivities, loggInnMedLagretLegitimasjon } from './api.js?v=0.27.1';
-import { activityBokmalName, activityDisplayName, speciesDisplayName } from './storage.js?v=0.27.1';
-import { getSpeciesMeta, getNynorskByLatin } from './species_offline.js?v=0.27.1';
+import { loadActivities, loggInnMedLagretLegitimasjon } from './api.js?v=0.27.2';
+import { activityBokmalName, activityDisplayName, speciesDisplayName } from './storage.js?v=0.27.2';
+import { getSpeciesMeta, getNynorskByLatin } from './species_offline.js?v=0.27.2';
 import { initCoObserverPicker } from './coobserver-picker.js';
-import { t } from './i18n.js?v=0.27.1';
+import { t } from './i18n.js?v=0.27.2';
 
 /**
  * Visningsnavn for art på et AO-funn eller lagret observasjonsart.
