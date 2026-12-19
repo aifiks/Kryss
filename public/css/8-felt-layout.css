@@ -1616,6 +1616,7 @@ body.layout-tommel.page-report #empty-msg {
   flex-shrink: 0;
 }
 
+body.layout-tommel.page-report .felt-cockpit-scroll-wrap,
 body.layout-tommel.page-report .felt-cockpit-grid {
   order: 4;
 }
@@ -2041,6 +2042,14 @@ body.layout-tommel.page-report.felt-thumb-kb-open .felt-search-caret:not([hidden
    Asymmetrisk 2-kolonners cockpit
    ========================================================================== */
 
+.felt-cockpit-scroll-wrap {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .felt-cockpit-grid {
   flex: 0 1 auto;
   min-height: 0;
@@ -2056,6 +2065,50 @@ body.layout-tommel.page-report.felt-thumb-kb-open .felt-search-caret:not([hidden
 
 .felt-cockpit-grid::-webkit-scrollbar {
   display: none;
+}
+
+/* Tydelig fade og rulleindikator på høgre side når kokpiten blir skubba ned (t.d. av sjeldenheitsvarsel) */
+.felt-cockpit-grid[data-mer-nede] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 88px), rgba(0, 0, 0, 0.5) calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 88px), rgba(0, 0, 0, 0.5) calc(100% - 36px), transparent);
+}
+
+.felt-cockpit-grid[data-mer-oppe] {
+  -webkit-mask-image: linear-gradient(to top, #000 calc(100% - 56px), rgba(0, 0, 0, 0.55) calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to top, #000 calc(100% - 56px), rgba(0, 0, 0, 0.55) calc(100% - 24px), transparent);
+}
+
+.felt-cockpit-grid[data-mer-oppe][data-mer-nede] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.55) 24px, #000 56px, #000 calc(100% - 88px), rgba(0, 0, 0, 0.5) calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.55) 24px, #000 56px, #000 calc(100% - 88px), rgba(0, 0, 0, 0.5) calc(100% - 36px), transparent);
+}
+
+.felt-cockpit-scroll-track {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  right: -7px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--felt-border);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.felt-cockpit-scroll-thumb {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 30%;
+  border-radius: 999px;
+  background: var(--felt-ink-muted);
+  opacity: 0.78;
+}
+
+.felt-cockpit-scroll-track[hidden] {
+  display: none !important;
 }
 
 .felt-cockpit-top {
@@ -3494,6 +3547,7 @@ body.layout-tommel.page-report.felt-voice-confirm-open .felt-kb-hide-btn {
 }
 
 /* Når eget tommeltastatur er åpent: skjul cockpit og dato/tid så artsfeltet sitter rett over tastaturet */
+body.layout-tommel.page-report.felt-thumb-kb-open .felt-cockpit-scroll-wrap,
 body.layout-tommel.page-report.felt-thumb-kb-open .felt-cockpit-grid,
 body.layout-tommel.page-report.felt-kb-open #datetime-fields {
   display: none !important;
@@ -3524,6 +3578,7 @@ body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) .shell.shel
 }
 
 body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) .app-header,
+body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) .felt-cockpit-scroll-wrap,
 body.layout-tommel.page-report.felt-kb-open:not(.felt-thumb-kb-open) .felt-cockpit-grid {
   display: none !important;
 }

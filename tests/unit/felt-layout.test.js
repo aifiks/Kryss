@@ -4204,4 +4204,178 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       delete window.L;
     }
   });
+
+  it('viser tydeleg fade og rulleindikator på høgre side når kokpiten blir skubba ned (t.d. av sjeldenheitsvarsel)', () => {
+    const feltCss = fs.readFileSync(
+      path.resolve(process.cwd(), 'public/css/8-felt-layout.css'),
+      'utf8',
+    );
+    expect(feltCss).toContain('.felt-cockpit-grid[data-mer-nede]');
+    expect(feltCss).toContain('.felt-cockpit-grid[data-mer-oppe]');
+    expect(feltCss).toContain('.felt-cockpit-grid[data-mer-oppe][data-mer-nede]');
+    expect(feltCss).toContain('.felt-cockpit-scroll-track');
+    expect(feltCss).toContain('.felt-cockpit-scroll-thumb');
+
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildReportDom();
+    const state = {
+      observations: [],
+      selectedSpecies: { taxonName: 'Hoggormfisk', nynorsk: 'hoggormfisk' },
+      selectedSpeciesGroup: '8',
+    };
+    initFeltLayout(state, dom, { doCommit: vi.fn() });
+
+    const wrap = document.getElementById('felt-cockpit-scroll-wrap');
+    const grid = document.getElementById('felt-cockpit-grid');
+    const track = document.getElementById('felt-cockpit-scroll-track');
+    const thumb = document.getElementById('felt-cockpit-scroll-thumb');
+    expect(wrap).not.toBeNull();
+    expect(grid.parentElement).toBe(wrap);
+    expect(track.parentElement).toBe(wrap);
+    expect(track.hidden).toBe(true);
+
+    // Utan overflyt: ingen fade og ingen rulleindikator
+    Object.defineProperty(grid, 'clientHeight', { configurable: true, value: 300 });
+    Object.defineProperty(grid, 'scrollHeight', { configurable: true, value: 300 });
+    grid.scrollTop = 0;
+    grid.dispatchEvent(new Event('scroll'));
+    expect(grid.hasAttribute('data-mer-oppe')).toBe(false);
+    expect(grid.hasAttribute('data-mer-nede')).toBe(false);
+    expect(track.hidden).toBe(true);
+
+    // Når sjeldenheitsvarsel skubbar ned kokpiten (overflyt i botn)
+    Object.defineProperty(grid, 'clientHeight', { configurable: true, value: 200 });
+    Object.defineProperty(grid, 'scrollHeight', { configurable: true, value: 400 });
+    grid.scrollTop = 0;
+    grid.dispatchEvent(new Event('scroll'));
+    expect(grid.hasAttribute('data-mer-oppe')).toBe(false);
+    expect(grid.hasAttribute('data-mer-nede')).toBe(true);
+    expect(track.hidden).toBe(false);
+    expect(parseFloat(thumb.style.height)).toBeCloseTo(50, 1);
+    expect(parseFloat(thumb.style.top)).toBeCloseTo(0, 1);
+
+    // Rulla til midten: fade oppe og nede
+    grid.scrollTop = 100;
+    grid.dispatchEvent(new Event('scroll'));
+    expect(grid.hasAttribute('data-mer-oppe')).toBe(true);
+    expect(grid.hasAttribute('data-mer-nede')).toBe(true);
+    expect(parseFloat(thumb.style.top)).toBeCloseTo(25, 1);
+
+    // Rulla heilt til botnen: berre fade oppe
+    grid.scrollTop = 200;
+    grid.dispatchEvent(new Event('scroll'));
+    expect(grid.hasAttribute('data-mer-oppe')).toBe(true);
+    expect(grid.hasAttribute('data-mer-nede')).toBe(false);
+    expect(parseFloat(thumb.style.top)).toBeCloseTo(50, 1);
+  });
+
+  it('normaliserer alle valde polygonringar til moturs rekkjefølgje så stipla linje alltid går medurs', async () => {
+    const polygonRecords = [];
+    const layerGroupMock = vi.fn(() => {
+      const group = {
+        addTo: vi.fn(() => group),
+        clearLayers: vi.fn(),
+        getLayers: vi.fn(() => []),
+      };
+      return group;
+    });
+    const mapMock = vi.fn(() => ({
+      setView: vi.fn(),
+      flyTo: vi.fn(),
+      fitBounds: vi.fn(),
+      invalidateSize: vi.fn(),
+      removeLayer: vi.fn(),
+      getZoom: () => 15,
+      getCenter: () => ({ lat: 60.05, lng: 5.05 }),
+      on: vi.fn(),
+      createPane: vi.fn(() => ({ style: {} })),
+      getPane: vi.fn(() => ({ style: {} })),
+    }));
+    const polygonMock = vi.fn((latlngs, opts) => {
+      const layer = {
+        latlngs,
+        opts,
+        addTo: vi.fn(() => layer),
+        on: vi.fn(),
+        getBounds: vi.fn(() => ({ isValid: () => true })),
+      };
+      polygonRecords.push(layer);
+      return layer;
+    });
+    window.L = {
+      map: mapMock,
+      tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
+      layerGroup: layerGroupMock,
+      circleMarker: vi.fn(() => ({ addTo: vi.fn(() => ({})) })),
+      circle: vi.fn(() => ({ addTo: vi.fn(() => ({})) })),
+      polygon: polygonMock,
+    };
+
+    try {
+      // GeoJSON-koordinatar er [lon, lat]
+      const cwPolygon = [
+        [5.0, 60.1], // NW
+        [5.1, 60.1], // NE
+        [5.1, 60.0], // SE
+        [5.0, 60.0], // SW
+      ];
+      const ccwPolygon = [
+        [5.0, 60.0], // SW
+        [5.1, 60.0], // SE
+        [5.1, 60.1], // NE
+        [5.0, 60.1], // NW
+      ];
+      const closedCwPolygon = [...cwPolygon, cwPolygon[0]];
+
+      const runWithPolygon = async (poly, id) => {
+        polygonRecords.length = 0;
+        document.body.innerHTML = '';
+        document.body.classList.add('layout-tommel', 'page-report');
+        const dom = buildReportDom();
+        dom.placeInput.value = `Testlok ${id}`;
+        const state = {
+          observations: [],
+          selectedSpeciesGroup: '8',
+          currentPlaceName: `Testlok ${id}`,
+          currentPlaceId: id,
+          currentPlaceCoords: { lat: 60.05, lon: 5.05, isSite: true, polygon: poly },
+          currentAoSites: [
+            { id, name: `Testlok ${id}`, lat: 60.05, lon: 5.05, polygon: poly },
+          ],
+        };
+        initFeltLayout(state, dom, { doCommit: vi.fn() });
+        await Promise.resolve();
+        await Promise.resolve();
+        const marchList = polygonRecords.filter((p) => p.opts?.className === 'felt-site-polygon-march');
+        return marchList[marchList.length - 1]?.latlngs;
+      };
+
+      // Medurs polygon blir snudd til moturs [SW, SE, NE, NW]
+      expect(await runWithPolygon(cwPolygon, 99123)).toEqual([
+        [60.0, 5.0],
+        [60.0, 5.1],
+        [60.1, 5.1],
+        [60.1, 5.0],
+      ]);
+
+      // Moturs polygon blir ståande uendra [SW, SE, NE, NW]
+      expect(await runWithPolygon(ccwPolygon, 99124)).toEqual([
+        [60.0, 5.0],
+        [60.0, 5.1],
+        [60.1, 5.1],
+        [60.1, 5.0],
+      ]);
+
+      // Lukka medurs ring blir snudd til lukka moturs ring [NW, SW, SE, NE, NW]
+      expect(await runWithPolygon(closedCwPolygon, 99125)).toEqual([
+        [60.1, 5.0],
+        [60.0, 5.0],
+        [60.0, 5.1],
+        [60.1, 5.1],
+        [60.1, 5.0],
+      ]);
+    } finally {
+      delete window.L;
+    }
+  });
 });
