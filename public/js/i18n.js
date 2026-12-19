@@ -9,8 +9,8 @@
 - sjå CLAUDE.md), så ordbøkene er ES-modular og ikkje JSON - det sparar ein
 - ekstra fetch og passar stilen resten av public/js/ allereie brukar.
  */
-import nb from './i18n/nb.js?v=0.27.2';
-import nn from './i18n/nn.js?v=0.27.2';
+import nb from './i18n/nb.js';
+import nn from './i18n/nn.js';
 
 // Namnet er vidareført frå Espens opphavlege nynorsk-arbeid (same nøkkel
 // vert brukt av den tidlege, ikkje-modul-baserte sjekken i theme.js før denne

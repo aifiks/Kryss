@@ -1,7 +1,7 @@
-import { isOfflineMode } from './offline-db.js?v=0.27.2';
-import { t } from './i18n.js?v=0.27.2';
-import { hentAktivFellestur } from './fellestur-client.js?v=0.27.2';
-import { lesArbeidslisteForOverforing, lesPrivatArbeidsliste, speciesDisplayName } from './storage.js?v=0.27.2';
+import { isOfflineMode } from './offline-db.js';
+import { t } from './i18n.js';
+import { hentAktivFellestur } from './fellestur-client.js';
+import { lesArbeidslisteForOverforing, lesPrivatArbeidsliste, speciesDisplayName } from './storage.js';
 import {
   aktivInnhentetListe, apneInnhentetListe, lagreInnhentetKopi,
   lesInnhentetListe, lukkInnhentetListe,

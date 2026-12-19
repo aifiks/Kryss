@@ -11,7 +11,7 @@ const localStorageMock = {
 vi.stubGlobal('localStorage', localStorageMock);
 
 // Toast-modulen bruker DOM-manipulasjon vi ikke trenger å teste her.
-vi.mock('../../public/js/ui.js?v=0.27.2', () => ({ showToast: vi.fn() }));
+vi.mock('../../public/js/ui.js', () => ({ showToast: vi.fn() }));
 
 const { diffObservasjoner, lagreSpeilOgSynk, synk, oppdaterSpeilFraServer, hentSpeilVersjon, lastSpeil } =
   await import('../../public/js/fellestur-sync.js');

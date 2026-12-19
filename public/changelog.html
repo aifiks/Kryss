@@ -173,16 +173,27 @@
         backdrop-filter: none !important;
       }
     </style>
-    <link rel="stylesheet" href="/style.css?v=0.18.1" />
+    <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
-    <script src="/js/theme.js?v=0.18.1"></script>
+    <script src="/js/theme.js"></script>
     <div class="shell">
       <div class="card">
         <header>
           <h1 class="title">📋 Endringslogg</h1>
           <a href="/" class="back-link">← Attende</a>
         </header>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.27.3</span>
+            <span class="version-date">2026-12-19</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li><strong>Versjonering:</strong> Fjerna hardkoda <code>?v=</code> frå interne JS-, CSS-, HTML- og testfiler, og flytta dynamisk cache-busting til <code>server.py</code> (importmap, HTML og <code>style.css</code>) slik at versjonsbump berre oppdaterer dei kanoniske filene.</li>
+          </ul>
+        </div>
 
         <div class="version">
           <div class="version-header">

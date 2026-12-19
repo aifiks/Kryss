@@ -30,8 +30,8 @@ python3 tools/bump_version.py --check   # kontroller synk
 
 Skriptet held desse filene synkroniserte:
 - `package.json` (`"version"`)
-- `public/js/version.js` (`VERSION` og `APP_VERSION`, som visast i «Om»-sida, hjelp og footer)
-- Inline `VERSION` og versjonerte ressursreferansar (`?v=X.Y.Z`) i `public/index.html`, `public/arter.html`, `public/map.html`, `public/artsobservasjoner.html`, `public/profil.html`, `public/js/offline-db.js` (`SERVICE_WORKER_URL`), `public/js/i18n.js` (`nb.js?v=X.Y.Z` og `nn.js?v=X.Y.Z`), `public/js/map.js` og `public/style.css`
+- `public/js/version.js` (`VERSION` og `APP_VERSION`, som visast i «Om»-sida, hjelp, `arter.html` og `index.html`)
+- `public/js/offline-db.js` (`SERVICE_WORKER_URL`) og inline `VERSION` i `public/index.html` (for `/sw.js?v=X.Y.Z`) — `server.py` legg på `?v=` dynamisk på JS-modular, HTML-ressursar og `style.css`, så kjeldefilene skal ikkje ha hardkoda `?v=`
 - `CACHE_NAME` i `public/sw.js` (auk `kryss-vNN` ved frontend-endringar slik at installerte PWA-ar hentar ny kode)
 - Øvst i `CHANGELOG.md` og `public/changelog.html`
 

@@ -2,13 +2,13 @@
  * Observations-modul for håndtering av observasjoner og CSV-eksport
  */
 
-import { defaultCoObservers, loadMedobs, speciesDisplayName, activityDisplayName, activityBokmalName, ageDisplayName, ageBokmalName, genderDisplayName, genderBokmalName, unitDisplayName, unitBokmalName, discoveryMethodDisplayName, discoveryMethodBokmalName, loadAllowUnknownCount, isNynorsk } from './storage.js?v=0.27.2';
-import { showToast } from './ui.js?v=0.27.2';
-import { t } from './i18n.js?v=0.27.2';
+import { defaultCoObservers, loadMedobs, speciesDisplayName, activityDisplayName, activityBokmalName, ageDisplayName, ageBokmalName, genderDisplayName, genderBokmalName, unitDisplayName, unitBokmalName, discoveryMethodDisplayName, discoveryMethodBokmalName, loadAllowUnknownCount, isNynorsk } from './storage.js';
+import { showToast } from './ui.js';
+import { t } from './i18n.js';
 import { toLocalISOString } from './utils.js';
 import { getObservationVisitKey, setVisitLocked } from './visits.js';
-import { openEditModal } from './edit-modal.js?v=0.27.2';
-import { isValidPairCount } from './form-state.js?v=0.27.2';
+import { openEditModal } from './edit-modal.js';
+import { isValidPairCount } from './form-state.js';
 import { isSkjermingOnlyMessage } from './rarity.js';
 
 function erParObservasjon(obs) {

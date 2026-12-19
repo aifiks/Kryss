@@ -8,7 +8,7 @@ import {
   WHISPER_RUNTIME_CACHE_NAME,
   terminateWhisperWorker,
   _setWhisperWorkerFactoryForTests,
-} from '../../public/js/whisper-manager.js?v=0.27.2';
+} from '../../public/js/whisper-manager.js';
 
 describe('whisper-settings-ui (Offline taleattkjenning)', () => {
   let store;

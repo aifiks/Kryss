@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 """Automatisk versjonering og endringslogg-synkronisering for Kryss.
 
-Oppdaterer Semantic Versioning (`MAJOR.MINOR.PATCH`) på tvers av `package.json`,
-`public/js/version.js`, HTML/CSS/JS-referansar med `?v=X.Y.Z`, `CACHE_NAME` i
-`public/sw.js`, og kan òg leggja inn ny oppføring øvst i `CHANGELOG.md` og
-`public/changelog.html`.
+Oppdaterer Semantic Versioning (`MAJOR.MINOR.PATCH`) berre i dei kanoniske
+filene (`package.json`, `public/js/version.js`, `SERVICE_WORKER_URL` i
+`public/js/offline-db.js`, inline `VERSION` i `public/index.html` og
+`CACHE_NAME` i `public/sw.js`), og kan òg leggja inn ny oppføring øvst i
+`CHANGELOG.md` og `public/changelog.html`.
+
+`server.py` legg på `?v=<aktiv versjon>` dynamisk i importmap, HTML og
+`style.css` ved levering, så kjeldefilene skal ikkje innehalda hardkoda
+`?v=`-parametrar (unntatt `SERVICE_WORKER_URL`).
 
 Eksempel:
     python3 tools/bump_version.py patch --dry-run
@@ -26,9 +31,9 @@ from typing import Iterable
 
 SEMVER_RE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 VERSION_JS_RE = re.compile(r"(export\s+const\s+VERSION\s*=\s*['\"])([^'\"]+)(['\"])")
+SW_URL_RE = re.compile(r"(SERVICE_WORKER_URL\s*=\s*['\"]/sw\.js\?v=)([^'\"]+)(['\"])")
 SW_CACHE_RE = re.compile(r"(const\s+CACHE_NAME\s*=\s*['\"])([a-zA-Z0-9_-]+?-v)(\d+)(['\"])")
 INLINE_VERSION_RE = re.compile(r"(const\s+VERSION\s*=\s*['\"])([^'\"]+)(['\"])")
-SPAN_VERSION_RE = re.compile(r"(<span\s+id=[\"']version[\"']>)([^<]+)(</span>)")
 CHANGELOG_MD_HEADER_RE = re.compile(r"^## \[([^\]]+)\]", re.MULTILINE)
 CHANGELOG_HTML_VERSION_RE = re.compile(r'<span class="version-number">([^<]+)</span>')
 CHANGELOG_HTML_FIRST_BLOCK_RE = re.compile(r'([ \t]*<div class="version">)')
@@ -36,9 +41,6 @@ SAMT_WARNING_RE = re.compile(r"(?<!jamt og )\bsamt\b", re.IGNORECASE)
 PUBLIC_TEXT_EXTS = {".js", ".mjs", ".cjs", ".html", ".css", ".json", ".txt", ".svg", ".xml"}
 LOCAL_QV_RE = re.compile(
     r"""((?:\.\.?/|/js/|/style\.css|(?<![/\w-])style\.css|(?<![/\w-])css/|/sw\.js)[^\s"'`<>()]*?\?v=)([^\s"'`<>);&,#]+)"""
-)
-TEST_PUBLIC_QV_RE = re.compile(
-    r"""(\.\.?/(?:\.\./)*public/[^\s"'`<>()]*?\?v=)([^\s"'`<>);&,#]+)"""
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -77,51 +79,15 @@ def read_package_version(root: Path) -> str:
     return version
 
 
-def iter_synced_public_files(root: Path) -> list[Path]:
-    """Finn alle HTML-, CSS- og JS-filer under public/ (utanom public/data/)."""
-    public_dir = root / "public"
-    if not public_dir.exists():
-        return []
-    files: list[Path] = []
-    for path in sorted(public_dir.rglob("*")):
-        if not path.is_file():
-            continue
-        rel = path.relative_to(public_dir)
-        if rel.parts and rel.parts[0] == "data":
-            continue
-        if path.name == "changelog.html":
-            continue
-        if path.suffix in {".html", ".css", ".js"}:
-            files.append(path)
-    return files
-
-
-def iter_synced_unit_test_files(root: Path) -> list[Path]:
-    """Finn alle Vitest-filer under tests/unit/ (utanom versioning.test.js)."""
-    unit_dir = root / "tests" / "unit"
-    if not unit_dir.exists():
-        return []
-    return [
-        path
-        for path in sorted(unit_dir.glob("*.test.js"))
-        if path.is_file() and path.name != "versioning.test.js"
-    ]
-
-
 CANONICAL_ENTRY_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
     ("public/js/version.js", VERSION_JS_RE, "VERSION"),
-    ("public/js/offline-db.js", re.compile(r"(SERVICE_WORKER_URL\s*=\s*['\"]/sw\.js\?v=)([^'\"]+)(['\"])"), "SERVICE_WORKER_URL"),
-    ("public/js/i18n.js", re.compile(r"(\./i18n/(?:nb|nn)\.js\?v=)([^'\"]+)"), "i18n-import"),
+    ("public/js/offline-db.js", SW_URL_RE, "SERVICE_WORKER_URL"),
     ("public/index.html", INLINE_VERSION_RE, "inline VERSION"),
-    ("public/index.html", re.compile(r'((?:style\.css|/js/theme\.js|/js/main\.js|/js/force-update\.js)\?v=)([^"\']+)'), "ressurs-URL"),
-    ("public/arter.html", SPAN_VERSION_RE, "footer-versjon"),
-    ("public/arter.html", re.compile(r'((?:style\.css|/js/theme\.js|/js/arter\.js|/js/force-update\.js)\?v=)([^"\']+)'), "ressurs-URL"),
-    ("public/map.html", re.compile(r'(/js/map\.js\?v=)([^"\']+)'), "map.js-URL"),
 )
 
 
 def check_sync(root: Path) -> list[str]:
-    """Kontroller at versjonsnummeret er synkronisert i dei kanoniske filene."""
+    """Kontroller at dei kanoniske versjonsfilene er synkroniserte og utan hardkoda ?v=."""
     expected = read_package_version(root)
     problems: list[str] = []
 
@@ -144,7 +110,7 @@ def check_sync(root: Path) -> list[str]:
             if found != expected:
                 problems.append(f"{rel}: {label} har «{found}», venta «{expected}»")
 
-    # Breidde-sjekk av alle tekstfiler under public/ (utanom public/data/ og changelog.html)
+    # Pass på at ingen hardkoda ?v=-parametrar eller gamle v1.75-referansar snik seg inn att
     public_dir = root / "public"
     if public_dir.exists():
         for path in sorted(public_dir.rglob("*")):
@@ -162,6 +128,8 @@ def check_sync(root: Path) -> list[str]:
             if "v1.75" in text:
                 problems.append(f"{rel_path}: inneheld gammal «v1.75»-referanse")
             for idx, line in enumerate(text.splitlines(), 1):
+                if rel_path == "public/js/offline-db.js" and "SERVICE_WORKER_URL" in line:
+                    continue
                 for m in LOCAL_QV_RE.finditer(line):
                     prefix, found = m.group(1), m.group(2)
                     before = line[max(0, m.start() - 16) : m.start()]
@@ -169,21 +137,8 @@ def check_sync(root: Path) -> list[str]:
                         continue
                     if found == "${VERSION}":
                         continue
-                    if found != expected:
-                        problems.append(
-                            f"{rel_path}:{idx}: {prefix}{found}, venta «{expected}»"
-                        )
-
-    # Sjekk versjonerte public/-importar og mockar i tests/unit/*.test.js
-    for test_path in iter_synced_unit_test_files(root):
-        rel_path = test_path.relative_to(root).as_posix()
-        text = test_path.read_text(encoding="utf-8")
-        for idx, line in enumerate(text.splitlines(), 1):
-            for m in TEST_PUBLIC_QV_RE.finditer(line):
-                prefix, found = m.group(1), m.group(2)
-                if found != expected:
                     problems.append(
-                        f"{rel_path}:{idx}: {prefix}{found}, venta «{expected}»"
+                        f"{rel_path}:{idx}: hardkoda ?v= ({prefix}{found}) — skal handterast dynamisk av server.py"
                     )
 
     changelog_md = root / "CHANGELOG.md"
@@ -309,62 +264,43 @@ def apply_bump(
         count=1,
     )
     if pkg_count != 1:
-        raise RuntimeError("Fann ikkje \"version\" i package.json.")
+        raise RuntimeError('Fann ikkje "version" i package.json.')
     updates.append((pkg_path, pkg_text, new_pkg_text))
 
-    # 2. Alle HTML-, CSS- og JS-filer under public/ (utanom public/data/)
-    sw_cache_change: str | None = None
-    for path in iter_synced_public_files(root):
+    # 2. Kanoniske versjonsfiler (version.js, offline-db.js, index.html)
+    canonical_replacements = (
+        ("public/js/version.js", VERSION_JS_RE),
+        ("public/js/offline-db.js", SW_URL_RE),
+        ("public/index.html", INLINE_VERSION_RE),
+    )
+    for rel, pattern in canonical_replacements:
+        path = root / rel
+        if not path.exists():
+            continue
         text = path.read_text(encoding="utf-8")
-        new_text = text
-
-        if path == root / "public" / "js" / "version.js":
-            new_text = VERSION_JS_RE.sub(rf"\g<1>{new_version}\3", new_text, count=1)
-
-        # Oppdater alle ?v=<gammal> til ?v=<ny>
-        new_text = re.sub(
-            r"(\?v=)" + re.escape(current) + r"(?![\d.])",
-            rf"\g<1>{new_version}",
-            new_text,
-        )
-
-        if path.suffix == ".html":
-            new_text = re.sub(
-                r"(const\s+VERSION\s*=\s*['\"])" + re.escape(current) + r"(['\"])",
-                rf"\g<1>{new_version}\2",
-                new_text,
-            )
-            new_text = re.sub(
-                r"(<span\s+id=[\"']version[\"']>)" + re.escape(current) + r"(</span>)",
-                rf"\g<1>{new_version}\2",
-                new_text,
-            )
-
-        if bump_sw and path == root / "public" / "sw.js":
-            def _bump_cache(m: re.Match[str]) -> str:
-                nonlocal sw_cache_change
-                prefix, name_prefix, num_str, suffix = m.groups()
-                old_name = f"{name_prefix}{num_str}"
-                new_name = f"{name_prefix}{int(num_str) + 1}"
-                sw_cache_change = f"{old_name} → {new_name}"
-                return f"{prefix}{new_name}{suffix}"
-
-            new_text = SW_CACHE_RE.sub(_bump_cache, new_text, count=1)
-
+        new_text = pattern.sub(rf"\g<1>{new_version}\3", text)
         if new_text != text:
             updates.append((path, text, new_text))
 
-    # 2b. Oppdater ?v=<gammal> i public/-importar/mockar under tests/unit/*.test.js
-    test_qv_current_re = re.compile(
-        r"""(\.\.?/(?:\.\./)*public/[^\s"'`<>()]*?\?v=)""" + re.escape(current) + r"(?![\d.])"
-    )
-    for test_path in iter_synced_unit_test_files(root):
-        text = test_path.read_text(encoding="utf-8")
-        new_text = test_qv_current_re.sub(rf"\g<1>{new_version}", text)
-        if new_text != text:
-            updates.append((test_path, text, new_text))
+    # 3. CACHE_NAME i public/sw.js
+    sw_cache_change: str | None = None
+    sw_path = root / "public" / "sw.js"
+    if bump_sw and sw_path.exists():
+        sw_text = sw_path.read_text(encoding="utf-8")
 
-    # 3. Endringslogg (om oppføringar er oppgitt)
+        def _bump_cache(m: re.Match[str]) -> str:
+            nonlocal sw_cache_change
+            prefix, name_prefix, num_str, suffix = m.groups()
+            old_name = f"{name_prefix}{num_str}"
+            new_name = f"{name_prefix}{int(num_str) + 1}"
+            sw_cache_change = f"{old_name} → {new_name}"
+            return f"{prefix}{new_name}{suffix}"
+
+        new_sw_text = SW_CACHE_RE.sub(_bump_cache, sw_text, count=1)
+        if new_sw_text != sw_text:
+            updates.append((sw_path, sw_text, new_sw_text))
+
+    # 4. Endringslogg (om oppføringar er oppgitt)
     resolved_date = date_str or dt.date.today().isoformat()
     if has_changelog_entries:
         changelog_md = root / "CHANGELOG.md"
@@ -414,7 +350,7 @@ def main(argv: list[str] | None = None) -> int:
         nargs="?",
         help="«patch», «minor» eller eksplisitt versjonsnummer (t.d. 0.25.0). MAJOR er sperra.",
     )
-    parser.add_argument("--check", action="store_true", help="Sjekk om alle filer har same versjonsnummer.")
+    parser.add_argument("--check", action="store_true", help="Sjekk om dei kanoniske versjonsfilene er synkroniserte.")
     parser.add_argument("--dry-run", action="store_true", help="Vis kva som ville blitt endra utan å skriva filer.")
     parser.add_argument("--no-sw", action="store_true", help="Ikkje auk CACHE_NAME i public/sw.js.")
     parser.add_argument("--date", help="Dato for endringsloggen (ÅÅÅÅ-MM-DD). Standard er i dag.")

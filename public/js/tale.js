@@ -11,17 +11,17 @@
  * innebygde SpeechRecognition API for lokalt søk.
  */
 
-import * as speciesOffline from './species_offline.js?v=0.27.2';
-import { sokArter } from './species-search.js?v=0.27.2';
-import { t } from './i18n.js?v=0.27.2';
-import { createAudioRecorder, AudioRecorderError } from './audio-recorder.js?v=0.27.2';
+import * as speciesOffline from './species_offline.js';
+import { sokArter } from './species-search.js';
+import { t } from './i18n.js';
+import { createAudioRecorder, AudioRecorderError } from './audio-recorder.js';
 import {
   isWhisperModelReady,
   terminateWhisperWorker,
   transcribeAudioWithWhisper,
   warmUpWhisperWorker,
   writeLastRecordingDiagnostics,
-} from './whisper-manager.js?v=0.27.2';
+} from './whisper-manager.js';
 import {
   buildAllSpeciesTargets,
   cleanTranscriptText,
@@ -29,19 +29,19 @@ import {
   matchLocalityTranscript,
   parseVoiceCommand,
   readLocalSeasonalContext,
-} from './tale-matcher.js?v=0.27.2';
+} from './tale-matcher.js';
 import { toLocalISOString } from './utils.js';
-import { isValidPairCount } from './form-state.js?v=0.27.2';
+import { isValidPairCount } from './form-state.js';
 import {
   activityBokmalName,
   genderBokmalName,
   speciesDisplayName,
-} from './storage.js?v=0.27.2';
+} from './storage.js';
 import {
   applyLearnedAliasMatches,
   recordLearnedSpeciesPair,
   initSpeechLearningSync,
-} from './speech-learning.js?v=0.27.2';
+} from './speech-learning.js';
 
 const MAKS_SEK = 10;
 const HOLD_THRESHOLD_MS = 350;

@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.27.3] - 2026-12-19
+### Endra
+- **Versjonering:** Fjerna hardkoda `?v=` frå interne JS-, CSS-, HTML- og testfiler, og flytta dynamisk cache-busting til `server.py` (importmap, HTML og `style.css`) slik at versjonsbump berre oppdaterer dei kanoniske filene.
+
 ## [0.27.2] - 2026-12-19
 ### Retta
 - **Periodeveljar på Tidlegare sende:** Lèt «Siste X dagar» følgja innhaldsbreidda med mindre luft i staden for å ta halve rada, slik at datoboksen får betre plass.

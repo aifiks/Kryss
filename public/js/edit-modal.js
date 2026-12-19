@@ -4,25 +4,25 @@
  * stedet for en egen side. Gjenbruker photo-picker.js og coobserver-picker.js,
  * som også brukes av registrerings-modalen (✎ Flere felt i ②).
  */
-import { saveObservations, lastSaveError, activityDisplayName, activityBokmalName, ageDisplayName, ageBokmalName, genderDisplayName, genderBokmalName, unitDisplayName, unitBokmalName, discoveryMethodDisplayName, discoveryMethodBokmalName, loadAllowUnknownCount, speciesDisplayName, loadLastKnownPosition } from './storage.js?v=0.27.2';
-import { initPhotoPicker } from './photo-picker.js?v=0.27.2';
+import { saveObservations, lastSaveError, activityDisplayName, activityBokmalName, ageDisplayName, ageBokmalName, genderDisplayName, genderBokmalName, unitDisplayName, unitBokmalName, discoveryMethodDisplayName, discoveryMethodBokmalName, loadAllowUnknownCount, speciesDisplayName, loadLastKnownPosition } from './storage.js';
+import { initPhotoPicker } from './photo-picker.js';
 import { initCoObserverPicker } from './coobserver-picker.js';
-import { initProjectPicker, lagreProsjekt } from './project-picker.js?v=0.27.2';
+import { initProjectPicker, lagreProsjekt } from './project-picker.js';
 import { isoToDate, isoToTime, updateDateTimeInIso } from './datetime-helpers.js';
-import { loadSpeciesGroupLists, fetchAoSites, ensureAoPrivateSites } from './api.js?v=0.27.2';
-import { fyllArtsgruppeSkjema } from './gruppe-skjema.js?v=0.27.2';
-import { sokArter, buildSpeciesResultItem } from './species-search.js?v=0.27.2';
-import { DEFAULT_MAP_CENTER, setAoSiteSuggestions, openMapPage } from './location.js?v=0.27.2';
-import { initAutocomplete } from './autocomplete.js?v=0.27.2';
-import { isOfflineMode, getAllOfflineLocations, fetchLocationsWithNetworkMode } from './offline-db.js?v=0.27.2';
-import { t, applyTranslations } from './i18n.js?v=0.27.2';
-import { isValidPairCount, syncPairGenderOption } from './form-state.js?v=0.27.2';
+import { loadSpeciesGroupLists, fetchAoSites, ensureAoPrivateSites } from './api.js';
+import { fyllArtsgruppeSkjema } from './gruppe-skjema.js';
+import { sokArter, buildSpeciesResultItem } from './species-search.js';
+import { DEFAULT_MAP_CENTER, setAoSiteSuggestions, openMapPage } from './location.js';
+import { initAutocomplete } from './autocomplete.js';
+import { isOfflineMode, getAllOfflineLocations, fetchLocationsWithNetworkMode } from './offline-db.js';
+import { t, applyTranslations } from './i18n.js';
+import { isValidPairCount, syncPairGenderOption } from './form-state.js';
 import {
   getPlaceKey,
   getObservationVisitKey,
   resolveVisitIdForNewObservation,
 } from './visits.js';
-import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.27.2';
+import { kobleAo2HjelpeKnapper } from './ao2-fields.js';
 
 let els = null;
 let photoPicker = null;
