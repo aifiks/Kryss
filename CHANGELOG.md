@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.27.1] - 2026-12-19
+### Endra
+- **Datoveljar på Tidlegare sende:** «Siste X dagar» og datoveljaren står no alltid på same rad (òg etter at ein dato er vald), med ei lita overskrift («Vel dato») over datoveljaren.
+### Retta
+- **Dagsbilete på Tidlegare sende:** Hentar no dei faktiske biletefelta frå AO3 (`thumbnailFileUri` og `fileUri`) og `MediaLibrary`-filene på AO2 i staden for HTML-sida `/Media/Image/{id}`, slik at både miniatyrar og gallerivisning viser ekte bilete.
+
 ## [0.27.0] - 2026-12-19
 ### Lagt til
 - **Blå i og gul trekant på Tidlegare sende:** Aktuelle funn i «Tidlegare sende» viser no blå `i` (sparsam art) og gul trekant (sjeldan art / regelvarsel) basert på AO-varsel, lokal cache, Hordaland-reglar og nasjonal artsliste.

@@ -6,7 +6,7 @@ import {
   lagVarselIkonHtml,
   byggDagsbildeGalleriListe,
   nesteGalleriIndeks,
-} from '../../public/js/sendt-visning.js?v=0.27.0';
+} from '../../public/js/sendt-visning.js?v=0.27.1';
 import { setHordalandRulesForTest } from '../../public/js/hordaland-rules.js';
 import { setCachedRarity } from '../../public/js/rarity.js';
 
@@ -127,8 +127,10 @@ describe('sendt-visning: dagsbiletgalleri og kalender i sendt.html', () => {
     expect(nesteGalleriIndeks(0, 1, 0)).toBe(0);
   });
 
-  it('sendt.html har datoveljar, dagsbiletseksjon og gallerimodal', () => {
+  it('sendt.html har datoveljar på same rad med overskrift, dagsbiletseksjon og gallerimodal', () => {
     const html = readFileSync(resolve(__dirname, '../../public/sendt.html'), 'utf8');
+    expect(html).toContain('class="ao-periode-rad"');
+    expect(html).toContain('class="ao-dato-etikett"');
     expect(html).toContain('id="ao-dato"');
     expect(html).toContain('id="ao-dagsbilder"');
     expect(html).toContain('id="galleri-modal"');

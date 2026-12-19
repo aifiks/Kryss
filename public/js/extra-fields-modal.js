@@ -2,9 +2,9 @@
  * Delt modul for «Flere felt»-modalen (brukes av både index.html og arter.html).
  */
 
-import { initPhotoPicker } from './photo-picker.js?v=0.27.0';
-import { initProjectPicker, lagretProsjekt, lagreProsjekt } from './project-picker.js?v=0.27.0';
-import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.27.0';
+import { initPhotoPicker } from './photo-picker.js?v=0.27.1';
+import { initProjectPicker, lagretProsjekt, lagreProsjekt } from './project-picker.js?v=0.27.1';
+import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.27.1';
 
 const extraModal = document.getElementById('extra-fields-modal');
 const extraOpenBtn = document.getElementById('extra-fields-open-btn');

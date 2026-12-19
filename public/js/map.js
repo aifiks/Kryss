@@ -3,13 +3,13 @@
  */
 
 // Versjonert import
-import { createAoSite, ensureAoTokens, ensureAoPrivateSites, fetchAoSitesCached, fetchAoSitesByBounds, getCachedPrivateSites, hasFreshPrivateSitesCache, hasActiveAoLogin, loadSpeciesGroupsIndex } from './api.js?v=0.27.0';
-import { mergeAoSitesWithPrivateCache, isPrivateSite, shouldShowOthersPrivateSites, DEFAULT_MAP_CENTER } from './location.js?v=0.27.0';
-import { saveLastKnownPosition, loadLastKnownPosition, clearLastKnownPosition } from './storage.js?v=0.27.0';
+import { createAoSite, ensureAoTokens, ensureAoPrivateSites, fetchAoSitesCached, fetchAoSitesByBounds, getCachedPrivateSites, hasFreshPrivateSitesCache, hasActiveAoLogin, loadSpeciesGroupsIndex } from './api.js?v=0.27.1';
+import { mergeAoSitesWithPrivateCache, isPrivateSite, shouldShowOthersPrivateSites, DEFAULT_MAP_CENTER } from './location.js?v=0.27.1';
+import { saveLastKnownPosition, loadLastKnownPosition, clearLastKnownPosition } from './storage.js?v=0.27.1';
 import { haversine } from './utils.js';
-import { t, getLanguage, applyTranslations } from './i18n.js?v=0.27.0';
+import { t, getLanguage, applyTranslations } from './i18n.js?v=0.27.1';
 import { byggFunnPopupDom, lagFunnSirkelStorrelse } from './funn-kart.js';
-import { byggReturUrlMedSiteId } from './private-sites-ui.js?v=0.27.0';
+import { byggReturUrlMedSiteId } from './private-sites-ui.js?v=0.27.1';
 
 applyTranslations(); // statisk data-i18n-markup i map.html (back-lenke, FAB, opprett-panel)
 // Versjonert import: HARD avhengighet til navngitte eksporter i en modul som
@@ -23,7 +23,7 @@ import {
   visLinjer,
   visLokaliteter,
   visNavn,
-} from './kart-visning.js?v=0.27.0';
+} from './kart-visning.js?v=0.27.1';
 import {
   DEFAULT_OFFLINE_AREA_SIDE_M,
   KARTVERKET_TOPO_URL_TEMPLATE,
@@ -45,7 +45,7 @@ import {
   getBoundsDimensionsMeters,
   moveBoundsToCenter,
   resizeBoundsFromCorner,
-} from './offline-area.js?v=0.27.0';
+} from './offline-area.js?v=0.27.1';
 import {
   getNetworkMode,
   setNetworkMode,
@@ -62,7 +62,7 @@ import {
   syncOfflineAreas,
   clearAllOfflineData,
   syncNetworkModeToServiceWorker,
-} from './offline-db.js?v=0.27.0';
+} from './offline-db.js?v=0.27.1';
 import { initStedsnavnForslag } from './stedsnavn.js';
 import {
   OSM_URL_TEMPLATE,
@@ -73,7 +73,7 @@ import {
   loadPreferredBaseLayerName,
   resolveInitialBaseLayerName,
   savePreferredBaseLayerName,
-} from './map-tiles.js?v=0.27.0';
+} from './map-tiles.js?v=0.27.1';
 
 // Hent data fra localStorage — fall tilbake til Svortland, Bømlo dersom mapData mangler
 let data = {};

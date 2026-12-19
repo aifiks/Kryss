@@ -355,13 +355,20 @@
       .funn-varsel-merke { display: inline-flex; align-items: center; justify-content: center;
                            vertical-align: middle; flex: none; width: 18px; height: 18px; }
 
-      /* Datoveljar («kalender») i toppfeltet */
-      .ao-dato-gruppe { display: inline-flex; align-items: center; gap: 4px; }
-      .ao-dato { width: auto; min-height: 44px; font-size: 16px; padding: 8px 10px;
-                 border-radius: 8px; background: transparent; color: var(--text, #e5e7eb);
-                 border: 1px solid rgba(148,163,184,0.25); color-scheme: dark; }
+      /* Datoveljar («kalender») på same rad som «Siste X dagar», òg etter at dato er valt */
+      .ao-periode-rad { display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 8px; width: 100%; }
+      .ao-periode-rad .ao-dager { flex: 1 1 0; min-width: 0; width: auto; }
+      .ao-dato-felt { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+      .ao-dato-etikett { font-size: 0.75rem; line-height: 1.1; color: var(--muted, #9ca3af);
+                         margin: 0; padding-left: 2px; white-space: nowrap; }
+      .ao-dato-gruppe { display: flex; align-items: center; gap: 2px; min-width: 0; width: 100%; }
+      .ao-dato { flex: 1 1 auto; min-width: 0; width: 100%; min-height: 44px; font-size: 16px;
+                 padding: 8px 6px; border-radius: 8px; background: transparent;
+                 color: var(--text, #e5e7eb); border: 1px solid rgba(148,163,184,0.25);
+                 color-scheme: dark; box-sizing: border-box; }
       .ao-dato.aktiv { border-color: var(--accent, #3b82f6); background: rgba(59,130,246,0.1); }
       .ao-dager.inaktiv { opacity: 0.6; }
+      .ao-dato-nullstill { flex: none; min-width: 34px; min-height: 44px; padding: 0 4px; }
       .ao-dato-nullstill[hidden] { display: none; }
       body.theme-light .ao-dato { color: #1a1a1a !important; color-scheme: light; border-color: #cbd5e1 !important; }
 
@@ -403,7 +410,7 @@
     </style>
   </head>
   <body>
-    <script src="/js/theme.js?v=0.27.0"></script>
+    <script src="/js/theme.js?v=0.27.1"></script>
     <div class="shell">
       <header>
         <h1 data-i18n="sendt.heading">📤 Tidligere sendt</h1>
@@ -420,16 +427,21 @@
         enhetene dine. <a href="/help.html#tidligere-sendt">Slik virker den</a>.
       </p>
       <div class="ao-topp">
-        <select id="ao-dager" class="ao-dager" aria-label="Hvor langt tilbake" data-i18n-attr="aria-label:sendt.days_aria">
-          <option value="2" selected data-i18n="sendt.days_2">Siste 2 dager</option>
-          <option value="7" data-i18n="sendt.days_7">Siste 7 dager</option>
-          <option value="14" data-i18n="sendt.days_14">Siste 14 dager</option>
-          <option value="30" data-i18n="sendt.days_30">Siste 30 dager</option>
-          <option value="60" data-i18n="sendt.days_60">Siste 60 dager</option>
-        </select>
-        <div class="ao-dato-gruppe">
-          <input type="date" id="ao-dato" class="ao-dato" aria-label="Velg dato" title="Velg en bestemt dato i kalenderen" data-i18n-attr="aria-label:sendt.date_aria,title:sendt.date_title" />
-          <button type="button" id="ao-dato-nullstill" class="ikonknapp ao-dato-nullstill" hidden aria-label="Fjern valgt dato" title="Fjern valgt dato" data-i18n-attr="aria-label:sendt.date_clear_aria,title:sendt.date_clear_aria">✕</button>
+        <div class="ao-periode-rad">
+          <select id="ao-dager" class="ao-dager" aria-label="Hvor langt tilbake" data-i18n-attr="aria-label:sendt.days_aria">
+            <option value="2" selected data-i18n="sendt.days_2">Siste 2 dager</option>
+            <option value="7" data-i18n="sendt.days_7">Siste 7 dager</option>
+            <option value="14" data-i18n="sendt.days_14">Siste 14 dager</option>
+            <option value="30" data-i18n="sendt.days_30">Siste 30 dager</option>
+            <option value="60" data-i18n="sendt.days_60">Siste 60 dager</option>
+          </select>
+          <div class="ao-dato-felt">
+            <label for="ao-dato" class="ao-dato-etikett" data-i18n="sendt.date_label">Velg dato</label>
+            <div class="ao-dato-gruppe">
+              <input type="date" id="ao-dato" class="ao-dato" aria-label="Velg dato" title="Velg en bestemt dato i kalenderen" data-i18n-attr="aria-label:sendt.date_aria,title:sendt.date_title" />
+              <button type="button" id="ao-dato-nullstill" class="ikonknapp ao-dato-nullstill" hidden aria-label="Fjern valgt dato" title="Fjern valgt dato" data-i18n-attr="aria-label:sendt.date_clear_aria,title:sendt.date_clear_aria">✕</button>
+            </div>
+          </div>
         </div>
         <button id="ao-oppdater" class="btn-liten" data-i18n="sendt.update_btn">↻ Oppdater</button>
         <label class="filter-pille">
@@ -619,7 +631,7 @@
           <button type="button" class="lukk" id="gm-galleri-lukk" aria-label="Lukk" data-i18n-attr="aria-label:common.close">✕</button>
         </div>
         <div class="galleri-ramme" id="gm-galleri-ramme">
-          <img id="gm-galleri-bilde" class="galleri-bilde" alt="" />
+          <img id="gm-galleri-bilde" class="galleri-bilde" alt="" referrerpolicy="no-referrer" />
         </div>
         <div class="galleri-info">
           <div class="galleri-art" id="gm-galleri-art"></div>
@@ -636,15 +648,15 @@
     </div>
 
     <script type="module">
-      import { loadSentBatches, loadObservations, saveObservations, SENT_MAX_DAYS, activityDisplayName, activityBokmalName, ageDisplayName, genderDisplayName, genderBokmalName, unitDisplayName, discoveryMethodDisplayName, speciesDisplayName } from '/js/storage.js?v=0.27.0';
+      import { loadSentBatches, loadObservations, saveObservations, SENT_MAX_DAYS, activityDisplayName, activityBokmalName, ageDisplayName, genderDisplayName, genderBokmalName, unitDisplayName, discoveryMethodDisplayName, speciesDisplayName } from '/js/storage.js?v=0.27.1';
       import { openShareDialog } from '/js/share.js';
-      import { isValidPairCount, syncPairGenderOption } from '/js/form-state.js?v=0.27.0';
-      import { initAoStatus } from '/js/ao-status.js?v=0.27.0';
+      import { isValidPairCount, syncPairGenderOption } from '/js/form-state.js?v=0.27.1';
+      import { initAoStatus } from '/js/ao-status.js?v=0.27.1';
       initAoStatus();
       // Alias tr (ikke t): denne filen har allerede en lokal `const t = hentTokens();`
       // inne i lastAoFunn() - et import med samme navn ville vært forvirrende å lese,
       // selv om selve skoperingen er trygg.
-      import { t as tr, applyTranslations, isNynorsk } from '/js/i18n.js?v=0.27.0';
+      import { t as tr, applyTranslations, isNynorsk } from '/js/i18n.js?v=0.27.1';
 
       applyTranslations();
       document.title = tr('sendt.title');
@@ -663,14 +675,14 @@
       // (v1.59.7). En cachet gammel kopi ville gitt TypeError i det slideren eller
       // zoomen brukes — eller SyntaxError som stopper hele denne modulen. Se
       // «Versjonering» i CLAUDE.md (v1.53.15).
-      import { initPhotoPicker } from '/js/photo-picker.js?v=0.27.0';
-      import { lagBildeEditor } from '/js/bilde-editor.js?v=0.27.0';
-      import { aoAuthBody, aoAuthHeaders, hasActiveAoLogin, loggInnMedLagretLegitimasjon, loadActivities, oppdaterAoTokensFraRespons } from '/js/api.js?v=0.27.0';
-      import { sokArter } from '/js/species-search.js?v=0.27.0';
-      import { initSendtHandlinger, visSentArtNavn, berikFunnMedArtsnavn } from '/js/sendt-handlinger.js?v=0.27.0';
+      import { initPhotoPicker } from '/js/photo-picker.js?v=0.27.1';
+      import { lagBildeEditor } from '/js/bilde-editor.js?v=0.27.1';
+      import { aoAuthBody, aoAuthHeaders, hasActiveAoLogin, loggInnMedLagretLegitimasjon, loadActivities, oppdaterAoTokensFraRespons } from '/js/api.js?v=0.27.1';
+      import { sokArter } from '/js/species-search.js?v=0.27.1';
+      import { initSendtHandlinger, visSentArtNavn, berikFunnMedArtsnavn } from '/js/sendt-handlinger.js?v=0.27.1';
       import { initCoObserverPicker } from '/js/coobserver-picker.js';
       import { loadHordalandRules } from '/js/hordaland-rules.js';
-      import { finnFunnVarselMerke, lagVarselIkonHtml, byggDagsbildeGalleriListe, nesteGalleriIndeks } from '/js/sendt-visning.js?v=0.27.0';
+      import { finnFunnVarselMerke, lagVarselIkonHtml, byggDagsbildeGalleriListe, nesteGalleriIndeks } from '/js/sendt-visning.js?v=0.27.1';
 
       const MND = ['januar', 'februar', 'mars', 'april', 'mai', 'juni',
         'juli', 'august', 'september', 'oktober', 'november', 'desember'];
@@ -906,7 +918,7 @@
           <button type="button" class="dagsbilde-kort" data-galleri-idx="${idx}"
             aria-label="${attr(tr('sendt.gallery_open_aria', { species: b.speciesName || tr('sendt.no_site') }))}"
             title="${attr([b.speciesName, b.siteName, b.time].filter(Boolean).join(' · '))}">
-            <img src="${attr(b.thumbUrl)}" alt="${attr(b.speciesName || '')}" loading="lazy" />
+            <img src="${attr(b.thumbUrl)}" alt="${attr(b.speciesName || '')}" loading="lazy" referrerpolicy="no-referrer" />
             ${b.speciesName ? `<span class="dagsbilde-art">${tekst(b.speciesName)}</span>` : ''}
           </button>`).join('');
         aoDagsbilderEl.innerHTML = `

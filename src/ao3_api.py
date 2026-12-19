@@ -1474,6 +1474,8 @@ def _normaliser_ao3_media_url(verdi):
         s = 'https:' + s
     elif s.startswith('/'):
         s = AO3 + s
+    elif s.lower().startswith('http://'):
+        s = 'https://' + s[7:]
     if not s.lower().startswith('https://'):
         return None
     return s
@@ -1528,16 +1530,20 @@ def hent_ao3_funn_media(ao3_cookies, sighting_ids, maks_funn=_MAKS_MEDIA_FUNN):
                     if not _er_ao3_bilde(post):
                         continue
                     mid = gyldig_positiv_id(post.get('id') or post.get('mediaId'))
-                    fallback_url = f'https://www.artsobservasjoner.no/Media/Image/{mid}' if mid else None
+                    # AO3 returnerer `thumbnailFileUri` (miniatyr) og `fileUri` (fullt bilete).
                     thumb = next(
-                        (u for k in ('thumbnailUrl', 'thumbUrl', 'smallUrl', 'previewUrl', 'mediumUrl', 'url', 'imageUrl', 'fileUrl', 'mediaUrl')
-                         if (u := _normaliser_ao3_media_url(post.get(k)))),
-                        fallback_url,
+                        (u for k in (
+                            'thumbnailFileUri', 'thumbnailUrl', 'thumbUrl', 'smallUrl',
+                            'previewUrl', 'mediumUrl', 'fileUri', 'url', 'imageUrl', 'fileUrl', 'mediaUrl',
+                        ) if (u := _normaliser_ao3_media_url(post.get(k)))),
+                        None,
                     )
                     full = next(
-                        (u for k in ('largeUrl', 'originalUrl', 'fullUrl', 'url', 'imageUrl', 'fileUrl', 'mediaUrl', 'mediumUrl', 'thumbnailUrl', 'thumbUrl')
-                         if (u := _normaliser_ao3_media_url(post.get(k)))),
-                        fallback_url,
+                        (u for k in (
+                            'fileUri', 'largeUrl', 'originalUrl', 'fullUrl', 'url', 'imageUrl',
+                            'fileUrl', 'mediaUrl', 'mediumUrl', 'thumbnailFileUri', 'thumbnailUrl', 'thumbUrl',
+                        ) if (u := _normaliser_ao3_media_url(post.get(k)))),
+                        None,
                     )
                     if not (thumb or full):
                         continue

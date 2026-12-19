@@ -10,8 +10,8 @@
  */
 
 import { haversine } from './utils.js';
-import { getNetworkMode } from './offline-db.js?v=0.27.0';
-import { t } from './i18n.js?v=0.27.0';
+import { getNetworkMode } from './offline-db.js?v=0.27.1';
+import { t } from './i18n.js?v=0.27.1';
 
 // PoC: lagring av stedsnavn i offline-områder er ikke med ennå (krever ny
 // IndexedDB-versjon, se docs/stedsnavn-forslag.md). Uten nett gir dette ingen

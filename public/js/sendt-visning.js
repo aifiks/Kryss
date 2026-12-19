@@ -6,8 +6,8 @@
 
 import { getCachedRarity, isSkjermingOnlyMessage, normalizeRarityMessages } from './rarity.js';
 import { getHordalandRarityBadgeInfo } from './hordaland-rules.js';
-import { sjeldenhetsgruppe } from './species-matcher.js?v=0.27.0';
-import { visSentArtNavn } from './sendt-handlinger.js?v=0.27.0';
+import { sjeldenhetsgruppe } from './species-matcher.js?v=0.27.1';
+import { visSentArtNavn } from './sendt-handlinger.js?v=0.27.1';
 
 function meldingTekst(msg, fallback) {
   if (!msg) return fallback;
