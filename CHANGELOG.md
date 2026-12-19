@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.27.4] - 2026-12-19
+### Retta
+- **Dagsbilete på Tidlegare sende:** Byggjer no bilete-URL-ane frå AO3 sitt faktiske `fileId`-felt (`/medialibrary/{fileId}?preset=small` og `?preset=large`), slik at miniatyrstripa og gallerivisninga fungerer att med ekte bilete.
+
 ## [0.27.3] - 2026-12-19
 ### Endra
 - **Versjonering:** Fjerna hardkoda `?v=` frå interne JS-, CSS-, HTML- og testfiler, og flytta dynamisk cache-busting til `server.py` (importmap, HTML og `style.css`) slik at versjonsbump berre oppdaterer dei kanoniske filene.

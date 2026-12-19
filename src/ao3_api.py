@@ -1494,6 +1494,21 @@ def _er_ao3_bilde(post):
     return True
 
 
+_FIL_ID_RE = re.compile(r'^[A-Za-z0-9_-]{8,128}$')
+
+
+def _ao3_file_id_urls(post):
+    """Bygg stadfesta AO3-URL-ar (small/large) frå `fileId` i BySightingId-svaret."""
+    for felt in ('fileId', 'mediaFileFileId', 'mediaFileId'):
+        raa = str(post.get(felt) or '').strip()
+        if raa and _FIL_ID_RE.match(raa):
+            return (
+                f'{AO3}/medialibrary/{raa}?preset=small',
+                f'{AO3}/medialibrary/{raa}?preset=large',
+            )
+    return None, None
+
+
 def hent_ao3_funn_media(ao3_cookies, sighting_ids, maks_funn=_MAKS_MEDIA_FUNN):
     """Hent små og store bilete-URL-ar for ei liste med publiserte funn frå AO3."""
     if not ao3_cookies:
@@ -1530,15 +1545,17 @@ def hent_ao3_funn_media(ao3_cookies, sighting_ids, maks_funn=_MAKS_MEDIA_FUNN):
                     if not _er_ao3_bilde(post):
                         continue
                     mid = gyldig_positiv_id(post.get('id') or post.get('mediaId'))
-                    # AO3 returnerer `thumbnailFileUri` (miniatyr) og `fileUri` (fullt bilete).
-                    thumb = next(
+                    # AO3 BySightingId returnerer `fileId` (GUID), som peikar til
+                    # `{AO3}/medialibrary/{fileId}?preset=small` og `?preset=large`.
+                    thumb_fra_id, full_fra_id = _ao3_file_id_urls(post)
+                    thumb = thumb_fra_id or next(
                         (u for k in (
                             'thumbnailFileUri', 'thumbnailUrl', 'thumbUrl', 'smallUrl',
                             'previewUrl', 'mediumUrl', 'fileUri', 'url', 'imageUrl', 'fileUrl', 'mediaUrl',
                         ) if (u := _normaliser_ao3_media_url(post.get(k)))),
                         None,
                     )
-                    full = next(
+                    full = full_fra_id or next(
                         (u for k in (
                             'fileUri', 'largeUrl', 'originalUrl', 'fullUrl', 'url', 'imageUrl',
                             'fileUrl', 'mediaUrl', 'mediumUrl', 'thumbnailFileUri', 'thumbnailUrl', 'thumbUrl',

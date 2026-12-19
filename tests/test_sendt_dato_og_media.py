@@ -66,25 +66,24 @@ def test_hent_ao3_mine_funn_med_eksakt_dato_sender_fromdate_og_filtrerer(monkeyp
 
 
 def test_hent_ao3_funn_media_returnerer_smabilete_og_hoppar_over_lyd(monkeypatch):
-    """hent_ao3_funn_media les AO3 sine thumbnailFileUri/fileUri, oppgraderer http og hoppar over lyd."""
+    """hent_ao3_funn_media byggjer medialibrary-URL-ar frå AO3 sitt fileId-felt og hoppar over lyd."""
     def handler(req: httpx.Request) -> httpx.Response:
         if req.url.path == '/core/MediaFiles/BySightingId/501':
             return httpx.Response(200, json=[
                 {
                     'id': 9001,
-                    'mediaType': 'Image',
-                    'thumbnailFileUri': 'http://www.artsobservasjoner.no/MediaLibrary/2026/12/abc_thumbnail.jpg',
-                    'fileUri': 'https://www.artsobservasjoner.no/MediaLibrary/2026/12/abc_image.jpg',
+                    'fileId': '7df72830-2077-470f-a0e8-c73842a2fa15',
+                    'name': 'kjottmeis.jpg',
                     'description': 'Herdla i morgonsol',
                 },
                 {
                     'id': 9002,
                     'mediaType': 'Audio',
-                    'fileUri': 'https://www.artsobservasjoner.no/MediaLibrary/2026/12/lyd.mp3',
+                    'fileId': '11111111-2222-3333-4444-555555555555',
                 },
                 {
                     'id': 9003,
-                    'mediaType': 'Image',
+                    'fileId': '../ugyldig',
                 },
             ])
         return httpx.Response(404)
@@ -99,8 +98,8 @@ def test_hent_ao3_funn_media_returnerer_smabilete_og_hoppar_over_lyd(monkeypatch
     assert res['via'] == 'ao3'
     assert len(res['images']) == 1
     assert res['images'][0]['id'] == 9001
-    assert res['images'][0]['thumbUrl'] == 'https://www.artsobservasjoner.no/MediaLibrary/2026/12/abc_thumbnail.jpg'
-    assert res['images'][0]['fullUrl'] == 'https://www.artsobservasjoner.no/MediaLibrary/2026/12/abc_image.jpg'
+    assert res['images'][0]['thumbUrl'] == 'https://mobil.artsobservasjoner.no/medialibrary/7df72830-2077-470f-a0e8-c73842a2fa15?preset=small'
+    assert res['images'][0]['fullUrl'] == 'https://mobil.artsobservasjoner.no/medialibrary/7df72830-2077-470f-a0e8-c73842a2fa15?preset=large'
     assert res['images'][0]['caption'] == 'Herdla i morgonsol'
 
 
