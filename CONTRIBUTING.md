@@ -74,7 +74,7 @@ To ting er verde å seia eksplisitt til agenten:
 
 Du er framleis ansvarleg for det du sender inn: les gjennom endringa, og køyr testane før du opnar PR. Begge delar står skildra under.
 
-## Bruker du eit anna AI-verktøy?
+## Bruker du eit anna KI-verktøy?
 
 Gemini CLI, Codex, Cursor, Copilot og dei fleste andre les `AGENTS.md` i rota. Ho peikar vidare hit og til `CLAUDE.md`, og samlar i tillegg dei tinga som erfaringsmessig går gale når ein agent jobbar i repoet — særleg verktøyartefaktar som snik seg inn i commits, og kall mot eksterne API som skalerer med antal brukarar. Les ho før du set verktøyet i gang.
 
