@@ -14,13 +14,13 @@
  * Se docs/deling-av-observasjoner-plan.md for søsterfunksjonen "deling"
  * (read-only, én skriver) — fellestur er det motsatte: flere skrivere.
  */
-import { loadObservations, saveObservations, loadAllowUnknownCount, speciesDisplayName } from './storage.js?v=0.26.0';
-import { berikArterMedNynorsk } from './species_offline.js?v=0.26.0';
+import { loadObservations, saveObservations, loadAllowUnknownCount, speciesDisplayName } from './storage.js?v=0.27.0';
+import { berikArterMedNynorsk } from './species_offline.js?v=0.27.0';
 import { resolveVisitIdForNewObservation } from './visits.js';
-import { hentAktivFellestur, settAktivFellestur, forlatFellestur, hentMittNavn, settMittNavn } from './fellestur-client.js?v=0.26.0';
-import { showToast } from './ui.js?v=0.26.0';
+import { hentAktivFellestur, settAktivFellestur, forlatFellestur, hentMittNavn, settMittNavn } from './fellestur-client.js?v=0.27.0';
+import { showToast } from './ui.js?v=0.27.0';
 import { attachAoObserverAutocomplete } from './ao-observer-autocomplete.js';
-import { t, applyTranslations } from './i18n.js?v=0.26.0';
+import { t, applyTranslations } from './i18n.js?v=0.27.0';
 
 applyTranslations(); // oversetter statisk data-i18n-markup i fellestur.html (back-link, ingress)
 document.addEventListener('i18n:language-changed', () => {

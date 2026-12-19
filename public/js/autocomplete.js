@@ -2,12 +2,12 @@
  * Autocomplete-modul for stedsnavn i etterregistreringsmodus
  */
 
-import { getNetworkMode, getAllOfflineLocations } from './offline-db.js?v=0.26.0';
+import { getNetworkMode, getAllOfflineLocations } from './offline-db.js?v=0.27.0';
 import { haversine } from './utils.js';
 import { kontoKontekst, sammeKontoKontekst } from './arbeidsliste-sesjon.js';
 // Versjonert import: hard avhengighet til en navngitt eksport.
-import { aoAuthHeaders, ensureAoPrivateSites, getCachedPrivateSites, hasFreshPrivateSitesCache, loggInnMedLagretLegitimasjon, oppdaterAoTokensFraRespons } from './api.js?v=0.26.0';
-import { t } from './i18n.js?v=0.26.0';
+import { aoAuthHeaders, ensureAoPrivateSites, getCachedPrivateSites, hasFreshPrivateSitesCache, loggInnMedLagretLegitimasjon, oppdaterAoTokensFraRespons } from './api.js?v=0.27.0';
+import { t } from './i18n.js?v=0.27.0';
 
 // Serveren kan ikke lenger fornye en sesjon på brukernavn alene — passordet er
 // bundet til logintokenet (v1.60.18), og rader lagret før bindingen er fjernet.

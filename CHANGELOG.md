@@ -1,5 +1,10 @@
 # Endringslogg – Kryss
 
+## [0.27.0] - 2026-12-19
+### Lagt til
+- **Blå i og gul trekant på Tidlegare sende:** Aktuelle funn i «Tidlegare sende» viser no blå `i` (sparsam art) og gul trekant (sjeldan art / regelvarsel) basert på AO-varsel, lokal cache, Hordaland-reglar og nasjonal artsliste.
+- **Datoveljar og dagsbiletgalleri på Tidlegare sende:** Vel ein bestemt dato i kalenderen for å sjå funna frå den dagen, med miniatyrar av bileta du har publisert den dagen øvst og gallerivisning for å bla gjennom alle bileta.
+
 ## [0.26.0] - 2026-12-19
 ### Lagt til
 - **Snøggknappar for livsstadium (karplantar):** Lagt til to konfigurerbare rader med snøggknappar for livsstadium på karplantar, eiga innstillingsvisning og «+»-lenkje i rada.

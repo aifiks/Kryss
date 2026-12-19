@@ -11,11 +11,11 @@
 import {
   KARTVERKET_TOPO_URL_TEMPLATE,
   MAP_TILE_CACHE_NAME,
-} from './offline-area.js?v=0.26.0';
+} from './offline-area.js?v=0.27.0';
 import {
   getNetworkMode,
   isOfflineMode,
-} from './offline-db.js?v=0.26.0';
+} from './offline-db.js?v=0.27.0';
 
 export { KARTVERKET_TOPO_URL_TEMPLATE, MAP_TILE_CACHE_NAME };
 

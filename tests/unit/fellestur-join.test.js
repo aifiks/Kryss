@@ -1,8 +1,8 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../public/js/storage.js?v=0.26.0', () => ({ loadObservations: vi.fn(), saveObservations: vi.fn() }));
+vi.mock('../../public/js/storage.js?v=0.27.0', () => ({ loadObservations: vi.fn(), saveObservations: vi.fn() }));
 vi.mock('../../public/js/visits.js', () => ({ resolveVisitIdForNewObservation: vi.fn() }));
-vi.mock('../../public/js/ui.js?v=0.26.0', () => ({ showToast: vi.fn() }));
+vi.mock('../../public/js/ui.js?v=0.27.0', () => ({ showToast: vi.fn() }));
 vi.mock('../../public/js/ao-observer-autocomplete.js', () => ({ attachAoObserverAutocomplete: vi.fn() }));
 
 function tur(overrides = {}) {

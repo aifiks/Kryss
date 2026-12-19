@@ -417,7 +417,31 @@ def normalize_row(row, alias=None):
     }
 
 
-def _create_stored_search(client, days):
+def _dato_til_norsk(iso_dato):
+    """Konverter YYYY-MM-DD til DD.MM.YYYY for AO2-søkjeskjemaet."""
+    if not iso_dato or not re.match(r'^\d{4}-\d{2}-\d{2}$', str(iso_dato)):
+        return None
+    aar, mnd, dag = str(iso_dato).split('-')
+    return f'{dag}.{mnd}.{aar}'
+
+
+def _overstyr_suffiks(fields, suffiks_verdier):
+    """Overstyr eksisterande felt som endar på gjeve feltnamn (uavhengig av AO2-prefiks)."""
+    ut = []
+    sett = set()
+    for navn, verdi in fields:
+        siste = navn.rsplit('.', 1)[-1]
+        if siste not in suffiks_verdier:
+            ut.append((navn, verdi))
+            continue
+        if navn in sett:
+            continue
+        sett.add(navn)
+        ut.append((navn, suffiks_verdier[siste]))
+    return ut
+
+
+def _create_stored_search(client, days, date=None):
     """
     Kjør søket og returner (storedSearchCriterias, totalPageCount).
 
@@ -455,11 +479,20 @@ def _create_stored_search(client, days):
     # Nullstill FØRST, overstyr etterpå: nøytraliseringen skal aldri kunne tråkke
     # på de tre kriteriene som faktisk definerer søket vårt.
     fields = _nullstill_arvede_kriterier(fields)
-    fields = _override(fields, {
-        _FIELD_DAYS: str(days),
-        _FIELD_MY_OBSERVED: 'true',
-        _FIELD_MY_REPORTED: 'false',
-    }, required=[_FIELD_DAYS, _FIELD_MY_OBSERVED])
+    norsk_dato = _dato_til_norsk(date)
+    if norsk_dato:
+        fields = _overstyr_suffiks(fields, {'FromDate': norsk_dato, 'ToDate': norsk_dato})
+        fields = _override(fields, {
+            _FIELD_DAYS: '',
+            _FIELD_MY_OBSERVED: 'true',
+            _FIELD_MY_REPORTED: 'false',
+        }, required=[_FIELD_MY_OBSERVED])
+    else:
+        fields = _override(fields, {
+            _FIELD_DAYS: str(days),
+            _FIELD_MY_OBSERVED: 'true',
+            _FIELD_MY_REPORTED: 'false',
+        }, required=[_FIELD_DAYS, _FIELD_MY_OBSERVED])
 
     post = client.post(
         f'{AO_BASE}/ViewSighting/ViewSightingAsTable',
@@ -520,7 +553,7 @@ def _fetch_grid_page(client, stored_id, total_pages, page, size):
     return rows, payload.get('total')
 
 
-def _fetch_my_sightings_once(login_token, auth_cookie, days, limit):
+def _fetch_my_sightings_once(login_token, auth_cookie, days, limit, date=None):
     """Kjør ett komplett søk + grid-henting. Returnerer None ved forbigående feil."""
     # VIKTIG: cookies på CLIENT-nivå. httpx bygger Cookie-headeren på nytt fra
     # klientens egen jar ved redirect, og dropper det som bare lå på requesten —
@@ -528,7 +561,7 @@ def _fetch_my_sightings_once(login_token, auth_cookie, days, limit):
     # uinnlogget resultatside uten TotalPageCount. Samme felle er allerede
     # dokumentert i `ao_import_httpx.fetch_csrf_tokens`.
     with httpx.Client(cookies=_cookies(login_token, auth_cookie)) as client:
-        stored_id, total_pages = _create_stored_search(client, days)
+        stored_id, total_pages = _create_stored_search(client, days, date=date)
         if not stored_id:
             return None
 
@@ -581,12 +614,15 @@ def _fetch_my_sightings_once(login_token, auth_cookie, days, limit):
                     d = _strip_html(r.get('UniversalDate')) or '?'
                     datoer[d] = datoer.get(d, 0) + 1
                 logger.info(
-                    f'[AO-FUNN] dager={days} side={page} AO-rader={len(rows)} '
+                    f'[AO-FUNN] dager={days} dato={date} side={page} AO-rader={len(rows)} '
                     f'total={total} alias={alias!r} '
                     f'beholdt={len(egne)}/{len(gyldige)} datoer={datoer}')
             # En rad uten brukbar numerisk ID kan vi verken lenke til eller laste
             # opp bilde på — da er den bare støy i lista.
-            funn.extend(n for n in (normalize_row(r, alias) for r in egne) if n['sightingId'])
+            normaliserte = [n for n in (normalize_row(r, alias) for r in egne) if n['sightingId']]
+            if date:
+                normaliserte = [n for n in normaliserte if n.get('date') == date]
+            funn.extend(normaliserte)
 
             # Færre rader enn vi ba om betyr at vi har nådd slutten. AO kan også
             # kutte `size` selv, og da er dette eneste pålitelige stoppsignalet.
@@ -594,13 +630,21 @@ def _fetch_my_sightings_once(login_token, auth_cookie, days, limit):
                 break
             page += 1
 
-        avkortet = len(funn) > limit or (total is not None and sett < total)
-        return {'sightings': funn[:limit], 'total': total, 'truncated': bool(avkortet)}
+        avkortet = len(funn) > limit or (not date and total is not None and sett < total)
+        svar = {
+            'sightings': funn[:limit],
+            'total': len(funn) if date else total,
+            'truncated': bool(avkortet),
+        }
+        if date:
+            svar['date'] = date
+        return svar
 
 
-def fetch_my_sightings(login_token, auth_cookie, days=DEFAULT_DAYS, limit=DEFAULT_LIMIT):
+def fetch_my_sightings(login_token, auth_cookie, days=DEFAULT_DAYS, limit=DEFAULT_LIMIT, date=None):
     """
-    Hent brukerens egne publiserte funn fra de siste `days` dagene.
+    Hent brukerens egne publiserte funn fra de siste `days` dagene, eller frå éin
+    eksakt `date` (`YYYY-MM-DD`).
 
     Returnerer `{'sightings': [...], 'total': N|None, 'truncated': bool}`, eventuelt
     med `needsLogin: True` eller `error: True`. Ved feil returneres en tom liste —
@@ -617,6 +661,10 @@ def fetch_my_sightings(login_token, auth_cookie, days=DEFAULT_DAYS, limit=DEFAUL
     if not login_token or not auth_cookie:
         return {'sightings': [], 'total': 0, 'truncated': False, 'needsLogin': True}
 
+    valgt_dato = str(date or '').strip() or None
+    if valgt_dato and not _dato_til_norsk(valgt_dato):
+        return {'sightings': [], 'total': 0, 'truncated': False}
+
     try:
         days = max(1, min(int(days or DEFAULT_DAYS), MAX_DAYS))
         limit = max(1, min(int(limit or DEFAULT_LIMIT), MAX_ROWS))
@@ -625,7 +673,7 @@ def fetch_my_sightings(login_token, auth_cookie, days=DEFAULT_DAYS, limit=DEFAUL
 
     for forsok in range(2):
         try:
-            resultat = _fetch_my_sightings_once(login_token, auth_cookie, days, limit)
+            resultat = _fetch_my_sightings_once(login_token, auth_cookie, days, limit, date=valgt_dato)
             if resultat is not None:
                 return resultat
             if forsok == 0:
@@ -671,3 +719,82 @@ def fetch_raw_row(login_token, auth_cookie, sighting_id, days=MAX_DAYS):
                 return None
             page += 1
     return None
+
+
+_MEDIA_PAIR_RE = re.compile(
+    r'''href=["'](/Media/Image/(\d+))["'][^>]*>\s*<img[^>]+src=["']([^"']+)["']''',
+    re.IGNORECASE,
+)
+_MEDIA_ID_RE = re.compile(r'/Media/Image/(\d+)', re.IGNORECASE)
+
+
+def fetch_sightings_media(login_token, auth_cookie, sighting_ids, maks_funn=30):
+    """Hent små og store bilete-URL-ar for ei liste med funn frå AO2-funnsidene."""
+    if not login_token or not auth_cookie:
+        return {'images': [], 'needsLogin': True}
+    ids = []
+    sett = set()
+    grense = max(1, min(int(maks_funn or 30), 30))
+    for raa in (sighting_ids or []):
+        try:
+            sid = int(raa)
+        except (TypeError, ValueError):
+            continue
+        if sid > 0 and sid not in sett:
+            sett.add(sid)
+            ids.append(sid)
+            if len(ids) >= grense:
+                break
+    if not ids:
+        return {'images': [], 'via': 'ao2'}
+
+    bilder = []
+    try:
+        with httpx.Client(cookies=_cookies(login_token, auth_cookie), timeout=15) as client:
+            for sid in ids:
+                resp = client.get(f'{AO_BASE}/Sighting/{sid}', headers=_HEADERS, follow_redirects=True)
+                if resp.status_code != 200:
+                    continue
+                if _er_uinnlogget_side(resp):
+                    raise AoSessionExpired()
+                sett_mid = set()
+                for full_sti, mid_str, thumb_src in _MEDIA_PAIR_RE.findall(resp.text):
+                    mid = int(mid_str)
+                    if mid in sett_mid:
+                        continue
+                    sett_mid.add(mid)
+                    full_url = f'{AO_BASE}{full_sti}'
+                    thumb_url = thumb_src.strip()
+                    if thumb_url.startswith('//'):
+                        thumb_url = 'https:' + thumb_url
+                    elif thumb_url.startswith('/'):
+                        thumb_url = f'{AO_BASE}{thumb_url}'
+                    if not thumb_url.lower().startswith('https://'):
+                        thumb_url = full_url
+                    bilder.append({
+                        'id': mid,
+                        'sightingId': sid,
+                        'thumbUrl': thumb_url,
+                        'fullUrl': full_url,
+                        'caption': '',
+                    })
+                if not sett_mid:
+                    for mid_str in _MEDIA_ID_RE.findall(resp.text):
+                        mid = int(mid_str)
+                        if mid in sett_mid:
+                            continue
+                        sett_mid.add(mid)
+                        url = f'{AO_BASE}/Media/Image/{mid}'
+                        bilder.append({
+                            'id': mid,
+                            'sightingId': sid,
+                            'thumbUrl': url,
+                            'fullUrl': url,
+                            'caption': '',
+                        })
+        return {'images': bilder, 'via': 'ao2'}
+    except AoSessionExpired:
+        return {'images': [], 'needsLogin': True}
+    except Exception as e:
+        logger.warning(f'[AO-MEDIA] Kunne ikkje henta bilete frå AO2: {e}')
+        return {'images': [], 'error': True}

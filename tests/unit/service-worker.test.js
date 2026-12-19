@@ -365,13 +365,12 @@ it('avbryt hengande app-shell-førespurnad med timeout i online-modus og fell ti
   vi.useFakeTimers();
   await syncNetworkModeToServiceWorker('online');
   const req = new Request('https://example.test/js/main.js');
-  const appCache = await cachesMock.open('kryss-v464');
-  await appCache.put(req, new Response('cacha appfil', { status: 200 }));
-
   const fetchMock = vi.fn((_req, init) => new Promise((_resolve, reject) => {
     init.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
   }));
   const { context } = workerWithTimers(fetchMock);
+  const appCache = await cachesMock.open(vm.runInContext('CACHE_NAME', context));
+  await appCache.put(req, new Response('cacha appfil', { status: 200 }));
 
   const pending = context.handleAppShellFetch(req);
   await vi.advanceTimersByTimeAsync(6000);

@@ -13,8 +13,8 @@
 
 // Versjonert: `settZoom`/`vedVisningsendring` er nye i v1.59.9, og en cachet
 // gammel bilde-editor.js ville gitt TypeError i det zoomknappen brukes.
-import { lagBildeEditor } from './bilde-editor.js?v=0.26.0';
-import { t } from './i18n.js?v=0.26.0';
+import { lagBildeEditor } from './bilde-editor.js?v=0.27.0';
+import { t } from './i18n.js?v=0.27.0';
 
 // Samme kvalitet som photo-picker.js bruker på et nyvalgt bilde, så en tur innom
 // redigeringen ikke er et skjult kvalitetstap for den som bare ville beskjære.
