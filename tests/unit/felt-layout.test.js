@@ -190,9 +190,9 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(nav.parentElement).toBe(document.body);
     expect(nav.querySelector('[data-felt-nav-label="menu"]').textContent).toBe('Meny');
 
-    // Medobs er over Flere-knappen i venstre aktivitetsfelt (dynamisk bredde ved siden av pillene)
+    // Flere aktiviteter er over Medobs-knappen i venstre aktivitetsfelt (dynamisk bredde ved siden av pillene)
     const leftActBtns = Array.from(document.querySelectorAll('#felt-activity-left > .felt-rail-btn'));
-    expect(leftActBtns.map((b) => b.id)).toEqual(['felt-btn-medobs', 'felt-act-more']);
+    expect(leftActBtns.map((b) => b.id)).toEqual(['felt-act-more', 'felt-btn-medobs']);
 
     // Antallspiller har 5, 4, 3, 2 med 2 nærast høgre skjermkant (standard er 1)
     const countPresets = Array.from(document.querySelectorAll('[data-felt-count]')).map((b) => b.dataset.feltCount);
@@ -3818,5 +3818,124 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
     expect(feltCss).toMatch(/\.felt-activity-left\s*\{[^}]*flex:\s*0 0 auto;[^}]*min-width:\s*max-content;/s);
     expect(feltCss).toMatch(/\.felt-activity-left\s+\.felt-rail-btn\s*\{[^}]*min-width:\s*max-content;[^}]*white-space:\s*nowrap;[^}]*overflow:\s*visible;/s);
     expect(feltCss).toMatch(/\.felt-act-add-btn\s*\{[^}]*min-width:\s*44px;/s);
+  });
+
+  it('viser to-rads livsstadium-knappar med +-lenkje og «Fleire livsstadium»-knapp til venstre for Eining for karplantar', async () => {
+    const dom = buildReportDom();
+    // Legg inn karplante-stadium og einingar i select-felta
+    dom.ageSelect.innerHTML = [
+      '<option value="">Ikke angitt</option>',
+      '<option value="Hvilestadium">Hvilestadium</option>',
+      '<option value="Knoppskyting">Knoppskyting</option>',
+      '<option value="Fullt utviklede blad">Fullt utviklede blad</option>',
+      '<option value="Blomsterknopper">Blomsterknopper</option>',
+      '<option value="Blomstring">Blomstring</option>',
+      '<option value="Avblomstret">Avblomstret</option>',
+      '<option value="I frukt">I frukt</option>',
+    ].join('');
+    const unitSelect = document.createElement('select');
+    unitSelect.id = 'unit';
+    unitSelect.innerHTML = '<option value="">Ikke angitt</option><option value="Planter">Planter</option>';
+    document.body.appendChild(unitSelect);
+    dom.unitSelect = unitSelect;
+    dom.placeInput.value = 'Myra';
+
+    document.body.classList.add('layout-tommel', 'page-report');
+    const doCommit = vi.fn();
+    const state = {
+      observations: [],
+      selectedSpecies: { taxonName: 'Blåveis', nynorsk: 'blåveis' },
+      selectedSpeciesGroup: '1',
+      groupLists: {
+        activities: [],
+        stages: [
+          { label: 'Hvilestadium', value: '34' },
+          { label: 'Knoppskyting', value: '35' },
+          { label: 'Fullt utviklede blad', value: '36' },
+          { label: 'Blomsterknopper', value: '37' },
+          { label: 'Blomstring', value: '38' },
+          { label: 'Avblomstret', value: '39' },
+          { label: 'I frukt', value: '40' },
+        ],
+        units: [{ label: 'Planter', value: '1' }],
+      },
+    };
+    initFeltLayout(state, dom, { doCommit });
+
+    const stageGrid = document.getElementById('felt-stage-grid');
+    expect(stageGrid).not.toBeNull();
+    expect(stageGrid.hidden).toBe(false);
+    expect(document.getElementById('felt-attr-row').classList.contains('is-stage-pills-mode')).toBe(true);
+
+    const stageRows = Array.from(stageGrid.querySelectorAll('.felt-activity-row'));
+    expect(stageRows).toHaveLength(1);
+    expect(stageRows[0].querySelectorAll('.felt-stage-btn')).toHaveLength(6);
+
+    // +-lenkje til livsstadium-innstillingane heilt til høgre i rada
+    const addLink = stageRows[0].querySelector('.felt-act-add-btn');
+    expect(addLink).not.toBeNull();
+    expect(addLink.getAttribute('href')).toContain('/aktivitetsknappar.html?modus=stadium&gruppe=1');
+    expect(stageRows[0].lastElementChild).toBe(addLink);
+
+    // Trykk på ein livsstadium-knapp vel/avvel utan å registrera med ein gong
+    const bloomBtn = stageGrid.querySelector('[data-felt-stage-nb="Blomstring"]');
+    expect(bloomBtn).not.toBeNull();
+    bloomBtn.click();
+    expect(dom.ageSelect.value).toBe('Blomstring');
+    expect(bloomBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(doCommit).not.toHaveBeenCalled();
+
+    bloomBtn.click();
+    expect(dom.ageSelect.value).toBe('');
+    expect(bloomBtn.getAttribute('aria-pressed')).toBe('false');
+
+    // «Fleire livsstadium» ligg rett til venstre for «Eining»
+    const extraRow = document.getElementById('felt-group-extra-row');
+    const stageMoreBtn = document.getElementById('felt-btn-stage-more');
+    const unitBtn = document.getElementById('felt-btn-unit');
+    expect(extraRow.hidden).toBe(false);
+    expect(stageMoreBtn.hidden).toBe(false);
+    expect(stageMoreBtn.nextElementSibling).toBe(unitBtn);
+
+    // Klikk på «Fleire livsstadium» opnar arket med alle stadia og oppdaterer #age
+    stageMoreBtn.click();
+    await Promise.resolve();
+    const list = document.getElementById('felt-all-stages-list');
+    expect(list).not.toBeNull();
+    const restBtn = list.querySelector('[data-stage-val="Hvilestadium"]');
+    expect(restBtn).not.toBeNull();
+    restBtn.click();
+    expect(dom.ageSelect.value).toBe('Hvilestadium');
+    expect(doCommit).not.toHaveBeenCalled();
+  });
+
+  it('viser heile ordet Medobservatørar/Medobservatører for karplantar, sopp, mosar, lav og algar, og byter plass på knappane for resten', () => {
+    const fullGroups = ['1', '4', '2', '3', '5'];
+    for (const gid of fullGroups) {
+      const dom = buildReportDom();
+      document.body.classList.add('layout-tommel', 'page-report');
+      initFeltLayout(
+        { observations: [], selectedSpeciesGroup: gid, groupLists: { activities: [] } },
+        dom,
+        { doCommit: vi.fn() }
+      );
+      const medobsBtn = document.getElementById('felt-btn-medobs');
+      expect(medobsBtn.textContent.trim()).toMatch(/^Medobservatør(ar|er)$/);
+      expect(document.getElementById('felt-act-more').hidden).toBe(true);
+    }
+
+    const otherGroups = ['8', '11', '9', '14', '7'];
+    for (const gid of otherGroups) {
+      const dom = buildReportDom();
+      document.body.classList.add('layout-tommel', 'page-report');
+      initFeltLayout(
+        { observations: [], selectedSpeciesGroup: gid, groupLists: { activities: [{ label: 'Stasjonær', value: '23' }] } },
+        dom,
+        { doCommit: vi.fn() }
+      );
+      const leftActBtns = Array.from(document.querySelectorAll('#felt-activity-left > .felt-rail-btn'));
+      expect(leftActBtns.map((b) => b.id)).toEqual(['felt-act-more', 'felt-btn-medobs']);
+      expect(document.getElementById('felt-btn-medobs').textContent.trim()).toBe('Medobs');
+    }
   });
 });

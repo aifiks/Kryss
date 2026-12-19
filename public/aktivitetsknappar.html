@@ -11,12 +11,25 @@
     <link rel="stylesheet" href="style.css?v=0.5.0" />
     <style>
       .pills-page-card {
-        max-width: 680px;
+        max-width: 700px;
         width: 100%;
         box-sizing: border-box;
         margin: 12px auto 24px auto;
-        padding: 12px 20px 24px 20px;
+        padding: 12px 20px 92px 20px;
         overflow: visible;
+      }
+      .pills-page-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 6px 12px;
+        margin-bottom: 8px;
+      }
+      .pills-page-header h2 {
+        margin: 0;
+        font-size: 1.32rem;
+        line-height: 1.25;
       }
       body.theme-light {
         background: #ffffff !important;
@@ -31,7 +44,10 @@
       @media (max-width: 719px) {
         .pills-page-card {
           margin-top: 4px;
-          padding: 8px 14px 20px 14px;
+          padding: 8px 14px 92px 14px;
+        }
+        .pills-page-header h2 {
+          font-size: 1.2rem;
         }
       }
       body.theme-light input[type="text"],
@@ -58,28 +74,171 @@
         border-radius: 10px;
         white-space: nowrap;
         cursor: pointer;
-        transition: background 0.15s, color 0.15s;
+        transition: background 0.15s, color 0.15s, border-color 0.15s;
         -webkit-tap-highlight-color: transparent;
       }
       .theme-seg-btn[aria-checked="true"] {
         background: var(--color-accent, #3b82f6);
+        border-color: var(--color-accent, #3b82f6);
         color: #fff;
         font-weight: 600;
       }
       .theme-seg-btn:not([aria-checked="true"]):hover {
         background: var(--color-accent-soft, rgba(59,130,246,0.15));
       }
-      /* Dra-og-slepp for aktivitetsknapper */
-      .pill-config-row {
+      body.theme-light .theme-seg-btn {
+        color: #1f2937;
+        border-color: #cbd5e1;
+      }
+      body.theme-light .theme-seg-btn[aria-checked="true"] {
+        color: #ffffff;
+      }
+
+      .pills-toolbar {
         display: flex;
         gap: 8px;
+        flex-wrap: wrap;
         align-items: center;
+        margin: 0 0 12px 0;
+      }
+      .pills-toolbar button,
+      .pills-toolbar select {
+        min-height: 44px;
+      }
+      .pills-saved-indicator {
+        align-self: center;
+        font-size: 0.9em;
+        font-weight: 600;
+        color: #22c55e;
+        opacity: 0;
+        transition: opacity 0.25s;
+        white-space: nowrap;
+      }
+      body.theme-light .pills-saved-indicator {
+        color: #15803d;
+      }
+      .pills-count-info {
+        font-size: 0.88em;
+        font-variant-numeric: tabular-nums;
+        color: var(--muted, #94a3b8);
+        margin-bottom: 10px;
+      }
+
+      /* To vertikalt stabla rad-seksjonar */
+      .pills-rows-container {
         width: 100%;
-        padding: 2px 0;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .pills-row-section {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 12px;
+        border-radius: 12px;
+        border: 1px solid rgba(148,163,184,0.28);
+        background: rgba(15,23,42,0.42);
+        transition: border-color 0.15s, background 0.15s;
+      }
+      .pills-row-section.is-drop-target {
+        border-color: #3b82f6;
+        background: rgba(59,130,246,0.10);
+      }
+      body.theme-light .pills-row-section {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+      }
+      body.theme-light .pills-row-section.is-drop-target {
+        background: #eff6ff;
+        border-color: #3b82f6;
+      }
+      .pills-row-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .pills-row-title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .pills-row-title {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 700;
+        color: var(--text, #e5e7eb);
+      }
+      body.theme-light .pills-row-title {
+        color: #111827;
+      }
+      .pills-row-count {
+        font-size: 0.82em;
+        font-variant-numeric: tabular-nums;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: rgba(148,163,184,0.18);
+        color: var(--muted, #cbd5e1);
+      }
+      body.theme-light .pills-row-count {
+        background: #e2e8f0;
+        color: #334155;
+      }
+      .pills-row-add-btn {
+        min-height: 44px;
+        padding: 8px 14px;
+        background: var(--accent, #2563eb);
+        color: #ffffff;
+        border: none;
         border-radius: 8px;
-        background: transparent;
-        border: 1px solid transparent;
+        cursor: pointer;
+        font-size: 0.92em;
+        font-weight: 600;
+        font-family: inherit;
+        white-space: nowrap;
+      }
+      .pills-row-add-btn:disabled {
+        opacity: 0.48;
+        cursor: not-allowed;
+      }
+      .pills-row-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-height: 48px;
+      }
+      .pills-empty-msg {
+        padding: 12px;
+        border-radius: 8px;
+        border: 1px dashed rgba(148,163,184,0.35);
+        color: var(--muted, #94a3b8);
+        font-size: 0.9em;
+        text-align: center;
+      }
+      body.theme-light .pills-empty-msg {
+        border-color: #cbd5e1;
+        color: #64748b;
+      }
+
+      /* Dra-og-slepp og rad-rad */
+      .pill-config-row {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        flex-wrap: nowrap;
+        width: 100%;
+        box-sizing: border-box;
+        padding: 4px;
+        border-radius: 10px;
+        background: rgba(15,23,42,0.5);
+        border: 1px solid rgba(148,163,184,0.18);
         transition: background 0.15s, border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+      }
+      body.theme-light .pill-config-row {
+        background: #ffffff;
+        border-color: #e2e8f0;
       }
       .pill-config-row.is-dragging {
         opacity: 0.45;
@@ -91,7 +250,7 @@
         background: #1e293b;
         border: 1px solid #3b82f6;
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-        transform: scale(1.02);
+        transform: scale(1.015);
         z-index: 100;
       }
       body.theme-light .pill-config-row.is-touch-dragging {
@@ -103,9 +262,9 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        width: 36px;
+        width: 34px;
         height: 44px;
-        font-size: 1.35em;
+        font-size: 1.3em;
         color: var(--muted, #94a3b8);
         cursor: grab;
         user-select: none;
@@ -123,22 +282,117 @@
       .pill-drag-handle:active {
         cursor: grabbing;
       }
-      .pills-count-info {
-        font-size: 0.88em;
-        font-variant-numeric: tabular-nums;
-        color: var(--muted, #94a3b8);
-        margin-top: 2px;
-      }
-      .pills-actions {
-        display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
-        align-items: center;
-        margin-top: 12px;
-      }
-      .pills-actions button,
-      .pills-actions select {
+      .pill-config-row select.pill-select {
+        flex: 1 1 0;
+        width: auto;
+        min-width: 0;
+        max-width: 100%;
         min-height: 44px;
+        padding: 8px 30px 8px 10px;
+        border-radius: 6px;
+        border: 1px solid rgba(148,163,184,0.45);
+        background: rgba(15,23,42,0.95);
+        color: var(--text, #e5e7eb);
+        font-size: 16px;
+        box-sizing: border-box;
+      }
+      .pill-config-row input[type="text"].pill-short-input {
+        flex: 0 0 82px;
+        width: 82px;
+        min-width: 82px;
+        max-width: 82px;
+        min-height: 44px;
+        padding: 8px 6px;
+        border-radius: 6px;
+        border: 1px solid rgba(148,163,184,0.45);
+        background: rgba(15,23,42,0.95);
+        color: var(--text, #e5e7eb);
+        font-size: 16px;
+        text-align: center;
+        box-sizing: border-box;
+      }
+      select#short-max-len {
+        flex: 0 0 64px;
+        width: 64px;
+        min-width: 64px;
+        max-width: 64px;
+        padding: 8px 20px 8px 10px;
+        box-sizing: border-box;
+      }
+      .pill-move-row-btn {
+        min-height: 44px;
+        min-width: 76px;
+        padding: 6px 10px;
+        flex-shrink: 0;
+        border-radius: 6px;
+        border: 1px solid rgba(59,130,246,0.45);
+        background: rgba(59,130,246,0.12);
+        color: var(--text, #e5e7eb);
+        font-size: 0.85em;
+        font-weight: 600;
+        font-family: inherit;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .pill-move-row-btn:hover:not(:disabled) {
+        background: rgba(59,130,246,0.22);
+      }
+      .pill-move-row-btn:disabled {
+        opacity: 0.42;
+        cursor: not-allowed;
+      }
+      body.theme-light .pill-move-row-btn {
+        color: #1d4ed8;
+        background: #eff6ff;
+        border-color: #93c5fd;
+      }
+      .pill-delete-btn {
+        min-width: 44px;
+        min-height: 44px;
+        padding: 8px 10px;
+        background: transparent;
+        border: 1px solid var(--border, rgba(100,116,139,0.35));
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 1em;
+        flex-shrink: 0;
+        opacity: 0.82;
+        transition: opacity 0.2s, border-color 0.2s;
+      }
+      .pill-delete-btn:hover {
+        opacity: 1;
+        border-color: #ef4444;
+      }
+      /* På mobil: to ryddige linjer per rad så namn, kortnamn og flytt-knapp får god plass */
+      @media (max-width: 559px) {
+        .pill-config-row {
+          flex-wrap: wrap;
+        }
+        .pill-drag-handle {
+          order: 1;
+        }
+        .pill-config-row select.pill-select {
+          order: 2;
+          flex: 1 1 calc(100% - 98px);
+          width: auto;
+          min-width: 0;
+        }
+        .pill-delete-btn {
+          order: 3;
+        }
+        .pill-config-row input[type="text"].pill-short-input {
+          order: 4;
+          margin-left: 40px;
+          flex: 1 1 84px;
+          width: auto;
+          min-width: 80px;
+          max-width: none;
+          text-align: left;
+        }
+        .pill-move-row-btn {
+          order: 5;
+          flex: 1 1 auto;
+        }
       }
       .pills-footer-links {
         margin-top: 28px;
@@ -158,32 +412,32 @@
   <body style="margin:0;min-height:100vh;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:radial-gradient(circle at top,#1f2937 0,#020617 55%);color:var(--text,#e5e7eb);padding:6px 0 0 0;">
     <script src="/js/theme.js"></script>
     <div class="pills-page-card">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;">
-        <h2 style="margin:0;" data-i18n="settings.pills.heading">Aktivitets-hurtigknapper (0-20)</h2>
-        <a id="pills-back-top" href="/settings.html" style="color:#3b82f6;text-decoration:none;font-size:0.9rem;padding:8px 10px;border-radius:8px;white-space:nowrap;" data-i18n="settings.pills.back_settings">← Tilbake til innstillinger</a>
+      <div class="pills-page-header">
+        <h2 id="pills-page-heading" data-i18n="settings.pills.heading">Aktivitets-hurtigknapper (0-20)</h2>
+        <a id="pills-back-top" href="/settings.html" style="color:#3b82f6;text-decoration:none;font-size:0.9rem;padding:6px 0;border-radius:8px;white-space:nowrap;" data-i18n="settings.pills.back_settings">← Tilbake til innstillinger</a>
       </div>
 
-      <p style="font-size:0.92em;color:var(--muted,#aaa);margin:0 0 12px 0;line-height:1.45;" data-i18n="settings.pills.desc">
-        Velg hvilke aktiviteter som vises som hurtigknapper. Maks 20 (inntil 10 per rad). Dra i symbolet ⠿ for å endre rekkefølgen.
-        Skriv eventuelt et kort navn (maks 5 tegn) i «Kort»-feltet for mer kompakte knapper – tomt felt viser fullt navn.
+      <p id="pills-page-desc" style="font-size:0.92em;color:var(--muted,#aaa);margin:0 0 12px 0;line-height:1.45;" data-i18n="settings.pills.desc">
+        Velg hvilke aktiviteter som vises i Rad 1 og Rad 2. Maks 20 totalt (inntil 10 per rad). Dra i symbolet ⠿ for å endre rekkefølgen, eller bruk flytteknappen for å bytte rad. Alle endringer lagres automatisk.
       </p>
+
+      <div class="theme-seg" id="pills-mode-seg" role="radiogroup" aria-label="Type hurtigknapper" data-i18n-attr="aria-label:settings.pills.mode_aria" style="margin-bottom:10px;">
+        <button type="button" class="theme-seg-btn" data-pills-mode="aktivitet" role="radio" aria-checked="true" data-i18n="settings.pills.mode_activities">Aktiviteter</button>
+        <button type="button" class="theme-seg-btn" data-pills-mode="stadium" role="radio" aria-checked="false" data-i18n="settings.pills.mode_stages">Livsstadium (Karplanter)</button>
+      </div>
 
       <div class="theme-seg" id="pills-species-group-seg" role="radiogroup" aria-label="Artsgruppe for hurtigknapper" data-i18n-attr="aria-label:settings.pills.group_aria" style="margin-bottom:10px;">
         <button type="button" class="theme-seg-btn" data-pills-group="8" role="radio" aria-checked="true" data-i18n="settings.pills.group_birds">🦉 Fugl</button>
         <button type="button" class="theme-seg-btn" data-pills-group="11" role="radio" aria-checked="false" data-i18n="settings.pills.group_mammals">🦌 Pattedyr</button>
       </div>
 
-      <div id="pills-count-info" class="pills-count-info" role="status" aria-live="polite" style="margin-bottom:10px;"></div>
+      <div id="pills-count-info" class="pills-count-info" role="status" aria-live="polite"></div>
 
-      <div class="pills-actions" style="margin-top:0;margin-bottom:12px;">
-        <button type="button" id="add-activity-pill" data-i18n="settings.pills.add_btn"
-                style="padding: 8px 16px; background: var(--accent); color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 0.95em;">
-          + Legg til aktivitet
-        </button>
+      <div class="pills-toolbar">
         <label for="short-max-len" data-i18n="settings.pills.short_max_label"
-               style="align-self: center; font-size: 0.95em; color: var(--text);">Maks lengde</label>
+               style="align-self: center; font-size: 0.92em; color: var(--text); white-space: nowrap;">Maks lengde</label>
         <select id="short-max-len" aria-label="Maks lengde på forkortelser" data-i18n-attr="aria-label:settings.pills.short_max_label"
-                style="align-self: center; width: 64px; padding: 8px; border-radius: 6px; border: 1px solid rgba(148,163,184,0.45); background: rgba(15,23,42,0.95); color: var(--text); font-size: 16px;">
+                style="align-self: center; width: 60px; padding: 8px; border-radius: 6px; border: 1px solid rgba(148,163,184,0.45); background: rgba(15,23,42,0.95); color: var(--text); font-size: 16px;">
           <option value="1">1</option>
           <option value="2">2</option>
           <option value="3" selected>3</option>
@@ -191,21 +445,36 @@
           <option value="5">5</option>
         </select>
         <button type="button" id="suggest-short-names" data-i18n="settings.pills.suggest_btn"
-                style="padding: 8px 16px; background: transparent; color: var(--text); border: 1px solid var(--accent); border-radius: 6px; cursor: pointer; font-size: 0.95em;">
+                style="padding: 8px 14px; background: transparent; color: var(--text); border: 1px solid var(--accent); border-radius: 6px; cursor: pointer; font-size: 0.92em; white-space: nowrap;">
           Foreslå forkortelser
         </button>
-        <button type="button" id="save-activity-pills" data-i18n="settings.pills.save_btn"
-                style="padding: 8px 16px; background: var(--accent); color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 0.95em;">
-          💾 Lagre
-        </button>
-        <span id="pills-saved-indicator" data-i18n="settings.pills.saved_indicator"
-              style="align-self: center; font-size: 0.9em; color: #22c55e; opacity: 0; transition: opacity 0.25s;">
+        <span id="pills-saved-indicator" class="pills-saved-indicator" role="status" aria-live="polite" data-i18n="settings.pills.saved_indicator">
           ✓ Lagret
         </span>
       </div>
 
-      <div id="activity-pills-config" style="width: 100%; display: flex; flex-direction: column; gap: 8px;">
-        <!-- Genererast dynamisk via JavaScript -->
+      <div id="activity-pills-config" class="pills-rows-container">
+        <section class="pills-row-section" id="pills-row-1-section" data-row-index="0" aria-labelledby="pills-row-1-heading">
+          <div class="pills-row-head">
+            <div class="pills-row-title-wrap">
+              <h3 class="pills-row-title" id="pills-row-1-heading" data-i18n="settings.pills.row1_heading">Rad 1</h3>
+              <span class="pills-row-count" id="pills-row-1-count">0 / 10</span>
+            </div>
+            <button type="button" id="add-activity-pill" class="pills-row-add-btn" data-add-row="0">+ Legg til i Rad 1</button>
+          </div>
+          <div class="pills-row-list" id="pills-row-1-list" data-row-list="0"></div>
+        </section>
+
+        <section class="pills-row-section" id="pills-row-2-section" data-row-index="1" aria-labelledby="pills-row-2-heading">
+          <div class="pills-row-head">
+            <div class="pills-row-title-wrap">
+              <h3 class="pills-row-title" id="pills-row-2-heading" data-i18n="settings.pills.row2_heading">Rad 2</h3>
+              <span class="pills-row-count" id="pills-row-2-count">0 / 10</span>
+            </div>
+            <button type="button" id="add-pill-row-2" class="pills-row-add-btn" data-add-row="1">+ Legg til i Rad 2</button>
+          </div>
+          <div class="pills-row-list" id="pills-row-2-list" data-row-list="1"></div>
+        </section>
       </div>
 
       <div class="pills-footer-links">
@@ -223,23 +492,111 @@
         saveActivityPills,
         loadActivityRow1Count,
         saveActivityRow1Count,
+        loadStagePills,
+        saveStagePills,
+        loadStageRow1Count,
+        saveStageRow1Count,
+        splitPillsIntoTwoRows,
         suggestActivityShort,
         isAutoSuggestedShort,
+        suggestStageShort,
+        isAutoSuggestedStageShort,
         loadShortMaxLen,
         saveShortMaxLen,
         activityDisplayName,
         activityBokmalName,
+        ageDisplayName,
+        ageBokmalName,
       } from './js/storage.js?v=v1.75.5';
       import { loadActivities, loadSpeciesGroupsIndex, loadSpeciesGroupLists } from './js/api.js?v=v1.75.5';
       import { t, applyTranslations, getLanguage } from './js/i18n.js?v=v1.75.5';
 
       const params = new URLSearchParams(window.location.search);
-      const initialGroup = (params.get('gruppe') || '8').trim() || '8';
+      const initialMode = params.get('modus') === 'stadium' ? 'stadium' : 'aktivitet';
+      const initialGroup = (params.get('gruppe') || (initialMode === 'stadium' ? '1' : '8')).trim() || '8';
       const fromParam = (params.get('fra') || '').trim();
+
+      let activeMode = initialMode;
+      let activePillsGroup = initialMode === 'stadium' ? '1' : initialGroup;
+      let lastActivityGroup = initialMode === 'stadium' ? '8' : initialGroup;
+      let availableOptions = [];
+      const activitiesByGroup = {};
+      const stagesByGroup = {};
+      const defaultPillsByGroup = {};
+      let isInitializing = true;
+      let draggedRow = null;
+
+      function isStageMode() {
+        return activeMode === 'stadium';
+      }
 
       function resolveReportHref(groupId) {
         const gid = String(groupId || '8').trim();
         return gid === '8' ? '/' : `/arter.html?gruppe=${encodeURIComponent(gid)}`;
+      }
+
+      function displayOptionLabel(nbLabel) {
+        return isStageMode() ? ageDisplayName(nbLabel) : activityDisplayName(nbLabel);
+      }
+
+      function canonicalOptionLabel(label) {
+        return isStageMode() ? ageBokmalName(label) : activityBokmalName(label);
+      }
+
+      function suggestOptionShort(label, maxLen, value) {
+        return isStageMode()
+          ? suggestStageShort(label, maxLen)
+          : suggestActivityShort(label, maxLen, value);
+      }
+
+      function isAutoSuggestedOptionShort(current, label, value) {
+        return isStageMode()
+          ? isAutoSuggestedStageShort(current, label)
+          : isAutoSuggestedShort(current, label, value);
+      }
+
+      function updateUrlState() {
+        try {
+          const next = new URL(window.location.href);
+          if (isStageMode()) {
+            next.searchParams.set('modus', 'stadium');
+            next.searchParams.set('gruppe', '1');
+          } else {
+            next.searchParams.delete('modus');
+            if (activePillsGroup && activePillsGroup !== '8') {
+              next.searchParams.set('gruppe', activePillsGroup);
+            } else {
+              next.searchParams.delete('gruppe');
+            }
+          }
+          window.history.replaceState({}, '', `${next.pathname}${next.search}`);
+        } catch {
+          // Ignorer dersom History API ikkje er tilgjengeleg
+        }
+      }
+
+      function updateModeCopy() {
+        const headingEl = document.getElementById('pills-page-heading');
+        const descEl = document.getElementById('pills-page-desc');
+        if (isStageMode()) {
+          document.title = t('settings.pills.stage_page_title');
+          if (headingEl) headingEl.textContent = t('settings.pills.stage_heading');
+          if (descEl) descEl.textContent = t('settings.pills.stage_desc');
+        } else {
+          document.title = t('settings.pills.page_title');
+          if (headingEl) headingEl.textContent = t('settings.pills.heading');
+          if (descEl) descEl.textContent = t('settings.pills.desc');
+        }
+        const modeSeg = document.getElementById('pills-mode-seg');
+        if (modeSeg) {
+          modeSeg.querySelectorAll('[data-pills-mode]').forEach((btn) => {
+            btn.setAttribute('aria-checked', String(btn.dataset.pillsMode === activeMode));
+          });
+        }
+        const groupSeg = document.getElementById('pills-species-group-seg');
+        if (groupSeg) {
+          groupSeg.style.display = isStageMode() ? 'none' : '';
+        }
       }
 
       function updateBackLinks(groupId) {
@@ -259,9 +616,7 @@
             backBottom.dataset.i18n = 'settings.pills.back_settings';
             backBottom.textContent = t('settings.pills.back_settings');
           }
-          if (reportLink) {
-            reportLink.style.display = 'none';
-          }
+          if (reportLink) reportLink.style.display = 'none';
         } else {
           if (backTop) {
             backTop.href = '/settings.html';
@@ -273,23 +628,14 @@
             backBottom.dataset.i18n = 'settings.pills.back_settings';
             backBottom.textContent = t('settings.pills.back_settings');
           }
-          if (reportLink) {
-            reportLink.style.display = '';
-          }
+          if (reportLink) reportLink.style.display = '';
         }
       }
 
       applyTranslations();
       document.documentElement.lang = getLanguage();
-      document.title = t('settings.pills.page_title');
-      updateBackLinks(initialGroup);
-
-      let availableActivities = [];
-      let activePillsGroup = initialGroup;
-      const activitiesByGroup = {};
-      const defaultPillsByGroup = {};
-      let isInitializing = true;
-      let draggedRow = null;
+      updateModeCopy();
+      updateBackLinks(activePillsGroup);
 
       async function getActivitiesForGroup(groupId) {
         const gruppe = String(groupId || '8').trim();
@@ -304,6 +650,15 @@
         return activitiesByGroup[gruppe];
       }
 
+      async function getStagesForGroup(groupId) {
+        const gruppe = String(groupId || '1').trim();
+        if (!stagesByGroup[gruppe]) {
+          const lister = await loadSpeciesGroupLists(gruppe);
+          stagesByGroup[gruppe] = Array.isArray(lister.stages) ? lister.stages : [];
+        }
+        return stagesByGroup[gruppe];
+      }
+
       function updatePillsGroupLabels() {
         const groupSeg = document.getElementById('pills-species-group-seg');
         if (!groupSeg) return;
@@ -315,54 +670,141 @@
         });
       }
 
-      function updateCountInfo(container) {
-        const infoEl = document.getElementById('pills-count-info');
-        if (!infoEl || !container) return;
-        infoEl.textContent = t('settings.pills.count_info', { n: container.children.length });
+      function getRowList(rowIdx) {
+        return document.getElementById(rowIdx === 0 ? 'pills-row-1-list' : 'pills-row-2-list');
       }
 
-      function getSelectedActivityValues(container) {
-        return Array.from(
-          container.querySelectorAll('.pill-config-row select'),
-          (sel) => String(sel.value ?? '')
-        );
+      function getRowAddBtn(rowIdx) {
+        return document.getElementById(rowIdx === 0 ? 'add-activity-pill' : 'add-pill-row-2');
+      }
+
+      function getRowItems(rowIdx) {
+        const list = getRowList(rowIdx);
+        return list ? Array.from(list.querySelectorAll('.pill-config-row')) : [];
+      }
+
+      function getAllPillRows(container) {
+        const root = container || document.getElementById('activity-pills-config');
+        return root ? Array.from(root.querySelectorAll('.pill-config-row')) : [];
+      }
+
+      function getSelectedOptionValues(container) {
+        return getAllPillRows(container)
+          .map((row) => String(row.querySelector('select')?.value ?? ''));
+      }
+
+      function nextUnusedOption(options, existingValues) {
+        if (!Array.isArray(options) || options.length === 0) return null;
+        const used = new Set(Array.from(existingValues || [], (v) => String(v ?? '').trim()));
+        return options.find((opt) => {
+          const val = String(opt?.value ?? '').trim();
+          return val !== '' && !used.has(val);
+        }) || null;
+      }
+
+      function syncEmptyPlaceholders() {
+        [0, 1].forEach((rowIdx) => {
+          const list = getRowList(rowIdx);
+          if (!list) return;
+          const hasRows = list.querySelector('.pill-config-row') !== null;
+          let emptyEl = list.querySelector('.pills-empty-msg');
+          if (!hasRows) {
+            if (!emptyEl) {
+              emptyEl = document.createElement('div');
+              emptyEl.className = 'pills-empty-msg';
+              list.appendChild(emptyEl);
+            }
+            emptyEl.textContent = t('settings.pills.row_empty');
+          } else if (emptyEl) {
+            emptyEl.remove();
+          }
+        });
+      }
+
+      function syncRowMoveButtons() {
+        const row0Count = getRowItems(0).length;
+        const row1Count = getRowItems(1).length;
+        getRowItems(0).forEach((row) => {
+          const btn = row.querySelector('.pill-move-row-btn');
+          if (!btn) return;
+          btn.textContent = t('settings.pills.move_to_row2');
+          btn.title = t('settings.pills.move_to_row_title', { r: 2 });
+          btn.setAttribute('aria-label', btn.title);
+          btn.disabled = row1Count >= MAX_ACTIVITY_PILLS_PER_ROW;
+        });
+        getRowItems(1).forEach((row) => {
+          const btn = row.querySelector('.pill-move-row-btn');
+          if (!btn) return;
+          btn.textContent = t('settings.pills.move_to_row1');
+          btn.title = t('settings.pills.move_to_row_title', { r: 1 });
+          btn.setAttribute('aria-label', btn.title);
+          btn.disabled = row0Count >= MAX_ACTIVITY_PILLS_PER_ROW;
+        });
       }
 
       function syncActivitySelectOptions(container) {
-        if (!container) return;
-        const selects = Array.from(container.querySelectorAll('.pill-config-row select'));
+        const root = container || document.getElementById('activity-pills-config');
+        if (!root) return;
+        const selects = Array.from(root.querySelectorAll('.pill-config-row select'));
         const usedByOther = selects.map((sel) => String(sel.value ?? ''));
         selects.forEach((sel, rowIdx) => {
           const ownVal = usedByOther[rowIdx];
           const taken = new Set(usedByOther.filter((_, i) => i !== rowIdx));
           Array.from(sel.options).forEach((opt) => {
             const val = String(opt.value ?? '');
-            opt.disabled = val !== ownVal && taken.has(val);
+            opt.disabled = val !== '' && val !== ownVal && taken.has(val);
           });
         });
       }
 
-      function updateAddButtonState(addBtn, container) {
-        if (!addBtn || !container) return;
-        const count = container.children.length;
-        const hasUnused = Boolean(nextActivityForPill(availableActivities, getSelectedActivityValues(container)));
-        if (count >= MAX_ACTIVITY_PILLS) {
-          addBtn.disabled = true;
-          addBtn.style.opacity = '0.5';
-          addBtn.style.cursor = 'not-allowed';
-          addBtn.textContent = t('settings.pills.max_reached');
-        } else if (!hasUnused) {
-          addBtn.disabled = true;
-          addBtn.style.opacity = '0.5';
-          addBtn.style.cursor = 'not-allowed';
-          addBtn.textContent = t('settings.pills.add_btn');
-        } else {
-          addBtn.disabled = false;
-          addBtn.style.opacity = '1';
-          addBtn.style.cursor = 'pointer';
-          addBtn.textContent = t('settings.pills.add_btn');
+      function updateCountInfo(container) {
+        const infoEl = document.getElementById('pills-count-info');
+        const total = getAllPillRows(container).length;
+        if (infoEl) {
+          infoEl.textContent = isStageMode()
+            ? t('settings.pills.stage_count_info', { n: total })
+            : t('settings.pills.count_info', { n: total });
         }
-        updateCountInfo(container);
+        [0, 1].forEach((rowIdx) => {
+          const badge = document.getElementById(rowIdx === 0 ? 'pills-row-1-count' : 'pills-row-2-count');
+          if (badge) {
+            badge.textContent = t('settings.pills.row_count', {
+              n: getRowItems(rowIdx).length,
+              max: MAX_ACTIVITY_PILLS_PER_ROW,
+            });
+          }
+        });
+      }
+
+      function updateAddButtonState(addBtn, container) {
+        const root = container || document.getElementById('activity-pills-config');
+        const total = getAllPillRows(root).length;
+        const hasUnused = Boolean(nextUnusedOption(availableOptions, getSelectedOptionValues(root)));
+        [0, 1].forEach((rowIdx) => {
+          const btn = getRowAddBtn(rowIdx) || (rowIdx === 0 ? addBtn : null);
+          if (!btn) return;
+          const rowCount = getRowItems(rowIdx).length;
+          if (rowCount >= MAX_ACTIVITY_PILLS_PER_ROW) {
+            btn.disabled = true;
+            btn.textContent = t('settings.pills.row_full');
+          } else if (total >= MAX_ACTIVITY_PILLS) {
+            btn.disabled = true;
+            btn.textContent = isStageMode() ? t('settings.pills.stage_max_reached') : t('settings.pills.max_reached');
+          } else if (!hasUnused) {
+            btn.disabled = true;
+            btn.textContent = isStageMode()
+              ? t('settings.pills.stage_add_btn')
+              : t('settings.pills.add_row_btn', { r: rowIdx + 1 });
+          } else {
+            btn.disabled = false;
+            btn.textContent = isStageMode()
+              ? t('settings.pills.stage_add_btn')
+              : t('settings.pills.add_row_btn', { r: rowIdx + 1 });
+          }
+        });
+        syncEmptyPlaceholders();
+        syncRowMoveButtons();
+        updateCountInfo(root);
       }
 
       let savedTimer = null;
@@ -372,40 +814,60 @@
         if (!el) return;
         el.style.opacity = '1';
         if (savedTimer) clearTimeout(savedTimer);
-        savedTimer = setTimeout(() => { el.style.opacity = '0'; }, 1200);
+        savedTimer = setTimeout(() => { el.style.opacity = '0'; }, 1400);
+      }
+
+      function serializePillRow(row) {
+        const select = row.querySelector('select');
+        const shortInput = row.querySelector('.pill-short-input');
+        const selectedOption = select?.options?.[select.selectedIndex];
+        const rawLabel = selectedOption ? (selectedOption.dataset?.canonicalLabel || selectedOption.textContent || '') : '';
+        const pill = {
+          label: canonicalOptionLabel(rawLabel),
+          value: selectedOption ? String(selectedOption.value ?? '') : '',
+        };
+        const short = (shortInput?.value || '').trim().slice(0, 5);
+        if (short) pill.short = short;
+        return pill;
       }
 
       function savePillsFromUI(container) {
-        const rows = container.querySelectorAll('.pill-config-row');
-        const pills = Array.from(rows).map((row) => {
-          const select = row.querySelector('select');
-          const shortInput = row.querySelector('.pill-short-input');
-          const selectedOption = select.options[select.selectedIndex];
-          const pill = {
-            label: activityBokmalName(selectedOption.textContent),
-            value: selectedOption.value,
-          };
-          const short = (shortInput.value || '').trim().slice(0, 5);
-          if (short) pill.short = short;
-          return pill;
-        });
-
-        saveActivityPills(pills, activePillsGroup);
+        const root = container || document.getElementById('activity-pills-config');
+        const row0Items = getRowItems(0);
+        const row1Items = getRowItems(1);
+        const pills = [...row0Items, ...row1Items].map(serializePillRow);
+        if (isStageMode()) {
+          saveStagePills(pills, '1');
+          saveStageRow1Count(row0Items.length, '1');
+        } else {
+          saveActivityPills(pills, activePillsGroup);
+          saveActivityRow1Count(row0Items.length, activePillsGroup);
+        }
+        syncEmptyPlaceholders();
+        syncRowMoveButtons();
+        syncActivitySelectOptions(root);
+        updateAddButtonState(getRowAddBtn(0), root);
         flashSaved();
       }
 
-      function nextActivityForPill(activities, existingValues) {
-        if (!Array.isArray(activities) || activities.length === 0) {
-          return null;
-        }
-        const used = new Set(Array.from(existingValues || [], (v) => String(v ?? '').trim()));
-        return activities.find((a) => {
-          const val = String(a?.value ?? '').trim();
-          return val !== '' && !used.has(val);
-        }) || null;
+      function moveRowElementToOtherRow(row, root) {
+        const currentList = row.parentNode;
+        const fromIdx = currentList === getRowList(0) ? 0 : 1;
+        const toIdx = fromIdx === 0 ? 1 : 0;
+        const targetList = getRowList(toIdx);
+        if (!targetList) return;
+        if (getRowItems(toIdx).length >= MAX_ACTIVITY_PILLS_PER_ROW) return;
+        const emptyEl = targetList.querySelector('.pills-empty-msg');
+        if (emptyEl) emptyEl.remove();
+        targetList.appendChild(row);
+        savePillsFromUI(root);
       }
 
-      function addPillRow(container, pill, insertIndex = null) {
+      function addPillRow(targetList, pill, rootContainer, insertIndex = null) {
+        const root = rootContainer || document.getElementById('activity-pills-config');
+        const emptyEl = targetList.querySelector('.pills-empty-msg');
+        if (emptyEl) emptyEl.remove();
+
         const row = document.createElement('div');
         row.className = 'pill-config-row';
         row.draggable = true;
@@ -419,20 +881,34 @@
         dragHandle.setAttribute('tabindex', '0');
 
         dragHandle.addEventListener('keydown', (e) => {
+          const list = row.parentNode;
+          if (!list) return;
           if (e.key === 'ArrowUp') {
             e.preventDefault();
             const prev = row.previousElementSibling;
-            if (prev) {
-              container.insertBefore(row, prev);
-              savePillsFromUI(container);
+            if (prev && prev.classList.contains('pill-config-row')) {
+              list.insertBefore(row, prev);
+              savePillsFromUI(root);
+              dragHandle.focus();
+            } else if (list === getRowList(1) && getRowItems(0).length < MAX_ACTIVITY_PILLS_PER_ROW) {
+              const r0 = getRowList(0);
+              r0.querySelector('.pills-empty-msg')?.remove();
+              r0.appendChild(row);
+              savePillsFromUI(root);
               dragHandle.focus();
             }
           } else if (e.key === 'ArrowDown') {
             e.preventDefault();
             const next = row.nextElementSibling;
-            if (next) {
-              container.insertBefore(row, next.nextElementSibling);
-              savePillsFromUI(container);
+            if (next && next.classList.contains('pill-config-row')) {
+              list.insertBefore(row, next.nextElementSibling);
+              savePillsFromUI(root);
+              dragHandle.focus();
+            } else if (list === getRowList(0) && getRowItems(1).length < MAX_ACTIVITY_PILLS_PER_ROW) {
+              const r1 = getRowList(1);
+              r1.querySelector('.pills-empty-msg')?.remove();
+              r1.insertBefore(row, r1.firstChild);
+              savePillsFromUI(root);
               dragHandle.focus();
             }
           }
@@ -442,20 +918,21 @@
           draggedRow = row;
           e.dataTransfer.effectAllowed = 'move';
           e.dataTransfer.setData('text/plain', '');
-          requestAnimationFrame(() => {
-            row.classList.add('is-dragging');
-          });
+          requestAnimationFrame(() => row.classList.add('is-dragging'));
         });
         row.addEventListener('dragend', () => {
           row.classList.remove('is-dragging');
+          root.querySelectorAll('.pills-row-section.is-drop-target').forEach((s) => s.classList.remove('is-drop-target'));
           draggedRow = null;
-          savePillsFromUI(container);
+          savePillsFromUI(root);
         });
 
         let isTouching = false;
+        let touchOriginList = null;
         dragHandle.addEventListener('touchstart', (e) => {
           if (e.touches.length !== 1) return;
           isTouching = true;
+          touchOriginList = row.parentNode;
           row.classList.add('is-touch-dragging');
         }, { passive: false });
 
@@ -465,46 +942,62 @@
           const touch = e.touches[0];
           const elUnder = document.elementFromPoint(touch.clientX, touch.clientY);
           const targetRow = elUnder ? elUnder.closest('.pill-config-row') : null;
-          if (targetRow && targetRow !== row && targetRow.parentNode === container) {
+          const targetSection = elUnder ? elUnder.closest('.pills-row-section') : null;
+          const targetList = targetRow ? targetRow.parentNode : targetSection?.querySelector('.pills-row-list');
+
+          root.querySelectorAll('.pills-row-section.is-drop-target').forEach((s) => s.classList.remove('is-drop-target'));
+          if (targetSection) targetSection.classList.add('is-drop-target');
+
+          if (!targetList || !targetList.classList.contains('pills-row-list')) return;
+          const switchingList = targetList !== row.parentNode;
+          if (switchingList && targetList.querySelectorAll('.pill-config-row').length >= MAX_ACTIVITY_PILLS_PER_ROW) {
+            return;
+          }
+
+          targetList.querySelector('.pills-empty-msg')?.remove();
+          if (targetRow && targetRow !== row && targetRow.parentNode === targetList) {
             const rect = targetRow.getBoundingClientRect();
             const midY = rect.top + rect.height / 2;
             if (touch.clientY < midY) {
-              container.insertBefore(row, targetRow);
+              targetList.insertBefore(row, targetRow);
             } else {
-              container.insertBefore(row, targetRow.nextSibling);
+              targetList.insertBefore(row, targetRow.nextSibling);
             }
+          } else if (switchingList) {
+            targetList.appendChild(row);
           }
+          syncEmptyPlaceholders();
         }, { passive: false });
 
         const finishTouch = () => {
           if (isTouching) {
             isTouching = false;
+            touchOriginList = null;
             row.classList.remove('is-touch-dragging');
-            savePillsFromUI(container);
+            root.querySelectorAll('.pills-row-section.is-drop-target').forEach((s) => s.classList.remove('is-drop-target'));
+            savePillsFromUI(root);
           }
         };
-
         dragHandle.addEventListener('touchend', finishTouch);
         dragHandle.addEventListener('touchcancel', finishTouch);
 
         const select = document.createElement('select');
-        select.style.cssText = 'flex: 1; min-width: 0; min-height: 44px; padding: 8px; border-radius: 6px; border: 1px solid rgba(148,163,184,0.45); background: rgba(15,23,42,0.95); color: var(--text); font-size: 16px;';
+        select.className = 'pill-select';
 
         const noneOpt = document.createElement('option');
         noneOpt.value = '';
         noneOpt.textContent = t('index.common.not_specified');
-        if (pill && pill.value === '') {
-          noneOpt.selected = true;
-        }
+        if (pill && pill.value === '') noneOpt.selected = true;
         select.appendChild(noneOpt);
 
-        availableActivities.forEach((activity) => {
+        availableOptions.forEach((optItem) => {
           const option = document.createElement('option');
-          option.value = activity.value;
-          option.textContent = activityDisplayName(activity.label);
-          if (pill && pill.value === activity.value) {
+          option.value = String(optItem.value ?? '');
+          option.dataset.canonicalLabel = optItem.label;
+          option.textContent = displayOptionLabel(optItem.label);
+          if (pill && String(pill.value ?? '') === String(optItem.value ?? '')) {
             option.selected = true;
-          } else if (!pill && activity.selected) {
+          } else if (!pill && optItem.selected) {
             option.selected = true;
           }
           select.appendChild(option);
@@ -516,56 +1009,52 @@
         shortInput.maxLength = 5;
         shortInput.placeholder = t('settings.pills.short_placeholder');
         shortInput.title = t('settings.pills.short_title');
-        shortInput.style.cssText = 'width: 84px; min-height: 44px; flex-shrink: 0; padding: 8px; border-radius: 6px; border: 1px solid rgba(148,163,184,0.45); background: rgba(15,23,42,0.95); color: var(--text); font-size: 16px; box-sizing: border-box;';
-        if (pill && pill.short) {
-          shortInput.value = pill.short;
-        }
-        shortInput.addEventListener('input', () => {
-          savePillsFromUI(container);
-        });
+        if (pill && pill.short) shortInput.value = pill.short;
+        shortInput.addEventListener('input', () => savePillsFromUI(root));
+
+        const moveBtn = document.createElement('button');
+        moveBtn.type = 'button';
+        moveBtn.className = 'pill-move-row-btn';
+        moveBtn.addEventListener('click', () => moveRowElementToOtherRow(row, root));
 
         const deleteBtn = document.createElement('button');
         deleteBtn.type = 'button';
+        deleteBtn.className = 'pill-delete-btn';
         deleteBtn.textContent = '🗑️';
-        deleteBtn.title = t('settings.pills.remove_title');
-        deleteBtn.setAttribute('aria-label', t('settings.pills.remove_title'));
-        deleteBtn.style.cssText = 'min-width: 44px; min-height: 44px; padding: 8px 10px; background: transparent; border: 1px solid var(--border, rgba(100,116,139,0.3)); border-radius: 6px; cursor: pointer; font-size: 1em; flex-shrink: 0; opacity: 0.75; transition: opacity 0.2s;';
+        const removeTitle = isStageMode() ? t('settings.pills.stage_remove_title') : t('settings.pills.remove_title');
+        deleteBtn.title = removeTitle;
+        deleteBtn.setAttribute('aria-label', removeTitle);
         deleteBtn.addEventListener('click', () => {
-          const customRow1Count = loadActivityRow1Count(activePillsGroup);
-          const idx = Array.from(container.children).indexOf(row);
           row.remove();
-          if (customRow1Count !== null && idx >= 0 && idx < customRow1Count) {
-            saveActivityRow1Count(Math.max(0, customRow1Count - 1), activePillsGroup);
-          }
-          savePillsFromUI(container);
-          syncActivitySelectOptions(container);
-          updateAddButtonState(document.getElementById('add-activity-pill'), container);
+          savePillsFromUI(root);
         });
 
-        select.addEventListener('change', () => {
-          syncActivitySelectOptions(container);
-          savePillsFromUI(container);
-          updateAddButtonState(document.getElementById('add-activity-pill'), container);
-        });
+        select.addEventListener('change', () => savePillsFromUI(root));
 
         row.appendChild(dragHandle);
         row.appendChild(select);
         row.appendChild(shortInput);
+        row.appendChild(moveBtn);
         row.appendChild(deleteBtn);
-        if (insertIndex !== null && insertIndex >= 0 && insertIndex < container.children.length) {
-          container.insertBefore(row, container.children[insertIndex]);
+
+        const existingRows = targetList.querySelectorAll('.pill-config-row');
+        if (insertIndex !== null && insertIndex >= 0 && insertIndex < existingRows.length) {
+          targetList.insertBefore(row, existingRows[insertIndex]);
         } else {
-          container.appendChild(row);
+          targetList.appendChild(row);
         }
 
-        syncActivitySelectOptions(container);
-        savePillsFromUI(container);
+        if (!isInitializing) {
+          savePillsFromUI(root);
+        }
       }
 
       async function initActivityPillsConfig() {
         const container = document.getElementById('activity-pills-config');
-        const addBtn = document.getElementById('add-activity-pill');
+        const addBtnRow1 = document.getElementById('add-activity-pill');
+        const addBtnRow2 = document.getElementById('add-pill-row-2');
         const groupSeg = document.getElementById('pills-species-group-seg');
+        const modeSeg = document.getElementById('pills-mode-seg');
 
         if (groupSeg) {
           const index = await loadSpeciesGroupsIndex();
@@ -585,96 +1074,140 @@
               btn.type = 'button';
               btn.className = 'theme-seg-btn';
               btn.setAttribute('role', 'radio');
-              btn.setAttribute('aria-checked', String(gid === activePillsGroup));
+              btn.setAttribute('aria-checked', String(gid === lastActivityGroup));
               btn.dataset.pillsGroup = gid;
               btn.dataset.nameNb = g.nameNb || '';
               btn.dataset.nameNn = g.nameNn || '';
               btn.dataset.icon = g.icon || '🌿';
               btn.addEventListener('click', () => {
-                if (gid !== activePillsGroup) renderPillsForGroup(gid);
+                if (isStageMode() || gid !== activePillsGroup) {
+                  activeMode = 'aktivitet';
+                  lastActivityGroup = gid;
+                  renderCurrentMode(gid);
+                }
               });
               groupSeg.appendChild(btn);
             });
-            if (!groupsWithActivities.some((g) => String(g.id) === activePillsGroup)) {
-              activePillsGroup = String(groupsWithActivities[0].id);
+            if (!groupsWithActivities.some((g) => String(g.id) === lastActivityGroup)) {
+              lastActivityGroup = String(groupsWithActivities[0].id);
             }
             updatePillsGroupLabels();
           }
         }
 
-        async function renderPillsForGroup(groupId) {
-          const gruppe = String(groupId || '8').trim();
-          activePillsGroup = gruppe;
-          updateBackLinks(gruppe);
-          if (groupSeg) {
+        async function renderCurrentMode(groupId) {
+          if (isStageMode()) {
+            activePillsGroup = '1';
+          } else {
+            activePillsGroup = String(groupId || lastActivityGroup || '8').trim();
+            lastActivityGroup = activePillsGroup;
+          }
+          updateModeCopy();
+          updateBackLinks(activePillsGroup);
+          updateUrlState();
+
+          if (groupSeg && !isStageMode()) {
             groupSeg.querySelectorAll('[data-pills-group]').forEach((btn) => {
-              btn.setAttribute('aria-checked', String(btn.dataset.pillsGroup === gruppe));
+              btn.setAttribute('aria-checked', String(btn.dataset.pillsGroup === activePillsGroup));
             });
           }
+
           isInitializing = true;
-          availableActivities = await getActivitiesForGroup(gruppe);
-          container.innerHTML = '';
-          const savedPills = loadActivityPills(gruppe, defaultPillsByGroup[gruppe] || null);
-          savedPills.forEach((pill) => {
-            addPillRow(container, pill);
-          });
+          const r0 = getRowList(0);
+          const r1 = getRowList(1);
+          r0.innerHTML = '';
+          r1.innerHTML = '';
+
+          let savedPills = [];
+          let customRow1Count = null;
+          if (isStageMode()) {
+            availableOptions = await getStagesForGroup('1');
+            savedPills = loadStagePills('1');
+            customRow1Count = loadStageRow1Count('1');
+          } else {
+            availableOptions = await getActivitiesForGroup(activePillsGroup);
+            savedPills = loadActivityPills(activePillsGroup, defaultPillsByGroup[activePillsGroup] || null);
+            customRow1Count = loadActivityRow1Count(activePillsGroup);
+          }
+
+          const [row0Pills, row1Pills] = splitPillsIntoTwoRows(savedPills, customRow1Count, MAX_ACTIVITY_PILLS_PER_ROW);
+          row0Pills.forEach((pill) => addPillRow(r0, pill, container));
+          row1Pills.forEach((pill) => addPillRow(r1, pill, container));
+
           isInitializing = false;
-          updateAddButtonState(addBtn, container);
+          syncActivitySelectOptions(container);
+          updateAddButtonState(addBtnRow1, container);
         }
 
-        container.addEventListener('dragover', (e) => {
-          e.preventDefault();
-          if (!draggedRow) return;
-          e.dataTransfer.dropEffect = 'move';
-          const targetRow = e.target.closest('.pill-config-row');
-          if (targetRow && targetRow !== draggedRow && targetRow.parentNode === container) {
-            const rect = targetRow.getBoundingClientRect();
-            const midY = rect.top + rect.height / 2;
-            if (e.clientY < midY) {
-              container.insertBefore(draggedRow, targetRow);
-            } else {
-              container.insertBefore(draggedRow, targetRow.nextSibling);
-            }
-          }
-        });
+        if (modeSeg) {
+          modeSeg.querySelectorAll('[data-pills-mode]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const nextMode = btn.dataset.pillsMode === 'stadium' ? 'stadium' : 'aktivitet';
+              if (nextMode === activeMode) return;
+              activeMode = nextMode;
+              renderCurrentMode(nextMode === 'stadium' ? '1' : lastActivityGroup);
+            });
+          });
+        }
 
-        container.addEventListener('drop', (e) => {
-          e.preventDefault();
-          if (draggedRow) {
-            draggedRow.classList.remove('is-dragging');
-            draggedRow = null;
-            savePillsFromUI(container);
-          }
-        });
-
-        await renderPillsForGroup(activePillsGroup);
-
-        addBtn.addEventListener('click', () => {
-          const currentCount = container.children.length;
-          if (currentCount < MAX_ACTIVITY_PILLS) {
-            const existingValues = getSelectedActivityValues(container);
-            const next = nextActivityForPill(availableActivities, existingValues);
-            if (!next) {
-              updateAddButtonState(addBtn, container);
+        // Dra-og-slepp innanfor og mellom Rad 1 og Rad 2
+        container.querySelectorAll('.pills-row-section').forEach((section) => {
+          section.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            if (!draggedRow) return;
+            const targetList = section.querySelector('.pills-row-list');
+            if (!targetList) return;
+            const switchingList = draggedRow.parentNode !== targetList;
+            if (switchingList && targetList.querySelectorAll('.pill-config-row').length >= MAX_ACTIVITY_PILLS_PER_ROW) {
+              e.dataTransfer.dropEffect = 'none';
               return;
             }
-            const initialPill = { value: next.value };
-            const customRow1Count = loadActivityRow1Count(activePillsGroup);
-            if (customRow1Count !== null) {
-              const r0Count = Math.min(MAX_ACTIVITY_PILLS_PER_ROW, Math.max(0, Math.min(currentCount, customRow1Count)));
-              const r1Count = currentCount - r0Count;
-              if (r0Count <= r1Count && r0Count < MAX_ACTIVITY_PILLS_PER_ROW) {
-                saveActivityRow1Count(r0Count + 1, activePillsGroup);
-                addPillRow(container, initialPill, r0Count);
+            e.dataTransfer.dropEffect = 'move';
+            container.querySelectorAll('.pills-row-section.is-drop-target').forEach((s) => s.classList.remove('is-drop-target'));
+            section.classList.add('is-drop-target');
+
+            targetList.querySelector('.pills-empty-msg')?.remove();
+            const targetRow = e.target.closest('.pill-config-row');
+            if (targetRow && targetRow !== draggedRow && targetRow.parentNode === targetList) {
+              const rect = targetRow.getBoundingClientRect();
+              const midY = rect.top + rect.height / 2;
+              if (e.clientY < midY) {
+                targetList.insertBefore(draggedRow, targetRow);
               } else {
-                addPillRow(container, initialPill, null);
+                targetList.insertBefore(draggedRow, targetRow.nextSibling);
               }
-            } else {
-              addPillRow(container, initialPill);
+            } else if (switchingList) {
+              targetList.appendChild(draggedRow);
             }
-            updateAddButtonState(addBtn, container);
-          }
+          });
+          section.addEventListener('drop', (e) => {
+            e.preventDefault();
+            if (draggedRow) {
+              draggedRow.classList.remove('is-dragging');
+              draggedRow = null;
+              container.querySelectorAll('.pills-row-section.is-drop-target').forEach((s) => s.classList.remove('is-drop-target'));
+              savePillsFromUI(container);
+            }
+          });
         });
+
+        await renderCurrentMode(activePillsGroup);
+
+        function handleAddToRow(rowIdx) {
+          const total = getAllPillRows(container).length;
+          const targetList = getRowList(rowIdx);
+          if (!targetList || total >= MAX_ACTIVITY_PILLS) return;
+          if (getRowItems(rowIdx).length >= MAX_ACTIVITY_PILLS_PER_ROW) return;
+          const next = nextUnusedOption(availableOptions, getSelectedOptionValues(container));
+          if (!next) {
+            updateAddButtonState(addBtnRow1, container);
+            return;
+          }
+          addPillRow(targetList, { value: String(next.value ?? ''), label: next.label }, container);
+        }
+
+        if (addBtnRow1) addBtnRow1.addEventListener('click', () => handleAddToRow(0));
+        if (addBtnRow2) addBtnRow2.addEventListener('click', () => handleAddToRow(1));
 
         const shortMaxSelect = document.getElementById('short-max-len');
         shortMaxSelect.value = String(loadShortMaxLen());
@@ -684,47 +1217,58 @@
 
         document.getElementById('suggest-short-names').addEventListener('click', () => {
           const maxLen = parseInt(shortMaxSelect.value, 10) || 3;
-          container.querySelectorAll('.pill-config-row').forEach((row) => {
+          getAllPillRows(container).forEach((row) => {
             const select = row.querySelector('select');
             const shortInput = row.querySelector('.pill-short-input');
             const option = select.options[select.selectedIndex];
             const label = option.textContent;
             const value = option.value;
-            const suggestion = suggestActivityShort(label, maxLen, value);
-            if (suggestion && isAutoSuggestedShort(shortInput.value, label, value)) {
+            const suggestion = suggestOptionShort(label, maxLen, value);
+            if (suggestion && isAutoSuggestedOptionShort(shortInput.value, label, value)) {
               shortInput.value = suggestion;
             }
           });
           savePillsFromUI(container);
         });
-
-        document.getElementById('save-activity-pills').addEventListener('click', () => {
-          savePillsFromUI(container);
-        });
       }
 
       function relabelActivityPillOptions(container) {
-        const labelByValue = new Map(availableActivities.map((a) => [a.value, a.label]));
-        container.querySelectorAll('.pill-config-row select').forEach((select) => {
-          Array.from(select.options).forEach((opt) => {
-            if (opt.value === '') {
-              opt.textContent = t('index.common.not_specified');
-              return;
-            }
-            const nbLabel = labelByValue.get(opt.value);
-            if (nbLabel) opt.textContent = activityDisplayName(nbLabel);
-          });
+        const labelByValue = new Map(availableOptions.map((a) => [String(a.value ?? ''), a.label]));
+        getAllPillRows(container).forEach((row) => {
+          const select = row.querySelector('select');
+          if (select) {
+            Array.from(select.options).forEach((opt) => {
+              if (opt.value === '') {
+                opt.textContent = t('index.common.not_specified');
+                return;
+              }
+              const nbLabel = labelByValue.get(opt.value);
+              if (nbLabel) opt.textContent = displayOptionLabel(nbLabel);
+            });
+          }
+          const shortInput = row.querySelector('.pill-short-input');
+          if (shortInput) {
+            shortInput.placeholder = t('settings.pills.short_placeholder');
+            shortInput.title = t('settings.pills.short_title');
+          }
+          const deleteBtn = row.querySelector('.pill-delete-btn');
+          if (deleteBtn) {
+            const removeTitle = isStageMode() ? t('settings.pills.stage_remove_title') : t('settings.pills.remove_title');
+            deleteBtn.title = removeTitle;
+            deleteBtn.setAttribute('aria-label', removeTitle);
+          }
         });
       }
 
       initActivityPillsConfig();
       document.addEventListener('i18n:language-changed', () => {
+        const container = document.getElementById('activity-pills-config');
         document.documentElement.lang = getLanguage();
-        document.title = t('settings.pills.page_title');
+        updateModeCopy();
         updateBackLinks(activePillsGroup);
-        relabelActivityPillOptions(document.getElementById('activity-pills-config'));
+        relabelActivityPillOptions(container);
         updatePillsGroupLabels();
-        updateCountInfo(document.getElementById('activity-pills-config'));
+        updateAddButtonState(document.getElementById('add-activity-pill'), container);
       });
     </script>
   </body>

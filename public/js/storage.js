@@ -1191,6 +1191,157 @@ export function loadActivityPills(speciesGroup = '8', fallbackPills = null) {
 }
 
 /**
+ * Del ein flat liste med snøggknappar i to rader (Rad 1 og Rad 2), kvar avgrensa
+ * til `maxPerRow`. Dersom `customRow1Count` manglar, får Rad 1 `Math.floor(n / 2)`
+ * og Rad 2 resten (flest nedst, nærast tommelen).
+ * @param {Array} pills
+ * @param {number|null} [customRow1Count=null]
+ * @param {number} [maxPerRow=MAX_ACTIVITY_PILLS_PER_ROW]
+ * @returns {[Array, Array]}
+ */
+export function splitPillsIntoTwoRows(pills, customRow1Count = null, maxPerRow = MAX_ACTIVITY_PILLS_PER_ROW) {
+  const list = Array.isArray(pills) ? pills.slice(0, MAX_ACTIVITY_PILLS) : [];
+  const total = list.length;
+  const minRow0 = Math.max(0, total - maxPerRow);
+  const maxRow0 = Math.min(maxPerRow, total);
+  const rawSplit = customRow1Count !== null && Number.isInteger(customRow1Count)
+    ? customRow1Count
+    : Math.floor(total / 2);
+  const split = Math.min(maxRow0, Math.max(minRow0, rawSplit));
+  return [list.slice(0, split), list.slice(split)];
+}
+
+export const STAGE_PILLS_KEY_PREFIX = 'stagePills_group_';
+export const STAGE_ROW1_COUNT_PREFIX = 'ao_felt_stage_row1_v1_';
+
+export const DEFAULT_PLANT_STAGE_PILLS = [
+  { label: 'Knoppskyting', value: '35' },
+  { label: 'Fullt utviklede blad', value: '36' },
+  { label: 'Blomsterknopper', value: '37' },
+  { label: 'Blomstring', value: '38' },
+  { label: 'Avblomstret', value: '39' },
+  { label: 'I frukt', value: '40' },
+];
+
+function stagePillsKey(speciesGroup = '1') {
+  const gid = String(speciesGroup || '1').trim();
+  return `${STAGE_PILLS_KEY_PREFIX}${gid}_v1`;
+}
+
+export function loadStageRow1Count(speciesGroup = '1') {
+  const gid = String(speciesGroup || '1').trim();
+  try {
+    const raw = localStorage.getItem(`${STAGE_ROW1_COUNT_PREFIX}${gid}`);
+    if (raw === null || raw === '') return null;
+    const n = Number(raw);
+    return Number.isInteger(n) && n >= 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveStageRow1Count(count, speciesGroup = '1') {
+  const gid = String(speciesGroup || '1').trim();
+  const clean = Math.max(0, Math.round(Number(count) || 0));
+  try {
+    localStorage.setItem(`${STAGE_ROW1_COUNT_PREFIX}${gid}`, String(clean));
+  } catch {
+    // Ignorer ved full lagring
+  }
+  return clean;
+}
+
+/**
+ * Lagra konfigurasjon av snøggknappar for livsstadium (inntil 20 totalt, 10 per rad).
+ * `label` er alltid kanonisk bokmålsnamn frå `gruppe_<id>.json` slik at
+ * lagring og eksport til Artsobservasjoner vert rett.
+ * @param {Array<{label: string, value: string, short?: string}>} pills
+ * @param {string|number} [speciesGroup='1']
+ */
+export function saveStagePills(pills, speciesGroup = '1') {
+  try {
+    const config = {
+      version: 1,
+      pills: (Array.isArray(pills) ? pills : []).slice(0, MAX_ACTIVITY_PILLS).map((p) => {
+        const pill = { label: ageBokmalName(p.label || ''), value: String(p.value ?? '') };
+        const short = (p.short || '').trim().slice(0, ACTIVITY_SHORT_MAX_LIMIT);
+        if (short) pill.short = short;
+        return pill;
+      }),
+    };
+    localStorage.setItem(stagePillsKey(speciesGroup), JSON.stringify(config));
+  } catch (e) {
+    console.warn('Kunne ikke lagre livsstadium-knapper', e);
+  }
+}
+
+/**
+ * Lasta konfigurasjon av snøggknappar for livsstadium.
+ * @param {string|number} [speciesGroup='1']
+ * @param {Array<{label: string, value: string, short?: string}>|null} [fallbackPills=null]
+ * @returns {Array<{label: string, value: string, short?: string}>}
+ */
+export function loadStagePills(speciesGroup = '1', fallbackPills = null) {
+  const gid = String(speciesGroup || '1').trim();
+  try {
+    const raw = localStorage.getItem(stagePillsKey(gid));
+    if (raw) {
+      const config = JSON.parse(raw);
+      if (config.version === 1 && Array.isArray(config.pills)) {
+        return config.pills.slice(0, MAX_ACTIVITY_PILLS).map((p) => ({
+          ...p,
+          label: ageBokmalName(p.label || ''),
+        }));
+      }
+    }
+  } catch (e) {
+    console.warn('Kunne ikke laste livsstadium-knapper', e);
+  }
+  if (gid === '1') {
+    return (Array.isArray(fallbackPills) && fallbackPills.length ? fallbackPills : DEFAULT_PLANT_STAGE_PILLS)
+      .map((p) => ({ ...p }));
+  }
+  return Array.isArray(fallbackPills) ? fallbackPills.map((p) => ({ ...p })) : [];
+}
+
+/**
+ * Foreslår kortnamn (store bokstavar) for eit livsstadium.
+ * Fleire ord: forbokstav frå kvart ord (t.d. «Fullt utvikla blad» → «FUB»).
+ * Eitt ord: første `maxLen` bokstavar (t.d. «Blomstring» → «BLO») for å unngå kollisjonar.
+ * @param {string} label
+ * @param {number|string} [maxLen=3]
+ * @returns {string}
+ */
+export function suggestStageShort(label, maxLen = ACTIVITY_SHORT_MAX_DEFAULT) {
+  const max = clampShortMax(maxLen);
+  const text = String(label ?? '').trim();
+  if (!text) return '';
+  const upper = (str) => str.toLocaleUpperCase('nb');
+  const words = text
+    .split(/[\s/]+/)
+    .map((w) => w.replace(/[^\p{L}]/gu, ''))
+    .filter(Boolean);
+  if (words.length === 0) return '';
+  if (words.length === 1) return upper(words[0]).slice(0, max);
+  return upper(words.map((w) => w[0]).join('')).slice(0, max);
+}
+
+/**
+ * Er gjeldande kortnamn for livsstadium tomt eller eit tidlegare automatisk forslag?
+ * @param {string} current
+ * @param {string} label
+ * @returns {boolean}
+ */
+export function isAutoSuggestedStageShort(current, label) {
+  const cur = String(current ?? '').trim();
+  if (!cur) return true;
+  for (let n = 1; n <= ACTIVITY_SHORT_MAX_LIMIT; n++) {
+    if (suggestStageShort(label, n) === cur) return true;
+  }
+  return false;
+}
+
+/**
  * Migrer fra gammelt activityPillCount til nytt system
  * @returns {Array<{label: string, value: string}>}
  */

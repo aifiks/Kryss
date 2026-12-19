@@ -9,7 +9,7 @@ import { saveLastKnownPosition, loadLastKnownPosition, clearLastKnownPosition } 
 import { haversine } from './utils.js';
 import { t, getLanguage, applyTranslations } from './i18n.js?v=v1.75.5';
 import { byggFunnPopupDom, lagFunnSirkelStorrelse } from './funn-kart.js';
-import { byggReturUrlMedSiteId } from './private-sites-ui.js?v=0.25.3';
+import { byggReturUrlMedSiteId } from './private-sites-ui.js?v=0.26.0';
 
 applyTranslations(); // statisk data-i18n-markup i map.html (back-lenke, FAB, opprett-panel)
 // Versjonert import: HARD avhengighet til navngitte eksporter i en modul som

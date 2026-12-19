@@ -2600,6 +2600,110 @@ body.layout-tommel.page-report[data-hand="left"] .felt-count-presets > :nth-chil
   flex-shrink: 0;
 }
 
+/* Livsstadium-snøggknappar for karplantar: éi horisontalt rullbar rad ved sida av kjønn */
+.felt-stage-grid[hidden],
+.felt-stage-more-btn[hidden] {
+  display: none !important;
+}
+
+.felt-stage-grid {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.felt-stage-grid .felt-activity-row.felt-stage-row {
+  min-height: 38px;
+  gap: 4px;
+  justify-content: flex-start;
+}
+
+.felt-stage-grid .felt-activity-row > .felt-stage-btn:first-child {
+  margin-left: 0;
+}
+
+.felt-stage-grid .felt-quick-pill.felt-stage-btn {
+  flex: 0 0 auto;
+  width: fit-content;
+  min-width: 34px;
+  height: 38px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--felt-border);
+  background: var(--felt-surface);
+  color: var(--felt-ink-secondary);
+  font-family: var(--felt-sans);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.felt-stage-grid .felt-quick-pill.felt-stage-btn.is-short-pill {
+  font-family: var(--felt-mono);
+  font-variant-numeric: tabular-nums;
+  padding: 0 8px;
+}
+
+.felt-stage-grid .felt-quick-pill.felt-stage-btn.is-active {
+  border-color: var(--felt-warm-border);
+  background: var(--felt-warm-soft);
+  color: var(--felt-warm);
+  font-weight: 700;
+}
+
+.felt-stage-grid .felt-quick-pill.felt-stage-btn:disabled {
+  opacity: 0.54;
+  cursor: not-allowed;
+}
+
+body.layout-tommel.page-report.theme-light .felt-stage-grid .felt-quick-pill.felt-stage-btn:disabled {
+  opacity: 0.78;
+}
+
+.felt-stage-grid .felt-act-add-btn.felt-stage-add-btn {
+  width: 36px;
+  min-width: 36px;
+  height: 38px;
+  min-height: 38px;
+  border-radius: 8px;
+  font-size: 18px;
+}
+
+.felt-group-extra-row .felt-stage-more-btn {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: max-content;
+  min-height: 34px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--felt-border);
+  background: var(--felt-surface);
+  color: var(--felt-ink-secondary);
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.felt-group-extra-row .felt-group-extra-btn {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.felt-group-extra-row .felt-stage-more-btn:disabled {
+  opacity: 0.54;
+  cursor: not-allowed;
+}
+
+body.layout-tommel.page-report.theme-light .felt-group-extra-row .felt-stage-more-btn:disabled {
+  opacity: 0.78;
+}
+
 .felt-quick-pill.is-gender-pill {
   position: relative;
   padding: 0 1px;
