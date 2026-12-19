@@ -5,6 +5,7 @@ Deles mellom enkel-ao og dagens-funn via et felles Docker-volum.
 Aktiveres med miljøvariabel LOCATION_DB_PATH.
 """
 
+from contextlib import contextmanager
 import json
 import logging
 import math
@@ -106,13 +107,18 @@ class LocationDB:
                     conn.execute('ALTER TABLE locations ADD COLUMN areas_updated_at TEXT')
         logger.info(f'LocationDB initialisert: {db_path}')
 
+    @contextmanager
     def _connect(self):
         """Opprett ny tilkobling. Ny per operasjon for å se WAL-endringer fra andre prosesser."""
-        conn = sqlite3.connect(self.db_path, timeout=5.0)
-        conn.execute('PRAGMA journal_mode=WAL')
-        conn.execute('PRAGMA busy_timeout=5000')
-        conn.row_factory = sqlite3.Row
-        return conn
+        conn = sqlite3.connect(self.db_path, timeout=30.0)
+        try:
+            conn.row_factory = sqlite3.Row
+            conn.execute('PRAGMA busy_timeout=30000;')
+            conn.execute('PRAGMA journal_mode=WAL;')
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
     def upsert_locations(self, sites, source='enkel-ao'):
         """Sett inn eller oppdater lokasjoner.

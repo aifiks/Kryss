@@ -33,6 +33,7 @@ Lagres i samme SQLite-database som deling/tilbakemeldinger (DB_PATH, default
 oppføringer) — `DELETE WHERE expires_ts < now`. Levetiden er kort
 (FELLESTUR_TTL_HOURS): dette er en arbeidsøkt, ikke et arkiv.
 """
+from contextlib import contextmanager
 import json
 import logging
 import os
@@ -70,11 +71,18 @@ MAX_MEDOBSERVATOR_ALIAS_LEN = 40
 MAX_OBS_ID_LEN = 64
 
 
+@contextmanager
 def _connect():
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+    os.makedirs(os.path.dirname(DB_PATH) or '.', exist_ok=True)
+    conn = sqlite3.connect(DB_PATH, timeout=30.0)
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute('PRAGMA busy_timeout=30000;')
+        conn.execute('PRAGMA journal_mode=WAL;')
+        with conn:
+            yield conn
+    finally:
+        conn.close()
 
 
 def init_db():

@@ -32,6 +32,7 @@ brent et token.
 
 Startes bare med `AO_MELDINGSVAKT=1`, slik at lokal utvikling ikke spør AO.
 """
+from contextlib import contextmanager
 import hashlib
 import json
 import logging
@@ -84,11 +85,18 @@ _HEADERS = {
 _laas = threading.Lock()
 
 
+@contextmanager
 def _connect():
     os.makedirs(os.path.dirname(DB_PATH) or '.', exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+    conn = sqlite3.connect(DB_PATH, timeout=30.0)
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute('PRAGMA busy_timeout=30000;')
+        conn.execute('PRAGMA journal_mode=WAL;')
+        with conn:
+            yield conn
+    finally:
+        conn.close()
 
 
 def init_db():

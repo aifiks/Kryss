@@ -13,6 +13,7 @@ Utsending av epost-kvittering er bevisst IKKE med i denne fasen (krever
 epost-provider/infrastruktur). Meldere får saksnummeret på skjerm, og eier
 leser innmeldingene på /feedback og svarer manuelt fra egen epost.
 """
+from contextlib import contextmanager
 import logging
 import os
 import secrets
@@ -38,11 +39,18 @@ MAX_EMAIL_LEN = 200
 MAX_VERSION_LEN = 40
 
 
+@contextmanager
 def _connect():
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+    os.makedirs(os.path.dirname(DB_PATH) or '.', exist_ok=True)
+    conn = sqlite3.connect(DB_PATH, timeout=30.0)
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute('PRAGMA busy_timeout=30000;')
+        conn.execute('PRAGMA journal_mode=WAL;')
+        with conn:
+            yield conn
+    finally:
+        conn.close()
 
 
 def init_db():

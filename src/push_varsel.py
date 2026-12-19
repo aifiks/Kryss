@@ -32,6 +32,7 @@ abonnementsdelen testes uten dem.
 """
 import argparse
 import base64
+from contextlib import contextmanager
 import json
 import logging
 import os
@@ -74,11 +75,18 @@ PUSH_TTL_SEK = 3 * 24 * 3600
 _laas = threading.Lock()
 
 
+@contextmanager
 def _connect():
     os.makedirs(os.path.dirname(DB_PATH) or '.', exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+    conn = sqlite3.connect(DB_PATH, timeout=30.0)
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute('PRAGMA busy_timeout=30000;')
+        conn.execute('PRAGMA journal_mode=WAL;')
+        with conn:
+            yield conn
+    finally:
+        conn.close()
 
 
 def init_db():
