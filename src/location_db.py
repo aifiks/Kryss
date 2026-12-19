@@ -391,6 +391,37 @@ class LocationDB:
             'county': row['county'],
         }
 
+    def get_sites_area_map(self, site_ids):
+        """Hent kommune og fylke for fleire lokalitetar i eitt lokalt SQLite-kall."""
+        ids = []
+        sett = set()
+        for raw in (site_ids or []):
+            try:
+                sid = int(raw)
+            except (TypeError, ValueError):
+                continue
+            if sid > 0 and sid not in sett:
+                sett.add(sid)
+                ids.append(sid)
+        if not ids:
+            return {}
+        ut = {}
+        # SQLite har grense på 999 parametrar per spørring; del i bolkar på 400.
+        with self._connect() as conn:
+            for start in range(0, len(ids), 400):
+                bolk = ids[start:start + 400]
+                placeholders = ','.join('?' for _ in bolk)
+                rows = conn.execute(
+                    f'SELECT ao_id, municipality, county FROM locations WHERE ao_id IN ({placeholders})',
+                    bolk,
+                ).fetchall()
+                for row in rows:
+                    ut[int(row['ao_id'])] = {
+                        'municipality': row['municipality'],
+                        'county': row['county'],
+                    }
+        return ut
+
     def get_rarity_for_area_week(self, area_key, week_no, taxon_ids=None):
         """Hent gyldige oppføringar (inkl. negativ cache) frå ao_rarity_cache for kommune og veke."""
         if not area_key:

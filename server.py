@@ -94,7 +94,7 @@ from src.ao_import_httpx import (AO2_DRIFTSFEIL, Ao2ImportUavklart, Ao2Utilgjeng
                                  fetch_ao_notifications_preview)
 from src.ao3_import import logg_inn_pa_ao3, send_via_ao3
 from src import ao3_api
-from src.ao_sightings import fetch_my_sightings, fetch_raw_row
+from src.ao_sightings import fetch_my_sightings, fetch_raw_row, fetch_sightings_media
 from src.ao_species_stats import hent_mine_artstall, hent_mine_arter
 from src.ao_projects import hent_prosjekter
 from src import ao_edit
@@ -717,6 +717,10 @@ class Handler(SimpleHTTPRequestHandler):
 
         if parsed.path == '/api/ao-my-sightings':
             self._handle_ao_my_sightings_post()
+            return
+
+        if parsed.path == '/api/ao-sighting-media':
+            self._handle_ao_sighting_media_post()
             return
 
         if parsed.path == '/api/ao-site-sightings':
@@ -1879,6 +1883,35 @@ class Handler(SimpleHTTPRequestHandler):
             logger.error(f'[AO-MELDINGER] Kunne ikke hente driftsmelding-forhåndsvisning: {e}')
             self._send_json({'meldinger': None}, status=200)
 
+    def _berik_funn_med_omrade(self, sightings):
+        """Fyll inn kommune/fylke frå lokal LocationDB utan eksterne API-kall."""
+        if not (_location_db and isinstance(sightings, list) and sightings):
+            return
+        mangler = [
+            f.get('siteId') for f in sightings
+            if isinstance(f, dict) and f.get('siteId') and not (f.get('municipality') or f.get('county'))
+        ]
+        if not mangler:
+            return
+        try:
+            area_map = _location_db.get_sites_area_map(mangler)
+        except Exception:
+            return
+        for f in sightings:
+            if not isinstance(f, dict) or not f.get('siteId'):
+                continue
+            try:
+                sid = int(f['siteId'])
+            except (TypeError, ValueError):
+                continue
+            info = area_map.get(sid)
+            if not info:
+                continue
+            if not f.get('municipality') and info.get('municipality'):
+                f['municipality'] = info['municipality']
+            if not f.get('county') and info.get('county'):
+                f['county'] = info['county']
+
     def _handle_ao_my_sightings_post(self):
         """Brukerens EGNE publiserte funn hos AO, nyeste først (AO3 først, AO2 som reserve)."""
         try:
@@ -1892,9 +1925,17 @@ class Handler(SimpleHTTPRequestHandler):
             except (TypeError, ValueError):
                 days = 14
 
+            raw_date = str(data.get('date') or '').strip()
+            target_date = raw_date if re.match(r'^\d{4}-\d{2}-\d{2}$', raw_date) else None
+
             if ao3_cookies and ao3_uid:
-                ao3_res = ao3_api.hent_ao3_mine_funn(ao3_cookies, ao3_uid, days=days)
+                ao3_res = (
+                    ao3_api.hent_ao3_mine_funn(ao3_cookies, ao3_uid, days=days, date=target_date)
+                    if target_date
+                    else ao3_api.hent_ao3_mine_funn(ao3_cookies, ao3_uid, days=days)
+                )
                 if ao3_res.get('via') == 'ao3':
+                    self._berik_funn_med_omrade(ao3_res.get('sightings'))
                     logger.info(f'[AO3-FUNN] Hentet {len(ao3_res.get("sightings", []))} egne funn fra AO3')
                     self._send_json(ao3_res, status=200)
                     return
@@ -1909,16 +1950,53 @@ class Handler(SimpleHTTPRequestHandler):
 
             result, cookie, token = self._med_ao_fornyelse(
                 login_token, auth_cookie,
-                lambda ac: fetch_my_sightings(login_token, ac, days=days))
+                lambda ac: (
+                    fetch_my_sightings(login_token, ac, days=days, date=target_date)
+                    if target_date
+                    else fetch_my_sightings(login_token, ac, days=days)
+                ))
             if result is None:
                 result = {'sightings': [], 'total': 0, 'truncated': False, 'error': True}
             elif result.get('needsLogin'):
                 result = {'sightings': [], 'total': 0, 'truncated': False, 'needsLogin': True}
+            else:
+                self._berik_funn_med_omrade(result.get('sightings'))
             logger.info(f'[AO-FUNN] Hentet {len(result.get("sightings", []))} egne funn fra AO')
             self._send_json(self._legg_til_fornyelse(result, cookie, token), status=200)
         except Exception as e:
             logger.error(f'[AO-FUNN] Kunne ikke hente egne funn: {e}')
             self._send_json({'sightings': [], 'total': 0, 'truncated': False, 'error': True}, status=200)
+
+    def _handle_ao_sighting_media_post(self):
+        """Hent små og store bilete til publiserte funn (AO3 først, AO2 som reserve)."""
+        try:
+            data = self._read_json_body()
+            ao3_cookies, _ao3_uid = self._les_ao3_auth(data)
+            login_token = data.get('loginToken')
+            auth_cookie = data.get('authCookie')
+            sighting_ids = data.get('sightingIds')
+            if not isinstance(sighting_ids, list):
+                sighting_ids = []
+
+            if ao3_cookies:
+                ao3_res = ao3_api.hent_ao3_funn_media(ao3_cookies, sighting_ids)
+                if ao3_res.get('via') == 'ao3' or not login_token:
+                    self._send_json(ao3_res, status=200)
+                    return
+
+            if not login_token:
+                self._send_json({'images': [], 'needsLogin': True}, status=200)
+                return
+
+            result, cookie, token = self._med_ao_fornyelse(
+                login_token, auth_cookie,
+                lambda ac: fetch_sightings_media(login_token, ac, sighting_ids))
+            if result is None:
+                result = {'images': [], 'error': True}
+            self._send_json(self._legg_til_fornyelse(result, cookie, token), status=200)
+        except Exception as e:
+            logger.error(f'[AO-MEDIA] Kunne ikkje henta bilete: {e}')
+            self._send_json({'images': [], 'error': True}, status=200)
 
     def _handle_ao_site_sightings_post(self):
         """Funn registrerte på éin lokalitet via AO3 SearchAsList (rein lesing, på førespurnad)."""

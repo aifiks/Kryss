@@ -350,10 +350,60 @@
          uansett hvor mørk temaet gjør den. */
       body.theme-light .btn-liten.primar,
       body.theme-clean .btn-liten.primar { color: #fff !important; }
+
+      /* Blå i og gul trekant ved artsnamnet på aktuelle funn */
+      .funn-varsel-merke { display: inline-flex; align-items: center; justify-content: center;
+                           vertical-align: middle; flex: none; width: 18px; height: 18px; }
+
+      /* Datoveljar («kalender») i toppfeltet */
+      .ao-dato-gruppe { display: inline-flex; align-items: center; gap: 4px; }
+      .ao-dato { width: auto; min-height: 44px; font-size: 16px; padding: 8px 10px;
+                 border-radius: 8px; background: transparent; color: var(--text, #e5e7eb);
+                 border: 1px solid rgba(148,163,184,0.25); color-scheme: dark; }
+      .ao-dato.aktiv { border-color: var(--accent, #3b82f6); background: rgba(59,130,246,0.1); }
+      .ao-dager.inaktiv { opacity: 0.6; }
+      .ao-dato-nullstill[hidden] { display: none; }
+      body.theme-light .ao-dato { color: #1a1a1a !important; color-scheme: light; border-color: #cbd5e1 !important; }
+
+      /* Miniatyrstripe med dagsbilete øvst i visninga */
+      .dagsbilder[hidden] { display: none; }
+      .dagsbilder { margin: 10px 0 12px; padding: 10px 12px; border-radius: 12px;
+                    background: rgba(255,255,255,0.04); border: 1px solid rgba(148,163,184,0.18); }
+      .dagsbilder-topp { display: flex; align-items: baseline; justify-content: space-between;
+                         gap: 8px; margin-bottom: 8px; }
+      .dagsbilder-tittel { font-size: 0.85rem; font-weight: 600; margin: 0; }
+      .dagsbilder-meta { font-size: 0.78rem; color: var(--muted, #9ca3af); }
+      .dagsbilde-stripe { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px;
+                          -webkit-overflow-scrolling: touch; }
+      .dagsbilde-kort { flex: none; position: relative; width: 84px; height: 84px; padding: 0;
+                        border: 1px solid rgba(148,163,184,0.28); border-radius: 10px;
+                        overflow: hidden; background: rgba(15,23,42,0.5); cursor: pointer; }
+      .dagsbilde-kort img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .dagsbilde-art { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 4px;
+                       font-size: 0.68rem; line-height: 1.2; color: #fff;
+                       background: linear-gradient(transparent, rgba(0,0,0,0.78));
+                       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+                       text-align: left; }
+      body.theme-light .dagsbilder { background: #f8fafc !important; border-color: #e2e8f0 !important; }
+
+      /* Gallerivisning (lightbox) for dagsbilete */
+      .galleri-bakgrunn { background: rgba(0,0,0,0.88); padding: 12px; }
+      .galleri-modal { max-width: 720px; width: 100%; display: flex; flex-direction: column; gap: 10px; }
+      .galleri-ramme { position: relative; display: flex; align-items: center; justify-content: center;
+                       background: #000; border-radius: 10px; overflow: hidden; min-height: 220px; }
+      .galleri-bilde { max-width: 100%; max-height: 65dvh; width: auto; height: auto;
+                       object-fit: contain; display: block; user-select: none; }
+      .galleri-info { display: flex; flex-direction: column; gap: 2px; font-size: 0.88rem; }
+      .galleri-art { font-weight: 600; }
+      .galleri-detalj { color: var(--muted, #9ca3af); font-size: 0.82rem; }
+      .galleri-tekst { font-size: 0.84rem; margin-top: 2px; }
+      .galleri-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .galleri-nav .btn-liten { min-width: 44px; min-height: 44px; }
+      .galleri-teller { font-size: 0.85rem; color: var(--muted, #9ca3af); font-variant-numeric: tabular-nums; }
     </style>
   </head>
   <body>
-    <script src="/js/theme.js?v=0.26.0"></script>
+    <script src="/js/theme.js?v=0.27.0"></script>
     <div class="shell">
       <header>
         <h1 data-i18n="sendt.heading">📤 Tidligere sendt</h1>
@@ -377,6 +427,10 @@
           <option value="30" data-i18n="sendt.days_30">Siste 30 dager</option>
           <option value="60" data-i18n="sendt.days_60">Siste 60 dager</option>
         </select>
+        <div class="ao-dato-gruppe">
+          <input type="date" id="ao-dato" class="ao-dato" aria-label="Velg dato" title="Velg en bestemt dato i kalenderen" data-i18n-attr="aria-label:sendt.date_aria,title:sendt.date_title" />
+          <button type="button" id="ao-dato-nullstill" class="ikonknapp ao-dato-nullstill" hidden aria-label="Fjern valgt dato" title="Fjern valgt dato" data-i18n-attr="aria-label:sendt.date_clear_aria,title:sendt.date_clear_aria">✕</button>
+        </div>
         <button id="ao-oppdater" class="btn-liten" data-i18n="sendt.update_btn">↻ Oppdater</button>
         <label class="filter-pille">
           <input type="checkbox" id="ao-bare-uten-bilde" />
@@ -385,6 +439,7 @@
       </div>
       <div id="ko-varsel" class="ko-varsel" hidden></div>
       <p id="ao-status" class="seksjon-info" role="status" aria-live="polite"></p>
+      <section id="ao-dagsbilder" class="dagsbilder" hidden aria-live="polite"></section>
       <div id="ao-liste"></div>
 
       <details class="lokal-logg">
@@ -556,16 +611,40 @@
       </div>
     </div>
 
+    <!-- Gallerivisning for bileta frå vald dato -->
+    <div id="galleri-modal" class="modal-bakgrunn galleri-bakgrunn" hidden>
+      <div class="modal galleri-modal" role="dialog" aria-modal="true" aria-labelledby="gm-galleri-tittel">
+        <div class="modal-topp">
+          <h2 id="gm-galleri-tittel"></h2>
+          <button type="button" class="lukk" id="gm-galleri-lukk" aria-label="Lukk" data-i18n-attr="aria-label:common.close">✕</button>
+        </div>
+        <div class="galleri-ramme" id="gm-galleri-ramme">
+          <img id="gm-galleri-bilde" class="galleri-bilde" alt="" />
+        </div>
+        <div class="galleri-info">
+          <div class="galleri-art" id="gm-galleri-art"></div>
+          <div class="galleri-detalj" id="gm-galleri-detalj"></div>
+          <div class="galleri-tekst" id="gm-galleri-tekst" hidden></div>
+        </div>
+        <div class="galleri-nav">
+          <button type="button" class="btn-liten" id="gm-galleri-forrige" aria-label="Forrige bilde" data-i18n-attr="aria-label:sendt.gallery_prev">‹</button>
+          <span class="galleri-teller" id="gm-galleri-teller"></span>
+          <a class="btn-liten" id="gm-galleri-ao" href="#" target="_blank" rel="noopener" hidden>AO ↗</a>
+          <button type="button" class="btn-liten" id="gm-galleri-neste" aria-label="Neste bilde" data-i18n-attr="aria-label:sendt.gallery_next">›</button>
+        </div>
+      </div>
+    </div>
+
     <script type="module">
-      import { loadSentBatches, loadObservations, saveObservations, SENT_MAX_DAYS, activityDisplayName, activityBokmalName, ageDisplayName, genderDisplayName, genderBokmalName, unitDisplayName, discoveryMethodDisplayName, speciesDisplayName } from '/js/storage.js?v=0.26.0';
+      import { loadSentBatches, loadObservations, saveObservations, SENT_MAX_DAYS, activityDisplayName, activityBokmalName, ageDisplayName, genderDisplayName, genderBokmalName, unitDisplayName, discoveryMethodDisplayName, speciesDisplayName } from '/js/storage.js?v=0.27.0';
       import { openShareDialog } from '/js/share.js';
-      import { isValidPairCount, syncPairGenderOption } from '/js/form-state.js?v=0.26.0';
-      import { initAoStatus } from '/js/ao-status.js?v=0.26.0';
+      import { isValidPairCount, syncPairGenderOption } from '/js/form-state.js?v=0.27.0';
+      import { initAoStatus } from '/js/ao-status.js?v=0.27.0';
       initAoStatus();
       // Alias tr (ikke t): denne filen har allerede en lokal `const t = hentTokens();`
       // inne i lastAoFunn() - et import med samme navn ville vært forvirrende å lese,
       // selv om selve skoperingen er trygg.
-      import { t as tr, applyTranslations } from '/js/i18n.js?v=0.26.0';
+      import { t as tr, applyTranslations, isNynorsk } from '/js/i18n.js?v=0.27.0';
 
       applyTranslations();
       document.title = tr('sendt.title');
@@ -584,12 +663,14 @@
       // (v1.59.7). En cachet gammel kopi ville gitt TypeError i det slideren eller
       // zoomen brukes — eller SyntaxError som stopper hele denne modulen. Se
       // «Versjonering» i CLAUDE.md (v1.53.15).
-      import { initPhotoPicker } from '/js/photo-picker.js?v=0.26.0';
-      import { lagBildeEditor } from '/js/bilde-editor.js?v=0.26.0';
-      import { aoAuthBody, aoAuthHeaders, hasActiveAoLogin, loggInnMedLagretLegitimasjon, loadActivities, oppdaterAoTokensFraRespons } from '/js/api.js?v=0.26.0';
-      import { sokArter } from '/js/species-search.js?v=0.26.0';
-      import { initSendtHandlinger, visSentArtNavn, berikFunnMedArtsnavn } from '/js/sendt-handlinger.js?v=0.26.0';
+      import { initPhotoPicker } from '/js/photo-picker.js?v=0.27.0';
+      import { lagBildeEditor } from '/js/bilde-editor.js?v=0.27.0';
+      import { aoAuthBody, aoAuthHeaders, hasActiveAoLogin, loggInnMedLagretLegitimasjon, loadActivities, oppdaterAoTokensFraRespons } from '/js/api.js?v=0.27.0';
+      import { sokArter } from '/js/species-search.js?v=0.27.0';
+      import { initSendtHandlinger, visSentArtNavn, berikFunnMedArtsnavn } from '/js/sendt-handlinger.js?v=0.27.0';
       import { initCoObserverPicker } from '/js/coobserver-picker.js';
+      import { loadHordalandRules } from '/js/hordaland-rules.js';
+      import { finnFunnVarselMerke, lagVarselIkonHtml, byggDagsbildeGalleriListe, nesteGalleriIndeks } from '/js/sendt-visning.js?v=0.27.0';
 
       const MND = ['januar', 'februar', 'mars', 'april', 'mai', 'juni',
         'juli', 'august', 'september', 'oktober', 'november', 'desember'];
@@ -638,9 +719,21 @@
       // ===================================================================
 
       const aoListeEl = document.getElementById('ao-liste');
+      const aoDagsbilderEl = document.getElementById('ao-dagsbilder');
       const dagerEl = document.getElementById('ao-dager');
+      const datoEl = document.getElementById('ao-dato');
+      const datoNullstillEl = document.getElementById('ao-dato-nullstill');
       const oppdaterEl = document.getElementById('ao-oppdater');
+      const idagIso = (() => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      })();
+      if (datoEl) datoEl.max = idagIso;
+
       let funnCache = [];
+      let dagsbilderListe = [];
+      let dagsbilderDato = null;
+      let dagsbildeSeq = 0;
       const aapneSteder = new Map();
       const fjernerFunn = new Set();
       const fjernedeFunn = new Set();
@@ -653,6 +746,18 @@
       // Samme mønster som `fetchSeq` i map.js.
       let hentSeq = 0;
       let gjeldendeVia = null;
+
+      function aktivDato() {
+        const v = String(datoEl?.value || '').trim();
+        return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
+      }
+
+      function oppdaterDatoTilstand() {
+        const dato = aktivDato();
+        if (datoEl) datoEl.classList.toggle('aktiv', Boolean(dato));
+        if (datoNullstillEl) datoNullstillEl.hidden = !dato;
+        if (dagerEl) dagerEl.classList.toggle('inaktiv', Boolean(dato));
+      }
 
       function hentTokens() {
         try {
@@ -713,6 +818,7 @@
 
       function renderFunn(funn) {
         const detaljer = [funn.time, activityDisplayName(funn.activity)].filter(Boolean).join(' · ');
+        const varselMerke = lagVarselIkonHtml(finnFunnVarselMerke(funn, { isNynorsk: isNynorsk() }));
         const advarsel = funn.triggeredRules
           ? `<div class="advarsel">⚠️ ${tekst(tr('sendt.ao_warning_prefix'))}
              ${tekst(funn.triggeredRules)}</div>`
@@ -756,6 +862,7 @@
             <div class="funn-hode">
               <div class="funn-linje1">
                 <span class="funn-art">${funn.quantity ? `<span class="antall">${tekst(funn.quantity)}</span> ` : ''}${tekst(visSentArtNavn(funn))}</span>
+                ${varselMerke}
                 ${rolleHtml(funn)}
               </div>
               <span class="funn-meta">${[tekst(detaljer), rapportor].filter(Boolean).join(' · ')}</span>
@@ -774,8 +881,84 @@
           </div>`;
       }
 
+      function skjulDagsbilder() {
+        dagsbilderListe = [];
+        dagsbilderDato = null;
+        if (aoDagsbilderEl) {
+          aoDagsbilderEl.hidden = true;
+          aoDagsbilderEl.innerHTML = '';
+        }
+      }
+
+      function tegnDagsbilder() {
+        if (!aoDagsbilderEl || !dagsbilderDato || !dagsbilderListe.length) {
+          if (aoDagsbilderEl) {
+            aoDagsbilderEl.hidden = true;
+            aoDagsbilderEl.innerHTML = '';
+          }
+          return;
+        }
+        const tittel = tr('sendt.day_photos_heading', { date: formatDato(dagsbilderDato) });
+        const antallTekst = dagsbilderListe.length === 1
+          ? tr('sendt.day_photos_one')
+          : tr('sendt.day_photos_many', { n: dagsbilderListe.length });
+        const kort = dagsbilderListe.map((b, idx) => `
+          <button type="button" class="dagsbilde-kort" data-galleri-idx="${idx}"
+            aria-label="${attr(tr('sendt.gallery_open_aria', { species: b.speciesName || tr('sendt.no_site') }))}"
+            title="${attr([b.speciesName, b.siteName, b.time].filter(Boolean).join(' · '))}">
+            <img src="${attr(b.thumbUrl)}" alt="${attr(b.speciesName || '')}" loading="lazy" />
+            ${b.speciesName ? `<span class="dagsbilde-art">${tekst(b.speciesName)}</span>` : ''}
+          </button>`).join('');
+        aoDagsbilderEl.innerHTML = `
+          <div class="dagsbilder-topp">
+            <h3 class="dagsbilder-tittel">${tekst(tittel)}</h3>
+            <span class="dagsbilder-meta">${tekst(antallTekst)}</span>
+          </div>
+          <div class="dagsbilde-stripe">${kort}</div>`;
+        aoDagsbilderEl.hidden = false;
+      }
+
+      async function lastDagsbilder(funn, dato) {
+        const minBildeSeq = ++dagsbildeSeq;
+        if (!dato) {
+          skjulDagsbilder();
+          return;
+        }
+        const medBilde = (Array.isArray(funn) ? funn : []).filter((f) => f && f.hasImage && f.sightingId);
+        if (!medBilde.length) {
+          skjulDagsbilder();
+          return;
+        }
+        dagsbilderDato = dato;
+        if (aoDagsbilderEl) {
+          aoDagsbilderEl.hidden = false;
+          aoDagsbilderEl.innerHTML = `<div class="dagsbilder-topp"><h3 class="dagsbilder-tittel">${tekst(tr('sendt.day_photos_heading', { date: formatDato(dato) }))}</h3><span class="dagsbilder-meta">${tekst(tr('sendt.day_photos_loading'))}</span></div>`;
+        }
+        try {
+          const r = await fetch('/api/ao-sighting-media', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              ...aoAuthBody(hentTokens()),
+              sightingIds: medBilde.map((f) => f.sightingId),
+            }),
+          });
+          const svar = await r.json();
+          oppdaterAoTokensFraRespons(svar);
+          if (minBildeSeq !== dagsbildeSeq) return;
+          dagsbilderListe = byggDagsbildeGalleriListe(svar?.images || [], funn);
+          tegnDagsbilder();
+        } catch {
+          if (minBildeSeq !== dagsbildeSeq) return;
+          skjulDagsbilder();
+        }
+      }
+
       async function lastAoFunn() {
         huskAapneSteder();
+        oppdaterDatoTilstand();
+        const valgtDato = aktivDato();
+        skjulDagsbilder();
         document.getElementById('ao-status').textContent = '';
         const t = hentTokens();
         if (!hasActiveAoLogin()) {
@@ -794,15 +977,17 @@
         </div>`;
         oppdaterEl.disabled = true;
         dagerEl.disabled = true;
+        if (datoEl) datoEl.disabled = true;
 
         async function hent(tokens) {
+          const kropp = {
+            ...aoAuthBody(tokens),
+            ...(valgtDato ? { date: valgtDato } : { days: Number(dagerEl.value) || 14 }),
+          };
           const r = await fetch('/api/ao-my-sightings', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              ...aoAuthBody(tokens),
-              days: Number(dagerEl.value) || 14,
-            }),
+            body: JSON.stringify(kropp),
           });
           const svar = await r.json();
           oppdaterAoTokensFraRespons(svar);
@@ -835,6 +1020,7 @@
           </div>`;
           oppdaterEl.disabled = false;
           dagerEl.disabled = false;
+          if (datoEl) datoEl.disabled = false;
           return;
         }
 
@@ -842,6 +1028,7 @@
         if (minSeq !== hentSeq) return;
         oppdaterEl.disabled = false;
         dagerEl.disabled = false;
+        if (datoEl) datoEl.disabled = false;
 
         if (data.needsLogin) {
           // Hit kommer vi bare når den automatiske fornyelsen over ikke nådde fram —
@@ -869,7 +1056,9 @@
 
         if (!funnCache.length) {
           aoListeEl.innerHTML = `<div class="tom">
-            ${tekst(tr('sendt.no_sightings_days', { days: dagerEl.value }))}
+            ${tekst(valgtDato
+              ? tr('sendt.no_sightings_date', { date: formatDato(valgtDato) })
+              : tr('sendt.no_sightings_days', { days: dagerEl.value }))}
           </div>`;
           return;
         }
@@ -881,6 +1070,9 @@
           ? `<p class="seksjon-info">${tekst(tr('sendt.truncated_notice', { shown: funnCache.length, total: data.total }))}</p>`
           : '';
         tegnListe();
+        if (valgtDato) {
+          lastDagsbilder(funnCache, valgtDato);
+        }
       }
 
       let avkortetMelding = '';
@@ -1972,6 +2164,10 @@
           if (funn) funn.hasImage = true;
           oppdaterRad(sightingId);
           oppdaterSammendrag();
+          const valgtDato = aktivDato();
+          if (valgtDato) {
+            lastDagsbilder(funnCache, valgtDato);
+          }
 
           // Serveren skiller mellom «bekreftet hos AO» og «sendt, men vi fikk ikke
           // talt bildene før og etter». Det siste skal ikke presenteres som en
@@ -1995,11 +2191,127 @@
         }
       });
 
+      // ===================================================================
+      // Gallerivisning for bileta frå vald dato
+      // ===================================================================
+      const galleriModal = document.getElementById('galleri-modal');
+      const galleriTittel = document.getElementById('gm-galleri-tittel');
+      const galleriBilde = document.getElementById('gm-galleri-bilde');
+      const galleriArt = document.getElementById('gm-galleri-art');
+      const galleriDetalj = document.getElementById('gm-galleri-detalj');
+      const galleriTekst = document.getElementById('gm-galleri-tekst');
+      const galleriTeller = document.getElementById('gm-galleri-teller');
+      const galleriAoLenke = document.getElementById('gm-galleri-ao');
+      const galleriForrige = document.getElementById('gm-galleri-forrige');
+      const galleriNeste = document.getElementById('gm-galleri-neste');
+      const galleriRamme = document.getElementById('gm-galleri-ramme');
+      let galleriIndeks = 0;
+      let galleriSveipStartX = null;
+
+      function visGalleriBilde(indeks) {
+        if (!dagsbilderListe.length) return;
+        galleriIndeks = nesteGalleriIndeks(indeks, 0, dagsbilderListe.length);
+        const item = dagsbilderListe[galleriIndeks];
+        galleriTittel.textContent = tr('sendt.gallery_title', {
+          date: formatDato(dagsbilderDato || item.date || ''),
+        });
+        galleriBilde.src = item.fullUrl;
+        galleriBilde.alt = item.speciesName || '';
+        galleriArt.textContent = item.speciesName || '';
+        galleriDetalj.textContent = [item.siteName, item.time].filter(Boolean).join(' · ');
+        if (item.caption) {
+          galleriTekst.textContent = item.caption;
+          galleriTekst.hidden = false;
+        } else {
+          galleriTekst.textContent = '';
+          galleriTekst.hidden = true;
+        }
+        galleriTeller.textContent = tr('sendt.gallery_counter', {
+          idx: galleriIndeks + 1,
+          total: dagsbilderListe.length,
+        });
+        if (item.url) {
+          galleriAoLenke.href = item.url;
+          galleriAoLenke.hidden = false;
+        } else {
+          galleriAoLenke.hidden = true;
+        }
+        const fleire = dagsbilderListe.length > 1;
+        galleriForrige.disabled = !fleire;
+        galleriNeste.disabled = !fleire;
+      }
+
+      function apneGalleri(indeks) {
+        if (!dagsbilderListe.length || !galleriModal) return;
+        visGalleriBilde(indeks);
+        galleriModal.hidden = false;
+      }
+
+      function lukkGalleri() {
+        if (!galleriModal) return;
+        galleriModal.hidden = true;
+        galleriBilde.removeAttribute('src');
+      }
+
+      if (aoDagsbilderEl) {
+        aoDagsbilderEl.addEventListener('click', (e) => {
+          const kort = e.target.closest('[data-galleri-idx]');
+          if (!kort) return;
+          apneGalleri(Number(kort.dataset.galleriIdx) || 0);
+        });
+      }
+      document.getElementById('gm-galleri-lukk')?.addEventListener('click', lukkGalleri);
+      galleriModal?.addEventListener('click', (e) => {
+        if (e.target === galleriModal) lukkGalleri();
+      });
+      galleriForrige?.addEventListener('click', () => {
+        visGalleriBilde(nesteGalleriIndeks(galleriIndeks, -1, dagsbilderListe.length));
+      });
+      galleriNeste?.addEventListener('click', () => {
+        visGalleriBilde(nesteGalleriIndeks(galleriIndeks, 1, dagsbilderListe.length));
+      });
+      galleriRamme?.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches.length === 1) galleriSveipStartX = e.touches[0].clientX;
+      }, { passive: true });
+      galleriRamme?.addEventListener('touchend', (e) => {
+        if (galleriSveipStartX == null || !e.changedTouches || !e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - galleriSveipStartX;
+        galleriSveipStartX = null;
+        if (Math.abs(dx) >= 40 && dagsbilderListe.length > 1) {
+          visGalleriBilde(nesteGalleriIndeks(galleriIndeks, dx < 0 ? 1 : -1, dagsbilderListe.length));
+        }
+      }, { passive: true });
+      document.addEventListener('keydown', (e) => {
+        if (!galleriModal || galleriModal.hidden) return;
+        if (e.key === 'Escape') { lukkGalleri(); }
+        else if (e.key === 'ArrowLeft' && dagsbilderListe.length > 1) {
+          visGalleriBilde(nesteGalleriIndeks(galleriIndeks, -1, dagsbilderListe.length));
+        } else if (e.key === 'ArrowRight' && dagsbilderListe.length > 1) {
+          visGalleriBilde(nesteGalleriIndeks(galleriIndeks, 1, dagsbilderListe.length));
+        }
+      });
+
       // Filteret tegner på nytt fra det vi alt har hentet — et nytt AO-kall tar
       // 5-12 sekunder, og det er helt unødvendig for å skjule noen rader.
       document.getElementById('ao-bare-uten-bilde').addEventListener('change', tegnListe);
-      dagerEl.addEventListener('change', lastAoFunn);
+      dagerEl.addEventListener('change', () => {
+        if (datoEl) datoEl.value = '';
+        oppdaterDatoTilstand();
+        lastAoFunn();
+      });
+      datoEl?.addEventListener('change', () => {
+        oppdaterDatoTilstand();
+        lastAoFunn();
+      });
+      datoNullstillEl?.addEventListener('click', () => {
+        if (datoEl) datoEl.value = '';
+        oppdaterDatoTilstand();
+        lastAoFunn();
+      });
       oppdaterEl.addEventListener('click', lastAoFunn);
+      loadHordalandRules().then(() => {
+        if (funnCache.length) tegnListe();
+      });
       // Kjører kø-sjekken etter at lastAoFunn er ferdig slik at AO-økten ikke får
       // samtidige kall og eventuelle fornyede tokens fra lastAoFunn er lagret først.
       lastAoFunn().finally(() => { sjekkKo(); });
@@ -2007,6 +2319,8 @@
       // bare et språkbytte ville vært unødvendig tregt (5-12 sek, se over).
       document.addEventListener('i18n:language-changed', () => {
         if (funnCache.length) tegnListe();
+        if (dagsbilderListe.length) tegnDagsbilder();
+        if (galleriModal && !galleriModal.hidden) visGalleriBilde(galleriIndeks);
       });
 
       // ===================================================================

@@ -867,9 +867,12 @@ def _formater_sok_rad(rad, ao3_user_id):
     rep_id = gyldig_positiv_id(rapportor.get('id'))
     er_rap = bool(rep_id and rep_id == ao3_user_id and not rad.get('notEditable'))
     er_obs = any(gyldig_positiv_id(o.get('id')) == ao3_user_id for o in observatorar if isinstance(o, dict))
+    kommune = str(lok.get('municipalityName') or lok.get('municipality') or rad.get('municipalityName') or '').strip()
+    fylke = str(lok.get('countyName') or lok.get('county') or rad.get('countyName') or '').strip()
     return {
         'sightingId': sid,
         'taxonId': takson.get('id'),
+        'speciesGroupId': takson.get('speciesGroupId'),
         'taxonName': str((takson.get('vernacularName') or {}).get('name') or '').strip(),
         'scientificName': str((takson.get('scientificName') or {}).get('name') or '').strip(),
         'quantity': '' if rad.get('quantity') is None else str(rad.get('quantity')),
@@ -878,6 +881,8 @@ def _formater_sok_rad(rad, ao3_user_id):
         'time': tid_tekst,
         'siteName': str(lok.get('name') or '').strip(),
         'siteId': lok.get('id'),
+        'municipality': kommune,
+        'county': fylke,
         'hasImage': bool(rad.get('hasImages')),
         'validationStatus': '',
         'triggeredRules': '',
@@ -889,11 +894,14 @@ def _formater_sok_rad(rad, ao3_user_id):
     }
 
 
-def hent_ao3_mine_funn(ao3_cookies, ao3_user_id, days=DEFAULT_DAYS, limit=DEFAULT_LIMIT):
-    """Hent brukaren sine eigne publiserte funn frå AO3 SearchAsList."""
+def hent_ao3_mine_funn(ao3_cookies, ao3_user_id, days=DEFAULT_DAYS, limit=DEFAULT_LIMIT, date=None):
+    """Hent brukaren sine eigne publiserte funn frå AO3 SearchAsList (siste N dagar eller eksakt dato)."""
     uid = gyldig_positiv_id(ao3_user_id)
     if not uid:
         return {'sightings': [], 'total': 0, 'truncated': False, 'needsLogin': True}
+    valgt_dato = str(date or '').strip() or None
+    if valgt_dato and not _DATO_ISO_RE.match(valgt_dato):
+        return {'sightings': [], 'total': 0, 'truncated': False}
     try:
         dager = max(1, min(int(days or DEFAULT_DAYS), MAX_DAYS))
         grense = max(1, min(int(limit or DEFAULT_LIMIT), MAX_ROWS))
@@ -909,13 +917,23 @@ def hent_ao3_mine_funn(ao3_cookies, ao3_user_id, days=DEFAULT_DAYS, limit=DEFAUL
     try:
         with _klient(ao3_cookies, timeout=20) as klient:
             while len(funn) < grense and side <= 10:
-                # AO3 SearchAsList bruker `lastNumberOfDays` (ikkje `startDate`/`endDate`,
-                # som blir ignorerte av serveren og gir alle funn tilbake i tid).
-                payload = {
-                    'searchParameters': {
+                if valgt_dato:
+                    # Eksakt dato: bruk fromDate/toDate (same parameterform som ValidateSighting)
+                    # og filtrer radene på norsk dato etterpå slik at tidssonegrenser alltid stemmer.
+                    sok_param = {
+                        'myObservations': True,
+                        'fromDate': f'{valgt_dato}T00:00:00',
+                        'toDate': f'{valgt_dato}T23:59:59',
+                    }
+                else:
+                    # AO3 SearchAsList bruker `lastNumberOfDays` (ikkje `startDate`/`endDate`,
+                    # som blir ignorerte av serveren og gir alle funn tilbake i tid).
+                    sok_param = {
                         'myObservations': True,
                         'lastNumberOfDays': dager,
-                    },
+                    }
+                payload = {
+                    'searchParameters': sok_param,
                     'pagination': {'pageNumber': side, 'pageSize': side_storrelse},
                     'sortOrder': {'sortBy': 'StartDate', 'sortDescending': True},
                 }
@@ -926,17 +944,33 @@ def hent_ao3_mine_funn(ao3_cookies, ao3_user_id, days=DEFAULT_DAYS, limit=DEFAUL
                 if data.get('totalCount') is not None:
                     totalt = int(data['totalCount'])
                 sett += len(rader)
+                passerte_dato = False
                 for rad in rader:
                     if not isinstance(rad, dict):
                         continue
                     norm = _formater_sok_rad(rad, uid)
-                    if norm['sightingId']:
+                    if not norm['sightingId']:
+                        continue
+                    if valgt_dato:
+                        if norm['date'] == valgt_dato:
+                            funn.append(norm)
+                        elif norm['date'] and norm['date'] < valgt_dato:
+                            passerte_dato = True
+                    else:
                         funn.append(norm)
-                if len(rader) < side_storrelse:
+                if len(rader) < side_storrelse or passerte_dato:
                     break
                 side += 1
-        avkortet = len(funn) > grense or (totalt is not None and sett < totalt)
-        return {'sightings': funn[:grense], 'total': totalt, 'truncated': bool(avkortet), 'via': 'ao3'}
+        avkortet = len(funn) > grense or (not valgt_dato and totalt is not None and sett < totalt)
+        svar = {
+            'sightings': funn[:grense],
+            'total': len(funn) if valgt_dato else totalt,
+            'truncated': bool(avkortet),
+            'via': 'ao3',
+        }
+        if valgt_dato:
+            svar['date'] = valgt_dato
+        return svar
     except Ao3SessionExpired:
         return {'sightings': [], 'total': 0, 'truncated': False, 'needsLogin': True}
     except Exception as e:
@@ -1423,6 +1457,104 @@ def last_opp_bilde_ao3(ao3_cookies, sighting_id, photo_data_url, media_license='
     except Exception as exc:
         logger.warning(f'[AO3-BILDE] Opplasting feila for {sid}: {type(exc).__name__}')
         return {'ok': False, 'error': 'Kunne ikkje lasta opp biletet til Artsobservasjonar.'}
+
+
+_MAKS_MEDIA_FUNN = 30
+_BILDEMIME_IKKJE_LYD = ('audio/', 'video/')
+
+
+def _normaliser_ao3_media_url(verdi):
+    """Gjer ei sikker HTTPS-lenkje ut av ein URL frå AO3 MediaFiles, eller None."""
+    if not isinstance(verdi, str):
+        return None
+    s = verdi.strip()
+    if not s:
+        return None
+    if s.startswith('//'):
+        s = 'https:' + s
+    elif s.startswith('/'):
+        s = AO3 + s
+    if not s.lower().startswith('https://'):
+        return None
+    return s
+
+
+def _er_ao3_bilde(post):
+    """Returner True dersom media-posten frå AO3 ser ut som eit bilete (ikkje lyd/video)."""
+    if not isinstance(post, dict):
+        return False
+    mtype = str(post.get('mediaType') or post.get('type') or '').strip().lower()
+    if mtype in ('sound', 'audio', 'video', '1', '2'):
+        return False
+    mime = str(post.get('contentType') or post.get('mimeType') or '').strip().lower()
+    if any(mime.startswith(p) for p in _BILDEMIME_IKKJE_LYD):
+        return False
+    return True
+
+
+def hent_ao3_funn_media(ao3_cookies, sighting_ids, maks_funn=_MAKS_MEDIA_FUNN):
+    """Hent små og store bilete-URL-ar for ei liste med publiserte funn frå AO3."""
+    if not ao3_cookies:
+        return {'images': [], 'needsLogin': True}
+    ids = []
+    sett = set()
+    grense = max(1, min(int(maks_funn or _MAKS_MEDIA_FUNN), _MAKS_MEDIA_FUNN))
+    for raa in (sighting_ids or []):
+        sid = gyldig_positiv_id(raa)
+        if sid and sid not in sett:
+            sett.add(sid)
+            ids.append(sid)
+            if len(ids) >= grense:
+                break
+    if not ids:
+        return {'images': [], 'via': 'ao3'}
+
+    bilder = []
+    try:
+        with _klient(ao3_cookies, timeout=15) as klient:
+            for sid in ids:
+                svar = klient.get(f'{AO3}/core/MediaFiles/BySightingId/{sid}', headers=_headers())
+                if svar.status_code in (401, 403):
+                    raise Ao3SessionExpired()
+                if svar.status_code != 200:
+                    continue
+                try:
+                    poster = svar.json()
+                except Exception:
+                    continue
+                if not isinstance(poster, list):
+                    continue
+                for post in poster:
+                    if not _er_ao3_bilde(post):
+                        continue
+                    mid = gyldig_positiv_id(post.get('id') or post.get('mediaId'))
+                    fallback_url = f'https://www.artsobservasjoner.no/Media/Image/{mid}' if mid else None
+                    thumb = next(
+                        (u for k in ('thumbnailUrl', 'thumbUrl', 'smallUrl', 'previewUrl', 'mediumUrl', 'url', 'imageUrl', 'fileUrl', 'mediaUrl')
+                         if (u := _normaliser_ao3_media_url(post.get(k)))),
+                        fallback_url,
+                    )
+                    full = next(
+                        (u for k in ('largeUrl', 'originalUrl', 'fullUrl', 'url', 'imageUrl', 'fileUrl', 'mediaUrl', 'mediumUrl', 'thumbnailUrl', 'thumbUrl')
+                         if (u := _normaliser_ao3_media_url(post.get(k)))),
+                        fallback_url,
+                    )
+                    if not (thumb or full):
+                        continue
+                    tekst = str(post.get('description') or post.get('comment') or post.get('caption') or post.get('title') or '').strip()
+                    bilder.append({
+                        'id': mid,
+                        'sightingId': sid,
+                        'thumbUrl': thumb or full,
+                        'fullUrl': full or thumb,
+                        'caption': tekst,
+                    })
+        return {'images': bilder, 'via': 'ao3'}
+    except Ao3SessionExpired:
+        return {'images': [], 'needsLogin': True}
+    except Exception as exc:
+        logger.warning(f'[AO3-MEDIA] Kunne ikkje henta bilete: {type(exc).__name__}')
+        return {'images': [], 'error': True}
 
 
 def slett_ao3_funn(ao3_cookies, ao3_user_id, sighting_id, expected_group=None):

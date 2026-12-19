@@ -5,12 +5,12 @@
  * Tokens → Base → Layout → Components → Utilities → Animations
  */
 
-@import url('css/1-tokens.css?v=0.26.0');
-@import url('css/2-base.css?v=0.26.0');
-@import url('css/3-layout.css?v=0.26.0');
-@import url('css/4-components.css?v=0.26.0');
-@import url('css/5-utilities.css?v=0.26.0');
-@import url('css/6-animations.css?v=0.26.0');
-@import url('css/7-page-specific.css?v=0.26.0');
-@import url('css/8-felt-layout.css?v=0.26.0');
-@import url('css/9-felt-sider.css?v=0.26.0');
+@import url('css/1-tokens.css?v=0.27.0');
+@import url('css/2-base.css?v=0.27.0');
+@import url('css/3-layout.css?v=0.27.0');
+@import url('css/4-components.css?v=0.27.0');
+@import url('css/5-utilities.css?v=0.27.0');
+@import url('css/6-animations.css?v=0.27.0');
+@import url('css/7-page-specific.css?v=0.27.0');
+@import url('css/8-felt-layout.css?v=0.27.0');
+@import url('css/9-felt-sider.css?v=0.27.0');

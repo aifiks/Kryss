@@ -6,7 +6,7 @@
  * og handterer valfri anonym deling via offline utboks-kø.
  */
 
-import { cleanTranscriptText } from './tale-matcher.js?v=0.26.0';
+import { cleanTranscriptText } from './tale-matcher.js?v=0.27.0';
 
 export const SPEECH_LEARNING_PAIRS_KEY = 'kryss_speech_pairs_v1';
 export const SPEECH_LEARNING_SHARE_KEY = 'kryss_share_speech_corrections_v1';

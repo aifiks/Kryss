@@ -1,7 +1,7 @@
 /**
  * UI-modul for generelle UI-funksjoner
  */
-import { t } from './i18n.js?v=0.26.0';
+import { t } from './i18n.js?v=0.27.0';
 
 /**
  * Flash en knapp med suksessmelding
