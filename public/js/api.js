@@ -1083,6 +1083,16 @@ const FALLBACK_SPECIES_GROUPS_INDEX = {
 let _speciesGroupsIndexCache = null;
 const _speciesGroupListsCache = new Map();
 
+export function getCachedSpeciesGroupsIndex() {
+  return _speciesGroupsIndexCache || FALLBACK_SPECIES_GROUPS_INDEX;
+}
+
+export function getCachedSpeciesGroupLists(speciesGroup = '8') {
+  const raw = String(speciesGroup || '8').trim();
+  const gid = /^\d+$/.test(raw) ? raw : '8';
+  return _speciesGroupListsCache.get(gid) || null;
+}
+
 /**
  * Last artsgruppe-registeret fra /data/artsgrupper/index.json (med trygg fallback).
  * @returns {Promise<{defaultGroupId: string, groups: Array<Object>}>}
@@ -1114,13 +1124,15 @@ export async function loadSpeciesGroupLists(speciesGroup = '8') {
   const raw = String(speciesGroup || '8').trim();
   const gid = /^\d+$/.test(raw) ? raw : '8';
 
-  if (gid === '8') {
-    const activities = await loadActivities();
-    return { speciesGroupId: 8, name: 'Fugler', activities };
-  }
-
   if (_speciesGroupListsCache.has(gid)) {
     return _speciesGroupListsCache.get(gid);
+  }
+
+  if (gid === '8') {
+    const activities = await loadActivities();
+    const res = { speciesGroupId: 8, name: 'Fugler', activities };
+    _speciesGroupListsCache.set('8', res);
+    return res;
   }
 
   const index = await loadSpeciesGroupsIndex();
@@ -1152,4 +1164,17 @@ export async function loadSpeciesGroupLists(speciesGroup = '8') {
     units: [],
     discoveryMethods: [],
   };
+}
+
+/**
+ * Førehandslast artsgruppeindeks og verdilister for valde artsgrupper i bakgrunnen
+ * slik at bytte av artsgruppe ved artssøk skjer utan merkande forseinking.
+ * @param {Array<string|number>} groupIds
+ * @returns {Promise<void>}
+ */
+export async function preloadSpeciesGroupLists(groupIds = []) {
+  const ids = [...new Set((Array.isArray(groupIds) ? groupIds : []).map((x) => String(x || '').trim()).filter((x) => /^\d+$/.test(x)))];
+  if (!ids.length) return;
+  await loadSpeciesGroupsIndex().catch(() => {});
+  await Promise.allSettled(ids.map((gid) => loadSpeciesGroupLists(gid)));
 }

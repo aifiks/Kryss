@@ -498,8 +498,8 @@
             </div>
           </div>
           <p id="registration-locked-hint" class="registration-hint" data-i18n="registration.locked_hint">Velg art for å aktivere feltene.</p>
-          <div class="row" style="margin-top:12px;display:flex;gap:8px;">
-            <div style="flex:1;">
+          <div id="age-gender-row" class="row" style="margin-top:12px;display:flex;gap:8px;">
+            <div id="age-wrap" style="flex:1;">
               <label for="age" style="font-size:0.8em;color:var(--muted);" data-i18n="index.field.age">Alder</label>
               <select id="age" disabled style="width:100%;">
                 <option value="" data-i18n="index.common.not_specified">Ikke oppgitt</option>
@@ -528,7 +528,7 @@
                 <option value="7K-">7K-</option>
               </select>
             </div>
-            <div style="flex:1;">
+            <div id="gender-wrap" style="flex:1;">
               <label for="gender" style="font-size:0.8em;color:var(--muted);" data-i18n="index.field.gender">Kjønn</label>
               <select id="gender" disabled style="width:100%;">
                 <option value="" data-i18n="index.common.not_specified">Ikke oppgitt</option>
@@ -540,6 +540,20 @@
             </div>
           </div>
           <div id="gender-pair-hint" style="display:none;margin-top:4px;font-size:0.78em;color:#f59e0b;line-height:1.3;" role="status" aria-live="polite"></div>
+          <div id="group-extra-fields-row" class="row" style="margin-top:8px;display:none;gap:8px;">
+            <div id="unit-wrap" style="flex:1;">
+              <label for="unit" style="font-size:0.8em;color:var(--muted);" data-i18n="index.field.unit">Enhet</label>
+              <select id="unit" style="width:100%;">
+                <option value="" data-i18n="index.common.not_specified">Ikke oppgitt</option>
+              </select>
+            </div>
+            <div id="discovery-method-wrap" style="flex:1;">
+              <label for="discovery-method" style="font-size:0.8em;color:var(--muted);" data-i18n="index.field.method">Metode</label>
+              <select id="discovery-method" style="width:100%;">
+                <option value="" data-i18n="index.common.not_specified">Ikke oppgitt</option>
+              </select>
+            </div>
+          </div>
           <div class="row" style="margin-top:12px;margin-bottom:4px;">
             <label>Aktivitet</label>
             <div id="activity-pills" class="activity-pills"></div>
@@ -672,7 +686,7 @@
       // Versjonert URL: Cloudflare overstyrer origin sin max-age=300 med 4 timer, så
       // en endret /sw.js kan bli liggende i edge-cachen og aldri nå installerte apper.
       // Bruk inline versjon her: /js/version.js kan selv være cachet i gammel versjon.
-      const VERSION = '0.27.7';
+      const VERSION = '0.27.8';
       if ('serviceWorker' in navigator) {
         const hadController = Boolean(navigator.serviceWorker.controller);
         navigator.serviceWorker.register(`/sw.js?v=${VERSION}`, { updateViaCache: 'none' }).catch(() => {});

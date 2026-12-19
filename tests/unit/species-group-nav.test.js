@@ -46,7 +46,7 @@ vi.stubGlobal('localStorage', {
   }),
 });
 
-import { initArtsgruppeVelger } from '../../public/js/species-group-nav.js';
+import { initArtsgruppeVelger, ACTIVE_SPECIES_GROUP_KEY } from '../../public/js/species-group-nav.js';
 import {
   VISIBLE_SPECIES_GROUPS_KEY,
   MULTI_SELECT_SPECIES_GROUPS_KEY,
@@ -612,5 +612,40 @@ describe('species-group-nav – artsgruppemeny utan unødig rulling', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('oppdaterer primærikonet i header-knappen dynamisk når aktiv artsgruppe endrar seg via fleirvalsøk', async () => {
+    currentMockGroups = [
+      { id: '8', nameNb: 'Fugler', nameNn: 'Fuglar', icon: '🦉', enabled: true },
+      { id: '14', nameNb: 'Fisker', nameNn: 'Fiskar', icon: '🐟', enabled: true },
+      { id: '4', nameNb: 'Sopp', nameNn: 'Sopp', icon: '🍄', enabled: true },
+    ];
+    localStorage.setItem(MULTI_SELECT_SPECIES_GROUPS_KEY, '1');
+    localStorage.setItem(CHECKED_SPECIES_GROUPS_KEY, JSON.stringify(['8', '14']));
+
+    await initArtsgruppeVelger({ currentGroupId: '8', triggerBtn, iconEl });
+    expect(iconEl.textContent).toBe('🦉');
+    let badge = triggerBtn.querySelector('.species-group-multi-label.is-emoji');
+    expect(badge?.textContent).toBe('🐟');
+
+    // Brukaren søkjer opp ein fisk (havpadde) -> Fisk blir primærikon og Fugl blir sekundær
+    document.dispatchEvent(new CustomEvent('speciesgroup:active-changed', {
+      detail: { groupId: '14' },
+    }));
+    expect(iconEl.textContent).toBe('🐟');
+    expect(iconEl.classList.contains('is-flipped')).toBe(false);
+    badge = triggerBtn.querySelector('.species-group-multi-label.is-emoji');
+    expect(badge?.textContent).toBe('🦉');
+    expect(badge?.classList.contains('is-flipped')).toBe(true);
+    expect(localStorage.getItem(ACTIVE_SPECIES_GROUP_KEY)).toBe('14');
+
+    // Med 3+ avhuka grupper skal +2 framleis visast når aktiv gruppe byter til sopp
+    localStorage.setItem(CHECKED_SPECIES_GROUPS_KEY, JSON.stringify(['8', '14', '4']));
+    document.dispatchEvent(new CustomEvent('speciesgroup:active-changed', {
+      detail: { groupId: '4' },
+    }));
+    expect(iconEl.textContent).toBe('🍄');
+    const countBadge = triggerBtn.querySelector('.species-group-multi-label');
+    expect(countBadge?.textContent).toBe('+2');
   });
 });

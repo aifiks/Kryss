@@ -10,7 +10,7 @@
 // og en manglende navngitt eksport gir SyntaxError som stopper HELE main.js,
 // ikke bare den ene funksjonen. Bump ved hver nye eksport vi blir avhengige
 // av. Samme fallgruve som storage.js-importen under og map.js sin api.js-import.
-import { logPageView, loadActivities, fetchAoSites, ensureAoPrivateSites, getCachedPrivateSites } from './api.js';
+import { logPageView, loadActivities, fetchAoSites, ensureAoPrivateSites, getCachedPrivateSites, preloadSpeciesGroupLists } from './api.js';
 // Versjonert import: denne linjen har en HARD avhengighet til to navngitte
 // eksporter (loadAoDirectAutoClear/saveAoDirectAutoClear) som ikke fantes i
 // tiderligere versjoner av storage.js. Uten ?v= her kan Cloudflare servere en
@@ -68,6 +68,7 @@ import {
   syncNetworkModeToServiceWorker,
 } from './offline-db.js';
 import { hentAoMeldinger, totalAoMeldinger } from './ao-messages.js';
+import { byttAktivArtsgruppe, fyllArtsgruppeSkjema, normaliserArtsgruppeLister } from './gruppe-skjema.js';
 import { initArtsgruppeVelger } from './species-group-nav.js';
 import { getActiveSearchGroupIds } from './species-group-prefs.js';
 import { initModalTastatur } from './modal-tastatur.js';
@@ -88,6 +89,9 @@ const appState = {
   selectedSpecies: null,
   selectedSpeciesGroup: '8',
   enabledSpeciesGroups: null,
+  groupMeta: null,
+  groupLists: null,
+  searchPlaceholder: '',
   searchPulseTimeout: null,
   observations: [],
   currentPosition: null,
@@ -169,6 +173,14 @@ const dom = {
   ageSelect: document.getElementById('age'),
   genderSelect: document.getElementById('gender'),
   genderPairHint: document.getElementById('gender-pair-hint'),
+  ageWrap: document.getElementById('age-wrap'),
+  genderWrap: document.getElementById('gender-wrap'),
+  ageGenderRow: document.getElementById('age-gender-row'),
+  unitSelect: document.getElementById('unit'),
+  discoveryMethodSelect: document.getElementById('discovery-method'),
+  unitWrap: document.getElementById('unit-wrap'),
+  discoveryMethodWrap: document.getElementById('discovery-method-wrap'),
+  extraGroupFieldsRow: document.getElementById('group-extra-fields-row'),
   countEstimatedCheckbox: document.getElementById('count-estimated'),
   countEstimatedRow: document.getElementById('count-estimated-row'),
   countUnknownCheckbox: document.getElementById('count-unknown'),
@@ -204,6 +216,10 @@ const callbacks = {
   renderResults: () => renderResults(appState, dom),
   getSpeciesGroup: () => appState.selectedSpeciesGroup,
   getSpeciesGroups: () => getActiveSearchGroupIds(appState.selectedSpeciesGroup, appState.enabledSpeciesGroups),
+  onSpeciesGroupSwitch: (newGroupId) => byttAktivArtsgruppe(newGroupId, appState, dom, {
+    commitFn: commitFromActivity,
+    updateSectionStates: () => updateSectionStates(appState, dom),
+  }),
   expandLocation: () => expandLocation(),
   selectLocation: (...args) => makeSetCurrentPlaceAndUpdate()(...args),
   doCommit: () => commitFromActivity(),
@@ -366,7 +382,7 @@ function avsluttEtterregistrering() {
 function berikObservasjonerMedNynorsk() {
   const arter = appState.observations.map((o) => o && o.species).filter(Boolean);
   if (!arter.length) return;
-  berikArterMedNynorsk(arter, '8')
+  berikArterMedNynorsk(arter, appState.selectedSpeciesGroup || '8')
     .then((endret) => {
       if (endret) doRenderObservations();
     })
@@ -1470,6 +1486,9 @@ function setupEventListeners() {
   });
 
   document.addEventListener('species-groups:changed', () => {
+    preloadSpeciesGroupLists(
+      getActiveSearchGroupIds(appState.selectedSpeciesGroup, appState.enabledSpeciesGroups)
+    ).catch(() => {});
     if (dom.input && dom.input.value.trim() && !appState.selectedSpecies) {
       fetchResults(dom.input.value, appState, dom, callbacks);
     }
@@ -1713,6 +1732,13 @@ async function init() {
   })
     .then(({ groups }) => {
       appState.enabledSpeciesGroups = groups;
+      const meta8 = (groups || []).find((g) => String(g?.id) === String(appState.selectedSpeciesGroup || '8'));
+      if (meta8 && !appState.groupMeta) {
+        appState.groupMeta = meta8;
+      }
+      preloadSpeciesGroupLists(
+        getActiveSearchGroupIds(appState.selectedSpeciesGroup, appState.enabledSpeciesGroups)
+      ).catch(() => {});
     })
     .catch(() => {});
 
@@ -1759,7 +1785,7 @@ async function init() {
         varsleLokalitetValgt();
       },
       () => appState.currentPosition,
-      () => '8'
+      () => appState.selectedSpeciesGroup || '8'
     );
   }
 
@@ -1818,6 +1844,7 @@ async function init() {
 
   try {
     const activities = await loadActivities();
+    appState.groupLists = normaliserArtsgruppeLister('8', { activities });
     const noneOpt = document.createElement('option');
     noneOpt.value = '';
     noneOpt.textContent = t('index.common.not_specified');
@@ -1831,7 +1858,12 @@ async function init() {
       if (a.selected) opt.selected = true;
       dom.activitySelect.appendChild(opt);
     });
-    renderActivityPills(dom, commitFromActivity, '8');
+    renderActivityPills(
+      dom,
+      commitFromActivity,
+      appState.selectedSpeciesGroup || '8',
+      appState.groupMeta?.defaultPills || null
+    );
   } catch (e) {
     console.error('Kunne ikke laste aktiviteter:', e);
   }
@@ -1845,7 +1877,8 @@ async function init() {
   initTale({
     state: appState,
     dom,
-    getSpeciesGroup: () => '8',
+    getSpeciesGroup: () => appState.selectedSpeciesGroup || '8',
+    speciesGroupMeta: () => appState.groupMeta || null,
     visResultater: () => renderResults(appState, dom),
     oppdaterSkjema: () => updateSectionStates(appState, dom),
     lagreListe: saveState,
@@ -2290,8 +2323,36 @@ document.addEventListener('i18n:language-changed', () => {
   updateOfflineModeUI();
   updateMapBtnVisibility();
   updateSectionStates(appState, dom);
-  oppdaterFugleAktivitetsOversettelser();
-  renderActivityPills(dom, commitFromActivity, '8');
+  if (String(appState.selectedSpeciesGroup || '8') !== '8' && appState.groupLists) {
+    fyllArtsgruppeSkjema(appState.groupLists, {
+      activitySelect: dom.activitySelect,
+      ageSelect: dom.ageSelect,
+      genderSelect: dom.genderSelect,
+      unitSelect: dom.unitSelect,
+      discoveryMethodSelect: dom.discoveryMethodSelect,
+      ageWrap: dom.ageWrap,
+      genderWrap: dom.genderWrap,
+      ageGenderRow: dom.ageGenderRow,
+      unitWrap: dom.unitWrap,
+      discoveryMethodWrap: dom.discoveryMethodWrap,
+      extraRow: dom.extraGroupFieldsRow,
+    }, {
+      activity: dom.activitySelect?.value || '',
+      age: dom.ageSelect?.value || '',
+      gender: dom.genderSelect?.value || '',
+      unit: dom.unitSelect?.value || '',
+      discoveryMethod: dom.discoveryMethodSelect?.value || '',
+      allowDefaultSelected: false,
+    });
+  } else {
+    oppdaterFugleAktivitetsOversettelser();
+  }
+  renderActivityPills(
+    dom,
+    commitFromActivity,
+    appState.selectedSpeciesGroup || '8',
+    appState.groupMeta?.defaultPills || null
+  );
   if (appState.selectedSpecies && dom.input && dom.input.value.trim()) {
     dom.input.value = speciesDisplayName(appState.selectedSpecies) || appState.selectedSpecies.taxonName || '';
   }

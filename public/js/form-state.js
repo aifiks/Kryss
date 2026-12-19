@@ -94,9 +94,11 @@ export function updateSectionStates(state, dom) {
     dom.activitySelect.disabled = !hasCount;
     dom.activitySubmitBtn.disabled = !hasCount;
 
-    // Pre-select sist valgt aktivitet når feltet aktiveres (sammenlign på kanonisk bokmål)
+    // Pre-select sist vald aktivitet per artsgruppe når feltet blir aktivert
     if (wasDisabled && !dom.activitySelect.disabled) {
-      const lastActivity = localStorage.getItem('lastActivity');
+      const gid = String(state.selectedSpeciesGroup || '8').trim() || '8';
+      const lastActivity = localStorage.getItem(`lastActivity_${gid}`)
+        ?? (gid === '8' ? localStorage.getItem('lastActivity') : null);
       if (lastActivity && dom.activitySelect) {
         const targetNb = activityBokmalName(lastActivity.trim());
         for (let i = 0; i < dom.activitySelect.options.length; i++) {

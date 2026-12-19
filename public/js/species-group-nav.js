@@ -63,9 +63,10 @@ export function urlForArtsgruppe(groupId) {
 export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, iconEl, navigate = null }) {
   const index = await loadSpeciesGroupsIndex();
   const enabledGroups = (index.groups || []).filter((g) => g && g.enabled);
-  const gid = String(currentGroupId || '8');
+  let gid = String(currentGroupId || '8');
   saveActiveSpeciesGroup(gid);
-  const currentGroup = enabledGroups.find((g) => String(g.id) === gid) || enabledGroups[0] || null;
+  let currentGroup = enabledGroups.find((g) => String(g.id) === gid) || enabledGroups[0] || null;
+  let hasExplicitActiveGroup = false;
 
   function syncIconOrientation(targetEl, iconText, groupId) {
     if (!targetEl) return;
@@ -272,6 +273,7 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
       .filter(Boolean);
     if (!domIds.length) return;
     saveSpeciesGroupOrder(domIds, enabledGroups, gid);
+    hasExplicitActiveGroup = false;
     updateTriggerButton();
     try {
       document.dispatchEvent(new CustomEvent('speciesgroup:reordered', { detail: { order: domIds } }));
@@ -340,15 +342,24 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
       const checkedSet = new Set(checkedIds);
       const orderedGroups = getOrderedSpeciesGroups(enabledGroups);
       const checkedGroups = orderedGroups.filter((g) => checkedSet.has(String(g.id)));
-      const primaryGroup = checkedGroups[0] || currentGroup;
+      const activeCheckedGroup = hasExplicitActiveGroup
+        ? checkedGroups.find((g) => String(g.id) === gid) || currentGroup
+        : null;
+      const primaryGroup = activeCheckedGroup || checkedGroups[0] || currentGroup;
+      const secondaryGroups = checkedGroups.filter(
+        (g) => String(g.id) !== String(primaryGroup?.id || '')
+      );
 
       if (iconEl && primaryGroup && primaryGroup.icon) {
         iconEl.textContent = primaryGroup.icon;
         syncIconOrientation(iconEl, primaryGroup.icon, primaryGroup.id);
       }
 
-      if (checkedGroups.length > 1) {
-        const names = checkedGroups.map((g) => artsgruppeVisningsnavn(g, nn)).join(', ');
+      if (checkedGroups.length > 1 && secondaryGroups.length > 0) {
+        const names = [primaryGroup, ...secondaryGroups]
+          .filter(Boolean)
+          .map((g) => artsgruppeVisningsnavn(g, nn))
+          .join(', ');
         let badgeEl = existingBadge;
         if (!badgeEl) {
           badgeEl = document.createElement('span');
@@ -356,15 +367,15 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
           triggerBtn.appendChild(badgeEl);
         }
 
-        if (checkedGroups.length === 2) {
+        if (secondaryGroups.length === 1) {
           badgeEl.className = 'species-group-multi-label is-emoji';
-          badgeEl.textContent = checkedGroups[1].icon || '🌿';
-          syncIconOrientation(badgeEl, checkedGroups[1].icon, checkedGroups[1].id);
+          badgeEl.textContent = secondaryGroups[0].icon || '🌿';
+          syncIconOrientation(badgeEl, secondaryGroups[0].icon, secondaryGroups[0].id);
           triggerBtn.classList.add('is-multi-active', 'is-multi-pair');
           triggerBtn.classList.remove('is-multi-count', 'is-non-bird');
         } else {
           badgeEl.className = 'species-group-multi-label';
-          badgeEl.textContent = `+${checkedGroups.length - 1}`;
+          badgeEl.textContent = `+${secondaryGroups.length}`;
           badgeEl.classList.remove('is-flipped');
           triggerBtn.classList.add('is-multi-active', 'is-multi-count');
           triggerBtn.classList.remove('is-multi-pair', 'is-non-bird');
@@ -504,6 +515,9 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
             if (!res.changed) {
               // Siste hake kan ikkje fjernast
               cb.checked = true;
+            }
+            if (Array.isArray(res.ids) && !res.ids.includes(gid)) {
+              hasExplicitActiveGroup = false;
             }
             syncMultiMenuCheckboxes();
             updateTriggerButton();
@@ -1100,6 +1114,33 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
   }
 
   updateTriggerButton();
+
+  if (typeof triggerBtn._activeGroupChangedCleanup === 'function') {
+    triggerBtn._activeGroupChangedCleanup();
+  }
+  const handleActiveGroupChanged = (e) => {
+    if (triggerBtn && triggerBtn.isConnected === false) {
+      triggerBtn._activeGroupChangedCleanup?.();
+      return;
+    }
+    const nextGid = e?.detail?.groupId != null ? String(e.detail.groupId).trim() : '';
+    if (!/^\d+$/.test(nextGid)) return;
+    gid = nextGid;
+    hasExplicitActiveGroup = true;
+    currentGroup =
+      enabledGroups.find((g) => String(g.id) === gid) ||
+      e?.detail?.groupMeta ||
+      currentGroup;
+    saveActiveSpeciesGroup(gid);
+    updateTriggerButton();
+    if (menuEl && menuEl.style.display !== 'none') {
+      renderMenuItems();
+    }
+  };
+  document.addEventListener('speciesgroup:active-changed', handleActiveGroupChanged);
+  triggerBtn._activeGroupChangedCleanup = () => {
+    document.removeEventListener('speciesgroup:active-changed', handleActiveGroupChanged);
+  };
 
   document.addEventListener('i18n:language-changed', () => {
     updateTriggerButton();

@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.27.8] - 2026-12-19
+### Retta
+- **Automatisk artsgruppebyte ved fleirvalsøk:** Når fleirval av artsgrupper er på og du vel ein art frå ei anna gruppe enn den gjeldande i toppmenyen (t.d. paddetorsk eller spiss fleinsopp), blir aktiv artsgruppe, aktivitetskategoriar, skjemafelt, snøggknappar og artsgruppeikon i toppmenyen no oppdaterte automatisk til rett artsgruppe.
+
 ## [0.27.7] - 2026-12-19
 ### Lagt til
 - **Stipla høgkontrast-linje rundt valt lokalitet:** Lagt til ei kvit, stipla linje (`8 8`) som rører seg medurs (`2,2 s`) langs yttergrensa til både valde polygon og radiuslokalitetar oppå ei heil, mørk grunnlinje (i tillegg til pulseringa, og respekterer innstilling for redusert rørsle).

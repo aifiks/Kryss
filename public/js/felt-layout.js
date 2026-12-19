@@ -654,6 +654,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   }
 
   function isPrivateOnlySpeciesGroup() {
+    const activeGroups =
+      typeof callbacks?.getSpeciesGroups === 'function' ? callbacks.getSpeciesGroups() : null;
+    if (Array.isArray(activeGroups) && activeGroups.length > 0) {
+      return activeGroups.every((id) => String(id) !== '8');
+    }
     return getActiveSpeciesGroupId() !== '8';
   }
 
@@ -5030,12 +5035,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       if (hasLocation) {
         const geo = resolveSelectedSiteGeo();
         const privateOnly = isPrivateOnlySpeciesGroup();
-        const siteColor = privateOnly ? '#eab308' : resolveSiteColor(geo);
+        const isKnownPublic = Boolean(geo?.isSite && !geo?.isMine && !geo?.isPrivate);
+        const siteColor = (privateOnly && !isKnownPublic) ? '#eab308' : resolveSiteColor(geo);
         locPinned.style.setProperty('--felt-pinned-site-color', siteColor);
         const pinnedNameEl = locPinned.querySelector('#loc-pinned-name');
         if (pinnedNameEl) {
           const isPrivate = Boolean(
-            privateOnly ||
+            (privateOnly && !isKnownPublic) ||
             geo?.isPrivate ||
             appState.currentPlaceCoords?.isPrivate,
           );
@@ -5444,7 +5450,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       const opt = dom.genderSelect
         ? Array.from(dom.genderSelect.options).find((o) => o.value === val)
         : null;
-      const shouldHide = hasPopulatedGenders ? !opt : isPrivateOnlySpeciesGroup();
+      const shouldHide = hasPopulatedGenders ? !opt : (getActiveSpeciesGroupId() !== '8');
       btn.hidden = shouldHide;
       if (!shouldHide) visibleGenderCount += 1;
       const active = !shouldHide && genderVal === val;
@@ -6669,6 +6675,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (appState.selectedSpecies && dom.input) {
       dom.input.value = speciesDisplayName(appState.selectedSpecies);
     }
+    syncAll();
+  });
+  document.addEventListener('speciesgroup:switched', () => {
+    if (!card.isConnected) return;
     syncAll();
   });
   document.addEventListener('obs:utkast-gjenopprettet', () => {

@@ -13,6 +13,7 @@ import {
   getCachedPrivateSites,
   loadSpeciesGroupsIndex,
   loadSpeciesGroupLists,
+  preloadSpeciesGroupLists,
   hasActiveAoLogin,
 } from './api.js';
 import {
@@ -84,7 +85,12 @@ import {
 } from './offline-db.js';
 import { hentAoMeldinger, totalAoMeldinger } from './ao-messages.js';
 import { checkRarity } from './rarity.js';
-import { fyllArtsgruppeSkjema, artsgruppeVisningsnavn } from './gruppe-skjema.js';
+import {
+  byttAktivArtsgruppe,
+  fyllArtsgruppeSkjema,
+  artsgruppeVisningsnavn,
+  normaliserArtsgruppeLister,
+} from './gruppe-skjema.js';
 import { initArtsgruppeVelger, urlForArtsgruppe } from './species-group-nav.js';
 import { getActiveSearchGroupIds } from './species-group-prefs.js';
 import { initTale } from './tale.js';
@@ -239,6 +245,10 @@ function erValgtLokalitetPrivat() {
 
 function oppdaterPrivatLokalitetVarsel() {
   if (!dom.privateSiteNotice) return;
+  if (String(appState.selectedSpeciesGroup || '') === '8') {
+    dom.privateSiteNotice.style.display = 'none';
+    return;
+  }
   const nn = isNynorsk();
   const gruppeNavn = artsgruppeVisningsnavn(appState.groupMeta, nn);
   dom.privateSiteNotice.textContent = t('species_group.private_only_notice', { name: gruppeNavn });
@@ -532,6 +542,21 @@ function getCallbacks() {
   return {
     getSpeciesGroup: () => appState.selectedSpeciesGroup,
     getSpeciesGroups: () => getActiveSearchGroupIds(appState.selectedSpeciesGroup, appState.enabledSpeciesGroups),
+    onSpeciesGroupSwitch: (newGroupId) => byttAktivArtsgruppe(newGroupId, appState, dom, {
+      commitFn: commitFromActivity,
+      updateSectionStates: () => updateSectionStates(appState, dom),
+      afterSwitch: (_gid, meta) => {
+        const nn = isNynorsk();
+        const gruppeNavn = artsgruppeVisningsnavn(meta, nn);
+        appState.searchPlaceholder = t('species_group.search_placeholder_generic', { name: gruppeNavn.toLowerCase() });
+        document.title = `Kryss – ${gruppeNavn}`;
+        const obsLegend = document.getElementById('obs-section-legend');
+        if (obsLegend) {
+          obsLegend.textContent = t('species_group.register_legend', { icon: meta?.icon || '🌿', name: gruppeNavn.toLowerCase() });
+        }
+        oppdaterPrivatLokalitetVarsel();
+      },
+    }),
     updateStatus: (mode, text, html) => setStatus(dom.statusDot, dom.statusText, mode, text, html),
     updateLocationStatus: (mode, text) => setLocationStatus(dom.locDot, dom.locText, mode, text),
     renderResults: () => renderResults(appState, dom),
@@ -547,7 +572,7 @@ function getCallbacks() {
 }
 
 function commitFromActivity() {
-  if (!erValgtLokalitetPrivat()) {
+  if (String(appState.selectedSpeciesGroup || '') !== '8' && !erValgtLokalitetPrivat()) {
     expandLocation();
     oppdaterPrivatLokalitetVarsel();
     showToast(dom.privateSiteNotice ? dom.privateSiteNotice.textContent : t('index.species_group.private_site_toast'), {
@@ -834,6 +859,9 @@ function setupEventListeners() {
   }
 
   document.addEventListener('species-groups:changed', () => {
+    preloadSpeciesGroupLists(
+      getActiveSearchGroupIds(appState.selectedSpeciesGroup, appState.enabledSpeciesGroups)
+    ).catch(() => {});
     if (dom.input && dom.input.value.trim() && !appState.selectedSpecies) {
       fetchResults(dom.input.value, appState, dom, callbacks);
     }
@@ -1102,9 +1130,13 @@ async function init() {
     iconEl: document.getElementById('species-group-icon'),
   });
   appState.enabledSpeciesGroups = enabledGroups;
+  preloadSpeciesGroupLists(
+    getActiveSearchGroupIds(appState.selectedSpeciesGroup, appState.enabledSpeciesGroups)
+  ).catch(() => {});
 
-  // Fyll datadrevet skjema for valgt artsgruppe
-  const lister = await loadSpeciesGroupLists(appState.selectedSpeciesGroup);
+  // Fyll datadrevet skjema for vald artsgruppe
+  const rawLister = await loadSpeciesGroupLists(appState.selectedSpeciesGroup);
+  const lister = normaliserArtsgruppeLister(appState.selectedSpeciesGroup, rawLister);
   appState.groupLists = lister;
   fyllArtsgruppeSkjema(lister, {
     activitySelect: dom.activitySelect,

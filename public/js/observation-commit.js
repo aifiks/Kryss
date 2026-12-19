@@ -335,9 +335,12 @@ export function commitObservation(state, dom, callbacks) {
     dom.countInput.disabled = false; // Hold aktivert så bruker kan endre antall
   }
 
-  // Lagre sist valgt aktivitet for gjenbruk
+  // Lagre sist valde aktivitet per artsgruppe for gjenbruk
   if (dom.activitySelect && activity) {
-    localStorage.setItem('lastActivity', activity);
+    localStorage.setItem(`lastActivity_${speciesGroupId}`, activity);
+    if (speciesGroupId === 8) {
+      localStorage.setItem('lastActivity', activity);
+    }
   }
 
   if (dom.activitySelect) {
