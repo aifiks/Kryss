@@ -1065,6 +1065,26 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     showMiniMapToast(entry.name);
   }
 
+  // Sørg for at polygonringen går moturs (CCW) på skjermen (positivt forteikna
+  // areal i (lon, lat)-planet), slik at CSS-animasjonen stroke-dashoffset: 0 → +16px
+  // alltid flyttar den stipla linja medurs — likt som L.circle-radiussirklar.
+  function ensureCounterClockwiseRing(latlngs) {
+    if (!Array.isArray(latlngs) || latlngs.length < 3) return latlngs;
+    const lat0 = latlngs[0][0];
+    const lon0 = latlngs[0][1];
+    let area2 = 0;
+    for (let i = 0; i < latlngs.length; i += 1) {
+      const a = latlngs[i];
+      const b = latlngs[(i + 1) % latlngs.length];
+      const ax = a[1] - lon0;
+      const ay = a[0] - lat0;
+      const bx = b[1] - lon0;
+      const by = b[0] - lat0;
+      area2 += ax * by - bx * ay;
+    }
+    return area2 < 0 ? latlngs.slice().reverse() : latlngs;
+  }
+
   function polygonAreaApprox(coords) {
     if (!Array.isArray(coords) || coords.length < 3) return 0;
     let minLat = Infinity;
@@ -1376,8 +1396,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           boundsToFit = addedPoly.getBounds();
         }
 
-        // Stipla høgkontrast-linje som rører seg langs yttergrensa oppå den mørke kanten
-        const march = L.polygon(latlngs, {
+        // Stipla høgkontrast-linje som alltid rører seg medurs langs yttergrensa
+        const march = L.polygon(ensureCounterClockwiseRing(latlngs), {
           color: '#ffffff',
           weight: 2,
           opacity: 0.95,
@@ -2645,7 +2665,81 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       </div>
     </div>
   `;
-  obsSection.prepend(cockpitGrid);
+  const cockpitScrollWrap = document.createElement('div');
+  cockpitScrollWrap.className = 'felt-cockpit-scroll-wrap';
+  cockpitScrollWrap.id = 'felt-cockpit-scroll-wrap';
+  const cockpitScrollTrack = document.createElement('div');
+  cockpitScrollTrack.className = 'felt-cockpit-scroll-track';
+  cockpitScrollTrack.id = 'felt-cockpit-scroll-track';
+  cockpitScrollTrack.setAttribute('aria-hidden', 'true');
+  cockpitScrollTrack.hidden = true;
+  const cockpitScrollThumb = document.createElement('div');
+  cockpitScrollThumb.className = 'felt-cockpit-scroll-thumb';
+  cockpitScrollThumb.id = 'felt-cockpit-scroll-thumb';
+  cockpitScrollTrack.appendChild(cockpitScrollThumb);
+  cockpitScrollWrap.appendChild(cockpitGrid);
+  cockpitScrollWrap.appendChild(cockpitScrollTrack);
+  obsSection.prepend(cockpitScrollWrap);
+
+  const COCKPIT_SCROLL_TOLERANCE_PX = 2;
+
+  function syncCockpitScrollIndicator() {
+    const clientH = cockpitGrid.clientHeight || 0;
+    const scrollH = cockpitGrid.scrollHeight || 0;
+    const scrollTop = cockpitGrid.scrollTop || 0;
+    const ekstra = scrollH - clientH;
+    const mer = clientH > 0 && ekstra > COCKPIT_SCROLL_TOLERANCE_PX;
+    const merOppe = mer && scrollTop > COCKPIT_SCROLL_TOLERANCE_PX;
+    const merNede = mer && scrollTop < ekstra - COCKPIT_SCROLL_TOLERANCE_PX;
+
+    if (cockpitGrid.hasAttribute('data-mer-oppe') !== merOppe) {
+      cockpitGrid.toggleAttribute('data-mer-oppe', merOppe);
+    }
+    if (cockpitGrid.hasAttribute('data-mer-nede') !== merNede) {
+      cockpitGrid.toggleAttribute('data-mer-nede', merNede);
+    }
+    if (cockpitScrollTrack.hidden !== !mer) {
+      cockpitScrollTrack.hidden = !mer;
+    }
+    if (!mer) return;
+
+    const maxScroll = Math.max(1, ekstra);
+    const ratio = Math.max(0.18, Math.min(1, clientH / scrollH));
+    const heightPct = ratio * 100;
+    const progress = Math.max(0, Math.min(1, scrollTop / maxScroll));
+    const topPct = progress * (100 - heightPct);
+    cockpitScrollThumb.style.height = `${heightPct.toFixed(2)}%`;
+    cockpitScrollThumb.style.top = `${topPct.toFixed(2)}%`;
+  }
+
+  let cockpitScrollRaf = 0;
+  function scheduleCockpitScrollIndicator() {
+    if (typeof requestAnimationFrame !== 'function') {
+      syncCockpitScrollIndicator();
+      return;
+    }
+    if (cockpitScrollRaf) cancelAnimationFrame(cockpitScrollRaf);
+    cockpitScrollRaf = requestAnimationFrame(() => {
+      cockpitScrollRaf = 0;
+      syncCockpitScrollIndicator();
+    });
+  }
+
+  cockpitGrid.addEventListener('scroll', syncCockpitScrollIndicator, { passive: true });
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(scheduleCockpitScrollIndicator).observe(cockpitGrid);
+  } else if (typeof window !== 'undefined') {
+    window.addEventListener('resize', scheduleCockpitScrollIndicator);
+  }
+  if (typeof MutationObserver === 'function') {
+    const rarityWarningEl = dom.rarityWarning || document.getElementById('rarity-warning');
+    if (rarityWarningEl) {
+      new MutationObserver(scheduleCockpitScrollIndicator).observe(rarityWarningEl, {
+        attributes: true,
+        attributeFilter: ['style', 'class', 'data-rarity-level'],
+      });
+    }
+  }
 
   const countCockpit = cockpitGrid.querySelector('#felt-count-cockpit');
   const countTitle = cockpitGrid.querySelector('#felt-count-title');
@@ -5614,6 +5708,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     syncCountUI();
     syncActivityUI();
     syncAttributesAndRail();
+    syncCockpitScrollIndicator();
   }
 
   // ------------------------------------------------------------------

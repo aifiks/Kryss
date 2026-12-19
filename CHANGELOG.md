@@ -1,5 +1,13 @@
 # Endringslogg – Kryss
 
+## [0.27.10] - 2026-12-19
+### Retta
+- **Retning på stipla polygonlinje:** Alle valde polygonlokalitetar på minikartet får no normalisert punktrekkjefølgje slik at den stipla linja alltid går medurs (likt som radiussirklar), uavhengig av korleis polygonet er lagra.
+
+## [0.27.9] - 2026-12-19
+### Lagt til
+- **Fade og rulleindikator i kokpit:** Når skjemaet blir skubba ned (til dømes av sjeldenheitsvarsel), viser nedste og øvste kant ein tydeleg fade og ein smal rulleindikator på høgre sida.
+
 ## [0.27.8] - 2026-12-19
 ### Retta
 - **Automatisk artsgruppebyte ved fleirvalsøk:** Når fleirval av artsgrupper er på og du vel ein art frå ei anna gruppe enn den gjeldande i toppmenyen (t.d. paddetorsk eller spiss fleinsopp), blir aktiv artsgruppe, aktivitetskategoriar, skjemafelt, snøggknappar og artsgruppeikon i toppmenyen no oppdaterte automatisk til rett artsgruppe.
