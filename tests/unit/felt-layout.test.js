@@ -1413,9 +1413,15 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       expect(zoomInMock).toHaveBeenCalledTimes(1);
       expect(zoomOutMock).toHaveBeenCalledTimes(1);
 
-      // Når polygonlokalitet er valt: heile polygonet pulserer (halo + pulse), og INGEN senterprikk/sonar
+      // Når polygonlokalitet er valt: heile polygonet pulserer (halo + pulse) og får stipla høgkontrast-linje, og INGEN senterprikk/sonar
       expect(polygonRecords.some((p) => p.opts?.className === 'felt-site-polygon-pulse')).toBe(true);
       expect(polygonRecords.some((p) => p.opts?.className === 'felt-site-polygon-halo')).toBe(true);
+      const marchPoly = polygonRecords.find((p) => p.opts?.className === 'felt-site-polygon-march');
+      expect(marchPoly).toBeDefined();
+      expect(marchPoly?.opts?.fill).toBe(false);
+      expect(marchPoly?.opts?.color).toBe('#ffffff');
+      expect(marchPoly?.opts?.dashArray).toBe('8 8');
+      expect(marchPoly?.opts?.interactive).toBe(false);
       expect(divIconMock).not.toHaveBeenCalled();
       expect(circleMarkerRecords.some((c) => c.opts?.className === 'felt-site-dot-pulse')).toBe(false);
 
@@ -1624,24 +1630,33 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       await Promise.resolve();
       await Promise.resolve();
 
-      // Z-index rekkefølge: radius < polygon < punkt < bruker
+      // Z-index rekkefølge: radius < polygon < punkt < valt lokalitet < bruker
       expect(panes.miniMapRadiusPane.style.zIndex).toBeLessThan(panes.miniMapPolygonPane.style.zIndex);
       expect(panes.miniMapPolygonPane.style.zIndex).toBeLessThan(panes.miniMapPointPane.style.zIndex);
-      expect(panes.miniMapPointPane.style.zIndex).toBeLessThan(panes.miniMapUserPane.style.zIndex);
+      expect(panes.miniMapPointPane.style.zIndex).toBeLessThan(panes.miniMapSelectedPane.style.zIndex);
+      expect(panes.miniMapSelectedPane.style.zIndex).toBeLessThan(panes.miniMapUserPane.style.zIndex);
 
-      // Radius-sirkler tegnes størst først i miniMapRadiusPane, og valgt radius har interactive: false
+      // Radius-sirkler tegnes størst først i miniMapRadiusPane, og valgt radius ligger øverst i miniMapSelectedPane med interactive: false
       const otherRadii = circleRecords.filter((c) => c.opts?.className === 'felt-mini-map-site-radius');
       expect(otherRadii.map((c) => c.opts.radius)).toEqual([500, 150]);
       expect(otherRadii.every((c) => c.opts.pane === 'miniMapRadiusPane')).toBe(true);
 
       const selectedRadiusHalo = circleRecords.find((c) => c.opts?.className === 'felt-site-radius-halo');
       expect(selectedRadiusHalo).toBeDefined();
-      expect(selectedRadiusHalo.opts.pane).toBe('miniMapRadiusPane');
+      expect(selectedRadiusHalo.opts.pane).toBe('miniMapSelectedPane');
       expect(selectedRadiusHalo.opts.interactive).toBe(false);
 
       const selectedRadius = circleRecords.find((c) => c.opts?.className === 'felt-site-shape-pulse');
-      expect(selectedRadius.opts.pane).toBe('miniMapRadiusPane');
+      expect(selectedRadius.opts.pane).toBe('miniMapSelectedPane');
       expect(selectedRadius.opts.interactive).toBe(false);
+
+      const selectedRadiusMarch = circleRecords.find((c) => c.opts?.className === 'felt-site-radius-march');
+      expect(selectedRadiusMarch).toBeDefined();
+      expect(selectedRadiusMarch.opts.pane).toBe('miniMapSelectedPane');
+      expect(selectedRadiusMarch.opts.fill).toBe(false);
+      expect(selectedRadiusMarch.opts.color).toBe('#ffffff');
+      expect(selectedRadiusMarch.opts.dashArray).toBe('8 8');
+      expect(selectedRadiusMarch.opts.interactive).toBe(false);
 
       // Polygoner tegnes størst først i miniMapPolygonPane
       const otherPolys = polygonRecords.filter((p) => p.opts?.className === 'felt-mini-map-site-poly');
@@ -1671,6 +1686,8 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(css).toContain('felt-site-radius-halo-pulse-yellow');
     expect(css).toMatch(/\.felt-site-polygon-pulse\s*\{[^}]*2\.2s/);
     expect(css).toMatch(/\.felt-site-polygon-halo\s*\{[^}]*2\.2s/);
+    expect(css).toMatch(/\.felt-site-polygon-march,[\s\S]*?\.felt-site-radius-march\s*\{[^}]*2\.2s[^}]*infinite/);
+    expect(css).toMatch(/@keyframes felt-site-polygon-march\s*\{[\s\S]*?stroke-dashoffset:\s*16px;/);
     expect(css).toMatch(/body\.layout-tommel\.page-report\s+#loc-pinned\s+\.loc-pinned-map-btn[\s\S]*?display:\s*none\s*!important;/);
     expect(css).toMatch(/body\.layout-tommel\.page-report\s+#loc-pinned\s+\.loc-change-btn[\s\S]*?display:\s*none\s*!important;/);
     expect(css).toMatch(/\.felt-gender-svg[\s\S]*?stroke-width:\s*2\.5;/);

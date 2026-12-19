@@ -1084,6 +1084,7 @@ body.layout-tommel.page-report .felt-mini-map-site-radius {
 body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-miniMapRadiusPane-pane,
 body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-miniMapPolygonPane-pane,
 body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-miniMapPointPane-pane,
+body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-miniMapSelectedPane-pane,
 body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-miniMapUserPane-pane,
 body.layout-tommel.page-report .felt-mini-map-canvas .leaflet-miniMapUserPane-pane svg {
   pointer-events: none !important;
@@ -1238,6 +1239,11 @@ body.layout-tommel.page-report .felt-mini-map-card[data-site-color="#eab308"] .f
   animation-name: felt-site-polygon-halo-pulse-yellow;
 }
 
+body.layout-tommel.page-report .felt-site-polygon-march,
+body.layout-tommel.page-report .felt-site-radius-march {
+  animation: felt-site-polygon-march 2.2s linear infinite;
+}
+
 @keyframes felt-site-sonar {
   0% {
     transform: scale(0.3);
@@ -1366,6 +1372,15 @@ body.layout-tommel.page-report .felt-mini-map-card[data-site-color="#eab308"] .f
   }
 }
 
+@keyframes felt-site-polygon-march {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 16px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   body.layout-tommel.page-report .felt-site-pulse-ring::before,
   body.layout-tommel.page-report .felt-site-pulse-ring::after,
@@ -1373,7 +1388,9 @@ body.layout-tommel.page-report .felt-mini-map-card[data-site-color="#eab308"] .f
   body.layout-tommel.page-report .felt-site-shape-pulse,
   body.layout-tommel.page-report .felt-site-radius-halo,
   body.layout-tommel.page-report .felt-site-polygon-pulse,
-  body.layout-tommel.page-report .felt-site-polygon-halo {
+  body.layout-tommel.page-report .felt-site-polygon-halo,
+  body.layout-tommel.page-report .felt-site-polygon-march,
+  body.layout-tommel.page-report .felt-site-radius-march {
     animation: none;
   }
 }

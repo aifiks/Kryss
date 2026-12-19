@@ -1300,9 +1300,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   function applyMiniMapView(L, geo, { forceCenter = false, animate = false } = {}) {
     if (!miniMap || !L || !geo) return;
     const accent = resolveSiteColor(geo);
-    const radiusPaneOpts = hasMiniMapPanes ? { pane: 'miniMapRadiusPane' } : {};
-    const polygonPaneOpts = hasMiniMapPanes ? { pane: 'miniMapPolygonPane' } : {};
-    const pointPaneOpts = hasMiniMapPanes ? { pane: 'miniMapPointPane' } : {};
+    const selectedPaneOpts = hasMiniMapPanes ? { pane: 'miniMapSelectedPane' } : {};
     const key = [
       geo.isSite ? '1' : '0',
       geo.name || '',
@@ -1337,7 +1335,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           }),
           interactive: false,
           keyboard: false,
-          ...pointPaneOpts,
+          ...selectedPaneOpts,
         }).addTo(miniMapSiteLayer);
       };
 
@@ -1349,7 +1347,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           : [];
 
       if (latlngs.length >= 3 && typeof L.polygon === 'function') {
-        // Hele polygonlokaliteten pulserer (ytre glød + pustende fyll/kant), uten senterprikk
+        // Hele polygonlokaliteten pulserer øvst over andre lokalitetar (ytre glød + pustende fyll/kant), uten senterprikk
         const halo = L.polygon(latlngs, {
           color: yellow ? '#ca8a04' : accent,
           weight: 9,
@@ -1357,7 +1355,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           fill: false,
           interactive: false,
           className: 'felt-site-polygon-halo',
-          ...polygonPaneOpts,
+          ...selectedPaneOpts,
         });
         if (halo && typeof halo.addTo === 'function') {
           halo.addTo(miniMapSiteLayer);
@@ -1365,17 +1363,34 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
         const poly = L.polygon(latlngs, {
           color: strokeColor,
-          weight: 2.5,
-          opacity: 0.88,
+          weight: 3,
+          opacity: 0.9,
           fillColor: accent,
           fillOpacity: yellow ? 0.24 : 0.16,
           interactive: false,
           className: 'felt-site-polygon-pulse',
-          ...polygonPaneOpts,
+          ...selectedPaneOpts,
         });
         const addedPoly = poly && typeof poly.addTo === 'function' ? (poly.addTo(miniMapSiteLayer) || poly) : poly;
         if (addedPoly && typeof addedPoly.getBounds === 'function') {
           boundsToFit = addedPoly.getBounds();
+        }
+
+        // Stipla høgkontrast-linje som rører seg langs yttergrensa oppå den mørke kanten
+        const march = L.polygon(latlngs, {
+          color: '#ffffff',
+          weight: 2,
+          opacity: 0.95,
+          dashArray: '8 8',
+          lineCap: 'butt',
+          lineJoin: 'round',
+          fill: false,
+          interactive: false,
+          className: 'felt-site-polygon-march',
+          ...selectedPaneOpts,
+        });
+        if (march && typeof march.addTo === 'function') {
+          march.addTo(miniMapSiteLayer);
         }
       } else {
         if (geo.acc && geo.acc > 0 && typeof L.circle === 'function') {
@@ -1388,7 +1403,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
             fill: false,
             interactive: false,
             className: 'felt-site-radius-halo',
-            ...radiusPaneOpts,
+            ...selectedPaneOpts,
           });
           if (radiusHalo && typeof radiusHalo.addTo === 'function') {
             radiusHalo.addTo(miniMapSiteLayer);
@@ -1397,15 +1412,32 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           L.circle([geo.lat, geo.lon], {
             radius: geo.acc,
             color: strokeColor,
-            weight: yellow ? 2.5 : 2.2,
-            opacity: 0.86,
-            dashArray: '5 5',
+            weight: 3,
+            opacity: 0.9,
             fillColor: accent,
             fillOpacity: 0,
             interactive: false,
             className: 'felt-site-shape-pulse',
-            ...radiusPaneOpts,
+            ...selectedPaneOpts,
           }).addTo(miniMapSiteLayer);
+
+          // Stipla høgkontrast-linje som rører seg langs periferien til radiussirkelen
+          const radiusMarch = L.circle([geo.lat, geo.lon], {
+            radius: geo.acc,
+            color: '#ffffff',
+            weight: 2,
+            opacity: 0.95,
+            dashArray: '8 8',
+            lineCap: 'butt',
+            lineJoin: 'round',
+            fill: false,
+            interactive: false,
+            className: 'felt-site-radius-march',
+            ...selectedPaneOpts,
+          });
+          if (radiusMarch && typeof radiusMarch.addTo === 'function') {
+            radiusMarch.addTo(miniMapSiteLayer);
+          }
         }
         addPulseMarker();
         L.circleMarker([geo.lat, geo.lon], {
@@ -1415,7 +1447,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           fillOpacity: 1,
           interactive: false,
           className: 'felt-site-dot-pulse',
-          ...pointPaneOpts,
+          ...selectedPaneOpts,
         }).addTo(miniMapSiteLayer);
       }
     }
@@ -1922,6 +1954,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           if (ptPane) {
             ptPane.style.zIndex = 425;
             ptPane.style.pointerEvents = 'none';
+          }
+          const selPane = miniMap.createPane('miniMapSelectedPane');
+          if (selPane) {
+            selPane.style.zIndex = 430;
+            selPane.style.pointerEvents = 'none';
           }
           const uPane = miniMap.createPane('miniMapUserPane');
           if (uPane) {
