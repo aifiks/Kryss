@@ -18,7 +18,7 @@ import {
   OFFLINE_ZOOM_LEVELS,
   MAX_TILE_BATCH_SIZE,
   KARTVERKET_TOPO_URL_TEMPLATE,
-} from './offline-area.js?v=v1.75.5';
+} from './offline-area.js?v=0.26.0';
 import { haversine } from './utils.js';
 
 export const OFFLINE_DB_NAME = 'kryss_offline_db';

@@ -33,7 +33,7 @@ def _lag_minirepo(root: Path, version: str = "0.24.1", cache_num: int = 459) -> 
         encoding="utf-8",
     )
     (root / "public" / "style.css").write_text(
-        f"@import url('css/1-tokens.css?v=v1.59.4');\n@import url('css/8-felt-layout.css?v={version}');\n",
+        f"@import url('css/1-tokens.css?v={version}');\n@import url('css/8-felt-layout.css?v={version}');\n",
         encoding="utf-8",
     )
     (root / "public" / "index.html").write_text(
@@ -63,6 +63,16 @@ def _lag_minirepo(root: Path, version: str = "0.24.1", cache_num: int = 459) -> 
     )
     (data_dir / "stor.json").write_text(
         f'{{"ikke_ror": "?v={version}"}}\n',
+        encoding="utf-8",
+    )
+    unit_dir = root / "tests" / "unit"
+    unit_dir.mkdir(parents=True)
+    (unit_dir / "eksempel.test.js").write_text(
+        f"vi.mock('../../public/js/api.js?v={version}', () => ({{}}));\n",
+        encoding="utf-8",
+    )
+    (unit_dir / "versioning.test.js").write_text(
+        f"expect(doc).not.toContain('?v={version}');\n",
         encoding="utf-8",
     )
     (root / "CHANGELOG.md").write_text(
@@ -108,9 +118,10 @@ def test_apply_bump_oppdaterer_alle_filer_sw_og_endringslogg(tmp_path: Path) -> 
     assert res["sw_cache_change"] == "kryss-v459 → kryss-v460"
     assert check_sync(tmp_path) == []
 
-    # Ikkje rør public/data/ eller gamle v1.59.4-strengar
+    # Ikkje rør public/data/ eller versioning.test.js, men oppdater tests/unit/*.test.js
     assert (tmp_path / "public" / "data" / "stor.json").read_text(encoding="utf-8") == '{"ikke_ror": "?v=0.24.1"}\n'
-    assert "v1.59.4" in (tmp_path / "public" / "style.css").read_text(encoding="utf-8")
+    assert "api.js?v=0.24.2" in (tmp_path / "tests" / "unit" / "eksempel.test.js").read_text(encoding="utf-8")
+    assert "0.24.1" in (tmp_path / "tests" / "unit" / "versioning.test.js").read_text(encoding="utf-8")
     assert "kryss-v460" in (tmp_path / "public" / "sw.js").read_text(encoding="utf-8")
 
     md = (tmp_path / "CHANGELOG.md").read_text(encoding="utf-8")
@@ -141,6 +152,22 @@ def test_check_finn_avvik_og_samt_atvarsel(tmp_path: Path, capsys: pytest.Captur
     )
     assert main(["--root", str(tmp_path), "--check"]) == 1
     assert "version.js" in capsys.readouterr().err
+
+    _lag_minirepo(tmp_path)
+    (tmp_path / "public" / "style.css").write_text(
+        "@import url('css/1-tokens.css?v=v1.59.4');\n@import url('css/8-felt-layout.css?v=0.24.1');\n",
+        encoding="utf-8",
+    )
+    problems = check_sync(tmp_path)
+    assert any("style.css" in p and "v1.59.4" in p for p in problems)
+
+    _lag_minirepo(tmp_path)
+    (tmp_path / "tests" / "unit" / "eksempel.test.js").write_text(
+        "vi.mock('../../public/js/api.js?v=0.24.0', () => ({}));\n",
+        encoding="utf-8",
+    )
+    problems = check_sync(tmp_path)
+    assert any("eksempel.test.js" in p and "0.24.0" in p for p in problems)
 
     _lag_minirepo(tmp_path)
     res = apply_bump(tmp_path, "patch", added=["Lagt til kart samt liste."])

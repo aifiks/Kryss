@@ -11,11 +11,11 @@
 import {
   KARTVERKET_TOPO_URL_TEMPLATE,
   MAP_TILE_CACHE_NAME,
-} from './offline-area.js?v=v1.75.5';
+} from './offline-area.js?v=0.26.0';
 import {
   getNetworkMode,
   isOfflineMode,
-} from './offline-db.js?v=v1.75.5';
+} from './offline-db.js?v=0.26.0';
 
 export { KARTVERKET_TOPO_URL_TEMPLATE, MAP_TILE_CACHE_NAME };
 
@@ -389,6 +389,39 @@ export function clearFallbackTileMemo() {
   decodedTileImages.clear();
 }
 
+export const TILE_NETWORK_TIMEOUT_MS = 3500;
+
+let tileLoadGeneration = 0;
+const pendingTiles = new Set();
+
+function isExternalHttpUrl(src) {
+  return typeof src === 'string' && /^https?:\/\//i.test(src);
+}
+
+/**
+ * Avbryt alle aktive/ventande nettverks- og cache-oppslag for kartfliser.
+ * Brukast ved byte av nettverksmodus (t.d. hybrid → offline) utan omstart.
+ */
+export function cancelAllPendingTileLoads() {
+  tileLoadGeneration += 1;
+  pendingTiles.forEach((tile) => {
+    if (!tile) return;
+    tile._kryssCancelled = true;
+    if (typeof tile._kryssAttemptCleanup === 'function') {
+      tile._kryssAttemptCleanup();
+    }
+    if (typeof tile._kryssRevoke === 'function') {
+      tile._kryssRevoke();
+    }
+    if (typeof tile.removeAttribute === 'function') {
+      tile.removeAttribute('src');
+    } else {
+      tile.src = '';
+    }
+  });
+  pendingTiles.clear();
+}
+
 /**
  * Lag et Leaflet TileLayer som bruker Cache API (MAP_TILE_CACHE_NAME) og
  * over-/underzooming i hybrid- og offline-modus — nøyaktig som hovedkartet.
@@ -398,19 +431,10 @@ export function clearFallbackTileMemo() {
  */
 export function createCachedTileLayer(L, urlTemplate, options = {}, hooks = {}) {
   const onTileResult = typeof hooks.onTileResult === 'function' ? hooks.onTileResult : null;
-
-  const settFlisKilde = (tile, src) => {
-    if (tile._kryssCancelled) return;
-    if (onTileResult) {
-      if (src === BLANK_TILE_DATA_URL) {
-        onTileResult(false);
-      } else {
-        tile.addEventListener('load', () => onTileResult(true), { once: true });
-        tile.addEventListener('error', () => onTileResult(false), { once: true });
-      }
-    }
-    tile.src = src;
-  };
+  const networkTimeoutMs =
+    typeof hooks.networkTimeoutMs === 'number' && hooks.networkTimeoutMs >= 0
+      ? hooks.networkTimeoutMs
+      : TILE_NETWORK_TIMEOUT_MS;
 
   if (!L || !L.TileLayer || typeof L.TileLayer.extend !== 'function') {
     return L && typeof L.tileLayer === 'function' ? L.tileLayer(urlTemplate, options) : null;
@@ -421,6 +445,10 @@ export function createCachedTileLayer(L, urlTemplate, options = {}, hooks = {}) 
       const t = e && e.tile;
       if (!t) return;
       t._kryssCancelled = true;
+      if (typeof t._kryssAttemptCleanup === 'function') {
+        t._kryssAttemptCleanup();
+      }
+      pendingTiles.delete(t);
       if (typeof t._kryssRevoke === 'function') {
         t._kryssRevoke();
       }
@@ -432,36 +460,136 @@ export function createCachedTileLayer(L, urlTemplate, options = {}, hooks = {}) 
         this.on('tileunload', this._handleKryssTileUnload, this);
       }
 
+      const layer = this;
+      const myGeneration = tileLoadGeneration;
       const tile = document.createElement('img');
       tile._kryssCancelled = false;
-      L.DomEvent.on(tile, 'load', L.Util.bind(this._tileOnLoad, this, done, tile));
-      L.DomEvent.on(tile, 'error', L.Util.bind(this._tileOnError, this, done, tile));
-
-      if (this.options.crossOrigin || this.options.crossOrigin === '') {
-        tile.crossOrigin = this.options.crossOrigin === true ? '' : this.options.crossOrigin;
-      }
       tile.alt = '';
       tile.setAttribute('role', 'presentation');
+
+      const isCancelled = () => Boolean(tile._kryssCancelled || myGeneration !== tileLoadGeneration);
+
+      const applyCrossOriginForSrc = (src) => {
+        if (layer.options.crossOrigin || layer.options.crossOrigin === '') {
+          if (isExternalHttpUrl(src)) {
+            tile.crossOrigin = layer.options.crossOrigin === true ? '' : layer.options.crossOrigin;
+          } else if (typeof tile.removeAttribute === 'function') {
+            tile.removeAttribute('crossorigin');
+          } else {
+            tile.crossOrigin = null;
+          }
+        }
+      };
+
+      const finishTileLoad = () => {
+        pendingTiles.delete(tile);
+        if (typeof layer._tileOnLoad === 'function') {
+          layer._tileOnLoad(done, tile);
+        }
+      };
+
+      const finishTileError = (err) => {
+        pendingTiles.delete(tile);
+        if (typeof layer._tileOnError === 'function') {
+          layer._tileOnError(done, tile, err);
+        }
+      };
+
+      const settFlisKilde = (src, { onNetworkFail = null, timeoutMs = 0 } = {}) => {
+        if (isCancelled()) return;
+        if (typeof tile._kryssAttemptCleanup === 'function') {
+          tile._kryssAttemptCleanup();
+        }
+
+        let settled = false;
+        let timer = null;
+
+        const cleanup = () => {
+          if (timer !== null) {
+            clearTimeout(timer);
+            timer = null;
+          }
+          tile.removeEventListener('load', onLoad);
+          tile.removeEventListener('error', onError);
+          if (tile._kryssAttemptCleanup === cleanup) {
+            tile._kryssAttemptCleanup = null;
+          }
+        };
+
+        const handleFallback = () => {
+          if (settled || isCancelled()) return;
+          settled = true;
+          cleanup();
+          // Rydd pågåande nettverksforsøk reint før fallback-kjelda vert sett
+          if (typeof tile.removeAttribute === 'function') {
+            tile.removeAttribute('src');
+          } else {
+            tile.src = '';
+          }
+          onNetworkFail();
+        };
+
+        const onLoad = () => {
+          if (settled || isCancelled()) return;
+          settled = true;
+          cleanup();
+          if (onTileResult) onTileResult(true);
+          finishTileLoad();
+        };
+
+        const onError = (err) => {
+          if (settled || isCancelled()) return;
+          if (typeof onNetworkFail === 'function') {
+            handleFallback();
+            return;
+          }
+          settled = true;
+          cleanup();
+          if (onTileResult) onTileResult(false);
+          finishTileError(err);
+        };
+
+        tile._kryssAttemptCleanup = cleanup;
+        applyCrossOriginForSrc(src);
+
+        if (src === BLANK_TILE_DATA_URL) {
+          pendingTiles.delete(tile);
+          if (onTileResult) onTileResult(false);
+          tile.src = src;
+          finishTileLoad();
+          return;
+        }
+
+        pendingTiles.add(tile);
+        tile.addEventListener('load', onLoad, { once: true });
+        tile.addEventListener('error', onError, { once: true });
+
+        if (timeoutMs > 0 && typeof onNetworkFail === 'function' && typeof setTimeout === 'function') {
+          timer = setTimeout(handleFallback, timeoutMs);
+        }
+
+        tile.src = src;
+      };
 
       try {
         const url = this.getTileUrl(coords);
         const mode = getNetworkMode();
         const hasCaches = typeof window !== 'undefined' && 'caches' in window && window.caches;
-        const isCancelled = () => Boolean(tile._kryssCancelled);
+        const isKartverketTopo = urlTemplate === KARTVERKET_TOPO_URL_TEMPLATE;
 
         // Prioritet når flisa skal hentes fra cachen (offline/hybrid/nettverksfeil):
         //   valgt lag → 1. Kartverket Topo → 2. OpenStreetMap → 3. Kartverket Gråtone.
         // For hvert lag prøves først eksakt flis, så over-/underzoom fra cachede nivåer,
         // før neste lag. Topo brukes altså så langt det rekker, og OSM/Gråtone fyller hullene.
-        const templatesToTry = [
+        const defaultTemplates = [
           urlTemplate,
           KARTVERKET_TOPO_URL_TEMPLATE,
           OSM_URL_TEMPLATE,
           KARTVERKET_GRAYSCALE_URL_TEMPLATE,
         ].filter((tpl, idx, arr) => arr.indexOf(tpl) === idx);
 
-        const resolveFromCache = async (cache, { skipUrl = null } = {}) => {
-          for (const tpl of templatesToTry) {
+        const resolveFromCache = async (cache, { skipUrl = null, templates = defaultTemplates } = {}) => {
+          for (const tpl of templates) {
             if (isCancelled()) return null;
             const exactUrl = buildTileUrl(tpl, coords);
             // a) Eksakt flis i dette laget (hopp over URL som alt er slått opp)
@@ -507,38 +635,47 @@ export function createCachedTileLayer(L, urlTemplate, options = {}, hooks = {}) 
           return null;
         };
 
+        const fallBackToCacheOrBlank = async (cachePromise, { skipUrl = null } = {}) => {
+          if (isCancelled()) return;
+          try {
+            const cache = await cachePromise;
+            if (isCancelled()) return;
+            if (!cache) {
+              settFlisKilde(BLANK_TILE_DATA_URL);
+              return;
+            }
+            const resolved = await resolveFromCache(cache, { skipUrl });
+            if (isCancelled()) return;
+            settFlisKilde(resolved || BLANK_TILE_DATA_URL);
+          } catch {
+            if (!isCancelled()) settFlisKilde(BLANK_TILE_DATA_URL);
+          }
+        };
+
         // Online uten Cache API: last flisa normalt
         if (!hasCaches) {
-          settFlisKilde(tile, url);
+          settFlisKilde(url);
           return tile;
         }
 
         // Online-modus: last ferskeste flis fra nettverket først; fall tilbake til
-        // nedlastet offline-cache hvis nettverket svikter (f.eks. manglende dekning).
+        // nedlastet offline-cache ved feil eller timeout («lie-fi»).
         if (mode === 'online') {
-          tile.addEventListener(
-            'error',
-            async () => {
-              if (isCancelled()) return;
-              try {
-                const cache = await window.caches.open(MAP_TILE_CACHE_NAME);
-                if (isCancelled()) return;
-                const resolved = await resolveFromCache(cache);
-                if (resolved && !isCancelled()) settFlisKilde(tile, resolved);
-              } catch {
-                // Flis forblir tom
-              }
+          settFlisKilde(url, {
+            timeoutMs: networkTimeoutMs,
+            onNetworkFail: () => {
+              fallBackToCacheOrBlank(window.caches.open(MAP_TILE_CACHE_NAME));
             },
-            { once: true },
-          );
-          settFlisKilde(tile, url);
+          });
           return tile;
         }
 
+        pendingTiles.add(tile);
         window.caches.open(MAP_TILE_CACHE_NAME).then(async (cache) => {
           if (isCancelled()) return;
-          // Hybrid: bruk lokal cache hvis eksakt flis finnes, ellers hent fra nettverk.
-          // Feiler nettverket (ingen dekning), bruk det som ligger i cachen i stedet.
+          // Hybrid: bruk lokal cache hvis eksakt flis finnes. Ved miss på eksakt URL
+          // visast cacha over-/underzoom direkte berre når Kartverket Topo er aktivt
+          // (for å unngå lappeteppe mellom OSM og Kartverket Topo).
           if (mode === 'hybrid') {
             const exactSelected = await cache.match(url);
             if (isCancelled()) return;
@@ -551,45 +688,52 @@ export function createCachedTileLayer(L, urlTemplate, options = {}, hooks = {}) 
                 }
                 if (objectUrl) {
                   attachTileBlobRevoke(tile, objectUrl);
-                  settFlisKilde(tile, objectUrl);
+                  settFlisKilde(objectUrl);
                   return;
                 }
               } else {
-                // Opakt svar kan ikkje lesast til Canvas — hent direkte frå nettverk
-                // utan å falla ned i full fallback-skann.
-                settFlisKilde(tile, url);
+                // Opakt svar kan ikkje lesast til Canvas — hent frå nettverk med timeout-fallback.
+                settFlisKilde(url, {
+                  timeoutMs: networkTimeoutMs,
+                  onNetworkFail: () => {
+                    fallBackToCacheOrBlank(Promise.resolve(cache), { skipUrl: url });
+                  },
+                });
                 return;
               }
             }
-            tile.addEventListener(
-              'error',
-              async () => {
-                if (isCancelled()) return;
-                try {
-                  const resolved = await resolveFromCache(cache, { skipUrl: url });
-                  if (resolved && !isCancelled()) settFlisKilde(tile, resolved);
-                } catch {
-                  /* flis blir stående tom */
-                }
+            if (isKartverketTopo) {
+              const topoFallback = await resolveFromCache(cache, {
+                skipUrl: url,
+                templates: [KARTVERKET_TOPO_URL_TEMPLATE],
+              });
+              if (isCancelled()) return;
+              if (topoFallback) {
+                settFlisKilde(topoFallback);
+                return;
+              }
+            }
+            settFlisKilde(url, {
+              timeoutMs: networkTimeoutMs,
+              onNetworkFail: () => {
+                fallBackToCacheOrBlank(Promise.resolve(cache), { skipUrl: url });
               },
-              { once: true },
-            );
-            settFlisKilde(tile, url);
+            });
             return;
           }
 
           // Offline-modus (cache-only): aldri nettverk. Ingenting brukbart = tom flis.
           const resolved = await resolveFromCache(cache);
           if (isCancelled()) return;
-          settFlisKilde(tile, resolved || BLANK_TILE_DATA_URL);
+          settFlisKilde(resolved || BLANK_TILE_DATA_URL);
         }).catch(() => {
           if (isCancelled()) return;
           // Cache API feilet. Offline: tom flis; ellers last normalt.
-          settFlisKilde(tile, mode === 'offline' ? BLANK_TILE_DATA_URL : url);
+          settFlisKilde(mode === 'offline' ? BLANK_TILE_DATA_URL : url);
         });
       } catch (err) {
         console.error('Kritisk feil under opptegning av flis:', err);
-        setTimeout(() => this._tileOnError(done, tile, err), 0);
+        setTimeout(() => finishTileError(err), 0);
       }
 
       return tile;

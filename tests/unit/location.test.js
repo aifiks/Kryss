@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Mock avhengigheter før import
-vi.mock('../../public/js/api.js?v=v1.75.5', () => ({
+vi.mock('../../public/js/api.js?v=0.26.0', () => ({
   fetchAoSites: vi.fn(),
   getCachedPrivateSites: vi.fn(() => []),
   ensureAoTokens: vi.fn(),
   ensureAoPrivateSites: vi.fn(),
   createAoSite: vi.fn(),
 }));
-vi.mock('../../public/js/ui.js', () => ({
+vi.mock('../../public/js/ui.js?v=0.26.0', () => ({
   setLocationStatus: vi.fn(),
   haversine: vi.fn((lat1, lon1, lat2, lon2) => {
     // Forenklet avstandsberegning for test (meter)
@@ -27,7 +27,7 @@ const localStorageMock = {
 };
 vi.stubGlobal('localStorage', localStorageMock);
 
-const { createAoSite, ensureAoTokens, getCachedPrivateSites } = await import('../../public/js/api.js?v=v1.75.5');
+const { createAoSite, ensureAoTokens, getCachedPrivateSites } = await import('../../public/js/api.js?v=0.26.0');
 const { isPrivateSite, getSiteLabel, setAoSiteSuggestions, mergeAoSitesWithPrivateCache, openMap, openMapPage, initCreateSite, initLocation } = await import('../../public/js/location.js');
 
 // ─── isPrivateSite ────────────────────────────────────────────

@@ -87,7 +87,7 @@ it('revaliderer versjonerte JS-filer på dev- og preview-verter selv ved cachetr
   const { context } = worker(fetchMock);
   const cache = await cachesMock.open(vm.runInContext('CACHE_NAME', context));
   for (const origin of ['http://localhost:3000', 'https://ais-dev-abc.run.app']) {
-    const request = new Request(`${origin}/js/i18n/nn.js?v=v1.75.5`);
+    const request = new Request(`${origin}/js/i18n/nn.js?v=0.26.0`);
     await cache.put(request, new Response('gammel i cache'));
     expect(await (await context.handleAppShellFetch(request)).text()).toBe('fersk fra server');
   }
@@ -206,10 +206,10 @@ it('omgår versjonert cache og skriver ikke tilbake når request.cache er reload
   const fetchMock = vi.fn(async () => new Response('helt fersk'));
   const { context } = worker(fetchMock);
   const cache = await cachesMock.open(vm.runInContext('CACHE_NAME', context));
-  const cachedReq = new Request('https://example.test/js/main.js?v=v1.75.5');
+  const cachedReq = new Request('https://example.test/js/main.js?v=0.26.0');
   await cache.put(cachedReq, new Response('gammel i cache'));
 
-  const reloadReq = new Request('https://example.test/js/main.js?v=v1.75.5', { cache: 'reload' });
+  const reloadReq = new Request('https://example.test/js/main.js?v=0.26.0', { cache: 'reload' });
   const resp = await context.handleAppShellFetch(reloadReq);
   expect(await resp.text()).toBe('helt fersk');
   expect(fetchMock).toHaveBeenCalledWith(reloadReq, { cache: 'reload' });
@@ -256,7 +256,7 @@ it.each(['hybrid', 'online'])('revaliderer alltid i18n-filer mot nettverket i %s
   const cache = await cachesMock.open(vm.runInContext('CACHE_NAME', context));
 
   for (const [path, query] of [
-    ['/js/i18n.js', '?v=v1.75.5'],
+    ['/js/i18n.js', '?v=0.26.0'],
     ['/js/i18n/nb.js', '?v=0.15.1'],
     ['/js/i18n/nn.js', '?v=0.15.1'],
   ]) {
@@ -305,3 +305,79 @@ it('cache-bustar i18n-ressursar ved installasjon og lagrar under reine stiar', a
   expect(await (await cache.match('/js/i18n/nn.js')).text()).toBe('fersk i18n');
 });
 
+function workerWithTimers(fetchMock) {
+  const handlers = {};
+  const context = vm.createContext({
+    self: { addEventListener: (name, fn) => { handlers[name] = fn; }, location: { origin: 'https://example.test' }, skipWaiting: vi.fn(), clients: { claim: vi.fn() } },
+    caches: cachesMock,
+    Response,
+    URL,
+    fetch: fetchMock,
+    AbortController,
+    setTimeout,
+    clearTimeout,
+  });
+  vm.runInContext(source, context);
+  return { context, handlers };
+}
+
+it('avbryt hengande kartflisførespurnad med timeout i hybrid-modus og returnerer 504', async () => {
+  vi.useFakeTimers();
+  await syncNetworkModeToServiceWorker('hybrid');
+  const fetchMock = vi.fn((_req, init) => new Promise((_resolve, reject) => {
+    init.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+  }));
+  const { context } = workerWithTimers(fetchMock);
+
+  const pending = context.handleMapTileFetch(new Request('https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/15/9512/16856.png'));
+  await vi.advanceTimersByTimeAsync(5000);
+  const resp = await pending;
+  expect(resp.status).toBe(504);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+it('avbryt hengande kartflisførespurnad med timeout i online-modus og fell tilbake til cachen', async () => {
+  vi.useFakeTimers();
+  await syncNetworkModeToServiceWorker('online');
+  const tileUrl = 'https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/15/9512/16856.png';
+  const tileCache = await cachesMock.open('kryss-kartverket-tiles-v1');
+  await tileCache.put(tileUrl, new Response('cacha kartflis', { status: 200 }));
+
+  const fetchMock = vi.fn((_req, init) => new Promise((_resolve, reject) => {
+    init.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+  }));
+  const { context } = workerWithTimers(fetchMock);
+
+  const pending = context.handleMapTileFetch(new Request(tileUrl));
+  await vi.advanceTimersByTimeAsync(5000);
+  const resp = await pending;
+  expect(await resp.text()).toBe('cacha kartflis');
+});
+
+it('avbryt hengande app-shell-førespurnad med timeout i online-modus og fell tilbake til cachen', async () => {
+  vi.useFakeTimers();
+  await syncNetworkModeToServiceWorker('online');
+  const req = new Request('https://example.test/js/main.js');
+  const appCache = await cachesMock.open('kryss-v464');
+  await appCache.put(req, new Response('cacha appfil', { status: 200 }));
+
+  const fetchMock = vi.fn((_req, init) => new Promise((_resolve, reject) => {
+    init.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+  }));
+  const { context } = workerWithTimers(fetchMock);
+
+  const pending = context.handleAppShellFetch(req);
+  await vi.advanceTimersByTimeAsync(6000);
+  const resp = await pending;
+  expect(await resp.text()).toBe('cacha appfil');
+});
+
+it('held kartfliser strengt Cache-Only i offline-modus utan nettverkskall', async () => {
+  await syncNetworkModeToServiceWorker('offline');
+  const fetchMock = vi.fn(async () => new Response('skal ikkje kallast'));
+  const { context } = workerWithTimers(fetchMock);
+
+  const resp = await context.handleMapTileFetch(new Request('https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/15/1/1.png'));
+  expect(resp.status).toBe(504);
+  expect(fetchMock).not.toHaveBeenCalled();
+});

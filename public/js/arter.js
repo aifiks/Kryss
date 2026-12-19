@@ -14,7 +14,7 @@ import {
   loadSpeciesGroupsIndex,
   loadSpeciesGroupLists,
   hasActiveAoLogin,
-} from './api.js?v=v1.75.5';
+} from './api.js?v=0.26.0';
 import {
   loadObservations,
   saveObservations,
@@ -32,36 +32,36 @@ import {
   leggTilMedobservatorer,
   isNynorsk,
   speciesDisplayName,
-} from './storage.js?v=0.15.1';
+} from './storage.js?v=0.26.0';
 import {
   setStatus,
   setLocationStatus,
   showToast,
   showOfflineNotAvailableDialog,
   MODE_SPLASH_DURATION_MS,
-} from './ui.js?v=v1.75.5';
-import { t, applyTranslations } from './i18n.js?v=v1.75.5';
-import { berikArterMedNynorsk } from './species_offline.js?v=0.9.0';
+} from './ui.js?v=0.26.0';
+import { t, applyTranslations } from './i18n.js?v=0.26.0';
+import { berikArterMedNynorsk } from './species_offline.js?v=0.26.0';
 import {
   DEFAULT_MAP_CENTER,
   setAoSiteSuggestions,
   openMapPage,
   updateCreateSiteBtnVisibility,
   initCreateSite,
-} from './location.js?v=v1.75.5';
-import { renderObservations } from './observations.js?v=0.18.1';
+} from './location.js?v=0.26.0';
+import { renderObservations } from './observations.js?v=0.26.0';
 import { samleFunnPerLokalitet } from './funn-kart.js';
 import { getVisitTimeSpan, isVisitLocked, visitExists, findOpenVisitId } from './visits.js';
-import { apneGruppeRedigering, lagreVentendeKartvalg, hentOgFjernVentendeKartvalg } from './gruppe-redigering.js?v=v1.75.5';
-import { openEditModal, hentOgFjernVentendeEditKartvalg } from './edit-modal.js?v=v1.75.20';
-import { updateSectionStates, pulseSearchFieldAndFocus } from './form-state.js?v=v1.75.5';
+import { apneGruppeRedigering, lagreVentendeKartvalg, hentOgFjernVentendeKartvalg } from './gruppe-redigering.js?v=0.26.0';
+import { openEditModal, hentOgFjernVentendeEditKartvalg } from './edit-modal.js?v=0.26.0';
+import { updateSectionStates, pulseSearchFieldAndFocus } from './form-state.js?v=0.26.0';
 import {
   fetchResults,
   renderResults,
   chooseItem,
   updateSubtaxaCheckboxState,
-} from './species-search.js?v=0.18.1';
-import { commitObservation, renderActivityPills } from './observation-commit.js?v=0.18.1';
+} from './species-search.js?v=0.26.0';
+import { commitObservation, renderActivityPills } from './observation-commit.js?v=0.26.0';
 import {
   handleCopyAndOpen,
   handleCopyAo3,
@@ -70,27 +70,27 @@ import {
   oppdaterAoKoHint,
   aoSendingPagar,
   syncAo3PendingConfirmBanner,
-} from './export-operations.js?v=0.18.1';
-import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.3.3';
+} from './export-operations.js?v=0.26.0';
+import { kobleAo2HjelpeKnapper } from './ao2-fields.js?v=0.26.0';
 import { openShareDialog } from './share.js';
-import { initAutocomplete } from './autocomplete.js?v=v1.75.5';
-import { initArbeidslisteOverforing } from './arbeidsliste-overforing.js?v=v1.75.5';
+import { initAutocomplete } from './autocomplete.js?v=0.26.0';
+import { initArbeidslisteOverforing } from './arbeidsliste-overforing.js?v=0.26.0';
 import {
   getNetworkMode,
   cycleNetworkMode,
   isOfflineMode,
   syncNetworkModeToServiceWorker,
   getAllOfflineLocations,
-} from './offline-db.js?v=0.18.1';
-import { hentAoMeldinger, totalAoMeldinger } from './ao-messages.js?v=v1.75.5';
+} from './offline-db.js?v=0.26.0';
+import { hentAoMeldinger, totalAoMeldinger } from './ao-messages.js?v=0.26.0';
 import { checkRarity } from './rarity.js';
-import { fyllArtsgruppeSkjema, artsgruppeVisningsnavn } from './gruppe-skjema.js?v=v1.75.5';
-import { initArtsgruppeVelger, urlForArtsgruppe } from './species-group-nav.js?v=0.16.6';
-import { getActiveSearchGroupIds } from './species-group-prefs.js?v=0.10.0';
-import { initTale } from './tale.js?v=0.18.1';
-import { initFeltLayout } from './felt-layout.js?v=0.18.1';
-import { initOnboardingTour } from './onboarding-tour.js?v=0.18.1';
-import { hentAktivFellestur, forlatFellestur } from './fellestur-client.js';
+import { fyllArtsgruppeSkjema, artsgruppeVisningsnavn } from './gruppe-skjema.js?v=0.26.0';
+import { initArtsgruppeVelger, urlForArtsgruppe } from './species-group-nav.js?v=0.26.0';
+import { getActiveSearchGroupIds } from './species-group-prefs.js?v=0.26.0';
+import { initTale } from './tale.js?v=0.26.0';
+import { initFeltLayout } from './felt-layout.js?v=0.26.0';
+import { initOnboardingTour } from './onboarding-tour.js?v=0.26.0';
+import { hentAktivFellestur, forlatFellestur } from './fellestur-client.js?v=0.26.0';
 import { lastSpeil } from './fellestur-sync.js';
 import { lukkInnhentetListe } from './arbeidsliste-lokal.js';
 

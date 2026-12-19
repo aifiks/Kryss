@@ -9,8 +9,8 @@
  * Se docs/deling-av-observasjoner-plan.md.
  */
 
-import { t } from './i18n.js?v=v1.75.5';
-import { speciesDisplayName } from './storage.js';
+import { t } from './i18n.js?v=0.26.0';
+import { speciesDisplayName } from './storage.js?v=0.26.0';
 
 const NAME_KEY = 'shareDisplayName_v1';
 const SHARES_KEY = 'myShares_v1';

@@ -2,20 +2,20 @@
  * Eksport-modul for CSV-eksport, kopiering og sletting av observasjoner
  */
 
-import { toCsv } from './observations.js?v=0.18.1';
-import { flashButton, showToast } from './ui.js';
-import { appendSentBatch, loadAoDirectAutoClear, isNynorsk, speciesDisplayName } from './storage.js';
-import { aoAuthBody, loadSpeciesGroupsIndex, getCachedPrivateSites, lagrePrivateAoLokaliteter, fetchAndCachePrivateSites } from './api.js?v=v1.75.5';
-import { t } from './i18n.js?v=v1.75.5';
-import { isOfflineMode } from './offline-db.js?v=0.18.1';
-import { hentAktivFellestur } from './fellestur-client.js';
+import { toCsv } from './observations.js?v=0.26.0';
+import { flashButton, showToast } from './ui.js?v=0.26.0';
+import { appendSentBatch, loadAoDirectAutoClear, isNynorsk, speciesDisplayName } from './storage.js?v=0.26.0';
+import { aoAuthBody, loadSpeciesGroupsIndex, getCachedPrivateSites, lagrePrivateAoLokaliteter, fetchAndCachePrivateSites } from './api.js?v=0.26.0';
+import { t } from './i18n.js?v=0.26.0';
+import { isOfflineMode } from './offline-db.js?v=0.26.0';
+import { hentAktivFellestur } from './fellestur-client.js?v=0.26.0';
 import { aktivInnhentetListe } from './arbeidsliste-lokal.js';
 import { kontoKontekst, sammeKontoKontekst } from './arbeidsliste-sesjon.js';
-import { finnAo2FelterForLista, hentAo2FeltLabels } from './ao2-fields.js?v=0.3.3';
+import { finnAo2FelterForLista, hentAo2FeltLabels } from './ao2-fields.js?v=0.26.0';
 import {
   markObservationsAo3Pending,
   syncAo3PendingConfirmBanner,
-} from './ao3-health.js?v=0.18.1';
+} from './ao3-health.js?v=0.26.0';
 
 export { syncAo3PendingConfirmBanner };
 

@@ -66,4 +66,54 @@ describe('Versjonering og endringslogg (Kryss)', () => {
     expect(agentsMd).toContain('Semantic Versioning');
     expect(agentsMd).not.toContain('Ikke bump versjonsnummer i en PR');
   });
+
+  it('har ingen v1.75-restar eller avvikande lokale ?v=-parametrar i public/', () => {
+    const pkg = JSON.parse(read('package.json'));
+    const publicDir = path.join(ROOT, 'public');
+    const textExts = new Set(['.js', '.mjs', '.cjs', '.html', '.css', '.json', '.txt', '.svg', '.xml']);
+    const localQvRe = /((?:\.\.?\/|\/js\/|\/style\.css|(?<![/\w-])style\.css|(?<![/\w-])css\/|\/sw\.js)[^\s"'`<>()]*?\?v=)([^\s"'`<>);&,#]+)/g;
+
+    const v175Hits = [];
+    const mismatchedHits = [];
+
+    function walk(dir) {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        const rel = path.relative(ROOT, full).replaceAll(path.sep, '/');
+        if (entry.isDirectory()) {
+          if (rel === 'public/data') continue;
+          walk(full);
+          continue;
+        }
+        if (rel === 'public/changelog.html') continue;
+        if (!textExts.has(path.extname(entry.name).toLowerCase())) continue;
+
+        const content = fs.readFileSync(full, 'utf-8');
+        if (content.includes('v1.75')) {
+          v175Hits.push(rel);
+        }
+
+        const lines = content.split(/\r?\n/);
+        lines.forEach((line, idx) => {
+          localQvRe.lastIndex = 0;
+          let match;
+          while ((match = localQvRe.exec(line)) !== null) {
+            const prefix = match[1];
+            const foundVersion = match[2];
+            const before = line.slice(Math.max(0, match.index - 16), match.index);
+            if (before.includes('http://') || before.includes('https://')) continue;
+            if (foundVersion === '${VERSION}') continue;
+            if (foundVersion !== pkg.version) {
+              mismatchedHits.push(`${rel}:${idx + 1}: ${prefix}${foundVersion}`);
+            }
+          }
+        });
+      }
+    }
+
+    walk(publicDir);
+
+    expect(v175Hits).toEqual([]);
+    expect(mismatchedHits).toEqual([]);
+  });
 });

@@ -10,7 +10,7 @@
  * hel tur eller en hel dag i samme prosjekt. Det står til man fjerner det med ✕.
  */
 
-import { t } from './i18n.js?v=v1.75.5';
+import { t } from './i18n.js?v=0.26.0';
 
 const LAGRET_NOKKEL = 'aoProject_v1';
 const SOK_FORSINKELSE_MS = 300;
@@ -74,7 +74,7 @@ async function hentProsjekter(sok, provdInnlogging = false) {
     // gang til, samme mønster som «Tidligere sendt». Hentes dynamisk for å holde
     // denne modulen fri for api.js sine avhengigheter.
     if (svar && svar.needsLogin && !provdInnlogging) {
-      const { loggInnMedLagretLegitimasjon } = await import('./api.js');
+      const { loggInnMedLagretLegitimasjon } = await import('./api.js?v=0.26.0');
       if (await loggInnMedLagretLegitimasjon('prosjektsok')) return hentProsjekter(sok, true);
     }
     return svar;

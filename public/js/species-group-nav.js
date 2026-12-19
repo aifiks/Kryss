@@ -8,10 +8,10 @@
  *    der brukaren kan velja synlege artsgrupper og slå av/på fleirval i søk.
  */
 
-import { loadSpeciesGroupsIndex } from './api.js?v=v1.75.5';
-import { artsgruppeVisningsnavn } from './gruppe-skjema.js?v=v1.75.5';
-import { isNynorsk } from './storage.js?v=v1.75.5';
-import { t } from './i18n.js?v=v1.75.5';
+import { loadSpeciesGroupsIndex } from './api.js?v=0.26.0';
+import { artsgruppeVisningsnavn } from './gruppe-skjema.js?v=0.26.0';
+import { isNynorsk } from './storage.js?v=0.26.0';
+import { t } from './i18n.js?v=0.26.0';
 import {
   isMultiSelectEnabled,
   getOrderedSpeciesGroups,
@@ -22,8 +22,8 @@ import {
   setMultiSelectEnabled,
   toggleCheckedSpeciesGroup,
   saveSpeciesGroupOrder,
-} from './species-group-prefs.js?v=0.10.0';
-import { utlosFlytteVibrasjon, FLYTT_VIBRASJON_MS } from './haptics.js?v=0.14.0';
+} from './species-group-prefs.js?v=0.26.0';
+import { utlosFlytteVibrasjon, FLYTT_VIBRASJON_MS } from './haptics.js?v=0.26.0';
 
 export const ACTIVE_SPECIES_GROUP_KEY = 'activeSpeciesGroup_v1';
 
