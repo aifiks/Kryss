@@ -166,6 +166,7 @@ export default {
   'sendt.loading_hint': 'Det kan ta nokre sekund',
   'sendt.no_sightings_days': 'Ingen funn du er med på dei siste {days} dagane.',
   'sendt.no_sightings_date': 'Ingen funn du er med på {date}.',
+  'sendt.date_label': 'Vel dato',
   'sendt.date_aria': 'Vel dato',
   'sendt.date_title': 'Vel ein bestemt dato i kalenderen',
   'sendt.date_clear_aria': 'Fjern vald dato',

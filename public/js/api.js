@@ -4,7 +4,7 @@
 
 import { haversine } from './utils.js';
 import { kontoKontekst, sammeKontoKontekst } from './arbeidsliste-sesjon.js';
-import { pruneDeletedPrivateOfflineLocations } from './offline-db.js?v=0.27.0';
+import { pruneDeletedPrivateOfflineLocations } from './offline-db.js?v=0.27.1';
 
 // localStorage-basert cache for artssøk med 1 års TTL
 const SPECIES_CACHE_PREFIX = 'species_';

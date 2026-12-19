@@ -1,6 +1,6 @@
 import { describe, beforeEach, afterEach, it, expect, vi } from 'vitest';
 import { initAutocomplete, sortLocationAutocompleteResults } from '../../public/js/autocomplete.js';
-import { clearOfflineDatabase, saveOpportunisticOfflineLocations } from '../../public/js/offline-db.js?v=0.27.0';
+import { clearOfflineDatabase, saveOpportunisticOfflineLocations } from '../../public/js/offline-db.js?v=0.27.1';
 
 let input;
 let cleanup;

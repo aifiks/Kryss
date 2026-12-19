@@ -13,22 +13,22 @@ const makeGroups = (count) =>
 
 let currentMockGroups = makeGroups(22);
 
-vi.mock('../../public/js/api.js?v=0.27.0', () => ({
+vi.mock('../../public/js/api.js?v=0.27.1', () => ({
   loadSpeciesGroupsIndex: vi.fn(async () => ({
     defaultGroupId: '8',
     groups: currentMockGroups,
   })),
 }));
 
-vi.mock('../../public/js/gruppe-skjema.js?v=0.27.0', () => ({
+vi.mock('../../public/js/gruppe-skjema.js?v=0.27.1', () => ({
   artsgruppeVisningsnavn: (g) => g.nameNn || g.nameNb,
 }));
 
-vi.mock('../../public/js/storage.js?v=0.27.0', () => ({
+vi.mock('../../public/js/storage.js?v=0.27.1', () => ({
   isNynorsk: () => true,
 }));
 
-vi.mock('../../public/js/i18n.js?v=0.27.0', () => ({
+vi.mock('../../public/js/i18n.js?v=0.27.1', () => ({
   t: (key, vars) => `${key}:${vars?.name || vars?.group || ''}`,
 }));
 

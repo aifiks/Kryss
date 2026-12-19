@@ -66,21 +66,21 @@ def test_hent_ao3_mine_funn_med_eksakt_dato_sender_fromdate_og_filtrerer(monkeyp
 
 
 def test_hent_ao3_funn_media_returnerer_smabilete_og_hoppar_over_lyd(monkeypatch):
-    """hent_ao3_funn_media hentar bilete-URL-ar, hoppar over lydfiler og avviser utrygge URL-ar."""
+    """hent_ao3_funn_media les AO3 sine thumbnailFileUri/fileUri, oppgraderer http og hoppar over lyd."""
     def handler(req: httpx.Request) -> httpx.Response:
         if req.url.path == '/core/MediaFiles/BySightingId/501':
             return httpx.Response(200, json=[
                 {
                     'id': 9001,
                     'mediaType': 'Image',
-                    'thumbnailUrl': '/core/MediaFiles/Thumb/9001',
-                    'largeUrl': 'https://www.artsobservasjoner.no/Media/Image/9001',
+                    'thumbnailFileUri': 'http://www.artsobservasjoner.no/MediaLibrary/2026/12/abc_thumbnail.jpg',
+                    'fileUri': 'https://www.artsobservasjoner.no/MediaLibrary/2026/12/abc_image.jpg',
                     'description': 'Herdla i morgonsol',
                 },
                 {
                     'id': 9002,
                     'mediaType': 'Audio',
-                    'url': 'https://www.artsobservasjoner.no/Media/Audio/9002',
+                    'fileUri': 'https://www.artsobservasjoner.no/MediaLibrary/2026/12/lyd.mp3',
                 },
                 {
                     'id': 9003,
@@ -97,20 +97,19 @@ def test_hent_ao3_funn_media_returnerer_smabilete_og_hoppar_over_lyd(monkeypatch
 
     res = ao3_api.hent_ao3_funn_media({'cookie': 'ok'}, [501, 501, 'ugyldig'])
     assert res['via'] == 'ao3'
-    assert len(res['images']) == 2
+    assert len(res['images']) == 1
     assert res['images'][0]['id'] == 9001
-    assert res['images'][0]['thumbUrl'] == 'https://mobil.artsobservasjoner.no/core/MediaFiles/Thumb/9001'
-    assert res['images'][0]['fullUrl'] == 'https://www.artsobservasjoner.no/Media/Image/9001'
+    assert res['images'][0]['thumbUrl'] == 'https://www.artsobservasjoner.no/MediaLibrary/2026/12/abc_thumbnail.jpg'
+    assert res['images'][0]['fullUrl'] == 'https://www.artsobservasjoner.no/MediaLibrary/2026/12/abc_image.jpg'
     assert res['images'][0]['caption'] == 'Herdla i morgonsol'
-    assert res['images'][1]['id'] == 9003
-    assert res['images'][1]['fullUrl'] == 'https://www.artsobservasjoner.no/Media/Image/9003'
 
 
 def test_fetch_sightings_media_ao2_reserveloysing():
-    """AO2-reserven plukkar ut bilete-lenkjer frå /Sighting/{id}."""
+    """AO2-reserven plukkar ut faktiske MediaLibrary-bilete frå /Sighting/{id}."""
     html = (
         '<html><body><a href="/LogOff">Logg ut</a>'
-        '<div class="thumbnailwrapper"><a href="/Media/Image/3713154"><img src="/Media/Thumb/3713154.jpg"></a></div>'
+        '<div class="thumbnailwrapper"><a href="/Image/3713154">'
+        '<img src="/MediaLibrary/2026/12/xyz_thumbnail.jpg"></a></div>'
         '</body></html>'
     )
 
@@ -125,9 +124,8 @@ def test_fetch_sightings_media_ao2_reserveloysing():
 
     assert res['via'] == 'ao2'
     assert len(res['images']) == 1
-    assert res['images'][0]['id'] == 3713154
-    assert res['images'][0]['thumbUrl'] == 'https://www.artsobservasjoner.no/Media/Thumb/3713154.jpg'
-    assert res['images'][0]['fullUrl'] == 'https://www.artsobservasjoner.no/Media/Image/3713154'
+    assert res['images'][0]['thumbUrl'] == 'https://www.artsobservasjoner.no/MediaLibrary/2026/12/xyz_thumbnail.jpg'
+    assert res['images'][0]['fullUrl'] == 'https://www.artsobservasjoner.no/MediaLibrary/2026/12/xyz_image.jpg'
 
 
 def test_location_db_get_sites_area_map(tmp_path):

@@ -721,15 +721,14 @@ def fetch_raw_row(login_token, auth_cookie, sighting_id, days=MAX_DAYS):
     return None
 
 
-_MEDIA_PAIR_RE = re.compile(
-    r'''href=["'](/Media/Image/(\d+))["'][^>]*>\s*<img[^>]+src=["']([^"']+)["']''',
+_MEDIA_LIB_RE = re.compile(
+    r'''(?:https?:)?(?://www\.artsobservasjoner\.no)?(/MediaLibrary/[^"'<> \t\r\n]+?\.(?:jpg|jpeg|png|webp))''',
     re.IGNORECASE,
 )
-_MEDIA_ID_RE = re.compile(r'/Media/Image/(\d+)', re.IGNORECASE)
 
 
 def fetch_sightings_media(login_token, auth_cookie, sighting_ids, maks_funn=30):
-    """Hent små og store bilete-URL-ar for ei liste med funn frå AO2-funnsidene."""
+    """Hent små og store bilete-URL-ar (MediaLibrary) for ei liste med funn frå AO2-funnsidene."""
     if not login_token or not auth_cookie:
         return {'images': [], 'needsLogin': True}
     ids = []
@@ -757,41 +756,21 @@ def fetch_sightings_media(login_token, auth_cookie, sighting_ids, maks_funn=30):
                     continue
                 if _er_uinnlogget_side(resp):
                     raise AoSessionExpired()
-                sett_mid = set()
-                for full_sti, mid_str, thumb_src in _MEDIA_PAIR_RE.findall(resp.text):
-                    mid = int(mid_str)
-                    if mid in sett_mid:
+                sett_base = set()
+                for sti in _MEDIA_LIB_RE.findall(resp.text):
+                    base = re.sub(r'_(?:thumbnail|image)(\.[^.]+)$', r'\1', sti, flags=re.IGNORECASE)
+                    if base in sett_base:
                         continue
-                    sett_mid.add(mid)
-                    full_url = f'{AO_BASE}{full_sti}'
-                    thumb_url = thumb_src.strip()
-                    if thumb_url.startswith('//'):
-                        thumb_url = 'https:' + thumb_url
-                    elif thumb_url.startswith('/'):
-                        thumb_url = f'{AO_BASE}{thumb_url}'
-                    if not thumb_url.lower().startswith('https://'):
-                        thumb_url = full_url
+                    sett_base.add(base)
+                    thumb_sti = re.sub(r'_image(\.[^.]+)$', r'_thumbnail\1', sti, flags=re.IGNORECASE)
+                    full_sti = re.sub(r'_thumbnail(\.[^.]+)$', r'_image\1', sti, flags=re.IGNORECASE)
                     bilder.append({
-                        'id': mid,
+                        'id': None,
                         'sightingId': sid,
-                        'thumbUrl': thumb_url,
-                        'fullUrl': full_url,
+                        'thumbUrl': f'{AO_BASE}{thumb_sti}',
+                        'fullUrl': f'{AO_BASE}{full_sti}',
                         'caption': '',
                     })
-                if not sett_mid:
-                    for mid_str in _MEDIA_ID_RE.findall(resp.text):
-                        mid = int(mid_str)
-                        if mid in sett_mid:
-                            continue
-                        sett_mid.add(mid)
-                        url = f'{AO_BASE}/Media/Image/{mid}'
-                        bilder.append({
-                            'id': mid,
-                            'sightingId': sid,
-                            'thumbUrl': url,
-                            'fullUrl': url,
-                            'caption': '',
-                        })
         return {'images': bilder, 'via': 'ao2'}
     except AoSessionExpired:
         return {'images': [], 'needsLogin': True}
