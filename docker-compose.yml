@@ -10,5 +10,7 @@ services:
     volumes:
       - ./data:/data
       - /volume1/docker/kryss:/app
+    env_file:
+      - .env
     environment:
       - TZ=Europe/Oslo
