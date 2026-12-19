@@ -1,5 +1,13 @@
 # Endringslogg – Kryss
 
+## [0.27.6] - 2026-12-19
+### Lagt til
+- **Trykkbare varselikon på Tidlegare sende:** Blå `i` og gul trekant i observasjonslista kan no trykkjast på på mobil for å fella ut varselteksten i same stil som under registrering av funnet.
+
+## [0.27.5] - 2026-12-19
+### Endra
+- **Biletgalleri på Tidlegare sende:** Bileta skyvst no jamnt sidelengs når du blar med sveip, pilknappar eller piltastar, og følgjer fingeren når du sveiper.
+
 ## [0.27.4] - 2026-12-19
 ### Retta
 - **Dagsbilete på Tidlegare sende:** Byggjer no bilete-URL-ane frå AO3 sitt faktiske `fileId`-felt (`/medialibrary/{fileId}?preset=small` og `?preset=large`), slik at miniatyrstripa og gallerivisninga fungerer att med ekte bilete.
