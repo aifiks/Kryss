@@ -1,12 +1,12 @@
 /**
  * Storage-modul for localStorage-håndtering
  */
-import { hentAktivFellestur } from './fellestur-client.js?v=0.27.2';
+import { hentAktivFellestur } from './fellestur-client.js';
 import { lastSpeil, lagreSpeilOgSynk, hentTurMedobservatorer } from './fellestur-sync.js';
-import { translateDedicatedSubspeciesToNynorsk } from './species-matcher.js?v=0.27.2';
+import { translateDedicatedSubspeciesToNynorsk } from './species-matcher.js';
 import { aktivInnhentetListe, lagreEndringerIInnhentetListe, lesInnhentetListe } from './arbeidsliste-lokal.js';
-import { getLanguage, setLanguage, isNynorsk, getDictionary } from './i18n.js?v=0.27.2';
-import { isOfflineMode } from './offline-db.js?v=0.27.2';
+import { getLanguage, setLanguage, isNynorsk, getDictionary } from './i18n.js';
+import { isOfflineMode } from './offline-db.js';
 
 export { isNynorsk };
 

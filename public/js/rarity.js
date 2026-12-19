@@ -18,8 +18,8 @@
  */
 
 import { getVisitTimeSpan, visitExists } from './visits.js';
-import { getNetworkMode, isOfflineMode as isAppOfflineMode } from './offline-db.js?v=0.27.2';
-import { aoAuthHeaders, oppdaterAoTokensFraRespons } from './api.js?v=0.27.2';
+import { getNetworkMode, isOfflineMode as isAppOfflineMode } from './offline-db.js';
+import { aoAuthHeaders, oppdaterAoTokensFraRespons } from './api.js';
 import {
   getHordalandOfflineAlert,
   getHordalandTaxonId,

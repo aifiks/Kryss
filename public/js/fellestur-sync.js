@@ -18,9 +18,9 @@
  * sjekkes `kode` mot hentAktivFellestur() før hver lesing/skriving, og
  * speilet nullstilles ved mismatch.
  */
-import { hentAktivFellestur, hentMittNavn } from './fellestur-client.js?v=0.27.2';
-import { showToast } from './ui.js?v=0.27.2';
-import { t } from './i18n.js?v=0.27.2';
+import { hentAktivFellestur, hentMittNavn } from './fellestur-client.js';
+import { showToast } from './ui.js';
+import { t } from './i18n.js';
 
 const MIRROR_KEY = 'fellesturMirror_v1';
 const FEIL_TOAST_INTERVAL_MS = 30000;

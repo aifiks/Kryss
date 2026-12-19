@@ -4,7 +4,7 @@ const searchOfflineSpeciesMock = vi.fn();
 const loadOfflineSpeciesMock = vi.fn(async () => []);
 const loadOfflineGroupSpeciesMock = vi.fn(async () => []);
 
-vi.mock('../../public/js/species_offline.js?v=0.27.2', () => ({
+vi.mock('../../public/js/species_offline.js', () => ({
   searchOfflineSpecies: searchOfflineSpeciesMock,
   loadOfflineSpecies: loadOfflineSpeciesMock,
   loadOfflineGroupSpecies: loadOfflineGroupSpeciesMock,
@@ -19,7 +19,7 @@ const {
   WHISPER_REC_DIAG_KEY,
   _setWhisperWorkerFactoryForTests,
   terminateWhisperWorker,
-} = await import('../../public/js/whisper-manager.js?v=0.27.2');
+} = await import('../../public/js/whisper-manager.js');
 
 describe('genererTaleSoketermer', () => {
   it('renser tegnsetting, fjerner innledende artikkel, slår sammen særskriving og lager entallsformer', () => {

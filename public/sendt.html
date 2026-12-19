@@ -410,7 +410,7 @@
     </style>
   </head>
   <body>
-    <script src="/js/theme.js?v=0.27.2"></script>
+    <script src="/js/theme.js"></script>
     <div class="shell">
       <header>
         <h1 data-i18n="sendt.heading">📤 Tidligere sendt</h1>
@@ -648,15 +648,15 @@
     </div>
 
     <script type="module">
-      import { loadSentBatches, loadObservations, saveObservations, SENT_MAX_DAYS, activityDisplayName, activityBokmalName, ageDisplayName, genderDisplayName, genderBokmalName, unitDisplayName, discoveryMethodDisplayName, speciesDisplayName } from '/js/storage.js?v=0.27.2';
+      import { loadSentBatches, loadObservations, saveObservations, SENT_MAX_DAYS, activityDisplayName, activityBokmalName, ageDisplayName, genderDisplayName, genderBokmalName, unitDisplayName, discoveryMethodDisplayName, speciesDisplayName } from '/js/storage.js';
       import { openShareDialog } from '/js/share.js';
-      import { isValidPairCount, syncPairGenderOption } from '/js/form-state.js?v=0.27.2';
-      import { initAoStatus } from '/js/ao-status.js?v=0.27.2';
+      import { isValidPairCount, syncPairGenderOption } from '/js/form-state.js';
+      import { initAoStatus } from '/js/ao-status.js';
       initAoStatus();
       // Alias tr (ikke t): denne filen har allerede en lokal `const t = hentTokens();`
       // inne i lastAoFunn() - et import med samme navn ville vært forvirrende å lese,
       // selv om selve skoperingen er trygg.
-      import { t as tr, applyTranslations, isNynorsk } from '/js/i18n.js?v=0.27.2';
+      import { t as tr, applyTranslations, isNynorsk } from '/js/i18n.js';
 
       applyTranslations();
       document.title = tr('sendt.title');
@@ -675,14 +675,14 @@
       // (v1.59.7). En cachet gammel kopi ville gitt TypeError i det slideren eller
       // zoomen brukes — eller SyntaxError som stopper hele denne modulen. Se
       // «Versjonering» i CLAUDE.md (v1.53.15).
-      import { initPhotoPicker } from '/js/photo-picker.js?v=0.27.2';
-      import { lagBildeEditor } from '/js/bilde-editor.js?v=0.27.2';
-      import { aoAuthBody, aoAuthHeaders, hasActiveAoLogin, loggInnMedLagretLegitimasjon, loadActivities, oppdaterAoTokensFraRespons } from '/js/api.js?v=0.27.2';
-      import { sokArter } from '/js/species-search.js?v=0.27.2';
-      import { initSendtHandlinger, visSentArtNavn, berikFunnMedArtsnavn } from '/js/sendt-handlinger.js?v=0.27.2';
+      import { initPhotoPicker } from '/js/photo-picker.js';
+      import { lagBildeEditor } from '/js/bilde-editor.js';
+      import { aoAuthBody, aoAuthHeaders, hasActiveAoLogin, loggInnMedLagretLegitimasjon, loadActivities, oppdaterAoTokensFraRespons } from '/js/api.js';
+      import { sokArter } from '/js/species-search.js';
+      import { initSendtHandlinger, visSentArtNavn, berikFunnMedArtsnavn } from '/js/sendt-handlinger.js';
       import { initCoObserverPicker } from '/js/coobserver-picker.js';
       import { loadHordalandRules } from '/js/hordaland-rules.js';
-      import { finnFunnVarselMerke, lagVarselIkonHtml, byggDagsbildeGalleriListe, nesteGalleriIndeks } from '/js/sendt-visning.js?v=0.27.2';
+      import { finnFunnVarselMerke, lagVarselIkonHtml, byggDagsbildeGalleriListe, nesteGalleriIndeks } from '/js/sendt-visning.js';
 
       const MND = ['januar', 'februar', 'mars', 'april', 'mai', 'juni',
         'juli', 'august', 'september', 'oktober', 'november', 'desember'];

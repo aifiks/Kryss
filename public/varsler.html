@@ -50,7 +50,7 @@
     </style>
   </head>
   <body>
-    <script src="/js/theme.js?v=0.27.2"></script>
+    <script src="/js/theme.js"></script>
     <div class="shell">
       <header>
         <h1>🔔 Varsler</h1>
@@ -89,11 +89,11 @@
 
     <script type="module">
       // Registrerer service workeren (varsler trenger den), samme som de andre sidene.
-      import './js/offline-db.js?v=0.27.2';
+      import './js/offline-db.js';
       import {
         VARSELTYPER, pushStotte, aktiveEmner, settEmner, fornyHosServer, lesValgteEmner,
         slaPaAoMeldinger, slaAvAoMeldinger, aoMeldingerStatus, aoMeldingerTilgjengelig,
-      } from './js/push-varsel.js?v=0.27.2';
+      } from './js/push-varsel.js';
 
       const AO = 'ao-meldinger';
       const melding = document.getElementById('melding');

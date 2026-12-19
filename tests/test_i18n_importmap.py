@@ -1,4 +1,4 @@
-"""Testar for automatisk i18n-importmap i server.py."""
+"""Testar for automatisk importmap og ressurs-versjonering i server.py."""
 import json
 import os
 import re
@@ -58,6 +58,13 @@ def test_html_sider_har_i18n_importmap_med_gjeldande_versjon(monkeypatch):
             assert imports.get('/js/i18n.js?v=0.15.1') == f'/js/i18n.js?v={versjon}'
             assert imports.get('/js/i18n/nb.js') == f'/js/i18n/nb.js?v={versjon}'
             assert imports.get('/js/i18n/nn.js') == f'/js/i18n/nn.js?v={versjon}'
+            assert imports.get('/js/storage.js') == f'/js/storage.js?v={versjon}'
+            assert f'style.css?v={versjon}' in resp.text
+
+        css_resp = requests.get(f'http://127.0.0.1:{port}/style.css', timeout=5)
+        assert css_resp.status_code == 200
+        assert f"css/1-tokens.css?v={versjon}" in css_resp.text
+        assert f"css/8-felt-layout.css?v={versjon}" in css_resp.text
     finally:
         srv.shutdown()
 
@@ -86,28 +93,32 @@ def test_importmap_oppdaterer_seg_automatisk_nar_version_js_endrast(tmp_path, mo
     shutil.copy2(os.path.join(REPO_ROOT, 'public', 'index.html'), pub_kopi / 'index.html')
     shutil.copy2(os.path.join(REPO_ROOT, 'public', 'js', 'i18n.js'), js_kopi / 'i18n.js')
     (pub_kopi / 'ekstra.html').write_text(
-        '<!doctype html><html><head><title>Test</title></head>'
+        '<!doctype html><html><head><title>Test</title>'
+        '<link rel="stylesheet" href="style.css" />'
+        '<script type="module" src="/js/main.js"></script></head>'
         '<body><script type="module">import { t } from "./js/i18n.js?v=0.17.1";</script></body></html>',
         encoding='utf-8',
     )
     (js_kopi / 'version.js').write_text("export const VERSION = '0.99.0';\nexport const APP_VERSION = VERSION;\n", encoding='utf-8')
+    (js_kopi / 'storage.js').write_text('export const x = 1;\n', encoding='utf-8')
     (i18n_kopi / 'nb.js').write_text('export default {};\n', encoding='utf-8')
     (i18n_kopi / 'nn.js').write_text('export default {};\n', encoding='utf-8')
 
     monkeypatch.setattr(server_module, 'PUBLIC_DIR', str(pub_kopi))
     monkeypatch.setattr(server_module, 'APP_NAME_SUFFIX', '')
 
-    with open(os.path.join(REPO_ROOT, 'package.json'), encoding='utf-8') as f:
-        gjeldande = json.load(f)['version']
     srv, port = _start_server()
     try:
         resp = requests.get(f'http://127.0.0.1:{port}/ekstra.html', timeout=5)
         assert resp.status_code == 200
+        assert 'href="style.css?v=0.99.0"' in resp.text
+        assert 'src="/js/main.js?v=0.99.0"' in resp.text
         imports = _extract_importmap(resp.text)['imports']
         assert imports['/js/i18n.js?v=0.17.1'] == '/js/i18n.js?v=0.99.0'
         assert imports['/js/i18n.js?v=v1.75.5'] == '/js/i18n.js?v=0.99.0'
-        assert imports[f'/js/i18n/nb.js?v={gjeldande}'] == '/js/i18n/nb.js?v=0.99.0'
-        assert imports[f'/js/i18n/nn.js?v={gjeldande}'] == '/js/i18n/nn.js?v=0.99.0'
+        assert imports['/js/i18n/nb.js'] == '/js/i18n/nb.js?v=0.99.0'
+        assert imports['/js/i18n/nn.js'] == '/js/i18n/nn.js?v=0.99.0'
+        assert imports['/js/storage.js'] == '/js/storage.js?v=0.99.0'
 
         # Manglande HTML-sti under /public/ skal framleis gi 404
         r404 = requests.get(f'http://127.0.0.1:{port}/public/finnes-ikke.html', timeout=5)

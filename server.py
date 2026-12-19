@@ -149,6 +149,14 @@ _I18N_IMPORT_RE = re.compile(r"""(i18n(?:/(?:nb|nn))?\.js\?v=[A-Za-z0-9._-]+)"""
 _HEAD_SEK_RE = re.compile(r'<head\b[^>]*>(.*?)</head>', re.IGNORECASE | re.DOTALL)
 _MODULE_SCRIPT_RE = re.compile(r'<script\b[^>]*type\s*=\s*["\']module["\']', re.IGNORECASE)
 _IMPORTMAP_SCRIPT_RE = re.compile(r'<script\b[^>]*type\s*=\s*["\']importmap["\']', re.IGNORECASE)
+_HTML_LOCAL_ASSET_RE = re.compile(
+    r"""(<(?:script|link)\b[^>]*?\b(?:src|href)=["'])(/?(?:\./)?(?:js/[^"'?#\s]+\.js|style\.css|css/[^"'?#\s]+\.css))(["'])""",
+    re.IGNORECASE,
+)
+_CSS_LOCAL_IMPORT_RE = re.compile(
+    r"""(@import\s+url\(["']?)(css/[^"'?#)\s]+\.css)(["']?\))""",
+    re.IGNORECASE,
+)
 _STANDARD_I18N_STIER = (
     '/js/i18n.js',
     '/js/i18n.js?v=v1.75.5',
@@ -187,7 +195,11 @@ def _les_app_versjon(public_dir=None):
 
 
 def _bygg_i18n_importmap_tag(public_dir=None):
-    """Bygg ein <script type="importmap">-tagg som styrer alle i18n-importar til aktiv versjon.
+    """Bygg ein <script type="importmap">-tagg som versjonerer lokale JS-modular.
+
+    Kjeldefilene i public/js/ kan dermed halda reine importar utan hardkoda
+    ?v=X.Y.Z, medan nettlesaren i produksjon alltid får versjonerte URL-ar
+    frå public/js/version.js (både for Cloudflare og for éin modulinstans).
 
     Me mellomlagrar resultatet på (rot, versjon, mtime) så HTML-leveringa ikkje
     skannar disken på kvar einaste førespurnad, medan testar som endrar
@@ -198,11 +210,15 @@ def _bygg_i18n_importmap_tag(public_dir=None):
     if not versjon:
         return ''
 
+    js_dir = os.path.join(rot, 'js')
+    i18n_dir = os.path.join(js_dir, 'i18n')
     cache_nokkel = (
         rot,
         versjon,
         _fil_mtime_ns(os.path.join(rot, 'js', 'version.js')),
         _fil_mtime_ns(os.path.join(rot, 'js', 'i18n.js')),
+        _fil_mtime_ns(js_dir),
+        _fil_mtime_ns(i18n_dir),
     )
     with _i18n_importmap_lock:
         lagra = _i18n_importmap_cache.get(cache_nokkel)
@@ -219,17 +235,23 @@ def _bygg_i18n_importmap_tag(public_dir=None):
     except OSError:
         pass
 
-    js_dir = os.path.join(rot, 'js')
+    imports = {}
     try:
-        for namn in os.listdir(js_dir):
-            if namn.endswith('.js'):
-                with open(os.path.join(js_dir, namn), encoding='utf-8', errors='ignore') as f:
-                    for treff in _I18N_IMPORT_RE.findall(f.read()):
-                        stiar.add(f'/js/{treff}')
+        for dirpath, _, filnamn in os.walk(js_dir):
+            for namn in filnamn:
+                if not namn.endswith('.js'):
+                    continue
+                full_sti = os.path.join(dirpath, namn)
+                rel = os.path.relpath(full_sti, rot).replace(os.sep, '/')
+                url_sti = f'/{rel}'
+                imports[url_sti] = f'{url_sti}?v={versjon}'
+                if namn == 'i18n.js' or dirpath == i18n_dir:
+                    with open(full_sti, encoding='utf-8', errors='ignore') as f:
+                        for treff in _I18N_IMPORT_RE.findall(f.read()):
+                            stiar.add(f'/js/{treff}')
     except OSError:
         pass
 
-    imports = {}
     for sti in sorted(stiar):
         if sti.startswith('/js/i18n/nb.js'):
             maal = f'/js/i18n/nb.js?v={versjon}'
@@ -257,8 +279,25 @@ def _bygg_i18n_importmap_tag(public_dir=None):
     return tag
 
 
+def _versjoner_html_ressurser(html_tekst, versjon):
+    """Legg ?v=<versjon> på uversjonerte lokale <script src> og <link href>."""
+    if not versjon:
+        return html_tekst
+    return _HTML_LOCAL_ASSET_RE.sub(rf'\1\2?v={versjon}\3', html_tekst)
+
+
+def _versjoner_style_css(css_tekst, versjon):
+    """Legg ?v=<versjon> på lokale @import url('css/...') i style.css."""
+    if not versjon:
+        return css_tekst
+    return _CSS_LOCAL_IMPORT_RE.sub(rf'\1\2?v={versjon}\3', css_tekst)
+
+
 def _injiser_i18n_importmap(html_tekst, public_dir=None):
-    """Set inn i18n-importmap i <head> før første modulscript eller </head>."""
+    """Set inn importmap i <head> og versjoner lokale script/link-ressursar."""
+    versjon = _les_app_versjon(public_dir)
+    if versjon:
+        html_tekst = _versjoner_html_ressurser(html_tekst, versjon)
     if _IMPORTMAP_SCRIPT_RE.search(html_tekst):
         return html_tekst
     tag = _bygg_i18n_importmap_tag(public_dir)
@@ -3656,6 +3695,21 @@ class Handler(SimpleHTTPRequestHandler):
             fil = self.translate_path(self.path)
             if fil and os.path.isfile(fil) and self._send_html_file(fil):
                 return
+        if path_no_query == '/public/style.css':
+            fil = self.translate_path(self.path)
+            if fil and os.path.isfile(fil):
+                try:
+                    with open(fil, encoding='utf-8') as f:
+                        css = _versjoner_style_css(f.read(), _les_app_versjon())
+                    payload = css.encode('utf-8')
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'text/css; charset=utf-8')
+                    self.send_header('Content-Length', str(len(payload)))
+                    self.end_headers()
+                    self.wfile.write(payload)
+                    return
+                except OSError:
+                    pass
 
         return super().do_GET()
 

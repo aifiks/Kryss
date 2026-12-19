@@ -3,9 +3,9 @@
  */
 
 import { checkRarity } from './rarity.js';
-import { preloadKommuneRarity } from './species-search.js?v=0.27.2';
-import { t } from './i18n.js?v=0.27.2';
-import { activityBokmalName, genderDisplayName, genderBokmalName } from './storage.js?v=0.27.2';
+import { preloadKommuneRarity } from './species-search.js';
+import { t } from './i18n.js';
+import { activityBokmalName, genderDisplayName, genderBokmalName } from './storage.js';
 
 export function isValidPairCount(count, { unknownCount = false } = {}) {
   if (unknownCount) return false;

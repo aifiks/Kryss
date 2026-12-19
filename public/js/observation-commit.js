@@ -2,17 +2,17 @@
  * Observasjons-modul for validering, lagring og aktivitets-pills
  */
 
-import { defaultCoObservers, loadActivityPills, saveActivityPills, speciesDisplayName, activityDisplayName, activityBokmalName, genderBokmalName, unitBokmalName, discoveryMethodBokmalName, loadRoundTime5 } from './storage.js?v=0.27.2';
-import { showToast } from './ui.js?v=0.27.2';
-import { t } from './i18n.js?v=0.27.2';
+import { defaultCoObservers, loadActivityPills, saveActivityPills, speciesDisplayName, activityDisplayName, activityBokmalName, genderBokmalName, unitBokmalName, discoveryMethodBokmalName, loadRoundTime5 } from './storage.js';
+import { showToast } from './ui.js';
+import { t } from './i18n.js';
 import { toLocalISOString } from './utils.js';
 import { resolveVisitIdForNewObservation, getVisitTimeSpan, isVisitLocked, visitExists } from './visits.js';
 import { celebrateRareFind } from './celebrate.js';
-import { lagretProsjekt } from './project-picker.js?v=0.27.2';
-import { isValidPairCount } from './form-state.js?v=0.27.2';
-import { initRullehint, oppdaterRullehint } from './pill-rullehint.js?v=0.27.2';
+import { lagretProsjekt } from './project-picker.js';
+import { isValidPairCount } from './form-state.js';
+import { initRullehint, oppdaterRullehint } from './pill-rullehint.js';
 import { initPillSortering } from './pill-sortering.js';
-import { getCachedPrivateSites } from './api.js?v=0.27.2';
+import { getCachedPrivateSites } from './api.js';
 import { isSkjermingOnlyMessage } from './rarity.js';
 
 /**

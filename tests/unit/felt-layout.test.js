@@ -15,13 +15,13 @@ const fetchAoSitesMock = vi.fn().mockResolvedValue([]);
 const ensureAoPrivateSitesMock = vi.fn().mockResolvedValue([]);
 const chooseItemMock = vi.fn();
 
-vi.mock('../../public/js/api.js?v=0.27.2', () => ({
+vi.mock('../../public/js/api.js', () => ({
   loadActivities: loadActivitiesMock,
   loadSpeciesGroupLists: loadSpeciesGroupListsMock,
   fetchAoSites: fetchAoSitesMock,
   ensureAoPrivateSites: ensureAoPrivateSitesMock,
 }));
-vi.mock('../../public/js/species-search.js?v=0.27.2', () => ({
+vi.mock('../../public/js/species-search.js', () => ({
   chooseItem: chooseItemMock,
 }));
 

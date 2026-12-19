@@ -7,21 +7,21 @@ import {
   loadSpeciesGroupsIndex,
   aoAuthHeaders,
   oppdaterAoTokensFraRespons,
-} from './api.js?v=0.27.2';
-import * as speciesOffline from './species_offline.js?v=0.27.2';
+} from './api.js';
+import * as speciesOffline from './species_offline.js';
 import {
   searchOfflineSpecies,
   getNynorskByLatin,
   getSpeciesMeta,
   findBokmalByNynorskTerm,
   searchSpecies,
-} from './species_offline.js?v=0.27.2';
-import { speciesDisplayName, loadNynorskArtsnavn, isNynorsk } from './storage.js?v=0.27.2';
-import { sjeldenhetsgruppe } from './species-matcher.js?v=0.27.2';
+} from './species_offline.js';
+import { speciesDisplayName, loadNynorskArtsnavn, isNynorsk } from './storage.js';
+import { sjeldenhetsgruppe } from './species-matcher.js';
 import { getCachedRarity, normalizeRarityMessages, resolveRarityDate } from './rarity.js';
-import { isOfflineMode as isAppOfflineMode } from './offline-db.js?v=0.27.2';
-import { t } from './i18n.js?v=0.27.2';
-import { getActiveSearchGroupIds } from './species-group-prefs.js?v=0.27.2';
+import { isOfflineMode as isAppOfflineMode } from './offline-db.js';
+import { t } from './i18n.js';
+import { getActiveSearchGroupIds } from './species-group-prefs.js';
 import {
   loadHordalandRules,
   getLoadedHordalandRules,

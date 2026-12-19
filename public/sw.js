@@ -2,7 +2,7 @@
  * Service Worker for Kryss (PWA app-shell og kartflis-cache).
  */
 
-const CACHE_NAME = 'kryss-v467';
+const CACHE_NAME = 'kryss-v468';
 const MAP_TILE_CACHE_NAME = 'kryss-kartverket-tiles-v1';
 const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
 const WHISPER_RUNTIME_CACHE_NAME = 'kryss-whisper-runtime-v1';
@@ -577,7 +577,7 @@ const isDevHost =
   url.hostname.startsWith('ais-dev-') ||
   url.hostname.startsWith('ais-pre-');
 if (!isReloadRequest && cache && !isDevHost && !isI18nAsset && request.mode !== 'navigate' && /^\?v=v?\d+\.\d+\.\d+$/.test(url.search) &&
-    (/^\/js\/.+\.js$/.test(url.pathname) || url.pathname === '/style.css')) {
+    (/^\/js\/.+\.js$/.test(url.pathname) || url.pathname === '/style.css' || /^\/css\/.+\.css$/.test(url.pathname))) {
 const cached = await cache.match(request).catch(() => null);
 if (cached) return cached;
 }
