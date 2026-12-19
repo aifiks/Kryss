@@ -4121,4 +4121,87 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       delete window.L;
     }
   });
+
+  it('let aldri grøne eller uavklarte lokalitetar sjå ut som private i farge eller tekst, og viser både eigne og andres private (ved innstilling på) samt offentlege ved fugl', async () => {
+    const plottedDots = [];
+    const layerGroupMock = vi.fn(() => {
+      const grp = { clearLayers: vi.fn() };
+      grp.addTo = vi.fn(() => grp);
+      return grp;
+    });
+    const circleMarkerMock = vi.fn((latlng, opts) => {
+      plottedDots.push({ latlng, fillColor: opts?.fillColor });
+      const marker = { bindTooltip: vi.fn(), on: vi.fn() };
+      marker.addTo = vi.fn(() => marker);
+      return marker;
+    });
+    const mapMock = vi.fn(() => ({
+      setView: vi.fn(),
+      invalidateSize: vi.fn(),
+      getZoom: () => 15,
+      getCenter: () => ({ lat: 60.5, lng: 4.8 }),
+    }));
+    window.L = {
+      map: mapMock,
+      tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
+      layerGroup: layerGroupMock,
+      circleMarker: circleMarkerMock,
+      circle: vi.fn(() => ({ addTo: vi.fn() })),
+      polygon: vi.fn(() => ({ addTo: vi.fn(() => ({ getBounds: vi.fn() })) })),
+    };
+
+    try {
+      localStorage.setItem('showPrivateSitesOnMap', '1');
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildMammalReportDom();
+      dom.placeInput.value = 'Herdla';
+      const greenPublicSite = { id: 901, name: 'Herdla', lat: 60.55, lon: 4.95, isMine: false, isPrivate: false };
+      const ownPrivateSite = { id: 902, name: 'Min hage', lat: 60.54, lon: 4.94, isMine: true, isPrivate: true };
+      const otherPrivateSite = { id: 903, name: 'Naboens hage', lat: 60.53, lon: 4.93, isMine: false, isPrivate: true };
+      const otherPublicSite = { id: 904, name: 'Skogsøy', lat: 60.56, lon: 4.96, isMine: false, isPrivate: false };
+      const appState = {
+        observations: [],
+        selectedSpeciesGroup: '14',
+        selectedSpecies: { taxonName: 'Havpadde', speciesGroupId: '14' },
+        currentPlaceName: 'Herdla',
+        currentPlaceId: 999999,
+        currentPlaceCoords: null,
+        currentAoSites: [greenPublicSite, ownPrivateSite, otherPrivateSite, otherPublicSite],
+        lastBboxSites: [greenPublicSite, ownPrivateSite, otherPrivateSite, otherPublicSite],
+        unfilteredAoSites: [greenPublicSite, ownPrivateSite, otherPrivateSite, otherPublicSite],
+        groupMeta: { id: '14', nameNb: 'Fisker', icon: '🐟', defaultPills: [] },
+        groupLists: { activities: [{ label: 'Gyting', value: '50' }] },
+      };
+
+      initFeltLayout(appState, dom, {
+        getSpeciesGroup: () => appState.selectedSpeciesGroup,
+        getSpeciesGroups: () => ['8', '14'],
+        doCommit: vi.fn(),
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // Sjølv med ikkje-fugl gruppe og uavklarte koordinatar skal namnet ikkje få (Privat) eller gul farge
+      const locPinned = document.getElementById('loc-pinned');
+      expect(document.getElementById('loc-pinned-name').textContent).toBe('Herdla');
+      expect(locPinned.style.getPropertyValue('--felt-pinned-site-color')).toBe('#22c55e');
+
+      // Når fugleart ('8') blir valt skal offentleg grøn, eigen privat og andres private (når innstilling er på) alle visast
+      plottedDots.length = 0;
+      appState.selectedSpeciesGroup = '8';
+      appState.selectedSpecies = { taxonName: 'Kjøttmeis', speciesGroupId: '8' };
+      appState.currentPlaceId = 901;
+      appState.currentPlaceCoords = { lat: 60.55, lon: 4.95, isSite: true, isMine: false, isPrivate: false };
+      document.dispatchEvent(new CustomEvent('speciesgroup:switched', {
+        detail: { groupId: '8', groupMeta: { id: '8', nameNb: 'Fugler', defaultPills: [] }, groupLists: { activities: [] } },
+      }));
+
+      expect(plottedDots.some((d) => d.latlng[0] === 60.56 && d.fillColor === '#22c55e')).toBe(true);
+      expect(plottedDots.some((d) => d.latlng[0] === 60.54 && d.fillColor === '#eab308')).toBe(true);
+      expect(plottedDots.some((d) => d.latlng[0] === 60.53 && d.fillColor === '#eab308')).toBe(true);
+    } finally {
+      localStorage.removeItem('showPrivateSitesOnMap');
+      delete window.L;
+    }
+  });
 });
