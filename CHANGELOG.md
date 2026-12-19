@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.27.7] - 2026-12-19
+### Lagt til
+- **Stipla høgkontrast-linje rundt valt lokalitet:** Lagt til ei kvit, stipla linje (`8 8`) som rører seg medurs (`2,2 s`) langs yttergrensa til både valde polygon og radiuslokalitetar oppå ei heil, mørk grunnlinje (i tillegg til pulseringa, og respekterer innstilling for redusert rørsle).
+### Endra
+- **Valt lokalitet øvst i minikartet:** Teiknar no vald lokalitet (polygon, radius og punkt) i eit eige lag øvst over alle andre lokalitetar (under eigen GPS-prikk), så overlappande linjer ikkje dempar kontrasten.
+
 ## [0.27.6] - 2026-12-19
 ### Lagt til
 - **Trykkbare varselikon på Tidlegare sende:** Blå `i` og gul trekant i observasjonslista kan no trykkjast på på mobil for å fella ut varselteksten i same stil som under registrering av funnet.
