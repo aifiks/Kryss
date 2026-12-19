@@ -654,11 +654,6 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   }
 
   function isPrivateOnlySpeciesGroup() {
-    const activeGroups =
-      typeof callbacks?.getSpeciesGroups === 'function' ? callbacks.getSpeciesGroups() : null;
-    if (Array.isArray(activeGroups) && activeGroups.length > 0) {
-      return activeGroups.every((id) => String(id) !== '8');
-    }
     return getActiveSpeciesGroupId() !== '8';
   }
 
@@ -6156,6 +6151,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       document.body.classList.contains('felt-thumb-kb-open') ||
       (!isThumbKbEnabled() && (userWantsOsKb || document.activeElement === dom.input));
     clearVoiceConfirmState();
+    delete appState._preserveSpeciesWithoutLocation;
     caretIndex = 0;
     caretModeActive = false;
     hideTextLoupe();
@@ -6610,13 +6606,19 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   document.addEventListener('lokalitet:valgt', () => {
     if (!card.isConnected) return;
     syncMiniMap({ forceCenter: true });
+    const hasLocation = Boolean(dom.placeInput && dom.placeInput.value.trim());
     if (
+      !hasLocation ||
+      appState.selectedSpecies ||
       suppressNextAutoKbOnSiteSelect ||
       appState.suppressAutoKbOnSiteSelect ||
       document.body?.dataset?.kryssTour === '1'
     ) {
       suppressNextAutoKbOnSiteSelect = false;
       appState.suppressAutoKbOnSiteSelect = false;
+      if (hasLocation && activeSheetKind === 'site') {
+        closeSheet();
+      }
       syncAll();
     } else {
       activateSearchKeyboard();
@@ -6680,6 +6682,21 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   document.addEventListener('speciesgroup:switched', () => {
     if (!card.isConnected) return;
     syncAll();
+    syncMiniMap({ forceCenter: false });
+    if (!isPrivateOnlySpeciesGroup()) {
+      const hasPublicPool =
+        (Array.isArray(appState.lastBboxSites) && appState.lastBboxSites.some((s) => s && !s.isMine)) ||
+        (Array.isArray(appState.unfilteredAoSites) && appState.unfilteredAoSites.some((s) => s && !s.isMine));
+      if (!hasPublicPool && miniMap && typeof miniMap.getCenter === 'function') {
+        const c = miniMap.getCenter();
+        if (c && Number.isFinite(c.lat) && Number.isFinite(c.lng)) {
+          fetchAndApplyMiniMapSites(c.lat, c.lng, { merge: true });
+        }
+      }
+      if (typeof isOfflineMode === 'function' && isOfflineMode() && cachedOfflineSites.length === 0) {
+        loadOfflineSitesForMiniMap();
+      }
+    }
   });
   document.addEventListener('obs:utkast-gjenopprettet', () => {
     if (!card.isConnected) return;

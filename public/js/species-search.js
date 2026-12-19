@@ -568,8 +568,11 @@ export function chooseItem(index, state, dom, callbacks, options = {}) {
 
   const itemGid = item?.speciesGroupId != null ? String(item.speciesGroupId).trim() : '';
   const currentGid = String(state?.selectedSpeciesGroup || '').trim();
-  if (itemGid && /^\d+$/.test(itemGid) && currentGid && itemGid !== currentGid) {
+  const didSwitch = Boolean(itemGid && /^\d+$/.test(itemGid) && currentGid && itemGid !== currentGid);
+  if (didSwitch) {
     callbacks?.onSpeciesGroupSwitch?.(itemGid, item);
+  } else {
+    callbacks?.onSpeciesSelected?.(item, itemGid || currentGid);
   }
 
   // Viser displayName (nynorsk hvis valgt), men item.taxonName forblir

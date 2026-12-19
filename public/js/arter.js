@@ -255,6 +255,39 @@ function oppdaterPrivatLokalitetVarsel() {
   dom.privateSiteNotice.style.display = erValgtLokalitetPrivat() ? 'none' : 'block';
 }
 
+function avvelgIkkePrivatLokalitetVedIkkeFugl(meta = appState.groupMeta) {
+  if (String(appState.selectedSpeciesGroup || '') === '8') return false;
+  const valgtNavn = (appState.currentPlaceName || dom.placeInput?.value || '').trim();
+  if (!valgtNavn || erValgtLokalitetPrivat()) return false;
+
+  if (appState.selectedSpecies) {
+    appState._preserveSpeciesWithoutLocation = true;
+  }
+  avsluttEtterregistrering();
+  appState.currentPlaceName = '';
+  appState.currentPlaceId = null;
+  appState.currentPlaceCoords = null;
+  appState.currentPlaceIsMine = false;
+  clearCurrentPlace();
+  if (dom.placeInput) {
+    dom.placeInput.value = '';
+    dom.placeInput.dataset.autofilled = 'false';
+  }
+  oppdaterPrivatLokalitetsDropdown();
+  expandLocation();
+  oppdaterPrivatLokalitetVarsel();
+  updateSectionStates(appState, dom);
+  varsleLokalitetValgt();
+
+  const nn = isNynorsk();
+  const gruppeNavn = artsgruppeVisningsnavn(meta || appState.groupMeta, nn);
+  showToast(
+    t('species_group.public_site_deselected', { group: gruppeNavn, site: valgtNavn }),
+    { raw: true, borderColor: '#f59e0b', duration: 4000 }
+  );
+  return true;
+}
+
 function erEtterregistreringsmodus() {
   return localStorage.getItem('afterRegistrationMode') === '1';
 }
@@ -357,7 +390,7 @@ function settValgtPrivatLokalitet(name, siteId = null, isMine = true, siteObj = 
   if (appState.currentPlaceIsMine) {
     collapseLocation();
     pulseSearchFieldAndFocus(appState, dom, {
-      skipFocus: Boolean(appState.suppressAutoKbOnSiteSelect),
+      skipFocus: Boolean(appState.suppressAutoKbOnSiteSelect || appState.selectedSpecies),
     });
     varsleLokalitetValgt();
   }
@@ -554,9 +587,17 @@ function getCallbacks() {
         if (obsLegend) {
           obsLegend.textContent = t('species_group.register_legend', { icon: meta?.icon || '🌿', name: gruppeNavn.toLowerCase() });
         }
+        avvelgIkkePrivatLokalitetVedIkkeFugl(meta);
+        oppdaterPrivatLokalitetsDropdown();
         oppdaterPrivatLokalitetVarsel();
       },
     }),
+    onSpeciesSelected: (_item, gid) => {
+      if (String(gid || appState.selectedSpeciesGroup || '8').trim() !== '8') {
+        avvelgIkkePrivatLokalitetVedIkkeFugl(appState.groupMeta);
+        oppdaterPrivatLokalitetVarsel();
+      }
+    },
     updateStatus: (mode, text, html) => setStatus(dom.statusDot, dom.statusText, mode, text, html),
     updateLocationStatus: (mode, text) => setLocationStatus(dom.locDot, dom.locText, mode, text),
     renderResults: () => renderResults(appState, dom),
@@ -809,13 +850,18 @@ function setupEventListeners() {
 
   if (dom.input) {
     dom.input.addEventListener('input', () => {
+      if (!dom.input.value.trim()) {
+        delete appState._preserveSpeciesWithoutLocation;
+      }
       if (dom.input.dataset.pendingClear === 'true') {
         delete dom.input.dataset.pendingClear;
+        delete appState._preserveSpeciesWithoutLocation;
         appState.selectedSpecies = null;
         appState.voiceConfirmPending = false;
         delete dom.input.dataset.voiceConfirmPending;
         dom.input.classList.remove('species-selected');
       } else if (appState.selectedSpecies || appState.voiceConfirmPending) {
+        delete appState._preserveSpeciesWithoutLocation;
         appState.selectedSpecies = null;
         appState.voiceConfirmPending = false;
         delete dom.input.dataset.voiceConfirmPending;

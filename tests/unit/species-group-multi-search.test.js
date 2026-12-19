@@ -370,4 +370,150 @@ describe('sokArter – fleirval på tvers av artsgrupper', () => {
     expect(activeChangedEvents.map((d) => d.groupId)).toEqual(['14', '4', '8']);
     expect(switchedEvents.map((d) => d.groupId)).toEqual(['14', '4', '8']);
   });
+
+  it('skjuler grøne lokalitetar og av-vel grøn lokalitet med varsel når anna enn fugl blir valt, medan eigen privat blir behalden', async () => {
+    const { setAoSiteSuggestions } = await import('../../public/js/location.js');
+    document.body.innerHTML = '';
+    const mkInput = (value = '') => {
+      const el = document.createElement('input');
+      el.value = value;
+      return el;
+    };
+    const mkSelect = () => document.createElement('select');
+    const mkDiv = () => document.createElement('div');
+    const mkCheckbox = () => {
+      const el = document.createElement('input');
+      el.type = 'checkbox';
+      return el;
+    };
+
+    const dom = {
+      placeInput: mkInput('Herdla'),
+      aoSitesDropdown: mkDiv(),
+      aoSitesEl: mkDiv(),
+      privateSiteNotice: mkDiv(),
+      input: mkInput(''),
+      resultsEl: mkDiv(),
+      resultCount: mkDiv(),
+      countInput: mkInput('1'),
+      countEstimatedCheckbox: mkCheckbox(),
+      countUnknownCheckbox: mkCheckbox(),
+      activitySelect: mkSelect(),
+      activitySubmitBtn: document.createElement('button'),
+      activityPillsEl: mkDiv(),
+      ageSelect: mkSelect(),
+      genderSelect: mkSelect(),
+      unitSelect: mkSelect(),
+      discoveryMethodSelect: mkSelect(),
+      genderPairHint: mkDiv(),
+      ageWrap: mkDiv(),
+      genderWrap: mkDiv(),
+      ageGenderRow: mkDiv(),
+      unitWrap: mkDiv(),
+      discoveryMethodWrap: mkDiv(),
+      extraGroupFieldsRow: mkDiv(),
+      sectionObservasjon: document.createElement('section'),
+      sectionAktivitet: mkDiv(),
+      rarityWarning: mkDiv(),
+      rarityWarningHeader: mkDiv(),
+      rarityWarningBody: mkDiv(),
+    };
+
+    const greenSite = { id: 123, name: 'Herdla', lat: 60.55, lon: 4.95, isMine: false, isPrivate: false };
+    const ownPrivateSite = { id: 456, name: 'Min hage', lat: 60.54, lon: 4.94, isMine: true, isPrivate: true };
+    const allSites = [greenSite, ownPrivateSite];
+
+    const state = {
+      selectedSpeciesGroup: '8',
+      enabledSpeciesGroups: indexJson.groups.filter((g) => g.enabled),
+      groupMeta: indexJson.groups.find((g) => String(g.id) === '8'),
+      groupLists: normaliserArtsgruppeLister('8', { activities: activitiesJson }),
+      observations: [],
+      currentResults: [],
+      activeIndex: -1,
+      selectedSpecies: null,
+      currentPlaceName: 'Herdla',
+      currentPlaceId: 123,
+      currentPlaceCoords: { lat: 60.55, lon: 4.95, isMine: false, isPrivate: false },
+      currentPosition: { lat: 60.54, lon: 4.94 },
+    };
+
+    await preloadSpeciesGroupLists(['8', '14']);
+    const notifications = [];
+
+    const callbacks = {
+      updateSectionStates: () => updateSectionStates(state, dom),
+      onSpeciesGroupSwitch: (newGroupId) =>
+        byttAktivArtsgruppe(newGroupId, state, dom, {
+          commitFn: vi.fn(),
+          updateSectionStates: () => updateSectionStates(state, dom),
+          afterSwitch: (gid) => {
+            const isNonBird = String(gid) !== '8';
+            if (isNonBird && state.currentPlaceName && !state.currentPlaceCoords?.isMine) {
+              const oldName = state.currentPlaceName;
+              state._preserveSpeciesWithoutLocation = true;
+              state.currentPlaceName = '';
+              state.currentPlaceId = null;
+              state.currentPlaceCoords = null;
+              dom.placeInput.value = '';
+              notifications.push(`Vel ein annan lokalitet enn ${oldName}`);
+            }
+            state.currentAoSites = setAoSiteSuggestions(
+              allSites,
+              state.currentPosition,
+              dom.aoSitesDropdown,
+              dom.aoSitesEl,
+              dom.placeInput,
+              vi.fn(),
+              1000,
+              'standard',
+              isNonBird
+            );
+          },
+        }),
+    };
+
+    // 1. Grøn lokalitet er vald, brukar vel fisk i fleirvalssøk
+    const fishItem = {
+      taxonId: 91234,
+      taxonName: 'paddetorsk',
+      scientificName: 'Raniceps raninus',
+      speciesGroupId: '14',
+    };
+    state.currentResults = [fishItem];
+    state.activeIndex = 0;
+    chooseItem(0, state, dom, callbacks);
+
+    expect(state.currentPlaceName).toBe('');
+    expect(dom.placeInput.value).toBe('');
+    expect(notifications.length).toBe(1);
+    expect(state.currentAoSites.map((s) => s.name)).toEqual(['Min hage']);
+    expect(dom.aoSitesDropdown.textContent).toContain('Min hage');
+    expect(dom.aoSitesDropdown.textContent).not.toContain('Herdla');
+    // Vald art blir bevart medan brukaren vel privat lokalitet
+    expect(state.selectedSpecies?.taxonName).toBe('paddetorsk');
+    expect(dom.input.value).toBe('paddetorsk');
+    expect(dom.input.disabled).toBe(true);
+
+    // 2. Dersom eigen privat lokalitet er vald frå før, skal den IKKE av-veljast ved sopp ('4')
+    await preloadSpeciesGroupLists(['4']);
+    state.currentPlaceName = 'Min hage';
+    state.currentPlaceId = 456;
+    state.currentPlaceCoords = { lat: 60.54, lon: 4.94, isMine: true, isPrivate: true };
+    dom.placeInput.value = 'Min hage';
+    const mushroomItem = {
+      taxonId: 40001,
+      taxonName: 'spiss fleinsopp',
+      scientificName: 'Psilocybe semilanceata',
+      speciesGroupId: '4',
+    };
+    state.currentResults = [mushroomItem];
+    state.activeIndex = 0;
+    chooseItem(0, state, dom, callbacks);
+
+    expect(state.currentPlaceName).toBe('Min hage');
+    expect(dom.placeInput.value).toBe('Min hage');
+    expect(notifications.length).toBe(1);
+    expect(state.currentAoSites.map((s) => s.name)).toEqual(['Min hage']);
+  });
 });
