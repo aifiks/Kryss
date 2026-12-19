@@ -48,10 +48,13 @@ describe('Hjelpesida (public/help.html)', () => {
     expect(helpHtml).not.toContain('☰ Meny');
   });
 
-  it('forklarer private lokalitetar med eigne lokalitetar og andre artsgrupper i både bokmål og nynorsk', () => {
+  it('forklarer private lokalitetar med eigne lokalitetar i både bokmål og nynorsk, og dokumenterer alle artsgrupper', () => {
     expect(helpHtml).toContain('Hvorfor private lokaliteter?');
     expect(helpHtml).toContain('Kvifor private lokalitetar?');
-    expect(helpHtml).toContain('andre artsgrupper enn fugl');
+    expect(helpHtml).toContain('dine egne lokaliteter');
+    expect(helpHtml).toContain('dine eigne lokalitetar');
+    expect(helpHtml).toContain('alle artsgruppene som er rapporterbare på Artsobservasjoner');
+    expect(helpHtml).not.toContain('andre artsgrupper enn fugl');
     expect(helpHtml).not.toContain('Denne funksjonaliteten vart fjerna');
   });
 
