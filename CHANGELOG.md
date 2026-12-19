@@ -1,5 +1,13 @@
 # Endringslogg – Kryss
 
+## [0.26.0] - 2026-12-19
+### Lagt til
+- **Snøggknappar for livsstadium (karplantar):** Lagt til to konfigurerbare rader med snøggknappar for livsstadium på karplantar, eiga innstillingsvisning og «+»-lenkje i rada.
+- **Meny for alle livsstadium:** Lagt til knappen «Fleire livsstadium» til venstre for «Eining» på karplantar for å velja mellom alle stadia.
+### Endra
+- **To-rads innstilling med auto-lagring:** Delt innstillingssida for snøggknappar i to vertikale seksjonar (Rad 1 og Rad 2) med flytteknapp mellom radene, rekkjefølgjesortering og auto-lagring utan manuell lagre-knapp.
+- **Hjelpeside:** Oppdatert omtalen av snøggknappar og livsstadium på både bokmål og nynorsk.
+
 ## [0.25.3] - 2026-12-18
 ### Retta
 - **Aktivitets-snøggknappar:** Sikra at «Ikkje oppgjeve» aldri blir lagt til automatisk som snøggknapp (krev ekte ubrukt aktivitet med verdi).
