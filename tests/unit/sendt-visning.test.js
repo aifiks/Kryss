@@ -2,8 +2,10 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
+  finnFunnVarselDetalj,
   finnFunnVarselMerke,
   lagVarselIkonHtml,
+  lagVarselBoksHtml,
   byggDagsbildeGalleriListe,
   nesteGalleriIndeks,
 } from '../../public/js/sendt-visning.js';
@@ -102,6 +104,76 @@ describe('sendt-visning: blå i og gul trekant på Tidlegare sende', () => {
     });
     expect(finnFunnVarselMerke({ taxonId: 3, antallFunn: 50000 })).toBeNull();
   });
+
+  it('tek vare på full varseltekst (header og body) frå cache, triggeredRules og Hordaland-reglar', () => {
+    setCachedRarity(
+      4600,
+      123,
+      '2026-05-17',
+      'Askøy,Vestland',
+      { Header: 'Sjeldan i området', Body: 'Legg ved foto og skildring til LRSK.' },
+      null,
+    );
+    const fraCache = finnFunnVarselDetalj({
+      taxonId: 4600,
+      siteId: 123,
+      date: '2026-05-17',
+    });
+    expect(fraCache).toEqual({
+      level: 'rare',
+      label: 'Sjeldan i området',
+      header: 'Sjeldan i området',
+      body: 'Legg ved foto og skildring til LRSK.',
+    });
+
+    const medTriggered = finnFunnVarselDetalj({
+      taxonId: 4600,
+      siteId: 123,
+      date: '2026-05-17',
+      triggeredRules: 'Varsel',
+    });
+    expect(medTriggered?.header).toBe('Sjeldan i området');
+    expect(medTriggered?.body).toBe('Legg ved foto og skildring til LRSK.');
+
+    setHordalandRulesForTest({
+      '9901': {
+        sci: 'Phylloscopus inornatus',
+        rules: [{ state: 'Sjeldan', warning: '30', evidence: 'Beskrivelse', committee: 'LRSK' }],
+      },
+    });
+    const hord = finnFunnVarselDetalj({
+      taxonId: 9901,
+      municipality: 'Askøy',
+      county: 'Vestland',
+      date: '2026-10-05',
+      speciesGroupId: 8,
+    });
+    expect(hord?.level).toBe('rare');
+    expect(hord?.header).toBe('Sjeldan (LRSK · Beskrivelse)');
+    expect(hord?.body).toContain('Komité: LRSK');
+    expect(hord?.body).toContain('Krav: Beskrivelse');
+  });
+
+  it('lagar trykkbar knapp og XSS-trygg utfellbar varselboks', () => {
+    const detalj = {
+      level: 'scarce',
+      label: 'Sparsam',
+      header: 'Sparsam <art>',
+      body: 'Noter alder & kjønn',
+    };
+    const ikonHtml = lagVarselIkonHtml(detalj, { panelId: 'funn-varsel-42' });
+    expect(ikonHtml).toContain('<button type="button"');
+    expect(ikonHtml).toContain('data-varsel-toggle');
+    expect(ikonHtml).toContain('aria-expanded="false"');
+    expect(ikonHtml).toContain('aria-controls="funn-varsel-42"');
+
+    const boksHtml = lagVarselBoksHtml(detalj, { panelId: 'funn-varsel-42' });
+    expect(boksHtml).toContain('id="funn-varsel-42"');
+    expect(boksHtml).toContain('funn-varsel-boks is-scarce');
+    expect(boksHtml).toContain('hidden');
+    expect(boksHtml).toContain('Sparsam &lt;art&gt;');
+    expect(boksHtml).toContain('Noter alder &amp; kjønn');
+  });
 });
 
 describe('sendt-visning: dagsbiletgalleri og kalender i sendt.html', () => {
@@ -134,6 +206,12 @@ describe('sendt-visning: dagsbiletgalleri og kalender i sendt.html', () => {
     expect(html).toContain('id="ao-dato"');
     expect(html).toContain('id="ao-dagsbilder"');
     expect(html).toContain('id="galleri-modal"');
+    expect(html).toContain('id="gm-galleri-spor"');
+    expect(html).toContain('id="gm-galleri-bilde-forrige"');
+    expect(html).toContain('id="gm-galleri-bilde-neste"');
+    expect(html).toContain('.galleri-spor.glid');
+    expect(html).toContain('data-varsel-toggle');
+    expect(html).toContain('funn-varsel-boks');
     expect(html).toContain('/api/ao-sighting-media');
   });
 });
