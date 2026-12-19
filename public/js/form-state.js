@@ -77,14 +77,20 @@ export function updateSectionStates(state, dom) {
     dom.activitySelect.disabled = !hasLocation || !state.selectedSpecies || !countOk;
     dom.activitySubmitBtn.disabled = dom.activitySelect.disabled;
     if (!hasLocation) {
-      dom.input.value = '';
-      dom.input.classList.remove('species-selected');
-      dom.countInput.value = unknownCount ? '' : '1';
-      state.selectedSpecies = null;
+      if (!state._preserveSpeciesWithoutLocation) {
+        dom.input.value = '';
+        dom.input.classList.remove('species-selected');
+        dom.countInput.value = unknownCount ? '' : '1';
+        state.selectedSpecies = null;
+      } else if (dom.input && state.selectedSpecies) {
+        dom.input.classList.add('species-selected');
+      }
       dom.ageSelect.disabled = true;
       dom.genderSelect.disabled = true;
       if (dom.unitSelect) dom.unitSelect.disabled = false;
       if (dom.discoveryMethodSelect) dom.discoveryMethodSelect.disabled = false;
+    } else if (state._preserveSpeciesWithoutLocation) {
+      delete state._preserveSpeciesWithoutLocation;
     }
   }
   const hasCount = hasLocation && !!state.selectedSpecies && countOk;

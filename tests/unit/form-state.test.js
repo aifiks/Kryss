@@ -70,4 +70,26 @@ describe('progressiv registrering', () => {
     expect(dom.unitSelect.disabled).toBe(false);
     expect(dom.discoveryMethodSelect.disabled).toBe(false);
   });
+
+  it('beheld vald art når grøn lokalitet blir avvald til fordel for ny privat lokalitet', () => {
+    const dom = skjema();
+    const state = {
+      observations: [],
+      selectedSpecies: { taxonName: 'Havpadde', speciesGroupId: '14' },
+      _preserveSpeciesWithoutLocation: true,
+    };
+    dom.placeInput.value = '';
+    dom.input.value = 'Havpadde';
+    updateSectionStates(state, dom);
+    expect(state.selectedSpecies).not.toBeNull();
+    expect(dom.input.value).toBe('Havpadde');
+    expect(dom.input.disabled).toBe(true);
+    expect(dom.activitySelect.disabled).toBe(true);
+
+    dom.placeInput.value = 'Min brygge';
+    updateSectionStates(state, dom);
+    expect(state._preserveSpeciesWithoutLocation).toBeUndefined();
+    expect(dom.input.disabled).toBe(false);
+    expect(dom.activitySelect.disabled).toBe(false);
+  });
 });

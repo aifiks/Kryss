@@ -4020,4 +4020,105 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
     expect(registerBtn.textContent).toMatch(/Registrer/);
     expect(document.getElementById('felt-gender-group').hidden).toBe(true);
   });
+
+  it('skjuler grøne lokalitetar på minikartet når anna enn fugl blir valt i fleirval og viser dei att ved fugl', async () => {
+    const plottedDots = [];
+    const layerGroupMock = vi.fn(() => {
+      const grp = { clearLayers: vi.fn() };
+      grp.addTo = vi.fn(() => grp);
+      return grp;
+    });
+    const circleMarkerMock = vi.fn((latlng, opts) => {
+      plottedDots.push({ latlng, fillColor: opts?.fillColor });
+      const marker = {
+        bindTooltip: vi.fn(),
+        on: vi.fn(),
+      };
+      marker.addTo = vi.fn(() => marker);
+      return marker;
+    });
+    const mapMock = vi.fn(() => ({
+      setView: vi.fn(),
+      invalidateSize: vi.fn(),
+      getZoom: () => 15,
+      getCenter: () => ({ lat: 60.5, lng: 4.8 }),
+    }));
+    window.L = {
+      map: mapMock,
+      tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
+      layerGroup: layerGroupMock,
+      circleMarker: circleMarkerMock,
+      circle: vi.fn(() => ({ addTo: vi.fn() })),
+      polygon: vi.fn(() => ({ addTo: vi.fn(() => ({ getBounds: vi.fn() })) })),
+    };
+
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildMammalReportDom();
+      dom.placeInput.value = 'Herdla';
+      const greenPublicSite = { id: 777, name: 'Herdla', lat: 60.55, lon: 4.95, isMine: false, isPrivate: false };
+      const otherPublicSite = { id: 778, name: 'Skogsøy', lat: 60.56, lon: 4.96, isMine: false, isPrivate: false };
+      const ownPrivateSite = { id: 888, name: 'Min hage', lat: 60.54, lon: 4.94, isMine: true, isPrivate: true };
+      const appState = {
+        observations: [],
+        selectedSpeciesGroup: '8',
+        selectedSpecies: null,
+        currentPlaceName: 'Herdla',
+        currentPlaceId: 777,
+        currentPlaceCoords: { lat: 60.55, lon: 4.95, isSite: true, isMine: false, isPrivate: false },
+        currentAoSites: [greenPublicSite, ownPrivateSite],
+        lastBboxSites: [greenPublicSite, otherPublicSite, ownPrivateSite],
+        unfilteredAoSites: [greenPublicSite, otherPublicSite, ownPrivateSite],
+        groupMeta: { id: '8', nameNb: 'Fugler', icon: '🦉', defaultPills: [] },
+        groupLists: { activities: [{ label: 'Stasjonær', value: '23' }] },
+      };
+
+      initFeltLayout(appState, dom, {
+        getSpeciesGroup: () => appState.selectedSpeciesGroup,
+        getSpeciesGroups: () => ['8', '14', '4'],
+        doCommit: vi.fn(),
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // På fugl ('8') skal både offentleg grøn (Skogsøy) og eigen privat gul (Min hage) teiknast
+      expect(plottedDots.some((d) => d.latlng[0] === 60.56)).toBe(true);
+      expect(plottedDots.some((d) => d.latlng[0] === 60.54)).toBe(true);
+
+      // Byt til Fisk ('14') og av-vel den grøne lokaliteten
+      plottedDots.length = 0;
+      appState.selectedSpeciesGroup = '14';
+      appState.selectedSpecies = { taxonName: 'Havpadde', speciesGroupId: '14' };
+      appState.currentPlaceName = '';
+      appState.currentPlaceId = null;
+      appState.currentPlaceCoords = null;
+      dom.placeInput.value = '';
+      appState.currentAoSites = [ownPrivateSite];
+      appState.groupLists = { activities: [{ label: 'Gytende', value: '50' }] };
+      document.dispatchEvent(new CustomEvent('speciesgroup:switched', {
+        detail: { groupId: '14', groupMeta: { id: '14', nameNb: 'Fisker', defaultPills: [] }, groupLists: appState.groupLists },
+      }));
+
+      // Berre eigen privat lokalitet (60.54) skal teiknast — grøne (60.55 / 60.56) skal vera skjulte
+      expect(plottedDots.some((d) => d.latlng[0] === 60.54)).toBe(true);
+      expect(plottedDots.some((d) => d.latlng[0] === 60.55)).toBe(false);
+      expect(plottedDots.some((d) => d.latlng[0] === 60.56)).toBe(false);
+      expect(document.getElementById('felt-site-empty-card').style.display).toBe('flex');
+
+      // Byt tilbake til Fugl ('8') -> grøne lokalitetar kjem tilbake på minikartet
+      plottedDots.length = 0;
+      appState.selectedSpeciesGroup = '8';
+      appState.currentAoSites = [greenPublicSite, otherPublicSite, ownPrivateSite];
+      appState.groupLists = { activities: [{ label: 'Stasjonær', value: '23' }] };
+      document.dispatchEvent(new CustomEvent('speciesgroup:switched', {
+        detail: { groupId: '8', groupMeta: { id: '8', nameNb: 'Fugler', defaultPills: [] }, groupLists: appState.groupLists },
+      }));
+
+      expect(plottedDots.some((d) => d.latlng[0] === 60.55)).toBe(true);
+      expect(plottedDots.some((d) => d.latlng[0] === 60.56)).toBe(true);
+      expect(plottedDots.some((d) => d.latlng[0] === 60.54)).toBe(true);
+    } finally {
+      delete window.L;
+    }
+  });
 });

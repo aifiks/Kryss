@@ -1092,6 +1092,7 @@ export default {
   // Artsgruppe-veljar (species-group-nav.js, arter.js)
   'species_group.switch_title': '{name} – trykk for å byta artsgruppe',
   'species_group.private_only_notice': '{name} kan berre rapporterast på dine eigne private lokalitetar.',
+  'species_group.public_site_deselected': '{group} krev eigen privat lokalitet. «{site}» vart valt bort – vel ein annan lokalitet.',
   'species_group.search_placeholder_generic': 'Skriv namn på {name} …',
   'species_group.register_legend': '{icon} ② Registrer {name}',
   'species_group.customize_menu_item': 'Tilpass...',
