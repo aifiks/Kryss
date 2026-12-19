@@ -17,8 +17,8 @@ def _lag_minirepo(root: Path, version: str = "0.24.1", cache_num: int = 459) -> 
     )
     js_dir = root / "public" / "js"
     data_dir = root / "public" / "data"
-    js_dir.mkdir(parents=True)
-    data_dir.mkdir(parents=True)
+    js_dir.mkdir(parents=True, exist_ok=True)
+    data_dir.mkdir(parents=True, exist_ok=True)
 
     (js_dir / "version.js").write_text(
         f"export const VERSION = '{version}';\nexport const APP_VERSION = VERSION;\n",
@@ -66,7 +66,7 @@ def _lag_minirepo(root: Path, version: str = "0.24.1", cache_num: int = 459) -> 
         encoding="utf-8",
     )
     unit_dir = root / "tests" / "unit"
-    unit_dir.mkdir(parents=True)
+    unit_dir.mkdir(parents=True, exist_ok=True)
     (unit_dir / "eksempel.test.js").write_text(
         f"vi.mock('../../public/js/api.js?v={version}', () => ({{}}));\n",
         encoding="utf-8",

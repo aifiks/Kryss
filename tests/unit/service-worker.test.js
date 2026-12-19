@@ -173,19 +173,26 @@ it('kan fullføre en bekreftet innsending uten å oppheve offline-modus', async 
   expect(localStorage.getItem('network_mode_v1')).toBe('offline');
 });
 
-it('forhåndslagrer hver markørfarge kartet bruker, så de vises offline', () => {
+it('forhåndslagrer hvert eksterne markørikon kartet bruker, så de vises offline', () => {
   // Bare forhåndslagrede ressurser overlever en ny versjon: activate sletter alle
-  // andre cacher. Manglet en farge her, fikk private (grå) og superlokaliteter
-  // (oransje) et brutt ikon offline etter hver oppdatering.
-  const mapSource = readFileSync(resolve(__dirname, '../../public/js/map.js'), 'utf8');
+  // andre cacher. Lokalitetspinnene (grønn, mørkegrønn, gul) tegnes nå som inline
+  // SVG (data:image/svg+xml) og fungerer alltid offline, mens eventuelle eksterne
+  // PNG-markører (f.eks. rød nål + skygge ved oppretting av ny lokalitet) må ligge
+  // i STATIC_ASSETS.
+  const mapFiles = ['map.js', 'kart-visning.js', 'funn-kart.js', 'felt-layout.js'];
+  const mapSources = mapFiles.map(f => readFileSync(resolve(__dirname, `../../public/js/${f}`), 'utf8')).join('\n');
   const farger = new Set([
-    ...[...mapSource.matchAll(/markerColor = '(\w+)'/g)].map(m => m[1]),
-    ...[...mapSource.matchAll(/marker-icon-2x-(\w+)\.png/g)].map(m => m[1]),
+    ...[...mapSources.matchAll(/markerColor = '(\w+)'/g)].map(m => m[1]),
+    ...[...mapSources.matchAll(/marker-icon-2x-(\w+)\.png/g)].map(m => m[1]),
   ]);
-  expect(farger.size).toBeGreaterThanOrEqual(2);
+  expect(farger.size).toBeGreaterThanOrEqual(1);
   for (const farge of farger) {
     expect(source, `marker-icon-2x-${farge}.png mangler i STATIC_ASSETS`).toContain(`marker-icon-2x-${farge}.png'`);
   }
+  if (mapSources.includes('marker-shadow.png')) {
+    expect(source, 'marker-shadow.png mangler i STATIC_ASSETS').toContain("marker-shadow.png'");
+  }
+  expect(mapSources).toContain('data:image/svg+xml;charset=UTF-8');
 });
 
 it('forhåndslagrer hver modul map.js importerer, ellers dør kartet offline', () => {
