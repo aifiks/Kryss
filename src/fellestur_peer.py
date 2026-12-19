@@ -41,6 +41,7 @@ oppsummert:
   ville en ugyldig batch fått `200 accepted:[...]` uten at noe faktisk ble
   lagret, som bryter kontraktens `400`-garanti.
 """
+from contextlib import contextmanager
 import hmac
 import json
 import logging
@@ -77,11 +78,18 @@ _DATE_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 _ALLOWED_TYPES = {'add', 'update', 'count', 'delete'}
 
 
+@contextmanager
 def _connect():
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+    os.makedirs(os.path.dirname(DB_PATH) or '.', exist_ok=True)
+    conn = sqlite3.connect(DB_PATH, timeout=30.0)
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute('PRAGMA busy_timeout=30000;')
+        conn.execute('PRAGMA journal_mode=WAL;')
+        with conn:
+            yield conn
+    finally:
+        conn.close()
 
 
 def init_db():

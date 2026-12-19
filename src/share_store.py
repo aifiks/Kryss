@@ -17,6 +17,7 @@ lenke besvares med «denne delingen er utløpt» framfor en naken 404.
 observasjoner med `hideUntil` (skjult på AO) slippes ikke gjennom. Se
 docs/deling-av-observasjoner-plan.md.
 """
+from contextlib import contextmanager
 import json
 import logging
 import os
@@ -57,11 +58,18 @@ MAX_TOTAL_PHOTO_BYTES = 2_500_000
 MAX_PHOTOS_PER_SHARE = 20
 
 
+@contextmanager
 def _connect():
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+    os.makedirs(os.path.dirname(DB_PATH) or '.', exist_ok=True)
+    conn = sqlite3.connect(DB_PATH, timeout=30.0)
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute('PRAGMA busy_timeout=30000;')
+        conn.execute('PRAGMA journal_mode=WAL;')
+        with conn:
+            yield conn
+    finally:
+        conn.close()
 
 
 def init_db():
