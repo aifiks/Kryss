@@ -5029,14 +5029,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       locPinned.style.display = hasLocation ? 'flex' : 'none';
       if (hasLocation) {
         const geo = resolveSelectedSiteGeo();
-        const privateOnly = isPrivateOnlySpeciesGroup();
-        const isKnownPublic = Boolean(geo?.isSite && !geo?.isMine && !geo?.isPrivate);
-        const siteColor = (privateOnly && !isKnownPublic) ? '#eab308' : resolveSiteColor(geo);
+        const siteColor = resolveSiteColor(geo);
         locPinned.style.setProperty('--felt-pinned-site-color', siteColor);
         const pinnedNameEl = locPinned.querySelector('#loc-pinned-name');
         if (pinnedNameEl) {
           const isPrivate = Boolean(
-            (privateOnly && !isKnownPublic) ||
             geo?.isPrivate ||
             appState.currentPlaceCoords?.isPrivate,
           );

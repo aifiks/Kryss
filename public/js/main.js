@@ -1799,7 +1799,7 @@ async function init() {
     const erPrivat = erEgenPrivat || Boolean(valgtCoords?.isPrivate);
     if (valgtCoords && erEgenPrivat) {
       valgtCoords.isMine = true;
-      valgtCoords.isPrivate = true;
+      if (valgtCoords.isPrivate !== false) valgtCoords.isPrivate = true;
     }
     if (ventendeEdit && appState.observations[ventendeEdit.index]) {
       editKartvalg = { ...ventendeEdit, placeName: selectedLocation, placeId: valgtId };
@@ -1904,7 +1904,7 @@ async function init() {
         const erPrivat = erEgenPrivat || Boolean(coords?.isPrivate || dom.placeInput.dataset.selectedIsPrivate === '1');
         if (coords && erEgenPrivat) {
           coords.isMine = true;
-          coords.isPrivate = true;
+          if (coords.isPrivate !== false) coords.isPrivate = true;
         }
         appState.currentPlaceName = name;
         appState.currentPlaceId = id;
