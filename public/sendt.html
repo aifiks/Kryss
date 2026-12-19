@@ -357,7 +357,7 @@
 
       /* Datoveljar («kalender») på same rad som «Siste X dagar», òg etter at dato er valt */
       .ao-periode-rad { display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 8px; width: 100%; }
-      .ao-periode-rad .ao-dager { flex: 1 1 0; min-width: 0; width: auto; }
+      .ao-periode-rad .ao-dager { flex: 0 1 auto; min-width: 0; width: auto; padding: 8px 8px 8px 10px; }
       .ao-dato-felt { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
       .ao-dato-etikett { font-size: 0.75rem; line-height: 1.1; color: var(--muted, #9ca3af);
                          margin: 0; padding-left: 2px; white-space: nowrap; }
@@ -410,7 +410,7 @@
     </style>
   </head>
   <body>
-    <script src="/js/theme.js?v=0.27.1"></script>
+    <script src="/js/theme.js?v=0.27.2"></script>
     <div class="shell">
       <header>
         <h1 data-i18n="sendt.heading">📤 Tidligere sendt</h1>
@@ -648,15 +648,15 @@
     </div>
 
     <script type="module">
-      import { loadSentBatches, loadObservations, saveObservations, SENT_MAX_DAYS, activityDisplayName, activityBokmalName, ageDisplayName, genderDisplayName, genderBokmalName, unitDisplayName, discoveryMethodDisplayName, speciesDisplayName } from '/js/storage.js?v=0.27.1';
+      import { loadSentBatches, loadObservations, saveObservations, SENT_MAX_DAYS, activityDisplayName, activityBokmalName, ageDisplayName, genderDisplayName, genderBokmalName, unitDisplayName, discoveryMethodDisplayName, speciesDisplayName } from '/js/storage.js?v=0.27.2';
       import { openShareDialog } from '/js/share.js';
-      import { isValidPairCount, syncPairGenderOption } from '/js/form-state.js?v=0.27.1';
-      import { initAoStatus } from '/js/ao-status.js?v=0.27.1';
+      import { isValidPairCount, syncPairGenderOption } from '/js/form-state.js?v=0.27.2';
+      import { initAoStatus } from '/js/ao-status.js?v=0.27.2';
       initAoStatus();
       // Alias tr (ikke t): denne filen har allerede en lokal `const t = hentTokens();`
       // inne i lastAoFunn() - et import med samme navn ville vært forvirrende å lese,
       // selv om selve skoperingen er trygg.
-      import { t as tr, applyTranslations, isNynorsk } from '/js/i18n.js?v=0.27.1';
+      import { t as tr, applyTranslations, isNynorsk } from '/js/i18n.js?v=0.27.2';
 
       applyTranslations();
       document.title = tr('sendt.title');
@@ -675,14 +675,14 @@
       // (v1.59.7). En cachet gammel kopi ville gitt TypeError i det slideren eller
       // zoomen brukes — eller SyntaxError som stopper hele denne modulen. Se
       // «Versjonering» i CLAUDE.md (v1.53.15).
-      import { initPhotoPicker } from '/js/photo-picker.js?v=0.27.1';
-      import { lagBildeEditor } from '/js/bilde-editor.js?v=0.27.1';
-      import { aoAuthBody, aoAuthHeaders, hasActiveAoLogin, loggInnMedLagretLegitimasjon, loadActivities, oppdaterAoTokensFraRespons } from '/js/api.js?v=0.27.1';
-      import { sokArter } from '/js/species-search.js?v=0.27.1';
-      import { initSendtHandlinger, visSentArtNavn, berikFunnMedArtsnavn } from '/js/sendt-handlinger.js?v=0.27.1';
+      import { initPhotoPicker } from '/js/photo-picker.js?v=0.27.2';
+      import { lagBildeEditor } from '/js/bilde-editor.js?v=0.27.2';
+      import { aoAuthBody, aoAuthHeaders, hasActiveAoLogin, loggInnMedLagretLegitimasjon, loadActivities, oppdaterAoTokensFraRespons } from '/js/api.js?v=0.27.2';
+      import { sokArter } from '/js/species-search.js?v=0.27.2';
+      import { initSendtHandlinger, visSentArtNavn, berikFunnMedArtsnavn } from '/js/sendt-handlinger.js?v=0.27.2';
       import { initCoObserverPicker } from '/js/coobserver-picker.js';
       import { loadHordalandRules } from '/js/hordaland-rules.js';
-      import { finnFunnVarselMerke, lagVarselIkonHtml, byggDagsbildeGalleriListe, nesteGalleriIndeks } from '/js/sendt-visning.js?v=0.27.1';
+      import { finnFunnVarselMerke, lagVarselIkonHtml, byggDagsbildeGalleriListe, nesteGalleriIndeks } from '/js/sendt-visning.js?v=0.27.2';
 
       const MND = ['januar', 'februar', 'mars', 'april', 'mai', 'juni',
         'juli', 'august', 'september', 'oktober', 'november', 'desember'];

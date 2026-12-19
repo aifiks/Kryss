@@ -3,11 +3,11 @@
  */
 
 
-import { fetchAoSites, createAoSite, getCachedPrivateSites, ensureAoTokens, ensureAoPrivateSites } from './api.js?v=0.27.1';
-import { setLocationStatus, haversine } from './ui.js?v=0.27.1';
-import { isOfflineMode, getAllOfflineLocations, fetchLocationsWithNetworkMode } from './offline-db.js?v=0.27.1';
-import { saveLastKnownPosition, loadLastKnownPosition, clearLastKnownPosition } from './storage.js?v=0.27.1';
-import { t } from './i18n.js?v=0.27.1';
+import { fetchAoSites, createAoSite, getCachedPrivateSites, ensureAoTokens, ensureAoPrivateSites } from './api.js?v=0.27.2';
+import { setLocationStatus, haversine } from './ui.js?v=0.27.2';
+import { isOfflineMode, getAllOfflineLocations, fetchLocationsWithNetworkMode } from './offline-db.js?v=0.27.2';
+import { saveLastKnownPosition, loadLastKnownPosition, clearLastKnownPosition } from './storage.js?v=0.27.2';
+import { t } from './i18n.js?v=0.27.2';
 import { initStedsnavnForslag } from './stedsnavn.js';
 
 /**

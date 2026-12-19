@@ -17,7 +17,7 @@ vi.stubGlobal('matchMedia', vi.fn(() => ({
   removeEventListener: vi.fn(),
 })));
 
-vi.mock('../../public/js/photo-picker.js?v=0.27.1', () => ({
+vi.mock('../../public/js/photo-picker.js?v=0.27.2', () => ({
   initPhotoPicker: () => ({
     resetToUntouched: vi.fn(),
     loadExisting: vi.fn(),
@@ -32,7 +32,7 @@ vi.mock('../../public/js/coobserver-picker.js', () => ({
   }),
 }));
 
-vi.mock('../../public/js/project-picker.js?v=0.27.1', () => ({
+vi.mock('../../public/js/project-picker.js?v=0.27.2', () => ({
   initProjectPicker: () => ({
     setValue: vi.fn(),
     getValue: () => null,
