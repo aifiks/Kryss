@@ -87,7 +87,7 @@ beforeEach(async () => {
     return { ok: true, json: async () => ({ ok: true }) };
   });
 
-  const i18nMod = await import('../../public/js/i18n.js?v=v1.75.5');
+  const i18nMod = await import('../../public/js/i18n.js?v=0.26.0');
   setLanguage = i18nMod.setLanguage;
 
   const handMod = await import('../../public/js/sendt-handlinger.js');

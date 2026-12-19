@@ -201,6 +201,25 @@ if (timer) clearTimeout(timer);
 }
 }
 
+const TILE_FETCH_TIMEOUT_MS = 4500;
+const APP_SHELL_FETCH_TIMEOUT_MS = 5500;
+const EXTERNAL_ASSET_FETCH_TIMEOUT_MS = 5500;
+
+async function fetchWithTimeout(request, init, timeoutMs) {
+const hasAbort = typeof AbortController === 'function' && typeof setTimeout === 'function';
+if (!hasAbort) {
+return init ? fetch(request, init) : fetch(request);
+}
+const controller = new AbortController();
+const timer = setTimeout(() => controller.abort(), timeoutMs);
+try {
+const opts = init ? { ...init, signal: controller.signal } : { signal: controller.signal };
+return await fetch(request, opts);
+} finally {
+clearTimeout(timer);
+}
+}
+
 function isI18nPath(pathname) {
 return pathname === '/js/i18n.js' || pathname.startsWith('/js/i18n/');
 }
@@ -459,7 +478,8 @@ return cachedResponse;
 // Fall tilbake til nettverk
 }
 }
-const netResponse = await fetch(request);
+try {
+const netResponse = await fetchWithTimeout(request, undefined, TILE_FETCH_TIMEOUT_MS);
 if (cache && netResponse && (netResponse.ok || netResponse.type === 'opaque')) {
 try {
 await cache.put(
@@ -471,12 +491,18 @@ typeof netResponse.clone === 'function' ? netResponse.clone() : netResponse,
 }
 }
 return netResponse;
+} catch {
+return new Response('', {
+status: 504,
+statusText: 'Tile Network Timeout',
+});
+}
 }
 
 // 3. Online-modus (Network-First): Hent alltid ferskeste flis fra nettverket først,
 // og lagre flisen i Cache API slik at den også blir tilgjengelig offline senere.
 try {
-const netResponse = await fetch(request);
+const netResponse = await fetchWithTimeout(request, undefined, TILE_FETCH_TIMEOUT_MS);
 if (cache && netResponse && (netResponse.ok || netResponse.type === 'opaque')) {
 try {
 await cache.put(
@@ -576,7 +602,11 @@ return new Response('', { status: 504, statusText: 'Offline Mode (Strict Cache O
 }
 
 try {
-const netResponse = await fetch(request, { cache: isReloadRequest ? 'reload' : 'no-cache' });
+const netResponse = await fetchWithTimeout(
+request,
+{ cache: isReloadRequest ? 'reload' : 'no-cache' },
+APP_SHELL_FETCH_TIMEOUT_MS,
+);
 if (cache && !isReloadRequest && !forceClearing && netResponse && netResponse.ok) {
 try {
 await cache.put(
@@ -679,7 +709,7 @@ return new Response('', { status: 504, statusText: 'Offline Mode (Strict Cache O
 }
 }
 try {
-const netResponse = await fetch(request);
+const netResponse = await fetchWithTimeout(request, undefined, EXTERNAL_ASSET_FETCH_TIMEOUT_MS);
 if (cache && netResponse && (netResponse.ok || netResponse.type === 'opaque')) {
 try {
 await cache.put(request.url, netResponse.clone());

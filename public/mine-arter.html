@@ -7,7 +7,7 @@
     <link rel="icon" href="/favicon.png" type="image/png" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <link rel="manifest" href="/manifest.json">
-    <link rel="stylesheet" href="/style.css?v=v1.75.5" />
+    <link rel="stylesheet" href="/style.css?v=0.26.0" />
     <style>
       body { font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
              background: var(--bg, #0f172a); color: var(--text, #e5e7eb); padding: 16px; margin: 0; }
@@ -58,7 +58,7 @@
     </style>
   </head>
   <body>
-    <script src="/js/theme.js"></script>
+    <script src="/js/theme.js?v=0.26.0"></script>
     <div class="shell">
       <header>
         <h1 data-i18n="mine_arter.heading">🐦 Mine fugleartar</h1>
@@ -94,12 +94,12 @@
     </div>
 
     <script type="module">
-      import './js/offline-db.js?v=0.16.19';
-      import { hasActiveAoLogin, postAoMedFornyelse } from './js/api.js?v=v1.75.5';
-      import { t, applyTranslations, getLanguage } from './js/i18n.js?v=v1.75.5';
-      import { speciesDisplayName } from './js/storage.js?v=v1.75.5';
-      import { getSpeciesMeta, translateDedicatedSubspeciesToNynorsk } from './js/species_offline.js?v=v1.75.5';
-      import { filtrerMineArter } from './js/mine-arter-filter.js?v=0.16.19';
+      import './js/offline-db.js?v=0.26.0';
+      import { hasActiveAoLogin, postAoMedFornyelse } from './js/api.js?v=0.26.0';
+      import { t, applyTranslations, getLanguage } from './js/i18n.js?v=0.26.0';
+      import { speciesDisplayName } from './js/storage.js?v=0.26.0';
+      import { getSpeciesMeta, translateDedicatedSubspeciesToNynorsk } from './js/species_offline.js?v=0.26.0';
+      import { filtrerMineArter } from './js/mine-arter-filter.js?v=0.26.0';
 
       // Sjeldanheit = antal registreringar i Noreg (antallFunn i den lokale artslista).
       const SJELDEN_UNDER = 1000;

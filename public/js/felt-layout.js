@@ -19,7 +19,7 @@
  *    (med Send inn-boksen rett under lista, i tillegg til egen Send inn-fane).
  */
 
-import { t, getLanguage, setLanguage } from './i18n.js?v=v1.75.27';
+import { t, getLanguage, setLanguage } from './i18n.js?v=0.26.0';
 import {
   MAX_ACTIVITY_PILLS_PER_ROW,
   loadActivityPills,
@@ -43,9 +43,9 @@ import {
   isPrivatePlace,
   loadLastKnownPosition,
   saveLastKnownPosition,
-} from './storage.js?v=0.10.1';
-import * as apiModule from './api.js?v=v1.75.5';
-import { chooseItem } from './species-search.js?v=v1.75.5';
+} from './storage.js?v=0.26.0';
+import * as apiModule from './api.js?v=0.26.0';
+import { chooseItem } from './species-search.js?v=0.26.0';
 import {
   MAP_BASELAYER_ORDER,
   MAP_BASELAYER_STORAGE_KEY,
@@ -54,12 +54,12 @@ import {
   getBaseLayerAttributionHtml,
   resolveInitialBaseLayerName,
   savePreferredBaseLayerName,
-} from './map-tiles.js?v=0.8.14';
-import { getAllOfflineLocations, isOfflineMode, fetchLocationsWithNetworkMode } from './offline-db.js?v=v1.75.15';
-import { initRullehint, oppdaterRullehint } from './pill-rullehint.js?v=v1.75.5';
-import { setupPillsDragToScroll } from './observation-commit.js?v=v1.75.5';
-import { showOfflineNotAvailableDialog } from './ui.js?v=v1.75.13';
-import { utlosFlytteVibrasjon, FLYTT_VIBRASJON_MS } from './haptics.js?v=0.14.0';
+} from './map-tiles.js?v=0.26.0';
+import { getAllOfflineLocations, isOfflineMode, fetchLocationsWithNetworkMode } from './offline-db.js?v=0.26.0';
+import { initRullehint, oppdaterRullehint } from './pill-rullehint.js?v=0.26.0';
+import { setupPillsDragToScroll } from './observation-commit.js?v=0.26.0';
+import { showOfflineNotAvailableDialog } from './ui.js?v=0.26.0';
+import { utlosFlytteVibrasjon, FLYTT_VIBRASJON_MS } from './haptics.js?v=0.26.0';
 
 const FELT_DEFAULT_MAP_CENTER = { lat: 59.7963, lon: 5.1995 };
 let leafletLoadPromise = null;

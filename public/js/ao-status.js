@@ -7,7 +7,7 @@
  * Lukkes banneret, holder det seg borte til AO har vært oppe igjen og går ned på nytt. I Offline-modus spørres det aldri.
  */
 
-import { t } from './i18n.js?v=v1.75.5';
+import { t } from './i18n.js?v=0.26.0';
 
 const LUKKET_KEY = 'aoNedeLukket_v1';
 const INTERVALL_MS = 2 * 60 * 1000;

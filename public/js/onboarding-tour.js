@@ -14,7 +14,7 @@
  *    blir isolerte via `adapter.backupUserState()` / `restoreUserState()` og rydda
  *    skikkeleg opp ved fullføring, Hopp over, Escape eller pagehide.
  */
-import { t } from './i18n.js?v=0.15.1';
+import { t } from './i18n.js?v=0.26.0';
 import { celebrateConfetti } from './celebrate.js';
 
 export const ONBOARDING_STORAGE_KEY = 'kryss_onboarding_done';

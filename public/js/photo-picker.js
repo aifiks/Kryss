@@ -6,9 +6,9 @@
 
 // Versjonert: bilde-rediger-modal.js er ny, og drar i sin tur inn bilde-editor.js.
 // Se «Versjonering» i CLAUDE.md — en stale kopi her ville tatt hele velgeren.
-import { apneBildeRedigering } from './bilde-rediger-modal.js?v=v1.75.5';
-import { t } from './i18n.js?v=v1.75.5';
-import { hentAktivFellestur } from './fellestur-client.js?v=v1.75.20';
+import { apneBildeRedigering } from './bilde-rediger-modal.js?v=0.26.0';
+import { t } from './i18n.js?v=0.26.0';
+import { hentAktivFellestur } from './fellestur-client.js?v=0.26.0';
 
 const MAX_SIDE = 1600;
 

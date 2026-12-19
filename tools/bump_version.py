@@ -33,6 +33,13 @@ CHANGELOG_MD_HEADER_RE = re.compile(r"^## \[([^\]]+)\]", re.MULTILINE)
 CHANGELOG_HTML_VERSION_RE = re.compile(r'<span class="version-number">([^<]+)</span>')
 CHANGELOG_HTML_FIRST_BLOCK_RE = re.compile(r'([ \t]*<div class="version">)')
 SAMT_WARNING_RE = re.compile(r"(?<!jamt og )\bsamt\b", re.IGNORECASE)
+PUBLIC_TEXT_EXTS = {".js", ".mjs", ".cjs", ".html", ".css", ".json", ".txt", ".svg", ".xml"}
+LOCAL_QV_RE = re.compile(
+    r"""((?:\.\.?/|/js/|/style\.css|(?<![/\w-])style\.css|(?<![/\w-])css/|/sw\.js)[^\s"'`<>()]*?\?v=)([^\s"'`<>);&,#]+)"""
+)
+TEST_PUBLIC_QV_RE = re.compile(
+    r"""(\.\.?/(?:\.\./)*public/[^\s"'`<>()]*?\?v=)([^\s"'`<>);&,#]+)"""
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -89,6 +96,18 @@ def iter_synced_public_files(root: Path) -> list[Path]:
     return files
 
 
+def iter_synced_unit_test_files(root: Path) -> list[Path]:
+    """Finn alle Vitest-filer under tests/unit/ (utanom versioning.test.js)."""
+    unit_dir = root / "tests" / "unit"
+    if not unit_dir.exists():
+        return []
+    return [
+        path
+        for path in sorted(unit_dir.glob("*.test.js"))
+        if path.is_file() and path.name != "versioning.test.js"
+    ]
+
+
 CANONICAL_ENTRY_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
     ("public/js/version.js", VERSION_JS_RE, "VERSION"),
     ("public/js/offline-db.js", re.compile(r"(SERVICE_WORKER_URL\s*=\s*['\"]/sw\.js\?v=)([^'\"]+)(['\"])"), "SERVICE_WORKER_URL"),
@@ -124,6 +143,48 @@ def check_sync(root: Path) -> list[str]:
             found = m.group(2)
             if found != expected:
                 problems.append(f"{rel}: {label} har «{found}», venta «{expected}»")
+
+    # Breidde-sjekk av alle tekstfiler under public/ (utanom public/data/ og changelog.html)
+    public_dir = root / "public"
+    if public_dir.exists():
+        for path in sorted(public_dir.rglob("*")):
+            if not path.is_file():
+                continue
+            rel_path = path.relative_to(root).as_posix()
+            rel_pub = path.relative_to(public_dir)
+            if rel_pub.parts and rel_pub.parts[0] == "data":
+                continue
+            if path.name == "changelog.html":
+                continue
+            if path.suffix.lower() not in PUBLIC_TEXT_EXTS:
+                continue
+            text = path.read_text(encoding="utf-8")
+            if "v1.75" in text:
+                problems.append(f"{rel_path}: inneheld gammal «v1.75»-referanse")
+            for idx, line in enumerate(text.splitlines(), 1):
+                for m in LOCAL_QV_RE.finditer(line):
+                    prefix, found = m.group(1), m.group(2)
+                    before = line[max(0, m.start() - 16) : m.start()]
+                    if "http://" in before or "https://" in before:
+                        continue
+                    if found == "${VERSION}":
+                        continue
+                    if found != expected:
+                        problems.append(
+                            f"{rel_path}:{idx}: {prefix}{found}, venta «{expected}»"
+                        )
+
+    # Sjekk versjonerte public/-importar og mockar i tests/unit/*.test.js
+    for test_path in iter_synced_unit_test_files(root):
+        rel_path = test_path.relative_to(root).as_posix()
+        text = test_path.read_text(encoding="utf-8")
+        for idx, line in enumerate(text.splitlines(), 1):
+            for m in TEST_PUBLIC_QV_RE.finditer(line):
+                prefix, found = m.group(1), m.group(2)
+                if found != expected:
+                    problems.append(
+                        f"{rel_path}:{idx}: {prefix}{found}, venta «{expected}»"
+                    )
 
     changelog_md = root / "CHANGELOG.md"
     if changelog_md.exists():
@@ -292,6 +353,16 @@ def apply_bump(
 
         if new_text != text:
             updates.append((path, text, new_text))
+
+    # 2b. Oppdater ?v=<gammal> i public/-importar/mockar under tests/unit/*.test.js
+    test_qv_current_re = re.compile(
+        r"""(\.\.?/(?:\.\./)*public/[^\s"'`<>()]*?\?v=)""" + re.escape(current) + r"(?![\d.])"
+    )
+    for test_path in iter_synced_unit_test_files(root):
+        text = test_path.read_text(encoding="utf-8")
+        new_text = test_qv_current_re.sub(rf"\g<1>{new_version}", text)
+        if new_text != text:
+            updates.append((test_path, text, new_text))
 
     # 3. Endringslogg (om oppføringar er oppgitt)
     resolved_date = date_str or dt.date.today().isoformat()

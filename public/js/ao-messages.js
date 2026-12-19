@@ -1,4 +1,4 @@
-import { aoAuthBody, hasActiveAoLogin, postAoMedFornyelse } from './api.js?v=v1.75.5';
+import { aoAuthBody, hasActiveAoLogin, postAoMedFornyelse } from './api.js?v=0.26.0';
 /**
  * Henting og caching av AO-meldinger (innboks + driftsvarsler) fra
  * `/api/ao-messages`. Delt av profil.html (fullstendig seksjon med lenker

@@ -16,7 +16,15 @@ Følg alltid Semantic Versioning (`MAJOR.MINOR.PATCH`), med start på `0.1.0`. K
 
 ## 2. Kor versjonen skal oppdaterast
 
-Sørg for at versjonsnummeret alltid er synkronisert på alle relevante stader i prosjektet ved kvar endring:
+Bruk skriptet **`tools/bump_version.py`** i staden for manuell redigering:
+```bash
+python3 tools/bump_version.py patch --fixed "**Emne:** Kort skildring."
+python3 tools/bump_version.py minor --added "**Emne:** Kort skildring."
+python3 tools/bump_version.py --check
+```
+(Støttar òg `--changed`, `--dry-run`, `--no-sw` og `--date ÅÅÅÅ-MM-DD`.)
+
+Skriptet held desse stadene synkroniserte:
 
 1. `package.json` (`"version"`)
 2. `public/js/version.js` (`VERSION` og `APP_VERSION` — nytta i «Om»-sida, hjelp og footer)
@@ -26,8 +34,9 @@ Sørg for at versjonsnummeret alltid er synkronisert på alle relevante stader i
 6. `public/js/offline-db.js` (`SERVICE_WORKER_URL = '/sw.js?v=X.Y.Z'`)
 7. `public/js/i18n.js` (`./i18n/nb.js?v=X.Y.Z` og `./i18n/nn.js?v=X.Y.Z`)
 8. `public/style.css` (`@import url('css/8-felt-layout.css?v=X.Y.Z')`)
-9. `public/sw.js`: Auk `CACHE_NAME` (`enkel-ao-vNN` → `enkel-ao-v(NN+1)`) når frontend-filer er endra.
-10. Øvst i `CHANGELOG.md` og `public/changelog.html`.
+9. `public/sw.js`: Auk `CACHE_NAME` (`kryss-vNN` → `kryss-v(NN+1)`) når frontend-filer er endra.
+10. Alle lokale `?v=X.Y.Z`-referansar i `public/` og mock-/import-stiar mot `public/` i `tests/unit/*.test.js`.
+11. Øvst i `CHANGELOG.md` og `public/changelog.html`.
 
 ## 3. Reglar for `CHANGELOG.md` (og `public/changelog.html`)
 

@@ -3,11 +3,11 @@
  */
 
 // Versjonert import
-import { createAoSite, ensureAoTokens, ensureAoPrivateSites, fetchAoSitesCached, fetchAoSitesByBounds, getCachedPrivateSites, hasFreshPrivateSitesCache, hasActiveAoLogin, loadSpeciesGroupsIndex } from './api.js?v=v1.75.5';
-import { mergeAoSitesWithPrivateCache, isPrivateSite, shouldShowOthersPrivateSites, DEFAULT_MAP_CENTER } from './location.js?v=v1.75.5';
-import { saveLastKnownPosition, loadLastKnownPosition, clearLastKnownPosition } from './storage.js?v=v1.75.5';
+import { createAoSite, ensureAoTokens, ensureAoPrivateSites, fetchAoSitesCached, fetchAoSitesByBounds, getCachedPrivateSites, hasFreshPrivateSitesCache, hasActiveAoLogin, loadSpeciesGroupsIndex } from './api.js?v=0.26.0';
+import { mergeAoSitesWithPrivateCache, isPrivateSite, shouldShowOthersPrivateSites, DEFAULT_MAP_CENTER } from './location.js?v=0.26.0';
+import { saveLastKnownPosition, loadLastKnownPosition, clearLastKnownPosition } from './storage.js?v=0.26.0';
 import { haversine } from './utils.js';
-import { t, getLanguage, applyTranslations } from './i18n.js?v=v1.75.5';
+import { t, getLanguage, applyTranslations } from './i18n.js?v=0.26.0';
 import { byggFunnPopupDom, lagFunnSirkelStorrelse } from './funn-kart.js';
 import { byggReturUrlMedSiteId } from './private-sites-ui.js?v=0.26.0';
 
@@ -23,7 +23,7 @@ import {
   visLinjer,
   visLokaliteter,
   visNavn,
-} from './kart-visning.js?v=v1.75.5';
+} from './kart-visning.js?v=0.26.0';
 import {
   DEFAULT_OFFLINE_AREA_SIDE_M,
   KARTVERKET_TOPO_URL_TEMPLATE,
@@ -45,7 +45,7 @@ import {
   getBoundsDimensionsMeters,
   moveBoundsToCenter,
   resizeBoundsFromCorner,
-} from './offline-area.js?v=v1.75.5';
+} from './offline-area.js?v=0.26.0';
 import {
   getNetworkMode,
   setNetworkMode,
@@ -62,16 +62,18 @@ import {
   syncOfflineAreas,
   clearAllOfflineData,
   syncNetworkModeToServiceWorker,
-} from './offline-db.js?v=v1.75.5';
+} from './offline-db.js?v=0.26.0';
 import { initStedsnavnForslag } from './stedsnavn.js';
 import {
   OSM_URL_TEMPLATE,
   KARTVERKET_GRAYSCALE_URL_TEMPLATE,
+  cancelAllPendingTileLoads,
   clearFallbackTileMemo,
   createCachedTileLayer as createSharedCachedTileLayer,
   loadPreferredBaseLayerName,
+  resolveInitialBaseLayerName,
   savePreferredBaseLayerName,
-} from './map-tiles.js?v=0.8.14';
+} from './map-tiles.js?v=0.26.0';
 
 // Hent data fra localStorage — fall tilbake til Svortland, Bømlo dersom mapData mangler
 let data = {};
@@ -484,6 +486,17 @@ function startMapUI() {
 
   const map = initMap(initialMapCenter);
   if (!map) return;
+
+  const invalidateMapSizeSafe = () => {
+    if (map && typeof map.invalidateSize === 'function') {
+      map.invalidateSize({ animate: false });
+    }
+  };
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(invalidateMapSizeSafe);
+  }
+  setTimeout(invalidateMapSizeSafe, 200);
+
   const markUserMovedMap = () => { userHasMovedMap = true; };
   ['pointerdown', 'touchstart', 'wheel'].forEach((evt) => {
     map.getContainer().addEventListener(evt, markUserMovedMap, { once: true, passive: true });
@@ -551,24 +564,35 @@ userLocationPane.style.zIndex = 650;
 const pinDropPane = map.createPane('pinDropPane');
 pinDropPane.style.zIndex = 660;
 
+const baseLayersByName = {
+  'OpenStreetMap': osmLayer,
+  'Kartverket Topo': kartverketTopoLayer,
+  'Kartverket Gråtone': kartverketGrayscaleLayer,
+};
+
 let activeTileUrlTemplate = OSM_URL_TEMPLATE;
 const preferredBaseLayer = loadPreferredBaseLayerName();
 let activeBaseLayerName = 'OpenStreetMap';
+let activeBaseLayer = osmLayer;
 
 if (isOfflineMode()) {
   kartverketTopoLayer.addTo(map);
   activeBaseLayerName = 'Kartverket Topo';
+  activeBaseLayer = kartverketTopoLayer;
   activeTileUrlTemplate = KARTVERKET_TOPO_URL_TEMPLATE;
 } else if (preferredBaseLayer === 'Kartverket Topo') {
   kartverketTopoLayer.addTo(map);
   activeBaseLayerName = 'Kartverket Topo';
+  activeBaseLayer = kartverketTopoLayer;
   activeTileUrlTemplate = KARTVERKET_TOPO_URL_TEMPLATE;
 } else if (preferredBaseLayer === 'Kartverket Gråtone') {
   kartverketGrayscaleLayer.addTo(map);
   activeBaseLayerName = 'Kartverket Gråtone';
+  activeBaseLayer = kartverketGrayscaleLayer;
   activeTileUrlTemplate = KARTVERKET_GRAYSCALE_URL_TEMPLATE;
 } else {
   osmLayer.addTo(map);
+  activeBaseLayer = osmLayer;
 }
 
 const layersCtrl = L.control.layers({
@@ -623,11 +647,67 @@ window.addEventListener('resize', () => {
 map.on('baselayerchange', (e) => {
   updateMapAttribution(e.name);
   savePreferredBaseLayerName(e.name);
+  activeBaseLayerName = e.name;
+  activeBaseLayer = baseLayersByName[e.name] || activeBaseLayer;
   if (e.name === 'Kartverket Topo') activeTileUrlTemplate = KARTVERKET_TOPO_URL_TEMPLATE;
   else if (e.name === 'Kartverket Gråtone') activeTileUrlTemplate = KARTVERKET_GRAYSCALE_URL_TEMPLATE;
   else activeTileUrlTemplate = OSM_URL_TEMPLATE;
 });
 updateMapAttribution(activeBaseLayerName);
+
+let lastAppliedNetworkMode = getNetworkMode();
+function applyNetworkModeToMap({ force = false } = {}) {
+  const nextMode = getNetworkMode();
+  if (!force && nextMode === lastAppliedNetworkMode) return;
+  lastAppliedNetworkMode = nextMode;
+
+  if (typeof abortActiveMapFetches === 'function') {
+    abortActiveMapFetches();
+  }
+  cancelAllPendingTileLoads();
+  clearFallbackTileMemo();
+  nullstillFlisTeller();
+  flisVarselLukket = false;
+  const varselEl = document.getElementById('tomt-kart-varsel');
+  if (varselEl) varselEl.style.display = 'none';
+
+  const targetName = resolveInitialBaseLayerName({ offline: nextMode === 'offline' });
+  const targetLayer = baseLayersByName[targetName] || kartverketTopoLayer;
+  if (targetLayer !== activeBaseLayer) {
+    if (activeBaseLayer && typeof map.hasLayer === 'function' && map.hasLayer(activeBaseLayer)) {
+      map.removeLayer(activeBaseLayer);
+    }
+    targetLayer.addTo(map);
+    activeBaseLayer = targetLayer;
+    activeBaseLayerName = targetName;
+    if (targetName === 'Kartverket Topo') activeTileUrlTemplate = KARTVERKET_TOPO_URL_TEMPLATE;
+    else if (targetName === 'Kartverket Gråtone') activeTileUrlTemplate = KARTVERKET_GRAYSCALE_URL_TEMPLATE;
+    else activeTileUrlTemplate = OSM_URL_TEMPLATE;
+    updateMapAttribution(activeBaseLayerName);
+  } else if (activeBaseLayer && typeof activeBaseLayer.redraw === 'function') {
+    activeBaseLayer.redraw();
+  }
+
+  invalidateMapSizeSafe();
+}
+
+window.addEventListener('pageshow', () => {
+  invalidateMapSizeSafe();
+  syncNetworkModeToServiceWorker(getNetworkMode()).catch(() => {});
+  updateDownloadButtonOfflineState();
+  applyNetworkModeToMap();
+});
+
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      invalidateMapSizeSafe();
+      syncNetworkModeToServiceWorker(getNetworkMode()).catch(() => {});
+      updateDownloadButtonOfflineState();
+      applyNetworkModeToMap();
+    }
+  });
+}
 
 if (typeof L.control.scale === 'function') {
   const scaleControl = L.control.scale({ metric: true, imperial: false, maxWidth: 140, position: 'bottomleft' }).addTo(map);
@@ -2466,8 +2546,16 @@ function updateDownloadButtonOfflineState() {
   }
 }
 updateDownloadButtonOfflineState();
-window.addEventListener('network_mode_changed', updateDownloadButtonOfflineState);
-window.addEventListener('storage', updateDownloadButtonOfflineState);
+window.addEventListener('network_mode_changed', () => {
+  updateDownloadButtonOfflineState();
+  applyNetworkModeToMap({ force: true });
+});
+window.addEventListener('storage', (e) => {
+  updateDownloadButtonOfflineState();
+  if (!e || !e.key || e.key === 'network_mode_v1' || e.key === 'offline_mode_v1') {
+    applyNetworkModeToMap();
+  }
+});
 
 async function startOfflineAreaDownload() {
   if (isDownloadingArea) return;

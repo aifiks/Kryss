@@ -34,8 +34,9 @@ Skriptet held desse stadene synkroniserte:
 6. `public/js/offline-db.js` (`SERVICE_WORKER_URL = '/sw.js?v=X.Y.Z'`)
 7. `public/js/i18n.js` (`./i18n/nb.js?v=X.Y.Z` og `./i18n/nn.js?v=X.Y.Z`)
 8. `public/style.css` (`@import url('css/8-felt-layout.css?v=X.Y.Z')`)
-9. `public/sw.js`: Auk `CACHE_NAME` (`enkel-ao-vNN` → `enkel-ao-v(NN+1)`) når frontend-filer er endra.
-10. Øvst i `CHANGELOG.md` og `public/changelog.html`.
+9. `public/sw.js`: Auk `CACHE_NAME` (`kryss-vNN` → `kryss-v(NN+1)`) når frontend-filer er endra.
+10. Alle lokale `?v=X.Y.Z`-referansar i `public/` og mock-/import-stiar mot `public/` i `tests/unit/*.test.js` (handtert automatisk av `tools/bump_version.py`).
+11. Øvst i `CHANGELOG.md` og `public/changelog.html`.
 
 ## 3. Reglar for `CHANGELOG.md` (og `public/changelog.html`)
 
