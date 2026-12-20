@@ -70,15 +70,15 @@ describe('Map features: default OSM, dynamic attribution, zoom 15, and GPS recen
     expect(mapHtml).toMatch(/\.map-corner-attribution\s*\{[^}]*left:/s);
 
     // Kontrollstabel på høyre kant — DOM-rekkefølge (øverst til nederst) er speilvendt av nederst-til-øverst:
-    // ny lokalitet -> kartlagsvelger -> posisjonsoppdatering -> kartzoom -> skjul navn -> offline-område -> attende
+    // ny lokalitet -> kartlagsvelger -> lukk fullskjermkart -> posisjonsoppdatering -> kartzoom -> skjul navn -> offline-område
     const idsTopToBottom = [
       'id="add-site-fab"',
       'id="map-slot-layers"',
+      'id="map-back-btn"',
       'id="gps-recenter-btn"',
       'id="map-slot-zoom"',
       'id="toggle-labels-btn"',
       'id="offline-area-controls"',
-      'id="map-back-btn"',
     ];
     const positions = idsTopToBottom.map((needle) => mapHtml.indexOf(needle));
     positions.forEach((pos, idx) => {
@@ -87,6 +87,13 @@ describe('Map features: default OSM, dynamic attribution, zoom 15, and GPS recen
         expect(pos, `${idsTopToBottom[idx]} skal ligge under ${idsTopToBottom[idx - 1]}`).toBeGreaterThan(positions[idx - 1]);
       }
     });
+
+    // Attende-knappen skal vera erstattaren med minimeringsikon (piler innover mot senter)
+    expect(mapHtml).toContain('class="map-collapse-btn" id="map-back-btn"');
+    expect(mapHtml).toContain('.map-collapse-btn {');
+    expect(mapHtml).toContain('d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"');
+    expect(mapHtml).toContain('data-i18n-attr="title:map.close_fullscreen,aria-label:map.close_fullscreen"');
+    expect(mapHtml).not.toContain('data-i18n="settings.back_link"');
   });
 
   it('7. sorterer radiuslokaliteter nederst, polygoner i midten og punktlokaliteter øverst via egne kart-panes', () => {

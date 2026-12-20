@@ -6,6 +6,7 @@ import { checkRarity } from './rarity.js';
 import { preloadKommuneRarity } from './species-search.js';
 import { t } from './i18n.js';
 import { activityBokmalName, genderDisplayName, genderBokmalName } from './storage.js';
+import { showNoticeDialog } from './ui.js';
 
 export function isValidPairCount(count, { unknownCount = false } = {}) {
   if (unknownCount) return false;
@@ -179,4 +180,39 @@ export function pulseSearchFieldAndFocus(state, dom, { skipFocus = false } = {})
     dom.input.classList.remove('field-highlight');
     state.searchPulseTimeout = null;
   }, 2500);
+}
+
+/**
+ * Vis OK-vindauge når brukaren trykkjer i artssøkefeltet før lokalitet er vald.
+ */
+export function showPickLocationFirstDialog() {
+  return showNoticeDialog({
+    id: 'pick-location-first-modal',
+    icon: '📍',
+    title: t('index.pick_location_first_title'),
+    message: t('index.pick_location_first_body'),
+    okText: t('common.ok'),
+    closeOnBackdrop: false,
+  });
+}
+
+/**
+ * Koplar klikk/trykk på låst artssøkeboks til varselvindauget «Vel lokalitet fyrst».
+ * Fangar opp klikk på .input-wrap sidan #search:disabled har pointer-events: none.
+ * @param {object} dom
+ */
+export function bindLockedSpeciesSearchPrompt(dom) {
+  const input = dom?.input;
+  if (!input) return;
+  const searchWrap = input.closest('.input-wrap') || input.parentElement;
+  if (!searchWrap || searchWrap.dataset.lockedSearchBound === '1') return;
+  searchWrap.dataset.lockedSearchBound = '1';
+
+  searchWrap.addEventListener('click', (e) => {
+    const hasLocation = Boolean(dom.placeInput && dom.placeInput.value.trim());
+    if (hasLocation && !input.disabled) return;
+    if (e.cancelable) e.preventDefault();
+    e.stopPropagation();
+    showPickLocationFirstDialog();
+  });
 }

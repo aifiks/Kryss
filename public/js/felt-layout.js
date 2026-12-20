@@ -3266,6 +3266,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
   function openThumbKeyboard() {
     if (!isThumbKbEnabled()) return;
+    if (dom.input?.disabled) return;
     const wasOpen = thumbKbOpen;
     if (dom.input) {
       if (!wasOpen && !caretModeActive && appState.selectedSpecies && dom.input.value) {
@@ -3598,6 +3599,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
     if (searchWrap) {
       searchWrap.addEventListener('click', (e) => {
+        if (dom.input?.disabled) return;
         if (!isThumbKbEnabled()) return;
         if (e.target.closest('button') || e.target === dom.input) return;
         if (e.cancelable) e.preventDefault();

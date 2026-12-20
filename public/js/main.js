@@ -19,8 +19,8 @@ import { logPageView, loadActivities, fetchAoSites, ensureAoPrivateSites, getCac
 // altså hele appen, se samme fallgruve for map.js/location.js (v1.53.15) og
 // sjekklisten i CLAUDE.md. Bump SAMTIDIG som index.html sin egen ?v=-tag for
 // main.js, hver gang storage.js får en ny eksport main.js begynner å bruke.
-import { loadObservations, saveObservations, loadAoSearchRadius, saveAoSearchRadius, loadLocationSortMode, saveLocationSortMode, loadAoDirectAutoClear, saveAoDirectAutoClear, saveLastKnownPosition, loadLastKnownPosition, saveCurrentPlace, loadCurrentPlace, clearCurrentPlace, isCurrentPlaceCleared, activityDisplayName, speciesDisplayName, isNynorsk, lesArbeidslisteForOverforing, loadAllowUnknownCount, loadAllowEstimatedCount, leggTilMedobservatorer, loadActivityPills, saveActivityPills } from './storage.js';
-import { setStatus, setLocationStatus, showToast, showOfflineNotAvailableDialog, haversine, MODE_SPLASH_DURATION_MS } from './ui.js';
+import { loadObservations, saveObservations, loadAoSearchRadius, saveAoSearchRadius, loadLocationSortMode, saveLocationSortMode, loadAoDirectAutoClear, saveAoDirectAutoClear, saveLastKnownPosition, loadLastKnownPosition, saveCurrentPlace, loadCurrentPlace, clearCurrentPlace, isCurrentPlaceCleared, activityDisplayName, speciesDisplayName, isNynorsk, lesArbeidslisteForOverforing, loadAllowUnknownCount, leggTilMedobservatorer, loadActivityPills, saveActivityPills } from './storage.js';
+import { setStatus, setLocationStatus, showToast, showOfflineNotAvailableDialog, showNoticeDialog, haversine, MODE_SPLASH_DURATION_MS } from './ui.js';
 import { t, applyTranslations } from './i18n.js';
 import { DEFAULT_MAP_CENTER, setAoSiteSuggestions, initLocation, openMap, openMapPage, updateCreateSiteBtnVisibility, initCreateSite } from './location.js';
 // Versjonert import: observations.js sitt eget innhold (ikke bare hvilke
@@ -39,7 +39,7 @@ import { apneGruppeRedigering, lagreVentendeKartvalg, hentOgFjernVentendeKartval
 import { openEditModal, hentOgFjernVentendeEditKartvalg } from './edit-modal.js';
 
 // Nye moduler
-import { updateSectionStates, pulseSearchFieldAndFocus, syncPairGenderOption } from './form-state.js';
+import { updateSectionStates, pulseSearchFieldAndFocus, syncPairGenderOption, bindLockedSpeciesSearchPrompt } from './form-state.js';
 // Versjonert import: samme begrunnelse som observations.js over - selve
 // innholdet i species-search.js (online-søk beriker nå med nynorsk via
 // getNynorskByLatin) endret vesentlig i dag, uten at denne importen noen
@@ -955,10 +955,14 @@ function avvelgOffentligLokalitetVedIkkeFugl(meta = appState.groupMeta) {
 
   const nn = isNynorsk();
   const gruppeNavn = artsgruppeVisningsnavn(meta || appState.groupMeta, nn);
-  showToast(
-    t('species_group.public_site_deselected', { group: gruppeNavn, site: valgtNavn }),
-    { raw: true, borderColor: '#f59e0b', duration: 4000 }
-  );
+  showNoticeDialog({
+    id: 'public-site-deselected-modal',
+    icon: '📍',
+    title: t('species_group.public_site_deselected_title'),
+    message: t('species_group.public_site_deselected', { group: gruppeNavn, site: valgtNavn }),
+    okText: t('common.ok'),
+    closeOnBackdrop: false,
+  });
   return true;
 }
 
@@ -1513,7 +1517,7 @@ function setupEventListeners() {
   if (dom.countInput) {
     dom.countInput.addEventListener('input', () => updateSectionStates(appState, dom));
   }
-  if (dom.countEstimatedRow && loadAllowEstimatedCount()) {
+  if (dom.countEstimatedRow) {
     dom.countEstimatedRow.style.display = 'flex';
   }
   if (dom.countUnknownRow && loadAllowUnknownCount()) {
@@ -1539,6 +1543,7 @@ function setupEventListeners() {
   }
   if (dom.input) {
     dom.input.addEventListener('input', () => updateSectionStates(appState, dom));
+    bindLockedSpeciesSearchPrompt(dom);
   }
 
   // Søkefelt

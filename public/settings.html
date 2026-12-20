@@ -449,17 +449,6 @@
       </div>
 
       <div class="settings-row">
-        <span class="settings-label" data-i18n="settings.allow_estimated_count.label">Tillat estimert antall</span>
-        <label class="switch">
-          <input type="checkbox" id="allow-estimated-count" />
-          <span class="slider"></span>
-        </label>
-      </div>
-      <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:12px;" data-i18n="settings.allow_estimated_count.desc">
-        Viser en avkrysningsboks «ca» rett under antall-feltet, som legger kommentaren «Estimert antal» på registreringen. Av som standard.
-      </div>
-
-      <div class="settings-row">
         <span class="settings-label" data-i18n="settings.round_time_5.label">Rund klokkeslett til nærmeste 5 minutter</span>
         <label class="switch">
           <input type="checkbox" id="round-time-5" />
@@ -772,7 +761,7 @@
       // flyttet til egen profilside i v1.60.21.
       import { t } from './js/i18n.js';
       import { apneInnhentetListe, lagreInnhentetKopi, lesInnhentetListe, lukkInnhentetListe } from './js/arbeidsliste-lokal.js';
-      import { loadAllowUnknownCount, saveAllowUnknownCount, loadAllowEstimatedCount, saveAllowEstimatedCount, loadRoundTime5, saveRoundTime5 } from './js/storage.js';
+      import { loadAllowUnknownCount, saveAllowUnknownCount, loadRoundTime5, saveRoundTime5 } from './js/storage.js';
       import { kobleAo2HjelpeKnapper } from './js/ao2-fields.js';
       kobleAo2HjelpeKnapper();
 
@@ -833,13 +822,6 @@
       taleCb.checked = localStorage.getItem('taleKommandoer_v1') !== '0';
       taleCb.addEventListener('change', () => {
         localStorage.setItem('taleKommandoer_v1', taleCb.checked ? '1' : '0');
-      });
-
-      // Tillat estimert antall (viser «ca»-avkrysning i hovedskjemaet)
-      const allowEstimatedCountCb = document.getElementById('allow-estimated-count');
-      allowEstimatedCountCb.checked = loadAllowEstimatedCount();
-      allowEstimatedCountCb.addEventListener('change', () => {
-        saveAllowEstimatedCount(allowEstimatedCountCb.checked);
       });
 
       // Rund klokkeslett ved feltregistrering til nærmeste 5 minutter

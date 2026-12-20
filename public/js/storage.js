@@ -564,36 +564,6 @@ export function loadAoDirectAutoClear() {
 }
 
 /**
- * Lagre om «ca»-avkrysningsboksen (legger «Estimert antal» i kommentarfeltet)
- * skal vises i hovedskjemaet. Av som standard, bak samme type innstillingsbryter
- * som «ukjent antall» — holder skjemaet enkelt for de fleste brukerne.
- * @param {boolean} value
- */
-export function saveAllowEstimatedCount(value) {
-  if (!window.localStorage) return;
-
-  try {
-    window.localStorage.setItem('allow_estimated_count_v1', value ? '1' : '0');
-  } catch (e) {
-    console.warn('Kunne ikke lagre estimert-antall-valg', e);
-  }
-}
-
-/**
- * Last om «ca»-avkrysningsboksen skal vises i hovedskjemaet.
- * @returns {boolean}
- */
-export function loadAllowEstimatedCount() {
-  if (!window.localStorage) return false;
-
-  try {
-    return window.localStorage.getItem('allow_estimated_count_v1') === '1';
-  } catch (e) {
-    return false;
-  }
-}
-
-/**
  * Lagre om antall-feltet kan stå tomt ved registrering (sticky «ukjent
  * antall»-avkrysning i hovedskjemaet). Av som standard — moderatorer har
  * historisk klaget på antallsløse funn, se docs/ukjent-antall-og-uoppgitt-aktivitet.md.

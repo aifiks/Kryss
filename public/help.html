@@ -632,6 +632,7 @@
           <a href="#arbeidsliste-overforing">📲 Annen enhet</a>
           <a href="#fellestur"><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg> Fellestur</a>
           <a href="#profil"><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg> AO-konto</a>
+          <a href="#artsobservasjoner">📨 Artsobservasjoner</a>
           <a href="#innstillinger"><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg> Innstillinger</a>
           <a href="#installer">📱 Installer app</a>
           <a href="#feilsoking">🩹 Feilsøking</a>
@@ -650,7 +651,7 @@
           </div>
           <div class="qs-step">
             <div class="qs-num">3</div>
-            <div><strong>Antall, kjønn, alder og aktivitet</strong><span>Sett antall (<code>1</code>, <code>2</code>, <code>3</code>, <code>4</code>, <code>5</code>, <code>−1</code>, <code>+1</code>, <code>ca.</code> eller <code>123</code> for valgfritt tall), velg eventuelt alder og kjønn, <strong>Detaljer</strong> eller <strong>Medobs</strong>, og trykk på en aktivitetsknapp (eller <strong>Flere …</strong>) for å registrere rett i lista.</span></div>
+            <div><strong>Antall, kjønn, alder og aktivitet</strong><span>Velg en knapp for antall, <code>−1</code>, <code>+1</code> eller <code>123</code> for valgfritt tall. Et trykk på <code>ca.</code> legger inn denne kommentaren på funnet: «Estimert antal». Velg eventuelt alder og kjønn, <strong>Detaljer</strong> eller <strong>Medobs</strong>, og trykk på en aktivitetsknapp (eller velg en annen aktivitet fra lista under <strong>Flere aktiviteter</strong>) for å registrere rett i lista.</span></div>
           </div>
           <div class="qs-step">
             <div class="qs-num">4</div>
@@ -667,15 +668,17 @@
         <h2 id="ikoner">🔎 Ikonene og menyen i appen</h2>
         <p>Det viktigste du finner i bunnmenyen, toppraden og registreringsfeltet:</p>
         <div class="icons">
-          <div class="icon-item"><span class="ic ic-register"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span><div><strong>Registrer</strong><span>Bunnmeny: hovedvisningen med minikart og registrering</span></div></div>
-          <div class="icon-item"><span class="ic ic-list-send" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></span><div><strong>Liste / Send</strong><span>Bunnmeny: se observasjonslista (med tallmerke for antall funn), «Vis alle på kart» og Send inn</span></div></div>
           <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg></span><div><strong>Fellestur</strong><span>Bunnmeny: delt logg for en gruppe på tur</span></div></div>
-          <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span><div><strong>Meny</strong><span>Bunnmeny: Om, Hjelp, Varsler, AO-konto, Artsobservasjoner, listeoverføring og Innstillinger</span></div></div>
+          <div class="icon-item"><span class="ic ic-list-send" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></span><div><strong>Liste / Send</strong><span>Bunnmeny: se observasjonslista (med tallmerke for antall funn), «Vis alle på kart» og Send inn</span></div></div>
+          <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4M8 21h8"/></svg></span><div><strong>Snakk</strong><span>Bunnmeny: tommelsnarvei for talesøk – start og stopp innlesing av art rett fra bunnlinjen</span></div></div>
+          <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span><div><strong>Meny</strong><span>Bunnmeny: Om, Hjelp, Omvisning, Varsler, AO-konto, Artsobservasjoner, listeoverføring og Innstillinger</span></div></div>
           <div class="icon-item"><span class="ic">H / V</span><div><strong>Tommelgrep</strong><span>Øverst: hurtigbytte mellom høyre- og venstrehåndsmodus</span></div></div>
           <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></span><div><strong>Tema</strong><span>Øverst: måne/sol for mørkt/lyst tema</span></div></div>
+          <div class="icon-item"><span class="ic">🔕</span><div><strong>Varsler</strong><span>Øverst: viser om varsler er av (🔕) eller på (🔔), og åpner varselsiden</span></div></div>
+          <div class="icon-item"><span class="ic">✉️</span><div><strong>Meldinger fra AO</strong><span>Øverst: snarvei til meldingsinnboks og driftsmeldinger fra AO (med tallmerke for uleste)</span></div></div>
           <div class="icon-item"><span class="ic ic-login-demo"><span class="ic-login-pill">Logg inn</span><span class="ic-login-circle">ES</span></span><div><strong>AO-status</strong><span>Øverst: lenke til innlogging, eller liten sirkel med initialene til pålogget bruker</span></div></div>
           <div class="icon-item"><span class="ic">🦉</span><div><strong>Artsgruppe</strong><span>Øverst til høyre: bytt mellom artsgrupper, sorter med dra og slipp, eller velg <strong>Tilpass…</strong></span></div></div>
-          <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></span><div><strong>Talesøk</strong><span>I søkefeltet: snakk inn artsnavn (lokal taleattkjenning, virker offline)</span></div></div>
+          <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></span><div><strong>Talesøk</strong><span>I arts- og stedsnavnfeltet: snakk inn art eller lokalitet (lokal taleattkjenning, virker offline)</span></div></div>
           <div class="icon-item"><span class="ic"><span class="ic-key">ua.</span></span><div><strong>Underarter</strong><span>I søkefeltet: vis også underarter i artssøket</span></div></div>
           <div class="icon-item"><span class="ic ic-detaljer-grid" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="2" y1="2" x2="22" y2="22"/></svg><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8.5 12.5 2.5 2.5 4.5-5.5"/></svg></span><div><strong>Detaljer</strong><span>Boks til venstre: bilde, kommentar, skjul til dato, prosjekt og flere felt (viser tallmerke når utfylt)</span></div></div>
           <div class="icon-item"><span class="ic"><span class="ic-key">Medobs</span></span><div><strong>Medobs</strong><span>Knapp i cockpit og 👥 i Liste/Rediger: velg eller legg til medobservatører</span></div></div>
@@ -688,7 +691,7 @@
           <div class="legend-row"><span class="dot dot-darkgreen"></span><span><strong>Mørkegrønn</strong> <span class="lbl">– superlokaliteter som samler flere underlokaliteter</span></span></div>
           <div class="legend-row"><span class="dot dot-green"></span><span><strong>Grønn</strong> <span class="lbl">– offentlige lokaliteter fra Artsobservasjoner</span></span></div>
           <div class="legend-row"><span class="dot dot-yellow"></span><span><strong>Gul</strong> <span class="lbl">– private lokaliteter</span></span></div>
-          <div class="legend-row"><span class="dot dot-red"></span><span><strong>Rød nål</strong> <span class="lbl">– ny lokasjon under opprettelse (blir gul når den er lagret)</span></span></div>
+          <div class="legend-row"><span class="dot dot-red"></span><span><strong>Rød prikk</strong> <span class="lbl">– ny lokasjon under opprettelse (blir gul når den er lagret)</span></span></div>
         </div>
         <p><strong>Polygoner, sirkler og klynger:</strong> Fargede omriss er områdelokaliteter (f.eks. innsjøer), stiplede sirkler viser lokalitetens radius/nøyaktighet, og nummererte sirkler samler flere lokaliteter når du zoomer ut. Trykk på et punkt eller område for å velge lokaliteten. Din egen GPS-posisjon vises som en blå prikk.</p>
 
@@ -700,22 +703,22 @@
         <p>Trykk på lokalitetsnavnet midtstilt øverst på minikartet for å åpne <strong>Lokalitet</strong>-panelet. Øverst ser du GPS-status (nøyaktighet og klokkeslett), og herfra kan du:</p>
         <ul>
           <li>Trykke <strong>Hent lokaliteter</strong> for å oppdatere listen ved posisjonen din, eller <strong>Kart</strong> for å åpne fullskjermkartet.</li>
-          <li>Justere <strong>Radius</strong> (glidebryter i km) og bytte <strong>Sortering</strong> mellom <strong>Gruppert</strong> og <strong>Avstand</strong> (meter fra deg).</li>
+          <li>Justere <strong>Radius</strong> (glidebryter i km) og bytte <strong>Sortering</strong> mellom <strong>Gruppert</strong> og <strong>Avstand</strong> (meter fra din posisjon).</li>
           <li>Søke i <strong>Stedsnavn</strong>-feltet – eventuelt med mikrofon-ikonet til høyre for talesøk.</li>
           <li>Velge lokalitet i listen (viser avstand og kommune) og avslutte med <strong>Ferdig</strong>.</li>
         </ul>
 
         <h3>Fullskjermkart og visningsvalg</h3>
-        <p>Åpne fullskjermkartet via fullskjermknappen på minikartet eller <strong>Kart</strong> i lokalitetspanelet. På høyre side (speiles i venstrehåndsmodus) har du blå <strong>+</strong> (opprett ny lokalitet), kartlag, GPS-sentrering (blir rød når kartet er flyttet vekk fra posisjonen din) og zoom (+/−). Nederst til høyre ligger visningsknappen, <strong>📦 Offline-område</strong> og <strong>Tilbake</strong>. Visningsknappen veksler i denne rekkefølgen:</p>
+        <p>Åpne fullskjermkartet via fullskjermknappen på minikartet eller <strong>Kart</strong> i lokalitetspanelet. På høyre side (speiles i venstrehåndsmodus) har du blå <strong>+</strong> (opprett ny lokalitet), kartlag, lukk fullskjermkart (tilbake-knapp med piler innover), GPS-sentrering (blir rød når kartet er flyttet vekk fra posisjonen din) og zoom (+/−). Nederst til høyre ligger visningsknappen og <strong>📦 Offline-område</strong>. Visningsknappen veksler i denne rekkefølgen:</p>
         <ul>
-          <li><strong>— Skjul linjer</strong> (standardvisning) – viser punkter, polygoner, stiplede sirkler og klynger uten navn. Trykk for å skjule linjer/markeringer i kartvisningen (knappen blir <strong>Skjul alt</strong>).</li>
-          <li><strong>Skjul alt</strong> – trykk for å skjule alle lokalitetslag så bare bakgrunnskartet vises (knappen blir <strong>Vis alt</strong>).</li>
-          <li><strong>Vis alt</strong> – trykk for å vise lokalitetene med navn og avstand (knappen blir <strong>Skjul navn</strong>).</li>
-          <li><strong>Skjul navn</strong> – trykk for å skjule navnene og gå tilbake til standardvisningen (<strong>— Skjul linjer</strong>).</li>
+          <li><strong>🏷️ Skjul navn</strong> (standardvisning) – viser punkter, polygoner, stiplede linjer og navn. Trykk for å skjule navnene (knappen blir <strong>➖ Skjul linjer</strong>).</li>
+          <li><strong>➖ Skjul linjer</strong> – viser lokalitetene uten navn. Trykk for å skjule de stiplede linjene mellom super- og underlokaliteter (knappen blir <strong>🙈 Skjul alt</strong>).</li>
+          <li><strong>🙈 Skjul alt</strong> – skjuler alle lokalitetslag så bare bakgrunnskartet vises (knappen blir <strong>👁️ Vis alt</strong>). Merk at helt skjult visning ikke lagres til neste gang du åpner kartet.</li>
+          <li><strong>👁️ Vis alt</strong> – viser alle lokaliteter, linjer og navn igjen (knappen blir <strong>🏷️ Skjul navn</strong>).</li>
         </ul>
 
         <div class="tip">
-          <strong>Hvorfor private lokaliteter?</strong> Private lokaliteter er dine egne lokaliteter som du selv eier og har kontroll over i Artsobservasjoner. De er også nyttige i områder med få offentlige lokaliteter. Dine egne private lokaliteter vises alltid på kartet, mens andres private lokaliteter er skjult som standard (kan slås på under <strong>Innstillinger</strong>).
+          <strong>Hvorfor private lokaliteter?</strong> Private lokaliteter er dine egne lokaliteter som du selv eier og har kontroll over i Artsobservasjoner. Skal du rapportere arter fra andre artsgrupper enn 🦉Fugler <strong>må</strong> disse observasjonene legges på en privat lokalitet. Private lokaliteter er også nyttige i områder med få offentlige lokaliteter. Dine egne private lokaliteter vises alltid på kartet, mens andres private lokaliteter er skjult som standard (kan slås på under <strong>Innstillinger</strong>).
         </div>
 
         <h3>Opprett ny lokasjon</h3>
@@ -724,16 +727,16 @@
           <li>Trykk på den blå <strong>+</strong>-knappen til høyre (speiles i venstrehåndsmodus).</li>
           <li>Trykk på kartet der lokaliteten skal ligge for å plassere en rød markør (<strong>Avbryt</strong> lukker uten å lagre).</li>
           <li>Skriv inn <strong>Navn</strong> – eller velg et av forslagene under <strong>Navneforslag i nærheten</strong> (fra Kartverket) – og velg <strong>Nøyaktighet</strong> (<code>25–500 m</code> eller <strong>Punktobservasjon</strong>, standard <code>50 m</code>).</li>
-          <li>Trykk <strong>Opprett</strong>. Lokaliteten vises med en gang som gul nål i appen (merket <em>Privat</em>), og appen bekrefter at den opprettes i AO ved første innsending.</li>
+          <li>Trykk <strong>Opprett</strong>. Lokaliteten vises med en gang som gul prikk i appen (merket <em>Privat</em>), og appen bekrefter at den opprettes i AO ved første innsending.</li>
         </ol>
 
         <h3 id="offline-omrade">📦 Offline-område</h3>
-        <p>Skal du til områder med dårlig dekning, kan du lagre både kartfliser og lokaliteter på forhånd fra fullskjermkartet:</p>
+        <p>Skal du til områder med dårlig dekning, kan du lagre både kartfliser og lokaliteter på forhånd fra fullskjermkartet (maks <strong>250 km²</strong> per område, maks side <strong>50 km</strong>):</p>
         <ol>
           <li>Trykk <strong>📦 Offline-område</strong> nederst til høyre på fullskjermkartet.</li>
-          <li>Flytt og endre størrelsen på den blå rammen ved å dra i midten, hjørnene eller sidene.</li>
-          <li>Trykk <strong>Last ned område</strong>. Appen viser framdriften underveis (antall nedlastede enheter) og en oppsummering av hvor mange offentlige og private lokaliteter og kartfliser som er lagret.</li>
-          <li>Trykk på <strong>liste-knappen</strong> ved siden av <strong>Lukk områdeval</strong> for å åpne <strong>Nedlasta område</strong>, der du ser lagrede områder (omtrentlig antall lokaliteter og størrelse i km) og kan slette dem med søppelkasseikonet.</li>
+          <li>Flytt og endre størrelsen på den blå rammen ved å dra i midten eller hjørnene.</li>
+          <li>Trykk <strong>Last ned område</strong>. Appen laster ned Kartverket Topo på zoomnivå <strong>12 og 15</strong> sammen med lokalitetene i området, viser framdriften underveis (antall nedlastede enheter) og en oppsummering av hvor mange offentlige og private lokaliteter og kartfliser som er lagret.</li>
+          <li>Trykk på <strong>liste-knappen</strong> ved siden av <strong>Lukk områdevalg</strong> for å åpne <strong>Nedlastede områder</strong>, der du ser lagrede områder (omtrentlig antall lokaliteter og størrelse i km) og kan slette dem med søppelkasseikonet.</li>
         </ol>
 
         <h2 id="registrere">✓ Registrere observasjoner</h2>
@@ -764,27 +767,27 @@
         </ul>
 
         <h3>Tommeltastatur og talesøk</h3>
-        <p>Når du trykker i artsfeltet, åpnes det innebygde norske tommeltastaturet nederst (med Æ, Ø, Å). I verktøylinja øverst på tastaturet kan du dra i håndtaket oppe til venstre for å justere fasong og størrelse, bruke <strong>B −/+</strong> (bredde) og <strong>H −/+</strong> (høyde), eller bytte til vanlig systemtastatur med tastaturknappen. Trykk <strong>Lat att</strong> (eller <strong>Neste/Lat att</strong>) for å lukke det. Tommeltastaturet kan også slås av i innstillingene.</p>
+        <p>Når du trykker i artsfeltet, åpnes det innebygde norske tommeltastaturet nederst (med Æ, Ø, Å). I verktøylinja øverst på tastaturet kan du dra i håndtaket oppe til venstre for å justere fasong og størrelse, bruke <strong>B −/+</strong> (bredde) og <strong>H −/+</strong> (høyde), eller bytte til vanlig systemtastatur med tastaturknappen. Trykk <strong>Lukk</strong>, <strong>Neste/Lukk</strong> (eller <strong>⌄</strong> ved søkefeltet) for å lukke det. Tommeltastaturet kan også slås av i innstillingene.</p>
         <p>Artssøket gir treff fra <strong>første bokstav</strong>, og lista vises rett over søkefeltet med de vanligste artene (flest rapporteringer på AO) nederst, nærmest tommelen, og sjeldnere arter lenger opp.</p>
-        <p>Trykker du på <strong><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></strong> i søkefeltet, kan du snakke inn artsnavn – gjenkjenningen kjører lokalt på enheten og virker også uten mobildekning.</p>
+        <p>Trykker du på <strong><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></strong> i søkefeltet (eller <strong>Snakk</strong> i bunnmenyen), kan du snakke inn artsnavn – gjenkjenningen kjører lokalt på enheten og virker også uten mobildekning.</p>
 
         <h3>Antall</h3>
-        <p>Standard antall er <code>1</code>. I <strong>Antall</strong>-boksen kan du velge <code>1</code>, <code>2</code>, <code>3</code>, <code>4</code> eller <code>5</code> direkte, justere med <code>−1</code> og <code>+1</code>, eller merke som omtrentlig med <code>ca.</code>. For høyere tall trykker du på <code>123</code> (eller tallet øverst til høyre i boksen) for å åpne <strong>Vel antall</strong>, der du kan skrive inn eksakt antall, krysse av <strong>Merk som estimert (ca)</strong> og bekrefte med <strong>OK</strong> (eller <strong>Ferdig</strong>).</p>
+        <p>Standard antall er <code>1</code>. I <strong>Antall</strong>-boksen kan du velge <code>2</code>, <code>3</code>, <code>4</code> eller <code>5</code> direkte, justere med <code>−1</code> og <code>+1</code>, eller merke som omtrentlig med <code>ca.</code>. For høyere tall trykker du på <code>123</code> (eller tallet øverst til høyre i boksen) for å åpne <strong>Velg antall</strong>, der du kan skrive inn eksakt antall, trykke på <strong>Marker som estimert (ca)</strong> og bekrefte med <strong>OK</strong>.</p>
 
         <h3>Alder og kjønn</h3>
-        <p>Alder velges fra en horisontalt rullbar rad, og kjønn fra hurtigpiller rett ved siden av. Begge deler er valgfritt og inkluderes i eksporten.</p>
+        <p>Alder velges fra en horisontalt rullbar rad, og kjønn fra hurtigknapper rett ved siden av. Begge deler er valgfritt og inkluderes i eksporten.</p>
         <p>Har du satt alder eller kjønn, vises det som en liten underlinje under arten i observasjonslisten (f.eks. «Adult, Hann»). Rader uten disse verdiene forblir kompakte.</p>
 
         <h3>⚠️ Sjeldenhetsvarsel</h3>
-        <p>Så snart du har valgt både art og lokasjon, sjekker appen automatisk om arten er uvanlig akkurat der – rett fra Artsobservasjoner sin egen vurdering. Er den det, dukker det opp en boks med AOs egen forklaring.</p>
+        <p>Så snart du har valgt både art og lokasjon, sjekker appen automatisk om arten er uvanlig akkurat der – rett fra vurderingen som ligger inne på Artsobservasjoner. Er den det, dukker det opp en boks med AOs egen forklaring.</p>
         <p>Nyttig på flere måter:</p>
         <ul>
           <li>Du oppdager fort om du har trykket feil art i lista, før du sender inn noe uvanlig ved et uhell</li>
           <li>Du får vite hvis du faktisk har gjort et sjeldent funn</li>
           <li>Reiser du fra en landsdel til en annen, ser du raskt om noe du tar for gitt hjemme er uvanlig akkurat der du er nå</li>
         </ul>
-        <p>Varselet lagres på observasjonen og vises som et lite ⚠️-merke i observasjonslisten (trykk på det for å se hele forklaringen). Krever nett og at du er innlogget mot AO – bruker du den innebygde offline-artslisten, får du ikke varselet.</p>
-        <p>Registrerer du et slikt sjeldent funn, feirer appen det med litt fyrverkeri på skjermen – det skjer sjelden nok til å fortjene litt oppmerksomhet.</p>
+        <p>Varselet lagres på observasjonen og vises som et lite ⚠️-merke (sjelden) eller blått <code>i</code>-merke (fåtallig) i observasjonslisten (trykk på det for å se hele forklaringen). Sjekken bruker AO når du er på nett og innlogget, og lokalt mellomlagrede regler når du er offline.</p>
+        <p>Registrerer du et sjeldent funn, feirer appen det med litt fyrverkeri og konfetti på skjermen – det skjer sjelden nok til å fortjene litt oppmerksomhet.</p>
 
         <h3>Medobservatører</h3>
         <p>Trykk <strong>Medobs</strong> i registreringsfeltet (eller 👥 i <strong>Liste</strong> / <strong>Rediger</strong>) for å åpne medobservatør-panelet. Her kan du:</p>
@@ -795,8 +798,8 @@
         </ul>
 
         <h3>Hurtigknapper (aktivitet og livsstadium)</h3>
-        <p>Hurtigknappene for aktivitet (med <strong>Flere …</strong> for flere valg) registrerer observasjonen med ett trykk, viser en melding med <strong>Angre</strong>, og åpner tommeltastaturet automatisk så du er klar til neste art. I innstillingene er knappene delt inn i to separate seksjoner – <strong>Rad 1</strong> og <strong>Rad 2</strong> – som ligger under hverandre for god oversikt på mobil. Du kan dra og slippe for å endre rekkefølge, bruke flytteknappen for å bytte rad, velge hvilke knapper som skal vises, eller lage egne <strong>kortnavn</strong> på maks 5 tegn (f.eks. <code>N</code> for næringssøkende eller <code>SSI</code> for sang/spill, ikke hekking). Alle endringer lagres automatisk med en grønn bekreftelse (<code>✓ Lagret</code>).</p>
-        <p>For <strong>karplanter</strong> finnes tilsvarende hurtigknapper for <strong>livsstadium</strong> i to konfigurerbare rader. Trykk på et stadium for å velge eller fjerne det på observasjonen før du registrerer, trykk <strong>+</strong> helt til høyre i raden for å tilpasse knappene i innstillingene, eller bruk knappen <strong>Flere livsstadier</strong> rett til venstre for <strong>Enhet</strong> for å velge blant alle livsstadiene i en oversiktlig meny.</p>
+        <p>Hurtigknappene for aktivitet (med <strong>Flere aktiviteter</strong> for flere valg) registrerer observasjonen med ett trykk, viser en melding med <strong>Angre</strong>, og åpner tommeltastaturet automatisk så du er klar til neste art. Trykk <strong>+</strong> helt til høyre i raden for å åpne tilpassingssiden for <strong>Aktivitets- og livsstadium-hurtigknapper</strong> (du når den også fra <strong>Innstillinger</strong>). Der er knappene delt inn i <strong>Rad 1</strong> og <strong>Rad 2</strong> (maks 20 totalt / 10 per rad). Du kan dra i håndtaket <code>⠿</code> for å endre rekkefølge, flytte mellom radene, bruke <strong>Foreslå forkortelser</strong> og velge <strong>Maks lengde</strong> (1–5 tegn, f.eks. <code>N</code> for næringssøkende eller <code>SSI</code> for sang/spill, ikke hekking). Endringene lagres automatisk.</p>
+        <p>For <strong>karplanter</strong> finnes tilsvarende hurtigknapper for <strong>livsstadium</strong> i to konfigurerbare rader. Trykk på et stadium for å velge eller fjerne det på observasjonen før du registrerer, trykk <strong>+</strong> helt til høyre i raden for å åpne tilpassingssiden, eller bruk knappen <strong>Flere livsstadier</strong> rett til venstre for <strong>Enhet</strong> for å velge blant alle livsstadiene i en oversiktlig meny.</p>
 
         <h3>Observasjonslisten</h3>
         <p>Trykk <strong>Liste / Send</strong> i bunnmenyen for å åpne observasjonslisten og Send inn:</p>
@@ -834,21 +837,19 @@
         </div>
 
         <h3>Bilde</h3>
-        <p>Trykk ✏️-ikonet på en observasjon for å åpne «Rediger» – der kan du legge ved ett bilde per funn. Du kan også legge ved bilde <em>før</em> du registrerer, via <strong>Detaljer</strong> (se under):</p>
+        <p>Trykk ✏️-ikonet på en observasjon for å åpne «Rediger» – der kan du legge ved ett bilde per funn og åpne <strong>✂️ Beskjær og juster</strong> før sending. Du kan også legge ved bilde <em>før</em> du registrerer, via <strong>Detaljer</strong> (se under):</p>
         <ul>
-          <li><strong>Velg fil</strong>, eller <strong>lim inn</strong> (Ctrl/Cmd+V, eller «📋 Lim inn bilde»-knappen på mobil) – begge deler virker med både skjermbilder og kopierte bildefiler</li>
+          <li><strong>Velg fil</strong>, eller <strong>lim inn</strong> (Ctrl/Cmd+V, eller «📋 Lim inn»-knappen på mobil) – begge deler virker med både skjermbilder og kopierte bildefiler</li>
           <li>Bildet skaleres ned automatisk før lagring</li>
+          <li>Bildet lastes automatisk opp når du sender lista til Artsobservasjoner</li>
         </ul>
-        <div class="tip">
-          <strong>Bildet lastes ikke opp med én gang.</strong> Artsobservasjoner krever en ekte observasjons-ID før et bilde kan kobles til – den får funnet først når du trykker «Publiser på AO». Bildet ligger derfor lagret i appen inntil da, og lastes opp automatisk som siste steg i sendingen. Skulle opplastingen svikte, sendes observasjonen likevel – du får beskjed om at bildet må lastes opp på nytt direkte på AO.
-        </div>
-        <p style="font-size:0.9em;color:var(--muted);">Teknisk detalj: appen setter en liten, usynlig markør i det <strong>private</strong> kommentarfeltet (kun synlig for deg selv på AO) for å koble bildet til riktig funn. Den fjernes ikke etterpå, men er ufarlig – ingen andre ser den. Har du selv skrevet noe i privat kommentar (se under), står markøren sammen med din egen tekst i det samme feltet.</p>
+        <p style="font-size:0.9em;color:var(--muted);">Teknisk detalj: hvis du rapporterer via AO2, setter appen en liten, usynlig markør i det <strong>private</strong> kommentarfeltet (kun synlig for deg selv på AO) for å koble bildet til riktig funn. Den fjernes ikke etterpå, men er ufarlig – ingen andre ser den. Har du selv skrevet noe i privat kommentar (se under), står markøren sammen med din egen tekst i det samme feltet.</p>
 
         <h3>Detaljer (bilde, notat, skjul, prosjekt m.m.)</h3>
         <p>Trykk på <strong>Detaljer</strong>-boksen til venstre for antall for å åpne «Flere detaljer» <em>før</em> du registrerer. Når du fyller ut et eller flere felt, farges de tilhørende ikonene og et tallmerke viser hvor mange detaljer som er satt på neste registrering. Her finner du:</p>
         <ul>
           <li><strong>Kommentar (synlig for alle)</strong></li>
-          <li><strong>Avkryssinger:</strong> <strong>Usikker artsbestemming</strong>, <strong>Ikke spontan</strong> (<code>AO2</code>), <strong>Interessant kommentar</strong> (<code>AO2</code>), <strong>Ikke gjenfunnet</strong>, <strong>Ikke funnet</strong> og <strong>Annenhåndsopplysning (ikke observert av deg selv)</strong> (<code>AO2</code>)</li>
+          <li><strong>Avkryssinger:</strong> <strong>Usikker artsbestemming</strong>, <strong>Ikke spontan</strong> (<code>AO2</code>), <strong>Interessant kommentar</strong> (<code>AO2</code>), <strong>Ikke gjenfunnet</strong>, <strong>Ikke funnet</strong> og <strong>Andrehåndsopplysning (ikke observert av deg selv)</strong> (<code>AO2</code>)</li>
           <li><strong>Skjul funn til dato</strong> (datovelger, <code>dd.mm.åååå</code>)</li>
           <li><strong>Privat kommentar (kun synlig for deg selv)</strong> (<code>AO2</code>)</li>
           <li><strong>Prosjekt</strong> (<strong>Søk etter AO-prosjekt</strong>) – i motsetning til de andre feltene <strong>huskes prosjektet til neste funn</strong></li>
@@ -862,13 +863,13 @@
         <h2 id="sende">📤 Sende til Artsobservasjoner</h2>
 
         <h3>Direkte publisering (enklest)</h3>
-        <p>Logg inn med AO-brukeren din under <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → AO-konto</strong>, så kan du publisere observasjonene med én knapp – uten å kopiere CSV manuelt. Appen håndterer innlogging og verifisering automatisk.</p>
+        <p>Logg inn med AO-brukeren din under <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → AO-konto</strong>, så kan du publisere observasjonene med én knapp – uten å kopiere CSV manuelt. Appen håndterer innlogging og verifisering automatisk. Under innsendingsknappen kan du hake av <strong>Tøm listen automatisk ved vellykket sending</strong>, eller tømme manuelt med <strong>Tøm liste</strong>. Ligger det funn til gjennomgang hos AO fra før, får du beskjed om at disse ikke publiseres herfra.</p>
 
         <h3>Manuell CSV-import</h3>
         <p>Hvis du ikke bruker direkte publisering, kan du kopiere CSV-en og lime inn i AO:</p>
         <ol>
-          <li>Trykk «Kopier &amp; åpne AO-import»</li>
-          <li>Import må gjøres via <strong>www.artsobservasjoner.no</strong> (desktop), ikke mobil-versjonen</li>
+          <li>Trykk <strong>Kopier &amp; åpne AO3-import</strong></li>
+          <li>Import må gjøres via <strong>www.artsobservasjoner.no</strong>. Har du valgt AO2 får du skrivebordsversjonen, AO3 gir deg mobilversjonen (<strong>mobil.artsobservasjoner.no</strong>)</li>
           <li>Lim inn hele teksten inkludert overskriftsraden</li>
         </ol>
         <p>Mange lokaliteter har <strong>samme navn</strong> (f.eks. «Byparken»). AO kan velge feil sted.</p>
@@ -876,60 +877,59 @@
           <strong>Tips:</strong> Marker dine vanlige lokaliteter som <strong>favoritter</strong> i AO. Da foreslår AO oftere «din» variant automatisk.
         </div>
 
-        <h2 id="tidligere-sendt">✏️ Tidligere sendt – rette funn og legge til bilder</h2>
+        <h2 id="tidligere-sendt">✏️ Tidligere sendt – rette funn, slette og legge til bilder</h2>
         <p><strong>«Tidligere sendt»</strong> har to deler. Øverst ligger <strong>«Mine funn på Artsobservasjoner»</strong>, som hentes rett fra AO. Den er derfor lik på alle enhetene dine: registrerer du med mobilen i felt, finner du de samme funnene igjen på PC-en hjemme. Den tar også med funn du har registrert utenom appen, og overlever at du bytter telefon.</p>
-        <p>Lista viser <strong>alt du er med på</strong> – både det du har rapportert selv, og det andre har rapportert med deg som observatør, for eksempel fra en fellestur. Under lokaliteten står det hvem som rapporterte, når det ikke var deg.</p>
+        <p>Lista viser <strong>alt du er med på</strong> – merket med <strong>👤 Egen</strong> for dine egne funn og <strong>👥 Med på</strong> for funn der andre har lagt deg til som observatør. Under lokaliteten står det hvem som rapporterte når det ikke var deg, og alle rader har lenken <strong>AO ↗</strong> rett til funnet hos Artsobservasjoner.</p>
+        <p>Merk at henting og redigering i «Tidligere sendt» krever AO2-innlogging – er du bare logget inn mot AO3, får du lenke videre til «Mine sider» på Artsobservasjoner i stedet.</p>
         <p>Nederst ligger <strong>«Sendt fra denne enheten»</strong> – den lokale kvitteringen for det du har publisert de siste 7 dagene. Den virker uten nett og uten innlogging, og det er herfra du deler funn eller kopierer dem tilbake til arbeidslista.</p>
-        <p>Fra lista kan du <strong>legge til bilder</strong> på funn som mangler det, og <strong>rette antall, aktivitet eller art</strong> på funn du selv har rapportert.</p>
         <div class="tip">
-          <strong>Finner du ikke funnet?</strong> Standard tidsrom er to dager. En aktiv uke gir fort over hundre funn, og poenget med lista er som regel å finne de få som trenger noe. Velg et lengre tidsrom øverst hvis funnet er eldre.
+          <strong>Filter og dato:</strong> Standard tidsrom er 2 dager. Øverst kan du bytte mellom <strong>Siste 2/7/14/30/60 dager</strong>, bruke datovelgeren <strong>Velg dato</strong> (med <code>✕</code> for å tømme), eller slå på filteret <strong>Bare uten bilde</strong>. Velger du en bestemt dato der funnene har bilder, vises en miniatyrstripe under <strong>Bilder fra valgt dato</strong> – trykk på et bilde for å åpne bildeviseren i fullskjerm (bla med <strong>Forrige bilde</strong> / <strong>Neste bilde</strong> eller sveip).
         </div>
 
         <h3>📷 Legge til bilder etterpå</h3>
-        <p>Funn som mangler bilde får knappen <strong>«Legg til bilde»</strong>. Det er dette som gjør at du kan registrere raskt i felt med mobilen, og så legge på de gode bildene fra kameraet når du kommer hjem.</p>
+        <p>Funn som allerede har bilde viser et lite kameramerke (<strong>Har bilde</strong>), og <strong>alle funn</strong> har kamera-med-pluss-knappen for å legge til bilder. Slik kan du registrere raskt i felt med mobilen, og legge på de gode bildene fra kameraet når du kommer hjem.</p>
         <p>Knappen åpner et eget vindu der du kan hente bildet på tre måter:</p>
         <ul>
           <li><strong>📷 Velg bilde</strong> – på mobil kan du velge mellom bildebiblioteket, å ta et nytt bilde, eller en fil.</li>
           <li><strong>📋 Lim inn</strong> – eller bare trykk ⌘V / Ctrl+V.</li>
-          <li><strong>Dra og slipp</strong> – dra bildet rett inn fra Finder. Ofte raskest når bildet nettopp er eksportert fra kameraet.</li>
+          <li><strong>Dra og slipp</strong> – dra bildet rett inn fra filbehandleren (f.eks. Finder eller Utforsker). Ofte raskest når bildet nettopp er eksportert fra kameraet.</li>
         </ul>
-        <p>Deretter kan du <strong>beskjære</strong> – dra i hjørnene for å kutte vekk alt som ikke er arten, eller inni rammen for å flytte utsnittet – og justere <strong>eksponering</strong> hvis bildet ble for mørkt. «Tilbakestill» setter begge deler tilbake.</p>
+        <p>Deretter kan du <strong>beskjære</strong> (dra i hjørnene eller inni rammen for å flytte utsnittet), justere <strong>Eksponering</strong> og løfte kun de mørke områdene med <strong>Mørke partier</strong> uten å brenne ut himmelen. Når du har beskåret, dukker <strong>⤢ Vis hele bildet</strong> opp for å veksle zoom. <strong>↺ Tilbakestill</strong> nullstiller utsnitt og justeringer, og <strong>🔄 Bytt bilde</strong> lar deg velge et annet bilde.</p>
         <p>Bildet skaleres automatisk ned til 1600 piksler før det sendes – samme grense Artsobservasjoner selv bruker – så du kan trygt velge originalfilen fra kameraet.</p>
-        <p>Artsobservasjoner tillater inntil 10 bilder per funn, og du kan legge til bilder på <strong>alt du er med på</strong> – også funn andre har rapportert. Etter en opplasting står vinduet åpent med «Legg til ett til», så du slipper å begynne på nytt for bilde nummer to. Appen sier fra hvis noe ikke gikk gjennom, i stedet for å påstå at bildet er lagt til.</p>
+        <p>Artsobservasjoner tillater inntil 10 bilder per funn, og du kan legge til bilder på <strong>alt du er med på</strong> – også funn andre har rapportert. Etter en opplasting står vinduet åpent med <strong>➕ Legg til ett til</strong>, så du slipper å begynne på nytt for bilde nummer to.</p>
 
-        <h3>✏️ Rette et funn</h3>
-        <p>Knappen <strong>«Endre»</strong> vises på funn du selv har rapportert – Artsobservasjoner tillater ikke at andre endrer et funn, så på funn andre har rapportert kan du bare legge til bilder.</p>
-        <p>Du kan rette tre ting direkte i appen:</p>
+        <h3>✏️ Rette, slette og fjerne deg selv</h3>
+        <p>På egne funn finner du blyantknappen <strong>✎</strong> (<strong>Endre funn</strong>) og søppelkasseikonet <strong>🗑</strong> (<strong>Slett funn</strong>, med bekreftelse – kan ikke angres). På funn andre har rapportert (<strong>👥 Med på</strong>) har <strong>🗑</strong> funksjonen <strong>Fjern meg som observatør</strong>, som beholder funnet og de andre observatørene.</p>
+        <p>I <strong>Endre funn</strong> kan du rette:</p>
         <ul>
-          <li><strong>Antall</strong> – det vanligste. Du talte 12, men det var 15.</li>
-          <li><strong>Aktivitet</strong> – for eksempel fra «stasjonær» til «næringssøkende». Lista hentes fra Artsobservasjoner, så den er alltid den samme som der.</li>
-          <li><strong>Art</strong> – kom noen i etterkant og sa at det var en løvsanger og ikke en gransanger? Trykk «Bytt art» og søk opp den riktige. Den nye arten vises med den gamle i parentes, så du ser hva du endrer fra.</li>
+          <li><strong>Art</strong> – trykk <strong>Bytt art</strong> og søk opp riktig art (viser den gamle i parentes).</li>
+          <li><strong>Antall</strong> – skriv inn nytt antall.</li>
+          <li><strong>Aktivitet</strong> – lista hentes fra Artsobservasjoner.</li>
+          <li><strong>Alder og kjønn</strong> – velg fra nedtrekkslistene.</li>
+          <li><strong>Åpen kommentar (synlig for andre)</strong> – legg til eller rett offentlig kommentar.</li>
+          <li><strong>Medobservatører</strong> – søk etter observatør hos AO på navn eller alias for å legge til eller fjerne.</li>
         </ul>
-        <p><strong>Dato, tid og lokalitet</strong> endres ikke herfra. De står synlig i vinduet så du ser hva de er, og skal de rettes gjør du det på Artsobservasjoner.</p>
+        <p><strong>Dato, tid og lokalitet</strong> endres ikke i enkeltfunn-vinduet (tidsrom kan settes felles via <strong>Handlinger for stedet</strong>, se under). Vil du flytte dato eller lokalitet, gjør du det på Artsobservasjoner.</p>
 
-        <h4>Du får bekreftelse på at endringen tok</h4>
-        <p>Etter lagring henter appen funnet tilbake fra Artsobservasjoner og viser hva <em>de</em> har registrert – ikke bare at noe ble sendt. Da står det for eksempel «✅ Artsobservasjoner bekrefter: 5 individer, stasjonær».</p>
-        <p>Noen ganger rekker ikke Artsobservasjoners liste å bli oppdatert med én gang. Da sier appen at endringen er lagret, men at den ikke fikk dobbeltsjekket – med lenke til funnet. <strong>Det betyr nesten alltid at alt gikk bra</strong>, bare at svaret kom for tregt.</p>
-
-        <h4>Byttet du til en sjelden art?</h4>
-        <p>Da kjører appen den samme sjeldenhetssjekken som ved registrering, på den <strong>nye</strong> arten – før du bekrefter. Er funnet uvanlig for stedet og årstiden, får du vite det med én gang i stedet for å bli overrasket av Artsobservasjoner etterpå.</p>
-        <p>Søket viser artene for valgt artsgruppe, slik at et funn ikke havner i feil gruppe.</p>
-
-        <div class="warning">
-          <strong>🔴 Funnet er usynlig for andre mens du endrer.</strong> Artsobservasjoner tar funnet ut av visning i samme øyeblikk det åpnes for endring – også om du ikke endrer noe. Det blir synlig igjen når du lagrer.
-          <br><br>
-          Derfor er <strong>«Avbryt» en ekte handling</strong>, ikke bare en lukkeknapp: den publiserer funnet tilbake med én gang. Det samme gjør ✕ og det å trykke utenfor vinduet. Lukker du hele siden midt i, prøver appen å publisere funnet tilbake likevel, og nettleseren spør om du er sikker.
-        </div>
+        <h4>Trygg lagring i ett steg</h4>
+        <p>Når du åpner <strong>Endre funn</strong>, forblir funnet <strong>publisert og synlig for andre</strong> hele tiden mens du redigerer. Åpning, lagring og ny publisering skjer først i én samlet operasjon på serveren når du trykker <strong>Lagre og publiser</strong>. Trykker du <strong>Avbryt</strong> (eller ✕), lukkes vinduet uten at Artsobservasjoner røres.</p>
+        <p>Etter lagring henter appen funnet tilbake fra Artsobservasjoner og bekrefter hva som faktisk står registrert. Bytter du til en sjelden art, kjøres sjeldenhetssjekken på den <strong>nye</strong> arten før du lagrer.</p>
 
         <h4>«Du har funn som ikke er publisert»</h4>
-        <p>Skulle noe likevel bli liggende – strømmen gikk, telefonen døde – får du et rødt varsel øverst på «Tidligere sendt» neste gang du åpner siden, med lenke til å publisere hos Artsobservasjoner.</p>
-        <p>Varselet fanger også funn du har etterlatt ved å redigere på Artsobservasjoners egne sider, så det kan dukke opp selv om du aldri har brukt «Endre» i appen.</p>
-        <div class="tip">
-          <strong>Hvorfor tar det noen sekunder?</strong> Appen henter hele redigeringsskjemaet fra Artsobservasjoner – det er stort – og sender det tilbake med endringen din. Det er den eneste måten å være sikker på at ingen av de andre feltene på funnet ditt blir rørt.
-        </div>
+        <p>Skulle noe bli liggende upublisert – for eksempel hvis du startet en redigering på Artsobservasjoners egne sider eller en lagring ble avbrutt – får du et rødt varsel øverst på «Tidligere sendt» med lenke for å publisere hos Artsobservasjoner.</p>
 
-        <h3>⚠️ Merknader fra Artsobservasjoner</h3>
-        <p>Har AO en innvending mot et funn – for eksempel et urimelig antall eller et tidspunkt som ikke stemmer – vises den på funnet, med lenke rett til det hos AO. Gjelder det antall, aktivitet eller art, kan du rette det med «Endre». Gjelder det tid eller lokalitet, gjør du det på Artsobservasjoner.</p>
+        <h3>Handlinger for stedet (flere funn samtidig)</h3>
+        <p>Hver dags- og lokalitetsgruppe har en handlingsknapp for å gjøre fellesendringer på funnene dine der:</p>
+        <ul>
+          <li><strong>Endre aktivitet på mine funn</strong></li>
+          <li><strong>Sett tidsrom på mine funn</strong> (<strong>Fra kl.</strong> / <strong>Til kl.</strong>)</li>
+          <li><strong>Endre medobservatører på mine funn</strong> (legg til, fjern eller bytt ut)</li>
+          <li><strong>Fjern meg som observatør</strong> (for funn andre har rapportert)</li>
+          <li><strong>Slett mine funn</strong> (med bekreftelse)</li>
+        </ul>
+
+        <h3>⚠️ Merknader og sjeldenhetsmerker</h3>
+        <p>Har et funn sjeldenhets- eller fåtallighetsmerke (gul varseltrekant eller blå <code>i</code>), kan du trykke på merket for å åpne forklaringen. Har AO en innvending mot et funn, vises den med lenke rett til funnet hos AO.</p>
 
         <h2 id="dele">🔗 Del med venner</h2>
         <p>Trykk <strong>«🔗 Del funnene»</strong> under Send inn for å lage en pen, delbar lenke over hva du har sett – uten å sende folk til Artsobservasjoner. Du velger selv hvilke observasjoner som skal med i forhåndsvisningen, og lenken er hemmelig (gjettbar for ingen), men ikke privat – alle som har den kan åpne den. Den slutter å virke etter 14 dager.</p>
@@ -983,25 +983,33 @@
 
         <h2 id="profil"><svg class="ic-inline" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg> AO-konto (Profil)</h2>
         <p>Åpne innloggingssiden via <strong>Logg inn</strong> (eller initialsirkelen) øverst, eller under <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → AO-konto</strong> i bunnmenyen.</p>
-        <p>Logg inn med AO-brukeren din for å publisere direkte. Brukernavn og passord lagres <strong>aldri på serveren</strong> – bare lokalt på din enhet, og du velger selv om passordet skal huskes. Trykk <strong>«Fjern innlogging»</strong> for å slette lagret brukernavn, passord og den aktive AO-sesjonen fra denne enheten (nyttig ved feilsøking, personvern eller kontobytte). Knappen vises bare når du er innlogget.</p>
+        <p>Bruk helst <strong>e-postadressen</strong> til AO-kontoen din for å publisere direkte via AO3 som standard (AO2 brukes automatisk ved behov). <strong>Passordet lagres aldri</strong> – verken på serveren eller i nettleseren. Kun brukernavn og innloggingssesjon (tokens) blir liggende lokalt på enheten din. Trykk <strong>🚪 Fjern innlogging fra denne enheten</strong> for å slette lagret brukernavn og den aktive sesjonen (vises bare når du er innlogget).</p>
+
+        <h2 id="artsobservasjoner">📨 Artsobservasjoner – meldinger, lokaliteter og artslister</h2>
+        <p>Åpne <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → Artsobservasjoner</strong> (eller trykk <strong>✉️</strong> øverst) for å samle det du ellers må inn på AO for å sjekke:</p>
+        <ul>
+          <li><strong>Meldinger fra Artsobservasjoner</strong> – se uleste meldinger i innboksen og driftsmeldinger (merk at åpning av driftsmeldinger markerer dem som lest hos AO).</li>
+          <li><strong>Dine lokaliteter</strong> – se egne lokaliteter i liste eller på kart, søk etter navn, zoom til fullskjermkart, trykk <strong>Vis funn på lokaliteten</strong>, eller bruk <strong>Slett tom lokalitet</strong> (krever AO2+AO3) for å rydde opp i ubrukte private lokaliteter.</li>
+          <li><strong>Mine fuglearter</strong> – egen oversikt over artene dine (<strong>Totalt</strong> og <strong>I år</strong>) med søk, sortering (nyeste, sjeldneste, alfabetisk) og sjeldenhetsforklaring.</li>
+        </ul>
 
         <h2 id="innstillinger"><svg class="ic-inline" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg> Innstillinger</h2>
-        <p>Åpne innstillinger via <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → Innstillinger</strong> nederst i hjørnet. Her finner du blant annet:</p>
+        <p>Åpne innstillinger via <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → Innstillinger</strong> nederst i hjørnet. Lyst og mørkt tema byttes ikke her, men med måne-/sol-knappen øverst i appen. I innstillingene finner du:</p>
         <ul>
-          <li><strong>Tommelgrep</strong> – høyre eller venstre hånd (speiler bunnmeny, tastatur og kartkontroller).</li>
+          <li><strong>Talesøk og offline talegjenkjenning</strong> – slå mikrofonen i arts- og lokalitetsfeltet av/på, last ned og administrer lokal NB-Whisper-modell (<strong>GPU · WebGPU (fp32/q4)</strong>, ca. 200 MB anbefalt, eller <strong>CPU · WASM (q8)</strong>, ca. 174 MB), og velg om du vil aktivere <strong>Del anonyme talerettinger</strong> under <strong>Selvlærende talegjenkjenning</strong> (du kan se, slette enkeltpar eller nullstille alt).</li>
+          <li><strong>Språk</strong> – bytt mellom <strong>Bokmål</strong> og <strong>Nynorsk</strong>.</li>
+          <li><strong>Tommelgrep</strong> – <strong>Venstre hånd</strong> eller <strong>Høyre hånd</strong> (speiler bunnmeny, tastatur og kartkontroller).</li>
           <li><strong>Tommeltastatur</strong> – slå av/på det innebygde norske tastaturet.</li>
+          <li><strong>Vis andres private lokasjoner</strong> – av som standard.</li>
+          <li><strong>Varsler</strong> – lenke til varselsiden (samme som <strong>🔕/🔔</strong> øverst), inkludert valgfri beta-overvåking av nye meldinger fra AO.</li>
+          <li><strong>Lagring / Offline-data</strong> – se hvor mye lagringsplass som brukes i MB (fordelt på kartfliser og lokaliteter), trykk <strong>🔄 Synkroniser offline-områder</strong> eller <strong>🗑️ Slett offline-data</strong>.</li>
+          <li><strong>Aktivitets- og livsstadium-hurtigknapper</strong> – lenker til egne sider for å tilpasse knappene (<strong>Åpne aktivitets-hurtigknapper →</strong> og <strong>Åpne livsstadium-hurtigknapper (Karplanter) →</strong>).</li>
+          <li><strong>Tving offline arts-søk</strong> – bruk alltid den lokale artslista.</li>
+          <li><strong>Rund klokkeslett til nærmeste 5 minutter</strong> – gjelder bare feltmodus (av som standard).</li>
+          <li><strong>Tillat ukjent antall</strong> (<code>AO2</code>) – lar antall-feltet stå tomt (av som standard).</li>
+          <li><strong>Sikkerhetskopi</strong> – last ned observasjoner (<strong>⬇️ Last ned sikkerhetskopi</strong>), eventuelt <strong>Last ned innhentet liste</strong> når en slik finnes, og gjenopprett med <strong>⬆️ Gjenopprett fra fil</strong>.</li>
+          <li><strong>Tilbakemelding</strong> – <strong>💬 Gi tilbakemelding</strong> åpner skjema for feil og ønsker.</li>
         </ul>
-
-        <h3>Tema</h3>
-        <p>Velg utseende med knapperaden:</p>
-        <ul>
-          <li><strong>Lyst</strong> – standard, lettest å lese ute i dagslys.</li>
-          <li><strong>Mørkt</strong> – skånsomt i lite lys.</li>
-          <li><strong>Clean</strong> – rent, monokromt svart/hvitt uten fargeaksenter.</li>
-        </ul>
-
-        <h3>Sikkerhetskopi</h3>
-        <p>Last ned alle observasjonene dine til en fil, og gjenopprett dem senere. Nyttig som trygghet mot datatap hvis du tømmer nettleseren, bytter enhet eller nettleser – siden observasjonene ellers bare ligger lokalt.</p>
 
         <h3>Nyhetsmeldinger</h3>
         <p>Når du åpner appen, vises korte meldinger om nye funksjoner. Har du vært borte en stund, ser du alle de nye samlet. Hver melding vises bare én gang, og aldri for helt nye brukere.</p>
@@ -1038,20 +1046,13 @@
         </div>
 
         <h3>Offline-støtte</h3>
-        <p>Appen fungerer uten nettforbindelse. Du kan laste ned kartfliser og lokaliteter på forhånd via <a href="#offline-omrade" style="color:var(--accent);text-decoration:none;">Offline-område</a> på fullskjermkartet. Artssøk bruker en hurtigbuffer, men underarter er kun tilgjengelig online. Observasjoner lagres lokalt uansett.</p>
+        <p>Appen fungerer uten nettforbindelse. Du kan laste ned kartfliser og lokaliteter på forhånd via <a href="#offline-omrade" style="color:var(--accent);text-decoration:none;">Offline-område</a> på fullskjermkartet. Observasjoner lagres lokalt uansett.</p>
 
         <h3>Lagring av data</h3>
         <ul>
           <li>Observasjonene lagres i <strong>nettleseren din</strong> og forsvinner ikke ved refresh.</li>
           <li>De synkroniseres <strong>ikke</strong> mellom enheter eller nettlesere.</li>
           <li>Hvis du sletter nettleserdata eller bruker privat modus, mistes observasjonene. Ta en sikkerhetskopi for trygghet – trykk <strong>«⬇️ Last ned sikkerhetskopi»</strong> under <a href="#innstillinger" style="color:var(--accent);text-decoration:none;">Innstillinger → Sikkerhetskopi</a>.</li>
-        </ul>
-
-        <h3>Tastatursnarveier (desktop)</h3>
-        <ul>
-          <li><code>&#8593;</code> / <code>&#8595;</code> – Naviger i artslisten</li>
-          <li><code>Enter</code> – Velg art / Gå videre / Lagre</li>
-          <li><code>Esc</code> – Lukk artslisten</li>
         </ul>
 
         <h2 id="feilsoking">🩹 Feilsøking</h2>
@@ -1115,6 +1116,7 @@
           <a href="#arbeidsliste-overforing">📲 Anna eining</a>
           <a href="#fellestur"><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg> Fellestur</a>
           <a href="#profil"><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg> AO-konto</a>
+          <a href="#artsobservasjoner">📨 Artsobservasjoner</a>
           <a href="#innstillinger"><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg> Innstillingar</a>
           <a href="#installer">📱 Installer app</a>
           <a href="#feilsoking">🩹 Feilsøking</a>
@@ -1133,7 +1135,7 @@
           </div>
           <div class="qs-step">
             <div class="qs-num">3</div>
-            <div><strong>Antal, kjønn, alder og aktivitet</strong><span>Set antal (<code>1</code>, <code>2</code>, <code>3</code>, <code>4</code>, <code>5</code>, <code>−1</code>, <code>+1</code>, <code>ca.</code> eller <code>123</code> for valfritt tal), vel eventuelt alder og kjønn, <strong>Detaljar</strong> eller <strong>Medobs</strong>, og trykk på ein aktivitetsknapp (eller <strong>Fleire …</strong>) for å registrera rett i lista.</span></div>
+            <div><strong>Antal, kjønn, alder og aktivitet</strong><span>Vel ein knapp for antal, <code>−1</code>, <code>+1</code> eller <code>123</code> for valfritt tal. Eit trykk på <code>ca.</code> legg inn denne kommentaren på funnet: «Estimert antal». Vel eventuelt alder og kjønn, <strong>Detaljar</strong> eller <strong>Medobs</strong>, og trykk på ein aktivitetsknapp (eller vel ein annan aktivitet frå lista under <strong>Fleire aktivitetar</strong>) for å registrera rett i lista.</span></div>
           </div>
           <div class="qs-step">
             <div class="qs-num">4</div>
@@ -1150,15 +1152,17 @@
         <h2 id="ikoner">🔎 Ikona og menyen i appen</h2>
         <p>Det viktigaste du finn i botnmenyen, topprada og registreringsfeltet:</p>
         <div class="icons">
-          <div class="icon-item"><span class="ic ic-register"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span><div><strong>Registrer</strong><span>Botnmeny: hovudvisinga med minikart og registrering</span></div></div>
-          <div class="icon-item"><span class="ic ic-list-send" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></span><div><strong>Liste / Send</strong><span>Botnmeny: sjå observasjonslista (med teljemerke for antal funn), «Vis alle på kart» og Send inn</span></div></div>
           <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg></span><div><strong>Fellestur</strong><span>Botnmeny: delt logg for ei gruppe på tur</span></div></div>
-          <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span><div><strong>Meny</strong><span>Botnmeny: Om, Hjelp, Varsel, AO-konto, Artsobservasjoner, listeoverføring og Innstillingar</span></div></div>
+          <div class="icon-item"><span class="ic ic-list-send" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></span><div><strong>Liste / Send</strong><span>Botnmeny: sjå observasjonslista (med teljemerke for antal funn), «Vis alle på kart» og Send inn</span></div></div>
+          <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4M8 21h8"/></svg></span><div><strong>Snakk</strong><span>Botnmeny: tommelsnarveg for talesøk – start og stopp innlesing av art rett frå botnlina</span></div></div>
+          <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span><div><strong>Meny</strong><span>Botnmeny: Om, Hjelp, Omvising, Varsel, AO-konto, Artsobservasjoner, listeoverføring og Innstillingar</span></div></div>
           <div class="icon-item"><span class="ic">H / V</span><div><strong>Tommelgrep</strong><span>Øvst: snøggbyte mellom høgre- og venstrehandsmodus</span></div></div>
           <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></span><div><strong>Tema</strong><span>Øvst: måne/sol for mørkt/lyst tema</span></div></div>
+          <div class="icon-item"><span class="ic">🔕</span><div><strong>Varsel</strong><span>Øvst: viser om varsel er av (🔕) eller på (🔔), og opnar varselsida</span></div></div>
+          <div class="icon-item"><span class="ic">✉️</span><div><strong>Meldingar frå AO</strong><span>Øvst: snarveg til meldingsinnboks og driftsmeldingar frå AO (med teljemerke for ulesne)</span></div></div>
           <div class="icon-item"><span class="ic ic-login-demo"><span class="ic-login-pill">Logg inn</span><span class="ic-login-circle">ES</span></span><div><strong>AO-status</strong><span>Øvst: lenkje til innlogging, eller liten sirkel med initialane til pålogga brukar</span></div></div>
           <div class="icon-item"><span class="ic">🦉</span><div><strong>Artsgruppe</strong><span>Øvst til høgre: byt mellom artsgrupper, sorter med dra og slepp, eller vel <strong>Tilpass…</strong></span></div></div>
-          <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></span><div><strong>Talesøk</strong><span>I søkjefeltet: snakk inn artsnamn (lokal taleattkjenning, verkar offline)</span></div></div>
+          <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></span><div><strong>Talesøk</strong><span>I arts- og stadnamnfeltet: snakk inn art eller lokalitet (lokal taleattkjenning, verkar offline)</span></div></div>
           <div class="icon-item"><span class="ic"><span class="ic-key">ua.</span></span><div><strong>Underartar</strong><span>I søkjefeltet: vis òg underartar i artssøket</span></div></div>
           <div class="icon-item"><span class="ic ic-detaljer-grid" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="2" y1="2" x2="22" y2="22"/></svg><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8.5 12.5 2.5 2.5 4.5-5.5"/></svg></span><div><strong>Detaljar</strong><span>Boks til venstre: bilete, kommentar, skjul til dato, prosjekt og fleire felt (viser teljemerke når utfylt)</span></div></div>
           <div class="icon-item"><span class="ic"><span class="ic-key">Medobs</span></span><div><strong>Medobs</strong><span>Knapp i cockpit og 👥 i Liste/Rediger: vel eller legg til medobservatørar</span></div></div>
@@ -1171,7 +1175,7 @@
           <div class="legend-row"><span class="dot dot-darkgreen"></span><span><strong>Mørkegrøn</strong> <span class="lbl">– superlokalitetar som samlar fleire underlokalitetar</span></span></div>
           <div class="legend-row"><span class="dot dot-green"></span><span><strong>Grøn</strong> <span class="lbl">– ålmenne lokalitetar frå Artsobservasjoner</span></span></div>
           <div class="legend-row"><span class="dot dot-yellow"></span><span><strong>Gul</strong> <span class="lbl">– private lokalitetar</span></span></div>
-          <div class="legend-row"><span class="dot dot-red"></span><span><strong>Raud nål</strong> <span class="lbl">– ny lokalitet under oppretting (vert gul når han er lagra)</span></span></div>
+          <div class="legend-row"><span class="dot dot-red"></span><span><strong>Raud prikk</strong> <span class="lbl">– ny lokalitet under oppretting (vert gul når han er lagra)</span></span></div>
         </div>
         <p><strong>Polygon, sirklar og klynger:</strong> Farga omriss er områdelokalitetar (t.d. innsjøar), stipla sirklar viser radius/nøyaktigheit for lokaliteten, og nummererte sirklar samlar fleire lokalitetar når du zoomar ut. Trykk på eit punkt eller område for å velja lokaliteten. Di eiga GPS-plassering vert vist som ein blå prikk.</p>
 
@@ -1183,22 +1187,22 @@
         <p>Trykk på lokalitetsnamnet midtstilt øvst på minikartet for å opna <strong>Lokalitet</strong>-panelet. Øvst ser du GPS-status (nøyaktigheit og klokkeslett), og herfrå kan du:</p>
         <ul>
           <li>Trykkja <strong>Hent lokalitetar</strong> for å oppdatera lista ved posisjonen din, eller <strong>Kart</strong> for å opna fullskjermkartet.</li>
-          <li>Justera <strong>Radius</strong> (glidebrytar i km) og byta <strong>Sortering</strong> mellom <strong>Gruppert</strong> og <strong>Avstand</strong> (meter frå deg).</li>
+          <li>Justera <strong>Radius</strong> (glidebrytar i km) og byta <strong>Sortering</strong> mellom <strong>Gruppert</strong> og <strong>Avstand</strong> (meter frå din posisjon).</li>
           <li>Søkja i <strong>Stadnamn</strong>-feltet – eventuelt med mikrofon-ikonet til høgre for talesøk.</li>
           <li>Velja lokalitet i lista (viser avstand og kommune) og avslutta med <strong>Ferdig</strong>.</li>
         </ul>
 
         <h3>Fullskjermkart og visingsval</h3>
-        <p>Opna fullskjermkartet via fullskjermknappen på minikartet eller <strong>Kart</strong> i lokalitetspanelet. På høgre side (speglast i venstrehandsmodus) har du blå <strong>+</strong> (opprett ny lokalitet), kartlag, GPS-sentrering (vert raud når kartet er flytt vekk frå posisjonen din) og zoom (+/−). Nedst til høgre ligg visingsknappen, <strong>📦 Offline-område</strong> og <strong>Attende</strong>. Visingsknappen vekslar i denne rekkjefølgja:</p>
+        <p>Opna fullskjermkartet via fullskjermknappen på minikartet eller <strong>Kart</strong> i lokalitetspanelet. På høgre side (speglast i venstrehandsmodus) har du blå <strong>+</strong> (opprett ny lokalitet), kartlag, lukk fullskjermkart (attende-knapp med piler innover), GPS-sentrering (vert raud når kartet er flytt vekk frå posisjonen din) og zoom (+/−). Nedst til høgre ligg visingsknappen og <strong>📦 Offline-område</strong>. Visingsknappen vekslar i denne rekkjefølgja:</p>
         <ul>
-          <li><strong>— Skjul linjer</strong> (standardvising) – viser punkt, polygon, stipla sirklar og klynger utan namn. Trykk for å skjula linjer/markeringar i kartvisinga (knappen vert <strong>Skjul alt</strong>).</li>
-          <li><strong>Skjul alt</strong> – trykk for å skjula alle lokalitetslag så berre bakgrunnskartet vert vist (knappen vert <strong>Vis alt</strong>).</li>
-          <li><strong>Vis alt</strong> – trykk for å visa lokalitetane med namn og avstand (knappen vert <strong>Skjul namn</strong>).</li>
-          <li><strong>Skjul namn</strong> – trykk for å skjula namna og gå tilbake til standardvisinga (<strong>— Skjul linjer</strong>).</li>
+          <li><strong>🏷️ Skjul namn</strong> (standardvising) – viser punkt, polygon, stipla linjer og namn. Trykk for å skjula namna (knappen vert <strong>➖ Skjul linjer</strong>).</li>
+          <li><strong>➖ Skjul linjer</strong> – viser lokalitetane utan namn. Trykk for å skjula dei stipla linjene mellom super- og underlokalitetar (knappen vert <strong>🙈 Skjul alt</strong>).</li>
+          <li><strong>🙈 Skjul alt</strong> – skjuler alle lokalitetslag så berre bakgrunnskartet vert vist (knappen vert <strong>👁️ Vis alt</strong>). Merk at heilt skjult vising ikkje vert lagra til neste gong du opnar kartet.</li>
+          <li><strong>👁️ Vis alt</strong> – viser alle lokalitetar, linjer og namn att (knappen vert <strong>🏷️ Skjul namn</strong>).</li>
         </ul>
 
         <div class="tip">
-          <strong>Kvifor private lokalitetar?</strong> Private lokalitetar er dine eigne lokalitetar som du sjølv eig og har kontroll over i Artsobservasjoner. Dei er òg gode å ha i område der det finst få ålmenne lokalitetar. Dine eigne private lokalitetar vert alltid viste på kartet, medan andre brukarar sine private lokalitetar er skjulte som standard (kan slåast på under <strong>Innstillingar</strong>).
+          <strong>Kvifor private lokalitetar?</strong> Private lokalitetar er dine eigne lokalitetar som du sjølv eig og har kontroll over i Artsobservasjoner. Skal du rapportera artar frå andre artsgrupper enn 🦉Fuglar <strong>må</strong> desse observasjonane leggjast på ein privat lokalitet. Private lokalitetar er òg gode å ha i område der det finst få ålmenne lokalitetar. Dine eigne private lokalitetar vert alltid viste på kartet, medan andre brukarar sine private lokalitetar er skjulte som standard (kan slåast på under <strong>Innstillingar</strong>).
         </div>
 
         <h3>Opprett ny lokalitet</h3>
@@ -1207,15 +1211,15 @@
           <li>Trykk på den blå <strong>+</strong>-knappen til høgre (speglast i venstrehandsmodus).</li>
           <li>Trykk på kartet der lokaliteten skal liggja for å plassera ei raud markering (<strong>Avbryt</strong> lukkar utan å lagra).</li>
           <li>Skriv inn <strong>Namn</strong> – eller vel eit av forslaga under <strong>Namnforslag i nærleiken</strong> (frå Kartverket) – og vel <strong>Nøyaktigheit</strong> (<code>25–500 m</code> eller <strong>Punktobservasjon</strong>, standard <code>50 m</code>).</li>
-          <li>Trykk <strong>Opprett</strong>. Lokaliteten vert vist med éin gong som gul nål i appen (merkt <em>Privat</em>), og appen stadfestar at han vert oppretta i AO ved første innsending.</li>
+          <li>Trykk <strong>Opprett</strong>. Lokaliteten vert vist med éin gong som gul prikk i appen (merkt <em>Privat</em>), og appen stadfestar at han vert oppretta i AO ved første innsending.</li>
         </ol>
 
         <h3 id="offline-omrade">📦 Offline-område</h3>
-        <p>Skal du til område med dårleg dekning, kan du lagra både kartfliser og lokalitetar på førehand frå fullskjermkartet:</p>
+        <p>Skal du til område med dårleg dekning, kan du lagra både kartfliser og lokalitetar på førehand frå fullskjermkartet (maks <strong>250 km²</strong> per område, maks side <strong>50 km</strong>):</p>
         <ol>
           <li>Trykk <strong>📦 Offline-område</strong> nedst til høgre på fullskjermkartet.</li>
-          <li>Flytt og endra storleiken på den blå ramma ved å dra i midten, hjørna eller sidene.</li>
-          <li>Trykk <strong>Last ned område</strong>. Appen viser framdrifta undervegs (tal nedlasta einingar) og ei oppsummering av kor mange offentlege og private lokalitetar og kartfliser som er lagra.</li>
+          <li>Flytt og endra storleiken på den blå ramma ved å dra i midten eller hjørna.</li>
+          <li>Trykk <strong>Last ned område</strong>. Appen lastar ned Kartverket Topo på zoomnivå <strong>12 og 15</strong> saman med lokalitetane i området, viser framdrifta undervegs (tal nedlasta einingar) og ei oppsummering av kor mange offentlege og private lokalitetar og kartfliser som er lagra.</li>
           <li>Trykk på <strong>liste-knappen</strong> ved sida av <strong>Lukk områdeval</strong> for å opna <strong>Nedlasta område</strong>, der du ser lagra område (omtrentleg tal lokalitetar og storleik i km) og kan sletta dei med søppelkasseikonet.</li>
         </ol>
 
@@ -1247,27 +1251,27 @@
         </ul>
 
         <h3>Tommeltastatur og talesøk</h3>
-        <p>Når du trykkjer i artsfeltet, opnar det innebygde norske tommeltastaturet nedst (med Æ, Ø, Å). I verktøylinja øvst på tastaturet kan du dra i handtaket oppe til venstre for å justera fasong og storleik, bruka <strong>B −/+</strong> (breidde) og <strong>H −/+</strong> (høgde), eller byta til vanleg systemtastatur med tastaturknappen. Trykk <strong>Lat att</strong> (eller <strong>Neste/Lat att</strong>) for å lukka det. Tommeltastaturet kan òg slåast av i innstillingane.</p>
+        <p>Når du trykkjer i artsfeltet, opnar det innebygde norske tommeltastaturet nedst (med Æ, Ø, Å). I verktøylinja øvst på tastaturet kan du dra i handtaket oppe til venstre for å justera fasong og storleik, bruka <strong>B −/+</strong> (breidde) og <strong>H −/+</strong> (høgde), eller byta til vanleg systemtastatur med tastaturknappen. Trykk <strong>Lat att</strong>, <strong>Neste/Lat att</strong> (eller <strong>⌄</strong> ved søkjefeltet) for å lukka det. Tommeltastaturet kan òg slåast av i innstillingane.</p>
         <p>Artssøket gjev treff frå <strong>første bokstav</strong>, og lista vert vist rett over søkjefeltet med dei vanlegaste artane (flest rapporteringar på AO) nedst, nærast tommelen, og sjeldnare artar lenger opp.</p>
-        <p>Trykkjer du på <strong><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></strong> i søkjefeltet, kan du snakka inn artsnamn – attkjenninga køyrer lokalt på eininga og verkar òg utan mobildekning.</p>
+        <p>Trykkjer du på <strong><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></strong> i søkjefeltet (eller <strong>Snakk</strong> i botnmenyen), kan du snakka inn artsnamn – attkjenninga køyrer lokalt på eininga og verkar òg utan mobildekning.</p>
 
         <h3>Antal</h3>
-        <p>Standard antal er <code>1</code>. I <strong>Antal</strong>-boksen kan du velja <code>1</code>, <code>2</code>, <code>3</code>, <code>4</code> eller <code>5</code> direkte, justera med <code>−1</code> og <code>+1</code>, eller merkja som omtrentleg med <code>ca.</code>. For høgare tal trykkjer du på <code>123</code> (eller talet øvst til høgre i boksen) for å opna <strong>Vel antal</strong>, der du kan skriva inn eksakt antal, kryssa av <strong>Merk som estimert (ca)</strong> og stadfesta med <strong>OK</strong> (eller <strong>Ferdig</strong>).</p>
+        <p>Standard antal er <code>1</code>. I <strong>Antal</strong>-boksen kan du velja <code>2</code>, <code>3</code>, <code>4</code> eller <code>5</code> direkte, justera med <code>−1</code> og <code>+1</code>, eller merkja som omtrentleg med <code>ca.</code>. For høgare tal trykkjer du på <code>123</code> (eller talet øvst til høgre i boksen) for å opna <strong>Vel antal</strong>, der du kan skriva inn eksakt antal, trykkja på <strong>Merk som estimert (ca)</strong> og stadfesta med <strong>OK</strong>.</p>
 
         <h3>Alder og kjønn</h3>
-        <p>Alder vel du frå ei horisontalt rullbar rad, og kjønn frå snøggpillar rett ved sida av. Begge delar er valfritt og vert inkluderte i eksporten.</p>
+        <p>Alder vel du frå ei horisontalt rullbar rad, og kjønn frå snøggknappar rett ved sida av. Begge delar er valfritt og vert inkluderte i eksporten.</p>
         <p>Har du sett alder eller kjønn, vert det vist som ei lita underlinje under arten i observasjonslista (t.d. «Adult, Hann»). Rader utan desse verdiane vert verande kompakte.</p>
 
         <h3>⚠️ Raritetsvarsel</h3>
-        <p>Så snart du har valt både art og lokalitet, sjekkar appen automatisk om arten er sjeldan akkurat der – rett frå Artsobservasjoner si eiga vurdering. Er han det, dukkar det opp ein boks under artsfeltet med AO si eiga forklaring.</p>
+        <p>Så snart du har valt både art og lokalitet, sjekkar appen automatisk om arten er sjeldan akkurat der – rett frå vurderinga som ligg inne på Artsobservasjoner. Er han det, dukkar det opp ein boks under artsfeltet med AO si eiga forklaring.</p>
         <p>Nyttig på fleire måtar:</p>
         <ul>
           <li>Du oppdagar fort om du har trykt feil art i lista, før du sender inn noko uvanleg ved eit uhell</li>
           <li>Du får vita om du faktisk har gjort eit sjeldant funn</li>
           <li>Reiser du frå ein landsdel til ein annan, ser du raskt om noko du tek for gitt heime er uvanleg akkurat der du er no</li>
         </ul>
-        <p>Varselet vert lagra på observasjonen og vist som eit lite ⚠️-merke i observasjonslista (hald over det for å sjå heile forklaringa). Krev nett og at du er innlogga mot AO – brukar du den innebygde offline-artslista, får du ikkje varselet utan at appen tidlegare har henta ned varsel for akkurat denne arten i Hybrid- eller Online-modus.</p>
-        <p>Registrerer du eit slikt sjeldant funn, feirar appen det med litt konfetti på skjermen – det skjer sjeldan nok til å fortena litt merksemd.</p>
+        <p>Varselet vert lagra på observasjonen og vist som eit lite ⚠️-merke (sjeldan) eller blått <code>i</code>-merke (fåtalig) i observasjonslista (trykk på det for å sjå heile forklaringa). Sjekken brukar AO når du er på nett og innlogga, og lokalt mellomlagra reglar når du er offline.</p>
+        <p>Registrerer du eit sjeldant funn, feirar appen det med litt fyrverkeri og konfetti på skjermen – det skjer sjeldan nok til å fortena litt merksemd.</p>
 
         <h3>Medobservatørar</h3>
         <p>Trykk <strong>Medobs</strong> i registreringsfeltet (eller 👥 i <strong>Liste</strong> / <strong>Rediger</strong>) for å opna medobservatør-panelet. Her kan du:</p>
@@ -1278,8 +1282,8 @@
         </ul>
 
         <h3>Snøggknappar (aktivitet og livsstadium)</h3>
-        <p>Snøggknappane for aktivitet (med <strong>Fleire …</strong> for fleire val) registrerer observasjonen med eitt trykk, viser ei melding med <strong>Angra</strong>, og opnar tommeltastaturet automatisk så du er klar til neste art. I innstillingane er knappane delte inn i to separate seksjonar – <strong>Rad 1</strong> og <strong>Rad 2</strong> – som ligg under kvarandre for god oversikt på mobil. Du kan dra og sleppa for å endra rekkjefølgje, bruka flytteknappen for å byta rad, velja kva knappar som skal visast, eller laga eigne <strong>kortnamn</strong> på maks 5 teikn (t.d. <code>N</code> for næringssøkjande eller <code>SSI</code> for song/spel, ikkje hekking). Alle endringar vert lagra automatisk med ei grøn stadfesting (<code>✓ Lagra</code>).</p>
-        <p>For <strong>karplantar</strong> finst tilsvarande snøggknappar for <strong>livsstadium</strong> i to konfigurerbare rader. Trykk på eit stadium for å velja eller fjerna det på observasjonen før du registrerer, trykk <strong>+</strong> heilt til høgre i rada for å tilpassa knappane i innstillingane, eller bruk knappen <strong>Fleire livsstadium</strong> rett til venstre for <strong>Eining</strong> for å velja mellom alle livsstadia i ein oversiktleg meny.</p>
+        <p>Snøggknappane for aktivitet (med <strong>Fleire aktivitetar</strong> for fleire val) registrerer observasjonen med eitt trykk, viser ei melding med <strong>Angra</strong>, og opnar tommeltastaturet automatisk så du er klar til neste art. Trykk <strong>+</strong> heilt til høgre i rada for å opna tilpassingssida for <strong>Aktivitets- og livsstadium-snøggknappar</strong> (du når ho òg frå <strong>Innstillingar</strong>). Der er knappane delte inn i <strong>Rad 1</strong> og <strong>Rad 2</strong> (maks 20 totalt / 10 per rad). Du kan dra i handtaket <code>⠿</code> for å endra rekkjefølgje, flytta mellom radene, bruka <strong>Føreslå forkortingar</strong> og velja <strong>Maks lengd</strong> (1–5 teikn, t.d. <code>N</code> for næringssøkjande eller <code>SSI</code> for song/spel, ikkje hekking). Endringane vert lagra automatisk.</p>
+        <p>For <strong>karplantar</strong> finst tilsvarande snøggknappar for <strong>livsstadium</strong> i to konfigurerbare rader. Trykk på eit stadium for å velja eller fjerna det på observasjonen før du registrerer, trykk <strong>+</strong> heilt til høgre i rada for å opna tilpassingssida, eller bruk knappen <strong>Fleire livsstadium</strong> rett til venstre for <strong>Eining</strong> for å velja mellom alle livsstadia i ein oversiktleg meny.</p>
 
         <h3>Observasjonslista</h3>
         <p>Trykk <strong>Liste / Send</strong> i botnmenyen for å opna observasjonslista og Send inn:</p>
@@ -1310,22 +1314,20 @@
         </div>
         <p>Så lenge du legg inn i eit tidlegare besøk, viser lokalitetslinja midtstilt øvst på kartet kva tid du får, til dømes «↩ 17:09–17:18». Tida vert altså aldri sett i det skjulte. Vil du justera tidene på heile besøket etterpå, brukar du <strong>✏️</strong> ved lokaliteten i lista som før.</p>
         <div class="tip">
-          <strong>Avslutt besøk (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;"><rect x="4" y="10.5" width="14" height="10.5" rx="2.5"/><path d="M7.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5"/></svg>):</strong> ↩ verkar der òg. Låsen hindrar berre at nye artar hamnar der <em>av seg sjølve</em> – trykkjer du ↩, er det eit medvite val. Du får ei melding om at klokka vert sett tilbake i tid, og arten arvar låsen slik at besøket vert verande avslutta.
+          <strong>Avslutta besøk (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;"><rect x="4" y="10.5" width="14" height="10.5" rx="2.5"/><path d="M7.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5"/></svg>):</strong> ↩ verkar der òg. Låsen hindrar berre at nye artar hamnar der <em>av seg sjølve</em> – trykkjer du ↩, er det eit medvite val. Du får ei melding om at klokka vert sett tilbake i tid, og arten arvar låsen slik at besøket vert verande avslutta.
         </div>
         <div class="tip">
           <strong>Tilbake til «no»:</strong> trykk på lokalitetsnamnet midtstilt øvst på kartet og vel stad på nytt. Då er du ute av det gamle besøket, og nye artar får aktuelt klokkeslett att.
         </div>
 
         <h3>Bilete</h3>
-        <p>Trykk ✏️-ikonet på ein observasjon for å opna «Rediger» – der kan du leggja ved eitt bilete per funn. Du kan òg leggja ved bilete <em>før</em> du registrerer, via <strong>Detaljar</strong> (sjå under):</p>
+        <p>Trykk ✏️-ikonet på ein observasjon for å opna «Rediger» – der kan du leggja ved eitt bilete per funn og opna <strong>✂️ Beskjer og juster</strong> før sending. Du kan òg leggja ved bilete <em>før</em> du registrerer, via <strong>Detaljar</strong> (sjå under):</p>
         <ul>
-          <li><strong>Vel fil</strong>, eller <strong>lim inn</strong> (Ctrl/Cmd+V, eller «📋 Lim inn bilete»-knappen på mobil) – begge delar verkar med både skjermbilete og kopierte biletfiler</li>
+          <li><strong>Vel fil</strong>, eller <strong>lim inn</strong> (Ctrl/Cmd+V, eller «📋 Lim inn»-knappen på mobil) – begge delar verkar med både skjermbilete og kopierte biletfiler</li>
           <li>Biletet vert automatisk skalert ned før lagring</li>
+          <li>Biletet vert automatisk lasta opp når du sender lista til Artsobservasjoner</li>
         </ul>
-        <div class="tip">
-          <strong>Biletet vert ikkje lasta opp med éin gong.</strong> Artsobservasjoner krev ein ekte observasjons-ID før eit bilete kan koplast til – den får funnet fyrst når du trykkjer «Publiser på AO». Biletet ligg difor lagra i appen inntil då, og vert lasta opp automatisk som siste steg i sendinga. Skulle opplastinga svikta, vert observasjonen send likevel – du får beskjed om at biletet må lastast opp på nytt direkte på AO.
-        </div>
-        <p style="font-size:0.9em;color:var(--muted);">Teknisk detalj: appen set ein liten, usynleg markør i det <strong>private</strong> kommentarfeltet (berre synleg for deg sjølv på AO) for å kopla biletet til rett funn. Han vert ikkje fjerna etterpå, men er ufarleg – ingen andre ser han. Har du sjølv skrive noko i privat kommentar (sjå under), står markøren saman med din eigen tekst i det same feltet.</p>
+        <p style="font-size:0.9em;color:var(--muted);">Teknisk detalj: om du rapporterer via AO2 set appen ein liten, usynleg markør i det <strong>private</strong> kommentarfeltet (berre synleg for deg sjølv på AO) for å kopla biletet til rett funn. Han vert ikkje fjerna etterpå, men er ufarleg – ingen andre ser han. Har du sjølv skrive noko i privat kommentar (sjå under), står markøren saman med din eigen tekst i det same feltet.</p>
 
         <h3>Detaljar (bilete, notat, skjul, prosjekt m.m.)</h3>
         <p>Trykk på <strong>Detaljar</strong>-boksen til venstre for antal for å opna «Fleire detaljar» <em>før</em> du registrerer. Når du fyller ut eitt eller fleire felt, vert dei tilhøyrande ikona farga og eit teljemerke viser kor mange detaljar som er sette på neste registrering. Her finn du:</p>
@@ -1345,13 +1347,13 @@
         <h2 id="sende">📤 Senda til Artsobservasjoner</h2>
 
         <h3>Direkte publisering (enklast)</h3>
-        <p>Logg inn med AO-brukaren din under <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → AO-konto</strong>, så kan du publisera observasjonane med éin knapp – utan å kopiera CSV manuelt. Appen handterer innlogging og verifisering automatisk.</p>
+        <p>Logg inn med AO-brukaren din under <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → AO-konto</strong>, så kan du publisera observasjonane med éin knapp – utan å kopiera CSV manuelt. Appen handterer innlogging og verifisering automatisk. Under innsendingsknappen kan du haka av <strong>Tøm lista automatisk ved vellukka sending</strong>, eller tøma manuelt med <strong>Tøm liste</strong>. Ligg det funn til gjennomgang hjå AO frå før, får du beskjed om at desse ikkje vert publiserte herifrå.</p>
 
         <h3>Manuell CSV-import</h3>
         <p>Om du ikkje brukar direkte publisering, kan du kopiera CSV-en og lima inn i AO:</p>
         <ol>
-          <li>Trykk «Kopier &amp; opne AO-import»</li>
-          <li>Import må gjerast via <strong>www.artsobservasjoner.no</strong> (skrivebordsversjonen), ikkje mobilversjonen</li>
+          <li>Trykk <strong>Kopier &amp; opne AO3-import</strong></li>
+          <li>Import må gjerast via <strong>www.artsobservasjoner.no</strong>. Har du valt AO2 får du skrivebordsversjonen, AO3 gir deg mobilversjonen (<strong>mobil.artsobservasjoner.no</strong>)</li>
           <li>Lim inn heile teksten inkludert overskriftsrada</li>
         </ol>
         <p>Mange lokalitetar har <strong>same namn</strong> (t.d. «Byparken»). AO kan velja feil stad.</p>
@@ -1359,60 +1361,59 @@
           <strong>Tips:</strong> Marker dei vanlege lokalitetane dine som <strong>favorittar</strong> i AO. Då foreslår AO oftare «din» variant automatisk.
         </div>
 
-        <h2 id="tidligere-sendt">✏️ Tidlegare sende – retta funn og leggja til bilete</h2>
+        <h2 id="tidligere-sendt">✏️ Tidlegare sende – retta funn, sletta og leggja til bilete</h2>
         <p><strong>«Tidlegare sende»</strong> har to delar. Øvst ligg <strong>«Mine funn på Artsobservasjoner»</strong>, som vert henta rett frå AO. Ho er difor lik på alle einingane dine: registrerer du med mobilen i felt, finn du dei same funna att på PC-en heime. Ho tek òg med funn du har registrert utanom appen, og overlever at du byter telefon.</p>
-        <p>Lista viser <strong>alt du er med på</strong> – både det du har rapportert sjølv, og det andre har rapportert med deg som observatør, til dømes frå ein fellestur. Under lokaliteten står det kven som rapporterte, når det ikkje var deg.</p>
+        <p>Lista viser <strong>alt du er med på</strong> – merkt med <strong>👤 Eige</strong> for dine eigne funn og <strong>👥 Med på</strong> for funn der andre har lagt deg til som observatør. Under lokaliteten står det kven som rapporterte når det ikkje var deg, og alle rader har lenkja <strong>AO ↗</strong> rett til funnet hjå Artsobservasjoner.</p>
+        <p>Merk at henting og redigering i «Tidlegare sende» krev AO2-innlogging – er du berre logga inn mot AO3, får du lenkje vidare til «Mine sider» på Artsobservasjoner i staden.</p>
         <p>Nedst ligg <strong>«Sendt frå denne eininga»</strong> – den lokale kvitteringa for det du har publisert dei siste sju dagane. Ho verkar utan nett og utan innlogging, og det er herifrå du deler funn eller kopierer dei tilbake til arbeidslista.</p>
-        <p>Frå lista kan du <strong>leggja til bilete</strong> på funn som manglar det, og <strong>retta tal, aktivitet eller art</strong> på funn du sjølv har rapportert.</p>
         <div class="tip">
-          <strong>Finn du ikkje funnet?</strong> Standard tidsrom er to dagar. Ei aktiv veke gjev fort over hundre funn, og poenget med lista er som regel å finna dei få som treng noko. Vel eit lengre tidsrom øvst om funnet er eldre.
+          <strong>Filter og dato:</strong> Standard tidsrom er 2 dagar. Øvst kan du byta mellom <strong>Siste 2/7/14/30/60 dagar</strong>, bruka datoveljaren <strong>Vel dato</strong> (med <code>✕</code> for å tøma), eller slå på filteret <strong>Berre utan bilete</strong>. Vel du ein bestemt dato der funna har bilete, vert ei miniatyrstripe vist under <strong>Bilete frå vald dato</strong> – trykk på eit bilete for å opna biletvisaren i fullskjerm (bla med <strong>Førre bilete</strong> / <strong>Neste bilete</strong> eller sveip).
         </div>
 
         <h3>📷 Leggja til bilete etterpå</h3>
-        <p>Funn som manglar bilete, får knappen <strong>«Legg til bilete»</strong>. Det er dette som gjer at du kan registrera raskt i felt med mobilen, og så leggja på dei gode bileta frå kameraet når du kjem heim.</p>
+        <p>Funn som alt har bilete viser eit lite kameramerke (<strong>Har bilete</strong>), og <strong>alle funn</strong> har kamera-med-pluss-knappen for å leggja til bilete. Slik kan du registrera raskt i felt med mobilen, og leggja på dei gode bileta frå kameraet når du kjem heim.</p>
         <p>Knappen opnar eit eige vindauge der du kan henta biletet på tre måtar:</p>
         <ul>
-          <li><strong>📷 Vel bilete</strong> – på mobil kan du velje mellom biletbiblioteket, å ta eit nytt bilete, eller ei fil.</li>
+          <li><strong>📷 Vel bilete</strong> – på mobil kan du velja mellom biletbiblioteket, å ta eit nytt bilete, eller ei fil.</li>
           <li><strong>📋 Lim inn</strong> – eller berre trykk ⌘V / Ctrl+V.</li>
           <li><strong>Dra og slepp</strong> – dra biletet rett inn frå filhandsamaren i operativsystemet ditt (Windows: Utforskar, Mac: Finder, Linux: t.d. Filer). Oftast raskast når biletet nettopp er eksportert frå kameraet.</li>
         </ul>
-        <p>Deretter kan du <strong>skjera til</strong> – dra i hjørna for å kutta vekk alt som ikkje er arten, eller inni ramma for å flytta utsnittet – og justera <strong>eksponering</strong> om biletet vart for mørkt. «Tilbakestill» set begge delar tilbake.</p>
+        <p>Deretter kan du <strong>skjera til</strong> (dra i hjørna eller inni ramma for å flytta utsnittet), justera <strong>Eksponering</strong> og lyfta berre dei mørke områda med <strong>Mørke parti</strong> utan å brenna ut himmelen. Når du har skore til, dukkar <strong>⤢ Vis heile biletet</strong> opp for å veksla zoom. <strong>↺ Tilbakestill</strong> nullstiller utsnitt og justeringar, og <strong>🔄 Byt bilete</strong> lèt deg velja eit anna bilete.</p>
         <p>Biletet vert automatisk skalert ned til 1600 pikslar før det vert sendt – same grense Artsobservasjoner sjølv brukar – så du kan trygt velja originalfila frå kameraet.</p>
-        <p>Artsobservasjoner tillet inntil 10 bilete per funn, og du kan leggja til bilete på <strong>alt du er med på</strong> – òg funn andre har rapportert. Etter ei opplasting står vindauget ope med «Legg til eitt til», så du slepp å byrja på nytt for bilete nummer to. Appen seier frå om noko ikkje gjekk gjennom, i staden for å påstå at biletet er lagt til.</p>
+        <p>Artsobservasjoner tillet inntil 10 bilete per funn, og du kan leggja til bilete på <strong>alt du er med på</strong> – òg funn andre har rapportert. Etter ei opplasting står vindauget ope med <strong>➕ Legg til eitt til</strong>, så du slepp å byrja på nytt for bilete nummer to.</p>
 
-        <h3>✏️ Retta eit funn</h3>
-        <p>Knappen <strong>«Endre»</strong> vert vist på funn du sjølv har rapportert – Artsobservasjoner tillet ikkje at andre endrar eit funn, så på funn andre har rapportert kan du berre leggja til bilete.</p>
-        <p>Du kan retta tre ting direkte i appen:</p>
+        <h3>✏️ Retta, sletta og fjerna deg sjølv</h3>
+        <p>På eigne funn finn du blyantknappen <strong>✎</strong> (<strong>Endra funn</strong>) og søppelkasseikonet <strong>🗑</strong> (<strong>Slett funn</strong>, med stadfesting – kan ikkje angrast). På funn andre har rapportert (<strong>👥 Med på</strong>) har <strong>🗑</strong> funksjonen <strong>Fjern meg som observatør</strong>, som tek vare på funnet og dei andre observatørane.</p>
+        <p>I <strong>Endra funn</strong> kan du retta:</p>
         <ul>
-          <li><strong>Tal</strong> – det vanlegaste. Du talde 12, men det var 15.</li>
-          <li><strong>Aktivitet</strong> – til dømes frå «stasjonær» til «næringssøkjande». Lista vert henta frå Artsobservasjoner, så ho er alltid den same som der.</li>
-          <li><strong>Art</strong> – kom nokon i etterkant og sa at det var ein lauvsongar og ikkje ein gransongar? Trykk «Byt art» og søk opp den rette. Den nye arten vert vist med den gamle i parentes, så du ser kva du endrar frå.</li>
+          <li><strong>Art</strong> – trykk <strong>Byt art</strong> og søk opp rett art (viser den gamle i parentes).</li>
+          <li><strong>Antal</strong> – skriv inn nytt tal.</li>
+          <li><strong>Aktivitet</strong> – lista vert henta frå Artsobservasjoner.</li>
+          <li><strong>Alder og kjønn</strong> – vel frå nedtrekkslistene.</li>
+          <li><strong>Open kommentar (synleg for andre)</strong> – legg til eller rett offentleg kommentar.</li>
+          <li><strong>Medobservatørar</strong> – søk etter observatør hjå AO på namn eller alias for å leggja til eller fjerna.</li>
         </ul>
-        <p><strong>Dato, tid og lokalitet</strong> vert ikkje endra herfrå. Dei står synlege i vindauget så du ser kva dei er, og skal dei rettast, gjer du det på Artsobservasjoner.</p>
+        <p><strong>Dato, tid og lokalitet</strong> vert ikkje endra i enkeltfunn-vindauget (tidsrom kan setjast felles via <strong>Handlingar for staden</strong>, sjå under). Vil du flytta dato eller lokalitet, gjer du det på Artsobservasjoner.</p>
 
-        <h4>Du får stadfesting på at endringa tok</h4>
-        <p>Etter lagring hentar appen funnet tilbake frå Artsobservasjoner og viser kva <em>dei</em> har registrert – ikkje berre at noko vart sendt. Då står det til dømes «✅ Artsobservasjoner stadfestar: 5 individ, stasjonær».</p>
-        <p>Nokre gonger rekk ikkje lista til Artsobservasjoner å verta oppdatert med éin gong. Då seier appen at endringa er lagra, men at han ikkje fekk dobbeltsjekka – med lenkje til funnet. <strong>Det tyder nesten alltid at alt gjekk bra</strong>, berre at svaret kom for tregt.</p>
-
-        <h4>Bytte du til ein sjeldan art?</h4>
-        <p>Då køyrer appen den same raritetssjekken som ved registrering, på den <strong>nye</strong> arten – før du stadfestar. Er funnet uvanleg for staden og årstida, får du vita det med éin gong i staden for å verta overraska av Artsobservasjoner etterpå.</p>
-        <p>Søket viser berre artane for vald artsgruppe, slik at eit funn ikkje hamnar i feil gruppe.</p>
-
-        <div class="warning">
-          <strong>🔴 Funnet er usynleg for andre medan du endrar.</strong> Artsobservasjoner tek funnet ut av vising i same augneblink det vert opna for endring – òg om du ikkje endrar noko. Det vert synleg att når du lagrar.
-          <br><br>
-          Difor er <strong>«Avbryt» ei ekte handling</strong>, ikkje berre ein lukkeknapp: han publiserer funnet tilbake med éin gong. Det same gjer ✕ og det å trykkja utanfor vindauget. Lukkar du heile sida midt i, prøver appen å publisera funnet tilbake likevel, og nettlesaren spør om du er sikker.
-        </div>
+        <h4>Trygg lagring i eitt steg</h4>
+        <p>Når du opnar <strong>Endra funn</strong>, vert funnet verande <strong>publisert og synleg for andre</strong> heile tida medan du redigerer. Opning, lagring og ny publisering skjer først i éin samla operasjon på serveren når du trykkjer <strong>Lagre og publiser</strong>. Trykkjer du <strong>Avbryt</strong> (eller ✕), lukkar vindauget utan at Artsobservasjoner vert rørt.</p>
+        <p>Etter lagring hentar appen funnet tilbake frå Artsobservasjoner og stadfestar kva som faktisk står registrert. Byter du til ein sjeldan art, vert raritetssjekken køyrd på den <strong>nye</strong> arten før du lagrar.</p>
 
         <h4>«Du har funn som ikkje er publiserte»</h4>
-        <p>Skulle noko likevel verta liggjande – straumen gjekk, telefonen døydde – får du eit raudt varsel øvst på «Tidlegare sende» neste gong du opnar sida, med lenkje til å publisera hjå Artsobservasjoner.</p>
-        <p>Varselet fangar òg funn som ligg til godkjenning etter at du har trykt på rediger i Artsobservasjoner sine eigne sider, så det kan dukka opp sjølv om du aldri har brukt «Endre» i appen.</p>
-        <div class="tip">
-          <strong>Kvifor tek det nokre sekund?</strong> Appen hentar heile redigeringsskjemaet frå Artsobservasjoner – det er stort – og sender det tilbake med endringa di. Det er den einaste måten å vera sikker på at ingen av dei andre felta på funnet ditt vert rørte.
-        </div>
+        <p>Skulle noko verta liggjande upublisert – til dømes om du starta ei redigering på Artsobservasjoner sine eigne sider eller ei lagring vart avbroten – får du eit raudt varsel øvst på «Tidlegare sende» med lenkje for å publisera hjå Artsobservasjoner.</p>
 
-        <h3>⚠️ Merknader frå Artsobservasjoner</h3>
-        <p>Har AO ei innvending mot eit funn – til dømes eit urimeleg tal eller eit tidspunkt som ikkje stemmer – vert ho vist på funnet, med lenkje rett til det hjå AO. Gjeld det tal, aktivitet eller art, kan du retta det med «Endre». Gjeld det tid eller lokalitet, gjer du det på Artsobservasjoner.</p>
+        <h3>Handlingar for staden (fleire funn samtidig)</h3>
+        <p>Kvar dags- og lokalitetsgruppe har ein handlingsknapp for å gjera fellesendringar på funna dine der:</p>
+        <ul>
+          <li><strong>Endra aktivitet på mine funn</strong></li>
+          <li><strong>Set tidsrom på mine funn</strong> (<strong>Frå kl.</strong> / <strong>Til kl.</strong>)</li>
+          <li><strong>Endra medobservatørar på mine funn</strong> (legg til, fjern eller byt ut)</li>
+          <li><strong>Fjern meg som observatør</strong> (for funn andre har rapportert)</li>
+          <li><strong>Slett mine funn</strong> (med stadfesting)</li>
+        </ul>
+
+        <h3>⚠️ Merknader og raritetsmerke</h3>
+        <p>Har eit funn sjeldenheits- eller fåtaligheitsmerke (gul varseltrekant eller blå <code>i</code>), kan du trykkja på merket for å opna forklaringa. Har AO ei innvending mot eit funn, vert ho vist med lenkje rett til funnet hjå AO.</p>
 
         <h2 id="dele">🔗 Del med vener</h2>
         <p>Trykk <strong>«🔗 Del funna»</strong> under Send inn for å laga ei fin, delbar lenkje over kva du har sett – utan å senda folk til Artsobservasjoner. Du vel sjølv kva observasjonar som skal med i førehandsvisinga, og lenkja er hemmeleg (umogleg å gjetta), men ikkje privat – alle som har henne, kan opna henne. Ho sluttar å verka etter 14 dagar.</p>
@@ -1466,25 +1467,33 @@
 
         <h2 id="profil"><svg class="ic-inline" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg> AO-konto (Profil)</h2>
         <p>Opna innloggingssida via <strong>Logg inn</strong> (eller initialsirkelen) øvst, eller under <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → AO-konto</strong> i botnmenyen.</p>
-        <p>Logg inn med AO-brukaren din for å publisera direkte. Brukarnamn og passord vert <strong>aldri lagra på serveren</strong> – berre lokalt på di eining, og du vel sjølv om passordet skal hugsast. Trykk <strong>«Fjern innlogging»</strong> for å sletta lagra brukarnamn, passord og den aktive AO-sesjonen frå denne eininga (nyttig ved feilsøking, personvern eller kontobyte). Knappen vert berre vist når du er innlogga.</p>
+        <p>Bruk helst <strong>e-postadressa</strong> til AO-kontoen din for å publisera direkte via AO3 som standard (AO2 blir brukt automatisk ved behov). <strong>Passordet vert aldri lagra</strong> – verken på serveren eller i nettlesaren. Berre brukarnamn og innloggingssesjon (tokens) vert liggjande lokalt på eininga di. Trykk <strong>🚪 Fjern innlogging frå denne eininga</strong> for å sletta lagra brukarnamn og den aktive sesjonen (vert berre vist når du er innlogga).</p>
+
+        <h2 id="artsobservasjoner">📨 Artsobservasjoner – meldingar, lokalitetar og artslister</h2>
+        <p>Opna <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → Artsobservasjoner</strong> (eller trykk <strong>✉️</strong> øvst) for å samla det du elles må inn på AO for å sjekka:</p>
+        <ul>
+          <li><strong>Meldingar frå Artsobservasjoner</strong> – sjå ulesne meldingar i innboksen og driftsmeldingar (merk at opning av driftsmeldingar markerer dei som lesne hjå AO).</li>
+          <li><strong>Dine lokalitetar</strong> – sjå eigne lokalitetar i liste eller på kart, søk etter namn, zoom til fullskjermkart, trykk <strong>Vis funn på lokaliteten</strong>, eller bruk <strong>Slett tom lokalitet</strong> (krev AO2+AO3) for å rydda opp i ubrukte private lokalitetar.</li>
+          <li><strong>Mine fugleartar</strong> – eiga oversikt over artane dine (<strong>Totalt</strong> og <strong>I år</strong>) med søk, sortering (nyaste, sjeldnaste, alfabetisk) og sjeldenheitsforklaring.</li>
+        </ul>
 
         <h2 id="innstillinger"><svg class="ic-inline" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg> Innstillingar</h2>
-        <p>Opna innstillingar via <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → Innstillingar</strong> nedst i hjørnet. Her finn du mellom anna:</p>
+        <p>Opna innstillingar via <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → Innstillingar</strong> nedst i hjørnet. Lyst og mørkt tema byter du ikkje her, men med måne-/sol-knappen øvst i appen. I innstillingane finn du:</p>
         <ul>
-          <li><strong>Tommelgrep</strong> – høgre eller venstre hand (speglar botnmeny, tastatur og kartkontrollar).</li>
+          <li><strong>Talesøk og offline talegjenkjenning</strong> – slå mikrofonen i arts- og lokalitetsfeltet av/på, last ned og administrer lokal NB-Whisper-modell (<strong>GPU · WebGPU (fp32/q4)</strong>, ca. 200 MB tilrådd, eller <strong>CPU · WASM (q8)</strong>, ca. 174 MB), og vel om du vil aktivera <strong>Del anonyme talerettingar</strong> under <strong>Sjølvlærande talegjenkjenning</strong> (du kan sjå, sletta enkeltpar eller nullstilla alt).</li>
+          <li><strong>Språk</strong> – byt mellom <strong>Bokmål</strong> og <strong>Nynorsk</strong>.</li>
+          <li><strong>Tommelgrep</strong> – <strong>Venstre hand</strong> eller <strong>Høgre hand</strong> (speglar botnmeny, tastatur og kartkontrollar).</li>
           <li><strong>Tommeltastatur</strong> – slå av/på det innebygde norske tastaturet.</li>
+          <li><strong>Vis andre sine private lokalitetar</strong> – av som standard.</li>
+          <li><strong>Varsel</strong> – lenkje til varselsida (same som <strong>🔕/🔔</strong> øvst), inkludert valfri beta-overvaking av nye meldingar frå AO.</li>
+          <li><strong>Lagring / Offline-data</strong> – sjå kor mykje lagringsplass som vert brukt i MB (fordelt på kartfliser og lokalitetar), trykk <strong>🔄 Synkroniser offline-område</strong> eller <strong>🗑️ Slett offline-data</strong>.</li>
+          <li><strong>Aktivitets- og livsstadium-snøggknappar</strong> – lenkjer til eigne sider for å tilpassa knappane (<strong>Opna aktivitets-snøggknappar →</strong> og <strong>Opna livsstadium-snøggknappar (Karplantar) →</strong>).</li>
+          <li><strong>Tving offline artssøk</strong> – bruk alltid den lokale artslista.</li>
+          <li><strong>Rund klokkeslett til næraste 5 minutt</strong> – gjeld berre feltmodus (av som standard).</li>
+          <li><strong>Tillat ukjent antal</strong> (<code>AO2</code>) – lèt antalsfeltet stå tomt (av som standard).</li>
+          <li><strong>Tryggingskopi</strong> – last ned observasjonar (<strong>⬇️ Last ned tryggingskopi</strong>), eventuelt <strong>Last ned innhenta liste</strong> når ei slik finst, og gjenopprett med <strong>⬆️ Gjenopprett frå fil</strong>.</li>
+          <li><strong>Tilbakemelding</strong> – <strong>💬 Gje tilbakemelding</strong> opnar skjema for feil og ynskje.</li>
         </ul>
-
-        <h3>Tema</h3>
-        <p>Vel utsjånad med knapperada:</p>
-        <ul>
-          <li><strong>Lyst</strong> – standard, lettast å lesa ute i dagslys.</li>
-          <li><strong>Mørkt</strong> – skånsamt i lite lys.</li>
-          <li><strong>Reint</strong> – monokromt svart/kvitt utan fargeaksentar.</li>
-        </ul>
-
-        <h3>Tryggingskopi</h3>
-        <p>Last ned alle observasjonane dine til ei fil, og gjenopprett dei seinare. Nyttig som tryggleik mot datatap om du tømer nettlesaren, byter eining eller nettlesar – sidan observasjonane elles berre ligg lokalt.</p>
 
         <h3>Nyheitsmeldingar</h3>
         <p>Når du opnar appen, vert det vist korte meldingar om nye funksjonar. Har du vore borte ei stund, ser du alle dei nye samla. Kvar melding vert berre vist éin gong, og aldri for heilt nye brukarar.</p>
@@ -1521,20 +1530,13 @@
         </div>
 
         <h3>Offline-støtte</h3>
-        <p>Appen verkar utan nettsamband. Du kan lasta ned kartfliser og lokalitetar på førehand via <a href="#offline-omrade" style="color:var(--accent);text-decoration:none;">Offline-område</a> på fullskjermkartet. Artssøk brukar ein snøggbuffer. Observasjonar vert lagra lokalt uansett.</p>
+        <p>Appen verkar utan nettsamband. Du kan lasta ned kartfliser og lokalitetar på førehand via <a href="#offline-omrade" style="color:var(--accent);text-decoration:none;">Offline-område</a> på fullskjermkartet. Observasjonar vert lagra lokalt uansett.</p>
 
         <h3>Lagring av data</h3>
         <ul>
           <li>Observasjonane vert lagra i <strong>nettlesaren din</strong> og forsvinn ikkje ved oppfrisking.</li>
           <li>Dei vert <strong>ikkje</strong> synkroniserte mellom einingar eller nettlesarar.</li>
           <li>Om du slettar nettlesardata eller brukar privat modus, vert observasjonane tapte. Ta ein tryggingskopi for tryggleik – trykk <strong>«⬇️ Last ned tryggingskopi»</strong> under <a href="#innstillinger" style="color:var(--accent);text-decoration:none;">Innstillingar → Tryggingskopi</a>.</li>
-        </ul>
-
-        <h3>Tastatursnarvegar (desktop)</h3>
-        <ul>
-          <li><code>&#8593;</code> / <code>&#8595;</code> – Naviger i artslista</li>
-          <li><code>Enter</code> – Vel art / Gå vidare / Lagra</li>
-          <li><code>Esc</code> – Lukk artslista</li>
         </ul>
 
         <h2 id="feilsoking">🩹 Feilsøking</h2>

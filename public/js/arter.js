@@ -29,7 +29,6 @@ import {
   resolveCurrentPlaceForSpeciesGroup,
   lesArbeidslisteForOverforing,
   loadAllowUnknownCount,
-  loadAllowEstimatedCount,
   leggTilMedobservatorer,
   isNynorsk,
   speciesDisplayName,
@@ -39,6 +38,7 @@ import {
   setLocationStatus,
   showToast,
   showOfflineNotAvailableDialog,
+  showNoticeDialog,
   MODE_SPLASH_DURATION_MS,
 } from './ui.js';
 import { t, applyTranslations } from './i18n.js';
@@ -55,7 +55,7 @@ import { samleFunnPerLokalitet } from './funn-kart.js';
 import { getVisitTimeSpan, isVisitLocked, visitExists, findOpenVisitId } from './visits.js';
 import { apneGruppeRedigering, lagreVentendeKartvalg, hentOgFjernVentendeKartvalg } from './gruppe-redigering.js';
 import { openEditModal, hentOgFjernVentendeEditKartvalg } from './edit-modal.js';
-import { updateSectionStates, pulseSearchFieldAndFocus } from './form-state.js';
+import { updateSectionStates, pulseSearchFieldAndFocus, bindLockedSpeciesSearchPrompt } from './form-state.js';
 import {
   fetchResults,
   renderResults,
@@ -281,10 +281,14 @@ function avvelgIkkePrivatLokalitetVedIkkeFugl(meta = appState.groupMeta) {
 
   const nn = isNynorsk();
   const gruppeNavn = artsgruppeVisningsnavn(meta || appState.groupMeta, nn);
-  showToast(
-    t('species_group.public_site_deselected', { group: gruppeNavn, site: valgtNavn }),
-    { raw: true, borderColor: '#f59e0b', duration: 4000 }
-  );
+  showNoticeDialog({
+    id: 'public-site-deselected-modal',
+    icon: '📍',
+    title: t('species_group.public_site_deselected_title'),
+    message: t('species_group.public_site_deselected', { group: gruppeNavn, site: valgtNavn }),
+    okText: t('common.ok'),
+    closeOnBackdrop: false,
+  });
   return true;
 }
 
@@ -849,6 +853,7 @@ function setupEventListeners() {
   }
 
   if (dom.input) {
+    bindLockedSpeciesSearchPrompt(dom);
     dom.input.addEventListener('input', () => {
       if (!dom.input.value.trim()) {
         delete appState._preserveSpeciesWithoutLocation;
@@ -1202,7 +1207,7 @@ async function init() {
 
   // Valgfrie antall-brytere fra innstillingene
   if (dom.countEstimatedRow) {
-    dom.countEstimatedRow.style.display = loadAllowEstimatedCount() ? 'flex' : 'none';
+    dom.countEstimatedRow.style.display = 'flex';
   }
   if (dom.countUnknownRow) {
     dom.countUnknownRow.style.display = loadAllowUnknownCount() ? 'flex' : 'none';

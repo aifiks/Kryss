@@ -247,7 +247,7 @@
 
     /* Stabel med verktøyknapper langs høyre kant — sortert nederst til øverst:
        1. Offline-område, 2. Skjul navn, 3. Kartzoom +/−, 4. GPS-posisjon,
-       5. Kartlagsvelger, 6. Ny lokalitet (+) */
+       5. Lukk fullskjermkart (tilbake), 6. Kartlagsvelger, 7. Ny lokalitet (+) */
     .map-thumb-tools {
       position: absolute;
       bottom: calc(16px + env(safe-area-inset-bottom, 0px));
@@ -263,6 +263,7 @@
     .map-thumb-tools .back-btn,
     .map-thumb-tools #offline-area-controls,
     .map-thumb-tools .map-control-slot,
+    .map-thumb-tools .map-collapse-btn,
     .map-thumb-tools .gps-recenter-btn,
     .map-thumb-tools .add-site-fab {
       position: static !important;
@@ -313,6 +314,35 @@
       padding: 8px 12px;
       font-size: 14px;
       min-height: 40px;
+    }
+
+    /* Minimeringsknapp (erstattar for attende-lenkje) mellom kartlagsvelger og GPS-knapp */
+    .map-collapse-btn {
+      width: 48px;
+      height: 48px;
+      background: #ffffff;
+      border: 2px solid rgba(0, 0, 0, 0.2);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #0f172a;
+      text-decoration: none;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      outline: none;
+      padding: 0;
+    }
+    .map-collapse-btn:hover {
+      background: #f8fafc;
+      transform: scale(1.06);
+      box-shadow: 0 5px 14px rgba(0, 0, 0, 0.35);
+      color: #2563eb;
+    }
+    .map-collapse-btn:active {
+      transform: scale(0.95);
+      background: #e2e8f0;
     }
 
     /* GPS-resentreringsknapp i høyre kontrollstabel */
@@ -1380,7 +1410,13 @@
     <button class="add-site-fab" id="add-site-fab" style="display: none;" title="Opprett ny lokasjon" data-i18n-attr="title:map.create_site_heading">+</button>
     <!-- 5: Kartlagsvelger (Leaflet L.control.layers monteres her) -->
     <div id="map-slot-layers" class="map-control-slot"></div>
-    <!-- 4: Posisjonsoppdatering (GPS) -->
+    <!-- 4: Lukk fullskjermkart (omvendt av opne-knappen på minikartet) -->
+    <a href="/" class="map-collapse-btn" id="map-back-btn" title="Lukk fullskjermkart" aria-label="Lukk fullskjermkart" data-i18n-attr="title:map.close_fullscreen,aria-label:map.close_fullscreen">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>
+      </svg>
+    </a>
+    <!-- 3: Posisjonsoppdatering (GPS) -->
     <button type="button" class="gps-recenter-btn" id="gps-recenter-btn" title="Sentrer på min posisjon (GPS)" aria-label="Sentrer på min posisjon">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="12" cy="12" r="7"></circle>
@@ -1390,11 +1426,11 @@
         <line x1="20" y1="12" x2="23" y2="12"></line>
       </svg>
     </button>
-    <!-- 3: Kartzoom + / − (Leaflet L.control.zoom monteres her) -->
+    <!-- 2: Kartzoom + / − (Leaflet L.control.zoom monteres her) -->
     <div id="map-slot-zoom" class="map-control-slot"></div>
-    <!-- 2: Skjul navn (fire trinn: Alt → Skjul navn → Skjul linjer → Skjul alt → Alt) -->
+    <!-- 1: Skjul navn (fire trinn: Alt → Skjul navn → Skjul linjer → Skjul alt → Alt) -->
     <button type="button" class="back-btn" id="toggle-labels-btn" title="Skjul navnene på lokalitetene" data-i18n="kart.visning.knapp.skjul_navn">🏷️ Skjul navn</button>
-    <!-- 1: Offline-område -->
+    <!-- 0 (nederst): Offline-område -->
     <div id="offline-area-controls" style="display:flex;gap:6px;align-items:center;">
       <!-- Listeikon for nedlastede offline-områder (kun synlig når områdevalg er åpent) -->
       <button type="button" class="back-btn" id="offline-areas-list-btn" style="display:none;padding:8px 12px;font-size:16px;min-width:44px;min-height:44px;justify-content:center;" title="Vis nedlastede offline-områder" aria-label="Vis nedlastede offline-områder" data-i18n-attr="title:map.areas_list_btn,aria-label:map.areas_list_btn">
@@ -1409,8 +1445,6 @@
       </button>
       <button type="button" class="back-btn" id="toggle-offline-area-btn" title="Velg område på kartet for offline-bruk" data-i18n-attr="title:map.select_area_title">📦 Offline-område</button>
     </div>
-    <!-- 0 (nederst): Attende -->
-    <a href="/" class="back-btn" id="map-back-btn" data-i18n="settings.back_link">← Tilbake</a>
   </div>
 
   <!-- Midtstilt GUI-knapp nedst i fullskjermkartet for nedlasting av valt offline-område -->

@@ -1,5 +1,29 @@
 # Endringslogg – Kryss
 
+## [0.27.16] - 2026-12-20
+### Lagt til
+- **Varselvindauge med OK-knapp for lokalitet:** Trykk på låst artssøkefelt utan vald lokalitet opnar no eit varselvindauge som bed deg velja lokalitet fyrst (lukkast med OK).
+### Endra
+- **Avval av grøn lokalitet:** Ved byte til ei anna artsgruppe enn fugl blir meldinga om at ein offentleg lokalitet vart valt bort no vist i eit eige varselvindauge som må lukkast med OK.
+
+## [0.27.15] - 2026-12-20
+### Endra
+- **Hjelpesida:** Lagt til Snakk-fana i botnmenyen under Ikon og retta omtale av tommeltastatur, antalsveljar, biletegalleri og lagring i MB på både bokmål og nynorsk.
+### Retta
+- **Bokmål i Innstillingar:** Omsett innstillingstekstane for sjølvlærande talegjenkjenning til bokmål og rydda bort ubrukt kode etter at estimert antal alltid er på.
+
+## [0.27.14] - 2026-12-20
+### Endra
+- **Hjelpesida og innstillingar:** Presisert tekst og skjermomtale på hjelpesida (fjerna utgått Registrer-ikon og tastatursnarvegar for PC, prikk i staden for nål, krav om privat lokalitet for andre artsgrupper enn fugl, oppdatert omtale av bilete, CSV-import og snøggknappar) og fjerna brytaren for estimert antal i Innstillingar slik at «ca.» alltid er tilgjengeleg.
+
+## [0.27.13] - 2026-12-20
+### Endra
+- **Hjelpesida:** Oppdatert både bokmål og nynorsk slik at alle seksjonar og knappnamn stemmer med appen i dag – mellom anna trygg lagring i eitt steg og gruppehandlingar i Tidlegare sende, rett rekkjefølgje på visingsknappen i fullskjermkartet, ny seksjon for Artsobservasjoner-sida, komplett liste over innstillingar (utan utgått temaveljar), oppdatert tekst om passord og offline underartar.
+
+## [0.27.12] - 2026-12-20
+### Endra
+- **Attende-knapp i fullskjermkart:** Erstatta tekstknappen nedst med ein minimeringsknapp (piler innover mot senter) mellom kartlagsveljaren og posisjonsknappen. Knappane under er flytte eitt hakk ned, så offline-område-knappen no ligg nedst til høgre (venstre i venstrehandsmodus).
+
 ## [0.27.11] - 2026-12-20
 ### Lagt til
 - **Storleik i MB for offline-data:** Under «Lagring / Offline-data» i innstillingar blir det no vist tydeleg kor mange MB offline-data tar totalt, med oppdeling for kartfliser og lokalitetar.
