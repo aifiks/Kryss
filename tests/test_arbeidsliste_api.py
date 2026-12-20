@@ -188,3 +188,24 @@ def test_arbeidsliste_epost_brukar_ao3_forst(api, monkeypatch):
     assert sesjon['alias'] == 'kari@example.org'
     ao3_kall.assert_called_once_with('kari@example.org', 'testpassord')
     login.assert_not_called()
+
+
+def test_feilsvar_har_feilkode_og_parametre_for_sprakomsetjing(api):
+    url, _, _, _ = api
+    mobil, _ = logg_inn(url, 'A')
+    ugyldig = {
+        'liste': {
+            'schemaVersion': 1,
+            'observations': [{'species': {'taxonName': 'Gråmåke'}, 'count': 1, 'ukjent': True}],
+        },
+        'kilde': 'Mobil',
+        'forsok': '1234567890123456',
+        'erstatter': None,
+    }
+    svar = requests.post(url, headers=mobil, json=ugyldig, timeout=5)
+    assert svar.status_code == 400
+    body = svar.json()
+    assert body['errorCode'] == 'invalid_observation_fields'
+    assert body['errorParams'] == {'n': 1}
+    assert 'ikkje kan overførast' in body['error']
+

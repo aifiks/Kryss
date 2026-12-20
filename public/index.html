@@ -687,7 +687,7 @@
       // Versjonert URL: Cloudflare overstyrer origin sin max-age=300 med 4 timer, så
       // en endret /sw.js kan bli liggende i edge-cachen og aldri nå installerte apper.
       // Bruk inline versjon her: /js/version.js kan selv være cachet i gammel versjon.
-      const VERSION = '0.28.3';
+      const VERSION = '0.28.4';
       if ('serviceWorker' in navigator) {
         const hadController = Boolean(navigator.serviceWorker.controller);
         navigator.serviceWorker.register(`/sw.js?v=${VERSION}`, { updateViaCache: 'none' }).catch(() => {});
@@ -1118,15 +1118,15 @@
     </div>
     <dialog id="arbeidsliste-dialog" class="arbeidsliste-dialog" aria-labelledby="arbeidsliste-tittel">
       <form method="dialog" class="arbeidsliste-dialoghode">
-        <h2 id="arbeidsliste-tittel">Overfør arbeidslista</h2>
+        <h2 id="arbeidsliste-tittel" data-i18n="index.arbeidsliste.title">Overfør arbeidslista</h2>
         <button class="btn" value="lukk" data-i18n="common.close">Lukk</button>
       </form>
       <p id="arbeidsliste-konto"></p>
       <p id="arbeidsliste-info"></p>
       <p id="arbeidsliste-status" role="status"></p>
       <div class="arbeidsliste-knapper">
-        <button type="button" class="btn" id="arbeidsliste-logg-inn" data-i18n="index.arbeidsliste.logg_inn">Bruk AO-innlogging</button>
-        <a class="btn" id="arbeidsliste-innstillinger" href="/settings.html" data-i18n="settings.title">Innstillinger</a>
+        <button type="button" class="btn" id="arbeidsliste-logg-inn" data-i18n="index.arbeidsliste.logg_inn">Bekreft AO-konto</button>
+        <a class="btn" id="arbeidsliste-innstillinger" href="/profil.html" data-i18n="index.arbeidsliste.logg_inn_side">Logg inn</a>
         <button type="button" class="btn" id="arbeidsliste-lagre" hidden data-i18n="index.arbeidsliste.lagre">Lagre privat kopi</button>
         <button type="button" class="btn" id="arbeidsliste-forhandsvis" hidden data-i18n="index.arbeidsliste.forhandsvis">Forhåndsvis kopien</button>
         <button type="button" class="btn" id="arbeidsliste-slett" hidden data-i18n="index.arbeidsliste.slett">Slett serverkopien</button>

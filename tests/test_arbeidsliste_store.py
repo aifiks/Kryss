@@ -208,3 +208,76 @@ def test_avviser_jpeg_med_for_store_dimensjoner(arbeidslager, liste):
     liste['observations'][0]['photo'] = 'data:image/jpeg;base64,' + base64.b64encode(data).decode()
     with pytest.raises(lager.UgyldigListe, match='JPEG'):
         lagre(arbeidslager, liste)
+
+
+def test_godtek_vanleg_kryss_observasjon_med_speciesGroupId_og_ao3_felt(arbeidslager):
+    ekstra_liste = {
+        'schemaVersion': 1,
+        'observations': [
+            {
+                'species': {
+                    'taxonName': 'gråmåke',
+                    'nynorsk': 'gråmåse',
+                    'nameNob': 'gråmåke',
+                    'nameNno': 'gråmåse',
+                    'scientificName': 'Larus argentatus',
+                    'latinName': 'Larus argentatus',
+                    'id': 4166,
+                    'taxonId': 4166,
+                    'antallFunn': 500000,
+                    'source': 'offline',
+                    'isSub': False,
+                    '_taleConfidence': 94,
+                    '_groupIcon': '🦉',
+                    '_groupName': 'Fuglar',
+                    '_showGroupIcon': True,
+                },
+                'speciesGroupId': 8,
+                'count': 1,
+                'position': {'lat': 59.7928, 'lon': 5.1723, 'accuracy': 15, 'timestamp': 1763000000000, 'isFallback': False},
+                'activity': 'Overflygende',
+                'placeName': 'Svortland',
+                'placeId': 12345,
+                'visitId': 'visit-gramase',
+                'visitLocked': False,
+                'timestamp': '2026-12-20T12:00:00',
+                'age': '',
+                'gender': '',
+                'coObservers': [{'name': 'Kari Nordmann', 'alias': 'karin', 'ao3Id': 9876}, ''],
+                'project': {'id': '42', 'name': 'Kysttelling'},
+                'ao3PendingConfirm': True,
+            },
+            {
+                'species': {'taxonName': 'elg', 'taxonId': 1234, 'norwegian': 'elg'},
+                'speciesGroupId': 11,
+                'count': 1,
+                'unit': 'Individer',
+                'discoveryMethod': 'Sett',
+                'placeName': 'Ny privat lokalitet',
+                'placeId': -1763000000001,
+                'newSiteInfo': {
+                    'siteName': 'Ny privat lokalitet',
+                    'latitude': 59.8,
+                    'longitude': 5.2,
+                    'isPolygon': False,
+                    'polygonCoordinates': None,
+                    'accuracy': 50,
+                },
+                'timestamp': '2026-12-20T12:05:00',
+            },
+        ],
+    }
+    metadata = lagre(arbeidslager, ekstra_liste)
+    assert metadata['antall'] == 2
+    assert arbeidslager.hent_kopi('konto-a', metadata['id'])['liste'] == ekstra_liste
+
+
+def test_ugyldig_observasjon_gir_strukturert_feilkode_og_nynorsk(arbeidslager, liste):
+    endret = deepcopy(liste)
+    endret['observations'][0]['ukjentFelt'] = 'nei'
+    with pytest.raises(lager.UgyldigListe) as exc_info:
+        lagre(arbeidslager, endret)
+    assert exc_info.value.kode == 'invalid_observation_fields'
+    assert exc_info.value.params == {'n': 1}
+    assert 'ikkje kan overførast' in str(exc_info.value)
+

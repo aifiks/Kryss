@@ -5,7 +5,7 @@ import { hentAktivFellestur } from './fellestur-client.js';
 import { lastSpeil, lagreSpeilOgSynk, hentTurMedobservatorer } from './fellestur-sync.js';
 import { translateDedicatedSubspeciesToNynorsk } from './species-matcher.js';
 import { aktivInnhentetListe, lagreEndringerIInnhentetListe, lesInnhentetListe } from './arbeidsliste-lokal.js';
-import { getLanguage, setLanguage, isNynorsk, getDictionary } from './i18n.js';
+import { t, getLanguage, setLanguage, isNynorsk, getDictionary } from './i18n.js';
 import { isOfflineMode } from './offline-db.js';
 
 export { isNynorsk };
@@ -370,13 +370,13 @@ export function lesPrivatArbeidsliste() {
   } catch {
     // Behold uleselig innhold i lagringen.
   }
-  throw new Error('Den lokale lista kan ikke leses. Lokale data er beholdt.');
+  throw new Error(t('transfer.local_err_private_unreadable'));
 }
 
 export function lesArbeidslisteForOverforing() {
   if (aktivInnhentetListe()) {
     const liste = lesInnhentetListe();
-    if (!liste) throw new Error('Finner ikke den lokalt lagrede kopien.');
+    if (!liste) throw new Error(t('transfer.local_err_copy_missing'));
     return liste.observations;
   }
   return lesPrivatArbeidsliste();

@@ -102,4 +102,24 @@ describe('Innloggingsmerke i toppheader og lenkje på Tidlegare sende', () => {
     expect(nbLine).not.toContain('/settings.html');
     expect(nnLine).not.toContain('/settings.html');
   });
+
+  it('brukar Logg inn (/profil.html) og Stadfest/Bekreft AO-konto i arbeidsliste-dialogen og help.html', () => {
+    const indexHtml = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf-8');
+    const arterHtml = fs.readFileSync(path.join(ROOT, 'public/arter.html'), 'utf-8');
+    for (const html of [indexHtml, arterHtml]) {
+      expect(html).toContain('id="arbeidsliste-innstillinger" href="/profil.html" data-i18n="index.arbeidsliste.logg_inn_side"');
+      expect(html).toContain('id="arbeidsliste-logg-inn" data-i18n="index.arbeidsliste.logg_inn"');
+      expect(html).not.toContain('id="arbeidsliste-innstillinger" href="/settings.html"');
+    }
+    expect(nbJs).toContain("'index.arbeidsliste.logg_inn': 'Bekreft AO-konto'");
+    expect(nnJs).toContain("'index.arbeidsliste.logg_inn': 'Stadfest AO-konto'");
+    expect(nbJs).toContain("'index.arbeidsliste.logg_inn_side': 'Logg inn'");
+    expect(nnJs).toContain("'index.arbeidsliste.logg_inn_side': 'Logg inn'");
+    expect(nnJs).toContain("'transfer.server_invalid_observation_fields': 'Observasjon {n} har felt som ikkje kan overførast.'");
+
+    const [bokmalDel, nynorskDel] = helpHtml.split('<template id="help-card-nn">');
+    expect(bokmalDel).toContain('<strong>Bekreft AO-konto</strong>');
+    expect(nynorskDel).toContain('<strong>Stadfest AO-konto</strong>');
+  });
 });
+

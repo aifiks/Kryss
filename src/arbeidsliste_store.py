@@ -31,34 +31,49 @@ _KOPI_RE = re.compile(r'[a-f0-9]{32}')
 _SESJON_RE = re.compile(r'[A-Za-z0-9_-]{43}')
 
 _TEKSTFELT = frozenset({
-    'activity', 'age', 'gender', 'placeName', 'visitId', 'timestamp',
-    'tilKlokkeslett', 'hideUntil', 'sentTs', 'obsId', 'comment', 'privateComment',
+    'activity', 'age', 'gender', 'unit', 'discoveryMethod',
+    'placeName', 'visitId', 'timestamp', 'tilKlokkeslett', 'hideUntil',
+    'sentTs', 'obsId', 'comment', 'privateComment',
 })
 _FLAGGFELT = frozenset({
     'visitLocked', 'uncertain', 'notSpontaneous', 'interesting', 'notRefound',
-    'notFound', 'secondhand', 'hadPhoto',
+    'notFound', 'secondhand', 'hadPhoto', 'ao3PendingConfirm',
 })
 _ART_TEKST = frozenset({
     'taxonName', 'scientificNameHtml', 'scientificName', 'latin', 'latinName',
-    'nynorsk', 'nameNno', 'nameNob', 'source', 'gruppeType',
+    'norwegian', 'norwegianName', 'nynorsk', 'nameNno', 'nameNob',
+    'source', 'gruppeType', '_groupIcon', '_groupName',
 })
 _ART_ID = frozenset({'id', 'taxonId', 'parentId', 'speciesGroupId', 'protectionLevelId'})
-_ART_FLAGG = frozenset({'leaf', 'isSub', 'erGruppe'})
-_ART_NAVN = _ART_TEKST - {'source', 'gruppeType'}
-_POSISJON_TALL = frozenset({'lat', 'lon', 'accuracy'})
+_ART_FLAGG = frozenset({'leaf', 'isSub', 'erGruppe', '_showGroupIcon'})
+_ART_TALL = frozenset({'antallFunn', '_taleConfidence'})
+_ART_NAVN = _ART_TEKST - {'source', 'gruppeType', '_groupIcon', '_groupName'}
+_POSISJON_TALL = frozenset({'lat', 'lon', 'accuracy', 'acc', 'timestamp'})
 _POSISJON_FLAGG = frozenset({'isFallback', 'isLastKnown'})
+_NY_LOKALITET_FELT = frozenset({
+    'siteName', 'latitude', 'longitude', 'isPolygon', 'polygonCoordinates', 'accuracy',
+})
 
 
-class UgyldigListe(ValueError):
-    """En kopi eller et endringsvilkår kan ikke brukes."""
+class _ArbeidslisteFeil(Exception):
+    """Grunnklasse for brukarretta feil med stabil feilkode til i18n."""
+
+    def __init__(self, melding, kode=None, **params):
+        super().__init__(melding)
+        self.kode = kode
+        self.params = params
 
 
-class Listekonflikt(Exception):
-    """Serverkopien eller lagringsforsøket har endret seg."""
+class UgyldigListe(_ArbeidslisteFeil, ValueError):
+    """Ein kopi eller eit endringsvilkår kan ikkje brukast."""
 
 
-class LagerFullt(Exception):
-    """Summen av aktive kopier har nådd grensen for lageret."""
+class Listekonflikt(_ArbeidslisteFeil):
+    """Tenarkopien eller lagringsforsøket har endra seg."""
+
+
+class LagerFullt(_ArbeidslisteFeil):
+    """Summen av aktive kopiar har nådd grensa for lageret."""
 
 
 def _tekst(verdi, maks=512):
@@ -82,14 +97,14 @@ def _objekt(verdi, felter):
 
 
 def _art(verdi):
-    if not _objekt(verdi, _ART_TEKST | _ART_ID | _ART_FLAGG | {'antallFunn'}):
+    if not _objekt(verdi, _ART_TEKST | _ART_ID | _ART_FLAGG | _ART_TALL):
         return False
     return (
         all(_tekst(verdi[felt]) for felt in verdi.keys() & _ART_TEKST)
         and any(verdi.get(felt) and verdi[felt].strip() for felt in _ART_NAVN)
         and all(_id(verdi[felt]) for felt in verdi.keys() & _ART_ID)
         and all(_flagg(verdi[felt]) for felt in verdi.keys() & _ART_FLAGG)
-        and (verdi.get('antallFunn') is None or _tall(verdi['antallFunn']))
+        and all(verdi[felt] is None or _tall(verdi[felt]) for felt in verdi.keys() & _ART_TALL)
     )
 
 
@@ -98,23 +113,73 @@ def _posisjon(verdi):
         return True
     if not _objekt(verdi, _POSISJON_TALL | _POSISJON_FLAGG):
         return False
-    lat, lon, noyaktighet = verdi.get('lat'), verdi.get('lon'), verdi.get('accuracy')
+    lat, lon = verdi.get('lat'), verdi.get('lon')
+    noyaktighet = verdi.get('accuracy')
+    acc = verdi.get('acc')
+    tid = verdi.get('timestamp')
     return (
         _tall(lat) and -90 <= lat <= 90 and _tall(lon) and -180 <= lon <= 180
         and (noyaktighet is None or (_tall(noyaktighet) and noyaktighet >= 0))
+        and (acc is None or (_tall(acc) and acc >= 0))
+        and (tid is None or _tall(tid) or _tekst(tid, 64))
         and all(_flagg(verdi[felt]) for felt in verdi.keys() & _POSISJON_FLAGG)
     )
 
 
 def _medobservator(verdi):
-    return _tekst(verdi) or (
-        _objekt(verdi, {'name', 'alias'}) and isinstance(verdi.get('name'), str)
-        and all(_tekst(felt) for felt in verdi.values())
+    if _tekst(verdi):
+        return True
+    if not _objekt(verdi, {'name', 'alias', 'ao3Id'}) or not isinstance(verdi.get('name'), str):
+        return False
+    return (
+        _tekst(verdi.get('name'))
+        and _tekst(verdi.get('alias'))
+        and _id(verdi.get('ao3Id'))
+    )
+
+
+def _prosjekt(verdi):
+    if verdi is None:
+        return True
+    return (
+        _objekt(verdi, {'id', 'name'})
+        and _id(verdi.get('id'))
+        and isinstance(verdi.get('name'), str)
+        and _tekst(verdi.get('name'))
+    )
+
+
+def _polygonpunkt(punkt):
+    return (
+        isinstance(punkt, list) and len(punkt) == 2
+        and _tall(punkt[0]) and -180 <= punkt[0] <= 180
+        and _tall(punkt[1]) and -90 <= punkt[1] <= 90
+    )
+
+
+def _ny_lokalitet(verdi):
+    if verdi is None:
+        return True
+    if not _objekt(verdi, _NY_LOKALITET_FELT):
+        return False
+    lat, lon = verdi.get('latitude'), verdi.get('longitude')
+    noyaktighet = verdi.get('accuracy')
+    polygon = verdi.get('polygonCoordinates')
+    return (
+        _tekst(verdi.get('siteName'))
+        and _tall(lat) and -90 <= lat <= 90
+        and _tall(lon) and -180 <= lon <= 180
+        and _flagg(verdi.get('isPolygon'))
+        and (noyaktighet is None or (_tall(noyaktighet) and noyaktighet >= 0))
+        and (polygon is None or (
+            isinstance(polygon, list) and len(polygon) <= 1000
+            and all(_polygonpunkt(p) for p in polygon)
+        ))
     )
 
 
 def _jpeg_med_bilde(data):
-    """Sjekk ramme, dimensjoner og start av bildedata før nettleseren dekoder."""
+    """Sjekk ramme, dimensjonar og start av biletdata før nettlesaren dekodar."""
     if not data.startswith(b'\xff\xd8') or not data.endswith(b'\xff\xd9'):
         return False
     pos = 2
@@ -149,20 +214,21 @@ def _bilde(verdi):
     if verdi is None or verdi == '':
         return
     if not isinstance(verdi, str) or not verdi.startswith(_JPEG_PREFIKS):
-        raise UgyldigListe('Lista inneholder et bilde i et format som ikke støttes.')
+        raise UgyldigListe('Lista inneheld eit bilete i eit format som ikkje er støtta.', 'image_unsupported')
     if len(verdi) > MAKS_BILDE_BASE64 + len(_JPEG_PREFIKS):
-        raise UgyldigListe('Et bilde i lista er for stort til å overføre.')
+        raise UgyldigListe('Eit bilete i lista er for stort til å overføra.', 'image_too_large')
     try:
         data = base64.b64decode(verdi[len(_JPEG_PREFIKS):], validate=True)
     except (ValueError, binascii.Error):
-        raise UgyldigListe('Lista inneholder et ugyldig bilde.') from None
+        raise UgyldigListe('Lista inneheld eit ugyldig bilete.', 'image_invalid') from None
     if not _jpeg_med_bilde(data):
-        raise UgyldigListe('Lista inneholder et ugyldig eller for stort JPEG-bilde.')
+        raise UgyldigListe('Lista inneheld eit ugyldig eller for stort JPEG-bilete.', 'image_invalid_jpeg')
 
 
 def _observasjon(obs):
     felter = _TEKSTFELT | _FLAGGFELT | {
-        'species', 'count', 'position', 'placeId', 'coObservers', 'rarityWarning', 'photo',
+        'species', 'speciesGroupId', 'count', 'position', 'placeId',
+        'coObservers', 'rarityWarning', 'photo', 'project', 'newSiteInfo',
     }
     if not _objekt(obs, felter):
         return False
@@ -171,11 +237,14 @@ def _observasjon(obs):
     antall = obs.get('count')
     return (
         _art(obs.get('species'))
+        and _id(obs.get('speciesGroupId'))
         and all(_tekst(obs[felt], 8192 if felt in {'comment', 'privateComment'} else 512)
                 for felt in obs.keys() & _TEKSTFELT)
         and all(_flagg(obs[felt]) for felt in obs.keys() & _FLAGGFELT)
         and (_tall(antall) or _tekst(antall, 32))
         and _id(obs.get('placeId')) and _posisjon(obs.get('position'))
+        and _prosjekt(obs.get('project'))
+        and _ny_lokalitet(obs.get('newSiteInfo'))
         and (medobs is None or (isinstance(medobs, list) and len(medobs) <= 10
                                 and all(_medobservator(v) for v in medobs)))
         and (varsel is None or (_objekt(varsel, {'header', 'body'})
@@ -198,30 +267,38 @@ def _valider_liste(liste):
     if (not _objekt(liste, {'schemaVersion', 'observations'})
             or type(liste.get('schemaVersion')) is not int
             or liste['schemaVersion'] != SKJEMAVERSJON):
-        raise UgyldigListe('Denne versjonen av lista kan ikke overføres.')
+        raise UgyldigListe('Denne versjonen av lista kan ikkje overførast.', 'unsupported_schema')
     observasjoner = liste.get('observations')
     if not isinstance(observasjoner, list) or not observasjoner:
-        raise UgyldigListe('Lista må inneholde minst én observasjon.')
+        raise UgyldigListe('Lista må innehalda minst éin observasjon.', 'empty_list')
     if len(observasjoner) > MAKS_OBSERVASJONER:
-        raise UgyldigListe(f'Lista har mer enn {MAKS_OBSERVASJONER} observasjoner.')
+        raise UgyldigListe(
+            f'Lista har meir enn {MAKS_OBSERVASJONER} observasjonar.',
+            'too_many_observations',
+            max=MAKS_OBSERVASJONER,
+        )
 
     datoer = []
     tekst_bytes = 0
     try:
         for nummer, obs in enumerate(observasjoner, 1):
             if not _observasjon(obs):
-                raise UgyldigListe(f'Observasjon {nummer} har felt som ikke kan overføres.')
+                raise UgyldigListe(
+                    f'Observasjon {nummer} har felt som ikkje kan overførast.',
+                    'invalid_observation_fields',
+                    n=nummer,
+                )
             _bilde(obs.get('photo'))
             tekst_bytes += len(_json_bytes({felt: verdi for felt, verdi in obs.items() if felt != 'photo'}))
             if tekst_bytes > MAKS_TEKST_BYTES:
-                raise UgyldigListe('Lista inneholder for mye tekst til å overføre.')
+                raise UgyldigListe('Lista inneheld for mykje tekst til å overføra.', 'too_much_text')
             datoer.extend(dag for felt in ('timestamp', 'tilKlokkeslett')
                           if (dag := _dato(obs.get(felt))))
         payload = _json_bytes(liste)
     except UnicodeError:
-        raise UgyldigListe('Lista inneholder tekst som ikke kan overføres.') from None
+        raise UgyldigListe('Lista inneheld tekst som ikkje kan overførast.', 'invalid_text') from None
     if len(payload) > MAKS_BODY_BYTES:
-        raise UgyldigListe('Lista med bilder er for stor til å overføre.')
+        raise UgyldigListe('Lista med bilete er for stor til å overføra.', 'list_too_large')
     return payload, len(observasjoner), min(datoer, default=None), max(datoer, default=None)
 
 
@@ -339,18 +416,18 @@ class ArbeidslisteLager:
 
     def lagre_kopi(self, eier, liste, kilde, forsok, erstatter):
         if not isinstance(forsok, str) or not _FORSOK_RE.fullmatch(forsok):
-            raise UgyldigListe('Lagringsforsøket har en ugyldig identifikator.')
+            raise UgyldigListe('Lagringsforsøket har ein ugyldig identifikator.', 'invalid_attempt_id')
         if erstatter is not None and (not isinstance(erstatter, str) or not _KOPI_RE.fullmatch(erstatter)):
-            raise UgyldigListe('Lista som skal erstattes, har en ugyldig identifikator.')
+            raise UgyldigListe('Lista som skal erstattast, har ein ugyldig identifikator.', 'invalid_replace_id')
         if not isinstance(kilde, str) or len(kilde) > 60 or not kilde.strip():
-            raise UgyldigListe('Velg et enhetsnavn på inntil 60 tegn.')
+            raise UgyldigListe('Vel eit einingsnamn på inntil 60 teikn.', 'invalid_device_name')
         kilde = kilde.strip()
         payload, antall, fra_dato, til_dato = _valider_liste(liste)
         innhold_hash = hashlib.sha256(payload)
         try:
             innhold_hash.update(_json_bytes([kilde, erstatter]))
         except UnicodeError:
-            raise UgyldigListe('Enhetsnavnet inneholder ugyldig tekst.') from None
+            raise UgyldigListe('Einingsnamnet inneheld ugyldig tekst.', 'invalid_device_name_text') from None
         innhold_hash = innhold_hash.hexdigest()
 
         with self._tilkobling() as conn:
@@ -364,16 +441,22 @@ class ArbeidslisteLager:
             """, (eier, forsok)).fetchone()
             if kvittering:
                 if kvittering['innhold_hash'] != innhold_hash:
-                    raise Listekonflikt('Dette lagringsforsøket er allerede brukt for en annen liste.')
+                    raise Listekonflikt(
+                        'Dette lagringsforsøket er allereie brukt for ei anna liste.',
+                        'attempt_reused',
+                    )
                 return json.loads(kvittering['kvittering'])
 
             forrige = conn.execute('SELECT kopi_id FROM arbeidsliste_kopier WHERE eier = ?', (eier,)).fetchone()
             if (forrige['kopi_id'] if forrige else None) != erstatter:
-                raise Listekonflikt('Serverkopien har endret seg. Hent gjeldende kopi og prøv igjen.')
+                raise Listekonflikt(
+                    'Tenarkopien har endra seg. Hent gjeldande kopi og prøv igjen.',
+                    'copy_changed',
+                )
             brukt = conn.execute('SELECT coalesce(sum(length(payload)), 0) FROM arbeidsliste_kopier WHERE eier <> ?',
                                  (eier,)).fetchone()[0]
             if brukt + len(payload) > MAKS_LAGER_BYTES:
-                raise LagerFullt('Serverlageret er fullt. Prøv igjen senere.')
+                raise LagerFullt('Tenarlageret er fullt. Prøv igjen seinare.', 'storage_full')
 
             rad = {
                 'kopi_id': uuid.uuid4().hex, 'kilde': kilde, 'lagret_ts': naa,
@@ -403,4 +486,7 @@ class ArbeidslisteLager:
                 DELETE FROM arbeidsliste_kopier WHERE eier = ? AND kopi_id = ? AND utloper_ts > ?
             """, (eier, kopi_id, time.time()))
             if cursor.rowcount != 1:
-                raise Listekonflikt('Serverkopien har endret seg eller er allerede borte.')
+                raise Listekonflikt(
+                    'Tenarkopien har endra seg eller er allereie borte.',
+                    'copy_changed_or_gone',
+                )

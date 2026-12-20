@@ -1,7 +1,11 @@
 import { isOfflineMode } from './offline-db.js';
-import { t } from './i18n.js';
+import { t, getLanguage, getDictionary } from './i18n.js';
 import { hentAktivFellestur } from './fellestur-client.js';
-import { lesArbeidslisteForOverforing, lesPrivatArbeidsliste, speciesDisplayName } from './storage.js';
+import {
+  lesArbeidslisteForOverforing, lesPrivatArbeidsliste, speciesDisplayName,
+  activityDisplayName, ageDisplayName, genderDisplayName,
+  unitDisplayName, discoveryMethodDisplayName,
+} from './storage.js';
 import {
   aktivInnhentetListe, apneInnhentetListe, lagreInnhentetKopi,
   lesInnhentetListe, lukkInnhentetListe,
@@ -12,7 +16,19 @@ import {
 } from './arbeidsliste-sesjon.js';
 
 function tidspunkt(ts) {
-  return new Date(ts * 1000).toLocaleString('nb-NO', { dateStyle: 'short', timeStyle: 'short' });
+  const locale = getLanguage() === 'nn' ? 'nn-NO' : 'nb-NO';
+  return new Date(ts * 1000).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
+}
+
+function omsetTenarfeil(data) {
+  if (data?.errorCode) {
+    const nokkel = `transfer.server_${data.errorCode}`;
+    const ordbok = getDictionary(getLanguage());
+    if (ordbok && Object.prototype.hasOwnProperty.call(ordbok, nokkel)) {
+      return t(nokkel, data.errorParams || {});
+    }
+  }
+  return data?.error || t('transfer.err_server_contact');
 }
 
 function oppsummer(kopi) {
@@ -36,9 +52,21 @@ function beskrivObservasjon(obs) {
   rad.append(art);
   const tid = obs.timestamp?.replace('T', ' ');
   const til = obs.tilKlokkeslett?.replace('T', ' ');
-  const detaljer = [obs.placeName, tid, til && t('transfer.time_to', { time: til }), obs.activity, obs.age, obs.gender,
-    obs.hideUntil && t('transfer.hidden_until', { date: obs.hideUntil }), obs.sentTs && t('transfer.already_marked_sent'),
-    obs.comment, obs.privateComment && t('transfer.private_comment', { text: obs.privateComment })].filter(Boolean);
+  const detaljer = [
+    obs.placeName,
+    tid,
+    til && t('transfer.time_to', { time: til }),
+    obs.activity && activityDisplayName(obs.activity),
+    obs.unit && unitDisplayName(obs.unit),
+    obs.age && ageDisplayName(obs.age),
+    obs.gender && genderDisplayName(obs.gender),
+    obs.discoveryMethod && discoveryMethodDisplayName(obs.discoveryMethod),
+    obs.project?.name,
+    obs.hideUntil && t('transfer.hidden_until', { date: obs.hideUntil }),
+    obs.sentTs && t('transfer.already_marked_sent'),
+    obs.comment,
+    obs.privateComment && t('transfer.private_comment', { text: obs.privateComment }),
+  ].filter(Boolean);
   if (detaljer.length) {
     const tekst = document.createElement('p');
     tekst.textContent = detaljer.join(' · ');
@@ -140,7 +168,7 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
     const data = await svar.json().catch(() => null);
     kontrollerKontekst();
     if (!svar.ok || !data || data.error) {
-      const feil = new Error(data?.error || t('transfer.err_server_contact'));
+      const feil = new Error(omsetTenarfeil(data));
       feil.status = svar.status;
       throw feil;
     }
@@ -242,7 +270,7 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
     const konto = kontoKontekst();
     if (!konto.brukernavn) throw new Error(t('transfer.err_login_settings_first'));
     const password = typeof window.prompt === 'function'
-      ? window.prompt(`AO-passord for ${konto.brukernavn}:`)
+      ? window.prompt(t('transfer.password_prompt', { username: konto.brukernavn }))
       : '';
     if (!password) throw new Error(t('transfer.err_login_settings_first'));
     const body = JSON.stringify({ username: konto.brukernavn, password });

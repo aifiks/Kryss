@@ -2604,56 +2604,76 @@ class Handler(SimpleHTTPRequestHandler):
             except Exception:
                 pass
 
+    def _send_arbeidsliste_feil(self, melding, kode=None, *, status=400, params=None):
+        svar = {'error': melding}
+        if kode:
+            svar['errorCode'] = kode
+        if params:
+            svar['errorParams'] = params
+        self._send_json(svar, status=status)
+
     def _handle_arbeidsliste(self, sti, lengde=None):
         handling = sti.removeprefix(_ARBEIDSLISTE_API)
         if not self._arbeidsliste_samme_opprinnelse():
-            self._send_json({'error': 'Overførings-API-et er kun for denne appen.'}, status=403)
+            self._send_arbeidsliste_feil(
+                'Overførings-API-et er berre for denne appen.', 'origin_forbidden', status=403
+            )
             return
         if handling == '/status' and lengde is None:
             self._send_json({'aktiv': _arbeidsliste_aktiv})
             return
         if not _arbeidsliste_aktiv:
-            self._send_json({'error': 'Listeoverføring er midlertidig utilgjengelig.'}, status=503)
+            self._send_arbeidsliste_feil(
+                'Listeoverføring er førebels utilgjengeleg.', 'unavailable', status=503
+            )
             return
         if not _rate_ok(_arbeidsliste_ip_hits, self._client_ip(), 60, 600):
-            self._send_json({'error': 'For mange forespørsler. Prøv igjen senere.'}, status=429)
+            self._send_arbeidsliste_feil(
+                'For mange førespurnader. Prøv igjen seinare.', 'rate_limited', status=429
+            )
             return
         kapasitet = _arbeidsliste_innlogginger if handling == '/innlogging' else _arbeidsliste_overforinger
         if not kapasitet.acquire(blocking=False):
-            self._send_json({'error': 'Overføring er opptatt. Prøv igjen om litt.'}, status=503)
+            self._send_arbeidsliste_feil(
+                'Overføring er oppteken. Prøv igjen om litt.', 'busy', status=503
+            )
             return
         try:
             self.connection.settimeout(15)
             self._arbeidsliste_svar(handling, lengde)
         except arbeidsliste_store.UgyldigListe as feil:
-            self._send_json({'error': str(feil)}, status=400)
+            self._send_arbeidsliste_feil(str(feil), feil.kode, status=400, params=feil.params)
         except arbeidsliste_store.Listekonflikt as feil:
-            self._send_json({'error': str(feil)}, status=409)
+            self._send_arbeidsliste_feil(str(feil), feil.kode, status=409, params=feil.params)
         except arbeidsliste_store.LagerFullt as feil:
-            self._send_json({'error': str(feil)}, status=507)
+            self._send_arbeidsliste_feil(str(feil), feil.kode, status=507, params=feil.params)
         except (ValueError, RecursionError):
-            self._send_json({'error': 'Ugyldig forespørsel for listeoverføring.'}, status=400)
+            self._send_arbeidsliste_feil(
+                'Ugyldig førespurnad for listeoverføring.', 'invalid_request', status=400
+            )
         except (ConnectionError, TimeoutError):
             self.close_connection = True
         except (sqlite3.Error, OSError):
-            self._send_json({'error': 'Overføring kunne ikke fullføres. Prøv igjen om litt.'}, status=503)
+            self._send_arbeidsliste_feil(
+                'Overføring kunne ikkje fullførast. Prøv igjen om litt.', 'storage_error', status=503
+            )
         finally:
             kapasitet.release()
 
     def _arbeidsliste_samme_opprinnelse(self):
-        """Kom forespørselen fra appen selv?
+        """Kom førespurnaden frå appen sjølv?
 
-        `Sec-Fetch-Site` avgjør når nettleseren oppgir den. Headeren settes av
-        nettleseren og kan ikke overstyres av en side, så `same-origin` (og
-        `none`, altså adresselinja) ER appen selv.
+        `Sec-Fetch-Site` avgjer når nettlesaren oppgir han. Hovudet vert sett av
+        nettlesaren og kan ikkje overstyrast av ei side, så `same-origin` (og
+        `none`, altså adresselinja) ER appen sjølv.
 
         Origin mot Host er fallback for klientar utan `Sec-Fetch-*`, og kan
         IKKJE stå åleine: bak ein proxy er ikkje Host nødvendigvis den verten
         brukaren skreiv inn (t.d. intern proxy-vert medan nettlesaren sender
         `Origin: https://kryss.ifix.no`) — kvar einaste POST (innlogging, lagring,
-        sletting) ble avvist med 403, mens GET-ene slapp gjennom fordi
-        nettlesere ikke sender Origin på dem. Funksjonen så derfor levende ut
-        helt til man trykket «Bruk AO-innlogging».
+        sletting) vart avvist med 403, medan GET-ane slapp gjennom fordi
+        nettlesarar ikkje sender Origin på dei. Funksjonen såg difor levande ut
+        heilt til ein trykte stadfestingsknappen.
         """
         sted = self.headers.get('Sec-Fetch-Site')
         if sted:
@@ -2666,10 +2686,10 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _arbeidsliste_body(self, lengde):
         if self.headers.get_content_type() != 'application/json':
-            raise ValueError('Innholdstype')
+            raise ValueError('Innhaldstype')
         data = json.loads(self.rfile.read(lengde))
         if not isinstance(data, dict):
-            raise ValueError('Forespørselen må være et objekt')
+            raise ValueError('Førespurnaden må vera eit objekt')
         return data
 
     def _arbeidsliste_svar(self, handling, lengde):
@@ -2680,14 +2700,18 @@ class Handler(SimpleHTTPRequestHandler):
         token = auth.removeprefix('Bearer ') if auth.startswith('Bearer ') else None
         eier = _arbeidsliste_lager.hent_sesjonseier(token)
         if eier is None:
-            self._send_json({'error': 'Logg inn for å overføre arbeidslista.'}, status=401)
+            self._send_arbeidsliste_feil(
+                'Logg inn for å overføra arbeidslista.', 'login_required', status=401
+            )
             return
         if lengde is None and handling == '':
             self._send_json({'kopi': _arbeidsliste_lager.siste_kopi(eier)})
         elif lengde is None and handling == '/innhold':
             kopi = _arbeidsliste_lager.hent_kopi(eier, self.headers.get('X-Arbeidsliste-Kopi'))
             if kopi is None:
-                self._send_json({'error': 'Denne kopien er ikke lenger tilgjengelig.'}, status=404)
+                self._send_arbeidsliste_feil(
+                    'Denne kopien er ikkje lenger tilgjengeleg.', 'copy_not_found', status=404
+                )
             else:
                 self._send_json(kopi)
         elif lengde is not None and handling == '/logg-ut':
@@ -2696,31 +2720,39 @@ class Handler(SimpleHTTPRequestHandler):
         elif lengde is not None and handling in ('', '/slett'):
             if not (_rate_ok(_arbeidsliste_skrive_hits, eier, 15, 600)
                     and _rate_ok(_arbeidsliste_skrive_hits, 'global', 120, 600)):
-                self._send_json({'error': 'For mange lagringer. Prøv igjen senere.'}, status=429)
+                self._send_arbeidsliste_feil(
+                    'For mange lagringar. Prøv igjen seinare.', 'write_rate_limited', status=429
+                )
                 return
             data = self._arbeidsliste_body(lengde)
             if handling == '/slett':
                 if not isinstance(data.get('id'), str):
-                    raise ValueError('Mangler kopi-ID')
+                    raise ValueError('Manglar kopi-ID')
                 _arbeidsliste_lager.slett_kopi(eier, data['id'])
                 self._send_json({'ok': True})
             else:
                 if set(data) != {'liste', 'kilde', 'forsok', 'erstatter'}:
-                    raise ValueError('Ugyldig lagringsforespørsel')
+                    raise ValueError('Ugyldig lagringsførespurnad')
                 kopi = _arbeidsliste_lager.lagre_kopi(eier, data['liste'], data['kilde'],
                                                         data['forsok'], data['erstatter'])
                 self._send_json({'kopi': kopi})
         else:
-            self._send_json({'error': 'Overføringshandlingen finnes ikke.'}, status=404)
+            self._send_arbeidsliste_feil(
+                'Overføringshandlinga finst ikkje.', 'action_not_found', status=404
+            )
 
     def _arbeidsliste_innlogging(self, lengde):
         if not _rate_ok(_ao_login_hits, self._client_ip(), AO_LOGIN_MAX_PER_WINDOW, AO_LOGIN_WINDOW_SEC):
-            self._send_json({'error': 'For mange innloggingsforsøk. Prøv igjen senere.'}, status=429)
+            self._send_arbeidsliste_feil(
+                'For mange innloggingsforsøk. Prøv igjen seinare.', 'login_rate_limited', status=429
+            )
             return
         data = self._arbeidsliste_body(lengde)
         brukernavn, passord = data.get('username'), data.get('password')
         if not isinstance(brukernavn, str) or not isinstance(passord, str) or not brukernavn.strip() or not passord:
-            self._send_json({'error': 'Brukernavn og passord er påkrevd.'}, status=400)
+            self._send_arbeidsliste_feil(
+                'Brukarnamn og passord må fyllast ut.', 'credentials_required', status=400
+            )
             return
         brukernavn_ren = brukernavn.strip()
         konto = None
@@ -2736,7 +2768,11 @@ class Handler(SimpleHTTPRequestHandler):
             except Exception:
                 konto = None
         if konto is None:
-            self._send_json({'error': 'Kunne ikke bekrefte AO-kontoen. Sjekk innloggingen og prøv igjen.'})
+            self._send_arbeidsliste_feil(
+                'Kunne ikkje stadfesta AO-kontoen. Sjekk innlogginga og prøv igjen.',
+                'account_verify_failed',
+                status=200,
+            )
             return
         eier, alias = konto
         sesjon = _arbeidsliste_lager.opprett_sesjon(eier)

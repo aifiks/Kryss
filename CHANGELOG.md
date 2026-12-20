@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.28.4] - 2026-12-20
+### Endra
+- **Overfør arbeidslista:** Endra «Innstillingar»-knappen til «Logg inn» (direkte til AO-innloggingssida), gav stadfestingsknappen namnet «Stadfest AO-konto» / «Bekreft AO-konto» og oppdaterte hjelpesida.
+### Retta
+- **Overfør arbeidslista:** Retta feltvalidering slik at alle gjeldande observasjonsfelt (m.a. artsgruppe, AO3-felt, prosjekt, nye lokalitetar og posisjonsstempel) let seg overføra, og omsette feilmeldingar frå tenaren til aktivt appspråk.
+
 ## [0.28.3] - 2026-12-20
 ### Endra
 - **Favicon:** Erstatta den gamle blå fuglesilhuetten i `favicon.svg` med ei vektorisert vipe som samsvarar med app-ikonet til Kryss.
