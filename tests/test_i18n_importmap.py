@@ -59,7 +59,10 @@ def test_html_sider_har_i18n_importmap_med_gjeldande_versjon(monkeypatch):
             assert imports.get('/js/i18n/nb.js') == f'/js/i18n/nb.js?v={versjon}'
             assert imports.get('/js/i18n/nn.js') == f'/js/i18n/nn.js?v={versjon}'
             assert imports.get('/js/storage.js') == f'/js/storage.js?v={versjon}'
-            assert f'style.css?v={versjon}' in resp.text
+            if path == '/map.html':
+                assert f'/js/map.js?v={versjon}' in resp.text
+            else:
+                assert f'style.css?v={versjon}' in resp.text
 
         css_resp = requests.get(f'http://127.0.0.1:{port}/style.css', timeout=5)
         assert css_resp.status_code == 200
