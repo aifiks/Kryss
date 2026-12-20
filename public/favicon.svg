@@ -1,42 +1,137 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Kryss">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0f172a"/>
-      <stop offset="1" stop-color="#1e40af"/>
+    <linearGradient id="wing" x1="0.82" y1="0.08" x2="0.08" y2="0.92">
+      <stop offset="0" stop-color="#2b5245"/>
+      <stop offset="0.52" stop-color="#1e3c34"/>
+      <stop offset="1" stop-color="#111d24"/>
+    </linearGradient>
+    <linearGradient id="nape" x1="0.5" y1="0" x2="0.15" y2="1">
+      <stop offset="0" stop-color="#d7cdb6"/>
+      <stop offset="1" stop-color="#6e654d"/>
     </linearGradient>
   </defs>
-  <!-- Bakgrunn -->
-  <rect width="64" height="64" rx="12" fill="url(#bg)"/>
+
+  <!-- Kvit bakgrunn med diskret kant som speglar app-ikonet -->
+  <rect x="0.5" y="0.5" width="63" height="63" rx="14" fill="#ffffff" stroke="#e4e2da" stroke-width="1"/>
+
+  <!-- Bein og føter -->
+  <g fill="none" stroke="#b56762" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 31.4 44.2 L 31.0 50.0 L 32.3 56.2" stroke-width="1.55"/>
+    <path d="M 29.5 56.8 L 32.3 56.2 L 36.2 56.6" stroke-width="1.25"/>
+    <path d="M 35.0 43.4 L 35.5 49.4 L 37.0 55.6" stroke-width="1.55"/>
+    <path d="M 34.2 56.2 L 37.0 55.6 L 40.8 55.9" stroke-width="1.25"/>
+  </g>
+
+  <!-- Rustoransje undergump -->
+  <path d="M 10.6 46.2
+           C 14.2 44.8 18.8 43.0 24.4 42.0
+           L 24.8 43.8
+           C 19.6 45.0 15.2 46.2 11.4 47.0
+           Z" fill="#c24f22"/>
+
+  <!-- Mørke ytre stjertfjører -->
+  <path d="M 7.8 41.4
+           L 20.6 38.0
+           L 22.0 42.4
+           L 9.8 44.8
+           C 9.6 43.9 12.6 43.0 12.6 42.5
+           C 10.8 42.3 8.8 42.0 7.8 41.4 Z" fill="#131c24"/>
+
+  <!-- Lys kremkvit buk -->
+  <path d="M 21.8 42.4
+           C 27.0 46.4 35.4 46.0 41.6 41.2
+           C 45.4 38.2 47.8 33.8 48.0 29.0
+           C 45.4 27.6 42.4 26.6 39.2 25.8
+           C 36.2 31.8 30.6 38.0 21.8 42.4 Z" fill="#f5f1e6"/>
+
+  <!-- Diskret oliven-beige bukskugge -->
+  <path d="M 26.8 42.8
+           C 29.8 40.4 33.2 39.6 35.4 40.8
+           C 34.0 42.9 31.0 44.2 28.0 43.8 Z" fill="#ded7c6"/>
+
+  <!-- Liten terrakotta aksent på brystet (nikk til revemotivet) -->
+  <path d="M 42.8 29.6
+           C 43.9 30.0 44.6 31.0 44.2 32.0
+           C 44.2 33.2 45.1 34.4 44.6 35.9
+           C 44.0 37.6 41.8 38.4 39.8 37.5
+           C 38.8 37.0 38.5 36.0 39.1 35.2
+           C 39.9 35.8 41.0 35.8 41.7 35.0
+           C 42.3 34.2 42.1 32.6 42.2 31.2
+           C 42.3 30.5 42.5 30.0 42.8 29.6 Z" fill="#a84720"/>
+
+  <!-- Varm nakke/hals-overgang -->
+  <path d="M 33.8 23.0
+           C 35.6 19.6 37.4 16.4 40.8 15.8
+           L 43.8 22.8
+           L 38.6 25.8 Z" fill="url(#nape)"/>
+
+  <!-- Samanslått venge og rygg -->
+  <path d="M 8.6 41.2
+           C 14.4 36.4 19.2 30.8 26.8 25.8
+           C 30.4 23.4 33.8 21.6 37.0 22.0
+           C 39.8 22.4 41.2 25.0 40.6 28.4
+           C 39.6 33.4 35.6 38.2 29.4 41.0
+           C 23.4 43.6 16.2 43.4 8.6 41.2 Z" fill="url(#wing)"/>
+
+  <!-- Oker sommarfuglmotiv på skuldra -->
+  <g fill="#c29a4f">
+    <path d="M 35.7 28.1
+             C 34.2 25.1 31.6 25.6 32.6 28.2
+             C 30.8 29.6 32.2 31.6 34.8 30.2 Z"/>
+    <path d="M 35.9 28.1
+             C 37.4 25.2 39.8 25.9 38.5 28.4
+             C 39.7 30.1 38.1 31.8 35.8 30.2 Z"/>
+  </g>
+
+  <!-- Olivenfarga vengefjører/blad -->
+  <g fill="#618269" opacity="0.9">
+    <path d="M 29.4 33.4
+             C 27.6 31.4 26.0 31.8 27.1 34.0
+             C 24.8 34.2 24.4 36.0 26.8 36.2
+             C 28.2 36.4 29.6 35.0 29.4 33.4 Z"/>
+    <path d="M 29.9 33.4
+             C 31.6 31.8 33.4 32.6 32.0 34.6
+             C 31.0 35.8 29.6 35.0 29.9 33.4 Z"/>
+  </g>
+  <path d="M 15.2 39.8 L 21.6 36.2" stroke="#a68a4d" stroke-width="1.2" stroke-linecap="round"/>
+
+  <!-- Hovud og kvitt andlet -->
+  <path d="M 38.0 19.0
+           C 38.8 14.6 42.6 12.6 46.8 14.0
+           C 49.0 14.8 50.4 16.6 50.8 18.8
+           C 51.0 21.4 49.6 24.0 47.2 25.0
+           C 43.8 26.4 39.4 25.2 38.0 21.8 Z" fill="#fcfbf8"/>
+
+  <!-- Svart strupe- og brystsmekke som fylgjer brystkurva -->
+  <path d="M 50.2 20.4
+           C 49.4 23.0 48.6 26.0 48.2 29.6
+           C 47.9 31.6 46.6 32.6 45.2 31.8
+           C 43.6 30.8 43.0 27.8 43.0 25.2
+           C 43.0 23.6 45.0 22.8 46.6 22.2
+           C 46.6 21.2 46.8 20.2 47.6 19.6 Z" fill="#131c24"/>
+
+  <!-- Mørk augemaske og tynn kinnstripe -->
+  <path d="M 38.4 19.8
+           C 40.6 18.0 43.8 17.6 46.8 18.2
+           L 50.6 19.4
+           L 49.8 21.0
+           C 47.0 20.0 44.0 19.6 41.4 20.4
+           C 40.0 20.8 39.0 21.6 38.2 22.2 Z" fill="#131c24"/>
+
+  <!-- Samankopla svart isse og dobbel, sveipa vipetopp -->
+  <path d="M 49.8 16.8
+           C 47.6 12.6 42.4 11.4 37.8 12.6
+           C 32.8 11.4 28.8 8.2 27.0 4.6
+           C 27.8 9.2 31.0 13.0 36.2 14.8
+           C 33.0 14.0 29.6 11.4 27.4 8.2
+           C 28.6 12.0 32.2 15.2 37.6 16.2
+           C 39.2 15.4 41.0 14.6 43.0 14.6
+           C 45.6 14.6 47.8 15.8 49.2 18.0 Z" fill="#131c24"/>
 
   <!-- Nebb -->
-  <path d="M 52 21.5 L 61 24 L 52 27 Z" fill="#fbbf24"/>
+  <path d="M 50.2 18.0 L 56.8 21.4 L 49.6 21.6 Z" fill="#27323b"/>
 
-  <!-- Kropp + hode som én silhuett, hale spisser mot venstre -->
-  <path d="M 8 29.5
-           L 23 26
-           C 25.5 15.5 33 10.5 41 10.5
-           C 48.5 10.5 53.5 15.5 53.5 22
-           C 53.5 24.5 53 26.5 52 28
-           C 49 36.5 42 43 33 43.5
-           C 28 43.8 24 41.5 21.8 38
-           L 8 32
-           Z" fill="#e5e7eb"/>
-
-  <!-- Vinge (foldet, peker bakover mot halen) -->
-  <path d="M 41 23
-           Q 43 29 37 33.5
-           Q 30 38 21 33
-           Q 20 31.5 22 30
-           Q 32 29 36 24.5
-           Q 38.5 22 41 23
-           Z" fill="#cbd5e1"/>
-
-  <!-- Øye -->
-  <circle cx="46.5" cy="19.5" r="2" fill="#0f172a"/>
-
-  <!-- Ben -->
-  <line x1="30" y1="43.5" x2="30" y2="49" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round"/>
-  <line x1="36" y1="43.5" x2="36" y2="49" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round"/>
-  <path d="M 27.5 49 L 32.5 49" stroke="#fbbf24" stroke-width="1.4" stroke-linecap="round" fill="none"/>
-  <path d="M 33.5 49 L 38.5 49" stroke="#fbbf24" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+  <!-- Auge med lysrefleks -->
+  <circle cx="46.4" cy="17.8" r="1.95" fill="#10161c"/>
+  <circle cx="47.0" cy="17.2" r="0.6" fill="#fcfbf8"/>
 </svg>
