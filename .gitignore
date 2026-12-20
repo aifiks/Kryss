@@ -2,6 +2,10 @@
 .env
 /deploy.env
 
+# Lokale Docker-filer
+Dockerfile
+docker-compose.yml
+
 # Fellestur-føderasjon: eige inbound-secret og peer-config.
 # Prod/staging lagrar desse på /data (Docker-volum) uansett, ikkje i
 # repo-mappa — men ekskludert her òg i tilfelle nokon køyrer lokalt
