@@ -1,12 +1,5 @@
 # Endringslogg – Kryss
 
-## [0.28.4] - 2026-12-20
-### Endra
-- **Rebranding og opprydding:** Oppdaterte sidetitlar, ikonlenkjer, User-Agent, loggar og fellestur-identitet fullt ut til Kryss (med full støtte for innkomande fellesturar frå Enkel-AO og Feltlogg).
-- **Nyheitssplash og bilete:** Fjerna ubrukte bilete og gammal nyheitssplash (klar til bruk ved framtidige nyhende) og flytta hjelpelogoen til /img/.
-### Retta
-- **Opprydding av eldre filer:** Sletta utdatert ao-direct-side og ubrukte hjelpeskript.
-
 ## [0.28.3] - 2026-12-20
 ### Endra
 - **Favicon:** Erstatta den gamle blå fuglesilhuetten i `favicon.svg` med ei vektorisert vipe som samsvarar med app-ikonet til Kryss.
