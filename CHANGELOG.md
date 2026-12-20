@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.28.3] - 2026-12-20
+### Endra
+- **Favicon:** Erstatta den gamle blå fuglesilhuetten i `favicon.svg` med ei vektorisert vipe som samsvarar med app-ikonet til Kryss.
+
 ## [0.28.2] - 2026-12-20
 ### Lagt til
 - **Mikrofonveljar og sanntids lydnivå:** La til val av mikrofon (Auto innebygd, Standard eller spesifikk eining) i Innstillingar og ein sanntids lydnivåindikator under taleopptak som viser reelt lydsignal frå mikrofonen.
