@@ -648,4 +648,35 @@ describe('species-group-nav – artsgruppemeny utan unødig rulling', () => {
     const countBadge = triggerBtn.querySelector('.species-group-multi-label');
     expect(countBadge?.textContent).toBe('+2');
   });
+
+  it('nullstiller eksplisitt aktiv gruppe når aktiv ikkje-fugl blir huka av i fleirval så knappen viser fugl med ein gong', async () => {
+    currentMockGroups = [
+      { id: '8', nameNb: 'Fugler', nameNn: 'Fuglar', icon: '🦉', enabled: true },
+      { id: '14', nameNb: 'Fisker', nameNn: 'Fiskar', icon: '🐟', enabled: true },
+    ];
+    localStorage.setItem(MULTI_SELECT_SPECIES_GROUPS_KEY, '1');
+    localStorage.setItem(CHECKED_SPECIES_GROUPS_KEY, JSON.stringify(['8', '14']));
+    triggerBtn.getBoundingClientRect = () => ({
+      top: 12, bottom: 56, left: 316, right: 360, width: 44, height: 44,
+    });
+
+    await initArtsgruppeVelger({ currentGroupId: '8', triggerBtn, iconEl });
+    document.dispatchEvent(new CustomEvent('speciesgroup:active-changed', {
+      detail: { groupId: '14' },
+    }));
+    expect(iconEl.textContent).toBe('🐟');
+    expect(triggerBtn.classList.contains('is-bird')).toBe(false);
+
+    triggerBtn.click();
+    const cb14 = document.querySelector('.species-group-menu input[data-group-id="14"]');
+    expect(cb14).not.toBeNull();
+    cb14.checked = false;
+    cb14.dispatchEvent(new Event('change', { bubbles: true }));
+
+    expect(iconEl.textContent).toBe('🦉');
+    expect(iconEl.classList.contains('is-flipped')).toBe(true);
+    expect(triggerBtn.classList.contains('is-bird')).toBe(true);
+    expect(triggerBtn.classList.contains('is-non-bird')).toBe(false);
+    expect(JSON.parse(localStorage.getItem(CHECKED_SPECIES_GROUPS_KEY))).toEqual(['8']);
+  });
 });

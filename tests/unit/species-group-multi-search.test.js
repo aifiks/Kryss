@@ -490,10 +490,11 @@ describe('sokArter – fleirval på tvers av artsgrupper', () => {
     expect(state.currentAoSites.map((s) => s.name)).toEqual(['Min hage']);
     expect(dom.aoSitesDropdown.textContent).toContain('Min hage');
     expect(dom.aoSitesDropdown.textContent).not.toContain('Herdla');
-    // Vald art blir bevart medan brukaren vel privat lokalitet
+    // Vald art og skjemafelt blir verande opne medan brukaren vel privat lokalitet
     expect(state.selectedSpecies?.taxonName).toBe('paddetorsk');
     expect(dom.input.value).toBe('paddetorsk');
-    expect(dom.input.disabled).toBe(true);
+    expect(dom.input.disabled).toBe(false);
+    expect(dom.activitySelect.disabled).toBe(false);
 
     // 2. Dersom eigen privat lokalitet er vald frå før, skal den IKKE av-veljast ved sopp ('4')
     await preloadSpeciesGroupLists(['4']);
@@ -515,5 +516,145 @@ describe('sokArter – fleirval på tvers av artsgrupper', () => {
     expect(dom.placeInput.value).toBe('Min hage');
     expect(notifications.length).toBe(1);
     expect(state.currentAoSites.map((s) => s.name)).toEqual(['Min hage']);
+  });
+
+  it('byter automatisk tilbake til fugl og viser grøne lokalitetar når alle andre artsgrupper blir valde bort i fleirval', async () => {
+    const { setAoSiteSuggestions } = await import('../../public/js/location.js');
+    document.body.innerHTML = '';
+    const mkInput = (value = '') => {
+      const el = document.createElement('input');
+      el.value = value;
+      return el;
+    };
+    const mkSelect = () => document.createElement('select');
+    const mkDiv = () => document.createElement('div');
+    const mkCheckbox = () => {
+      const el = document.createElement('input');
+      el.type = 'checkbox';
+      return el;
+    };
+
+    const dom = {
+      placeInput: mkInput(''),
+      aoSitesDropdown: mkDiv(),
+      aoSitesEl: mkDiv(),
+      privateSiteNotice: mkDiv(),
+      input: mkInput('nordpadde'),
+      resultsEl: mkDiv(),
+      resultCount: mkDiv(),
+      countInput: mkInput('1'),
+      countEstimatedCheckbox: mkCheckbox(),
+      countUnknownCheckbox: mkCheckbox(),
+      activitySelect: mkSelect(),
+      activitySubmitBtn: document.createElement('button'),
+      activityPillsEl: mkDiv(),
+      ageSelect: mkSelect(),
+      genderSelect: mkSelect(),
+      unitSelect: mkSelect(),
+      discoveryMethodSelect: mkSelect(),
+      genderPairHint: mkDiv(),
+      ageWrap: mkDiv(),
+      genderWrap: mkDiv(),
+      ageGenderRow: mkDiv(),
+      unitWrap: mkDiv(),
+      discoveryMethodWrap: mkDiv(),
+      extraGroupFieldsRow: mkDiv(),
+      sectionObservasjon: document.createElement('section'),
+      sectionAktivitet: mkDiv(),
+      rarityWarning: mkDiv(),
+      rarityWarningHeader: mkDiv(),
+      rarityWarningBody: mkDiv(),
+    };
+
+    const greenSite = { id: 123, name: 'Herdla', lat: 60.55, lon: 4.95, isMine: false, isPrivate: false };
+    const ownPrivateSite = { id: 456, name: 'Min hage', lat: 60.54, lon: 4.94, isMine: true, isPrivate: true };
+    const allSites = [greenSite, ownPrivateSite];
+
+    const groupsForTest = [
+      { id: '8', nameNb: 'Fugler', nameNn: 'Fuglar', icon: '🦉', enabled: true },
+      { id: '9', nameNb: 'Amfibier og reptiler', nameNn: 'Amfibium og reptil', icon: '🐸', enabled: true },
+      { id: '1', nameNb: 'Karplanter', nameNn: 'Karplantar', icon: '🌿', enabled: true },
+    ];
+
+    setMultiSelectEnabled(true, groupsForTest, '8');
+    toggleCheckedSpeciesGroup('9', groupsForTest, '8');
+    toggleCheckedSpeciesGroup('1', groupsForTest, '8');
+
+    const state = {
+      selectedSpeciesGroup: '9',
+      enabledSpeciesGroups: groupsForTest,
+      groupMeta: groupsForTest[1],
+      groupLists: normaliserArtsgruppeLister('9', { activities: activitiesJson }),
+      observations: [],
+      currentResults: [],
+      activeIndex: -1,
+      selectedSpecies: { taxonId: 100999, taxonName: 'nordpadde', speciesGroupId: '9' },
+      currentPlaceName: '',
+      currentPlaceId: null,
+      currentPlaceCoords: null,
+      currentPosition: { lat: 60.54, lon: 4.94 },
+    };
+
+    await preloadSpeciesGroupLists(['8', '9', '1']);
+
+    const refreshSites = (gid) => {
+      const onlyMine = String(gid) !== '8';
+      state.currentAoSites = setAoSiteSuggestions(
+        allSites,
+        state.currentPosition,
+        dom.aoSitesDropdown,
+        dom.aoSitesEl,
+        dom.placeInput,
+        vi.fn(),
+        1000,
+        'standard',
+        onlyMine
+      );
+      dom.privateSiteNotice.style.display = onlyMine ? 'block' : 'none';
+    };
+    refreshSites('9');
+    expect(state.currentAoSites.map((s) => s.name)).toEqual(['Min hage']);
+    expect(dom.privateSiteNotice.style.display).toBe('block');
+
+    const switched = [];
+    const onSwitchListener = (e) => switched.push(e.detail?.groupId);
+    const onGroupsChanged = () => {
+      const activeGroupIds = getActiveSearchGroupIds(state.selectedSpeciesGroup, state.enabledSpeciesGroups);
+      const currentGid = String(state.selectedSpeciesGroup || '8').trim();
+      if (activeGroupIds.length > 0 && !activeGroupIds.includes(currentGid)) {
+        const selGid = String(state.selectedSpecies?.speciesGroupId || '');
+        if (state.selectedSpecies && (!selGid || !activeGroupIds.includes(selGid))) {
+          state.selectedSpecies = null;
+          dom.input.value = '';
+        }
+        byttAktivArtsgruppe(activeGroupIds[0], state, dom, {
+          commitFn: vi.fn(),
+          updateSectionStates: () => updateSectionStates(state, dom),
+          afterSwitch: (gid) => refreshSites(gid),
+        });
+      }
+    };
+
+    document.addEventListener('speciesgroup:switched', onSwitchListener);
+    document.addEventListener('species-groups:changed', onGroupsChanged);
+    try {
+      // Fjern '9' -> står att med ['8', '1'] -> byter til '8' og viser grøne lokalitetar
+      toggleCheckedSpeciesGroup('9', groupsForTest, '9');
+      expect(state.selectedSpeciesGroup).toBe('8');
+      expect(state.selectedSpecies).toBeNull();
+      expect(dom.input.value).toBe('');
+      expect(dom.privateSiteNotice.style.display).toBe('none');
+      expect(state.currentAoSites.map((s) => s.name)).toEqual(['Herdla', 'Min hage']);
+      expect(dom.aoSitesDropdown.textContent).toContain('Herdla');
+
+      // Fjern òg '1' -> berre '8' att -> held fram på '8' med grøne lokalitetar
+      toggleCheckedSpeciesGroup('1', groupsForTest, '8');
+      expect(state.selectedSpeciesGroup).toBe('8');
+      expect(switched).toEqual(['8']);
+      expect(dom.aoSitesDropdown.textContent).toContain('Herdla');
+    } finally {
+      document.removeEventListener('species-groups:changed', onGroupsChanged);
+      document.removeEventListener('speciesgroup:switched', onSwitchListener);
+    }
   });
 });

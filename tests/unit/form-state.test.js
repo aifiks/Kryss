@@ -3,7 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../../public/js/rarity.js', () => ({ checkRarity: vi.fn() }));
 import fs from 'node:fs';
 import path from 'node:path';
-import { updateSectionStates, bindLockedSpeciesSearchPrompt } from '../../public/js/form-state.js';
+import {
+  updateSectionStates,
+  bindLockedSpeciesSearchPrompt,
+  showPickLocationFirstDialog,
+  savePendingSpeciesDraft,
+  consumePendingSpeciesDraft,
+  applyPendingSpeciesDraft,
+} from '../../public/js/form-state.js';
 
 function skjema() {
   document.body.innerHTML = `<fieldset><input id="search"><input id="count" value="1">
@@ -73,29 +80,44 @@ describe('progressiv registrering', () => {
     expect(dom.discoveryMethodSelect.disabled).toBe(false);
   });
 
-  it('beheld vald art når grøn lokalitet blir avvald til fordel for ny privat lokalitet', () => {
+  it('tillèt artssøk og utfylling av tal/alder/kjønn/aktivitet før lokalitet er vald, og held arten ved avval av grøn lokalitet', () => {
     const dom = skjema();
     const state = {
       observations: [],
-      selectedSpecies: { taxonName: 'Havpadde', speciesGroupId: '14' },
-      _preserveSpeciesWithoutLocation: true,
+      selectedSpecies: null,
     };
     dom.placeInput.value = '';
+    updateSectionStates(state, dom);
+    expect(dom.input.disabled).toBe(false);
+    expect(dom.sectionObservasjon.classList.contains('dimmed')).toBe(false);
+    expect(dom.sectionObservasjon.dataset.registrationState).toBe('species');
+    expect(dom.ageSelect.disabled).toBe(true);
+    expect(dom.genderSelect.disabled).toBe(true);
+    expect(dom.activitySelect.disabled).toBe(true);
+
+    state.selectedSpecies = { taxonName: 'Havpadde', speciesGroupId: '14' };
+    state._preserveSpeciesWithoutLocation = true;
     dom.input.value = 'Havpadde';
     updateSectionStates(state, dom);
     expect(state.selectedSpecies).not.toBeNull();
     expect(dom.input.value).toBe('Havpadde');
-    expect(dom.input.disabled).toBe(true);
-    expect(dom.activitySelect.disabled).toBe(true);
+    expect(dom.input.disabled).toBe(false);
+    expect(dom.sectionObservasjon.dataset.registrationState).toBe('location');
+    expect(dom.countInput.disabled).toBe(false);
+    expect(dom.ageSelect.disabled).toBe(false);
+    expect(dom.genderSelect.disabled).toBe(false);
+    expect(dom.activitySelect.disabled).toBe(false);
+    expect(dom.activitySubmitBtn.disabled).toBe(false);
 
     dom.placeInput.value = 'Min brygge';
     updateSectionStates(state, dom);
     expect(state._preserveSpeciesWithoutLocation).toBeUndefined();
     expect(dom.input.disabled).toBe(false);
+    expect(dom.sectionObservasjon.dataset.registrationState).toBe('ready');
     expect(dom.activitySelect.disabled).toBe(false);
   });
 
-  it('viser OK-vindauge når ingen lokalitet er vald og brukaren trykkjer i søkjefeltet for art', () => {
+  it('opnar ikkje varselvindauge ved trykk i søkjefeltet før lokalitet er vald, men viser varsel når showPickLocationFirstDialog blir kalla', () => {
     document.body.innerHTML = `
       <input id="place" value="" />
       <fieldset class="section-observasjon">
@@ -126,14 +148,16 @@ describe('progressiv registrering', () => {
     updateSectionStates(state, dom);
     bindLockedSpeciesSearchPrompt(dom);
 
-    expect(dom.input.disabled).toBe(true);
+    expect(dom.input.disabled).toBe(false);
     const wrap = dom.input.closest('.input-wrap');
     wrap.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(document.getElementById('pick-location-first-modal')).toBeNull();
 
+    showPickLocationFirstDialog();
     const modal = document.getElementById('pick-location-first-modal');
     expect(modal).not.toBeNull();
     expect(modal.textContent).toContain('Vel lokalitet fyrst');
-    expect(modal.textContent).toContain('Du må velja lokalitet fyrst, før du søkjer etter art.');
+    expect(modal.textContent).toContain('Du må velja lokalitet fyrst, før du lagrar observasjonen.');
 
     // Bakgrunnsklikk lukkar ikkje — må trykkja OK
     modal.click();
@@ -141,12 +165,45 @@ describe('progressiv registrering', () => {
 
     document.getElementById('pick-location-first-modal-ok-btn').click();
     expect(document.getElementById('pick-location-first-modal')).toBeNull();
+  });
 
-    // Når lokalitet ER vald, skal trykk på feltet ikkje opna varselvindauge
-    dom.placeInput.value = 'Herdla';
-    updateSectionStates(state, dom);
-    wrap.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-    expect(document.getElementById('pick-location-first-modal')).toBeNull();
+  it('tek vare på artsutkast og feltdetaljar over navigering til kartet', () => {
+    sessionStorage.clear();
+    const dom = skjema();
+    dom.ageSelect.innerHTML = '<option value="">Vel</option><option value="1K">1K</option>';
+    dom.genderSelect.innerHTML = '<option value="">Vel</option><option value="Hann">Hann</option>';
+    dom.activitySelect.innerHTML = '<option value="23" data-canonical-label="Stasjonær">Stasjonær</option><option value="52" data-canonical-label="Sang/spill">Sang/spill</option>';
+    dom.placeInput.value = '';
+
+    const stateBefore = {
+      selectedSpeciesGroup: '8',
+      selectedSpecies: { taxonId: 4221, taxonName: 'Svarttrost', nynorsk: 'svarttrast', speciesGroupId: '8' },
+    };
+    dom.input.value = 'svarttrast';
+    dom.countInput.value = '3';
+    dom.ageSelect.value = '1K';
+    dom.genderSelect.value = 'Hann';
+    dom.activitySelect.value = '52';
+
+    savePendingSpeciesDraft(stateBefore, dom);
+    const draft = consumePendingSpeciesDraft();
+    expect(draft).not.toBeNull();
+    expect(consumePendingSpeciesDraft()).toBeNull();
+
+    const freshDom = skjema();
+    freshDom.ageSelect.innerHTML = '<option value="">Vel</option><option value="1K">1K</option>';
+    freshDom.genderSelect.innerHTML = '<option value="">Vel</option><option value="Hann">Hann</option>';
+    freshDom.activitySelect.innerHTML = '<option value="23" data-canonical-label="Stasjonær">Stasjonær</option><option value="52" data-canonical-label="Sang/spill">Sang/spill</option>';
+    freshDom.placeInput.value = 'Herdla';
+    const stateAfter = { observations: [], selectedSpecies: null, selectedSpeciesGroup: '8' };
+
+    expect(applyPendingSpeciesDraft(draft, stateAfter, freshDom)).toBe(true);
+    expect(stateAfter.selectedSpecies?.taxonId).toBe(4221);
+    expect(freshDom.input.value).toBe('svarttrast');
+    expect(freshDom.countInput.value).toBe('3');
+    expect(freshDom.ageSelect.value).toBe('1K');
+    expect(freshDom.genderSelect.value).toBe('Hann');
+    expect(freshDom.activitySelect.value).toBe('52');
   });
 
   it('viser OK-vindauge i både main.js og arter.js når grøn lokalitet blir valt bort ved byte til annan artsgruppe enn fugl', () => {

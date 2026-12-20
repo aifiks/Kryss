@@ -9,7 +9,7 @@ import { toLocalISOString } from './utils.js';
 import { resolveVisitIdForNewObservation, getVisitTimeSpan, isVisitLocked, visitExists } from './visits.js';
 import { celebrateRareFind } from './celebrate.js';
 import { lagretProsjekt } from './project-picker.js';
-import { isValidPairCount } from './form-state.js';
+import { isValidPairCount, showPickLocationFirstDialog } from './form-state.js';
 import { initRullehint, oppdaterRullehint } from './pill-rullehint.js';
 import { initPillSortering } from './pill-sortering.js';
 import { getCachedPrivateSites } from './api.js';
@@ -125,8 +125,7 @@ function utkastSignatur(state, dom) {
 export function commitObservation(state, dom, callbacks) {
   const place = (dom.placeInput && dom.placeInput.value.trim()) || state.currentPlaceName.trim();
   if (!place) {
-    showToast(t('observations.validation.place'));
-    if (dom.placeInput) dom.placeInput.focus();
+    showPickLocationFirstDialog();
     return;
   }
   if (!state.selectedSpecies) {

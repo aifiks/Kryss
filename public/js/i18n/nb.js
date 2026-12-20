@@ -724,7 +724,7 @@ export default {
   'index.search_placeholder': 'Skriv artsnavn her …',
   'index.search_placeholder_locked': 'Velg lokasjon først ↑',
   'index.pick_location_first_title': 'Velg lokalitet først',
-  'index.pick_location_first_body': 'Du må velge lokalitet først, før du søker etter art.',
+  'index.pick_location_first_body': 'Du må velge lokalitet først, før du lagrer observasjonen.',
   'index.search_placeholder_mammals': 'Skriv pattedyrart her …',
   'index.results_aria': 'Arter',
   'index.show_subtaxa': 'Vis underarter',
