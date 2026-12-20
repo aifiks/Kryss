@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.29.0] - 2026-12-20
+### Lagt til
+- **Utvida taleregistrering med eigen KI-assistent:** Støtte for Copilot, Gemini og iPhone Snarvegar via djup lenkje (/#import?...), tydeleg skild frå lokal offline-tale. Validerer lokalt mot fortløpande nedlasta og offline-bufra lokalitetar etter Artsobservasjoner sine reglar for alle ti artsgrupper (inkludert gyldige private lokalitetar for fuglar), ber alltid om stadfesting før lagring, og støttar automatisk strukturert retur eller trygg Del/Kopier-fallback ved manglar og tvetydigheit.
+
 ## [0.28.1] - 2026-12-20
 ### Retta
 - **Søkefelt ved fleirval av artsgrupper:** Viser «Skriv inn namn på art» i søkjefeltet når meir enn éi artsgruppe er vald, i staden for gruppespesifikk hjelpetekst som t.d. pattedyr eller amfibium og reptil.

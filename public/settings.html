@@ -345,6 +345,27 @@
         <div id="speech-learning-pairs-list" style="display:none;margin-top:10px;flex-direction:column;gap:6px;"></div>
       </section>
 
+      <section id="ki-tale-settings" class="whisper-box" aria-labelledby="ki-tale-settings-heading">
+        <div class="whisper-header" style="margin-bottom:8px;">
+          <h3 id="ki-tale-settings-heading" class="whisper-heading" data-i18n="settings.ki_tale.heading">Utvida taleregistrering med eigen KI-assistent</h3>
+        </div>
+        <p style="margin:0 0 12px 0;font-size:0.86em;line-height:1.45;color:var(--muted,#94a3b8);" data-i18n="settings.ki_tale.desc">
+          Bruk din eigen KI-assistent på iPhone eller Android (Copilot, Gemini, iPhone Snarvegar) til å fylla ut komplette observasjonar via djup lenkje – heilt skilt frå den lokale offline-talegjenkjenninga over og utan KI-kostnad for Kryss.
+        </p>
+        <div class="settings-row" style="border-top:none;padding-top:0;margin-bottom:10px;gap:12px;">
+          <label for="ki-tale-auto-return" class="settings-label" style="flex:1 1 auto;min-width:0;" data-i18n="settings.ki_tale.auto_return">Automatisk retur ved manglar eller tvetydigheit</label>
+          <label class="switch" style="flex:0 0 auto;">
+            <input type="checkbox" id="ki-tale-auto-return" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <a href="/#ki-oppsett" id="ki-tale-open-setup-link" class="whisper-btn-primary" style="display:inline-flex;align-items:center;min-height:44px;text-decoration:none;color:#ffffff;" data-i18n="settings.ki_tale.open_setup">
+            Opna oppsett og instruksjonar i Kryss
+          </a>
+        </div>
+      </section>
+
       <div class="settings-row" id="language-setting-row" style="flex-direction: column; align-items: flex-start; gap: 10px; display: flex;">
         <span class="settings-label" data-i18n="settings.language.label">Språk</span>
         <div class="theme-seg" id="lang-seg" role="radiogroup" aria-label="Språk" data-i18n-attr="aria-label:settings.language.label"></div>
@@ -823,6 +844,26 @@
       taleCb.addEventListener('change', () => {
         localStorage.setItem('taleKommandoer_v1', taleCb.checked ? '1' : '0');
       });
+
+      // Utvida taleregistrering via eigen KI-assistent (skilt frå lokal offline-tale)
+      const kiAutoReturnCb = document.getElementById('ki-tale-auto-return');
+      if (kiAutoReturnCb) {
+        try {
+          const prefs = JSON.parse(localStorage.getItem('ki_assistant_prefs_v1') || '{}');
+          kiAutoReturnCb.checked = prefs.autoReturn !== false;
+        } catch {
+          kiAutoReturnCb.checked = true;
+        }
+        kiAutoReturnCb.addEventListener('change', () => {
+          try {
+            const prev = JSON.parse(localStorage.getItem('ki_assistant_prefs_v1') || '{}');
+            localStorage.setItem('ki_assistant_prefs_v1', JSON.stringify({
+              ...prev,
+              autoReturn: kiAutoReturnCb.checked,
+            }));
+          } catch { /* ignorer */ }
+        });
+      }
 
       // Rund klokkeslett ved feltregistrering til nærmeste 5 minutter
       const roundTime5Cb = document.getElementById('round-time-5');

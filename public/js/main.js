@@ -82,6 +82,7 @@ import { initArtsgruppeVelger } from './species-group-nav.js';
 import { getActiveSearchGroupIds } from './species-group-prefs.js';
 import { initModalTastatur } from './modal-tastatur.js';
 import { initTale } from './tale.js';
+import { initKiTaleImport } from './ki-tale-ui.js';
 import { initAoStatus } from './ao-status.js';
 import { aktiveEmner } from './push-varsel.js';
 import { initFeltLayout } from './felt-layout.js';
@@ -2116,6 +2117,41 @@ async function init() {
           return { ...site, distanceKm: Math.hypot(dLat, dLon) };
         })
         .sort((a, b) => (a?.distanceKm ?? Infinity) - (b?.distanceKm ?? Infinity));
+    },
+  });
+  // Utvida taleregistrering via ekstern KI-assistent (Copilot / Gemini / Snarvegar), se ki-tale-ui.js
+  initKiTaleImport({
+    state: appState,
+    dom,
+    getSpeciesGroup: () => appState.selectedSpeciesGroup || '8',
+    byttGruppe: (newGroupId) => callbacks.onSpeciesGroupSwitch(newGroupId),
+    oppdaterSkjema: () => updateSectionStates(appState, dom),
+    registrerObservasjon: commitFromActivity,
+    varsle: showToast,
+    velgArt: (item) => {
+      if (!item) return;
+      appState.currentResults = [item];
+      appState.activeIndex = 0;
+      chooseItem(0, appState, dom, callbacks);
+    },
+    velgLokalitet: (site) => {
+      if (!site || !site.name) return;
+      appState.suppressAutoKbOnSiteSelect = true;
+      try {
+        makeSetCurrentPlaceAndUpdate()(site.name, site.id ?? null, Boolean(site.isMine), site);
+      } finally {
+        appState.suppressAutoKbOnSiteSelect = false;
+      }
+    },
+    hentLokaliteter: async () => {
+      const offlineSites = await getAllOfflineLocations().catch(() => []);
+      return [
+        ...(appState.currentAoSites || []),
+        ...(appState.unfilteredAoSites || []),
+        ...(appState.lastBboxSites || []),
+        ...(getCachedPrivateSites() || []),
+        ...(Array.isArray(offlineSites) ? offlineSites : []),
+      ];
     },
   });
   oppdaterVarselBjelle();
