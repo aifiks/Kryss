@@ -47,12 +47,6 @@
             localStorage.setItem('activeSpeciesGroup_v1', '8');
             return;
           }
-          var hashRaw = (window.location.hash || '').replace(/^#/, '');
-          var hasKiImport = /^(?:\/)?(?:import|ki-import|ki)(?:\/)?(?:\?|$)/i.test(hashRaw) ||
-            params.get('import') === '1' || params.get('import') === 'true' ||
-            params.get('ki') === '1' || params.get('ki') === 'true' ||
-            params.get('ki_import') === '1';
-          if (hasKiImport) return;
           var saved = (localStorage.getItem('activeSpeciesGroup_v1') || '').trim();
           if (saved && saved !== '8' && /^\d+$/.test(saved)) {
             window.location.replace('/arter.html?gruppe=' + encodeURIComponent(saved));
@@ -214,7 +208,6 @@
                      tre hoder, ikke 👥, som allerede betyr «Medobservatører» i ②.
                      id-en beholdes: main.js og inline-scriptet over sperrer den i
                      offline-modus. -->
-                <button type="button" id="ki-tale-nav-btn"><span class="header-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg></span><span data-i18n="ki_tale.menu_item">KI-assistent (tale)</span></button>
                 <a href="/fellestur.html" id="fellestur-header-btn" class="alltid-i-meny"><span class="header-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg></span><span data-i18n="main.nav.fellestur">Fellestur</span></a>
                 <a href="/varsler.html" class="varsler-meny-lenke"><span class="header-menu-icon" aria-hidden="true" id="varsler-meny-ikon">🔕</span><span data-i18n="index.varsler_link">Varsler</span></a>
                 <a href="/help.html"><span class="header-menu-icon" aria-hidden="true">📖</span><span data-i18n="index.help_link">Hjelp</span></a>
@@ -694,7 +687,7 @@
       // Versjonert URL: Cloudflare overstyrer origin sin max-age=300 med 4 timer, så
       // en endret /sw.js kan bli liggende i edge-cachen og aldri nå installerte apper.
       // Bruk inline versjon her: /js/version.js kan selv være cachet i gammel versjon.
-      const VERSION = '0.29.0';
+      const VERSION = '0.28.2';
       if ('serviceWorker' in navigator) {
         const hadController = Boolean(navigator.serviceWorker.controller);
         navigator.serviceWorker.register(`/sw.js?v=${VERSION}`, { updateViaCache: 'none' }).catch(() => {});

@@ -1531,7 +1531,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(sheetBody.querySelector('a[href="/vilkar.html"]')).toBeNull();
     expect(sheetBody.querySelector('a[href="/changelog.html"]')).toBeNull();
 
-    // Sortert frå botnen til toppen: 1. Innstillingar, 2. KI-assistent (tale) (knapp, ingen href), 3. Artsobservasjoner, 4. AO-konto, 5. Varsel, 6. Start omvising (knapp, ingen href), 7. Hjelp, 8. Om
+    // Sortert frå botnen til toppen: 1. Innstillingar, 2. Artsobservasjoner, 3. AO-konto, 4. Varsel, 5. Start omvising (knapp, ingen href), 6. Hjelp, 7. Om
     const menuItems = Array.from(sheetBody.querySelectorAll('.felt-option-btn'));
     expect(menuItems.map((el) => el.getAttribute('href'))).toEqual([
       '/om.html',
@@ -1540,7 +1540,6 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       '/varsler.html',
       '/profil.html',
       '/artsobservasjoner.html',
-      null,
       '/settings.html',
     ]);
     expect(menuItems.every((item) => item.querySelector('.felt-option-icon svg, .felt-option-icon img') !== null)).toBe(true);
@@ -1554,17 +1553,6 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     tourBtn.click();
     document.removeEventListener('kryss:start-tour', tourStart);
     expect(tourStart).toHaveBeenCalledTimes(1);
-    expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(true);
-    nav.querySelector('[data-felt-nav="menu"]').click();
-
-    // «KI-assistent (tale)» lukkar arket og sender hendinga som ki-tale-ui.js lyttar på
-    const kiBtn = sheetBody.querySelector('#felt-m-ki-tale');
-    expect(kiBtn).not.toBeNull();
-    const kiOpen = vi.fn();
-    document.addEventListener('kryss:open-ki-tale', kiOpen);
-    kiBtn.click();
-    document.removeEventListener('kryss:open-ki-tale', kiOpen);
-    expect(kiOpen).toHaveBeenCalledTimes(1);
     expect(document.getElementById('felt-sheet-backdrop').hidden).toBe(true);
     nav.querySelector('[data-felt-nav="menu"]').click();
 

@@ -1,8 +1,10 @@
 # Endringslogg – Kryss
 
-## [0.29.0] - 2026-12-20
+## [0.28.2] - 2026-12-20
 ### Lagt til
-- **Utvida taleregistrering med eigen KI-assistent:** Støtte for Copilot, Gemini og iPhone Snarvegar via djup lenkje (/#import?...), tydeleg skild frå lokal offline-tale. Validerer lokalt mot fortløpande nedlasta og offline-bufra lokalitetar etter Artsobservasjoner sine reglar for alle ti artsgrupper (inkludert gyldige private lokalitetar for fuglar), ber alltid om stadfesting før lagring, og støttar automatisk strukturert retur eller trygg Del/Kopier-fallback ved manglar og tvetydigheit.
+- **Mikrofonveljar og sanntids lydnivå:** La til val av mikrofon (Auto innebygd, Standard eller spesifikk eining) i Innstillingar og ein sanntids lydnivåindikator under taleopptak som viser reelt lydsignal frå mikrofonen.
+### Retta
+- **Stabilt lydopptak med Bluetooth i bil:** Deaktiverte WebRTC-prosessering ved mikrofonopptak, prioriterte innebygd telefonmikrofon framfor Bluetooth handsfree/SCO, brukte standard samplingsfrekvens med nedsampling til 16 kHz i JavaScript og la inn automatisk byte éin gong til reservemikrofon dersom lydstraumen er daud.
 
 ## [0.28.1] - 2026-12-20
 ### Retta

@@ -253,4 +253,91 @@ describe('whisper-settings-ui (Offline taleattkjenning)', () => {
     expect(workerDiagEl.textContent).toContain('#2: transcribing… (gjenbrukt)');
     expect(workerDiagEl.textContent).toContain('#1: 420 ms (ny)');
   });
+
+  it('viser mikrofonveljar med Auto innebygd, Standard og funne mikrofonar, og lagrar valet lokalt', async () => {
+    const stopSpy = vi.fn();
+    let granted = false;
+    const enumerateDevices = vi.fn(async () => {
+      if (!granted) {
+        return [{ kind: 'audioinput', deviceId: '', label: '' }];
+      }
+      return [
+        { kind: 'audioinput', deviceId: 'default', label: 'Default' },
+        { kind: 'audioinput', deviceId: 'bt-1', label: 'Volvo Hands-Free' },
+        { kind: 'audioinput', deviceId: 'spk-1', label: 'Speakerphone' },
+      ];
+    });
+    const getUserMedia = vi.fn(async () => {
+      granted = true;
+      return {
+        getTracks: () => [{ stop: stopSpy }],
+        getAudioTracks: () => [{ stop: stopSpy }],
+      };
+    });
+
+    vi.stubGlobal('navigator', {
+      mediaDevices: {
+        enumerateDevices,
+        getUserMedia,
+      },
+    });
+
+    document.body.innerHTML = `
+      <input type="checkbox" id="tale-kommandoer" />
+      <section id="whisper-settings-section">
+        <span id="whisper-status-badge" data-status="not_downloaded">
+          <span id="whisper-status-text"></span>
+        </span>
+        <div id="whisper-size-info"></div>
+        <div id="whisper-models-list"></div>
+        <div id="whisper-error-box"></div>
+        <div id="whisper-mic-setting">
+          <select id="whisper-mic-select"></select>
+          <button type="button" id="whisper-mic-refresh-btn"></button>
+          <p id="whisper-mic-status"></p>
+        </div>
+      </section>
+    `;
+
+    initWhisperSettingsUI(document);
+    await new Promise((r) => setTimeout(r, 15));
+
+    const select = document.getElementById('whisper-mic-select');
+    const refreshBtn = document.getElementById('whisper-mic-refresh-btn');
+    const statusEl = document.getElementById('whisper-mic-status');
+
+    // Standardval er auto_internal
+    expect(select.value).toBe('auto_internal');
+    expect(select.options.length).toBe(2);
+
+    // Klikk «Finn mikrofonar» -> ber om løyve, slepp sporet straks, og listar namngitte einingar
+    refreshBtn.click();
+    await new Promise((r) => setTimeout(r, 20));
+
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    expect(stopSpy).toHaveBeenCalledTimes(1);
+    expect(select.options.length).toBe(4);
+    // Innebygd mikrofon kjem før Bluetooth i lista
+    expect(select.options[2].textContent).toBe('Speakerphone');
+    expect(select.options[3].textContent).toBe('Volvo Hands-Free');
+    expect(statusEl.textContent).toContain('2');
+
+    // Vel spesifikk mikrofon og sjekk at ho blir lagra i localStorage
+    select.value = 'device:spk-1';
+    select.dispatchEvent(new Event('change'));
+    expect(JSON.parse(store.kryss_mic_preference_v1)).toEqual({
+      mode: 'device',
+      deviceId: 'spk-1',
+      label: 'Speakerphone',
+    });
+
+    // Vel Standard (systemval)
+    select.value = 'default';
+    select.dispatchEvent(new Event('change'));
+    expect(JSON.parse(store.kryss_mic_preference_v1)).toEqual({
+      mode: 'default',
+      deviceId: '',
+      label: '',
+    });
+  });
 });

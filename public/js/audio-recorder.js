@@ -1,18 +1,34 @@
 /**
  * audio-recorder.js — Lydopptak og resampling til 16 kHz mono Float32Array for NB-Whisper.
  *
- * Håndterer mikrofontilgang via getUserMedia, opptak med trygg opprydding av
- * mediespor, dekoding via AudioContext og resampling til 16000 Hz mono PCM.
- * Validerer varighet og lydnivå slik at stillhet eller altfor korte opptak
- * gir tydelige, strukturerte feilkoder til UI.
+ * Handterer mikrofontilgang via getUserMedia med deaktivert WebRTC-prosessering
+ * (echoCancellation/noiseSuppression/autoGainControl = false) slik at Android held
+ * seg i vanleg opptaksmodus i staden for Bluetooth handsfree/SCO-samtalemodus.
+ * Prioriterer innebygd mikrofon med `ideal` deviceId, overvakar lydnivået (RMS)
+ * i sanntid, prøver automatisk neste lydinngang éin gong ved daud lydstraum,
+ * og ryddar opp mediespor og AudioContext etter kvart opptak.
  */
 
 export const WHISPER_SAMPLE_RATE = 16000;
 export const DEFAULT_MIN_DURATION_SEC = 0.25;
 export const DEFAULT_MAX_DURATION_SEC = 12;
 export const DEFAULT_SILENCE_RMS_THRESHOLD = 0.0015;
+export const DEAD_STREAM_CHECK_MS = 500;
+export const DEAD_STREAM_EPSILON = 1e-6;
 
-const BLUETOOTH_OR_HANDSFREE_RE = /\bbluetooth\b|hands[\s-]?free|handsfree|\bhfp\b|\bsco\b|airpods|galaxy\s*buds|\bbuds\b|earbuds|earphones|carplay|android\s*auto|\bmy\s*car\b|\bcar\s*(?:audio|kit|bt|handsfree|multimedia|system)\b|\buconnect\b|\bmercedes\b|\bvolvo\b|\btoyota\b|\btesla\b|\bvolkswagen\b|\bvw\b|\bskoda\b|\baudi\b|\bbmw\b|\bford\s*sync\b|\bhyundai\b|\bkia\b|\bnissan\b|\bpolestar\b/i;
+export const MIC_PREF_KEY = 'kryss_mic_preference_v1';
+export const MIC_MODE_AUTO_INTERNAL = 'auto_internal';
+export const MIC_MODE_DEFAULT = 'default';
+export const MIC_MODE_DEVICE = 'device';
+
+export const RAW_AUDIO_CONSTRAINTS = Object.freeze({
+    echoCancellation: false,
+    noiseSuppression: false,
+    autoGainControl: false,
+});
+
+const STRICT_BT_HANDSFREE_RE = /\bbluetooth\b|hands[\s-]?free|handsfree|\bhfp\b|\bsco\b|\bcommunications\b|airpods|galaxy\s*buds|\bbuds\b|earbuds|earphones|carplay|android\s*auto|\bmy\s*car\b|\bcar\s*(?:audio|kit|bt|handsfree|multimedia|system)\b|\buconnect\b|\bmercedes\b|\bvolvo\b|\btoyota\b|\btesla\b|\bvolkswagen\b|\bvw\b|\bskoda\b|\baudi\b|\bbmw\b|\bford\s*sync\b|\bhyundai\b|\bkia\b|\bnissan\b|\bpolestar\b/i;
+const GENERIC_HEADSET_RE = /\bheadset\b/i;
 const EXTERNAL_NON_BT_RE = /\busb\b|\bexternal\b|\bekstern\b|\bwired\b|\bkablet\b|\bkabel\b|\bheadset\b|\bheadphone/i;
 const STRONG_INTERNAL_MIC_RE = /speakerphone|built[\s-]?in|innebygd|\binternal\b|\bintern\b|iphone|ipad|høyttalertelefon|høgtalartelefon|telefonmikrofon|phone\s*mic|handset|camcorder|bottom\s*mic|front\s*mic|back\s*mic/i;
 const PREFERRED_INTERNAL_MIC_RE = /speakerphone|built[\s-]?in|innebygd|\binternal\b|\bintern\b|iphone|ipad|høyttalertelefon|høgtalartelefon/i;
@@ -20,7 +36,8 @@ const EARPIECE_MIC_RE = /\bearpiece\b|\børestykke\b|\bøyretelefon\b/i;
 const WIRED_HEADSET_RE = /\bwired\b|\bkablet\b|\bkabel\b/i;
 
 /**
- * Sjekkar om eit lydinngangsnamn ser ut som Bluetooth/handsfree i bil eller trådlaust headset.
+ * Sjekkar om eit lydinngangsnamn bør unngåast når innebygd mikrofon er tilgjengeleg
+ * (Bluetooth, handsfree/HFP/SCO, communications eller trådlaust headset).
  *
  * @param {string} label
  * @returns {boolean}
@@ -28,7 +45,163 @@ const WIRED_HEADSET_RE = /\bwired\b|\bkablet\b|\bkabel\b/i;
 export function isBluetoothOrHandsfreeLabel(label) {
     const clean = String(label || '').trim();
     if (!clean) return false;
-    return BLUETOOTH_OR_HANDSFREE_RE.test(clean);
+    if (STRICT_BT_HANDSFREE_RE.test(clean)) return true;
+    if (GENERIC_HEADSET_RE.test(clean) && !WIRED_HEADSET_RE.test(clean)) {
+        return true;
+    }
+    return false;
+}
+
+/**
+ * Sjekkar om eit lydinngangsnamn tydeleg er telefonen/nettbrettet sin innebygde mikrofon.
+ *
+ * @param {string} label
+ * @returns {boolean}
+ */
+export function isInternalMicrophoneLabel(label) {
+    const clean = String(label || '').trim();
+    if (!clean) return false;
+    if (isBluetoothOrHandsfreeLabel(clean) || EXTERNAL_NON_BT_RE.test(clean)) {
+        return false;
+    }
+    return STRONG_INTERNAL_MIC_RE.test(clean) || EARPIECE_MIC_RE.test(clean);
+}
+
+/**
+ * Byggjer getUserMedia audio-constraints med deaktivert WebRTC-prosessering
+ * og valfri `deviceId` (med `ideal` som standard, slik at opptaket ikkje krasjar
+ * dersom eininga blir fråkopla).
+ *
+ * @param {string|null} [deviceId=null]
+ * @param {{ exact?: boolean, disableProcessing?: boolean }} [options]
+ * @returns {{ audio: boolean | MediaTrackConstraints }}
+ */
+export function buildAudioConstraints(deviceId = null, options = {}) {
+    const exact = Boolean(options.exact);
+    const disableProcessing = options.disableProcessing !== false;
+    const cleanId = typeof deviceId === 'string' ? deviceId.trim() : '';
+
+    if (!disableProcessing) {
+        if (cleanId) {
+            return {
+                audio: {
+                    deviceId: exact ? { exact: cleanId } : { ideal: cleanId },
+                },
+            };
+        }
+        return { audio: true };
+    }
+
+    const audio = { ...RAW_AUDIO_CONSTRAINTS };
+    if (cleanId) {
+        audio.deviceId = exact ? { exact: cleanId } : { ideal: cleanId };
+    }
+    return { audio };
+}
+
+/**
+ * Normaliserer lagra eller innsendt mikrofonval.
+ *
+ * @param {unknown} raw
+ * @returns {{ mode: 'auto_internal' | 'default' | 'device', deviceId: string, label: string }}
+ */
+function normalizeMicrophonePreference(raw) {
+    if (!raw) {
+        return { mode: MIC_MODE_AUTO_INTERNAL, deviceId: '', label: '' };
+    }
+    if (typeof raw === 'string') {
+        const trimmed = raw.trim();
+        if (!trimmed || trimmed === MIC_MODE_AUTO_INTERNAL) {
+            return { mode: MIC_MODE_AUTO_INTERNAL, deviceId: '', label: '' };
+        }
+        if (trimmed === MIC_MODE_DEFAULT) {
+            return { mode: MIC_MODE_DEFAULT, deviceId: '', label: '' };
+        }
+        try {
+            const parsed = JSON.parse(trimmed);
+            if (parsed && typeof parsed === 'object') {
+                return normalizeMicrophonePreference(parsed);
+            }
+        } catch {
+            // Ikkje JSON — behandla som direkte deviceId
+        }
+        return { mode: MIC_MODE_DEVICE, deviceId: trimmed, label: '' };
+    }
+    if (typeof raw === 'object') {
+        const mode = raw.mode === MIC_MODE_DEFAULT
+            ? MIC_MODE_DEFAULT
+            : (raw.mode === MIC_MODE_DEVICE ? MIC_MODE_DEVICE : MIC_MODE_AUTO_INTERNAL);
+        const deviceId = typeof raw.deviceId === 'string' ? raw.deviceId.trim() : '';
+        const label = typeof raw.label === 'string' ? raw.label.trim() : '';
+        if (mode === MIC_MODE_DEVICE && !deviceId) {
+            return { mode: MIC_MODE_AUTO_INTERNAL, deviceId: '', label: '' };
+        }
+        return { mode, deviceId: mode === MIC_MODE_DEVICE ? deviceId : '', label: mode === MIC_MODE_DEVICE ? label : '' };
+    }
+    return { mode: MIC_MODE_AUTO_INTERNAL, deviceId: '', label: '' };
+}
+
+/**
+ * Les brukaren sitt lagra mikrofonval frå localStorage.
+ * Standard er «Auto innebygd» (unngår Bluetooth handsfree i bil).
+ *
+ * @returns {{ mode: 'auto_internal' | 'default' | 'device', deviceId: string, label: string }}
+ */
+export function getMicrophonePreference() {
+    try {
+        if (typeof globalThis.localStorage === 'undefined') {
+            return { mode: MIC_MODE_AUTO_INTERNAL, deviceId: '', label: '' };
+        }
+        const raw = globalThis.localStorage.getItem(MIC_PREF_KEY);
+        return normalizeMicrophonePreference(raw);
+    } catch {
+        return { mode: MIC_MODE_AUTO_INTERNAL, deviceId: '', label: '' };
+    }
+}
+
+/**
+ * Lagrar brukaren sitt mikrofonval i localStorage.
+ *
+ * @param {string | { mode?: string, deviceId?: string, label?: string }} pref
+ * @returns {{ mode: 'auto_internal' | 'default' | 'device', deviceId: string, label: string }}
+ */
+export function setMicrophonePreference(pref) {
+    const normalized = normalizeMicrophonePreference(pref);
+    try {
+        if (typeof globalThis.localStorage !== 'undefined') {
+            globalThis.localStorage.setItem(MIC_PREF_KEY, JSON.stringify(normalized));
+        }
+    } catch {
+        // Ignorer lagringsfeil
+    }
+    return normalized;
+}
+
+/**
+ * Scorer ein lydinngang for «Auto innebygd»-prioritering.
+ *
+ * @param {{ deviceId?: string, label?: string }} dev
+ * @param {boolean} hasAvoided
+ * @returns {number}
+ */
+function scoreAudioInputForInternal(dev, hasAvoided) {
+    const id = String(dev?.deviceId || '').trim();
+    if (!id || id === 'default' || id === 'communications') return -1;
+    const label = String(dev?.label || '').trim();
+    if (!label) return -1;
+    if (isBluetoothOrHandsfreeLabel(label)) return -1;
+
+    if (STRONG_INTERNAL_MIC_RE.test(label) && !EXTERNAL_NON_BT_RE.test(label)) {
+        return PREFERRED_INTERNAL_MIC_RE.test(label) ? 110 : 100;
+    }
+    if (EARPIECE_MIC_RE.test(label) && !EXTERNAL_NON_BT_RE.test(label)) {
+        return 60;
+    }
+    if (hasAvoided && !EXTERNAL_NON_BT_RE.test(label)) {
+        // Når Bluetooth/handsfree/communications finst, føretrekk annan namngitt lokal mikrofon
+        return 30;
+    }
+    return 0;
 }
 
 /**
@@ -50,36 +223,23 @@ export function pickInternalMicrophoneDeviceId(devices) {
     const labeledInputs = audioInputs.filter((d) => String(d.label || '').trim() !== '');
     if (labeledInputs.length === 0) return null;
 
-    const hasBluetooth = labeledInputs.some((d) => isBluetoothOrHandsfreeLabel(d.label));
+    const hasAvoided = labeledInputs.some(
+        (d) => d.deviceId === 'communications' || isBluetoothOrHandsfreeLabel(d.label)
+    );
     const hasWiredHeadset = labeledInputs.some(
         (d) => WIRED_HEADSET_RE.test(String(d.label || '')) && !isBluetoothOrHandsfreeLabel(d.label)
     );
     // Ikkje overstyr kabla headset når Bluetooth/handsfree ikkje er tilkopla
-    if (hasWiredHeadset && !hasBluetooth) return null;
+    if (hasWiredHeadset && !hasAvoided) return null;
 
     let bestId = null;
     let bestScore = 0;
 
     for (const dev of labeledInputs) {
-        const id = dev.deviceId.trim();
-        if (id === 'default' || id === 'communications') continue;
-        const label = String(dev.label || '').trim();
-
-        if (isBluetoothOrHandsfreeLabel(label)) continue;
-
-        let score = 0;
-        if (STRONG_INTERNAL_MIC_RE.test(label) && !EXTERNAL_NON_BT_RE.test(label)) {
-            score = PREFERRED_INTERNAL_MIC_RE.test(label) ? 110 : 100;
-        } else if (EARPIECE_MIC_RE.test(label) && !EXTERNAL_NON_BT_RE.test(label)) {
-            score = 60;
-        } else if (hasBluetooth && !EXTERNAL_NON_BT_RE.test(label)) {
-            // Når Bluetooth/handsfree er aktiv, føretrekk annan namngitt ikkje-Bluetooth-mikrofon
-            score = 30;
-        }
-
+        const score = scoreAudioInputForInternal(dev, hasAvoided);
         if (score > bestScore) {
             bestScore = score;
-            bestId = id;
+            bestId = dev.deviceId.trim();
         }
     }
 
@@ -87,7 +247,117 @@ export function pickInternalMicrophoneDeviceId(devices) {
 }
 
 /**
- * Strukturert feilklasse for lydopptak og mikrofonhåndtering.
+ * Returnerer rangerte reserve-lydinngangar som ikkje er prøvde enno (for automatisk
+ * byte éin gong dersom den fyrste lydstraumen er heilt daud).
+ *
+ * @param {Array<{ kind?: string, deviceId?: string, label?: string }>} devices
+ * @param {Set<string>|string[]} [excludeIds]
+ * @returns {Array<{ deviceId: string, label: string }>}
+ */
+export function rankFallbackAudioInputs(devices, excludeIds = new Set()) {
+    if (!Array.isArray(devices) || devices.length === 0) return [];
+    const excluded = excludeIds instanceof Set ? excludeIds : new Set(excludeIds || []);
+
+    const audioInputs = devices.filter(
+        (d) => d && d.kind === 'audioinput' && typeof d.deviceId === 'string' && d.deviceId.trim() !== ''
+    );
+    if (audioInputs.length === 0) return [];
+
+    const hasAvoided = audioInputs.some(
+        (d) => d.deviceId === 'communications' || isBluetoothOrHandsfreeLabel(d.label)
+    );
+    const seen = new Set();
+    const candidates = [];
+
+    for (const dev of audioInputs) {
+        const id = dev.deviceId.trim();
+        if (seen.has(id) || excluded.has(id)) continue;
+        if (id === 'default' || id === 'communications') continue;
+        seen.add(id);
+
+        const label = String(dev.label || '').trim();
+        let rank = scoreAudioInputForInternal(dev, hasAvoided);
+        if (rank <= 0) {
+            if (!label) {
+                rank = 10;
+            } else if (isBluetoothOrHandsfreeLabel(label)) {
+                rank = 1;
+            } else {
+                rank = 20;
+            }
+        }
+        candidates.push({ deviceId: id, label, rank });
+    }
+
+    candidates.sort((a, b) => b.rank - a.rank);
+    return candidates.map(({ deviceId, label }) => ({ deviceId, label }));
+}
+
+/**
+ * Lister konkrete `audioinput`-einingar for innstillingssida.
+ *
+ * @returns {Promise<{ devices: Array<{ deviceId: string, label: string, isInternal: boolean, isBluetoothOrHandsfree: boolean }>, hasLabels: boolean, supported: boolean }>}
+ */
+export async function listAudioInputDevices() {
+    const mediaDevices = globalThis.navigator?.mediaDevices;
+    if (!mediaDevices || typeof mediaDevices.enumerateDevices !== 'function') {
+        return { devices: [], hasLabels: false, supported: false };
+    }
+    const raw = await enumerateAudioDevicesSafe(mediaDevices);
+    const audioInputs = raw.filter(
+        (d) => d && d.kind === 'audioinput' && typeof d.deviceId === 'string' && d.deviceId.trim() !== ''
+    );
+
+    const concrete = audioInputs.filter((d) => d.deviceId !== 'default' && d.deviceId !== 'communications');
+    const seen = new Set();
+    const devices = [];
+    for (const dev of concrete) {
+        const id = dev.deviceId.trim();
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const label = String(dev.label || '').trim();
+        if (!label) continue;
+        devices.push({
+            deviceId: id,
+            label,
+            isInternal: isInternalMicrophoneLabel(label),
+            isBluetoothOrHandsfree: isBluetoothOrHandsfreeLabel(label),
+        });
+    }
+
+    devices.sort((a, b) => {
+        if (a.isInternal !== b.isInternal) return a.isInternal ? -1 : 1;
+        if (a.isBluetoothOrHandsfree !== b.isBluetoothOrHandsfree) {
+            return a.isBluetoothOrHandsfree ? 1 : -1;
+        }
+        return a.label.localeCompare(b.label, 'no');
+    });
+
+    return {
+        devices,
+        hasLabels: devices.length > 0,
+        supported: true,
+    };
+}
+
+/**
+ * Ber kort om mikrofonløyve (utan WebRTC-prosessering), slepp sporet straks att
+ * og returnerer oppdatert liste over tilgjengelege mikrofonar med namn.
+ *
+ * @returns {Promise<{ devices: Array<{ deviceId: string, label: string, isInternal: boolean, isBluetoothOrHandsfree: boolean }>, hasLabels: boolean, supported: boolean }>}
+ */
+export async function requestMicrophonePermissionForList() {
+    const mediaDevices = globalThis.navigator?.mediaDevices;
+    if (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function') {
+        return { devices: [], hasLabels: false, supported: false };
+    }
+    const stream = await requestUserMediaSafe(mediaDevices, null, { exact: false });
+    stopStreamTracks(stream);
+    return listAudioInputDevices();
+}
+
+/**
+ * Strukturert feilklasse for lydopptak og mikrofonhandtering.
  */
 export class AudioRecorderError extends Error {
     /**
@@ -106,7 +376,7 @@ export class AudioRecorderError extends Error {
 }
 
 /**
- * Kartlegger nettleserfeil fra getUserMedia til konsistente feilkoder.
+ * Kartlegg nettlesarfeil frå getUserMedia til konsistente feilkoder.
  *
  * @param {unknown} err
  * @returns {AudioRecorderError}
@@ -130,7 +400,7 @@ export function classifyMicrophoneError(err) {
 }
 
 /**
- * Beregner RMS-energi (root mean square) for en lydbuffer.
+ * Reknar ut RMS-energi (root mean square) for ein lydbuffer.
  *
  * @param {Float32Array} samples
  * @returns {number}
@@ -146,7 +416,23 @@ export function computeRms(samples) {
 }
 
 /**
- * Finner høyeste absolutte amplitude (peak) i lydbufferen.
+ * Konverterer RMS (0..1) til eit normalisert visuelt lydnivå (0..1) i dB-skala.
+ * Rein 0 / daud straum gir alltid eksakt 0.
+ *
+ * @param {number} rms
+ * @returns {number}
+ */
+export function computeNormalizedLevel(rms) {
+    if (!Number.isFinite(rms) || rms <= DEAD_STREAM_EPSILON) return 0;
+    const db = 20 * Math.log10(rms);
+    const normalized = (db + 55) / 43;
+    if (normalized <= 0) return 0;
+    if (normalized >= 1) return 1;
+    return normalized;
+}
+
+/**
+ * Finn høgaste absolutte amplitude (peak) i lydbufferen.
  *
  * @param {Float32Array} samples
  * @returns {number}
@@ -162,7 +448,7 @@ export function computePeak(samples) {
 }
 
 /**
- * Mikser én eller flere lydkanaler til én mono Float32Array.
+ * Miksar éin eller fleire lydkanalar til éin mono Float32Array.
  *
  * @param {Float32Array[]} channels
  * @returns {Float32Array}
@@ -188,8 +474,8 @@ export function mixToMono(channels) {
 }
 
 /**
- * Lineær resampling av mono Float32Array fra sourceRate til targetRate (16 kHz).
- * Brukes som deterministisk fallback når OfflineAudioContext ikke er tilgjengelig.
+ * Lineær resampling av mono Float32Array frå sourceRate til targetRate (16 kHz).
+ * Blir nytta direkte i JavaScript etter opptak med eininga si standard samplingsfrekvens.
  *
  * @param {Float32Array} samples
  * @param {number} sourceRate
@@ -218,13 +504,13 @@ export function linearResample(samples, sourceRate, targetRate = WHISPER_SAMPLE_
 }
 
 /**
- * Kutter bort ren stillhet i starten og slutten av opptaket med en myk margin,
- * slik at Whisper får et stramt lydklipp uten å klippe konsonanter.
+ * Kuttar bort rein stillheit i starten og slutten av opptaket med ei mjuk margin,
+ * slik at Whisper får eit stramt lydklipp utan å klippa konsonantar.
  *
  * @param {Float32Array} samples
  * @param {number} [sampleRate=WHISPER_SAMPLE_RATE]
  * @param {number} [threshold=0.008]
- * @param {number} [padSeconds=0.12]
+ * @param {number} [padSeconds=0.25]
  * @returns {Float32Array}
  */
 export function trimSilence(
@@ -254,8 +540,8 @@ export function trimSilence(
 }
 
 /**
- * Normaliserer lydstyrken forsiktig slik at svak tale og hvisking løftes uten å
- * blåse opp romstøy til høy sus som utløser Whisper-hallusinasjoner («Takk»/«OK»).
+ * Normaliserer lydstyrken varsamt slik at svak tale og kviskring blir løfta utan å
+ * blåsa opp romstøy til høg sus som utløyser Whisper-hallusinasjonar («Takk»/«OK»).
  *
  * @param {Float32Array} samples
  * @param {number} [targetPeak=0.65]
@@ -270,7 +556,6 @@ export function normalizeAudioVolume(samples, targetPeak = 0.65, maxGain = 12) {
     }
 
     const gain = Math.min(maxGain, targetPeak / peak);
-    // Ikke juster dersom lydnivået allerede ligger i et godt arbeidsområde
     if (gain >= 0.9 && gain <= 1.15 && peak <= 0.98) {
         return new Float32Array(samples);
     }
@@ -284,7 +569,7 @@ export function normalizeAudioVolume(samples, targetPeak = 0.65, maxGain = 12) {
 }
 
 /**
- * Validerer at lydklippet er langt nok og inneholder tale (ikke bare stillhet).
+ * Validerer at lydklippet er langt nok og inneheld tale (ikkje berre stillheit).
  *
  * @param {Float32Array} samples
  * @param {{ sampleRate?: number, minDurationSec?: number, silenceRmsThreshold?: number }} [options]
@@ -314,9 +599,9 @@ export function validateRecordedAudio(samples, options = {}) {
 }
 
 /**
- * Konverterer en dekodet Web Audio AudioBuffer til 16 kHz mono Float32Array.
- * Bruker OfflineAudioContext (med anti-aliasing-filter) når tilgjengelig,
- * med fall-back til lineær resampling.
+ * Konverterer ein dekoda Web Audio AudioBuffer til 16 kHz mono Float32Array.
+ * Bruker OfflineAudioContext (med anti-aliasing-filter) når tilgjengeleg,
+ * med fallback til lineær resampling i JavaScript.
  *
  * @param {AudioBuffer} audioBuffer
  * @returns {Promise<Float32Array>}
@@ -347,13 +632,13 @@ export async function resampleAudioBufferTo16kHz(audioBuffer) {
             source.start(0);
             const rendered = await offlineCtx.startRendering();
             const renderedSamples = new Float32Array(rendered.getChannelData(0));
-            // iPadOS/iOS WebKit kan returnere ren stillhet (alle nuller) frå 16 kHz OfflineAudioContext
+            // iPadOS/iOS WebKit kan returnera rein stillheit (alle nullar) frå 16 kHz OfflineAudioContext
             // utan å kasta feil sjølv om inngangsbufferen har tale. Fall då attende til lineær resampling.
             if (computePeak(renderedSamples) > 1e-6 || computePeak(mono) <= 1e-6) {
                 return renderedSamples;
             }
         } catch {
-            // Fall tilbake til ren JS-resampling under.
+            // Fall attende til rein JS-resampling under.
         }
     }
 
@@ -361,7 +646,8 @@ export async function resampleAudioBufferTo16kHz(audioBuffer) {
 }
 
 /**
- * Dekoder en opptaks-Blob (WebM/Ogg/MP4) via AudioContext og resampler til 16 kHz mono.
+ * Dekoder ein opptaks-Blob (WebM/Ogg/MP4) via AudioContext (med eininga si standard
+ * samplingsfrekvens) og resampler til 16 kHz mono i JavaScript.
  *
  * @param {Blob} blob
  * @param {{ audioContext?: AudioContext|null }} [options]
@@ -426,7 +712,7 @@ export async function decodeBlobTo16kHzMono(blob, options = {}) {
 }
 
 /**
- * Velger beste støttede MIME-type for MediaRecorder.
+ * Vel beste støtta MIME-type for MediaRecorder.
  *
  * @returns {string}
  */
@@ -469,7 +755,7 @@ function concatFloat32Chunks(chunks) {
 }
 
 /**
- * Sjekker om nettleseren støtter lokalt lydopptak via mikrofon + Web Audio.
+ * Sjekkar om nettlesaren støttar lokalt lydopptak via mikrofon + Web Audio.
  *
  * @returns {boolean}
  */
@@ -517,6 +803,15 @@ function stopStreamTracks(candidateStream) {
     }
 }
 
+function getStreamTrackInfo(candidateStream) {
+    const track = candidateStream?.getAudioTracks?.()?.[0]
+        || candidateStream?.getTracks?.()?.[0]
+        || null;
+    const deviceId = String(track?.getSettings?.()?.deviceId || '').trim();
+    const label = String(track?.label || '').trim();
+    return { track, deviceId, label };
+}
+
 async function enumerateAudioDevicesSafe(mediaDevices) {
     if (!mediaDevices || typeof mediaDevices.enumerateDevices !== 'function') {
         return [];
@@ -529,80 +824,143 @@ async function enumerateAudioDevicesSafe(mediaDevices) {
     }
 }
 
-async function openMicrophoneStream({ preferInternalMic = true } = {}) {
+function isRetryableConstraintError(err) {
+    const name = String(err?.name || '');
+    return name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError' || name === 'TypeError';
+}
+
+async function requestUserMediaSafe(mediaDevices, deviceId = null, { exact = false } = {}) {
+    try {
+        return await mediaDevices.getUserMedia(
+            buildAudioConstraints(deviceId, { exact, disableProcessing: true })
+        );
+    } catch (err) {
+        if (!isRetryableConstraintError(err)) {
+            throw classifyMicrophoneError(err);
+        }
+        // Dersom ein nettlesar avviser WebRTC-constraint-flagga eller exact deviceId,
+        // prøv mjukt fallback utan å krasja.
+        if (exact && deviceId) {
+            try {
+                return await mediaDevices.getUserMedia(
+                    buildAudioConstraints(deviceId, { exact: false, disableProcessing: true })
+                );
+            } catch (err2) {
+                if (!isRetryableConstraintError(err2)) {
+                    throw classifyMicrophoneError(err2);
+                }
+            }
+        }
+        try {
+            return await mediaDevices.getUserMedia(
+                buildAudioConstraints(deviceId, { exact: false, disableProcessing: false })
+            );
+        } catch (err3) {
+            throw classifyMicrophoneError(err3);
+        }
+    }
+}
+
+function resolveDesiredDeviceId(devices, preference, preferInternalMic) {
+    const pref = normalizeMicrophonePreference(preference);
+    if (pref.mode === MIC_MODE_DEFAULT) {
+        return null;
+    }
+    if (pref.mode === MIC_MODE_DEVICE && pref.deviceId) {
+        return pref.deviceId;
+    }
+    if (!preferInternalMic) {
+        return null;
+    }
+    return pickInternalMicrophoneDeviceId(devices);
+}
+
+async function openMicrophoneStream({ preferInternalMic = true, microphonePreference = null } = {}) {
     const mediaDevices = globalThis.navigator?.mediaDevices;
     if (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function') {
         throw new AudioRecorderError('unsupported', 'Mikrofonopptak støttes ikke i denne nettleseren.');
     }
 
-    let activeStream;
-    try {
-        // Kall getUserMedia({ audio: true }) direkte ved opptaksstart (inne i brukarhandlinga)
-        // med standard talemodus utan overstyrte WebRTC-constraints.
-        activeStream = await mediaDevices.getUserMedia({ audio: true });
-    } catch (err) {
-        throw classifyMicrophoneError(err);
+    const pref = normalizeMicrophonePreference(microphonePreference || getMicrophonePreference());
+    const useAutoInternal = pref.mode === MIC_MODE_AUTO_INTERNAL && preferInternalMic;
+    const explicitDeviceId = pref.mode === MIC_MODE_DEVICE ? pref.deviceId : null;
+
+    // 1. Dersom nettlesaren allereie har mikrofonløyve, gir enumerateDevices() oss
+    // namngitte einingar med éin gong, slik at me kan opna innebygd mikrofon på FØRSTE kall
+    // utan å røre Bluetooth/handsfree i det heile teke.
+    let devices = await enumerateAudioDevicesSafe(mediaDevices);
+    const hasPreLabels = devices.some(
+        (d) => d?.kind === 'audioinput' && String(d.label || '').trim() !== ''
+    );
+    let initialTargetId = explicitDeviceId;
+    if (!initialTargetId && hasPreLabels && useAutoInternal) {
+        initialTargetId = pickInternalMicrophoneDeviceId(devices);
     }
+
+    let activeStream = await requestUserMediaSafe(mediaDevices, initialTargetId, { exact: false });
 
     if (!hasLiveAudioTrack(activeStream)) {
         stopStreamTracks(activeStream);
         throw new AudioRecorderError('no_microphone', 'Fant ingen aktiv mikrofon på enheten.');
     }
 
-    const activeTrack = activeStream.getAudioTracks?.()?.[0] || null;
-    const activeLabel = activeTrack?.label || '';
-    const activeIsBt = isBluetoothOrHandsfreeLabel(activeLabel);
-    const activeIsStrongInternal = STRONG_INTERNAL_MIC_RE.test(activeLabel) && !activeIsBt;
+    // 2. Etter at mikrofonløyve er gjeve, sjekk tilgjengelege audioinput-einingar på nytt
+    // dersom me ikkje hadde namn på førehand (eller dersom det aktive sporet likevel vart Bluetooth).
+    let { deviceId: activeDeviceId, label: activeLabel } = getStreamTrackInfo(activeStream);
+    let switchedToPreferred = Boolean(initialTargetId);
 
-    let devices = [];
-    let switchedToInternal = false;
-    if (preferInternalMic && typeof mediaDevices.enumerateDevices === 'function') {
-        devices = await enumerateAudioDevicesSafe(mediaDevices);
-        const audioInputs = devices.filter((d) => d && d.kind === 'audioinput');
-        const hasBtInDevices = devices.some(
-            (d) => d?.kind === 'audioinput' && isBluetoothOrHandsfreeLabel(d.label)
-        );
-        if (audioInputs.length > 1 && (activeIsBt || (hasBtInDevices && !activeIsStrongInternal))) {
-            const internalId = pickInternalMicrophoneDeviceId(devices);
-            const currentDeviceId = activeTrack?.getSettings?.()?.deviceId || '';
-            if (internalId && internalId !== currentDeviceId) {
-                try {
-                    const internalStream = await mediaDevices.getUserMedia({
-                        audio: { deviceId: { exact: internalId } },
-                    });
-                    if (hasLiveAudioTrack(internalStream)) {
-                        stopStreamTracks(activeStream);
-                        activeStream = internalStream;
-                        switchedToInternal = true;
-                    } else {
-                        stopStreamTracks(internalStream);
-                    }
-                } catch {
-                    // Behald opphavleg { audio: true }-straum dersom deviceId-byte feilar
+    if (typeof mediaDevices.enumerateDevices === 'function' && (!hasPreLabels || isBluetoothOrHandsfreeLabel(activeLabel))) {
+        const postDevices = await enumerateAudioDevicesSafe(mediaDevices);
+        if (postDevices.length > 0) {
+            devices = postDevices;
+        }
+        const desiredId = resolveDesiredDeviceId(devices, pref, preferInternalMic);
+        if (desiredId && desiredId !== activeDeviceId) {
+            try {
+                const preferredStream = await requestUserMediaSafe(mediaDevices, desiredId, { exact: false });
+                if (hasLiveAudioTrack(preferredStream)) {
+                    stopStreamTracks(activeStream);
+                    activeStream = preferredStream;
+                    ({ deviceId: activeDeviceId, label: activeLabel } = getStreamTrackInfo(activeStream));
+                    switchedToPreferred = true;
+                } else {
+                    stopStreamTracks(preferredStream);
                 }
+            } catch {
+                // Behald opphavleg straum dersom byte feilar
             }
         }
     }
 
-    const finalLabel = activeStream.getAudioTracks?.()?.[0]?.label || '';
     const hasBtInDevices = devices.some(
         (d) => d?.kind === 'audioinput' && isBluetoothOrHandsfreeLabel(d.label)
     );
-    const usedBluetoothMic = isBluetoothOrHandsfreeLabel(finalLabel)
-        || (!switchedToInternal && hasBtInDevices && !STRONG_INTERNAL_MIC_RE.test(finalLabel));
+    const usedBluetoothMic = isBluetoothOrHandsfreeLabel(activeLabel)
+        || (!switchedToPreferred && hasBtInDevices && !isInternalMicrophoneLabel(activeLabel));
 
-    return { stream: activeStream, usedBluetoothMic };
+    return {
+        stream: activeStream,
+        usedBluetoothMic,
+        deviceId: activeDeviceId,
+        deviceLabel: activeLabel,
+        devices,
+    };
 }
 
 /**
- * Oppretter en gjenbrukbar push-to-talk / trykk-for-å-snakke lydopptaker
+ * Opprettar ein gjenbrukbar push-to-talk / trykk-for-å-snakka lydopptakar
  * som returnerer 16 kHz mono Float32Array klar for NB-Whisper.
  *
  * @param {{
  *   minDurationSec?: number,
  *   maxDurationSec?: number,
  *   silenceRmsThreshold?: number,
+ *   deadStreamCheckMs?: number,
  *   preferInternalMic?: boolean,
+ *   getMicrophonePreference?: () => ({ mode: string, deviceId?: string, label?: string }),
+ *   onLevel?: (info: { rms: number, peak: number, level: number, deviceLabel: string }) => void,
+ *   onDeviceFallback?: (info: { fromLabel: string, toLabel: string, deviceId: string }) => void,
+ *   onDeadStream?: (err: AudioRecorderError) => void,
  *   onAutoStop?: (resultPromise: Promise<{ audio: Float32Array, sampleRate: number, durationSec: number, rms: number }>) => void,
  * }} [options]
  */
@@ -610,7 +968,14 @@ export function createAudioRecorder(options = {}) {
     const minDurationSec = options.minDurationSec ?? DEFAULT_MIN_DURATION_SEC;
     const maxDurationSec = options.maxDurationSec ?? DEFAULT_MAX_DURATION_SEC;
     const silenceRmsThreshold = options.silenceRmsThreshold ?? DEFAULT_SILENCE_RMS_THRESHOLD;
+    const deadStreamCheckMs = options.deadStreamCheckMs ?? DEAD_STREAM_CHECK_MS;
     const preferInternalMic = options.preferInternalMic !== false;
+    const readMicPref = typeof options.getMicrophonePreference === 'function'
+        ? options.getMicrophonePreference
+        : getMicrophonePreference;
+    const onLevel = typeof options.onLevel === 'function' ? options.onLevel : null;
+    const onDeviceFallback = typeof options.onDeviceFallback === 'function' ? options.onDeviceFallback : null;
+    const onDeadStream = typeof options.onDeadStream === 'function' ? options.onDeadStream : null;
     const onAutoStop = typeof options.onAutoStop === 'function' ? options.onAutoStop : null;
 
     let stream = null;
@@ -621,14 +986,40 @@ export function createAudioRecorder(options = {}) {
     let pcmSource = null;
     let pcmProcessor = null;
     let pcmSilenceGain = null;
+    let analyserNode = null;
+    let analyserTimer = null;
     let pcmChunks = [];
     let pcmSampleRate = 0;
     let hasLivePcm = false;
+    let hasLiveMonitor = false;
     let recording = false;
     let autoStopTimer = null;
+    let deadStreamTimer = null;
     let startedAt = 0;
     let usedBluetoothMic = false;
+    let activeDeviceId = '';
+    let activeDeviceLabel = '';
+    let triedDeviceIds = new Set();
+    let fallbackAttempted = false;
+    let fallbackUsed = false;
+    let windowFrames = 0;
+    let windowMaxRms = 0;
+    let windowMaxPeak = 0;
     let activeStartToken = 0;
+
+    function emitLevel(rms, peak) {
+        if (!onLevel) return;
+        try {
+            onLevel({
+                rms,
+                peak,
+                level: computeNormalizedLevel(rms),
+                deviceLabel: activeDeviceLabel,
+            });
+        } catch {
+            // Ignorer UI-callback-feil
+        }
+    }
 
     function clearAutoStopTimer() {
         if (autoStopTimer !== null) {
@@ -637,7 +1028,22 @@ export function createAudioRecorder(options = {}) {
         }
     }
 
+    function clearDeadStreamTimer() {
+        if (deadStreamTimer !== null) {
+            clearTimeout(deadStreamTimer);
+            deadStreamTimer = null;
+        }
+    }
+
+    function clearAnalyserTimer() {
+        if (analyserTimer !== null) {
+            clearInterval(analyserTimer);
+            analyserTimer = null;
+        }
+    }
+
     function cleanupLivePcm() {
+        clearAnalyserTimer();
         if (pcmProcessor) {
             try {
                 pcmProcessor.onaudioprocess = null;
@@ -646,6 +1052,14 @@ export function createAudioRecorder(options = {}) {
                 // Ignorer
             }
             pcmProcessor = null;
+        }
+        if (analyserNode) {
+            try {
+                analyserNode.disconnect();
+            } catch {
+                // Ignorer
+            }
+            analyserNode = null;
         }
         if (pcmSource) {
             try {
@@ -664,6 +1078,7 @@ export function createAudioRecorder(options = {}) {
             pcmSilenceGain = null;
         }
         hasLivePcm = false;
+        hasLiveMonitor = false;
     }
 
     async function closeAudioCtx(ctx) {
@@ -677,9 +1092,246 @@ export function createAudioRecorder(options = {}) {
 
     function stopAndClearStream(targetStream = stream) {
         clearAutoStopTimer();
+        clearDeadStreamTimer();
         stopStreamTracks(targetStream);
         if (targetStream === stream) {
             stream = null;
+        }
+    }
+
+    function detachMediaRecorderQuietly(rec) {
+        if (!rec) return;
+        rec.ondataavailable = null;
+        rec.onstop = null;
+        rec.onerror = null;
+        try {
+            if (rec.state !== 'inactive') {
+                rec.stop();
+            }
+        } catch {
+            // Ignorer
+        }
+    }
+
+    function attachLiveAudioGraph(targetStream) {
+        cleanupLivePcm();
+        if (!liveAudioCtx || typeof liveAudioCtx.createMediaStreamSource !== 'function') {
+            return;
+        }
+
+        const hasScriptProc = typeof liveAudioCtx.createScriptProcessor === 'function';
+        const hasAnalyser = typeof liveAudioCtx.createAnalyser === 'function';
+        if (!hasScriptProc && !hasAnalyser) {
+            return;
+        }
+
+        try {
+            pcmSampleRate = Number(liveAudioCtx.sampleRate) || 48000;
+            pcmSource = liveAudioCtx.createMediaStreamSource(targetStream);
+
+            if (hasScriptProc) {
+                pcmProcessor = liveAudioCtx.createScriptProcessor(2048, 1, 1);
+                pcmSilenceGain = typeof liveAudioCtx.createGain === 'function' ? liveAudioCtx.createGain() : null;
+                if (pcmSilenceGain) {
+                    pcmSilenceGain.gain.value = 0;
+                }
+                pcmProcessor.onaudioprocess = (event) => {
+                    if (!recording) return;
+                    const input = event?.inputBuffer?.getChannelData?.(0);
+                    if (input && input.length > 0) {
+                        const copy = new Float32Array(input);
+                        pcmChunks.push(copy);
+                        const rms = computeRms(copy);
+                        const peak = computePeak(copy);
+                        windowFrames += 1;
+                        if (rms > windowMaxRms) windowMaxRms = rms;
+                        if (peak > windowMaxPeak) windowMaxPeak = peak;
+                        emitLevel(rms, peak);
+                    }
+                };
+                pcmSource.connect(pcmProcessor);
+                if (pcmSilenceGain) {
+                    pcmProcessor.connect(pcmSilenceGain);
+                    pcmSilenceGain.connect(liveAudioCtx.destination);
+                } else {
+                    pcmProcessor.connect(liveAudioCtx.destination);
+                }
+                hasLivePcm = true;
+                hasLiveMonitor = true;
+            } else if (hasAnalyser) {
+                analyserNode = liveAudioCtx.createAnalyser();
+                analyserNode.fftSize = 1024;
+                pcmSource.connect(analyserNode);
+                const buf = new Float32Array(analyserNode.fftSize);
+                analyserTimer = setInterval(() => {
+                    if (!recording || !analyserNode) return;
+                    if (typeof analyserNode.getFloatTimeDomainData === 'function') {
+                        analyserNode.getFloatTimeDomainData(buf);
+                        const rms = computeRms(buf);
+                        const peak = computePeak(buf);
+                        windowFrames += 1;
+                        if (rms > windowMaxRms) windowMaxRms = rms;
+                        if (peak > windowMaxPeak) windowMaxPeak = peak;
+                        emitLevel(rms, peak);
+                    }
+                }, 50);
+                hasLiveMonitor = true;
+            }
+        } catch {
+            cleanupLivePcm();
+        }
+    }
+
+    function createAndStartMediaRecorder(targetStream) {
+        if (typeof globalThis.MediaRecorder !== 'function') {
+            return null;
+        }
+        try {
+            selectedMimeType = pickSupportedMimeType();
+            const recorderOptions = selectedMimeType ? { mimeType: selectedMimeType } : undefined;
+            const rec = new globalThis.MediaRecorder(targetStream, recorderOptions);
+            rec.ondataavailable = (event) => {
+                if (event?.data && event.data.size > 0) {
+                    chunks.push(event.data);
+                }
+            };
+            try {
+                rec.start(250);
+            } catch {
+                rec.start();
+            }
+            return rec;
+        } catch {
+            return null;
+        }
+    }
+
+    function scheduleDeadStreamCheck(token) {
+        clearDeadStreamTimer();
+        if (deadStreamCheckMs <= 0 || !hasLiveMonitor) return;
+
+        deadStreamTimer = setTimeout(() => {
+            deadStreamTimer = null;
+            void verifyLiveStreamOrFallback(token);
+        }, deadStreamCheckMs);
+    }
+
+    async function verifyLiveStreamOrFallback(token) {
+        if (!recording || token !== activeStartToken) return;
+
+        const isDead = windowFrames === 0
+            || (windowMaxRms <= DEAD_STREAM_EPSILON && windowMaxPeak <= DEAD_STREAM_EPSILON);
+        if (!isDead) {
+            return;
+        }
+
+        const mediaDevices = globalThis.navigator?.mediaDevices;
+        if (!fallbackAttempted && mediaDevices && typeof mediaDevices.enumerateDevices === 'function') {
+            fallbackAttempted = true;
+            const devices = await enumerateAudioDevicesSafe(mediaDevices);
+            if (!recording || token !== activeStartToken) return;
+
+            const candidates = rankFallbackAudioInputs(devices, triedDeviceIds);
+            const nextCandidate = candidates[0] || null;
+            if (nextCandidate) {
+                triedDeviceIds.add(nextCandidate.deviceId);
+                let nextStream = null;
+                try {
+                    nextStream = await requestUserMediaSafe(mediaDevices, nextCandidate.deviceId, { exact: false });
+                    const nextInfo = getStreamTrackInfo(nextStream);
+                    // Dersom nettlesaren ignorerte ideal og gav oss den same daude eininga,
+                    // prøv exact på denne reserve-eininga (fanga trygt ved feil).
+                    if (nextInfo.deviceId && nextInfo.deviceId === activeDeviceId) {
+                        stopStreamTracks(nextStream);
+                        nextStream = await requestUserMediaSafe(mediaDevices, nextCandidate.deviceId, { exact: true });
+                    }
+                } catch {
+                    if (nextStream) stopStreamTracks(nextStream);
+                    nextStream = null;
+                }
+
+                if (!recording || token !== activeStartToken) {
+                    if (nextStream) stopStreamTracks(nextStream);
+                    return;
+                }
+
+                if (nextStream && hasLiveAudioTrack(nextStream)) {
+                    const prevLabel = activeDeviceLabel;
+                    const prevStream = stream;
+                    const prevRecorder = mediaRecorder;
+
+                    detachMediaRecorderQuietly(prevRecorder);
+                    mediaRecorder = null;
+                    cleanupLivePcm();
+                    stopStreamTracks(prevStream);
+
+                    stream = nextStream;
+                    const nextInfo = getStreamTrackInfo(nextStream);
+                    activeDeviceId = nextInfo.deviceId || nextCandidate.deviceId;
+                    activeDeviceLabel = nextInfo.label || nextCandidate.label;
+                    if (activeDeviceId) triedDeviceIds.add(activeDeviceId);
+                    usedBluetoothMic = isBluetoothOrHandsfreeLabel(activeDeviceLabel);
+                    fallbackUsed = true;
+
+                    chunks = [];
+                    pcmChunks = [];
+                    windowFrames = 0;
+                    windowMaxRms = 0;
+                    windowMaxPeak = 0;
+
+                    attachLiveAudioGraph(stream);
+                    mediaRecorder = createAndStartMediaRecorder(stream);
+                    emitLevel(0, 0);
+
+                    if (onDeviceFallback) {
+                        try {
+                            onDeviceFallback({
+                                fromLabel: prevLabel,
+                                toLabel: activeDeviceLabel,
+                                deviceId: activeDeviceId,
+                            });
+                        } catch {
+                            // Ignorer callback-feil
+                        }
+                    }
+
+                    // Kontroller at reserve-eininga faktisk leverer lyd òg
+                    scheduleDeadStreamCheck(token);
+                    return;
+                }
+            }
+        }
+
+        // Ingen lyd frå straumen (heller ikkje etter éitt byte av lydinngang) -> avbryt reint
+        const diagPayload = {
+            rawDurationMs: Math.round(Date.now() - startedAt),
+            trimmedDurationMs: 0,
+            peak: windowMaxPeak,
+            rms: windowMaxRms,
+            blobSize: 0,
+            pcmSamples: pcmChunks.length,
+            source: 'dead_stream',
+            ctxState: liveAudioCtx?.state || 'none',
+            mimeType: selectedMimeType,
+            deviceLabel: activeDeviceLabel,
+            fallbackAttempted,
+            fallbackUsed,
+            deadStream: true,
+        };
+
+        const deadErr = new AudioRecorderError(
+            'dead_stream',
+            'Mikrofonen leverte ingen lyddata (daud lydstraum). Prøv å velja innebygd mikrofon i Innstillingar.'
+        );
+        deadErr.diag = diagPayload;
+
+        cancel();
+        if (onDeadStream) {
+            try {
+                onDeadStream(deadErr);
+            } catch {
+                // Ignorer callback-feil
+            }
         }
     }
 
@@ -696,11 +1348,20 @@ export function createAudioRecorder(options = {}) {
         pcmChunks = [];
         pcmSampleRate = 0;
         hasLivePcm = false;
+        hasLiveMonitor = false;
         selectedMimeType = '';
         usedBluetoothMic = false;
+        activeDeviceId = '';
+        activeDeviceLabel = '';
+        triedDeviceIds = new Set();
+        fallbackAttempted = false;
+        fallbackUsed = false;
+        windowFrames = 0;
+        windowMaxRms = 0;
+        windowMaxPeak = 0;
 
-        // Opprett og vekk AudioContext synkront før await getUserMedia slik at iPadOS Safari
-        // beholder brukaraktiveringa og ikkje held AudioContext i 'suspended'-tilstand.
+        // Opprett ny AudioContext med eininga si standard samplingsfrekvens (ikkje lås til 16000 Hz)
+        // og kall resume() synkront i brukarhandlinga før første await (kritisk for iOS/iPadOS Safari).
         const AudioCtx = globalThis.AudioContext || globalThis.webkitAudioContext;
         if (AudioCtx) {
             try {
@@ -714,7 +1375,10 @@ export function createAudioRecorder(options = {}) {
         }
 
         try {
-            const acquired = await openMicrophoneStream({ preferInternalMic });
+            const acquired = await openMicrophoneStream({
+                preferInternalMic,
+                microphonePreference: readMicPref(),
+            });
             if (startToken !== activeStartToken) {
                 stopStreamTracks(acquired.stream);
                 const ctxToClose = liveAudioCtx;
@@ -724,6 +1388,11 @@ export function createAudioRecorder(options = {}) {
             }
             stream = acquired.stream;
             usedBluetoothMic = Boolean(acquired.usedBluetoothMic);
+            activeDeviceId = acquired.deviceId || '';
+            activeDeviceLabel = acquired.deviceLabel || '';
+            if (activeDeviceId) {
+                triedDeviceIds.add(activeDeviceId);
+            }
         } catch (err) {
             const ctxToClose = liveAudioCtx;
             liveAudioCtx = null;
@@ -731,44 +1400,18 @@ export function createAudioRecorder(options = {}) {
             throw err;
         }
 
-        if (
-            liveAudioCtx &&
-            typeof liveAudioCtx.createMediaStreamSource === 'function' &&
-            typeof liveAudioCtx.createScriptProcessor === 'function'
-        ) {
+        if (liveAudioCtx && typeof liveAudioCtx.resume === 'function' && liveAudioCtx.state === 'suspended') {
             try {
-                if (typeof liveAudioCtx.resume === 'function' && liveAudioCtx.state === 'suspended') {
-                    await Promise.race([
-                        Promise.resolve(liveAudioCtx.resume()).catch(() => {}),
-                        new Promise((resolve) => setTimeout(resolve, 250)),
-                    ]);
-                }
-                pcmSampleRate = Number(liveAudioCtx.sampleRate) || 48000;
-                pcmSource = liveAudioCtx.createMediaStreamSource(stream);
-                pcmProcessor = liveAudioCtx.createScriptProcessor(2048, 1, 1);
-                pcmSilenceGain = typeof liveAudioCtx.createGain === 'function' ? liveAudioCtx.createGain() : null;
-                if (pcmSilenceGain) {
-                    pcmSilenceGain.gain.value = 0;
-                }
-                pcmProcessor.onaudioprocess = (event) => {
-                    if (!recording) return;
-                    const input = event?.inputBuffer?.getChannelData?.(0);
-                    if (input && input.length > 0) {
-                        pcmChunks.push(new Float32Array(input));
-                    }
-                };
-                pcmSource.connect(pcmProcessor);
-                if (pcmSilenceGain) {
-                    pcmProcessor.connect(pcmSilenceGain);
-                    pcmSilenceGain.connect(liveAudioCtx.destination);
-                } else {
-                    pcmProcessor.connect(liveAudioCtx.destination);
-                }
-                hasLivePcm = true;
+                await Promise.race([
+                    Promise.resolve(liveAudioCtx.resume()).catch(() => {}),
+                    new Promise((resolve) => setTimeout(resolve, 250)),
+                ]);
             } catch {
-                cleanupLivePcm();
+                // Ignorer resume-feil
             }
         }
+
+        attachLiveAudioGraph(stream);
 
         if (typeof globalThis.MediaRecorder === 'function') {
             try {
@@ -801,6 +1444,8 @@ export function createAudioRecorder(options = {}) {
 
         recording = true;
         startedAt = Date.now();
+        emitLevel(0, 0);
+
         if (mediaRecorder) {
             try {
                 mediaRecorder.start(250);
@@ -821,6 +1466,8 @@ export function createAudioRecorder(options = {}) {
                 }
             }
         }
+
+        scheduleDeadStreamCheck(startToken);
 
         if (maxDurationSec > 0) {
             autoStopTimer = setTimeout(() => {
@@ -850,7 +1497,9 @@ export function createAudioRecorder(options = {}) {
         }
 
         clearAutoStopTimer();
+        clearDeadStreamTimer();
         recording = false;
+        emitLevel(0, 0);
 
         const recorder = mediaRecorder;
         const captureStream = stream;
@@ -861,6 +1510,8 @@ export function createAudioRecorder(options = {}) {
         const capturedSampleRate = pcmSampleRate;
         const livePcmWasActive = hasLivePcm;
         const wasBluetoothMic = usedBluetoothMic;
+        const deviceLabelAtStop = activeDeviceLabel;
+        const fallbackUsedAtStop = fallbackUsed;
         usedBluetoothMic = false;
         const ctxToReuse = liveAudioCtx;
         liveAudioCtx = null;
@@ -994,6 +1645,8 @@ export function createAudioRecorder(options = {}) {
                             source: 'blob_error',
                             ctxState: ctxStateAtStop,
                             mimeType,
+                            deviceLabel: deviceLabelAtStop,
+                            fallbackUsed: fallbackUsedAtStop,
                         };
                     }
                     throw err;
@@ -1013,6 +1666,8 @@ export function createAudioRecorder(options = {}) {
                     source: 'empty',
                     ctxState: ctxStateAtStop,
                     mimeType,
+                    deviceLabel: deviceLabelAtStop,
+                    fallbackUsed: fallbackUsedAtStop,
                 };
                 throw shortErr;
             }
@@ -1042,6 +1697,8 @@ export function createAudioRecorder(options = {}) {
                 source: audioSource,
                 ctxState: ctxStateAtStop,
                 mimeType,
+                deviceLabel: deviceLabelAtStop,
+                fallbackUsed: fallbackUsedAtStop,
             };
             if (err instanceof AudioRecorderError && err.code === 'silence' && wasBluetoothMic) {
                 const btErr = new AudioRecorderError(
@@ -1081,6 +1738,8 @@ export function createAudioRecorder(options = {}) {
                 source: audioSource,
                 ctxState: ctxStateAtStop,
                 mimeType,
+                deviceLabel: deviceLabelAtStop,
+                fallbackUsed: fallbackUsedAtStop,
             },
         };
     }
@@ -1088,19 +1747,12 @@ export function createAudioRecorder(options = {}) {
     function cancel() {
         activeStartToken += 1;
         clearAutoStopTimer();
+        clearDeadStreamTimer();
         recording = false;
         usedBluetoothMic = false;
+        emitLevel(0, 0);
         if (mediaRecorder) {
-            mediaRecorder.ondataavailable = null;
-            mediaRecorder.onstop = null;
-            mediaRecorder.onerror = null;
-            try {
-                if (mediaRecorder.state !== 'inactive') {
-                    mediaRecorder.stop();
-                }
-            } catch {
-                // Ignorer
-            }
+            detachMediaRecorderQuietly(mediaRecorder);
             mediaRecorder = null;
         }
         chunks = [];
@@ -1120,9 +1772,11 @@ export function createAudioRecorder(options = {}) {
     return {
         isSupported: isAudioRecordingSupported,
         isRecording: () => recording,
+        getActiveDeviceLabel: () => activeDeviceLabel,
         start,
         stop,
         cancel,
         destroy,
     };
 }
+

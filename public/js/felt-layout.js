@@ -6138,7 +6138,6 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       transfer: menuIcon('<path d="M17 17h2a4 4 0 0 0 .7-7.9A5.5 5.5 0 0 0 9 7.2 4 4 0 0 0 5.4 15"/><path d="M12 12v9"/><path d="m9 15 3-3 3 3"/>'),
       help: menuIcon('<circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>'),
       tour: menuIcon('<circle cx="12" cy="12" r="9"/><path d="m10 8.5 5.5 3.5-5.5 3.5z"/>'),
-      kiTale: menuIcon('<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/>'),
       about: menuIcon('<circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'),
       alerts: menuIcon('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'),
       account: menuIcon('<circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>'),
@@ -6167,7 +6166,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         : '',
     ].join('');
 
-    // Sortert frå nedst til øvst: 1. Innstillingar, 2. KI-assistent (tale), 3. Artsobservasjoner, 4. AO-konto, 5. Varsel, 6. Om (+ Hjelp og overføring)
+    // Sortert frå nedst til øvst: 1. Innstillingar, 2. Artsobservasjoner, 3. AO-konto, 4. Varsel, 5. Om (+ Hjelp og overføring)
     const html = `
       <div class="felt-option-list">
         <a href="/om.html" class="felt-option-btn">
@@ -6194,10 +6193,6 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           <span class="felt-option-main">${icons.ao}<span>${escapeHtml(aoNavn)}</span></span>
           <span class="felt-option-sub">→</span>
         </a>
-        <button type="button" id="felt-m-ki-tale" class="felt-option-btn">
-          <span class="felt-option-main">${icons.kiTale}<span>${escapeHtml(t('ki_tale.menu_item'))}</span></span>
-          <span class="felt-option-sub">${escapeHtml(t('ki_tale.menu_sub'))}</span>
-        </button>
         ${transferItemsHtml}
         <a href="/settings.html" class="felt-option-btn">
           <span class="felt-option-main">${icons.settings}<span>${escapeHtml(t('settings.title'))}</span></span>
@@ -6211,11 +6206,6 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       body.querySelector('#felt-m-tour')?.addEventListener('click', () => {
         closeSheet();
         document.dispatchEvent(new CustomEvent('kryss:start-tour'));
-      });
-      // Utvida taleregistrering med eigen KI-assistent (Copilot / Gemini), skilt frå lokal offline-tale.
-      body.querySelector('#felt-m-ki-tale')?.addEventListener('click', () => {
-        closeSheet();
-        document.dispatchEvent(new CustomEvent('kryss:open-ki-tale'));
       });
       body.querySelector('#felt-m-ao')?.addEventListener('click', (e) => {
         if (typeof isOfflineMode === 'function' && isOfflineMode()) {
@@ -6618,8 +6608,20 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     snakkNavTab.dataset.tilstand = tilstand;
     snakkNavTab.classList.toggle('is-recording', erOpptak);
     snakkNavTab.classList.toggle('is-thinking', erTenker);
+    if (!erOpptak) {
+      snakkNavTab.classList.remove('has-audio-signal');
+      snakkNavTab.style.removeProperty('--tale-level');
+    }
     snakkNavTab.setAttribute('aria-pressed', erOpptak ? 'true' : 'false');
     snakkNavTab.setAttribute('aria-label', erOpptak ? t('tale.btn_stop_aria') : t('felt.nav.snakk'));
+  });
+
+  document.addEventListener('tale:level', (e) => {
+    if (!snakkNavTab || !snakkNavTab.classList.contains('is-recording')) return;
+    const level = Math.max(0, Math.min(1, Number(e.detail?.level) || 0));
+    const pct = Math.round(level * 100);
+    snakkNavTab.style.setProperty('--tale-level', level.toFixed(3));
+    snakkNavTab.classList.toggle('has-audio-signal', pct >= 4);
   });
 
   // Lukk bunn-ark (Ferdig-knapp, trykk utenfor kortet, dra ned på kortet eller Escape)
