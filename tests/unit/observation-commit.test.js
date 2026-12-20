@@ -731,5 +731,24 @@ describe('fyllArtsgruppeSkjema og commitObservation — standard Enhet og Metode
     expect(unitSelect.value).toBe('');
     expect(discoveryMethodSelect.value).toBe('');
   });
+
+  it('viser varselvindauget «Vel lokalitet fyrst» ved lagring utan lokalitet og held på vald art', () => {
+    const state = nyState();
+    const dom = nyDom();
+    dom.placeInput.value = '';
+    state.currentPlaceName = '';
+    state.selectedSpecies = { taxonId: 4221, taxonName: 'Svarttrost' };
+    dom.input.value = 'Svarttrost';
+
+    commitObservation(state, dom, nyeCallbacks());
+
+    const modal = document.getElementById('pick-location-first-modal');
+    expect(modal).not.toBeNull();
+    expect(modal.textContent).toContain('Vel lokalitet fyrst');
+    expect(modal.textContent).toContain('Du må velja lokalitet fyrst, før du lagrar observasjonen.');
+    expect(state.observations).toHaveLength(0);
+    expect(state.selectedSpecies?.taxonName).toBe('Svarttrost');
+    expect(dom.input.value).toBe('Svarttrost');
+  });
 });
 

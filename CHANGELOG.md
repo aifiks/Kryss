@@ -1,5 +1,19 @@
 # Endringslogg – Kryss
 
+## [0.28.0] - 2026-12-20
+### Lagt til
+- **Art før lokalitet og dynamisk karttilpassing:** Let brukaren skriva inn og velja art og feltdetaljar før lokalitet er vald, tilpassar lokalitetstypane på kartet automatisk til vald artsgruppe og tek vare på valt art dersom ein opnar kartet.
+### Endra
+- **Vel lokalitet fyrst:** Flytta varselet frå klikk i artssøkefeltet til lagring av observasjon utan vald lokalitet.
+
+## [0.27.18] - 2026-12-20
+### Retta
+- **Grøne lokalitetar ved fråval i toppmenyen:** Når ein har valt fleire artsgrupper i toppmenyen og vel bort alle utanom fugl, byter appen no automatisk tilbake til fugl slik at grøne lokalitetar blir viste med ein gong i minikart, nedtrekksliste, autofullføring og fullskjermkart.
+
+## [0.27.17] - 2026-12-20
+### Retta
+- **Markert søkjetekst:** Gammal tekst i artssøkjefeltet blir no tydeleg markert når du trykkjer i feltet for å skriva ny art, slik at det er klart at den fyrste bokstaven erstattar teksten.
+
 ## [0.27.16] - 2026-12-20
 ### Lagt til
 - **Varselvindauge med OK-knapp for lokalitet:** Trykk på låst artssøkefelt utan vald lokalitet opnar no eit varselvindauge som bed deg velja lokalitet fyrst (lukkast med OK).

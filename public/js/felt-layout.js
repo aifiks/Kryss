@@ -2319,6 +2319,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   const searchFieldWrap = document.createElement('span');
   searchFieldWrap.className = 'felt-search-field';
 
+  const searchSelection = document.createElement('span');
+  searchSelection.className = 'felt-search-selection';
+  searchSelection.setAttribute('aria-hidden', 'true');
+  searchSelection.hidden = true;
+
   const searchMirror = document.createElement('span');
   searchMirror.className = 'felt-search-mirror';
   searchMirror.setAttribute('aria-hidden', 'true');
@@ -2441,6 +2446,30 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
   }
 
+  function syncSearchSelection() {
+    if (!dom.input || !searchSelection) return;
+    const isMarked =
+      dom.input.classList.contains('is-marked') &&
+      (dom.input.value || '').trim().length > 0;
+    searchSelection.hidden = !isMarked;
+    if (!isMarked) {
+      searchSelection.style.left = '0px';
+      searchSelection.style.width = '0px';
+      return;
+    }
+    const text = dom.input.value || '';
+    const textWidth = measureInputTextWidth(text);
+    const scrollLeft = dom.input.scrollLeft || 0;
+    const fieldW = dom.input.clientWidth || searchFieldWrap.clientWidth || 0;
+    const rawLeft = -scrollLeft;
+    const rawRight = textWidth - scrollLeft + 3;
+    const clampedLeft = Math.max(0, rawLeft);
+    const clampedRight = fieldW > 0 ? Math.min(fieldW, rawRight) : rawRight;
+    const width = Math.max(0, clampedRight - clampedLeft);
+    searchSelection.style.left = `${Math.round(clampedLeft * 10) / 10}px`;
+    searchSelection.style.width = `${Math.round(width * 10) / 10}px`;
+  }
+
   function syncCaretPosition() {
     if (!dom.input) return;
     const text = dom.input.value || '';
@@ -2448,6 +2477,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (!text) {
       searchMirror.textContent = '';
       searchCaret.style.left = '0px';
+      syncSearchSelection();
       return;
     }
     const prefix = text.slice(0, caretIndex);
@@ -2456,6 +2486,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const maxLeft = dom.input.clientWidth > 4 ? dom.input.clientWidth - 3 : Infinity;
     const leftPx = Math.min(maxLeft, Math.max(0, prefixWidth - scrollLeft + 1));
     searchCaret.style.left = `${Math.round(leftPx * 10) / 10}px`;
+    syncSearchSelection();
   }
 
   function updateTextLoupe() {
@@ -2566,6 +2597,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
     if (dom.input) {
       dom.input.insertAdjacentElement('beforebegin', searchFieldWrap);
+      searchFieldWrap.appendChild(searchSelection);
       searchFieldWrap.appendChild(dom.input);
       searchFieldWrap.appendChild(searchMirror);
       searchFieldWrap.appendChild(searchCaret);
@@ -3269,8 +3301,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (dom.input?.disabled) return;
     const wasOpen = thumbKbOpen;
     if (dom.input) {
-      if (!wasOpen && !caretModeActive && appState.selectedSpecies && dom.input.value) {
+      const hasOldText = (dom.input.value || '').trim().length > 0;
+      if (!wasOpen && hasOldText) {
+        caretModeActive = false;
         dom.input.dataset.pendingClear = 'true';
+        dom.input.scrollLeft = 0;
       }
       if (document.activeElement === dom.input) {
         dom.input.blur();
@@ -3282,7 +3317,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     noteAgeScrollHidden();
     document.documentElement.style.removeProperty('--felt-vvh');
     document.documentElement.style.removeProperty('--felt-vvt');
-    syncCaretPosition();
+    syncSearchCaretState();
     if (typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(() => {
         syncCaretPosition();
@@ -3343,11 +3378,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       document.body.classList.contains('felt-thumb-kb-open');
     thumbKbOpen = false;
     userWantsOsKb = false;
+    caretModeActive = false;
     hideTextLoupe();
     thumbKbWrap.hidden = true;
     document.body.classList.remove('felt-kb-open', 'felt-thumb-kb-open');
     document.documentElement.style.removeProperty('--felt-vvh');
     document.documentElement.style.removeProperty('--felt-vvt');
+    syncSearchCaretState();
     if (hideBubble && dom.input?.classList.contains('species-selected')) {
       document.dispatchEvent(new CustomEvent('tale:skjul-forslag'));
     }
@@ -3433,7 +3470,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     let searchLatestX = 0;
     let searchPressedWithPendingClear = false;
     let searchPressedWithSelected = false;
+    let searchPressedWithText = false;
     let searchWasKbOpenOnDown = false;
+    let searchWasOsFocusedOnDown = false;
     let lastSearchPointerUpTs = 0;
 
     function clearSearchHoldTimer() {
@@ -3471,7 +3510,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         lastSearchPointerUpTs = Date.now();
         if (isThumbKbEnabled()) {
           const keepReplaceMode =
-            !searchWasKbOpenOnDown && (searchPressedWithPendingClear || searchPressedWithSelected);
+            searchPressedWithPendingClear ||
+            (!searchWasKbOpenOnDown && (searchPressedWithSelected || searchPressedWithText));
           if (!keepReplaceMode) {
             placeCaretAtClientX(ev.clientX, { cancelPendingClear: true });
           }
@@ -3530,8 +3570,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     dom.input.addEventListener('pointerdown', (e) => {
       if (e.button && e.button !== 0) return;
       searchWasKbOpenOnDown = thumbKbOpen;
+      searchWasOsFocusedOnDown = typeof document !== 'undefined' && document.activeElement === dom.input;
       searchPressedWithPendingClear = dom.input.dataset.pendingClear === 'true';
-      searchPressedWithSelected = Boolean(appState.selectedSpecies);
+      searchPressedWithSelected = Boolean(appState.selectedSpecies || dom.input.classList.contains('species-selected'));
+      searchPressedWithText = Boolean((dom.input.value || '').trim().length > 0);
 
       if (isThumbKbEnabled()) {
         if (e.cancelable) e.preventDefault();
@@ -3540,6 +3582,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         }
         openThumbKeyboard();
       } else {
+        if (!searchWasOsFocusedOnDown && searchPressedWithText) {
+          dom.input.dataset.pendingClear = 'true';
+          syncSearchCaretState();
+        }
         userWantsOsKb = true;
         updateKeyboardViewport();
         setTimeout(updateKeyboardViewport, 140);
@@ -3572,23 +3618,37 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     dom.input.addEventListener('click', (e) => {
       const recentlyHandled = Date.now() - lastSearchPointerUpTs < 450;
       const wasKbOpen = thumbKbOpen;
+      const hadPendingClear = dom.input.dataset.pendingClear === 'true';
+      const hadOldText = (dom.input.value || '').trim().length > 0;
       const hadPendingOrSelected =
-        dom.input.dataset.pendingClear === 'true' || Boolean(appState.selectedSpecies);
+        hadPendingClear || Boolean(appState.selectedSpecies || dom.input.classList.contains('species-selected'));
 
       if (isThumbKbEnabled()) {
         if (e.cancelable) e.preventDefault();
         if (!wasKbOpen) openThumbKeyboard();
         if (!recentlyHandled && (e.clientX !== 0 || e.clientY !== 0) && (dom.input.value || '').length > 0) {
-          const keepReplaceMode = !wasKbOpen && hadPendingOrSelected;
+          const keepReplaceMode = hadPendingClear || (!wasKbOpen && (hadPendingOrSelected || hadOldText));
           if (!keepReplaceMode) {
             placeCaretAtClientX(e.clientX, { cancelPendingClear: true });
           }
         }
       } else {
+        const shouldSelectAll = !searchWasOsFocusedOnDown && hadOldText;
+        if (shouldSelectAll) {
+          dom.input.dataset.pendingClear = 'true';
+          syncSearchCaretState();
+        }
         userWantsOsKb = true;
         updateKeyboardViewport();
         setTimeout(() => {
           updateKeyboardViewport();
+          if (shouldSelectAll) {
+            try {
+              dom.input.select?.();
+            } catch {
+              // Ignorer i miljø utan select()
+            }
+          }
           if (typeof dom.input?.selectionStart === 'number') {
             caretIndex = dom.input.selectionStart;
             syncCaretPosition();
@@ -4270,7 +4330,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (!dom.activitySelect) return;
     const hasLocation = !!(dom.placeInput && dom.placeInput.value.trim());
     const hasSpecies = !!appState.selectedSpecies;
-    if (!hasLocation || !hasSpecies) return;
+    if (!hasSpecies) return;
 
     dom.activitySelect.disabled = false;
     for (let i = 0; i < dom.activitySelect.options.length; i++) {
@@ -4292,11 +4352,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       dom.activitySubmitBtn.disabled = false;
       dom.activitySubmitBtn.click();
     }
-    // Etter registrering av art med aktivitet: marker arten og åpne tastaturet
-    // automatisk klart for neste art (uten blinkende markør mens art er markert).
-    if (document.body?.dataset?.kryssTour !== '1') {
+    // Etter registrering av art med aktivitet: marker arten og opna tastaturet
+    // automatisk klart for neste art, men berre dersom lokalitet faktisk er vald.
+    if (hasLocation && document.body?.dataset?.kryssTour !== '1') {
       activateSearchKeyboard();
     } else {
+      if (!hasLocation) closeKeyboard();
       syncAll();
     }
   }
@@ -5147,7 +5208,6 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   }
 
   function syncCountUI() {
-    const hasLocation = !!(dom.placeInput && dom.placeInput.value.trim());
     const hasSpecies = !!appState.selectedSpecies;
     const unknown = !!(dom.countUnknownCheckbox && dom.countUnknownCheckbox.checked);
     const estimated = !!(dom.countEstimatedCheckbox && dom.countEstimatedCheckbox.checked);
@@ -5156,11 +5216,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const displayCount = countNum > 0 ? countNum : 1;
     const isDefaultCount = dom.countInput?.dataset?.isDefault === 'true';
 
-    countCockpit.classList.toggle('is-disabled', !hasLocation || !hasSpecies);
-    countCockpit.classList.toggle('needs-attention', hasLocation && hasSpecies && !unknown && (isDefaultCount || countNum <= 0));
+    countCockpit.classList.toggle('is-disabled', !hasSpecies);
+    countCockpit.classList.toggle('needs-attention', hasSpecies && !unknown && (isDefaultCount || countNum <= 0));
 
     countTitle.textContent = t('felt.count.heading');
-    if (!hasLocation || !hasSpecies) {
+    if (!hasSpecies) {
       countStatus.textContent = '';
     } else if (unknown) {
       countStatus.textContent = t('felt.count.unknown');
@@ -5195,7 +5255,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const hasSpecies = !!appState.selectedSpecies;
     const unknown = !!(dom.countUnknownCheckbox && dom.countUnknownCheckbox.checked);
     const countOk = unknown || (parseInt(dom.countInput?.value, 10) > 0);
-    const ready = hasLocation && hasSpecies && countOk;
+    const ready = hasSpecies && countOk;
 
     const gid = getActiveSpeciesGroupId();
     const hasActivities = gid === '8'
@@ -5211,10 +5271,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     moreActBtn.disabled = !ready || !hasActivities;
 
     activityTitle.textContent = hasActivities ? t('felt.activity.heading') : t('felt.register.heading');
-    if (!hasLocation) {
-      activityHint.textContent = t('felt.submit.pick_location');
-    } else if (!hasSpecies) {
+    if (!hasSpecies) {
       activityHint.textContent = t('felt.submit.pick_species');
+    } else if (!hasLocation) {
+      activityHint.textContent = t('felt.submit.pick_location');
     } else {
       const spName = speciesDisplayName(appState.selectedSpecies);
       activityHint.textContent = t('felt.activity.tap_to_register', { art: spName });
@@ -5455,9 +5515,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   }
 
   function syncAttributesAndRail() {
-    const hasLocation = !!(dom.placeInput && dom.placeInput.value.trim());
     const hasSpecies = !!appState.selectedSpecies;
-    const disabled = !hasLocation || !hasSpecies;
+    const disabled = !hasSpecies;
     const plantStageMode = isPlantStagePillsMode();
 
     attrRow.classList.toggle('is-stage-pills-mode', plantStageMode);
@@ -5694,13 +5753,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         dom.input.classList.contains('species-selected'))
     );
     searchCaret.hidden = isSpeciesMarked;
-    syncCaretPosition();
     if (dom.input) {
       dom.input.classList.toggle(
         'is-marked',
         Boolean(dom.input.dataset.pendingClear === 'true' && dom.input.value.trim().length > 0)
       );
     }
+    syncCaretPosition();
   }
 
   function syncAll() {
@@ -6249,6 +6308,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     caretIndex = 0;
     caretModeActive = false;
     hideTextLoupe();
+    delete dom.input.dataset.pendingClear;
+    dom.input.classList.remove('is-marked');
     dom.input.value = '';
     dom.input.dispatchEvent(new Event('input', { bubbles: true }));
     if (wasVoiceConfirmPending) {

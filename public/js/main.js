@@ -39,7 +39,16 @@ import { apneGruppeRedigering, lagreVentendeKartvalg, hentOgFjernVentendeKartval
 import { openEditModal, hentOgFjernVentendeEditKartvalg } from './edit-modal.js';
 
 // Nye moduler
-import { updateSectionStates, pulseSearchFieldAndFocus, syncPairGenderOption, bindLockedSpeciesSearchPrompt } from './form-state.js';
+import {
+  updateSectionStates,
+  pulseSearchFieldAndFocus,
+  syncPairGenderOption,
+  bindLockedSpeciesSearchPrompt,
+  showPickLocationFirstDialog,
+  savePendingSpeciesDraft,
+  consumePendingSpeciesDraft,
+  applyPendingSpeciesDraft,
+} from './form-state.js';
 // Versjonert import: samme begrunnelse som observations.js over - selve
 // innholdet i species-search.js (online-søk beriker nå med nynorsk via
 // getNynorskByLatin) endret vesentlig i dag, uten at denne importen noen
@@ -292,6 +301,7 @@ function handleOpenMapImmediately(options = {}) {
     ...(options || {}),
   };
 
+  savePendingSpeciesDraft(appState, dom);
   openMapPage(userPos, appState.currentAoSites || [], appState.currentAoSizeMeters || 1000, appState.selectedSpeciesGroup, '/', mergedOptions);
 }
 
@@ -357,6 +367,7 @@ function apneGruppeRedigeringForBesok(visitKey, utkast = null) {
     sendingPagar: aoSendingPagar,
     hentPosisjon: () => appState.currentPosition,
     velgFraKart: (nyttUtkast) => {
+      consumePendingSpeciesDraft();
       lagreVentendeKartvalg(nyttUtkast);
       handleOpenMapImmediately();
     },
@@ -569,6 +580,11 @@ async function oppdaterAoMeldingBadge() {
 }
 
 function commitFromActivity() {
+  const place = (dom.placeInput && dom.placeInput.value.trim()) || (appState.currentPlaceName || '').trim();
+  if (!place) {
+    showPickLocationFirstDialog();
+    return;
+  }
   const gid = String(appState.selectedSpeciesGroup || '8').trim();
   if (gid !== '8' && !erValgtLokalitetEgenPrivat()) {
     if (!avvelgOffentligLokalitetVedIkkeFugl(appState.groupMeta)) {
@@ -1309,6 +1325,7 @@ function handlePositionUpdate(position, sites, radiusUsed = appState.currentAoSi
         : {}),
       ...(erIkkeFuglAktiv() ? { hideOthersPrivate: true } : {}),
     };
+    savePendingSpeciesDraft(appState, dom);
     openMapPage(mapCenter, appState.currentAoSites, appState.currentAoSizeMeters, appState.selectedSpeciesGroup, '/', mapOptions);
   }
 }
@@ -1622,11 +1639,32 @@ function setupEventListeners() {
   });
 
   document.addEventListener('species-groups:changed', () => {
-    preloadSpeciesGroupLists(
-      getActiveSearchGroupIds(appState.selectedSpeciesGroup, appState.enabledSpeciesGroups)
-    ).catch(() => {});
+    const activeGroupIds = getActiveSearchGroupIds(appState.selectedSpeciesGroup, appState.enabledSpeciesGroups);
+    preloadSpeciesGroupLists(activeGroupIds).catch(() => {});
+    const currentGid = String(appState.selectedSpeciesGroup || '8').trim();
+    if (activeGroupIds.length > 0 && !activeGroupIds.includes(currentGid)) {
+      const selectedGid = appState.selectedSpecies?.speciesGroupId != null
+        ? String(appState.selectedSpecies.speciesGroupId).trim()
+        : '';
+      if (appState.selectedSpecies && (!selectedGid || !activeGroupIds.includes(selectedGid))) {
+        appState.selectedSpecies = null;
+        delete appState._preserveSpeciesWithoutLocation;
+        if (dom.input) {
+          dom.input.value = '';
+          delete dom.input.dataset.pendingClear;
+          dom.input.classList.remove('species-selected', 'is-marked');
+        }
+      }
+      callbacks.onSpeciesGroupSwitch(activeGroupIds[0]);
+    }
     if (dom.input && dom.input.value.trim() && !appState.selectedSpecies) {
       fetchResults(dom.input.value, appState, dom, callbacks);
+    }
+  });
+
+  document.addEventListener('felt:mini-map-sites-loaded', (e) => {
+    if (!erIkkeFuglAktiv() && (e?.detail?.count || 0) > 0) {
+      oppdaterLokalitetsforslagForGruppe();
     }
   });
 
@@ -1788,6 +1826,8 @@ async function init() {
   // Sjekk om bruker har valgt lokalitet fra kartet
   const ventendeGruppe = hentOgFjernVentendeKartvalg();
   const ventendeEdit = hentOgFjernVentendeEditKartvalg();
+  const pendingSpeciesDraft = consumePendingSpeciesDraft();
+  let pendingSpeciesDraftRestored = false;
   const selectedLocation = localStorage.getItem('selectedLocation');
   let gruppeKartvalg = null;
   let editKartvalg = null;
@@ -1823,6 +1863,9 @@ async function init() {
         isMine: erEgenPrivat,
         isPrivate: erPrivat,
       });
+      if (pendingSpeciesDraft) {
+        pendingSpeciesDraftRestored = applyPendingSpeciesDraft(pendingSpeciesDraft, appState, dom);
+      }
     }
     localStorage.removeItem('selectedLocation');
     localStorage.removeItem('selectedLocationId');
@@ -1934,9 +1977,11 @@ async function init() {
   }
 
   // Hvis lokalitet ble valgt fra kart for hovedskjemaet, sett fokus på art-feltet
+  // (berre dersom brukaren ikkje allereie skreiv inn art før kartvalet)
   if (selectedLocation && !gruppeKartvalg && !editKartvalg) {
-    appState.pendingMapLocationOpenSearch = true;
-    pulseSearchFieldAndFocus(appState, dom);
+    const hasRestoredSpecies = Boolean(appState.selectedSpecies);
+    appState.pendingMapLocationOpenSearch = !hasRestoredSpecies;
+    pulseSearchFieldAndFocus(appState, dom, { skipFocus: hasRestoredSpecies });
     varsleLokalitetValgt();
   }
 
@@ -2001,6 +2046,10 @@ async function init() {
       appState.selectedSpeciesGroup || '8',
       appState.groupMeta?.defaultPills || null
     );
+    if (pendingSpeciesDraftRestored) {
+      applyPendingSpeciesDraft(pendingSpeciesDraft, appState, dom, { applyFieldsOnly: true });
+      updateSectionStates(appState, dom);
+    }
   } catch (e) {
     console.error('Kunne ikke laste aktiviteter:', e);
   }

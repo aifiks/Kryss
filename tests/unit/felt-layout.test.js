@@ -4378,4 +4378,308 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       delete window.L;
     }
   });
+
+  it('markerer gammal tekst tydeleg med bakgrunnsmarkering når brukaren trykkjer i søkjefeltet for å skriva ny art', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildReportDom();
+    dom.input.value = 'kråke';
+    dom.input.classList.add('species-selected');
+    const state = {
+      observations: [],
+      selectedSpecies: { taxonName: 'Kråke', nynorsk: 'kråke' },
+    };
+    initFeltLayout(state, dom, {});
+
+    const selectionEl = document.querySelector('.felt-search-selection');
+    const caretEl = document.querySelector('.felt-search-caret');
+    const kbWrap = document.getElementById('felt-thumb-kb');
+    expect(selectionEl).not.toBeNull();
+    expect(selectionEl.hidden).toBe(true);
+
+    // Trykk i søkjefeltet (pointerdown + pointerup + click, slik nettlesaren gjer)
+    dom.input.getBoundingClientRect = () => ({ left: 40, top: 100, width: 200, height: 38, right: 240, bottom: 138 });
+    const firePtr = (type, clientX) => {
+      const ev = new Event(type, { bubbles: true, cancelable: true });
+      ev.pointerId = 1;
+      ev.pointerType = 'touch';
+      ev.clientX = clientX;
+      ev.clientY = 115;
+      return ev;
+    };
+    dom.input.dispatchEvent(firePtr('pointerdown', 65));
+    window.dispatchEvent(firePtr('pointerup', 65));
+    dom.input.dispatchEvent(new MouseEvent('click', { clientX: 65, clientY: 115, bubbles: true, cancelable: true }));
+
+    expect(kbWrap.hidden).toBe(false);
+    expect(dom.input.dataset.pendingClear).toBe('true');
+    expect(dom.input.classList.contains('is-marked')).toBe(true);
+    expect(selectionEl.hidden).toBe(false);
+    expect(parseFloat(selectionEl.style.width)).toBeGreaterThan(0);
+    expect(caretEl.hidden).toBe(true);
+
+    // Eit nytt kort trykk medan teksten framleis er markert beheld markeringa (t.d. etter automatisk tastaturopning)
+    dom.input.dispatchEvent(firePtr('pointerdown', 65));
+    window.dispatchEvent(firePtr('pointerup', 65));
+    dom.input.dispatchEvent(new MouseEvent('click', { clientX: 65, clientY: 115, bubbles: true, cancelable: true }));
+    expect(dom.input.dataset.pendingClear).toBe('true');
+    expect(dom.input.classList.contains('is-marked')).toBe(true);
+    expect(selectionEl.hidden).toBe(false);
+
+    // Fyrste bokstav på tastaturet erstattar heile «kråke» og fjernar markeringa
+    kbWrap.querySelector('[data-kb-key="s"]').click();
+    expect(dom.input.value).toBe('s');
+    expect(dom.input.dataset.pendingClear).toBeUndefined();
+    expect(dom.input.classList.contains('is-marked')).toBe(false);
+    expect(selectionEl.hidden).toBe(true);
+    expect(caretEl.hidden).toBe(false);
+  });
+
+  it('markerer òg gammal ikkje-vald søkjetekst når tastaturet var lukka og søkjefeltet blir trykt på', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildReportDom();
+    const ctrl = initFeltLayout({ observations: [], selectedSpecies: null }, dom, {});
+
+    const kbWrap = document.getElementById('felt-thumb-kb');
+    const selectionEl = document.querySelector('.felt-search-selection');
+
+    // Skriv inn ein tekst, flytta markør og lukk tastaturet
+    dom.input.click();
+    kbWrap.querySelector('[data-kb-key="g"]').click();
+    kbWrap.querySelector('[data-kb-key="r"]').click();
+    ctrl.closeKeyboard();
+    expect(kbWrap.hidden).toBe(true);
+
+    // Trykk i søkjefeltet att -> gammal tekst blir markert og klar for utskifting
+    dom.input.click();
+    expect(kbWrap.hidden).toBe(false);
+    expect(dom.input.dataset.pendingClear).toBe('true');
+    expect(dom.input.classList.contains('is-marked')).toBe(true);
+    expect(selectionEl.hidden).toBe(false);
+
+    kbWrap.querySelector('[data-kb-key="k"]').click();
+    expect(dom.input.value).toBe('k');
+    expect(selectionEl.hidden).toBe(true);
+  });
+
+  it('hentar og teiknar grøne lokalitetar automatisk på minikartet når ein byter tilbake til fugl utan offentleg lokalitetslager', async () => {
+    const plottedDots = [];
+    const layerGroupMock = vi.fn(() => {
+      const grp = { clearLayers: vi.fn() };
+      grp.addTo = vi.fn(() => grp);
+      return grp;
+    });
+    const circleMarkerMock = vi.fn((latlng, opts) => {
+      plottedDots.push({ latlng, fillColor: opts?.fillColor });
+      const marker = { bindTooltip: vi.fn(), on: vi.fn() };
+      marker.addTo = vi.fn(() => marker);
+      return marker;
+    });
+    const mapMock = vi.fn(() => ({
+      setView: vi.fn(),
+      invalidateSize: vi.fn(),
+      getZoom: () => 15,
+      getCenter: () => ({ lat: 60.55, lng: 4.95 }),
+    }));
+    window.L = {
+      map: mapMock,
+      tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
+      layerGroup: layerGroupMock,
+      circleMarker: circleMarkerMock,
+      circle: vi.fn(() => ({ addTo: vi.fn() })),
+      polygon: vi.fn(() => ({ addTo: vi.fn(() => ({ getBounds: vi.fn() })) })),
+    };
+
+    const fetchedGreenSite = { id: 701, name: 'Herdla grøn', lat: 60.552, lon: 4.952, isMine: false, isPrivate: false };
+    fetchAoSitesMock.mockResolvedValueOnce([fetchedGreenSite]);
+    const loadedEvents = [];
+    const onLoaded = (e) => loadedEvents.push(e.detail);
+    document.addEventListener('felt:mini-map-sites-loaded', onLoaded);
+
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildMammalReportDom();
+      dom.placeInput.value = '';
+      const ownPrivateSite = { id: 888, name: 'Min hage', lat: 60.54, lon: 4.94, isMine: true, isPrivate: true };
+      const appState = {
+        observations: [],
+        selectedSpeciesGroup: '14',
+        selectedSpecies: null,
+        currentPlaceName: '',
+        currentPlaceId: null,
+        currentPlaceCoords: null,
+        currentAoSites: [ownPrivateSite],
+        lastBboxSites: [],
+        unfilteredAoSites: [],
+        groupMeta: { id: '14', nameNb: 'Fisker', icon: '🐟', defaultPills: [] },
+        groupLists: { activities: [{ label: 'Gyting', value: '50' }] },
+      };
+
+      initFeltLayout(appState, dom, {
+        getSpeciesGroup: () => appState.selectedSpeciesGroup,
+        getSpeciesGroups: () => ['8', '14'],
+        doCommit: vi.fn(),
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // Startar på Fisk -> berre privat (60.54), ingen grøne henta
+      expect(plottedDots.some((d) => d.latlng[0] === 60.54)).toBe(true);
+      expect(plottedDots.some((d) => d.latlng[0] === 60.552)).toBe(false);
+
+      // Byt til Fugl ('8') -> hentar offentlege lokalitetar og teiknar grøn (60.552)
+      plottedDots.length = 0;
+      appState.selectedSpeciesGroup = '8';
+      appState.groupLists = { activities: [{ label: 'Stasjonær', value: '23' }] };
+      document.dispatchEvent(new CustomEvent('speciesgroup:switched', {
+        detail: { groupId: '8', groupMeta: { id: '8', nameNb: 'Fugler', defaultPills: [] }, groupLists: appState.groupLists },
+      }));
+
+      await vi.waitFor(() => {
+        expect(fetchAoSitesMock).toHaveBeenCalled();
+        expect(plottedDots.some((d) => d.latlng[0] === 60.552 && d.fillColor === '#22c55e')).toBe(true);
+        expect(loadedEvents.some((ev) => ev && ev.count === 1)).toBe(true);
+      });
+    } finally {
+      document.removeEventListener('felt:mini-map-sites-loaded', onLoaded);
+      delete window.L;
+    }
+  });
+
+  it('let brukaren skriva inn art og stilla inn felt før lokalitet er vald, og kallar doCommit utan å opna tastatur ved lagringsforsøk', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildReportDom();
+    dom.placeInput.value = '';
+    const state = {
+      observations: [],
+      selectedSpecies: null,
+      selectedSpeciesGroup: '8',
+      currentPlaceName: '',
+    };
+    const doCommit = vi.fn();
+
+    const ctrl = initFeltLayout(state, dom, { doCommit });
+
+    // Artssøk er ope før lokalitet er vald: tommeltastatur opnar ved trykk
+    dom.input.click();
+    const kbWrap = document.getElementById('felt-thumb-kb');
+    expect(kbWrap.hidden).toBe(false);
+    expect(dom.input.disabled).toBe(false);
+
+    // Vel art før lokalitet er vald -> tal, stadium, kjønn og aktivitet blir låste opp
+    state.selectedSpecies = { taxonId: 4221, taxonName: 'Svarttrost', nynorsk: 'svarttrast', speciesGroupId: '8' };
+    dom.input.value = 'svarttrast';
+    document.dispatchEvent(new CustomEvent('species:selected', { detail: { species: state.selectedSpecies } }));
+    ctrl.syncAll();
+
+    const countCockpit = document.getElementById('felt-count-cockpit');
+    const actBlock = document.getElementById('felt-activity-block');
+    expect(countCockpit.classList.contains('is-disabled')).toBe(false);
+    expect(actBlock.classList.contains('is-disabled')).toBe(false);
+
+    // Juster tal før lokalitet er vald
+    countCockpit.querySelector('[data-felt-count="3"]').click();
+    expect(dom.countInput.value).toBe('3');
+
+    // Prøv å lagra via aktivitetspill utan lokalitet -> kallar doCommit og held tastatur lukka
+    const pill = document.querySelector('#felt-activity-grid [data-felt-act-nb]');
+    expect(pill).not.toBeNull();
+    pill.click();
+
+    expect(doCommit).toHaveBeenCalledTimes(1);
+    expect(kbWrap.hidden).toBe(true);
+    expect(state.selectedSpecies?.taxonId).toBe(4221);
+  });
+
+  it('tilpassar lokalitetstypane på minikartet automatisk etter valt artsgruppe før lokalitet er vald', async () => {
+    const plottedDots = [];
+    const layerGroupMock = vi.fn(() => {
+      const grp = { clearLayers: vi.fn() };
+      grp.addTo = vi.fn(() => grp);
+      return grp;
+    });
+    const circleMarkerMock = vi.fn((latlng, opts) => {
+      plottedDots.push({ latlng, fillColor: opts?.fillColor });
+      const marker = { bindTooltip: vi.fn(), on: vi.fn() };
+      marker.addTo = vi.fn(() => marker);
+      return marker;
+    });
+    window.L = {
+      map: vi.fn(() => ({
+        setView: vi.fn(),
+        invalidateSize: vi.fn(),
+        getZoom: () => 15,
+        getCenter: () => ({ lat: 60.55, lng: 4.95 }),
+      })),
+      tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
+      layerGroup: layerGroupMock,
+      circleMarker: circleMarkerMock,
+      circle: vi.fn(() => ({ addTo: vi.fn() })),
+      polygon: vi.fn(() => ({ addTo: vi.fn(() => ({ getBounds: vi.fn() })) })),
+    };
+
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildReportDom();
+      dom.placeInput.value = '';
+      const greenSite = { id: 701, name: 'Herdla grøn', lat: 60.552, lon: 4.952, isMine: false, isPrivate: false };
+      const ownPrivateSite = { id: 888, name: 'Min hage', lat: 60.54, lon: 4.94, isMine: true, isPrivate: true };
+      const othersPrivateSite = { id: 999, name: 'Nabo privat', lat: 60.545, lon: 4.945, isMine: false, isPrivate: true };
+      localStorage.setItem('showPrivateSitesOnMap', '1');
+
+      const appState = {
+        observations: [],
+        selectedSpeciesGroup: '8',
+        selectedSpecies: null,
+        currentPlaceName: '',
+        currentPlaceId: null,
+        currentPlaceCoords: null,
+        currentAoSites: [greenSite, ownPrivateSite, othersPrivateSite],
+        lastBboxSites: [greenSite, ownPrivateSite, othersPrivateSite],
+        unfilteredAoSites: [greenSite, ownPrivateSite, othersPrivateSite],
+      };
+
+      initFeltLayout(appState, dom, {
+        getSpeciesGroup: () => appState.selectedSpeciesGroup,
+        getSpeciesGroups: () => ['8', '11'],
+        doCommit: vi.fn(),
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // Fugl ('8') før lokalitet -> viser både grøn (60.552), eigen privat gul (60.54) og andre sin privat (60.545)
+      expect(plottedDots.some((d) => d.latlng[0] === 60.552 && d.fillColor === '#22c55e')).toBe(true);
+      expect(plottedDots.some((d) => d.latlng[0] === 60.54)).toBe(true);
+      expect(plottedDots.some((d) => d.latlng[0] === 60.545)).toBe(true);
+
+      // Brukar vel pattedyr ('11') før lokalitet -> minikartet skjul grøne og andre sine private, viser berre eigne private
+      plottedDots.length = 0;
+      appState.selectedSpeciesGroup = '11';
+      appState.selectedSpecies = { taxonId: 9001, taxonName: 'Elg', speciesGroupId: '11' };
+      appState.groupLists = { activities: [{ label: 'Sett', value: '1' }] };
+      document.dispatchEvent(new CustomEvent('speciesgroup:switched', {
+        detail: { groupId: '11', groupMeta: { id: '11', nameNb: 'Pattedyr', defaultPills: [] }, groupLists: appState.groupLists },
+      }));
+      await Promise.resolve();
+
+      expect(plottedDots.some((d) => d.latlng[0] === 60.54)).toBe(true);
+      expect(plottedDots.some((d) => d.latlng[0] === 60.552)).toBe(false);
+      expect(plottedDots.some((d) => d.latlng[0] === 60.545)).toBe(false);
+
+      // Brukar byter tilbake til fugl ('8') før lokalitet -> grøne lokalitetar kjem automatisk attende
+      plottedDots.length = 0;
+      appState.selectedSpeciesGroup = '8';
+      appState.selectedSpecies = { taxonId: 4221, taxonName: 'Svarttrost', speciesGroupId: '8' };
+      appState.groupLists = { activities: [{ label: 'Stasjonær', value: '23' }] };
+      document.dispatchEvent(new CustomEvent('speciesgroup:switched', {
+        detail: { groupId: '8', groupMeta: { id: '8', nameNb: 'Fugler', defaultPills: [] }, groupLists: appState.groupLists },
+      }));
+      await Promise.resolve();
+
+      expect(plottedDots.some((d) => d.latlng[0] === 60.552 && d.fillColor === '#22c55e')).toBe(true);
+      expect(plottedDots.some((d) => d.latlng[0] === 60.54)).toBe(true);
+    } finally {
+      delete window.L;
+    }
+  });
 });
+

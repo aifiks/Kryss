@@ -516,7 +516,7 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
               // Siste hake kan ikkje fjernast
               cb.checked = true;
             }
-            if (Array.isArray(res.ids) && !res.ids.includes(gid)) {
+            if (Array.isArray(res.checkedIds) && !res.checkedIds.includes(gid)) {
               hasExplicitActiveGroup = false;
             }
             syncMultiMenuCheckboxes();
@@ -693,7 +693,10 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
     multiInput.setAttribute('role', 'switch');
     multiInput.checked = isMultiSelectEnabled();
     multiInput.addEventListener('change', () => {
-      setMultiSelectEnabled(multiInput.checked, enabledGroups, gid);
+      const res = setMultiSelectEnabled(multiInput.checked, enabledGroups, gid);
+      if (res.multiSelect && Array.isArray(res.checkedIds) && !res.checkedIds.includes(gid)) {
+        hasExplicitActiveGroup = false;
+      }
       updateTriggerButton();
     });
 
@@ -764,6 +767,9 @@ export async function initArtsgruppeVelger({ currentGroupId = '8', triggerBtn, i
         const res = setSpeciesGroupVisibility(itemGid, input.checked, enabledGroups, gid);
         if (!res.changed) {
           input.checked = true;
+        }
+        if (res.changed && Array.isArray(res.checkedIds) && !res.checkedIds.includes(gid)) {
+          hasExplicitActiveGroup = false;
         }
         syncCustomizeSwitches();
         updateTriggerButton();

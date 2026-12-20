@@ -5,8 +5,10 @@
 import { checkRarity } from './rarity.js';
 import { preloadKommuneRarity } from './species-search.js';
 import { t } from './i18n.js';
-import { activityBokmalName, genderDisplayName, genderBokmalName } from './storage.js';
+import { activityBokmalName, genderDisplayName, genderBokmalName, speciesDisplayName } from './storage.js';
 import { showNoticeDialog } from './ui.js';
+
+const PENDING_SPECIES_DRAFT_KEY = 'kryss_pending_species_draft_v1';
 
 export function isValidPairCount(count, { unknownCount = false } = {}) {
   if (unknownCount) return false;
@@ -62,39 +64,32 @@ export function updateSectionStates(state, dom) {
   const countOk = unknownCount || (parseInt(dom.countInput?.value, 10) > 0);
 
   if (dom.sectionObservasjon) {
-    dom.sectionObservasjon.classList.toggle('dimmed', !hasLocation);
-    dom.sectionObservasjon.dataset.registrationState = !hasLocation ? 'location'
-      : state.selectedSpecies ? 'ready' : 'species';
+    dom.sectionObservasjon.classList.toggle('dimmed', false);
+    dom.sectionObservasjon.dataset.registrationState = state.selectedSpecies
+      ? (hasLocation ? 'ready' : 'location')
+      : 'species';
     const lockedHint = dom.sectionObservasjon.querySelector('#registration-locked-hint');
-    if (lockedHint) lockedHint.hidden = !hasLocation || !!state.selectedSpecies;
-    dom.input.disabled = !hasLocation;
-    // Selvforklarende låst tilstand: feltet forteller hva som mangler.
+    if (lockedHint) lockedHint.hidden = !!state.selectedSpecies;
+    dom.input.disabled = false;
     const readyPlaceholder = state.searchPlaceholder
       || (String(state.selectedSpeciesGroup || '8') === '11'
         ? t('index.search_placeholder_mammals')
         : t('index.search_placeholder'));
-    dom.input.placeholder = hasLocation ? readyPlaceholder : t('index.search_placeholder_locked');
-    dom.countInput.disabled = !hasLocation || !state.selectedSpecies || unknownCount;
-    dom.activitySelect.disabled = !hasLocation || !state.selectedSpecies || !countOk;
+    dom.input.placeholder = readyPlaceholder;
+    if (dom.input) dom.input.classList.toggle('species-selected', !!state.selectedSpecies);
+    dom.countInput.disabled = !state.selectedSpecies || unknownCount;
+    dom.activitySelect.disabled = !state.selectedSpecies || !countOk;
     dom.activitySubmitBtn.disabled = dom.activitySelect.disabled;
     if (!hasLocation) {
-      if (!state._preserveSpeciesWithoutLocation) {
-        dom.input.value = '';
-        dom.input.classList.remove('species-selected');
-        dom.countInput.value = unknownCount ? '' : '1';
-        state.selectedSpecies = null;
-      } else if (dom.input && state.selectedSpecies) {
-        dom.input.classList.add('species-selected');
-      }
-      dom.ageSelect.disabled = true;
-      dom.genderSelect.disabled = true;
+      dom.ageSelect.disabled = !state.selectedSpecies;
+      dom.genderSelect.disabled = !state.selectedSpecies;
       if (dom.unitSelect) dom.unitSelect.disabled = false;
       if (dom.discoveryMethodSelect) dom.discoveryMethodSelect.disabled = false;
     } else if (state._preserveSpeciesWithoutLocation) {
       delete state._preserveSpeciesWithoutLocation;
     }
   }
-  const hasCount = hasLocation && !!state.selectedSpecies && countOk;
+  const hasCount = !!state.selectedSpecies && countOk;
   if (dom.sectionAktivitet) {
     dom.sectionAktivitet.classList.toggle('dimmed', !hasCount);
     const wasDisabled = dom.activitySelect.disabled;
@@ -120,14 +115,14 @@ export function updateSectionStates(state, dom) {
       }
     }
   }
-  dom.ageSelect.disabled = !hasLocation || !state.selectedSpecies;
-  dom.genderSelect.disabled = !hasLocation || !state.selectedSpecies;
-  // Enhet og metode er forhåndsvalgt for artsgruppen (f.eks. Individer / Observasjon)
-  // og skal ikke låses når art eller lokalitet mangler.
+  dom.ageSelect.disabled = !state.selectedSpecies;
+  dom.genderSelect.disabled = !state.selectedSpecies;
+  // Einig og metode er førehandsvalde for artsgruppa (t.d. Individ / Observasjon)
+  // og skal ikkje låsast når art eller lokalitet manglar.
   if (dom.unitSelect) dom.unitSelect.disabled = false;
   if (dom.discoveryMethodSelect) dom.discoveryMethodSelect.disabled = false;
 
-  if (!hasLocation || !state.selectedSpecies) {
+  if (!state.selectedSpecies) {
     if (dom.genderPairHint) {
       dom.genderPairHint.textContent = '';
       dom.genderPairHint.style.display = 'none';
@@ -183,7 +178,7 @@ export function pulseSearchFieldAndFocus(state, dom, { skipFocus = false } = {})
 }
 
 /**
- * Vis OK-vindauge når brukaren trykkjer i artssøkefeltet før lokalitet er vald.
+ * Vis OK-vindauge når brukaren prøver å lagra observasjon før lokalitet er vald.
  */
 export function showPickLocationFirstDialog() {
   return showNoticeDialog({
@@ -197,8 +192,9 @@ export function showPickLocationFirstDialog() {
 }
 
 /**
- * Koplar klikk/trykk på låst artssøkeboks til varselvindauget «Vel lokalitet fyrst».
- * Fangar opp klikk på .input-wrap sidan #search:disabled har pointer-events: none.
+ * Koplar klikk/trykk på artssøkeboks som eksplisitt er sett disabled til
+ * varselvindauget «Vel lokalitet fyrst». Når søkefeltet er ope utan lokalitet,
+ * slepp alle klikk rett gjennom til tastatur og søk.
  * @param {object} dom
  */
 export function bindLockedSpeciesSearchPrompt(dom) {
@@ -209,10 +205,114 @@ export function bindLockedSpeciesSearchPrompt(dom) {
   searchWrap.dataset.lockedSearchBound = '1';
 
   searchWrap.addEventListener('click', (e) => {
-    const hasLocation = Boolean(dom.placeInput && dom.placeInput.value.trim());
-    if (hasLocation && !input.disabled) return;
+    if (!input.disabled) return;
     if (e.cancelable) e.preventDefault();
     e.stopPropagation();
     showPickLocationFirstDialog();
   });
+}
+
+/**
+ * Lagra førebels valt art og feltdetaljar i sessionStorage før navigering til
+ * fullskjermkartet, slik at brukaren ikkje mistar innskriven art når lokalitet
+ * blir vald i /map.html.
+ * @param {object} state
+ * @param {object} dom
+ */
+export function savePendingSpeciesDraft(state, dom) {
+  try {
+    if (typeof sessionStorage === 'undefined') return;
+    if (!state?.selectedSpecies) {
+      sessionStorage.removeItem(PENDING_SPECIES_DRAFT_KEY);
+      return;
+    }
+    const actSel = dom?.activitySelect;
+    const actOpt = actSel && actSel.selectedIndex >= 0 ? actSel.options[actSel.selectedIndex] : null;
+    const draft = {
+      speciesGroupId: String(state.selectedSpeciesGroup || state.selectedSpecies.speciesGroupId || '8').trim(),
+      selectedSpecies: state.selectedSpecies,
+      countValue: dom?.countInput ? dom.countInput.value : '1',
+      countIsDefault: dom?.countInput?.dataset?.isDefault === '1',
+      countEstimated: Boolean(dom?.countEstimatedCheckbox?.checked),
+      countUnknown: Boolean(dom?.countUnknownCheckbox?.checked),
+      activityValue: actSel ? actSel.value : '',
+      activityLabel: actOpt?.dataset?.canonicalLabel || '',
+      ageValue: dom?.ageSelect ? dom.ageSelect.value : '',
+      genderValue: dom?.genderSelect ? dom.genderSelect.value : '',
+      unitValue: dom?.unitSelect ? dom.unitSelect.value : '',
+      discoveryMethodValue: dom?.discoveryMethodSelect ? dom.discoveryMethodSelect.value : '',
+    };
+    sessionStorage.setItem(PENDING_SPECIES_DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // Ignorer i miljø utan sessionStorage
+  }
+}
+
+/**
+ * Les og fjern eventuelt lagra artsutkast frå sessionStorage.
+ * @returns {object|null}
+ */
+export function consumePendingSpeciesDraft() {
+  try {
+    if (typeof sessionStorage === 'undefined') return null;
+    const raw = sessionStorage.getItem(PENDING_SPECIES_DRAFT_KEY);
+    if (!raw) return null;
+    sessionStorage.removeItem(PENDING_SPECIES_DRAFT_KEY);
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Gjenopprett artsutkast i state og dom etter retur frå /map.html.
+ * @param {object} draft
+ * @param {object} state
+ * @param {object} dom
+ * @param {{ applyFieldsOnly?: boolean }} [options]
+ * @returns {boolean}
+ */
+export function applyPendingSpeciesDraft(draft, state, dom, { applyFieldsOnly = false } = {}) {
+  if (!draft || !draft.selectedSpecies || !state || !dom) return false;
+  if (!applyFieldsOnly) {
+    state.selectedSpecies = draft.selectedSpecies;
+    state._preserveSpeciesWithoutLocation = true;
+    if (dom.input) {
+      dom.input.value = speciesDisplayName(draft.selectedSpecies) || draft.selectedSpecies.taxonName || '';
+      dom.input.classList.add('species-selected');
+    }
+    if (dom.countUnknownCheckbox) {
+      dom.countUnknownCheckbox.checked = Boolean(draft.countUnknown);
+    }
+    if (dom.countEstimatedCheckbox) {
+      dom.countEstimatedCheckbox.checked = Boolean(draft.countEstimated);
+    }
+    if (dom.countInput) {
+      dom.countInput.value = draft.countUnknown ? '' : (draft.countValue || '1');
+      if (draft.countIsDefault && !draft.countUnknown) {
+        dom.countInput.dataset.isDefault = '1';
+      } else {
+        delete dom.countInput.dataset.isDefault;
+      }
+    }
+  }
+
+  const restoreSelect = (sel, val, canonicalLabel = '') => {
+    if (!sel || val == null) return;
+    if (val !== '' && Array.from(sel.options || []).some((o) => o.value === val)) {
+      sel.value = val;
+      return;
+    }
+    if (canonicalLabel) {
+      const match = Array.from(sel.options || []).find((o) => o.dataset?.canonicalLabel === canonicalLabel);
+      if (match) sel.value = match.value;
+    }
+  };
+  restoreSelect(dom.activitySelect, draft.activityValue, draft.activityLabel);
+  restoreSelect(dom.ageSelect, draft.ageValue);
+  restoreSelect(dom.genderSelect, draft.genderValue);
+  restoreSelect(dom.unitSelect, draft.unitValue);
+  restoreSelect(dom.discoveryMethodSelect, draft.discoveryMethodValue);
+  return true;
 }
