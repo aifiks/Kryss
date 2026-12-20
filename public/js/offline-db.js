@@ -18,6 +18,7 @@ import {
   OFFLINE_ZOOM_LEVELS,
   MAX_TILE_BATCH_SIZE,
   KARTVERKET_TOPO_URL_TEMPLATE,
+  KB_PER_FLIS,
 } from './offline-area.js';
 import { haversine } from './utils.js';
 
@@ -34,7 +35,7 @@ export const DEFAULT_NETWORK_MODE = 'hybrid';
 // En avvikende URL får nettleseren til å bytte ut workeren ved sidebytte, og da mister
 // den modusen sin fra minnet. Versjonert URL omgår Cloudflares edge-cache av /sw.js,
 // og versjonen oppdateres sammen med de andre treffene ved release.
-export const SERVICE_WORKER_URL = '/sw.js?v=0.27.10';
+export const SERVICE_WORKER_URL = '/sw.js?v=0.27.11';
 
 // Trykk på et push-varsel mens appen er åpen: service workeren ber vinduet bytte
 // side når WindowClient.navigate() ikke virker (appvinduet på iPhone). Bare egne sider.
@@ -897,20 +898,86 @@ export async function deleteOfflineArea(areaId) {
   return { deleted: true };
 }
 
+const MAX_TILE_SIZE_SAMPLES = 40;
+const TILE_SIZE_BATCH = 12;
+
+function estimateJsonBytes(value) {
+  if (!Array.isArray(value) || value.length === 0) return 0;
+  try {
+    const json = JSON.stringify(value);
+    if (typeof TextEncoder === 'function') {
+      return new TextEncoder().encode(json).length;
+    }
+    return json.length * 2;
+  } catch {
+    return 0;
+  }
+}
+
+async function readResponseByteSize(resp) {
+  if (!resp || typeof resp !== 'object') return 0;
+  try {
+    const rawCl = resp.headers && typeof resp.headers.get === 'function'
+      ? resp.headers.get('content-length')
+      : null;
+    if (rawCl != null && rawCl !== '') {
+      const cl = parseInt(rawCl, 10);
+      if (Number.isFinite(cl) && cl > 0) return cl;
+    }
+  } catch {
+    // Hald fram til blob/arrayBuffer
+  }
+  try {
+    if (typeof resp.blob === 'function') {
+      const blob = await resp.blob();
+      if (blob && Number.isFinite(blob.size) && blob.size > 0) return blob.size;
+    }
+  } catch {
+    // Ignorer og prøv arrayBuffer
+  }
+  try {
+    if (typeof resp.arrayBuffer === 'function') {
+      const buf = await resp.arrayBuffer();
+      if (buf && Number.isFinite(buf.byteLength) && buf.byteLength > 0) return buf.byteLength;
+    }
+  } catch {
+    // Kunne ikkje måla responsen
+  }
+  return 0;
+}
+
 /**
- * Beregn et grovt estimat over hvor mange lokaliteter, offline-områder og kartfliser
- * som er lagret lokalt på enheten.
+ * Formater byte til lesbart MB-tal med norsk komma (t.d. «14,8», «< 0,1», «0,0»).
+ *
+ * @param {number} bytes
+ * @returns {string}
+ */
+export function formatOfflineMB(bytes) {
+  const b = Number(bytes);
+  if (!Number.isFinite(b) || b <= 0) return '0,0';
+  const mb = b / (1024 * 1024);
+  if (mb < 0.05) return '< 0,1';
+  return mb.toFixed(1).replace('.', ',');
+}
+
+/**
+ * Beregn hvor mange lokaliteter, offline-områder og kartfliser som er lagret
+ * lokalt på enheten, samt størrelse i byte (målt eller anslått).
  *
  * @param {Object} [options={}]
  * @param {CacheStorage|null} [options.cacheStorage] - overstyrbar window.caches (for tester)
  * @param {string} [options.cacheName=MAP_TILE_CACHE_NAME]
- * @returns {Promise<{ locationsCount: number, areasCount: number, tilesCount: number }>}
+ * @returns {Promise<{ locationsCount: number, areasCount: number, tilesCount: number, locationsBytes: number, tilesBytes: number, totalBytes: number, isEstimated: boolean }>}
  */
 export async function getOfflineStorageStats(options = {}) {
   const [locations, areas] = await Promise.all([
     getAllOfflineLocations().catch(() => []),
     getOfflineAreas().catch(() => []),
   ]);
+
+  const safeLocations = Array.isArray(locations) ? locations : [];
+  const safeAreas = Array.isArray(areas) ? areas : [];
+  const locationsBytes = estimateJsonBytes(safeLocations) + estimateJsonBytes(safeAreas);
 
   const cacheName = options.cacheName || MAP_TILE_CACHE_NAME;
   const cacheStorage =
@@ -921,27 +988,87 @@ export async function getOfflineStorageStats(options = {}) {
         : null;
 
   let tilesCount = 0;
+  let tilesBytes = 0;
+  let isEstimated = false;
+
   if (cacheStorage && typeof cacheStorage.open === 'function') {
     try {
       const cache = await cacheStorage.open(cacheName);
       if (cache && typeof cache.keys === 'function') {
         const keys = await cache.keys();
         if (Array.isArray(keys)) {
-          tilesCount = keys.filter((req) => {
+          const tileKeys = keys.filter((req) => {
             const url = typeof req === 'string' ? req : req?.url || '';
             return url !== NETWORK_MODE_CACHE_URL && !url.includes('__network_mode__');
-          }).length;
+          });
+          tilesCount = tileKeys.length;
+
+          if (tilesCount > 0) {
+            if (typeof cache.match === 'function') {
+              const sampleKeys = [];
+              if (tilesCount <= MAX_TILE_SIZE_SAMPLES) {
+                sampleKeys.push(...tileKeys);
+              } else {
+                const step = (tilesCount - 1) / (MAX_TILE_SIZE_SAMPLES - 1);
+                for (let i = 0; i < MAX_TILE_SIZE_SAMPLES; i += 1) {
+                  sampleKeys.push(tileKeys[Math.round(i * step)]);
+                }
+              }
+
+              let measuredCount = 0;
+              let measuredBytes = 0;
+              for (let i = 0; i < sampleKeys.length; i += TILE_SIZE_BATCH) {
+                const batch = sampleKeys.slice(i, i + TILE_SIZE_BATCH);
+                const sizes = await Promise.all(
+                  batch.map(async (req) => {
+                    try {
+                      const resp = await cache.match(req);
+                      return await readResponseByteSize(resp);
+                    } catch {
+                      return 0;
+                    }
+                  }),
+                );
+                for (const sz of sizes) {
+                  if (sz > 0) {
+                    measuredCount += 1;
+                    measuredBytes += sz;
+                  }
+                }
+              }
+
+              if (measuredCount === tilesCount) {
+                tilesBytes = measuredBytes;
+                isEstimated = false;
+              } else if (measuredCount > 0) {
+                tilesBytes = Math.round((measuredBytes / measuredCount) * tilesCount);
+                isEstimated = true;
+              } else {
+                tilesBytes = tilesCount * KB_PER_FLIS * 1024;
+                isEstimated = true;
+              }
+            } else {
+              tilesBytes = tilesCount * KB_PER_FLIS * 1024;
+              isEstimated = true;
+            }
+          }
         }
       }
     } catch {
       tilesCount = 0;
+      tilesBytes = 0;
+      isEstimated = false;
     }
   }
 
   return {
-    locationsCount: Array.isArray(locations) ? locations.length : 0,
-    areasCount: Array.isArray(areas) ? areas.length : 0,
+    locationsCount: safeLocations.length,
+    areasCount: safeAreas.length,
     tilesCount,
+    locationsBytes,
+    tilesBytes,
+    totalBytes: locationsBytes + tilesBytes,
+    isEstimated,
   };
 }
 

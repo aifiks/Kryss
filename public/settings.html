@@ -392,9 +392,17 @@
           Oversikt over lagrede lokaliteter og kartfliser på denne enheten. Du kan oppdatere dine lagrede
           offline-områder med ferske lokaliteter og manglende kartfliser, eller tømme alt offline-innhold.
         </p>
-        <div id="offline-storage-stats" data-i18n="settings.storage.loading"
-          style="margin-bottom:12px;font-size:0.88em;color:var(--text,#e5e7eb);">
-          Laster lagringsoversikt …
+        <div id="offline-storage-stats" style="margin-bottom:12px;">
+          <div id="offline-storage-size"
+            style="display:none;font-size:1.25em;font-weight:700;line-height:1.25;margin-bottom:4px;color:var(--text,#e5e7eb);">
+          </div>
+          <div id="offline-storage-detail" data-i18n="settings.storage.loading"
+            style="font-size:0.88em;color:var(--text,#e5e7eb);">
+            Laster lagringsoversikt …
+          </div>
+          <div id="offline-storage-breakdown"
+            style="display:none;margin-top:2px;font-size:0.82em;color:var(--muted,#aaa);">
+          </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" id="sync-offline-areas-btn" data-i18n="settings.storage.sync_btn"
@@ -539,6 +547,7 @@
       import { shouldShowOthersPrivateSites } from './js/location.js';
       import {
         getOfflineStorageStats,
+        formatOfflineMB,
         syncOfflineAreas,
         clearAllOfflineData,
         clearAppCachesPreservingMapTiles,
@@ -595,6 +604,9 @@
 
       // --- Lagring / Offline-data ---
       const storageStatsEl = document.getElementById('offline-storage-stats');
+      const storageSizeEl = document.getElementById('offline-storage-size');
+      const storageDetailEl = document.getElementById('offline-storage-detail');
+      const storageBreakdownEl = document.getElementById('offline-storage-breakdown');
       const syncOfflineBtn = document.getElementById('sync-offline-areas-btn');
       const clearOfflineBtn = document.getElementById('clear-offline-data-btn');
       const syncProgressEl = document.getElementById('offline-sync-progress');
@@ -619,9 +631,33 @@
           const stats = await getOfflineStorageStats();
           const areaOrd = stats.areasCount === 1 ? t('settings.storage.area_word_singular') : t('settings.storage.area_word_plural');
           const areaPart = stats.areasCount > 0 ? t('settings.storage.area_part', { count: stats.areasCount, ord: areaOrd }) : '';
-          storageStatsEl.textContent = t('settings.storage.stats', { n: stats.locationsCount, area: areaPart, tiles: stats.tilesCount });
+          const totalMb = formatOfflineMB(stats.totalBytes);
+          const useApprox = stats.isEstimated && !totalMb.startsWith('<') && stats.totalBytes > 0;
+          if (storageSizeEl) {
+            storageSizeEl.textContent = t(
+              useApprox ? 'settings.storage.size_total_approx' : 'settings.storage.size_total',
+              { mb: totalMb },
+            );
+            storageSizeEl.style.display = 'block';
+          }
+          if (storageDetailEl) {
+            storageDetailEl.textContent = t('settings.storage.stats', { n: stats.locationsCount, area: areaPart, tiles: stats.tilesCount });
+          }
+          if (storageBreakdownEl) {
+            if (stats.totalBytes > 0) {
+              storageBreakdownEl.textContent = t('settings.storage.size_breakdown', {
+                tilesMb: formatOfflineMB(stats.tilesBytes),
+                locMb: formatOfflineMB(stats.locationsBytes),
+              });
+              storageBreakdownEl.style.display = 'block';
+            } else {
+              storageBreakdownEl.style.display = 'none';
+            }
+          }
         } catch {
-          storageStatsEl.textContent = t('settings.storage.stats_empty');
+          if (storageSizeEl) storageSizeEl.style.display = 'none';
+          if (storageDetailEl) storageDetailEl.textContent = t('settings.storage.stats_empty');
+          if (storageBreakdownEl) storageBreakdownEl.style.display = 'none';
         }
       }
 

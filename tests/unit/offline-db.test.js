@@ -16,6 +16,7 @@ import {
   fetchLocationsWithNetworkMode,
   getOfflineAreas,
   getOfflineStorageStats,
+  formatOfflineMB,
   syncOfflineAreas,
   clearOfflineDatabase,
   clearAllOfflineData,
@@ -680,5 +681,49 @@ describe('hybrid med delvis lokalitetscache', () => {
       cacheStorage: { open: async () => ({ match: async () => ({}) }) },
     });
     expect((await getAllOfflineLocations()).map(s => s.name)).toEqual(['A oppdatert', 'B']);
+  });
+
+  it('reknar ut byte og MB for lokalitetar og kartfliser (målt og reserveestimat)', async () => {
+    expect(formatOfflineMB(0)).toBe('0,0');
+    expect(formatOfflineMB(1024)).toBe('< 0,1');
+    expect(formatOfflineMB(14.8 * 1024 * 1024)).toBe('14,8');
+
+    const bounds = { north: 60.02, south: 59.98, east: 5.02, west: 4.98 };
+    await saveOfflineAreaLocations(bounds, [
+      { id: 1, name: 'Testlokalitet', lat: 60.0, lon: 5.0 },
+    ]);
+
+    const tileA = 'https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/12/100/200.png';
+    const tileB = 'https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/12/100/201.png';
+    const responses = new Map([
+      [tileA, { headers: { get: (h) => (h.toLowerCase() === 'content-length' ? '524288' : null) } }],
+      [tileB, { blob: async () => ({ size: 1048576 }) }],
+    ]);
+    const exactCacheStorage = {
+      open: async () => ({
+        keys: async () => [{ url: NETWORK_MODE_CACHE_URL }, { url: tileA }, { url: tileB }],
+        match: async (req) => responses.get(req.url),
+      }),
+    };
+
+    const exactStats = await getOfflineStorageStats({ cacheStorage: exactCacheStorage });
+    expect(exactStats.tilesCount).toBe(2);
+    expect(exactStats.tilesBytes).toBe(524288 + 1048576);
+    expect(exactStats.locationsBytes).toBeGreaterThan(0);
+    expect(exactStats.totalBytes).toBe(exactStats.locationsBytes + exactStats.tilesBytes);
+    expect(exactStats.isEstimated).toBe(false);
+    expect(formatOfflineMB(exactStats.tilesBytes)).toBe('1,5');
+
+    // Reserveestimat når responsen ikkje har lesbar storleik (t.d. opaque)
+    const opaqueCacheStorage = {
+      open: async () => ({
+        keys: async () => [{ url: tileA }, { url: tileB }],
+        match: async () => ({ type: 'opaque', headers: { get: () => null }, blob: async () => ({ size: 0 }) }),
+      }),
+    };
+    const estStats = await getOfflineStorageStats({ cacheStorage: opaqueCacheStorage });
+    expect(estStats.tilesCount).toBe(2);
+    expect(estStats.tilesBytes).toBe(2 * 46 * 1024);
+    expect(estStats.isEstimated).toBe(true);
   });
 });
