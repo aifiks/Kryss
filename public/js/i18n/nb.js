@@ -1099,6 +1099,7 @@ export default {
   'species_group.public_site_deselected_title': 'Privat lokalitet kreves',
   'species_group.public_site_deselected': '{group} krever egen privat lokalitet. «{site}» ble valgt bort — velg en annen lokalitet.',
   'species_group.search_placeholder_generic': 'Skriv navn på {name} …',
+  'species_group.search_placeholder_multi': 'Skriv inn navn på art',
   'species_group.register_legend': '{icon} ② Registrer {name}',
   'species_group.customize_menu_item': 'Tilpass...',
   'species_group.multi_count_label': '{n} artsgrupper',

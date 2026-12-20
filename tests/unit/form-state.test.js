@@ -11,6 +11,7 @@ import {
   consumePendingSpeciesDraft,
   applyPendingSpeciesDraft,
 } from '../../public/js/form-state.js';
+import { setMultiSelectEnabled, toggleCheckedSpeciesGroup } from '../../public/js/species-group-prefs.js';
 
 function skjema() {
   document.body.innerHTML = `<fieldset><input id="search"><input id="count" value="1">
@@ -219,5 +220,42 @@ describe('progressiv registrering', () => {
     expect(arterJs).toContain("t('species_group.public_site_deselected_title')");
     expect(arterJs).toContain("t('species_group.public_site_deselected'");
     expect(feltJs).toContain('if (dom.input?.disabled) return;');
+  });
+
+  it('viser "Skriv inn namn på art" i søkjefeltet når meir enn 1 artsgruppe er vald, og tilbake til gruppe-placeholder ved éi gruppe', () => {
+    const dom = skjema();
+    const groups = [
+      { id: '8', nameNb: 'Fugler', nameNn: 'Fuglar', enabled: true },
+      { id: '9', nameNb: 'Amfibier og reptiler', nameNn: 'Amfibium og reptil', enabled: true },
+      { id: '11', nameNb: 'Pattedyr', nameNn: 'Pattedyr', enabled: true },
+    ];
+    const state = {
+      observations: [],
+      selectedSpecies: null,
+      selectedSpeciesGroup: '11',
+      enabledSpeciesGroups: groups,
+      searchPlaceholder: 'Skriv namn på pattedyr …',
+    };
+
+    // Éi artsgruppe vald -> syner gruppespesifikk placeholder
+    updateSectionStates(state, dom);
+    expect(dom.input.placeholder).toBe('Skriv namn på pattedyr …');
+
+    // Slå på fleirval med 2 grupper (11 + 9) -> syner berre "Skriv inn namn på art"
+    setMultiSelectEnabled(true, groups, '11');
+    toggleCheckedSpeciesGroup('9', groups, '11');
+    updateSectionStates(state, dom);
+    expect(dom.input.placeholder).toBe('Skriv inn namn på art');
+
+    // Same om aktiv gruppe er amfibium og reptil ('9') med 2 grupper valde
+    state.selectedSpeciesGroup = '9';
+    state.searchPlaceholder = 'Skriv namn på amfibium og reptil …';
+    updateSectionStates(state, dom);
+    expect(dom.input.placeholder).toBe('Skriv inn namn på art');
+
+    // Vel bort éi gruppe slik at berre 1 står att -> syner gruppe-placeholder igjen
+    toggleCheckedSpeciesGroup('11', groups, '9');
+    updateSectionStates(state, dom);
+    expect(dom.input.placeholder).toBe('Skriv namn på amfibium og reptil …');
   });
 });
