@@ -104,6 +104,7 @@ import {
 import { initArtsgruppeVelger, urlForArtsgruppe } from './species-group-nav.js';
 import { getActiveSearchGroupIds, isMultiSelectEnabled, getCheckedSpeciesGroupIds } from './species-group-prefs.js';
 import { initTale } from './tale.js';
+import { initKiTaleImport } from './ki-tale-ui.js';
 import { initFeltLayout } from './felt-layout.js';
 import { initOnboardingTour } from './onboarding-tour.js';
 import { hentAktivFellestur, forlatFellestur } from './fellestur-client.js';
@@ -1575,6 +1576,42 @@ async function init() {
       return [
         ...(getCachedPrivateSites() || []),
         ...(appState.currentAoSites || []),
+        ...(Array.isArray(offlineSites) ? offlineSites : []),
+      ];
+    },
+  });
+
+  // Utvida taleregistrering via ekstern KI-assistent (Copilot / Gemini / Snarvegar), se ki-tale-ui.js
+  initKiTaleImport({
+    state: appState,
+    dom,
+    getSpeciesGroup: () => appState.selectedSpeciesGroup,
+    byttGruppe: (newGroupId) => getCallbacks().onSpeciesGroupSwitch(newGroupId),
+    oppdaterSkjema: () => updateSectionStates(appState, dom),
+    registrerObservasjon: commitFromActivity,
+    varsle: showToast,
+    velgArt: (item) => {
+      if (!item) return;
+      appState.currentResults = [item];
+      appState.activeIndex = 0;
+      chooseItem(0, appState, dom, getCallbacks());
+    },
+    velgLokalitet: (site) => {
+      if (!site || !site.name) return;
+      appState.suppressAutoKbOnSiteSelect = true;
+      try {
+        settValgtPrivatLokalitet(site.name, site.id ?? null, Boolean(site.isMine), site);
+      } finally {
+        appState.suppressAutoKbOnSiteSelect = false;
+      }
+    },
+    hentLokaliteter: async () => {
+      const offlineSites = await getAllOfflineLocations().catch(() => []);
+      return [
+        ...(getCachedPrivateSites() || []),
+        ...(appState.currentAoSites || []),
+        ...(appState.unfilteredAoSites || []),
+        ...(appState.lastBboxSites || []),
         ...(Array.isArray(offlineSites) ? offlineSites : []),
       ];
     },

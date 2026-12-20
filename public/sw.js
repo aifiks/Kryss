@@ -2,7 +2,7 @@
  * Service Worker for Kryss (PWA app-shell og kartflis-cache).
  */
 
-const CACHE_NAME = 'kryss-v486';
+const CACHE_NAME = 'kryss-v487';
 const MAP_TILE_CACHE_NAME = 'kryss-kartverket-tiles-v1';
 const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
 const WHISPER_RUNTIME_CACHE_NAME = 'kryss-whisper-runtime-v1';
@@ -44,6 +44,7 @@ const STATIC_ASSETS = [
 '/css/7-page-specific.css',
 '/css/8-felt-layout.css',
 '/css/9-felt-sider.css',
+'/css/10-ki-tale.css',
 '/js/theme.js',
 '/js/main.js',
 '/js/felt-layout.js',
@@ -59,6 +60,8 @@ const STATIC_ASSETS = [
 '/js/modal-tastatur.js',
 '/js/tale.js',
 '/js/tale-matcher.js',
+'/js/ki-tale-import.js',
+'/js/ki-tale-ui.js',
 '/js/speech-learning.js',
 '/js/species-phenology.js',
 '/js/audio-recorder.js',

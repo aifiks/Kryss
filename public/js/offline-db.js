@@ -35,7 +35,7 @@ export const DEFAULT_NETWORK_MODE = 'hybrid';
 // En avvikende URL får nettleseren til å bytte ut workeren ved sidebytte, og da mister
 // den modusen sin fra minnet. Versjonert URL omgår Cloudflares edge-cache av /sw.js,
 // og versjonen oppdateres sammen med de andre treffene ved release.
-export const SERVICE_WORKER_URL = '/sw.js?v=0.28.1';
+export const SERVICE_WORKER_URL = '/sw.js?v=0.29.0';
 
 // Trykk på et push-varsel mens appen er åpen: service workeren ber vinduet bytte
 // side når WindowClient.navigate() ikke virker (appvinduet på iPhone). Bare egne sider.
