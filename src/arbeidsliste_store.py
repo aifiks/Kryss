@@ -6,6 +6,7 @@ from contextlib import closing, contextmanager
 from datetime import date
 import hashlib
 import json
+import logging
 import math
 from pathlib import Path
 import re
@@ -14,6 +15,8 @@ import sqlite3
 import time
 import uuid
 
+
+logger = logging.getLogger('kryss')
 
 SKJEMAVERSJON = 1
 LEVETID_SEKUNDER = 7 * 24 * 60 * 60
@@ -31,25 +34,34 @@ _KOPI_RE = re.compile(r'[a-f0-9]{32}')
 _SESJON_RE = re.compile(r'[A-Za-z0-9_-]{43}')
 
 _TEKSTFELT = frozenset({
-    'activity', 'age', 'gender', 'unit', 'discoveryMethod',
+    'activity', 'age', 'gender', 'unit', 'discoveryMethod', 'mediaLicense',
     'placeName', 'visitId', 'timestamp', 'tilKlokkeslett', 'hideUntil',
-    'sentTs', 'obsId', 'comment', 'privateComment',
+    'obsId', 'comment', 'privateComment',
 })
 _FLAGGFELT = frozenset({
     'visitLocked', 'uncertain', 'notSpontaneous', 'interesting', 'notRefound',
     'notFound', 'secondhand', 'hadPhoto', 'ao3PendingConfirm',
+    'estimated', 'countUnknown',
 })
 _ART_TEKST = frozenset({
     'taxonName', 'scientificNameHtml', 'scientificName', 'latin', 'latinName',
     'norwegian', 'norwegianName', 'nynorsk', 'nameNno', 'nameNob',
+    'displayName', 'label', 'navn', 'parentNameNno', 'parentNameNob',
     'source', 'gruppeType', '_groupIcon', '_groupName',
 })
-_ART_ID = frozenset({'id', 'taxonId', 'parentId', 'speciesGroupId', 'protectionLevelId'})
-_ART_FLAGG = frozenset({'leaf', 'isSub', 'erGruppe', '_showGroupIcon'})
+_ART_ID = frozenset({
+    'id', 'taxonId', 'parentId', 'speciesGroupId', 'protectionLevelId',
+    'taxonGroupId', 'validScientificNameId',
+})
+_ART_FLAGG = frozenset({'leaf', 'isSub', 'isSubspecies', 'erGruppe', '_showGroupIcon'})
 _ART_TALL = frozenset({'antallFunn', '_taleConfidence'})
-_ART_NAVN = _ART_TEKST - {'source', 'gruppeType', '_groupIcon', '_groupName'}
-_POSISJON_TALL = frozenset({'lat', 'lon', 'accuracy', 'acc', 'timestamp'})
-_POSISJON_FLAGG = frozenset({'isFallback', 'isLastKnown'})
+_ART_NAVN = _ART_TEKST - {'source', 'gruppeType', '_groupIcon', '_groupName', 'parentNameNno', 'parentNameNob'}
+_POSISJON_TALL = frozenset({
+    'lat', 'lon', 'accuracy', 'acc', 'timestamp',
+    'altitude', 'altitudeAccuracy', 'heading', 'speed',
+})
+_POSISJON_IKKJE_NEGATIV = frozenset({'accuracy', 'acc', 'altitudeAccuracy', 'speed'})
+_POSISJON_FLAGG = frozenset({'isFallback', 'isLastKnown', 'isMine', 'isPrivate', 'isSuper'})
 _NY_LOKALITET_FELT = frozenset({
     'siteName', 'latitude', 'longitude', 'isPolygon', 'polygonCoordinates', 'accuracy',
 })
@@ -96,8 +108,18 @@ def _objekt(verdi, felter):
     return isinstance(verdi, dict) and verdi.keys() <= felter
 
 
+def _trygge_noklar(noklar):
+    """Formater nøkkelnamn trygt til logg (berre nøklar, aldri verdiar)."""
+    return sorted(str(k)[:40] for k in noklar)[:12]
+
+
 def _art(verdi):
-    if not _objekt(verdi, _ART_TEKST | _ART_ID | _ART_FLAGG | _ART_TALL):
+    tillatne = _ART_TEKST | _ART_ID | _ART_FLAGG | _ART_TALL
+    if not isinstance(verdi, dict):
+        return False
+    ukjende = verdi.keys() - tillatne
+    if ukjende:
+        logger.warning('Avviste observasjon i listeoverføring: ukjende artsfelt %s', _trygge_noklar(ukjende))
         return False
     return (
         all(_tekst(verdi[felt]) for felt in verdi.keys() & _ART_TEKST)
@@ -111,16 +133,25 @@ def _art(verdi):
 def _posisjon(verdi):
     if verdi is None:
         return True
-    if not _objekt(verdi, _POSISJON_TALL | _POSISJON_FLAGG):
+    tillatne = _POSISJON_TALL | _POSISJON_FLAGG
+    if not isinstance(verdi, dict):
+        return False
+    ukjende = verdi.keys() - tillatne
+    if ukjende:
+        logger.warning('Avviste observasjon i listeoverføring: ukjende posisjonsfelt %s', _trygge_noklar(ukjende))
         return False
     lat, lon = verdi.get('lat'), verdi.get('lon')
-    noyaktighet = verdi.get('accuracy')
-    acc = verdi.get('acc')
     tid = verdi.get('timestamp')
     return (
         _tall(lat) and -90 <= lat <= 90 and _tall(lon) and -180 <= lon <= 180
-        and (noyaktighet is None or (_tall(noyaktighet) and noyaktighet >= 0))
-        and (acc is None or (_tall(acc) and acc >= 0))
+        and all(
+            verdi[felt] is None or (_tall(verdi[felt]) and verdi[felt] >= 0)
+            for felt in verdi.keys() & _POSISJON_IKKJE_NEGATIV
+        )
+        and all(
+            verdi[felt] is None or _tall(verdi[felt])
+            for felt in (verdi.keys() & {'altitude', 'heading'})
+        )
         and (tid is None or _tall(tid) or _tekst(tid, 64))
         and all(_flagg(verdi[felt]) for felt in verdi.keys() & _POSISJON_FLAGG)
     )
@@ -129,12 +160,13 @@ def _posisjon(verdi):
 def _medobservator(verdi):
     if _tekst(verdi):
         return True
-    if not _objekt(verdi, {'name', 'alias', 'ao3Id'}) or not isinstance(verdi.get('name'), str):
+    if not _objekt(verdi, {'name', 'alias', 'ao3Id', 'active'}) or not isinstance(verdi.get('name'), str):
         return False
     return (
         _tekst(verdi.get('name'))
         and _tekst(verdi.get('alias'))
         and _id(verdi.get('ao3Id'))
+        and _flagg(verdi.get('active'))
     )
 
 
@@ -227,19 +259,26 @@ def _bilde(verdi):
 
 def _observasjon(obs):
     felter = _TEKSTFELT | _FLAGGFELT | {
-        'species', 'speciesGroupId', 'count', 'position', 'placeId',
-        'coObservers', 'rarityWarning', 'photo', 'project', 'newSiteInfo',
+        'id', 'species', 'speciesGroupId', 'count', 'position', 'placeId',
+        'sentTs', 'coObservers', 'rarityWarning', 'photo', 'project', 'newSiteInfo',
     }
-    if not _objekt(obs, felter):
+    if not isinstance(obs, dict):
+        return False
+    ukjende = obs.keys() - felter
+    if ukjende:
+        logger.warning('Avviste observasjon i listeoverføring: ukjende felt %s', _trygge_noklar(ukjende))
         return False
     medobs = obs.get('coObservers')
     varsel = obs.get('rarityWarning')
     antall = obs.get('count')
-    return (
-        _art(obs.get('species'))
+    sendt_ts = obs.get('sentTs')
+    ok = (
+        _id(obs.get('id'))
+        and _art(obs.get('species'))
         and _id(obs.get('speciesGroupId'))
         and all(_tekst(obs[felt], 8192 if felt in {'comment', 'privateComment'} else 512)
                 for felt in obs.keys() & _TEKSTFELT)
+        and (_tekst(sendt_ts) or _tall(sendt_ts))
         and all(_flagg(obs[felt]) for felt in obs.keys() & _FLAGGFELT)
         and (_tall(antall) or _tekst(antall, 32))
         and _id(obs.get('placeId')) and _posisjon(obs.get('position'))
@@ -250,6 +289,9 @@ def _observasjon(obs):
         and (varsel is None or (_objekt(varsel, {'header', 'body'})
                                 and all(_tekst(v, 8192) for v in varsel.values())))
     )
+    if not ok:
+        logger.warning('Avviste observasjon i listeoverføring: ugyldig verdi i kjende felt')
+    return ok
 
 
 def _json_bytes(data):

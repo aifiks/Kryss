@@ -272,12 +272,70 @@ def test_godtek_vanleg_kryss_observasjon_med_speciesGroupId_og_ao3_felt(arbeidsl
     assert arbeidslager.hent_kopi('konto-a', metadata['id'])['liste'] == ekstra_liste
 
 
-def test_ugyldig_observasjon_gir_strukturert_feilkode_og_nynorsk(arbeidslager, liste):
+def test_ugyldig_observasjon_gir_strukturert_feilkode_og_nynorsk(arbeidslager, liste, caplog):
     endret = deepcopy(liste)
-    endret['observations'][0]['ukjentFelt'] = 'nei'
+    endret['observations'][0]['ukjentFelt'] = 'hemmeleg-verdi-123'
     with pytest.raises(lager.UgyldigListe) as exc_info:
         lagre(arbeidslager, endret)
     assert exc_info.value.kode == 'invalid_observation_fields'
     assert exc_info.value.params == {'n': 1}
     assert 'ikkje kan overførast' in str(exc_info.value)
+    assert 'ukjentFelt' in caplog.text
+    assert 'hemmeleg-verdi-123' not in caplog.text
+
+
+def test_godtek_ekstra_legitime_felt_frå_nyare_og_eldre_kryss(arbeidslager):
+    ekstra_liste = {
+        'schemaVersion': 1,
+        'observations': [
+            {
+                'id': 'obs-1',
+                'species': {
+                    'taxonName': 'gråmåke',
+                    'nynorsk': 'gråmåse',
+                    'nameNob': 'gråmåke',
+                    'nameNno': 'gråmåse',
+                    'displayName': 'gråmåse',
+                    'scientificName': 'Larus argentatus',
+                    'latinName': 'Larus argentatus',
+                    'id': 3677,
+                    'taxonId': 3677,
+                    'speciesGroupId': '8',
+                    'antallFunn': 595150,
+                    'source': 'offline',
+                    'isSub': False,
+                    'isSubspecies': False,
+                },
+                'speciesGroupId': 8,
+                'count': 1,
+                'estimated': False,
+                'countUnknown': False,
+                'mediaLicense': 'CC BY 4.0',
+                'position': {
+                    'lat': 59.7928,
+                    'lon': 5.1723,
+                    'accuracy': 12,
+                    'altitude': 14.5,
+                    'altitudeAccuracy': 5.0,
+                    'heading': None,
+                    'speed': 0,
+                    'isFallback': False,
+                },
+                'activity': 'Overflygende',
+                'placeName': 'Svortland',
+                'placeId': 12345,
+                'visitId': 'visit-1',
+                'visitLocked': False,
+                'timestamp': '2026-12-20T12:00:00',
+                'sentTs': 1766232000000,
+                'age': '',
+                'gender': '',
+                'coObservers': [{'name': 'Kari Nordmann', 'alias': 'karin', 'ao3Id': 9876, 'active': True}, ''],
+            },
+        ],
+    }
+    metadata = lagre(arbeidslager, ekstra_liste)
+    assert metadata['antall'] == 1
+    assert arbeidslager.hent_kopi('konto-a', metadata['id'])['liste'] == ekstra_liste
+
 
