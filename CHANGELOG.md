@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.27.11] - 2026-12-20
+### Lagt til
+- **Storleik i MB for offline-data:** Under «Lagring / Offline-data» i innstillingar blir det no vist tydeleg kor mange MB offline-data tar totalt, med oppdeling for kartfliser og lokalitetar.
+
 ## [0.27.10] - 2026-12-19
 ### Retta
 - **Retning på stipla polygonlinje:** Alle valde polygonlokalitetar på minikartet får no normalisert punktrekkjefølgje slik at den stipla linja alltid går medurs (likt som radiussirklar), uavhengig av korleis polygonet er lagra.
