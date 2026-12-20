@@ -34,6 +34,16 @@ import {
     setShareCorrectionsEnabled,
     flushShareOutboxIfOnline,
 } from './speech-learning.js';
+import {
+    MIC_PREF_KEY,
+    MIC_MODE_AUTO_INTERNAL,
+    MIC_MODE_DEFAULT,
+    MIC_MODE_DEVICE,
+    getMicrophonePreference,
+    setMicrophonePreference,
+    listAudioInputDevices,
+    requestMicrophonePermissionForList,
+} from './audio-recorder.js';
 
 const TALE_KEY = 'taleKommandoer_v1';
 
@@ -81,6 +91,9 @@ export function initWhisperSettingsUI(root = document) {
     const downloadBtn = section.querySelector('#whisper-download-btn');
     const deleteBtn = section.querySelector('#whisper-delete-btn');
     const errorBox = section.querySelector('#whisper-error-box');
+    const micSelect = section.querySelector('#whisper-mic-select');
+    const micRefreshBtn = section.querySelector('#whisper-mic-refresh-btn');
+    const micStatus = section.querySelector('#whisper-mic-status');
 
     let currentState = {
         status: 'not_downloaded', // 'not_downloaded' | 'downloading' | 'ready'
@@ -94,6 +107,9 @@ export function initWhisperSettingsUI(root = document) {
         numThreads: 1,
         models: [],
         errorMessage: '',
+        micDevices: [],
+        micRefreshing: false,
+        micStatusMessage: '',
     };
 
     function activateTaleSetting() {
@@ -412,6 +428,105 @@ export function initWhisperSettingsUI(root = document) {
                 errorBox.style.display = 'none';
             }
         }
+
+        renderMicrophoneSelector();
+    }
+
+    function encodeMicOptionValue(pref) {
+        if (!pref || pref.mode === MIC_MODE_AUTO_INTERNAL) return MIC_MODE_AUTO_INTERNAL;
+        if (pref.mode === MIC_MODE_DEFAULT) return MIC_MODE_DEFAULT;
+        if (pref.mode === MIC_MODE_DEVICE && pref.deviceId) {
+            return `${MIC_MODE_DEVICE}:${pref.deviceId}`;
+        }
+        return MIC_MODE_AUTO_INTERNAL;
+    }
+
+    function renderMicrophoneSelector() {
+        if (!micSelect) return;
+        const pref = getMicrophonePreference();
+        const devices = Array.isArray(currentState.micDevices) ? currentState.micDevices : [];
+
+        micSelect.innerHTML = '';
+
+        const autoOpt = document.createElement('option');
+        autoOpt.value = MIC_MODE_AUTO_INTERNAL;
+        autoOpt.textContent = t('settings.whisper.mic_auto_internal');
+        micSelect.appendChild(autoOpt);
+
+        const defaultOpt = document.createElement('option');
+        defaultOpt.value = MIC_MODE_DEFAULT;
+        defaultOpt.textContent = t('settings.whisper.mic_default');
+        micSelect.appendChild(defaultOpt);
+
+        let savedDeviceFound = false;
+        for (const dev of devices) {
+            const opt = document.createElement('option');
+            opt.value = `${MIC_MODE_DEVICE}:${dev.deviceId}`;
+            opt.textContent = dev.label;
+            opt.dataset.deviceLabel = dev.label;
+            if (pref.mode === MIC_MODE_DEVICE && pref.deviceId === dev.deviceId) {
+                savedDeviceFound = true;
+            }
+            micSelect.appendChild(opt);
+        }
+
+        if (pref.mode === MIC_MODE_DEVICE && pref.deviceId && !savedDeviceFound) {
+            const disconnectedOpt = document.createElement('option');
+            disconnectedOpt.value = `${MIC_MODE_DEVICE}:${pref.deviceId}`;
+            const baseLabel = pref.label || pref.deviceId;
+            disconnectedOpt.textContent = `${baseLabel} (${t('settings.whisper.mic_disconnected')})`;
+            disconnectedOpt.dataset.deviceLabel = pref.label || '';
+            micSelect.appendChild(disconnectedOpt);
+        }
+
+        micSelect.value = encodeMicOptionValue(pref);
+
+        if (micRefreshBtn) {
+            micRefreshBtn.disabled = currentState.micRefreshing;
+            micRefreshBtn.textContent = currentState.micRefreshing
+                ? t('settings.whisper.mic_refreshing_btn')
+                : t('settings.whisper.mic_refresh_btn');
+        }
+
+        if (micStatus) {
+            if (currentState.micStatusMessage) {
+                micStatus.textContent = currentState.micStatusMessage;
+                micStatus.style.display = 'block';
+            } else {
+                micStatus.textContent = '';
+                micStatus.style.display = 'none';
+            }
+        }
+    }
+
+    async function refreshMicrophoneList({ requestPermission = false } = {}) {
+        if (!micSelect) return;
+        currentState.micRefreshing = requestPermission;
+        if (requestPermission) {
+            currentState.micStatusMessage = '';
+            renderMicrophoneSelector();
+        }
+        try {
+            let result = await listAudioInputDevices();
+            if (requestPermission && (!result.hasLabels || result.devices.length === 0)) {
+                result = await requestMicrophonePermissionForList();
+            }
+            currentState.micDevices = Array.isArray(result?.devices) ? result.devices : [];
+            if (requestPermission) {
+                currentState.micStatusMessage = currentState.micDevices.length > 0
+                    ? t('settings.whisper.mic_found_count', { n: currentState.micDevices.length })
+                    : t('settings.whisper.mic_none_found');
+            }
+        } catch (err) {
+            if (requestPermission) {
+                currentState.micStatusMessage = err?.code === 'permission_denied'
+                    ? t('settings.whisper.mic_permission_needed')
+                    : t('settings.whisper.mic_none_found');
+            }
+        } finally {
+            currentState.micRefreshing = false;
+            renderMicrophoneSelector();
+        }
     }
 
     async function refresh() {
@@ -572,6 +687,39 @@ export function initWhisperSettingsUI(root = document) {
         });
     }
 
+    if (micSelect) {
+        micSelect.addEventListener('change', () => {
+            const val = String(micSelect.value || '');
+            if (val === MIC_MODE_DEFAULT) {
+                setMicrophonePreference({ mode: MIC_MODE_DEFAULT });
+            } else if (val.startsWith(`${MIC_MODE_DEVICE}:`)) {
+                const deviceId = val.slice(`${MIC_MODE_DEVICE}:`.length);
+                const selectedOpt = micSelect.options[micSelect.selectedIndex];
+                const label = selectedOpt?.dataset?.deviceLabel || '';
+                setMicrophonePreference({ mode: MIC_MODE_DEVICE, deviceId, label });
+            } else {
+                setMicrophonePreference({ mode: MIC_MODE_AUTO_INTERNAL });
+            }
+            currentState.micStatusMessage = '';
+            renderMicrophoneSelector();
+        });
+    }
+
+    if (micRefreshBtn) {
+        micRefreshBtn.addEventListener('click', () => {
+            void refreshMicrophoneList({ requestPermission: true });
+        });
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.mediaDevices?.addEventListener) {
+        navigator.mediaDevices.addEventListener('devicechange', () => {
+            void refreshMicrophoneList({ requestPermission: false });
+        });
+    }
+
+    if (typeof document !== 'undefined') {
+        document.addEventListener('i18n:language-changed', render);
+    }
     window.addEventListener('i18n:language-changed', render);
     window.addEventListener('whisper:status-changed', (e) => {
         if (e?.detail?.workerStatus && !e?.detail?.status) {
@@ -584,7 +732,8 @@ export function initWhisperSettingsUI(root = document) {
         if (
             e.key === WHISPER_DIAG_KEY ||
             e.key === WHISPER_REC_DIAG_KEY ||
-            e.key === WHISPER_WORKER_DIAG_KEY
+            e.key === WHISPER_WORKER_DIAG_KEY ||
+            e.key === MIC_PREF_KEY
         ) {
             render();
         }
@@ -592,9 +741,10 @@ export function initWhisperSettingsUI(root = document) {
 
     render();
     refresh();
+    void refreshMicrophoneList({ requestPermission: false });
     initSpeechLearningSettingsUI(root);
 
-    return { refresh };
+    return { refresh, refreshMicrophoneList };
 }
 
 /**

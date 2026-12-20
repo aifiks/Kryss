@@ -186,12 +186,16 @@
 
         <div class="version">
           <div class="version-header">
-            <span class="version-number">0.29.0</span>
+            <span class="version-number">0.28.2</span>
             <span class="version-date">2026-12-20</span>
           </div>
           <div class="section-title">Lagt til</div>
           <ul class="changes">
-            <li><strong>Utvida taleregistrering med eigen KI-assistent:</strong> Støtte for Copilot, Gemini og iPhone Snarvegar via djup lenkje (/#import?...), tydeleg skild frå lokal offline-tale. Validerer lokalt mot fortløpande nedlasta og offline-bufra lokalitetar etter Artsobservasjoner sine reglar for alle ti artsgrupper (inkludert gyldige private lokalitetar for fuglar), ber alltid om stadfesting før lagring, og støttar automatisk strukturert retur eller trygg Del/Kopier-fallback ved manglar og tvetydigheit.</li>
+            <li><strong>Mikrofonveljar og sanntids lydnivå:</strong> La til val av mikrofon (Auto innebygd, Standard eller spesifikk eining) i Innstillingar og ein sanntids lydnivåindikator under taleopptak som viser reelt lydsignal frå mikrofonen.</li>
+          </ul>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li><strong>Stabilt lydopptak med Bluetooth i bil:</strong> Deaktiverte WebRTC-prosessering ved mikrofonopptak, prioriterte innebygd telefonmikrofon framfor Bluetooth handsfree/SCO, brukte standard samplingsfrekvens med nedsampling til 16 kHz i JavaScript og la inn automatisk byte éin gong til reservemikrofon dersom lydstraumen er daud.</li>
           </ul>
         </div>
 

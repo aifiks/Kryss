@@ -766,6 +766,8 @@ function feilmeldingForOpptak(err) {
       return t('tale.heard_nothing');
     case 'bluetooth_silence':
       return t('tale.bluetooth_silence');
+    case 'dead_stream':
+      return t('tale.dead_stream');
     case 'decode_failed':
       return err?.message || t('tale.failed');
     case 'unsupported':
@@ -830,6 +832,10 @@ export function initTale(ctx) {
   let voiceSearchSeq = 0;
   let suppressNextLearning = false;
   let taleCleanedUp = false;
+  let liveLevelFillEl = null;
+  let liveLevelTrackEl = null;
+  let liveLevelDotEl = null;
+  let liveMicHintEl = null;
 
   initSpeechLearningSync();
 
@@ -889,6 +895,39 @@ export function initTale(ctx) {
 
   const recorder = createAudioRecorder({
     maxDurationSec: MAKS_SEK,
+    onLevel: (info) => {
+      if (!whisperOpptakPaagaar) return;
+      oppdaterLydNivaa(info);
+    },
+    onDeviceFallback: ({ toLabel } = {}) => {
+      if (!whisperOpptakPaagaar) return;
+      const hint = toLabel
+        ? t('tale.mic_fallback_switched_named', { navn: toLabel })
+        : t('tale.mic_fallback_switched');
+      if (liveMicHintEl) {
+        liveMicHintEl.textContent = hint;
+        liveMicHintEl.hidden = false;
+        plasserBoble();
+      }
+    },
+    onDeadStream: (err) => {
+      clearPostRollTimer();
+      detachPointerEndListeners();
+      pointerDownAt = 0;
+      pendingReleaseAction = null;
+      whisperStartPending = false;
+      whisperOpptakPaagaar = false;
+      whisperPostRollPending = false;
+      whisperTenker = false;
+      settTilstand('klar');
+      const errMsg = err?.code ? `${err.code}: ${err.message || ''}` : (err?.message || 'dead_stream');
+      writeLastRecordingDiagnostics({
+        ...(err?.diag && typeof err.diag === 'object' ? err.diag : {}),
+        error: errMsg,
+      });
+      console.warn('[Kryss Tale] Daud lydstraum oppdaga:', errMsg, err?.diag || '');
+      visBoble(feilmeldingForOpptak(err), true, 8000);
+    },
     onAutoStop: (resultPromise) => {
       void behandleWhisperResultat(resultPromise, aktivFelt);
     },
@@ -972,11 +1011,42 @@ export function initTale(ctx) {
   window.visualViewport?.addEventListener('resize', plasserBoble, sigOpts);
   window.visualViewport?.addEventListener('scroll', plasserBoble, sigOpts);
 
+  function nullstillNivaaIndikator() {
+    liveLevelFillEl = null;
+    liveLevelTrackEl = null;
+    liveLevelDotEl = null;
+    liveMicHintEl = null;
+  }
+
+  function oppdaterLydNivaa({ rms = 0, peak = 0, level = 0, deviceLabel = '' } = {}) {
+    const clamped = Number.isFinite(level) ? Math.max(0, Math.min(1, level)) : 0;
+    const pct = Math.round(clamped * 100);
+    const harLyd = pct >= 4;
+
+    if (liveLevelFillEl) {
+      liveLevelFillEl.style.width = `${pct}%`;
+      liveLevelFillEl.classList.toggle('har-lyd', harLyd);
+    }
+    if (liveLevelTrackEl) {
+      liveLevelTrackEl.dataset.audioLevel = String(pct);
+    }
+    if (liveLevelDotEl) {
+      liveLevelDotEl.classList.toggle('har-lyd', harLyd);
+    }
+    if (aktivKnapp) {
+      aktivKnapp.style.setProperty('--tale-level', clamped.toFixed(3));
+    }
+    document.dispatchEvent(new CustomEvent('tale:level', {
+      detail: { rms, peak, level: clamped, pct, deviceLabel },
+    }));
+  }
+
   function skjulBoble() {
     if (!boble) return;
     clearTimeout(boble._t);
     boble.hidden = true;
-    boble.classList.remove('har-kandidater', 'feil');
+    boble.classList.remove('har-kandidater', 'feil', 'er-opptak');
+    nullstillNivaaIndikator();
   }
 
   document.addEventListener('tale:skjul-forslag', () => {
@@ -999,10 +1069,11 @@ export function initTale(ctx) {
    */
   function visBoble(tekst, feil = false, varighetMs = undefined) {
     if (!boble) return;
+    nullstillNivaaIndikator();
     boble.innerHTML = '';
     boble.textContent = tekst;
     boble.classList.toggle('feil', feil);
-    boble.classList.remove('har-kandidater');
+    boble.classList.remove('har-kandidater', 'er-opptak');
     boble.hidden = !tekst;
     if (tekst) plasserBoble();
     clearTimeout(boble._t);
@@ -1010,6 +1081,60 @@ export function initTale(ctx) {
       const ms = varighetMs ?? (feil ? 6000 : 3500);
       boble._t = setTimeout(() => { boble.hidden = true; }, ms);
     }
+  }
+
+  /**
+   * Viser opptaksboble med sanntids lydnivåindikator kopla til faktisk RMS frå mikrofonen.
+   */
+  function visOpptakBoble(tekst, subtekst = '') {
+    if (!boble) return;
+    nullstillNivaaIndikator();
+    boble.innerHTML = '';
+    boble.classList.remove('feil', 'har-kandidater');
+    boble.classList.add('er-opptak');
+
+    const wrap = document.createElement('div');
+    wrap.className = 'tale-opptak-wrap';
+
+    const textEl = document.createElement('div');
+    textEl.className = 'tale-opptak-tekst';
+    textEl.textContent = tekst;
+    wrap.appendChild(textEl);
+
+    const meterRow = document.createElement('div');
+    meterRow.className = 'tale-niva-rad';
+    meterRow.setAttribute('aria-hidden', 'true');
+
+    const dotEl = document.createElement('span');
+    dotEl.className = 'tale-niva-prikk';
+    meterRow.appendChild(dotEl);
+
+    const trackEl = document.createElement('div');
+    trackEl.className = 'tale-niva-spor';
+    trackEl.dataset.audioLevel = '0';
+
+    const fillEl = document.createElement('div');
+    fillEl.className = 'tale-niva-fyll';
+    fillEl.style.width = '0%';
+    trackEl.appendChild(fillEl);
+    meterRow.appendChild(trackEl);
+    wrap.appendChild(meterRow);
+
+    const hintEl = document.createElement('div');
+    hintEl.className = 'tale-opptak-subtekst';
+    hintEl.textContent = subtekst;
+    hintEl.hidden = !subtekst;
+    wrap.appendChild(hintEl);
+
+    boble.appendChild(wrap);
+    boble.hidden = false;
+    liveLevelFillEl = fillEl;
+    liveLevelTrackEl = trackEl;
+    liveLevelDotEl = dotEl;
+    liveMicHintEl = hintEl;
+
+    plasserBoble();
+    clearTimeout(boble._t);
   }
 
   /**
@@ -1022,8 +1147,9 @@ export function initTale(ctx) {
    */
   function visKandidatBoble(overskrift, kandidater, onVelg, varighetMs = 12000) {
     if (!boble) return;
+    nullstillNivaaIndikator();
     boble.innerHTML = '';
-    boble.classList.remove('feil');
+    boble.classList.remove('feil', 'er-opptak');
     boble.classList.add('har-kandidater');
 
     const titleEl = document.createElement('div');
@@ -1072,11 +1198,19 @@ export function initTale(ctx) {
       const erAktiv = tilstandNavn !== 'klar' && knapp === aktivKnapp;
       const tilstand = erAktiv ? tilstandNavn : 'klar';
       knapp.dataset.tilstand = tilstand;
+      if (tilstand !== 'opptak') {
+        knapp.style.removeProperty('--tale-level');
+      }
       const felt = knapp.dataset.taleFelt || 'art';
       const standardLabel = felt === 'lokasjon'
         ? t('tale.btn_location_aria')
         : t('tale.btn_species_aria');
       knapp.setAttribute('aria-label', tilstand === 'opptak' ? t('tale.btn_stop_aria') : standardLabel);
+    }
+    if (tilstandNavn !== 'opptak') {
+      document.dispatchEvent(new CustomEvent('tale:level', {
+        detail: { rms: 0, peak: 0, level: 0, pct: 0, deviceLabel: '' },
+      }));
     }
     document.dispatchEvent(new CustomEvent('tale:tilstand', {
       detail: { tilstand: tilstandNavn, felt: aktivFelt },
@@ -1993,7 +2127,7 @@ export function initTale(ctx) {
 
       whisperOpptakPaagaar = true;
       settTilstand('opptak');
-      visBoble(t('tale.listening_whisper'), false, 0);
+      visOpptakBoble(t('tale.listening_whisper'));
 
       if (releaseAction === 'stop') {
         stoppWhisperOpptak();

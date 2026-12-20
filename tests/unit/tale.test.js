@@ -1149,6 +1149,51 @@ describe('initTale (NB-Whisper offline og iPadOS trykk/berøring i amfibiemodus)
     loadOfflineSpeciesMock.mockReset();
     loadOfflineSpeciesMock.mockResolvedValue([]);
   });
+
+  it('viser reelt lydnivå i #tale-boble og sender tale:level-hending under NB-Whisper-opptak', async () => {
+    const env = installWhisperAndRecorderMocks({ delayGetUserMediaMs: 0, transcript: 'kråke' });
+    loadOfflineSpeciesMock.mockResolvedValue([
+      { id: 10, taxonId: 10, taxonName: 'kråke', norwegian: 'kråke', speciesGroupId: '8', antallFunn: 120000 },
+    ]);
+    const state = { selectedSpeciesGroup: '8', currentResults: [], activeIndex: -1, selectedSpecies: null, observations: [] };
+    const levels = [];
+    const onLevelEvent = (e) => levels.push(e.detail?.level);
+    document.addEventListener('tale:level', onLevelEvent);
+
+    const handle = initTale({
+      state,
+      dom: { input: document.getElementById('search'), placeInput: document.getElementById('place'), resultsEl: document.getElementById('results') },
+      getSpeciesGroup: () => '8',
+      postRollMs: 20,
+      visResultater: vi.fn(),
+      oppdaterSkjema: vi.fn(),
+    });
+
+    const knapp = document.querySelector('.tale-knapp[data-tale-felt="art"]');
+    const boble = document.getElementById('tale-boble');
+
+    knapp.click();
+    await new Promise((r) => setTimeout(r, 15));
+
+    // Nivåindikator skal finnast i bobla med 0 før lyd kjem
+    const spor = boble.querySelector('.tale-niva-spor');
+    expect(spor).toBeTruthy();
+    expect(Number(spor.dataset.audioLevel)).toBe(0);
+
+    // Mat reell tale inn -> indikatoren og tale:level skal stiga
+    env.feedSpeech();
+    expect(Number(spor.dataset.audioLevel)).toBeGreaterThan(0.2);
+    expect(levels.some((v) => v > 0.2)).toBe(true);
+
+    knapp.click();
+    await new Promise((r) => setTimeout(r, 60));
+    expect(levels[levels.length - 1]).toBe(0);
+
+    document.removeEventListener('tale:level', onLevelEvent);
+    handle.destroy();
+    loadOfflineSpeciesMock.mockReset();
+    loadOfflineSpeciesMock.mockResolvedValue([]);
+  });
 });
 
 describe('initTale — aktiv stadfesting i resultatlista før talelæring', () => {
