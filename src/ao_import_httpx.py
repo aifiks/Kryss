@@ -16,7 +16,7 @@ import httpx
 
 from src.utils import mask_token as _mask
 
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 
 AO2_DRIFTSFEIL = (502, 503, 504)
 

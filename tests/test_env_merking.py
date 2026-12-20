@@ -1,7 +1,7 @@
 """Miljømerking av hjemskjerm-ikonet (APP_ENV=staging).
 
 Staging og prod serverer identiske filer. Uten merking får begge navnet
-«Enkel-AO» og samme ikon, og man kan registrere ekte funn i testmiljøet
+«Kryss» og samme ikon, og man kan registrere ekte funn i testmiljøet
 uten å oppdage det.
 """
 import json

@@ -133,14 +133,14 @@ def test_hvert_forsok_logges_ogsa_ved_gjenbruk(monkeypatch, caplog):
     """Vellykkede og mislykkede innlogginger skal fortsatt synes i loggen."""
     import logging
     _tell_kall(monkeypatch)
-    with caplog.at_level(logging.INFO, logger='fugleobs'):
+    with caplog.at_level(logging.INFO, logger='kryss'):
         _full_relogin('1', '1:ok', username='u', client_ip='203.0.113.5')
         _full_relogin('1', '1:ok', username='u', client_ip='203.0.113.5')
     assert any('Gjenbrukte fornyelse' in r.message for r in caplog.records)
 
     _tell_kall(monkeypatch, svar=(None, None))
     caplog.clear()
-    with caplog.at_level(logging.INFO, logger='fugleobs'):
+    with caplog.at_level(logging.INFO, logger='kryss'):
         _full_relogin('1', '1:dodt', username='u', client_ip='203.0.113.5')
         _full_relogin('1', '1:dodt', username='u', client_ip='203.0.113.5')
     assert any('Gjenbrukte avvist fornyelse' in r.message and 'ip=203.0.113.5' in r.message
@@ -191,7 +191,7 @@ def test_ekte_avvisning_huskes_tidsavbrudd_ikke_ende_til_ende(monkeypatch):
 def test_gjenbruk_forskyver_ikke_result_telling(monkeypatch, caplog):
     import logging
     _tell_kall(monkeypatch)
-    with caplog.at_level(logging.INFO, logger='fugleobs'):
+    with caplog.at_level(logging.INFO, logger='kryss'):
         _full_relogin('1', '1:ok', username='u')
         _full_relogin('1', '1:ok', username='u')
     assert not any('[AUTH-RELOGIN-RESULT]' in r.message for r in caplog.records)

@@ -17,7 +17,7 @@ from src.ao_sightings import (
 )
 from src.ao_delete import gjelder_gruppe
 
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 
 # Samme funn havner i samme lås selv om to enheter har ulike sesjonstokens.
 # Fast antall låser gir avgrenset minnebruk uten en voksende nøkkeltabell.

@@ -7,8 +7,7 @@ test.use({ serviceWorkers: 'block' });
 // som Playwrights Node-loader ikke løser. Hold headertestene uavhengige av den.
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(({ newsKey, newsId }) => {
-    localStorage.setItem(newsKey, newsId);
-    localStorage.setItem('enkelAoHintRead', 'start-with-location-v1');
+    if (newsId) localStorage.setItem(newsKey, newsId);
   }, { newsKey: STORAGE_KEY, newsId: CURRENT_NEWS_SPLASH.id });
   await page.route('**/api/**', route => route.fulfill({ json: {} }));
 });
@@ -156,18 +155,18 @@ test('desktop viser listeoverføring i menyen og beholder ikonlenkene', async ({
 // (v1.74.1) står i raden og flytter grensene for appnavnet oppover; ved 320px
 // har den flyttet inn i ⋯-menyen så nettverksordet beholdes. WebKit tegner
 // litt bredere enn Chromium, så breddene er valgt der begge er enige.
-for (const [bredde, forventet] of [[450, 'Enkel-AO'], [410, 'EAO'], [375, 'ingen'], [360, 'ingen'], [320, 'ingen']] as const) {
+for (const [bredde, forventet] of [[450, 'Kryss'], [410, 'K'], [375, 'ingen'], [360, 'ingen'], [320, 'ingen']] as const) {
   test(`${bredde}px viser appnavnet som «${forventet}» og beholder alltid nettverksordet`, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('network_mode_v1', 'offline'));
     await page.setViewportSize({ width: bredde, height: 844 });
     await page.goto('/');
     const navn = page.locator('#app-title');
 
-    if (forventet === 'Enkel-AO') {
+    if (forventet === 'Kryss') {
       await expect(navn).toBeVisible();
-      await expect(navn).toHaveText('Enkel-AO');
+      await expect(navn).toHaveText('Kryss');
       await expect(navn).not.toHaveCSS('font-size', '0px');
-    } else if (forventet === 'EAO') {
+    } else if (forventet === 'K') {
       // Kortformen tegnes med ::before, så elementet er synlig uten egen tekst.
       await expect(navn).toBeVisible();
       await expect(navn).toHaveCSS('font-size', '0px');

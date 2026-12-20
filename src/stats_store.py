@@ -18,7 +18,7 @@ import logging
 
 from src import sqlite_log, supabase_log
 
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 
 # Hendelsestyper i `exports`-tabellen. Den het opprinnelig bare «eksporter», men
 # er i praksis en generell hendelseslogg — vi gjenbruker den i stedet for å lage

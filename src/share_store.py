@@ -26,7 +26,7 @@ import sqlite3
 import threading
 import time
 
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 
 DB_PATH = os.environ.get('DB_PATH', '/data/stats.db')
 _lock = threading.Lock()

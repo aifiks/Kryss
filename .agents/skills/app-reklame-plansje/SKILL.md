@@ -5,7 +5,7 @@ description: Lag Facebook/Instagram-reklameplansjar, karusellar og annonseteksta
 
 # App-reklameplansje – Kryss (`kryss.ifix.no`)
 
-Lag reklamebilete og annonsetekst for **Kryss** (og andre sjølvhosta appar som *Olme Fuglar* og *Dekkontroll*) i ein gjenkjenneleg, rein og feltvennleg stil.
+Lag reklamebilete og annonsetekst for **Kryss** i ein gjenkjenneleg, rein og feltvennleg stil.
 
 ## Språk og stil
 - All annonsetekst, plansjetekst, dokumentasjon og kommunikasjon skal førast på **nynorsk med a-infinitiv** og pronomenet **«me»** (eller «eg» når det er ein personleg innleggstekst frå Espen).
@@ -41,13 +41,9 @@ Gode, korte reklamepoeng:
 - «Rett lokalitet med eitt blikk» + «Fargekoda kart skil felleslokalitet, privat lokalitet og GPS.»
 - «Del funn med vener undervegs» + «Send ei statuslenkje frå turen før alt er publisert i AO.»
 
-## Etablerte filer og referansar
+## Filer og lagring
 
-Tidlegare reklameutkast og assets (frå `enkel-ao`-grunnlaget) ligg i:
-- `docs/facebook-reklame-assets/`
-- `docs/facebook-reklame-assets/screens/`
-
-Legg nye reklamefiler for Kryss i `docs/facebook-reklame-assets/` (t.d. `kryss-plansje-2026.svg` / `.png`). Bruk `screens/` for rå skjermbilete. Reklamefiler skal ikkje liggja i `public/` eller bli deploya til produksjon.
+Legg reklamefiler for Kryss lokalt utanfor `public/` (t.d. i ei lokal arbeidsmappe som `docs/reklame/` med `screens/` for rå skjermbilete). Reklamefiler skal ikkje liggja i `public/` eller bli deploya til produksjon.
 
 ## Arbeidsflyt
 

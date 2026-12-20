@@ -19,7 +19,7 @@ det på, og sender et push når tallet øker.
   pause og brukeren får ETT varsel om å slå den på igjen.
 
 **Når det sjekkes.** En runde hvert 10. minutt kl. 06–23 (norsk tid), ingen om
-natta (besluttet av Kjetil 26.11.2026). Hver bruker har et fast spor
+natta. Hver bruker har et fast spor
 (`sha256(brukernavn) % 3`) og sjekkes bare i hver tredje runde: to ganger i
 timen. Sesjonen dør over natta (målt: død etter 4 t urørt), så første sjekk
 etter 06 gjenoppliver den med vaktens eget logintoken, én gang per bruker per
@@ -48,7 +48,7 @@ import httpx
 
 from src import push_varsel
 
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 
 DB_PATH = os.environ.get('DB_PATH', '/data/stats.db')
 AKTIV = os.environ.get('AO_MELDINGSVAKT') == '1'
@@ -75,7 +75,7 @@ PUSH_URGENCY = 'normal'
 
 TELLE_URL = 'https://www.artsobservasjoner.no/Notification/NewNotifications'
 _HEADERS = {
-    'User-Agent': 'Mozilla/5.0 (compatible; Fugleobservasjoner/1.0)',
+    'User-Agent': 'Mozilla/5.0 (compatible; Kryss/1.0)',
     # AO svarer 400 på telle-kallet uten JSON Content-Type, også på GET
     'Content-Type': 'application/json; charset=UTF-8',
     'X-Requested-With': 'XMLHttpRequest',

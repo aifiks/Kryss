@@ -1,5 +1,5 @@
 """
-HTML templates for fugleobservasjoner.
+HTML-malar for Kryss.
 
 Genererer HTML-sider for statistikk og login.
 """

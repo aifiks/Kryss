@@ -330,7 +330,7 @@ test('stedets handlinger virker lukket og viser hele utvalget med bildefilter og
   await expect(page.locator('#gm-aktivitet-felt')).not.toBeVisible();
   await expect(page.locator('#gm-tid-felt')).not.toBeVisible();
   await expect(page.locator('#gm-advarsel')).toContainText('Sletter 2 egne funn');
-  if (testInfo.project.name === 'chromium') await page.screenshot({ path: '/tmp/enkel-ao-sted-handlinger.png' });
+  if (testInfo.project.name === 'chromium') await page.screenshot({ path: '/tmp/kryss-sted-handlinger.png' });
   await page.keyboard.press('Escape');
   await expect(page.locator('.gruppe-modal')).not.toBeVisible();
   await expect(page.locator('[data-sted-handlinger]')).toBeFocused();

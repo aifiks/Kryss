@@ -122,12 +122,12 @@ def test_kryssopprinnelse_og_bodygrense(api, monkeypatch, caplog):
 def test_sec_fetch_site_avgjor_foran_omskrevet_host(api):
     """Bak en proxy kan Host være omskrevet, og da lyver Origin-mot-Host-sjekken.
 
-    Prod 13.11.2026: Cloudflare ga serveren `Host: ao-pi.efugl.no` mens
-    nettleseren sendte `Origin: https://ao.efugl.no`. Nettleserens egen
-    `Sec-Fetch-Site` vet bedre, og kan ikke settes av en fremmed side.
+    Bak Cloudflare/proxy kan serveren få eit anna `Host`-hovud medan nettlesaren
+    sender `Origin: https://kryss.ifix.no`. Nettlesaren sin eigen
+    `Sec-Fetch-Site` veit betre, og kan ikkje setjast av ei framand side.
     """
     url, _, login, _ = api
-    bak_proxy = {'Origin': 'https://ao.efugl.no', 'Sec-Fetch-Site': 'same-origin'}
+    bak_proxy = {'Origin': 'https://kryss.ifix.no', 'Sec-Fetch-Site': 'same-origin'}
     assert requests.post(url + '/innlogging', headers=bak_proxy,
                          json={'username': 'A', 'password': 'testpassord'}, timeout=5).ok
     assert login.called

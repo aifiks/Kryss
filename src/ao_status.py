@@ -28,7 +28,7 @@ def _sjekk() -> dict:
     url = os.environ.get('AO_MOBILE_URL', 'https://mobil.artsobservasjoner.no').rstrip('/') + '/'
     try:
         r = httpx.get(url, timeout=TIMEOUT, follow_redirects=True,
-                      headers={'User-Agent': 'Mozilla/5.0 (compatible; Fugleobservasjoner/1.0)'})
+                      headers={'User-Agent': 'Mozilla/5.0 (compatible; Kryss/1.0)'})
         return {'nede': r.status_code >= 500, 'status': r.status_code}
     except httpx.HTTPError as e:
         return {'nede': True, 'status': type(e).__name__}

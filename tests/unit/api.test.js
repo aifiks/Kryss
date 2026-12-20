@@ -446,7 +446,7 @@ describe('createAoSite', () => {
 describe('fetchAndCachePrivateSites', () => {
   beforeEach(() => {
     store.ao_tokens = JSON.stringify({ authCookie: 'A', loginToken: '1:t', userId: '1' });
-    store.ao_username = 'kjetils';
+    store.ao_username = 'testbruker';
   });
 
   it('cacher et ekte tomt svar', async () => {
@@ -493,7 +493,7 @@ describe('fetchAndCachePrivateSites', () => {
 
 describe('loggInnMedLagretLegitimasjon', () => {
   it('ryddar gamalt ao_password og returnerer false utan å lagra passord', async () => {
-    store.ao_username = 'kjetils';
+    store.ao_username = 'testbruker';
     store.ao_password = 'hemmelig';
 
     expect(await loggInnMedLagretLegitimasjon()).toBe(false);

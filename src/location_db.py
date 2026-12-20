@@ -1,8 +1,7 @@
 """
-Lokal SQLite-database for AO-lokasjoner.
+Lokal SQLite-database for AO-lokasjonar.
 
-Deles mellom enkel-ao og dagens-funn via et felles Docker-volum.
-Aktiveres med miljøvariabel LOCATION_DB_PATH.
+Aktiverast med miljøvariabelen LOCATION_DB_PATH.
 """
 
 from contextlib import contextmanager
@@ -13,7 +12,7 @@ import sqlite3
 import time
 from datetime import datetime, timedelta, timezone
 
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 
 # AOs interne område-ID-er (fylke/kommune) endrer seg kun ved administrative
 # grensereformer (skjer sjeldent, ca. hvert 5. år) — trygt med lang TTL.
@@ -120,12 +119,12 @@ class LocationDB:
         finally:
             conn.close()
 
-    def upsert_locations(self, sites, source='enkel-ao'):
+    def upsert_locations(self, sites, source='kryss'):
         """Sett inn eller oppdater lokasjoner.
 
         Args:
             sites: Liste med site-dicts (id, name, lat, lon, isPrivate, isSuper, parentId)
-            source: Kildeapp ('enkel-ao' eller 'dagens-funn')
+            source: Kjeldeapp (standard 'kryss')
         """
         with self._connect() as conn:
             inserted = 0

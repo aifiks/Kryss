@@ -13,48 +13,18 @@
  * konfigen bevisst endres.
  */
 
-const COOKIE_NAME = 'enkelAoNewsRead';
-export const STORAGE_KEY = 'enkelAoNewsRead';
+const COOKIE_NAME = 'kryssNewsRead';
+export const STORAGE_KEY = 'kryssNewsRead';
+const LEGACY_COOKIE_NAME = 'enkelAoNewsRead';
+const LEGACY_STORAGE_KEY = 'enkelAoNewsRead';
 
 // Maks antall punkter som vises samtidig. Hindrer en vegg av tekst.
 const MAX_VISIBLE = 4;
 
 export const CURRENT_NEWS_SPLASH = {
-  enabled: true,
-  id: 'november-2026-raskt-kart-v1',
-  items: [
-    {
-      title: '⚡ Kartet er lynraskt',
-      body: 'Lokalitetene i kartet dukker nå opp nesten med en gang, i stedet for '
-        + 'at appen venter på svar fra Artsobservasjoner. Du merker det best der '
-        + 'det er mange lokaliteter tett, og ute i felt med dårlig dekning. '
-        + 'Dine egne lokaliteter kommer et øyeblikk etter.',
-      image: {
-        src: '/img/nyhet-raskt-kart.jpg',
-        alt: 'Lista fyr i solnedgang, med skjermbilder fra appen limt inn: kartet med '
-          + 'lokaliteter på en mobil, en konvolutt med to uleste meldinger, toppmenyen '
-          + 'med ✉️ og lista «Tidligere sendt».',
-      },
-    },
-    {
-      title: '✉️ Meldinger fra Artsobservasjoner',
-      body: 'Får du en melding eller et driftsvarsel på Artsobservasjoner, viser '
-        + 'et ✉️ i toppen det. Du kan lese selve meldingen rett i appen, på den '
-        + 'nye siden «Artsobservasjoner» i ⋯-menyen. Der ser du også hvor mange '
-        + 'fuglearter du har registrert, totalt og i år.',
-    },
-    {
-      title: '📁 Knytt funn til et prosjekt',
-      body: 'Under «✎ Flere felt» kan du søke opp et prosjekt på Artsobservasjoner, '
-        + 'med dine egne øverst. Prosjektet huskes til neste funn, til du fjerner det.',
-    },
-    {
-      title: '📤 «Tidligere sendt» er ryddigere',
-      body: 'Lista over det du har sendt er nå kompakt og samlet per sted. '
-        + 'Du kan rette kommentaren, slette egne funn, og fjerne deg selv som '
-        + 'medobservatør på funn andre har rapportert.',
-    },
-  ],
+  enabled: false,
+  id: '',
+  items: [],
 };
 
 
@@ -69,15 +39,19 @@ function getCookieValue(name) {
 }
 
 /**
- * Id-en for den nyeste nyheten brukeren har kvittert ut. Tom streng = har aldri
- * lukket splashen. Cookie er hovedkilden, localStorage er fallback.
+ * Id-en for den nyaste nyheita brukaren har kvittert ut. Tom streng = har aldri
+ * lukka splashen. Cookie er hovudkjelda, localStorage er fallback. Les òg frå
+ * tidlegare nøkkel (`enkelAoNewsRead`) for mjuk overgang.
  */
 function getLastReadId() {
-  const cookieValue = decodeURIComponent(getCookieValue(COOKIE_NAME));
+  const cookieValue = decodeURIComponent(getCookieValue(COOKIE_NAME))
+    || decodeURIComponent(getCookieValue(LEGACY_COOKIE_NAME));
   if (cookieValue) return cookieValue;
 
   try {
-    return window.localStorage?.getItem(STORAGE_KEY) || '';
+    return window.localStorage?.getItem(STORAGE_KEY)
+      || window.localStorage?.getItem(LEGACY_STORAGE_KEY)
+      || '';
   } catch (e) {
     return '';
   }
@@ -92,6 +66,7 @@ function activeNewsItems() {
 }
 
 export function hasReadNews(newsId = CURRENT_NEWS_SPLASH.id) {
+  if (!newsId) return false;
   return getLastReadId() === newsId;
 }
 

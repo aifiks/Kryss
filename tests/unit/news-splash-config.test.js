@@ -25,6 +25,7 @@ const les = (sti) => readFileSync(resolve(ROT, sti), 'utf8');
  */
 const TIDLIGERE_IDER = [
   'oktober-2026-fellestur-og-brukeropplevelse-v1',
+  'november-2026-raskt-kart-v1',
 ];
 
 // AO-grensen er irrelevant her; dette er vår egen, satt for at bildet ikke skal
@@ -32,11 +33,13 @@ const TIDLIGERE_IDER = [
 const MAKS_BILDE_KB = 250;
 
 describe('nyhetssplash – id', () => {
-  it('har en id', () => {
+  it('har en id når nyhetssplash er aktivert', () => {
+    if (!CURRENT_NEWS_SPLASH.enabled) return;
     expect(CURRENT_NEWS_SPLASH.id).toBeTruthy();
   });
 
   it('gjenbruker ikke en tidligere publisert id', () => {
+    if (!CURRENT_NEWS_SPLASH.id) return;
     expect(TIDLIGERE_IDER).not.toContain(CURRENT_NEWS_SPLASH.id);
   });
 });
@@ -44,7 +47,8 @@ describe('nyhetssplash – id', () => {
 describe('nyhetssplash – punktene', () => {
   const items = CURRENT_NEWS_SPLASH.items;
 
-  it('har minst ett punkt', () => {
+  it('har minst ett punkt når nyhetssplash er aktivert', () => {
+    if (!CURRENT_NEWS_SPLASH.enabled) return;
     expect(items.length).toBeGreaterThan(0);
   });
 

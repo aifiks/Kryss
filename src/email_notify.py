@@ -27,7 +27,7 @@ import logging
 import os
 import re
 
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 
 _TYPE_LABEL = {'feil': 'Feil', 'ønske': 'Ønske', 'annet': 'Annet'}
 _REPLY_TO_RE = re.compile(

@@ -1,5 +1,5 @@
 """
-Fugleobservasjoner - Python moduler.
+Kryss – Python-modular.
 
 Inneholder:
 - api_handlers: Eksterne API-kall til Artsobservasjoner og Nominatim

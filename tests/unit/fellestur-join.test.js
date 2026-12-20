@@ -8,7 +8,7 @@ vi.mock('../../public/js/ao-observer-autocomplete.js', () => ({ attachAoObserver
 function tur(overrides = {}) {
   return {
     ok: true, kode: '00123', navn: '', medobservatorer: [], observasjoner: [],
-    opprinnelse: 'enkel-ao', eksternBekreftet: false, ...overrides,
+    opprinnelse: 'kryss', eksternBekreftet: false, ...overrides,
   };
 }
 

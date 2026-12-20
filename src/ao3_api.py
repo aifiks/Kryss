@@ -36,7 +36,7 @@ from src.ao_sightings import (
     AoSessionExpired,
 )
 
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 
 _OSLO = ZoneInfo('Europe/Oslo')
 _MAKS_COOKIES = 32

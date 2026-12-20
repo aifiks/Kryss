@@ -1,6 +1,6 @@
-# Makefile for fugleobservasjoner - basic dev tasks
-IMAGE = fugleobservasjoner:local
-CONTAINER = fugle-real
+# Makefile for Kryss - grunnleggjande utviklingsoppgåver
+IMAGE = kryss:local
+CONTAINER = kryss-real
 COMPOSE_FILE = docker-compose.yml
 
 .PHONY: help build run rebuild stop remove compose-up compose-down logs stats load static-load clean

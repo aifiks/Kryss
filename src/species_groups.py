@@ -12,7 +12,7 @@ import logging
 import os
 from functools import lru_cache
 
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 
 _INDEX_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),

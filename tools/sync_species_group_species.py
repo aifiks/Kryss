@@ -218,7 +218,7 @@ def hent_nynorsk_fra_adb(latin_name: str, client: httpx.Client) -> str | None:
         resp = client.get(
             ARTSKART_TAXON_API,
             params={'term': lat, 'take': 5},
-            headers={'User-Agent': 'Enkel-AO/1.0 (artsnavn-synkronisering)'},
+            headers={'User-Agent': 'Kryss/1.0 (artsnavn-synkronisering)'},
         )
         resp.raise_for_status()
         candidates = resp.json()

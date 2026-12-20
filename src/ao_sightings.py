@@ -27,7 +27,7 @@ from urllib.parse import urlencode
 
 import httpx
 
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 
 
 class AoSessionExpired(Exception):

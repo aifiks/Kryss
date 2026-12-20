@@ -1,4 +1,4 @@
-# Enkel Supabase-logging for fugleobservasjoner
+# Enkel Supabase-logging for Kryss
 import logging
 import os
 from src.utils import parse_user_agent
@@ -8,7 +8,7 @@ try:
 except ImportError:
     create_client = None
 
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL")
 SUPABASE_KEY = os.environ.get("SUPABASE_KEY")

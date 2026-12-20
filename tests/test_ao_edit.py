@@ -994,7 +994,7 @@ def test_avvik_etter_lagring_logger_hva_som_ble_sendt(monkeypatch, caplog):
         'bekreftet': False, 'ao': {'Quantity': '200'},
         'avvik': ['Antall: ba om 670, AO har 200']})
 
-    with caplog.at_level('WARNING', logger='fugleobs'):
+    with caplog.at_level('WARNING', logger='kryss'):
         res = ao_edit.lagre_og_publiser('klient', 1, ao_edit_form.lag_skjema(), FUNN,
                                         {'quantity': '670'}, hent_rad='hent')
 

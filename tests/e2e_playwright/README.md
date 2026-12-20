@@ -1,4 +1,4 @@
-# Playwright E2E-tester for Fugleobservasjoner
+# Playwright E2E-testar for Kryss
 
 ## Installasjon
 

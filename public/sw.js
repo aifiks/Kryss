@@ -2,7 +2,7 @@
  * Service Worker for Kryss (PWA app-shell og kartflis-cache).
  */
 
-const CACHE_NAME = 'kryss-v488';
+const CACHE_NAME = 'kryss-v489';
 const MAP_TILE_CACHE_NAME = 'kryss-kartverket-tiles-v1';
 const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
 const WHISPER_RUNTIME_CACHE_NAME = 'kryss-whisper-runtime-v1';
@@ -23,7 +23,6 @@ const STATIC_ASSETS = [
 '/sendt.html',
 '/fellestur.html',
 '/mine-delinger.html',
-'/ao-direct.html',
 '/medobs.html',
 '/varsler.html',
 '/feedback.html',
@@ -67,11 +66,9 @@ const STATIC_ASSETS = [
 '/js/whisper-settings-ui.js',
 '/js/ao-status.js',
 '/js/ao3-health.js',
-'/img/nyhet-raskt-kart.jpg',
 '/img/ao-favicon.png',
 '/img/vipe-logo.png',
-'/img/kryss-splash.png',
-'/assets/aistudio/Kryss-vipe_b967cb90.png',
+'/img/kryss-vipe-farge.png',
 '/js/api.js',
 '/js/i18n.js',
 '/js/i18n/nb.js',

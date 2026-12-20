@@ -223,7 +223,7 @@ export function initAutocomplete(placeInput, onSelect, getPosition = null, getSp
         });
         if (tokens) {
           console.log('[AUTOCOMPLETE] Auth cookie/logintoken fornyet automatisk');
-          // Dispatch custom event for å notifisere ao-direct.html (samme tab)
+          // Varsla opne komponentar i same fane om oppdaterte AO-tokens
           window.dispatchEvent(new CustomEvent('ao_tokens_updated', {
             detail: { source: 'autocomplete', tokens }
           }));

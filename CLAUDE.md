@@ -166,7 +166,7 @@ except Exception as e:
 - Never write to files in `public/data/` at runtime (ephemeral inside Docker container).
 
 ### Testkonto på Artsobservasjoner — reglar
-Testing mot AO skal **IKKJE** skje med eigaren sin eigen konto. Bruk dedikert testkonto (`kjetil-test` i `.env`, gitignorert):
+Testing mot AO skal **IKKJE** skje med eigaren sin eigen konto. Bruk ein dedikert testkonto i `.env` (gitignorert):
 1. **Standard: publiser ALDRI.** Test import til gjennomgangskøen («Kontroller funn»), verifiser, og slett frå køen etterpå.
 2. Dersom publiseringsvegen må testast ende-til-ende: maks 1 funn (antal 1) på eigen privat testlokalitet, **slett straks etter verifisering**, og stadfest med `/api/ao-my-sightings`.
 3. **Aldri noko som utløyser sjeldenheitsvarsel** (`/api/ao-rarity` = `Warning` → avbryt straks så frivillige validatorar ikkje får unødig arbeid).
@@ -208,7 +208,7 @@ Følg alltid **Semantic Versioning (`MAJOR.MINOR.PATCH`)** med start på `0.1.0`
    - `public/js/offline-db.js` (`SERVICE_WORKER_URL = '/sw.js?v=X.Y.Z'`)
    - `public/js/i18n.js` (`./i18n/nb.js?v=X.Y.Z` og `./i18n/nn.js?v=X.Y.Z`)
    - `public/style.css` (`@import url('css/8-felt-layout.css?v=X.Y.Z')`)
-   - **Bump `CACHE_NAME` i `public/sw.js`** (`kryss-vNN` / `enkel-ao-vNN` → `vNN+1`) ved frontend-endringar, så installerte PWA-ar hentar ny JS/CSS. Nye JS/data-filer (`< 100 KB`) må òg inn i `STATIC_ASSETS`.
+   - **Bump `CACHE_NAME` i `public/sw.js`** (`kryss-vNN` → `kryss-vNN+1`) ved frontend-endringar, så installerte PWA-ar hentar ny JS/CSS. Nye JS/data-filer (`< 100 KB`) må òg inn i `STATIC_ASSETS`.
 3. **Oppdater `CHANGELOG.md` og `public/changelog.html`:**
    - Skriv alle endringar på **nynorsk (med a-infinitiv)** og datoformat `ÅÅÅÅ-MM-DD`.
    - Grupper under `### Lagt til`, `### Endra` og `### Retta`.

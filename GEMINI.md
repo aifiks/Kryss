@@ -1,14 +1,17 @@
 # Gemini / Google AI Studio & Antigravity
 
-Instruksjonene for dette repoet ligger i **[`AGENTS.md`](AGENTS.md)**. Les den
+Instruksjonane for dette repoet ligg i **[`AGENTS.md`](AGENTS.md)**. Les den
 først, og deretter `CLAUDE.md` for arkitekturen og `CONTRIBUTING.md` for
 oppsett og testing.
 
-To ting som gjelder særskilt for AI-verktøyene:
+To ting som gjeld særskilt for AI-verktøya:
 
-- **`.aistudio/` skal aldri commites.** Planer og «brain»-artefakter er
-  arbeidsnotatene dine, ikke en del av appen. Katalogen er i `.gitignore`.
-- **Skriv på norsk bokmål** i kode-kommentarer, commit-meldinger og bokmål UI-tekst — **unntatt `CHANGELOG.md` og `public/changelog.html`**, som alltid skal skrives på **nynorsk (med a-infinitiv)** etter reglene under.
+- **`.aistudio/` skal aldri commitast.** Planar og «brain»-artefaktar er
+  arbeidsnotata dine, ikkje ein del av appen. Katalogen er i `.gitignore`.
+- **Nynorsk (med a-infinitiv) og pronomenet «me»** i kodekommentarar,
+  commit-meldingar, dokumentasjon, `CHANGELOG.md`, `public/changelog.html` og
+  nynorsk UI-tekst (`nn.js`). (Unntak: bokmål UI-tekst i `nb.js` og
+  kanoniske arts- og feltverdiar som må sendast som bokmål mot Artsobservasjoner.no.)
 
 ## Versjonering og endringslogg (Kryss)
 

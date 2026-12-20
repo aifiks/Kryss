@@ -48,15 +48,11 @@ describe('Frontend XSS-vern og sikkerheit', () => {
     expect(img.getAttribute('src')).toBe(safeImg);
   });
 
-  it('brukar trygg escaping i fellestur, ao-direct, artsobservasjoner og sendt', () => {
+  it('brukar trygg escaping i fellestur, artsobservasjoner og sendt', () => {
     const root = resolve(__dirname, '../..');
     const fellestur = readFileSync(resolve(root, 'public/js/fellestur.js'), 'utf8');
     expect(fellestur).toContain('data-id="${attr(o.id)}"');
     expect(fellestur).toContain('data-slett-id="${attr(o.id)}"');
-
-    const aoDirect = readFileSync(resolve(root, 'public/ao-direct.html'), 'utf8');
-    expect(aoDirect).toContain('nameSpan.textContent = selectedArea.name');
-    expect(aoDirect).not.toContain('tag.innerHTML = `<span>${selectedArea.name}');
 
     const aoPage = readFileSync(resolve(root, 'public/artsobservasjoner.html'), 'utf8');
     expect(aoPage).toContain('_safeHttpsUrl(rad.href)');

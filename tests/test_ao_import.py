@@ -2619,7 +2619,7 @@ _DRIFTSMELDINGER_HTML = '''<!DOCTYPE html><html><body>
   <abbr class="timeago" title="20.11.2026 12:33:13">for ca. 2 timer siden</abbr>
   <span class="UI-Icon-16 UI-Icon-16-ImageComment"></span>
   <strong class="notification-header">
-  <a href="/UserProfile/kjetil-test" class="ap2-ui-link-viewprofile">Kjetil Salomonsen</a>
+  <a href="/UserProfile/testbruker" class="ap2-ui-link-viewprofile">Ola Nordmann</a>
    har lastet opp et bilde til ditt funn.
   </strong>
       (sildemåke 18.11.2026, Bispevika, Oslo, Os)
@@ -2634,7 +2634,7 @@ _DRIFTSMELDINGER_HTML = '''<!DOCTYPE html><html><body>
   <abbr class="timeago" title="19.11.2026 18:01:00">for 18 timer siden</abbr>
   <span class="UI-Icon-16 UI-Icon-16-ImageComment"></span>
   <strong class="notification-header">
-  <a href="/UserProfile/kjetil-test" class="ap2-ui-link-viewprofile">Stein Rune Risa</a>
+  <a href="/UserProfile/testbruker" class="ap2-ui-link-viewprofile">Kari Nordmann</a>
    har lastet opp et bilde til ditt funn.
   </strong>
       (svarthalespove 14.09.2026, Herdla, Askøy, Ve)
@@ -2665,11 +2665,11 @@ def test_fetch_ao_notifications_preview_parser_radoppsett():
     assert rader is not None
     assert len(rader) == 2
     assert rader[0]['ulest'] is True
-    assert rader[0]['avsender'] == 'Kjetil Salomonsen'
+    assert rader[0]['avsender'] == 'Ola Nordmann'
     assert rader[0]['tekst'] == 'har lastet opp et bilde til ditt funn. (sildemåke 18.11.2026, Bispevika, Oslo, Os)'
     assert 'Fjern' not in rader[0]['tekst']
     assert rader[1]['ulest'] is False
-    assert rader[1]['avsender'] == 'Stein Rune Risa'
+    assert rader[1]['avsender'] == 'Kari Nordmann'
 
 
 def test_fetch_ao_notifications_preview_respekterer_limit(monkeypatch):
@@ -2679,7 +2679,7 @@ def test_fetch_ao_notifications_preview_respekterer_limit(monkeypatch):
 
     rader = fetch_ao_notifications_preview('L', 'A', limit=1)
     assert len(rader) == 1
-    assert rader[0]['avsender'] == 'Kjetil Salomonsen'
+    assert rader[0]['avsender'] == 'Ola Nordmann'
 
 
 def test_fetch_ao_notifications_preview_tomme_driftsmeldinger_er_gyldig(monkeypatch):

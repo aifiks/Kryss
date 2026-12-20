@@ -11,7 +11,7 @@ const nnJs = fs.readFileSync(path.join(ROOT, 'public/js/i18n/nn.js'), 'utf-8');
 
 describe('Hjelpesida (public/help.html)', () => {
   it('viser farga vipe-logo frilagd i mørk modus og forskyve litt til venstre i både bokmål og nynorsk og mellomlagrar han i Service Worker', () => {
-    const matches = helpHtml.match(/src="\/assets\/aistudio\/Kryss-vipe_b967cb90\.png"/g) || [];
+    const matches = helpHtml.match(/src="\/img\/kryss-vipe-farge\.png"/g) || [];
     expect(matches).toHaveLength(2);
     expect(helpHtml).toMatch(/\.help-logo\s*\{[^}]*background:\s*transparent;[^}]*transform:\s*translateX\(-20px\);/);
     expect(helpHtml).not.toMatch(/\.help-logo\s*\{[^}]*background:\s*#ffffff;/);
@@ -19,7 +19,7 @@ describe('Hjelpesida (public/help.html)', () => {
     expect(helpHtml).toMatch(/\.help-logo-wrap\s*\{[^}]*radial-gradient/);
     expect(helpHtml).not.toContain('/img/vipe-logo.png');
     expect(helpHtml).not.toContain('image_c6967b99');
-    expect(swJs).toContain("'/assets/aistudio/Kryss-vipe_b967cb90.png'");
+    expect(swJs).toContain("'/img/kryss-vipe-farge.png'");
   });
 
   it('sikrar leseleg kontrast for nøytrale tasteknappar i lyst/reint tema og held inline-lenkjer/ikon på éi linje i kom-i-gang-stega', () => {

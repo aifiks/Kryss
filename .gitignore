@@ -69,6 +69,8 @@ tests/e2e_playwright/*debug*.js
 tests/e2e_playwright/screenshot-staging*.js
 tests/e2e_playwright/samsung-*.js
 
-# Playwright-testartefaktar (regenererast ved kvar køyring)
+# Playwright- og Vitest-testartefaktar (regenererast ved kvar køyring)
+.vitest/
+.playwright-cli/
 tests/e2e_playwright/test-results/
 tests/e2e_playwright/playwright-report/

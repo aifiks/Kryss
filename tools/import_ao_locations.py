@@ -65,7 +65,7 @@ def fetch_sites_in_bbox(min_lat, min_lon, max_lat, max_lon):
     url = AO_MOBILE_BASE + '/core/Sites/ByBoundingBox?' + urlencode(params)
     with httpx.Client(timeout=15.0) as client:
         resp = client.get(url, headers={
-            'User-Agent': 'Mozilla/5.0 (compatible; Fugleobservasjoner-Import/1.0)',
+            'User-Agent': 'Mozilla/5.0 (compatible; Kryss-Import/1.0)',
             'Accept': 'application/json',
             'X-CSRF': '1',
             'Referer': 'https://mobil.artsobservasjoner.no/contribute/submit-sightings',
@@ -85,7 +85,7 @@ def fetch_municipality(lat, lon):
         with httpx.Client(timeout=10.0) as client:
             resp = client.get(NOMINATIM_URL, params={
                 'lat': f'{lat:.6f}', 'lon': f'{lon:.6f}', 'format': 'json'
-            }, headers={'User-Agent': 'Mozilla/5.0 (compatible; Fugleobservasjoner-Import/1.0)'})
+            }, headers={'User-Agent': 'Mozilla/5.0 (compatible; Kryss-Import/1.0)'})
             resp.raise_for_status()
             addr = resp.json().get('address', {})
         municipality = addr.get('city') or addr.get('town') or addr.get('municipality') or addr.get('village')

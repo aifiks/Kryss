@@ -24,7 +24,7 @@ import httpx
 from src import ao3_api
 from src.ao_create_site import AO_BASE_URL, _build_cookies
 
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 _LAASER = tuple(threading.Lock() for _ in range(32))
 
 

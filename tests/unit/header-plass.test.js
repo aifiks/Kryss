@@ -8,7 +8,7 @@ describe('finnTrinn', () => {
   });
 
   it('trapper ned ett steg av gangen', () => {
-    // Først når vi er nede i «EAO» er det plass.
+    // Først når me er nede i «K» er det plass.
     expect(finnTrinn((t) => t >= 1)).toBe(1);
     expect(finnTrinn((t) => t >= 2)).toBe(2);
   });

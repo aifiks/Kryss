@@ -564,7 +564,7 @@ export async function fetchAoSites(lat, lon, sizeMeters = 1000, isRetry = false,
     const savedTokens = oppdaterAoTokensFraRespons(data);
     if (savedTokens) {
       console.log('[AO] Oppdaterte auth cookie/logintoken fra sliding expiration');
-      // Dispatch custom event for å notifisere ao-direct.html
+      // Varsla opne komponentar i same fane om oppdaterte AO-tokens
       window.dispatchEvent(new CustomEvent('ao_tokens_updated', {
         detail: { source: 'ao-sites', tokens: savedTokens }
       }));

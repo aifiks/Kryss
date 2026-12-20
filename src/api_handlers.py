@@ -1,5 +1,5 @@
 """
-API handlers for fugleobservasjoner.
+API-handterarar for Kryss.
 
 Håndterer eksterne API-kall til Artsobservasjoner og Nominatim.
 """
@@ -21,7 +21,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 
 from src.utils import mask_token
 
@@ -145,7 +145,7 @@ def fetch_ao_autocomplete(term: str, login_token: str = None, auth_cookie: str =
     url = f'{base_url}/Map/FindSitesByNameForAutocomplete?{urlencode(params)}'
 
     headers = {
-        'User-Agent': 'Mozilla/5.0 (compatible; Fugleobservasjoner-Autocomplete/1.0)',
+        'User-Agent': 'Mozilla/5.0 (compatible; Kryss-Autocomplete/1.0)',
         'Accept': '*/*',
         'X-Requested-With': 'XMLHttpRequest',
         'Referer': f'{base_url}/SubmitSighting/Report'
@@ -261,7 +261,7 @@ def _sliding_expiration(auth_cookie: str, user_id: str, login_token: str = None)
         with httpx.Client(cookies=cookies) as client:
             response = client.get(
                 'https://www.artsobservasjoner.no/User/MyPages',
-                headers={'User-Agent': 'Mozilla/5.0 (compatible; Fugleobservasjoner/1.0)'},
+                headers={'User-Agent': 'Mozilla/5.0 (compatible; Kryss/1.0)'},
                 timeout=10,
                 follow_redirects=True
             )
@@ -320,7 +320,7 @@ def login_to_ao(username: str, password: str, bind_token: bool = True, *, diskre
     with httpx.Client() as client:
         response = client.get(
             'https://www.artsobservasjoner.no/LogOn',
-            headers={'User-Agent': 'Mozilla/5.0 (compatible; Fugleobservasjoner/1.0)'},
+            headers={'User-Agent': 'Mozilla/5.0 (compatible; Kryss/1.0)'},
             timeout=15,
             follow_redirects=True
         )
@@ -354,7 +354,7 @@ def login_to_ao(username: str, password: str, bind_token: bool = True, *, diskre
             'https://www.artsobservasjoner.no/LogOn',
             headers={
                 'Content-Type': 'application/x-www-form-urlencoded',
-                'User-Agent': 'Mozilla/5.0 (compatible; Fugleobservasjoner/1.0)'
+                'User-Agent': 'Mozilla/5.0 (compatible; Kryss/1.0)'
             },
             cookies={'__RequestVerificationToken': cookie_token},
             data=post_data,
@@ -457,7 +457,7 @@ def _refresh_with_logintoken(login_token: str, user_id: str) -> tuple:
         }) as client:
             response = client.get(
                 'https://www.artsobservasjoner.no/LogOn?ReturnUrl=%2fUser%2fMyPages',
-                headers={'User-Agent': 'Mozilla/5.0 (compatible; Fugleobservasjoner/1.0)'},
+                headers={'User-Agent': 'Mozilla/5.0 (compatible; Kryss/1.0)'},
                 timeout=10,
                 follow_redirects=True
             )
@@ -843,7 +843,7 @@ def handle_species_search(search_term, dont_include_sub='true', ao_base_url='htt
             resp = client.get(
                 ao_url,
                 headers={
-                    'User-Agent': 'Mozilla/5.0 (compatible; Fugleobservasjoner-Python/0.1)',
+                    'User-Agent': 'Mozilla/5.0 (compatible; Kryss/1.0)',
                     'Accept': 'text/html, */*; q=0.01',
                     'X-Requested-With': 'XMLHttpRequest',
                     'Referer': 'https://www.artsobservasjoner.no/SubmitSighting/Report',
@@ -909,7 +909,7 @@ def handle_reverse_geocoding(lat, lon, nominatim_base_url):
             resp = client.get(
                 nominatim_url,
                 headers={
-                    'User-Agent': 'Fugleobservasjoner/0.1 (hobbyprosjekt)',
+                    'User-Agent': 'Kryss/1.0 (https://kryss.ifix.no)',
                     'Accept': 'application/json',
                 },
                 timeout=10,
@@ -948,7 +948,7 @@ def handle_reverse_geocoding(lat, lon, nominatim_base_url):
 # treffPerSide (maks 500). Treffene kommer IKKE sortert på avstand, så vi
 # sorterer selv. Se docs/stedsnavn-forslag.md.
 _STEDSNAVN_HEADERS = {
-    'User-Agent': 'Fugleobservasjoner/0.1 (hobbyprosjekt)',
+    'User-Agent': 'Kryss/1.0 (https://kryss.ifix.no)',
     'Accept': 'application/json',
 }
 _STEDSNAVN_FILTRER = (
@@ -1113,7 +1113,7 @@ def handle_ao_private_sites(auth_cookie: str, ao_base_url: str = 'https://www.ar
         seed_cookies['logintoken'] = login_token
 
     headers = {
-        'User-Agent': 'Mozilla/5.0 (compatible; Fugleobservasjoner/1.0)',
+        'User-Agent': 'Mozilla/5.0 (compatible; Kryss/1.0)',
         'Accept': 'application/json',
     }
 
@@ -1234,7 +1234,7 @@ def _is_cookie_expired(auth_cookie, user_id, login_token):
         with httpx.Client(cookies=cookies) as client:
             response = client.get(
                 'https://www.artsobservasjoner.no/User/MyPages',
-                headers={'User-Agent': 'Mozilla/5.0 (compatible; Fugleobservasjoner/1.0)'},
+                headers={'User-Agent': 'Mozilla/5.0 (compatible; Kryss/1.0)'},
                 timeout=10,
                 follow_redirects=True
             )
@@ -1404,7 +1404,7 @@ def _fetch_public_sites_once(bbox, ao_mobile_base_url):
         resp = client.get(
             ao_sites_url,
             headers={
-                'User-Agent': 'Mozilla/5.0 (compatible; Fugleobservasjoner-Python/0.1)',
+                'User-Agent': 'Mozilla/5.0 (compatible; Kryss/1.0)',
                 'Accept': 'application/json, text/plain, */*',
                 'Accept-Encoding': 'identity',
                 'X-CSRF': '1',
@@ -1739,7 +1739,7 @@ def fetch_site_areas(site_id, auth_cookie: str, login_token: str = None) -> str:
             response = client.post(
                 'https://www.artsobservasjoner.no/SubmitSighting/GetSite',
                 headers={
-                    'User-Agent': 'Mozilla/5.0 (compatible; Fugleobservasjoner/1.0)',
+                    'User-Agent': 'Mozilla/5.0 (compatible; Kryss/1.0)',
                     'Accept': 'application/json, text/plain, */*',
                     'Content-Type': 'application/json; charset=UTF-8',
                     'X-Requested-With': 'XMLHttpRequest',
@@ -1785,7 +1785,7 @@ def check_taxon_rarity(taxon_id, areas_csv: str, date_str: str, auth_cookie: str
             response = client.post(
                 'https://www.artsobservasjoner.no/SubmitSighting/ValidateTaxonAndArea',
                 headers={
-                    'User-Agent': 'Mozilla/5.0 (compatible; Fugleobservasjoner/1.0)',
+                    'User-Agent': 'Mozilla/5.0 (compatible; Kryss/1.0)',
                     'Accept': 'application/json, text/plain, */*',
                     'Content-Type': 'application/json; charset=UTF-8',
                     'X-Requested-With': 'XMLHttpRequest',

@@ -269,7 +269,7 @@ def test_send_til_kan_dekrypteres_av_mottakeren(monkeypatch, tmp_path):
     threading.Thread(target=tjeneste.serve_forever, daemon=True).start()
     try:
         endepunkt = f'http://127.0.0.1:{tjeneste.server_address[1]}/push/abc'
-        melding = push_varsel.lag_melding('Nytt i Enkel-AO', 'Æ, ø og å kommer fram', '/changelog.html')
+        melding = push_varsel.lag_melding('Nytt i Kryss', 'Æ, ø og å kommer fram', '/changelog.html')
         r = push_varsel.send_til(
             [{'endepunkt': endepunkt, 'p256dh': b64(klient_pub), 'auth': b64(auth)}], melding)
     finally:

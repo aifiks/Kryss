@@ -20,7 +20,7 @@ import httpx
 
 from src.ao_sightings import parse_search_form, _override, _HEADERS
 
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 SPECIES_JSON_PATH = ROOT_DIR / 'public' / 'data' / 'norske_arter.json'

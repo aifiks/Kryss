@@ -49,12 +49,8 @@ import {
   consumePendingSpeciesDraft,
   applyPendingSpeciesDraft,
 } from './form-state.js';
-// Versjonert import: samme begrunnelse som observations.js over - selve
-// innholdet i species-search.js (online-søk beriker nå med nynorsk via
-// getNynorskByLatin) endret vesentlig i dag, uten at denne importen noen
-// gang har vært versjonert. Dette var den faktiske årsaken til at Kjetil
-// testet v1.53.25 og fortsatt bare så gammel oppførsel i vanlig søk -
-// nettleseren hans hadde en cachet species-search.js fra v1.53.24.
+// Versjonert import: server.py legg på ?v= dynamisk, slik at endringar i
+// species-search.js alltid slår gjennom utan gammal nettlesarcache.
 import { fetchResults, renderResults, chooseItem, updateSubtaxaCheckboxState } from './species-search.js';
 import { commitObservation, renderActivityPills } from './observation-commit.js';
 import { handleExport, handleCopy, handleCopyAndOpen, handleCopyAo3, handleClear, handleDirectSend, oppdaterAoKoHint, aoSendingPagar, syncAo3PendingConfirmBanner }

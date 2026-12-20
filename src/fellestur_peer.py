@@ -1,14 +1,12 @@
 """
-Fellestur-føderasjon — kryss-app-bro mellom enkel-ao sin Fellestur og andre
-apper (i første omgang Feltlogg) som følger samme peer-kontrakt.
+Fellestur-føderasjon — kryss-app-bro mellom Kryss sin Fellestur og andre
+appar (som Enkel-AO og Feltlogg) som følgjer same peer-kontrakt.
 
-Dette modulet endrer ALDRI hvordan Fellestur oppfører seg for vanlige
-enkel-ao-brukere. Det er en tynn oversettelsesbro (se
-docs/ANALYSIS_FELLESTUR_FODERASJON.md, alternativ B): innkommende og
-utgående peer-events oversettes til/fra den samme `fellestur_obs`-tabellen
-og de samme `apply_sync()`-kallene som `/api/fellestur-sync` allerede bruker.
-En Feltlogg-bruker og en enkel-ao-bruker på samme kode ser bokstavelig talt
-samme rader.
+Dette modulet endrar ALDRI korleis Fellestur oppfører seg for vanlege
+Kryss-brukarar. Det er ei tynn omsetjingsbro: innkomande og utgåande
+peer-events blir omsette til/frå den same `fellestur_obs`-tabellen og dei same
+`apply_sync()`-kalla som `/api/fellestur-sync` allereie bruker. Ein brukar i
+Feltlogg, Enkel-AO og Kryss på same kode ser bokstavleg talt same rader.
 
 **Peer-kontrakten** (mottatt fra Feltlogg som "Appendix A" i et delt
 dokument) er normativ for feltnavn, statuskoder og semantikk. Kort
@@ -24,13 +22,13 @@ oppsummert:
 
 **Design-valg fra analysen, verdt å huske ved videre endringer:**
 
-- Kodeformat: 5 sifre overalt i enkel-ao nå (se `fellestur_store.py`) —
+- Kodeformat: 5 sifre overalt i Kryss (se `fellestur_store.py`) —
   matcher kontrakten uten oversettelse.
 - Automatisk forwarding av ALLE fellesturer i v1 (ingen opt-in), bevisst
   besluttet av produkteier. Selve avgjørelsen sitter i `skal_forwardes()`
   under — endre KUN den funksjonen den dagen dette skal bli betinget.
 - Utgående fra oss er alltid `add`/`update`/`delete` — vi genererer aldri en
-  `count`-delta selv, siden mutasjonslaget i enkel-ao ikke skiller en
+  `count`-delta selv, siden mutasjonslaget i Kryss ikke skiller en
   antall-endring fra annen redigering. Innkommende `count`-events fra en
   peer håndteres derimot korrekt som delta (se `_apply_count_delta`).
   Akseptert forenkling — se risikotabellen i analysen.
@@ -54,7 +52,7 @@ import time
 
 from src import fellestur_store
 
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 
 # Samme database som fellestur_store (stats.db) — én egen tabell for
 # idempotens på mottatte peer-event-ider.
@@ -199,7 +197,7 @@ def _split_ts(ts):
 
 
 def obs_to_sighting(obs_id: str, obs: dict) -> dict:
-    """Oversett en enkel-ao-observasjon (fellestur_store sin form) til Feltloggs `sighting`-skjema."""
+    """Omset ein Kryss-observasjon (fellestur_store si form) til peer-kontrakten sitt `sighting`-skjema."""
     obs = obs or {}
     dato, tid_fra = _split_ts(obs.get('timestamp'))
     _, tid_til = _split_ts(obs.get('tilKlokkeslett'))
@@ -227,10 +225,10 @@ def obs_to_sighting(obs_id: str, obs: dict) -> dict:
 def _bygg_utgaende_event(kode: str, etype: str, obs_id: str, obs, registrert_av: str) -> dict:
     sighting = {'id': obs_id} if etype == 'delete' else obs_to_sighting(obs_id, obs)
     return {
-        'id': f'eao_{secrets.token_urlsafe(9)}',
+        'id': f'kryss_{secrets.token_urlsafe(9)}',
         'code': kode,
         'type': etype,
-        'origin': f'enkelao:{(registrert_av or "-").strip()[:40]}',
+        'origin': f'kryss:{(registrert_av or "-").strip()[:40]}',
         'sighting': sighting,
     }
 
@@ -359,7 +357,7 @@ def _validate_event(ev, kode):
 
 
 def sighting_to_obs(sighting: dict) -> dict:
-    """Oversett Feltloggs `sighting`-skjema til enkel-ao sin observasjonsform (før sanitize_observasjon)."""
+    """Omset peer-kontrakten sitt `sighting`-skjema til Kryss si observasjonsform (før sanitize_observasjon)."""
     dato = sighting.get('date') or ''
     tid_fra = sighting.get('timeFrom') or ''
     tid_til = sighting.get('timeTo') or tid_fra

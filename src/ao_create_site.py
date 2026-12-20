@@ -11,7 +11,7 @@ import math
 import httpx
 
 
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 
 AO_BASE_URL = 'https://www.artsobservasjoner.no'
 

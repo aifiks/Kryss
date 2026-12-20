@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   CURRENT_NEWS_SPLASH,
+  STORAGE_KEY,
   hasReadNews,
   initNewsSplash,
   markNewsRead,
@@ -14,12 +15,22 @@ const originalNewsSplash = {
   items: CURRENT_NEWS_SPLASH.items,
 };
 
+const TEST_SPLASH = {
+  enabled: true,
+  id: 'test-kryss-nyheit-v1',
+  items: [
+    { title: 'Nyheit 1', body: 'Skildring av fyrste nyheit.' },
+    { title: 'Nyheit 2', body: 'Skildring av andre nyheit.' },
+  ],
+};
+
 beforeEach(() => {
   document.body.innerHTML = '';
+  document.cookie = 'kryssNewsRead=; Max-Age=0; Path=/';
   document.cookie = 'enkelAoNewsRead=; Max-Age=0; Path=/';
-  CURRENT_NEWS_SPLASH.enabled = originalNewsSplash.enabled;
-  CURRENT_NEWS_SPLASH.id = originalNewsSplash.id;
-  CURRENT_NEWS_SPLASH.items = originalNewsSplash.items;
+  CURRENT_NEWS_SPLASH.enabled = TEST_SPLASH.enabled;
+  CURRENT_NEWS_SPLASH.id = TEST_SPLASH.id;
+  CURRENT_NEWS_SPLASH.items = TEST_SPLASH.items;
   Object.keys(store).forEach((key) => delete store[key]);
   vi.stubGlobal('localStorage', {
     getItem: vi.fn((key) => store[key] ?? null),
@@ -31,6 +42,17 @@ beforeEach(() => {
 });
 
 describe('news-splash', () => {
+  it('er deaktivert som standard når inga nyheit er aktiv', () => {
+    CURRENT_NEWS_SPLASH.enabled = originalNewsSplash.enabled;
+    CURRENT_NEWS_SPLASH.id = originalNewsSplash.id;
+    CURRENT_NEWS_SPLASH.items = originalNewsSplash.items;
+
+    initNewsSplash();
+
+    expect(CURRENT_NEWS_SPLASH.enabled).toBe(false);
+    expect(document.querySelector('.news-splash')).toBeFalsy();
+  });
+
   it('viser nyheter når ingenting er lest, også uten observasjoner', () => {
     initNewsSplash();
 
@@ -38,10 +60,6 @@ describe('news-splash', () => {
     expect(document.body.textContent).toContain('Nytt i Kryss');
     expect(document.body.textContent).toContain('Se endringslogg');
 
-    // Les forventningen ut av konfigen i stedet for å gjenta nyhetsteksten
-    // her. Testen hardkodet tidligere punktene fra én bestemt nyhet, og falt
-    // derfor hver gang en ny nyhet ble publisert — uten at noe faktisk var
-    // galt. Det den skal verne om er at ALLE aktive punkter havner i DOM-en.
     CURRENT_NEWS_SPLASH.items.forEach((item) => {
       expect(document.body.textContent).toContain(item.title);
       expect(document.body.textContent).toContain(item.body);
@@ -74,12 +92,24 @@ describe('news-splash', () => {
     expect(document.querySelectorAll('.news-splash-item-link')).toHaveLength(0);
   });
 
-  it('skjuler nyheter etter at nyeste er lest', () => {
+  it('skjuler nyheter etter at nyeste er lest og lagrar under kryssNewsRead', () => {
     markNewsRead();
     initNewsSplash();
 
+    expect(STORAGE_KEY).toBe('kryssNewsRead');
+    expect(store.kryssNewsRead).toBe(CURRENT_NEWS_SPLASH.id);
+    expect(document.cookie).toContain(`kryssNewsRead=${encodeURIComponent(CURRENT_NEWS_SPLASH.id)}`);
     expect(hasReadNews()).toBe(true);
     expect(document.querySelector('.news-splash')).toBeFalsy();
+  });
+
+  it('les fallback frå tidlegare enkelAoNewsRead-nøkkel i cookie og localStorage', () => {
+    store.enkelAoNewsRead = CURRENT_NEWS_SPLASH.id;
+    expect(hasReadNews()).toBe(true);
+
+    delete store.enkelAoNewsRead;
+    document.cookie = `enkelAoNewsRead=${encodeURIComponent(CURRENT_NEWS_SPLASH.id)}; Path=/`;
+    expect(hasReadNews()).toBe(true);
   });
 
   it('viser ikke splash når nyheten er manuelt skrudd av', () => {

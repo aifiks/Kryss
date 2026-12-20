@@ -1,7 +1,7 @@
 """
 Hemmelig adresse til admin-sidene (statistikk og tilbakemeldinger).
 
-Erstatter `/stats?key=salo`. Den gamle løsningen hadde en standardnøkkel som sto
+Erstatter gammal query-nøkkel (`/stats?key=...`). Den gamle løysinga hadde ein standardnøkkel som sto
 i klartekst i et offentlig repo — altså ingen beskyttelse i det hele tatt for den
 som leste koden.
 
@@ -18,7 +18,7 @@ innloggingsdata, og de lenkes kun fra en Tailscale-intern driftsside.
 
 Hemmeligheten genereres automatisk første gang og lagres i docker-volumet, samme
 mønster som `fellestur_peer`. Den skal aldri skrives inn for hånd — den leses av
-driftssiden på Pi-en, som bygger ferdige lenker.
+driftssida på serveren, som byggjer ferdige lenkjer.
 """
 
 import logging
@@ -26,7 +26,7 @@ import os
 import secrets
 import threading
 
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 
 # Samme alfabet som nanoid: URL-trygt, ingen tegn som må escapes.
 _ALFABET = 'useandom26T198340PX75pxJACKVERYMINDBUSHWOLFGQZbfghjklqvwyzrict'

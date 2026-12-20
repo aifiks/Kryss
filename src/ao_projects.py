@@ -26,7 +26,7 @@ import re
 
 import httpx
 
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 
 AO_BASE = 'https://www.artsobservasjoner.no'
 

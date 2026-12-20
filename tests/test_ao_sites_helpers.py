@@ -357,7 +357,7 @@ def test_full_relogin_logger_klient_ip(monkeypatch, caplog):
 
     monkeypatch.setattr('src.api_handlers._refresh_with_logintoken', lambda lt, uid: (None, None))
 
-    with caplog.at_level(logging.INFO, logger='fugleobs'):
+    with caplog.at_level(logging.INFO, logger='kryss'):
         # Uten brukernavn stopper den tidlig, men IP-en skal allerede være logget
         _full_relogin('12345', '12345:abc', username=None, client_ip='203.0.113.77')
 

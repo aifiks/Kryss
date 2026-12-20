@@ -243,7 +243,7 @@ class AOClient:
             self.delay = get_meta(db, 'adaptive_delay', delay)
         self.calls, self.authenticated = 0, False
         self.username, self.password = username, password
-        headers = {'User-Agent': 'Enkel-AO (langsomt offentlig lokalitetsuttrekk)',
+        headers = {'User-Agent': 'Kryss (langsomt offentlig lokalitetsuttrekk)',
                    'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}
         self.public = httpx.Client(headers={**headers, 'X-CSRF': '1'}, timeout=20,
                                    follow_redirects=False, transport=transport)

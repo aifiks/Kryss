@@ -1,5 +1,5 @@
 """
-SQLite-logging for fugleobservasjoner — erstatning for Supabase.
+SQLite-logging for Kryss — erstatning for Supabase.
 Databasefil: DB_PATH (env), default /data/stats.db
 """
 from contextlib import contextmanager
@@ -9,7 +9,7 @@ import sqlite3
 import threading
 from src.utils import parse_user_agent
 
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 
 DB_PATH = os.environ.get('DB_PATH', '/data/stats.db')
 _lock = threading.Lock()

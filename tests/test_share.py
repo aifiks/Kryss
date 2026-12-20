@@ -126,9 +126,9 @@ def test_side_uten_navn_faller_tilbake():
 
 
 def test_side_uten_navn_men_med_epost_bruker_eposten():
-    share = share_store.create_share([_obs()], email='kjetil@example.com')
+    share = share_store.create_share([_obs()], email='test@example.com')
     html = generate_share_page(share_store.get_share(share['slug']))
-    assert 'kjetil@example.com' in html
+    assert 'test@example.com' in html
     assert 'Observasjonsrapport' not in html
 
 

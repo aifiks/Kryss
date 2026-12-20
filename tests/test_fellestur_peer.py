@@ -50,7 +50,7 @@ def test_http_logging_uten_token_eller_observasjoner(tilfelle, status, loggtekst
     monkeypatch.setattr('server._rate_ok', lambda *args: tilfelle != 'kvote')
     monkeypatch.setattr(fellestur_peer, 'verify_inbound_token', lambda token: tilfelle != 'token')
 
-    with caplog.at_level(logging.INFO, logger='fugleobs'):
+    with caplog.at_level(logging.INFO, logger='kryss'):
         handler._handle_fellestur_peer_events_post(kode)
 
     assert handler._send_json.call_args.kwargs['status'] == status
@@ -70,7 +70,7 @@ def test_http_logging_av_feil_sti_uten_query(caplog):
     handler.command = 'POST'
     handler.headers = {}
     handler.client_address = ('127.0.0.1', 12345)
-    with caplog.at_level(logging.INFO, logger='fugleobs'):
+    with caplog.at_level(logging.INFO, logger='kryss'):
         handler.log_message('"%s" %s %s', f'POST {handler.path} HTTP/1.1', '404', '-')
     assert 'FELLESTUR-HTTP' in caplog.text
     assert '/api/fellestur-peer/12345/feil' in caplog.text
@@ -83,7 +83,7 @@ def test_http_logging_for_ugyldig_requestlinje_uten_sti(caplog):
 
     handler = Handler.__new__(Handler)
     handler.client_address = ('127.0.0.1', 12345)
-    with caplog.at_level(logging.DEBUG, logger='fugleobs'):
+    with caplog.at_level(logging.DEBUG, logger='kryss'):
         handler.log_message('code %d, message %s', 400, 'Bad request syntax')
     assert 'code 400, message Bad request syntax' in caplog.text
 
@@ -466,8 +466,24 @@ def test_fan_out_sender_til_konfigurert_provider(mock_post, tmp_path):
     assert kwargs['headers']['Authorization'] == 'Bearer deres-hemmelighet'
     sendt_events = kwargs['json']['events']
     assert len(sendt_events) == 1
+    assert sendt_events[0]['id'].startswith('kryss_')
+    assert sendt_events[0]['origin'] == 'kryss:Kari'
     assert sendt_events[0]['type'] == 'add'
     assert sendt_events[0]['sighting']['species'] == 'Tundrasnipe'
+
+
+def test_innkomande_enkel_ao_hending_vert_godteken():
+    """Innkomande hendingar frå Enkel-AO (eao_ / enkelao:) skal framleis godtakast."""
+    tur = fellestur_store.create_fellestur()
+    kode = tur['kode']
+    ev = _event(event_id='eao_ab12cd34ef56', kode=kode, sighting=_sighting(id='eao-s-1'))
+    ev['origin'] = 'enkelao:Ola'
+    body, status = fellestur_peer.apply_peer_batch(kode, [ev])
+    assert status == 200
+    assert body['accepted'] == ['eao_ab12cd34ef56']
+    hentet = fellestur_store.get_fellestur(kode)
+    assert len(hentet['observasjoner']) == 1
+    assert hentet['observasjoner'][0]['id'] == 'eao-s-1'
 
 
 @patch('time.sleep', return_value=None)

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-HTTP server for fugleobservasjoner.
+HTTP-server for Kryss.
 
-Håndterer routing og HTTP-forespørsler, delegerer API-logikk til separate moduler.
+Handterer ruting og HTTP-førespurnader, og delegerer API-logikk til separate modular.
 """
 
 try:
@@ -53,14 +53,14 @@ if LOG_DIR:
         from logging.handlers import RotatingFileHandler
         os.makedirs(LOG_DIR, exist_ok=True)
         _log_handlers.append(RotatingFileHandler(
-            os.path.join(LOG_DIR, 'fugleobs.log'),
+            os.path.join(LOG_DIR, 'kryss.log'),
             maxBytes=10 * 1024 * 1024,  # 10 MB per fil
             backupCount=5,              # behold 5 gamle filer (~60 MB totalt)
             encoding='utf-8',
         ))
     except Exception as e:
         # Fil-logging er en bonus – aldri la det stoppe oppstart.
-        logging.getLogger('fugleobs').warning(f'Kunne ikke sette opp fil-logging til {LOG_DIR}: {e}')
+        logging.getLogger('kryss').warning(f'Kunne ikke sette opp fil-logging til {LOG_DIR}: {e}')
 
 logging.basicConfig(
     level=getattr(logging, LOG_LEVEL, logging.INFO),
@@ -70,7 +70,7 @@ logging.basicConfig(
 )
 logging.getLogger('httpx').setLevel(logging.WARNING)
 logging.getLogger('httpcore').setLevel(logging.WARNING)
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 
 from src.api_handlers import handle_species_search, handle_reverse_geocoding, handle_stedsnavn_naer, handle_ao_sites_search, login_to_ao, mask_token
 from src.html_templates import (generate_stats_page, generate_error_page,
@@ -113,7 +113,7 @@ if _location_db_path:
         from src.location_db import LocationDB
         _location_db = LocationDB(_location_db_path)
     except Exception as e:
-        logging.getLogger('fugleobs').error(f'Kunne ikke initialisere LocationDB: {e}')
+        logging.getLogger('kryss').error(f'Kunne ikke initialisere LocationDB: {e}')
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PUBLIC_DIR = os.path.join(BASE_DIR, 'public')
@@ -992,7 +992,7 @@ class Handler(SimpleHTTPRequestHandler):
                     headers={
                         'Content-Type': 'application/json; charset=UTF-8',
                         'X-Requested-With': 'XMLHttpRequest',
-                        'User-Agent': 'Mozilla/5.0 (compatible; Fugleobservasjoner/1.0)',
+                        'User-Agent': 'Mozilla/5.0 (compatible; Kryss/1.0)',
                     },
                     timeout=10,
                 )
@@ -2647,11 +2647,10 @@ class Handler(SimpleHTTPRequestHandler):
         nettleseren og kan ikke overstyres av en side, så `same-origin` (og
         `none`, altså adresselinja) ER appen selv.
 
-        Origin mot Host er fallback for klienter uten `Sec-Fetch-*`, og kan
-        IKKE stå alene: bak en proxy er Host ikke nødvendigvis den verten
-        brukeren skrev inn. Målt i prod 13.11.2026 så serveren
-        `Host: ao-pi.efugl.no` mens nettleseren sendte
-        `Origin: https://kryss.ifix.no` — hver eneste POST (innlogging, lagring,
+        Origin mot Host er fallback for klientar utan `Sec-Fetch-*`, og kan
+        IKKJE stå åleine: bak ein proxy er ikkje Host nødvendigvis den verten
+        brukaren skreiv inn (t.d. intern proxy-vert medan nettlesaren sender
+        `Origin: https://kryss.ifix.no`) — kvar einaste POST (innlogging, lagring,
         sletting) ble avvist med 403, mens GET-ene slapp gjennom fordi
         nettlesere ikke sender Origin på dem. Funksjonen så derfor levende ut
         helt til man trykket «Bruk AO-innlogging».

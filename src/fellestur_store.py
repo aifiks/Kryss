@@ -45,14 +45,14 @@ import time
 
 _OBS_ID_RE = re.compile(r'^[A-Za-z0-9._:-]{1,64}$')
 
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 
 DB_PATH = os.environ.get('DB_PATH', '/data/stats.db')
 _lock = threading.Lock()
 
-# 5 sifre — matcher kodeformatet i Feltloggs kryss-app-kontrakt (Appendix A.1)
-# nøyaktig, slik at en enkel-ao-kode er en syntaktisk gyldig Feltlogg-kode uten
-# oversettelse. Se src/fellestur_peer.py og docs/ANALYSIS_FELLESTUR_FODERASJON.md.
+# 5 sifre — matcher kodeformatet i Feltlogg/Enkel-AO sin kryss-app-kontrakt
+# (Appendix A.1) nøyaktig, slik at ein Kryss-kode er ein syntaktisk gyldig
+# fellestur-kode utan omsetjing. Se src/fellestur_peer.py.
 _KODE_ALPHABET = '0123456789'
 _KODE_LENGTH = 5
 
@@ -109,7 +109,7 @@ def init_db():
             conn.execute("ALTER TABLE fellesturer ADD COLUMN avsluttet_av TEXT")
             conn.execute("ALTER TABLE fellesturer ADD COLUMN avsluttet_ts REAL")
         if 'opprinnelse' not in tur_kolonner:
-            conn.execute("ALTER TABLE fellesturer ADD COLUMN opprinnelse TEXT NOT NULL DEFAULT 'enkel-ao'")
+            conn.execute("ALTER TABLE fellesturer ADD COLUMN opprinnelse TEXT NOT NULL DEFAULT 'kryss'")
         if 'ekstern_bekreftet' not in tur_kolonner:
             conn.execute("ALTER TABLE fellesturer ADD COLUMN ekstern_bekreftet INTEGER NOT NULL DEFAULT 0")
             # Behold kunnskapen fra peer-hendelser mottatt før denne migreringen.
@@ -312,8 +312,8 @@ def create_fellestur(navn: str = '', medobservatorer=None, ttl_hours: int = FELL
                     kode = _generate_kode()
                     try:
                         conn.execute(
-                            "INSERT INTO fellesturer (kode, navn, medobservatorer, created_ts, expires_ts) "
-                            "VALUES (?,?,?,?,?)",
+                            "INSERT INTO fellesturer (kode, navn, medobservatorer, created_ts, expires_ts, opprinnelse) "
+                            "VALUES (?,?,?,?,?,'kryss')",
                             (kode, navn, json.dumps(medobservatorer, ensure_ascii=False), now, expires_ts)
                         )
                         conn.commit()

@@ -82,7 +82,7 @@ def test_ekstern_pamelding_er_ubekreftet_inntil_peer_hendelse():
 def test_peer_bevarer_opprinnelig_lokal_tur_og_medobservatorer():
     tur = fellestur_store.create_fellestur(navn='Herdla', medobservatorer=['Kari'])
     hentet = fellestur_store.ensure_external_fellestur(tur['kode'], confirmed=True)
-    assert hentet['opprinnelse'] == 'enkel-ao'
+    assert hentet['opprinnelse'] == 'kryss'
     assert hentet['eksternBekreftet'] is True
     assert hentet['navn'] == 'Herdla'
     assert hentet['medobservatorer'] == ['Kari']
@@ -107,8 +107,27 @@ def test_migrering_bevarer_tur_og_tidligere_peer_bekreftelse(tmp_path, monkeypat
     tur = fellestur_store.get_fellestur('00123')
     assert tur['navn'] == 'Herdla'
     assert tur['medobservatorer'] == ['Kari']
-    assert tur['opprinnelse'] == 'enkel-ao'
+    assert tur['opprinnelse'] == 'kryss'
     assert tur['eksternBekreftet'] is not gammel_hendelse
+
+
+def test_eksisterande_enkel_ao_rad_lesast_utan_feil(tmp_path, monkeypatch):
+    """Eksisterande rader i databasen med opprinnelse='enkel-ao' skal framleis fungera."""
+    db = tmp_path / 'eksisterande.db'
+    now = time.time()
+    monkeypatch.setattr(fellestur_store, 'DB_PATH', str(db))
+    fellestur_store.init_db()
+    with sqlite3.connect(db) as conn:
+        conn.execute(
+            "INSERT INTO fellesturer (kode, navn, medobservatorer, created_ts, expires_ts, opprinnelse) "
+            "VALUES ('54321', 'Gammal tur', '[]', ?, ?, 'enkel-ao')",
+            (now, now + 3600),
+        )
+    tur = fellestur_store.get_fellestur('54321')
+    assert tur is not None
+    assert tur['opprinnelse'] == 'enkel-ao'
+    ny = fellestur_store.create_fellestur(navn='Ny tur')
+    assert fellestur_store.get_fellestur(ny['kode'])['opprinnelse'] == 'kryss'
 
 
 @pytest.mark.parametrize('godta', [None, False, 'true', 1])

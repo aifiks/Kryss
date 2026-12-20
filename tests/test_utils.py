@@ -135,13 +135,13 @@ def test_cors_preflight(monkeypatch):
         assert r.headers.get('Referrer-Policy') == 'strict-origin-when-cross-origin'
         assert "frame-ancestors 'none'" in r.headers.get('Content-Security-Policy', '')
 
-        monkeypatch.setattr(server_mod, '_CORS_OPPHAV', frozenset({'https://ao.ifix.no'}))
+        monkeypatch.setattr(server_mod, '_CORS_OPPHAV', frozenset({'https://kryss.ifix.no'}))
         r2 = requests.options(
             f'http://127.0.0.1:{port}/api/logview',
-            headers={'Origin': 'https://ao.ifix.no'},
+            headers={'Origin': 'https://kryss.ifix.no'},
         )
         assert r2.status_code == 200
-        assert r2.headers.get('Access-Control-Allow-Origin') == 'https://ao.ifix.no'
+        assert r2.headers.get('Access-Control-Allow-Origin') == 'https://kryss.ifix.no'
         assert r2.headers.get('Vary') == 'Origin'
     finally:
         srv.shutdown()

@@ -2,7 +2,7 @@
 
 ## Overview
 
-Hele serversiden av Enkel-AO bortsett fra HTTP-rutingen, som ligger i
+Hele serversiden av Kryss bortsett fra HTTP-rutingen, som ligger i
 `../server.py`. 20 Python-moduler, ingen kode-underkataloger.
 
 Pakken har fire lag:

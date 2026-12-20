@@ -22,7 +22,7 @@ import threading
 
 from src.utils import parse_user_agent
 
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 
 DB_PATH = os.environ.get('DB_PATH', '/data/stats.db')
 _lock = threading.Lock()

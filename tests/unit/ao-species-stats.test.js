@@ -26,7 +26,7 @@ beforeEach(() => {
   Object.keys(store).forEach((k) => delete store[k]);
   vi.clearAllMocks();
   store['ao_tokens'] = JSON.stringify({ loginToken: 'L', authCookie: 'A' });
-  store['ao_username'] = 'kjetil-test';
+  store['ao_username'] = 'testbruker';
   // Nullstill modulens interne cache ved å la klokka gå forbi TTL-en (30 min)
   vi.setSystemTime(new Date(Date.now() + 2000000));
 });

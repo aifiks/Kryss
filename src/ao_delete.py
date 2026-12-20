@@ -16,7 +16,7 @@ from src.ao_sightings import (
     fetch_raw_row,
 )
 
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 _LAASER = tuple(threading.Lock() for _ in range(32))
 
 

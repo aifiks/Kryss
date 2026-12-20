@@ -1,6 +1,6 @@
 interface:
   display_name: "App-reklameplansje"
-  short_description: "Lag reklamebilder for Kjetils apper"
-  default_prompt: "Use $app-reklame-plansje to make a Facebook ad plansje and post text for Enkel-AO."
+  short_description: "Lag reklamebilete for Kryss"
+  default_prompt: "Use $app-reklame-plansje to make a Facebook ad plansje and post text for Kryss."
 policy:
   allow_implicit_invocation: true

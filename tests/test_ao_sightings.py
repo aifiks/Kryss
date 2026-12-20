@@ -163,13 +163,13 @@ def test_override_krever_bare_de_pakrevde_feltene():
 
 # AO markerer den innloggede observatøren med `iscurrentuser`. Basis-raden er et
 # funn brukeren selv har rapportert og observert.
-MEG = ("<span class='observerlist'><span data-useralias='kjetils' data-userId='15969' "
+MEG = ("<span class='observerlist'><span data-useralias='testbruker' data-userId='15969' "
        "class='iscurrentuser'>Kjetil Salomonsen</span></span>")
 ANDRE = "<span class='observerlist'><span data-useralias='bert'>Bert</span></span>"
 
 AO_RAD = {
     'SightingId': 42022329,
-    'ReporterUserAlias': 'kjetils',
+    'ReporterUserAlias': 'testbruker',
     'Observers': MEG,
     'TaxonId': 4173,
     'TaxonName': "<span data-taxonid='4173'>spettmeis</span>",
@@ -497,15 +497,15 @@ def test_fetch_my_sightings_hopper_over_rader_uten_id(monkeypatch):
 # Medobservasjoner: bilder på alt, redigering bare på egne rapporter
 # ============================================================================
 
-EGEN_RAD = {**AO_RAD, 'SightingId': 1, 'ReporterUserAlias': 'kjetils', 'Observers': MEG}
+EGEN_RAD = {**AO_RAD, 'SightingId': 1, 'ReporterUserAlias': 'testbruker', 'Observers': MEG}
 MEDOBS_RAD = {**AO_RAD, 'SightingId': 2, 'ReporterUserAlias': 'bert', 'Observers': MEG}
 FREMMED_RAD = {**AO_RAD, 'SightingId': 3, 'ReporterUserAlias': 'bert', 'Observers': ANDRE}
 
 
 def test_er_jeg_med_godtar_bade_observator_og_rapportor():
-    assert _er_jeg_med(MEDOBS_RAD, 'kjetils') is True      # observatør, andres rapport
-    assert _er_jeg_med(EGEN_RAD, 'kjetils') is True        # egen rapport
-    assert _er_jeg_med(FREMMED_RAD, 'kjetils') is False    # verken eller
+    assert _er_jeg_med(MEDOBS_RAD, 'testbruker') is True      # observatør, andres rapport
+    assert _er_jeg_med(EGEN_RAD, 'testbruker') is True        # egen rapport
+    assert _er_jeg_med(FREMMED_RAD, 'testbruker') is False    # verken eller
 
 
 def test_only_mine_slipper_gjennom_medobservasjoner():
@@ -524,9 +524,9 @@ def test_isreporter_skiller_egne_rapporter_fra_medobservasjoner():
     Bare rapportøren kan endre funnet — AO skjuler selv «Endre»-knappen for andre.
     Frontend bruker dette flagget til å gjøre det samme.
     """
-    assert normalize_row(EGEN_RAD, 'kjetils')['isReporter'] is True
-    assert normalize_row(MEDOBS_RAD, 'kjetils')['isReporter'] is False
-    assert normalize_row(MEDOBS_RAD, 'kjetils')['reporter'] == 'bert'
+    assert normalize_row(EGEN_RAD, 'testbruker')['isReporter'] is True
+    assert normalize_row(MEDOBS_RAD, 'testbruker')['isReporter'] is False
+    assert normalize_row(MEDOBS_RAD, 'testbruker')['reporter'] == 'bert'
 
 
 def test_ukjent_alias_gir_ikke_falsk_rapportorstatus():

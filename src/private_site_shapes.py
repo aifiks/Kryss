@@ -13,7 +13,7 @@ import math
 
 import httpx
 
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 
 _MAKS_BOKS_GRADER = 0.5   # vern mot å be AO om halve landet i ett kall
 _MAKS_IDER = 200

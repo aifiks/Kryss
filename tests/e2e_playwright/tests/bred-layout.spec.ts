@@ -6,8 +6,7 @@ for (const modus of ['Felt', 'Etterregistrering']) {
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.route('**/api/**', route => route.fulfill({ json: {} }));
     await page.addInitScript(({ newsKey, newsId, etterregistrering }) => {
-      localStorage.setItem(newsKey, newsId);
-      localStorage.setItem('enkelAoHintRead', 'start-with-location-v1');
+      if (newsId) localStorage.setItem(newsKey, newsId);
       localStorage.setItem('afterRegistrationMode', etterregistrering ? '1' : '0');
       localStorage.setItem('ao_username', 'Testbruker');
       localStorage.setItem('ao_password', 'lokal-testverdi');
@@ -40,8 +39,7 @@ test('sendeseksjonen beholder avkrysning og fokus når visningen bytter kolonne 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route('**/api/**', route => route.fulfill({ json: {} }));
   await page.addInitScript(({ newsKey, newsId }) => {
-    localStorage.setItem(newsKey, newsId);
-    localStorage.setItem('enkelAoHintRead', 'start-with-location-v1');
+    if (newsId) localStorage.setItem(newsKey, newsId);
     localStorage.setItem('ao_username', 'Testbruker');
     localStorage.setItem('ao_password', 'lokal-testverdi');
     localStorage.setItem('selectedLocation', 'Herdla');
@@ -79,8 +77,7 @@ test('④ Send inn blir under ③ Lista di når lista er kortere enn registrerin
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.route('**/api/**', route => route.fulfill({ json: {} }));
   await page.addInitScript(({ newsKey, newsId }) => {
-    localStorage.setItem(newsKey, newsId);
-    localStorage.setItem('enkelAoHintRead', 'start-with-location-v1');
+    if (newsId) localStorage.setItem(newsKey, newsId);
     localStorage.setItem('ao_username', 'Testbruker');
     localStorage.setItem('ao_password', 'lokal-testverdi');
     localStorage.setItem('selectedLocation', 'Herdla');
@@ -116,8 +113,7 @@ for (const viewport of [
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.route('**/api/**', route => route.fulfill({ json: {} }));
     await page.addInitScript(({ newsKey, newsId }) => {
-      localStorage.setItem(newsKey, newsId);
-      localStorage.setItem('enkelAoHintRead', 'start-with-location-v1');
+      if (newsId) localStorage.setItem(newsKey, newsId);
       localStorage.setItem('ao_username', 'Testbruker');
       localStorage.setItem('ao_password', 'lokal-testverdi');
       localStorage.setItem('selectedLocation', 'Herdla');
@@ -184,8 +180,7 @@ for (const viewport of [
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.route('**/api/**', route => route.fulfill({ json: {} }));
     await page.addInitScript(({ newsKey, newsId }) => {
-      localStorage.setItem(newsKey, newsId);
-      localStorage.setItem('enkelAoHintRead', 'start-with-location-v1');
+      if (newsId) localStorage.setItem(newsKey, newsId);
       localStorage.setItem('ao_username', 'Testbruker');
       localStorage.setItem('ao_password', 'lokal-testverdi');
       localStorage.setItem('selectedLocation', 'Herdla');

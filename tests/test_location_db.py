@@ -65,7 +65,7 @@ SITE_PRIVAT = {
 
 class TestUpsert:
     def test_upsert_single(self, db):
-        count = db.upsert_locations([SITE_OPERAEN], source='enkel-ao')
+        count = db.upsert_locations([SITE_OPERAEN], source='kryss')
         assert count == 1
         assert db.count() == 1
 

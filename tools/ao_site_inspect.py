@@ -50,7 +50,7 @@ def fetch_site(site_id, ao_mobile_base='https://mobil.artsobservasjoner.no'):
     import_req = Request(
         import_url,
         headers={
-            'User-Agent': 'Fugleobservasjoner-inspect/1.0',
+            'User-Agent': 'Kryss-inspect/1.0',
             'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
             'Cookie': cookies,
             'Referer': 'https://mobil.artsobservasjoner.no/contribute/submit-sightings',
@@ -82,7 +82,7 @@ def fetch_site(site_id, ao_mobile_base='https://mobil.artsobservasjoner.no'):
     req = Request(
         url,
         headers={
-            'User-Agent': 'Fugleobservasjoner-inspect/1.0',
+            'User-Agent': 'Kryss-inspect/1.0',
             'Accept': 'application/json, text/plain, */*',
             'X-CSRF': '1',
             'Referer': 'https://mobil.artsobservasjoner.no/contribute/submit-sightings',

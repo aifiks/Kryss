@@ -42,7 +42,7 @@ import threading
 import time
 from urllib.parse import urlparse
 
-logger = logging.getLogger('fugleobs')
+logger = logging.getLogger('kryss')
 
 DB_PATH = os.environ.get('DB_PATH', '/data/stats.db')
 VAPID_PRIVAT_FIL = os.environ.get('VAPID_PRIVAT_FIL', '/data/vapid_private.pem')
