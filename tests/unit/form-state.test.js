@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../public/js/rarity.js', () => ({ checkRarity: vi.fn() }));
-import { updateSectionStates } from '../../public/js/form-state.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { updateSectionStates, bindLockedSpeciesSearchPrompt } from '../../public/js/form-state.js';
 
 function skjema() {
   document.body.innerHTML = `<fieldset><input id="search"><input id="count" value="1">
@@ -91,5 +93,74 @@ describe('progressiv registrering', () => {
     expect(state._preserveSpeciesWithoutLocation).toBeUndefined();
     expect(dom.input.disabled).toBe(false);
     expect(dom.activitySelect.disabled).toBe(false);
+  });
+
+  it('viser OK-vindauge når ingen lokalitet er vald og brukaren trykkjer i søkjefeltet for art', () => {
+    document.body.innerHTML = `
+      <input id="place" value="" />
+      <fieldset class="section-observasjon">
+        <div id="art-antall-row">
+          <div class="input-wrap">
+            <input id="search" type="text" />
+          </div>
+          <div><input id="count" value="1" /></div>
+        </div>
+        <select id="age"><option>Adult</option></select>
+        <select id="gender"><option>Hann</option></select>
+        <select id="activity"><option>Stasjonær</option></select>
+        <button id="submit"></button>
+      </fieldset>
+    `;
+    const el = (id) => document.getElementById(id);
+    const dom = {
+      placeInput: el('place'),
+      input: el('search'),
+      countInput: el('count'),
+      ageSelect: el('age'),
+      genderSelect: el('gender'),
+      activitySelect: el('activity'),
+      activitySubmitBtn: el('submit'),
+      sectionObservasjon: document.querySelector('.section-observasjon'),
+    };
+    const state = { observations: [], selectedSpecies: null };
+    updateSectionStates(state, dom);
+    bindLockedSpeciesSearchPrompt(dom);
+
+    expect(dom.input.disabled).toBe(true);
+    const wrap = dom.input.closest('.input-wrap');
+    wrap.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+
+    const modal = document.getElementById('pick-location-first-modal');
+    expect(modal).not.toBeNull();
+    expect(modal.textContent).toContain('Vel lokalitet fyrst');
+    expect(modal.textContent).toContain('Du må velja lokalitet fyrst, før du søkjer etter art.');
+
+    // Bakgrunnsklikk lukkar ikkje — må trykkja OK
+    modal.click();
+    expect(document.getElementById('pick-location-first-modal')).not.toBeNull();
+
+    document.getElementById('pick-location-first-modal-ok-btn').click();
+    expect(document.getElementById('pick-location-first-modal')).toBeNull();
+
+    // Når lokalitet ER vald, skal trykk på feltet ikkje opna varselvindauge
+    dom.placeInput.value = 'Herdla';
+    updateSectionStates(state, dom);
+    wrap.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(document.getElementById('pick-location-first-modal')).toBeNull();
+  });
+
+  it('viser OK-vindauge i både main.js og arter.js når grøn lokalitet blir valt bort ved byte til annan artsgruppe enn fugl', () => {
+    const root = path.resolve(__dirname, '../..');
+    const mainJs = fs.readFileSync(path.join(root, 'public/js/main.js'), 'utf-8');
+    const arterJs = fs.readFileSync(path.join(root, 'public/js/arter.js'), 'utf-8');
+    const feltJs = fs.readFileSync(path.join(root, 'public/js/felt-layout.js'), 'utf-8');
+
+    expect(mainJs).toContain("id: 'public-site-deselected-modal'");
+    expect(mainJs).toContain("t('species_group.public_site_deselected_title')");
+    expect(mainJs).toContain("t('species_group.public_site_deselected'");
+    expect(arterJs).toContain("id: 'public-site-deselected-modal'");
+    expect(arterJs).toContain("t('species_group.public_site_deselected_title')");
+    expect(arterJs).toContain("t('species_group.public_site_deselected'");
+    expect(feltJs).toContain('if (dom.input?.disabled) return;');
   });
 });

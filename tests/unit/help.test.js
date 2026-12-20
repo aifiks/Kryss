@@ -65,6 +65,26 @@ describe('Hjelpesida (public/help.html)', () => {
     expect(helpHtml).toContain('Punktobservasjon');
     expect(helpHtml).toContain('25–500 m');
   });
+
+  it('dokumenterer Snakk-fana, rette modaltekstar, ingen {dato}-plasshaldar og rett bokmål for sjølvlærande talegjenkjenning', () => {
+    const [bokmalDel, nynorskDel] = helpHtml.split('<template id="help-card-nn">');
+    expect(bokmalDel).toContain('<strong>Snakk</strong>');
+    expect(nynorskDel).toContain('<strong>Snakk</strong>');
+
+    expect(bokmalDel).toContain('<strong>Velg antall</strong>');
+    expect(bokmalDel).toContain('<strong>Marker som estimert (ca)</strong>');
+    expect(bokmalDel).not.toContain('Vel antall');
+    expect(helpHtml).not.toContain('(eller <strong>Ferdig</strong>)');
+    expect(helpHtml).not.toContain('{dato}');
+
+    expect(bokmalDel).toContain('Selvlærende talegjenkjenning');
+    expect(bokmalDel).toContain('Del anonyme talerettinger');
+    expect(bokmalDel).not.toContain('Sjølvlærande talegjenkjenning');
+    expect(nbJs).toContain("'settings.speech_learning.heading': 'Selvlærende talegjenkjenning'");
+    expect(nbJs).toContain("'settings.speech_learning.share_label': 'Del anonyme talerettinger'");
+    expect(nbJs).not.toContain('settings.allow_estimated_count');
+    expect(nnJs).not.toContain('settings.allow_estimated_count');
+  });
 });
 
 describe('Innloggingsmerke i toppheader og lenkje på Tidlegare sende', () => {

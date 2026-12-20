@@ -1573,6 +1573,15 @@ body.layout-tommel.page-report .section-observasjon.dimmed {
   opacity: 0.72;
 }
 
+body.layout-tommel.page-report .section-observasjon.dimmed #art-antall-row .input-wrap {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+body.layout-tommel.page-report .section-observasjon.dimmed #search:disabled {
+  pointer-events: none;
+}
+
 /* Skjul standard-chrome som erstattes av tommelkontrollene */
 body.layout-tommel.page-report .section-observasjon > legend,
 body.layout-tommel.page-report #registration-locked-hint,

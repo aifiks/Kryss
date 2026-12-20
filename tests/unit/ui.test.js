@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { showToast, haversine, setLocationStatus, DEFAULT_TOAST_DURATION_MS, MODE_SPLASH_DURATION_MS } from '../../public/js/ui.js';
+import { showToast, showNoticeDialog, haversine, setLocationStatus, DEFAULT_TOAST_DURATION_MS, MODE_SPLASH_DURATION_MS } from '../../public/js/ui.js';
 
 describe('toast med angre', () => {
   beforeEach(() => { vi.useFakeTimers(); document.body.innerHTML = ''; });
@@ -149,6 +149,54 @@ describe('setLocationStatus', () => {
   it('should not throw when locDot is null', () => {
     const { locText } = makeDom();
     expect(() => setLocationStatus(null, locText, 'pending', 'Henter …')).not.toThrow();
+  });
+});
+
+describe('showNoticeDialog', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('viser tittel, melding og OK-knapp, og krev trykk på OK når closeOnBackdrop er false', () => {
+    const onClose = vi.fn();
+    const modal = showNoticeDialog({
+      id: 'test-notice-modal',
+      icon: '📍',
+      title: 'Vel lokalitet fyrst',
+      message: 'Du må velja lokalitet fyrst, før du søkjer etter art.',
+      okText: 'OK',
+      closeOnBackdrop: false,
+      onClose,
+    });
+
+    expect(document.getElementById('test-notice-modal')).toBe(modal);
+    expect(modal.getAttribute('role')).toBe('dialog');
+    expect(modal.getAttribute('aria-modal')).toBe('true');
+    expect(modal.textContent).toContain('Vel lokalitet fyrst');
+    expect(modal.textContent).toContain('Du må velja lokalitet fyrst, før du søkjer etter art.');
+
+    // Klikk på bakgrunn skal IKKE lukka dialogen
+    modal.click();
+    expect(document.getElementById('test-notice-modal')).not.toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Trykk på OK skal lukka dialogen
+    const okBtn = document.getElementById('test-notice-modal-ok-btn');
+    expect(okBtn.textContent).toBe('OK');
+    okBtn.click();
+    expect(document.getElementById('test-notice-modal')).toBeNull();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('lukkast ved Escape', () => {
+    showNoticeDialog({
+      id: 'test-esc-modal',
+      title: 'Privat lokalitet krevst',
+      message: 'Pattedyr krev eigen privat lokalitet.',
+    });
+    expect(document.getElementById('test-esc-modal')).not.toBeNull();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(document.getElementById('test-esc-modal')).toBeNull();
   });
 });
 

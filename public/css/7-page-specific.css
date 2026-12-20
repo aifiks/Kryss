@@ -583,6 +583,15 @@
   pointer-events: none;
 }
 
+/* Låst art-felt: gjer søkjeboksen trykkbar så brukaren får beskjed om å velja lokalitet fyrst */
+.section-observasjon.dimmed #art-antall-row .input-wrap {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.section-observasjon.dimmed #search:disabled {
+  pointer-events: none;
+}
+
 /* Låst art-felt: gjør «Velg lokasjon først»-teksten tydelig sterkere enn en
    vanlig dempet placeholder, så den skiller seg ut i den dempede seksjonen. */
 #search:disabled::placeholder {

@@ -409,6 +409,144 @@ export function showOfflineNotAvailableDialog(
   return overlay;
 }
 
+/**
+ * Vis eit modalt varselvindauge med OK-knapp som må trykkjast på for å lukka
+ * (eller Escape/Enter på tastatur). Klikk på bakgrunnen lukkar ikkje som standard.
+ * @param {object} [opts]
+ * @param {string} [opts.id='kryss-notice-modal']
+ * @param {string} [opts.icon='ℹ️']
+ * @param {string} [opts.title='']
+ * @param {string} [opts.message='']
+ * @param {string} [opts.okText]
+ * @param {boolean} [opts.closeOnBackdrop=false]
+ * @param {Function|null} [opts.onClose=null]
+ */
+export function showNoticeDialog({
+  id = 'kryss-notice-modal',
+  icon = 'ℹ️',
+  title = '',
+  message = '',
+  okText = t('common.ok'),
+  closeOnBackdrop = false,
+  onClose = null,
+} = {}) {
+  const eksisterende = document.getElementById(id);
+  if (eksisterende) eksisterende.remove();
+
+  const lysttema = document.body && document.body.classList.contains('theme-light');
+  const titleId = `${id}-title`;
+
+  const overlay = document.createElement('div');
+  overlay.id = id;
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  if (title) overlay.setAttribute('aria-labelledby', titleId);
+  Object.assign(overlay.style, {
+    position: 'fixed',
+    inset: '0',
+    zIndex: '10000',
+    background: 'rgba(0, 0, 0, 0.55)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '16px',
+    animation: 'fade-in 0.15s ease-out',
+  });
+
+  const box = document.createElement('div');
+  Object.assign(box.style, {
+    background: lysttema ? '#ffffff' : 'var(--card-bg, #1e293b)',
+    color: lysttema ? '#1a1a1a' : 'var(--text, #e5e7eb)',
+    borderRadius: '14px',
+    padding: '22px 20px 18px',
+    maxWidth: '380px',
+    width: '100%',
+    boxShadow: '0 12px 36px rgba(0, 0, 0, 0.4)',
+    border: `1px solid ${lysttema ? '#e2e8f0' : 'rgba(148, 163, 184, 0.25)'}`,
+    textAlign: 'center',
+  });
+
+  if (icon) {
+    const iconEl = document.createElement('div');
+    iconEl.textContent = icon;
+    iconEl.style.fontSize = '2.2rem';
+    iconEl.style.marginBottom = '8px';
+    iconEl.setAttribute('aria-hidden', 'true');
+    box.appendChild(iconEl);
+  }
+
+  if (title) {
+    const titleEl = document.createElement('h3');
+    titleEl.id = titleId;
+    titleEl.textContent = title;
+    Object.assign(titleEl.style, {
+      margin: '0 0 10px 0',
+      fontSize: '1.1rem',
+      fontWeight: '700',
+      lineHeight: '1.3',
+    });
+    box.appendChild(titleEl);
+  }
+
+  const msgEl = document.createElement('p');
+  msgEl.textContent = message;
+  Object.assign(msgEl.style, {
+    margin: '0 0 18px 0',
+    fontSize: '0.92rem',
+    color: lysttema ? '#334155' : 'var(--text, #e5e7eb)',
+    lineHeight: '1.45',
+  });
+  box.appendChild(msgEl);
+
+  const okBtn = document.createElement('button');
+  okBtn.type = 'button';
+  okBtn.id = `${id}-ok-btn`;
+  okBtn.textContent = okText || 'OK';
+  Object.assign(okBtn.style, {
+    width: '100%',
+    minHeight: '44px',
+    padding: '11px 16px',
+    borderRadius: '8px',
+    border: 'none',
+    background: 'var(--accent, #3b82f6)',
+    color: '#ffffff',
+    fontSize: '0.95rem',
+    fontWeight: '600',
+    cursor: 'pointer',
+    transition: 'opacity 0.15s',
+  });
+  box.appendChild(okBtn);
+  overlay.appendChild(box);
+  document.body.appendChild(overlay);
+
+  const onKey = (e) => {
+    if (e.key === 'Escape' || e.key === 'Enter') {
+      e.preventDefault();
+      lukk();
+    }
+  };
+
+  function lukk() {
+    window.removeEventListener('keydown', onKey);
+    overlay.remove();
+    if (typeof onClose === 'function') onClose();
+  }
+
+  okBtn.addEventListener('click', lukk);
+  if (closeOnBackdrop) {
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) lukk();
+    });
+  }
+  window.addEventListener('keydown', onKey);
+
+  try {
+    okBtn.focus();
+  } catch (_) {}
+
+  return overlay;
+}
+
 // Re-eksporter haversine fra utils for bakoverkompatibilitet
 export { haversine } from './utils.js';
 

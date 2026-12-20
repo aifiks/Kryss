@@ -471,7 +471,7 @@
               </span>
             </div>
             <div style="min-width:80px;flex-shrink:0;display:flex;flex-direction:column;gap:2px;">
-              <!-- Vist via JS kun når «Tillat estimert antall» er på i innstillingene. -->
+              <!-- Alltid tilgjengeleg i Kryss (vist via JS i main.js / arter.js). -->
               <label id="count-estimated-row" style="display:none;font-size:0.75em;color:#b0b0b0;align-items:center;gap:2px;user-select:none;margin:0;" title="Legger automatisk til kommentaren «Estimert antal»" data-i18n-attr="title:index.count_estimated_title">
                 <input type="checkbox" id="count-estimated" style="margin:0 2px 0 0;vertical-align:middle;" />
                 ca
@@ -687,7 +687,7 @@
       // Versjonert URL: Cloudflare overstyrer origin sin max-age=300 med 4 timer, så
       // en endret /sw.js kan bli liggende i edge-cachen og aldri nå installerte apper.
       // Bruk inline versjon her: /js/version.js kan selv være cachet i gammel versjon.
-      const VERSION = '0.27.11';
+      const VERSION = '0.27.16';
       if ('serviceWorker' in navigator) {
         const hadController = Boolean(navigator.serviceWorker.controller);
         navigator.serviceWorker.register(`/sw.js?v=${VERSION}`, { updateViaCache: 'none' }).catch(() => {});
