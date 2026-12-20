@@ -1040,6 +1040,7 @@ function setupEventListeners() {
     if (dom.input && dom.input.value.trim() && !appState.selectedSpecies) {
       fetchResults(dom.input.value, appState, dom, callbacks);
     }
+    updateSectionStates(appState, dom);
   });
 
   document.addEventListener('felt:mini-map-sites-loaded', (e) => {
@@ -1160,10 +1161,10 @@ function setupEventListeners() {
         expandLocation();
       }
       oppdaterPrivatLokalitetVarsel();
-      updateSectionStates(appState, dom);
       varsleLokalitetValgt();
     }
     applyTranslations(document);
+    updateSectionStates(appState, dom);
     oppdaterAoStatus();
     updateNetworkModeUI();
   });

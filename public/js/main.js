@@ -1660,6 +1660,7 @@ function setupEventListeners() {
     if (dom.input && dom.input.value.trim() && !appState.selectedSpecies) {
       fetchResults(dom.input.value, appState, dom, callbacks);
     }
+    updateSectionStates(appState, dom);
   });
 
   document.addEventListener('felt:mini-map-sites-loaded', (e) => {
@@ -1918,6 +1919,7 @@ async function init() {
       preloadSpeciesGroupLists(
         getActiveSearchGroupIds(appState.selectedSpeciesGroup, appState.enabledSpeciesGroups)
       ).catch(() => {});
+      updateSectionStates(appState, dom);
     })
     .catch(() => {});
 
@@ -2559,6 +2561,7 @@ window.addEventListener('pageshow', () => {
     document.body.dataset.hand = hand;
   } catch (_) {}
   applyTranslations();
+  updateSectionStates(appState, dom);
   renderAoDirectVisibility();
   updateOfflineModeUI();
   syncNetworkModeToServiceWorker(getNetworkMode()).catch(() => {});

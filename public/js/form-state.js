@@ -7,6 +7,7 @@ import { preloadKommuneRarity } from './species-search.js';
 import { t } from './i18n.js';
 import { activityBokmalName, genderDisplayName, genderBokmalName, speciesDisplayName } from './storage.js';
 import { showNoticeDialog } from './ui.js';
+import { getActiveSearchGroupIds } from './species-group-prefs.js';
 
 const PENDING_SPECIES_DRAFT_KEY = 'kryss_pending_species_draft_v1';
 
@@ -71,10 +72,16 @@ export function updateSectionStates(state, dom) {
     const lockedHint = dom.sectionObservasjon.querySelector('#registration-locked-hint');
     if (lockedHint) lockedHint.hidden = !!state.selectedSpecies;
     dom.input.disabled = false;
-    const readyPlaceholder = state.searchPlaceholder
-      || (String(state.selectedSpeciesGroup || '8') === '11'
-        ? t('index.search_placeholder_mammals')
-        : t('index.search_placeholder'));
+    const activeSearchGroupIds = getActiveSearchGroupIds(
+      state.selectedSpeciesGroup || '8',
+      state.enabledSpeciesGroups || null
+    );
+    const readyPlaceholder = activeSearchGroupIds.length > 1
+      ? t('species_group.search_placeholder_multi')
+      : (state.searchPlaceholder
+        || (String(state.selectedSpeciesGroup || '8') === '11'
+          ? t('index.search_placeholder_mammals')
+          : t('index.search_placeholder')));
     dom.input.placeholder = readyPlaceholder;
     if (dom.input) dom.input.classList.toggle('species-selected', !!state.selectedSpecies);
     dom.countInput.disabled = !state.selectedSpecies || unknownCount;

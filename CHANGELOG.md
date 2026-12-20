@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.28.1] - 2026-12-20
+### Retta
+- **Søkefelt ved fleirval av artsgrupper:** Viser «Skriv inn namn på art» i søkjefeltet når meir enn éi artsgruppe er vald, i staden for gruppespesifikk hjelpetekst som t.d. pattedyr eller amfibium og reptil.
+
 ## [0.28.0] - 2026-12-20
 ### Lagt til
 - **Art før lokalitet og dynamisk karttilpassing:** Let brukaren skriva inn og velja art og feltdetaljar før lokalitet er vald, tilpassar lokalitetstypane på kartet automatisk til vald artsgruppe og tek vare på valt art dersom ein opnar kartet.
