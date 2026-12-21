@@ -2,42 +2,63 @@
  * speech-learning.js — Sjølvlærande tekstpar for lokal taleattkjenning (råtekst → vald art).
  *
  * Lagrar dialekt- og uttalefeil lokalt i nettlesaren (100 % offline-først, null KI-tokens),
- * prioriterer lokale lærte par og valfri felles ordliste før eksakt/fuzzy-matching,
- * og handterer valfri anonym deling via offline utboks-kø.
+ * prioriterer lokale lærte par før eksakt/fuzzy-matching, og tilbyr valfri (opt-in)
+ * synkronisering mellom brukaren sine eigne einingar via eksisterande Kryss/AO-innlogging,
+ * i tillegg til manuell nedlasting og import av ordlista.
  */
 
 import { cleanTranscriptText } from './tale-matcher.js';
+import {
+  OVERFORING_API,
+  KONTOKONTEKST_ENDRET,
+  kontoKontekst,
+  sammeKontoKontekst,
+  lesOverforingssesjon,
+  lagreOverforingssesjon,
+} from './arbeidsliste-sesjon.js';
 
 export const SPEECH_LEARNING_PAIRS_KEY = 'kryss_speech_pairs_v1';
-export const SPEECH_LEARNING_SHARE_KEY = 'kryss_share_speech_corrections_v1';
-export const SPEECH_LEARNING_OUTBOX_KEY = 'kryss_speech_outbox_v1';
 export const SPEECH_LEARNING_COMMUNITY_CACHE_KEY = 'kryss_community_aliases_v1';
+export const SPEECH_SYNC_ENABLED_KEY = 'kryss_speech_sync_enabled_v1';
+export const SPEECH_SYNC_QUEUE_KEY = 'kryss_speech_sync_queue_v1';
+export const SPEECH_SYNC_META_KEY = 'kryss_speech_sync_meta_v1';
 
+export const SPEECH_SYNC_API = '/api/tale-tekstpar';
 export const COMMUNITY_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000; // Maks éin gong per døgn
+export const SPEECH_SYNC_STARTUP_INTERVAL_MS = 15 * 60 * 1000; // Lettvekts ETag-sjekk ved oppstart
+export const SPEECH_TOMBSTONE_TTL_MS = 180 * 24 * 60 * 60 * 1000; // 180 dagar
+export const MAX_SPEECH_PAIR_FIELD_LENGTH = 100;
+export const MAX_SPEECH_PAIRS_LOCAL = 3000;
+export const MAX_SPEECH_IMPORT_BYTES = 256 * 1024; // 256 KB
+const PUSH_BATCH_SIZE = 500;
 
-// Konfigurasjonskonstantar for anonym deling og felles ordliste (tom = deaktivert/hopp stille over)
+// Konfigurasjonskonstant for valfri felles ordliste (tom = deaktivert/hopp stille over)
 export const COMMUNITY_ALIASES_URL = '';
-export const SUBMIT_ALIAS_URL = '';
+
+// Avvis HTML-teikn og kontrollteikn (C0, DEL, C1, bidi/zero-width)
+const FORBIDDEN_CHARS_RE = /[<>]|[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/;
+const TAXON_GROUP_RE = /^[A-Za-z0-9_-]{1,16}$/;
+const TAXON_ID_RE = /^[A-Za-z0-9_-]{1,32}$/;
 
 let runtimeConfig = {
   communityAliasesUrl: null,
-  submitAliasUrl: null,
+  syncApiBase: null,
 };
 
 let onlineListenerRegistered = false;
-let flushInFlight = null;
+let syncInFlight = null;
 
 /**
  * Overstyrer endepunkt i køyretid eller testar.
  *
- * @param {{ communityAliasesUrl?: string | null, submitAliasUrl?: string | null }} [cfg]
+ * @param {{ communityAliasesUrl?: string | null, syncApiBase?: string | null }} [cfg]
  */
 export function configureSpeechLearning(cfg = {}) {
   if ('communityAliasesUrl' in cfg) {
     runtimeConfig.communityAliasesUrl = cfg.communityAliasesUrl ?? null;
   }
-  if ('submitAliasUrl' in cfg) {
-    runtimeConfig.submitAliasUrl = cfg.submitAliasUrl ?? null;
+  if ('syncApiBase' in cfg) {
+    runtimeConfig.syncApiBase = cfg.syncApiBase ?? null;
   }
 }
 
@@ -51,14 +72,11 @@ export function getCommunityAliasesUrl() {
   return String(COMMUNITY_ALIASES_URL || '').trim();
 }
 
-export function getSubmitAliasUrl() {
-  if (runtimeConfig.submitAliasUrl !== null) {
-    return String(runtimeConfig.submitAliasUrl || '').trim();
+export function getSpeechSyncApiBase() {
+  if (runtimeConfig.syncApiBase !== null) {
+    return String(runtimeConfig.syncApiBase || '').trim() || SPEECH_SYNC_API;
   }
-  if (typeof globalThis !== 'undefined' && globalThis.__KRYSS_SPEECH_CONFIG__?.SUBMIT_ALIAS_URL) {
-    return String(globalThis.__KRYSS_SPEECH_CONFIG__.SUBMIT_ALIAS_URL).trim();
-  }
-  return String(SUBMIT_ALIAS_URL || '').trim();
+  return SPEECH_SYNC_API;
 }
 
 /**
@@ -77,9 +95,53 @@ export function normalizeSpeechPairText(rawText) {
     .trim();
 }
 
+function normalizeTargetText(text) {
+  return String(text || '')
+    .normalize('NFC')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function normalizeTaxonGroup(rawGroup) {
   const s = String(rawGroup ?? '8').trim();
-  return s || '8';
+  if (!s) return '8';
+  return TAXON_GROUP_RE.test(s) ? s : '8';
+}
+
+function normalizeTaxonId(rawId) {
+  if (rawId === null || rawId === undefined || rawId === '') return null;
+  const s = String(rawId).trim();
+  if (!s || !TAXON_ID_RE.test(s)) return null;
+  return s;
+}
+
+function parseTimestampMs(val) {
+  if (val === null || val === undefined || val === '') return 0;
+  if (typeof val === 'number') {
+    if (!Number.isFinite(val) || val <= 0) return 0;
+    return val > 1e12 ? Math.round(val) : Math.round(val * 1000);
+  }
+  const ms = Date.parse(String(val));
+  return Number.isFinite(ms) && ms > 0 ? ms : 0;
+}
+
+function toIsoStringOrNull(val) {
+  const ms = parseTimestampMs(val);
+  return ms > 0 ? new Date(ms).toISOString() : null;
+}
+
+function recordKey(rawNormalized, taxonGroup) {
+  return `${normalizeSpeechPairText(rawNormalized)}::${normalizeTaxonGroup(taxonGroup)}`;
+}
+
+function sortPairsAlphabetically(list) {
+  return [...list].sort((a, b) => {
+    const rawCmp = String(a.rawNormalized || '').localeCompare(String(b.rawNormalized || ''), 'nb', { sensitivity: 'base' });
+    if (rawCmp !== 0) return rawCmp;
+    const grpCmp = String(a.taxonGroup || '8').localeCompare(String(b.taxonGroup || '8'));
+    if (grpCmp !== 0) return grpCmp;
+    return String(a.speciesName || '').localeCompare(String(b.speciesName || ''), 'nb', { sensitivity: 'base' });
+  });
 }
 
 function readJsonStorage(key, fallback) {
@@ -104,6 +166,110 @@ function writeJsonStorage(key, value) {
   }
 }
 
+function removeStorageKey(key) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.removeItem(key);
+  } catch {
+    // Ignorer
+  }
+}
+
+function notifyLearningChanged() {
+  try {
+    if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('speech-learning:changed'));
+    }
+  } catch {
+    // Ignorer i miljø utan window/CustomEvent
+  }
+}
+
+/**
+ * Validerer og normaliserer eitt tekstpar etter dei same reglane som serveren.
+ *
+ * @param {object} entry
+ * @param {{ nowMs?: number }} [options]
+ * @returns {{ ok: true, pair: object } | { ok: false, errorCode: string }}
+ */
+export function validateAndNormalizeSpeechPair(entry, { nowMs = Date.now() } = {}) {
+  if (!entry || typeof entry !== 'object') {
+    return { ok: false, errorCode: 'invalid_pair' };
+  }
+
+  const rawSource = entry.rawNormalized ?? entry.raw ?? '';
+  if (typeof rawSource !== 'string') {
+    return { ok: false, errorCode: 'invalid_pair' };
+  }
+  if (FORBIDDEN_CHARS_RE.test(rawSource)) {
+    return { ok: false, errorCode: 'invalid_characters' };
+  }
+  const rawNormalized = normalizeSpeechPairText(rawSource);
+  if (!rawNormalized) {
+    return { ok: false, errorCode: 'empty_field' };
+  }
+  if (rawNormalized.length > MAX_SPEECH_PAIR_FIELD_LENGTH) {
+    return { ok: false, errorCode: 'field_too_long' };
+  }
+
+  const deletedAt = toIsoStringOrNull(entry.deletedAt);
+  const rawSpecies = entry.speciesName ?? entry.species ?? '';
+  if (typeof rawSpecies !== 'string' && !(deletedAt && (rawSpecies === null || rawSpecies === undefined))) {
+    return { ok: false, errorCode: 'invalid_pair' };
+  }
+  const speciesStr = String(rawSpecies || '');
+  if (FORBIDDEN_CHARS_RE.test(speciesStr)) {
+    return { ok: false, errorCode: 'invalid_characters' };
+  }
+  const speciesName = normalizeTargetText(speciesStr);
+  if (!deletedAt && !speciesName) {
+    return { ok: false, errorCode: 'empty_field' };
+  }
+  if (speciesName.length > MAX_SPEECH_PAIR_FIELD_LENGTH) {
+    return { ok: false, errorCode: 'field_too_long' };
+  }
+
+  const rawDisplay = entry.speciesDisplayName ?? '';
+  if (rawDisplay !== null && rawDisplay !== undefined && typeof rawDisplay !== 'string') {
+    return { ok: false, errorCode: 'invalid_pair' };
+  }
+  const displayStr = String(rawDisplay || '');
+  if (FORBIDDEN_CHARS_RE.test(displayStr)) {
+    return { ok: false, errorCode: 'invalid_characters' };
+  }
+  const speciesDisplayName = normalizeTargetText(displayStr) || speciesName;
+  if (speciesDisplayName.length > MAX_SPEECH_PAIR_FIELD_LENGTH) {
+    return { ok: false, errorCode: 'field_too_long' };
+  }
+
+  if (!deletedAt && normalizeSpeechPairText(speciesName) === rawNormalized) {
+    return { ok: false, errorCode: 'identical_source_target' };
+  }
+
+  const taxonGroup = normalizeTaxonGroup(entry.taxonGroup ?? '8');
+  const taxonId = normalizeTaxonId(entry.taxonId);
+  const rawCount = Number(entry.count);
+  const count = Number.isFinite(rawCount) && rawCount >= 1 ? Math.min(Math.floor(rawCount), 100000) : 1;
+
+  const updatedMs = parseTimestampMs(entry.updatedAt);
+  const deletedMs = parseTimestampMs(deletedAt);
+  const effectiveMs = Math.max(updatedMs, deletedMs) || nowMs;
+
+  return {
+    ok: true,
+    pair: {
+      rawNormalized,
+      speciesName,
+      speciesDisplayName,
+      taxonId,
+      taxonGroup,
+      count,
+      updatedAt: new Date(effectiveMs).toISOString(),
+      deletedAt: deletedMs > 0 ? new Date(deletedMs).toISOString() : null,
+    },
+  };
+}
+
 function getOfficialNamesForSpecies(species) {
   if (!species || typeof species !== 'object') return [];
   return [
@@ -123,7 +289,7 @@ function getOfficialNamesForSpecies(species) {
 
 function getCanonicalSpeciesName(species) {
   if (!species || typeof species !== 'object') return '';
-  return String(
+  return normalizeTargetText(
     species.taxonName ||
     species.nameNob ||
     species.norwegian ||
@@ -131,7 +297,7 @@ function getCanonicalSpeciesName(species) {
     species.nynorsk ||
     species.label ||
     ''
-  ).trim();
+  );
 }
 
 function getSpeciesTaxonId(species) {
@@ -185,84 +351,116 @@ export function matchesDifferentOfficialSpecies(rawNormalized, selectedSpecies, 
   return false;
 }
 
+function pruneOldTombstones(records, nowMs = Date.now()) {
+  const cutoff = nowMs - SPEECH_TOMBSTONE_TTL_MS;
+  return records.filter((rec) => {
+    if (!rec || typeof rec.rawNormalized !== 'string') return false;
+    if (!rec.deletedAt) return typeof rec.speciesName === 'string' && rec.speciesName.trim().length > 0;
+    const deletedMs = parseTimestampMs(rec.deletedAt);
+    return deletedMs > cutoff;
+  });
+}
+
 /**
- * Hentar alle lokalt lærte tekstpar.
+ * Hentar alle lokale rader inkludert tombstones (for synkronisering).
  *
- * @returns {Array<{ rawNormalized: string, speciesName: string, speciesDisplayName?: string, taxonId: string | number | null, taxonGroup: string, count: number, updatedAt: string }>}
+ * @param {{ nowMs?: number }} [options]
+ * @returns {Array<object>}
  */
-export function getLocalLearnedPairs() {
+export function getAllLocalSpeechRecords({ nowMs = Date.now() } = {}) {
   const list = readJsonStorage(SPEECH_LEARNING_PAIRS_KEY, []);
   if (!Array.isArray(list)) return [];
-  return list.filter((p) => p && typeof p.rawNormalized === 'string' && typeof p.speciesName === 'string');
+  return pruneOldTombstones(list, nowMs);
 }
 
 /**
- * Slettar eitt lokalt lært tekstpar basert på råtekst, art og artsgruppe.
+ * Hentar alle aktive lokalt lærte tekstpar (skjuler tombstones), sortert alfabetisk.
  *
- * @param {{ rawNormalized: string, taxonId?: string | number | null, speciesName?: string, taxonGroup?: string }} pair
- * @returns {boolean}
+ * @returns {Array<{ rawNormalized: string, speciesName: string, speciesDisplayName?: string, taxonId: string | number | null, taxonGroup: string, count: number, updatedAt: string, deletedAt?: string | null }>}
  */
-export function deleteLocalLearnedPair(pair) {
-  if (!pair?.rawNormalized) return false;
-  const targetRaw = normalizeSpeechPairText(pair.rawNormalized);
-  const targetGroup = pair.taxonGroup != null ? normalizeTaxonGroup(pair.taxonGroup) : null;
-  const targetId = pair.taxonId != null ? String(pair.taxonId) : null;
-  const targetName = pair.speciesName ? normalizeSpeechPairText(pair.speciesName) : null;
-
-  const existing = getLocalLearnedPairs();
-  const next = existing.filter((p) => {
-    if (p.rawNormalized !== targetRaw) return true;
-    if (targetGroup !== null && normalizeTaxonGroup(p.taxonGroup) !== targetGroup) return true;
-    if (targetId !== null && p.taxonId != null && String(p.taxonId) === targetId) return false;
-    if (targetName !== null && normalizeSpeechPairText(p.speciesName) === targetName) return false;
-    return targetId === null && targetName === null ? false : true;
-  });
-
-  if (next.length === existing.length) return false;
-  writeJsonStorage(SPEECH_LEARNING_PAIRS_KEY, next);
-  notifyLearningChanged();
-  return true;
+export function getLocalLearnedPairs() {
+  const active = getAllLocalSpeechRecords().filter(
+    (p) => !p.deletedAt && typeof p.speciesName === 'string' && p.speciesName.trim().length > 0
+  );
+  return sortPairsAlphabetically(active);
 }
 
 /**
- * Nullstiller alle lokalt lærte tekstpar.
+ * Slår saman lokale og eksterne tekstpar med siste-endring-vinn og tombstone-støtte.
+ *
+ * @param {Array<object>} localRecords
+ * @param {Array<object>} remoteRecords
+ * @param {{ nowMs?: number }} [options]
+ * @returns {Array<object>}
  */
-export function clearAllLocalLearnedPairs() {
-  writeJsonStorage(SPEECH_LEARNING_PAIRS_KEY, []);
-  notifyLearningChanged();
-}
+export function mergeSpeechPairRecords(localRecords = [], remoteRecords = [], { nowMs = Date.now() } = {}) {
+  const byKey = new Map();
 
-function notifyLearningChanged() {
-  try {
-    if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
-      window.dispatchEvent(new CustomEvent('speech-learning:changed'));
+  const applyRecord = (rawRec, preferOnTie) => {
+    const checked = validateAndNormalizeSpeechPair(rawRec, { nowMs });
+    if (!checked.ok) return;
+    const rec = checked.pair;
+    const key = recordKey(rec.rawNormalized, rec.taxonGroup);
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, rec);
+      return;
     }
-  } catch {
-    // Ignorer i miljø utan window/CustomEvent
+    const existTs = Math.max(parseTimestampMs(existing.updatedAt), parseTimestampMs(existing.deletedAt));
+    const incTs = Math.max(parseTimestampMs(rec.updatedAt), parseTimestampMs(rec.deletedAt));
+    if (incTs > existTs) {
+      byKey.set(key, rec);
+    } else if (incTs === existTs) {
+      const existDeleted = Boolean(existing.deletedAt);
+      const incDeleted = Boolean(rec.deletedAt);
+      if (incDeleted && !existDeleted) {
+        byKey.set(key, rec);
+      } else if (incDeleted === existDeleted && preferOnTie) {
+        byKey.set(key, rec);
+      }
+    }
+  };
+
+  for (const r of Array.isArray(localRecords) ? localRecords : []) {
+    applyRecord(r, false);
   }
+  for (const r of Array.isArray(remoteRecords) ? remoteRecords : []) {
+    applyRecord(r, true);
+  }
+
+  return sortPairsAlphabetically(pruneOldTombstones(Array.from(byKey.values()), nowMs));
 }
 
+function saveAllLocalSpeechRecords(records) {
+  const cleaned = sortPairsAlphabetically(pruneOldTombstones(records));
+  writeJsonStorage(SPEECH_LEARNING_PAIRS_KEY, cleaned);
+}
+
+// --- Opt-in synkroniseringsinnstilling og kø ---
+
 /**
- * Les eller set om brukaren vil dela anonyme talerettingar (standard: AV / false).
+ * Les om opt-in synkronisering mellom brukaren sine einingar er slått på (av som standard).
  *
  * @returns {boolean}
  */
-export function isShareCorrectionsEnabled() {
+export function isSpeechSyncEnabled() {
   try {
     if (typeof localStorage === 'undefined') return false;
-    return localStorage.getItem(SPEECH_LEARNING_SHARE_KEY) === '1';
+    return localStorage.getItem(SPEECH_SYNC_ENABLED_KEY) === '1';
   } catch {
     return false;
   }
 }
 
 /**
+ * Slår opt-in synkronisering på eller av.
+ *
  * @param {boolean} enabled
  */
-export function setShareCorrectionsEnabled(enabled) {
+export function setSpeechSyncEnabled(enabled) {
   try {
     if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(SPEECH_LEARNING_SHARE_KEY, enabled ? '1' : '0');
+    localStorage.setItem(SPEECH_SYNC_ENABLED_KEY, enabled ? '1' : '0');
     notifyLearningChanged();
   } catch {
     // Ignorer lagringsfeil
@@ -270,40 +468,131 @@ export function setShareCorrectionsEnabled(enabled) {
 }
 
 /**
- * Hentar køa for anonyme talerettingar som ventar på nettsamband.
+ * Hentar metadata om siste synkronisering (tidspunkt, ETag, eventuelle feil).
  *
- * @returns {Array<{ raw: string, species: string, taxonId: string | number | null, taxonGroup: string, model: string }>}
+ * @returns {{ lastSyncAt: string | null, lastSyncMs: number, etag: string | null, lastServerTime: string | null, lastError: string, lastErrorCode: string, needsAuth: boolean }}
  */
-export function getShareOutbox() {
-  const list = readJsonStorage(SPEECH_LEARNING_OUTBOX_KEY, []);
+export function getSpeechSyncMeta() {
+  const raw = readJsonStorage(SPEECH_SYNC_META_KEY, null);
+  return {
+    lastSyncAt: typeof raw?.lastSyncAt === 'string' ? raw.lastSyncAt : null,
+    lastSyncMs: Number(raw?.lastSyncMs) || 0,
+    etag: typeof raw?.etag === 'string' ? raw.etag : null,
+    lastServerTime: typeof raw?.lastServerTime === 'string' ? raw.lastServerTime : null,
+    lastError: typeof raw?.lastError === 'string' ? raw.lastError : '',
+    lastErrorCode: typeof raw?.lastErrorCode === 'string' ? raw.lastErrorCode : '',
+    needsAuth: Boolean(raw?.needsAuth),
+  };
+}
+
+function updateSpeechSyncMeta(patch) {
+  const next = { ...getSpeechSyncMeta(), ...patch };
+  writeJsonStorage(SPEECH_SYNC_META_KEY, next);
+  notifyLearningChanged();
+  return next;
+}
+
+export function resetSpeechSyncMeta() {
+  removeStorageKey(SPEECH_SYNC_META_KEY);
+  notifyLearningChanged();
+}
+
+/**
+ * Hentar lokal kø av usende endringar/tombstones (for retry når eininga er offline).
+ *
+ * @returns {Array<object>}
+ */
+export function getSpeechSyncQueue() {
+  const list = readJsonStorage(SPEECH_SYNC_QUEUE_KEY, []);
   return Array.isArray(list) ? list : [];
 }
 
-function enqueueForSharing(entry) {
-  const outbox = getShareOutbox();
-  const idx = outbox.findIndex(
-    (item) =>
-      item &&
-      item.raw === entry.raw &&
-      item.taxonGroup === entry.taxonGroup &&
-      String(item.taxonId ?? '') === String(entry.taxonId ?? '') &&
-      item.species === entry.species
-  );
-  if (idx >= 0) {
-    outbox[idx] = entry;
-  } else {
-    outbox.push(entry);
+function writeSpeechSyncQueue(queue) {
+  writeJsonStorage(SPEECH_SYNC_QUEUE_KEY, queue);
+}
+
+function enqueueSpeechSyncChanges(changes) {
+  if (!Array.isArray(changes) || changes.length === 0) return;
+  const merged = mergeSpeechPairRecords(getSpeechSyncQueue(), changes);
+  writeSpeechSyncQueue(merged.slice(0, MAX_SPEECH_PAIRS_LOCAL));
+}
+
+function queueAndPushIfSyncEnabled(records) {
+  if (!isSpeechSyncEnabled()) return false;
+  enqueueSpeechSyncChanges(records);
+  void pushPendingSpeechChanges();
+  return true;
+}
+
+/**
+ * Slettar eitt lokalt lært tekstpar (lagar tombstone slik at slettinga blir spegla
+ * til andre einingar ved synkronisering).
+ *
+ * @param {{ rawNormalized: string, taxonId?: string | number | null, speciesName?: string, taxonGroup?: string }} pair
+ * @param {{ nowMs?: number }} [options]
+ * @returns {boolean}
+ */
+export function deleteLocalLearnedPair(pair, { nowMs = Date.now() } = {}) {
+  if (!pair?.rawNormalized) return false;
+  const targetRaw = normalizeSpeechPairText(pair.rawNormalized);
+  const targetGroup = pair.taxonGroup != null ? normalizeTaxonGroup(pair.taxonGroup) : null;
+  const targetId = pair.taxonId != null ? String(pair.taxonId) : null;
+  const targetName = pair.speciesName ? normalizeSpeechPairText(pair.speciesName) : null;
+
+  const existing = getAllLocalSpeechRecords({ nowMs });
+  const nowIso = new Date(nowMs).toISOString();
+  const tombstones = [];
+  let changed = false;
+
+  const next = existing.map((p) => {
+    if (p.deletedAt) return p;
+    if (p.rawNormalized !== targetRaw) return p;
+    if (targetGroup !== null && normalizeTaxonGroup(p.taxonGroup) !== targetGroup) return p;
+
+    let matches = false;
+    if (targetId !== null && p.taxonId != null && String(p.taxonId) === targetId) {
+      matches = true;
+    } else if (targetName !== null && normalizeSpeechPairText(p.speciesName) === targetName) {
+      matches = true;
+    } else if (targetId === null && targetName === null) {
+      matches = true;
+    }
+
+    if (!matches) return p;
+    changed = true;
+    const tomb = {
+      ...p,
+      taxonGroup: normalizeTaxonGroup(p.taxonGroup),
+      updatedAt: nowIso,
+      deletedAt: nowIso,
+    };
+    tombstones.push(tomb);
+    return tomb;
+  });
+
+  if (!changed) return false;
+  saveAllLocalSpeechRecords(next);
+  notifyLearningChanged();
+  if (tombstones.length > 0) {
+    queueAndPushIfSyncEnabled(tombstones);
   }
-  // Avgrens køa til maks 200 oppføringar for å verna localStorage
-  if (outbox.length > 200) {
-    outbox.splice(0, outbox.length - 200);
-  }
-  writeJsonStorage(SPEECH_LEARNING_OUTBOX_KEY, outbox);
+  return true;
+}
+
+/**
+ * Nullstiller alle lokalt lærte tekstpar på denne eininga (rører ikkje serveren).
+ */
+export function clearAllLocalLearnedPairs() {
+  writeJsonStorage(SPEECH_LEARNING_PAIRS_KEY, []);
+  writeSpeechSyncQueue([]);
+  updateSpeechSyncMeta({ etag: null, lastServerTime: null });
+  notifyLearningChanged();
 }
 
 /**
  * Lagrar eit lært tekstpar (råtekst frå Whisper → vald art) dersom det passerer
- * filtreringsreglane, og legg det i utboks-køa om anonym deling er slått på.
+ * filtreringsreglane, og pushar umiddelbart til serveren (med offline-kø) dersom
+ * synkronisering mellom einingar er slått på.
  *
  * @param {{
  *   rawText: string,
@@ -312,140 +601,664 @@ function enqueueForSharing(entry) {
  *   model?: string,
  *   speciesList?: Array<object>,
  *   displayName?: string,
+ *   nowMs?: number,
  * }} params
- * @returns {{ saved: boolean, queuedForShare: boolean, reason?: string, pair?: object }}
+ * @returns {{ saved: boolean, queuedForSync: boolean, reason?: string, pair?: object }}
  */
 export function recordLearnedSpeciesPair(params) {
-  const { rawText, species, taxonGroup = '8', model = '', speciesList = [], displayName = '' } = params || {};
-  if (!species) return { saved: false, queuedForShare: false, reason: 'missing_species' };
+  const { rawText, species, taxonGroup = '8', displayName = '', nowMs = Date.now() } = params || {};
+  if (!species) return { saved: false, queuedForSync: false, reason: 'missing_species' };
+
+  if (typeof rawText !== 'string' || FORBIDDEN_CHARS_RE.test(rawText)) {
+    return { saved: false, queuedForSync: false, reason: 'invalid_characters' };
+  }
 
   const rawNormalized = normalizeSpeechPairText(rawText);
   if (!rawNormalized || rawNormalized.length < 3) {
-    return { saved: false, queuedForShare: false, reason: 'too_short' };
+    return { saved: false, queuedForSync: false, reason: 'too_short' };
+  }
+  if (rawNormalized.length > MAX_SPEECH_PAIR_FIELD_LENGTH) {
+    return { saved: false, queuedForSync: false, reason: 'field_too_long' };
   }
 
   const officialNames = getOfficialNamesForSpecies(species);
   if (officialNames.includes(rawNormalized)) {
-    return { saved: false, queuedForShare: false, reason: 'identical_to_official' };
+    return { saved: false, queuedForSync: false, reason: 'identical_to_official' };
   }
 
   const speciesName = getCanonicalSpeciesName(species);
-  if (!speciesName) {
-    return { saved: false, queuedForShare: false, reason: 'missing_species_name' };
+  if (!speciesName || FORBIDDEN_CHARS_RE.test(speciesName)) {
+    return { saved: false, queuedForSync: false, reason: 'missing_species_name' };
+  }
+  if (speciesName.length > MAX_SPEECH_PAIR_FIELD_LENGTH) {
+    return { saved: false, queuedForSync: false, reason: 'field_too_long' };
   }
 
-  const taxonId = getSpeciesTaxonId(species);
+  const taxonId = normalizeTaxonId(getSpeciesTaxonId(species));
   const normGroup = normalizeTaxonGroup(taxonGroup ?? species.speciesGroupId ?? '8');
-  const resolvedDisplayName = String(
+  const resolvedDisplayName = normalizeTargetText(
     displayName || species.nameNno || species.nynorsk || speciesName
-  ).trim();
-  const nowIso = new Date().toISOString();
+  ).slice(0, MAX_SPEECH_PAIR_FIELD_LENGTH);
+  const nowIso = new Date(nowMs).toISOString();
 
-  const pairs = getLocalLearnedPairs();
-  const existingIdx = pairs.findIndex((p) => {
-    if (p.rawNormalized !== rawNormalized) return false;
-    if (normalizeTaxonGroup(p.taxonGroup) !== normGroup) return false;
-    if (taxonId !== null && p.taxonId != null) {
-      return String(p.taxonId) === String(taxonId);
-    }
-    return normalizeSpeechPairText(p.speciesName) === normalizeSpeechPairText(speciesName);
-  });
+  const records = getAllLocalSpeechRecords({ nowMs });
+  const key = recordKey(rawNormalized, normGroup);
+  const existingIdx = records.findIndex(
+    (p) => recordKey(p.rawNormalized, p.taxonGroup) === key
+  );
 
   let savedPair;
   if (existingIdx >= 0) {
-    const prev = pairs[existingIdx];
-    savedPair = {
-      ...prev,
-      speciesName,
-      speciesDisplayName: resolvedDisplayName,
-      taxonId: taxonId ?? prev.taxonId ?? null,
-      taxonGroup: normGroup,
-      count: (Number(prev.count) || 1) + 1,
-      updatedAt: nowIso,
-    };
-    pairs[existingIdx] = savedPair;
-  } else {
+    const prev = records[existingIdx];
+    const sameTarget = !prev.deletedAt && (
+      (taxonId !== null && prev.taxonId != null && String(prev.taxonId) === String(taxonId)) ||
+      normalizeSpeechPairText(prev.speciesName) === normalizeSpeechPairText(speciesName)
+    );
     savedPair = {
       rawNormalized,
       speciesName,
-      speciesDisplayName: resolvedDisplayName,
+      speciesDisplayName: resolvedDisplayName || speciesName,
+      taxonId: taxonId ?? (sameTarget ? normalizeTaxonId(prev.taxonId) : null),
+      taxonGroup: normGroup,
+      count: sameTarget ? (Number(prev.count) || 1) + 1 : 1,
+      updatedAt: nowIso,
+      deletedAt: null,
+    };
+    records[existingIdx] = savedPair;
+  } else {
+    const activeCount = records.filter((p) => !p.deletedAt).length;
+    if (activeCount >= MAX_SPEECH_PAIRS_LOCAL) {
+      return { saved: false, queuedForSync: false, reason: 'quota_exceeded' };
+    }
+    savedPair = {
+      rawNormalized,
+      speciesName,
+      speciesDisplayName: resolvedDisplayName || speciesName,
       taxonId,
       taxonGroup: normGroup,
       count: 1,
       updatedAt: nowIso,
+      deletedAt: null,
     };
-    pairs.push(savedPair);
+    records.push(savedPair);
   }
 
-  writeJsonStorage(SPEECH_LEARNING_PAIRS_KEY, pairs);
+  saveAllLocalSpeechRecords(records);
   notifyLearningChanged();
 
-  // Dersom rawNormalized allereie er eit gyldig offisielt artsnamn for ein *annan* art,
-  // skal det ikkje sendast til delt/global liste for å unngå å overskriva originalarten.
-  const conflictsWithOtherOfficial = matchesDifferentOfficialSpecies(rawNormalized, species, speciesList);
-  let queuedForShare = false;
-  if (!conflictsWithOtherOfficial && isShareCorrectionsEnabled()) {
-    enqueueForSharing({
-      raw: rawNormalized,
-      species: speciesName,
-      taxonId,
-      taxonGroup: normGroup,
-      model: String(model || 'nb-whisper-base').trim(),
-    });
-    queuedForShare = true;
-    void flushShareOutboxIfOnline();
-  }
+  const queuedForSync = queueAndPushIfSyncEnabled([savedPair]);
+  return { saved: true, queuedForSync, pair: savedPair };
+}
 
-  return { saved: true, queuedForShare, pair: savedPair };
+// --- Eksport og import (JSON-fil) ---
+
+/**
+ * Byggjer eit strukturert JSON-objekt for nedlasting av aktive tale-tekstpar.
+ *
+ * @param {{ nowMs?: number }} [options]
+ * @returns {{ schemaVersion: number, type: string, exportedAt: string, pairs: Array<object> }}
+ */
+export function buildSpeechPairsExportPayload({ nowMs = Date.now() } = {}) {
+  const pairs = getLocalLearnedPairs().map((p) => ({
+    rawNormalized: p.rawNormalized,
+    speciesName: p.speciesName,
+    speciesDisplayName: p.speciesDisplayName || p.speciesName,
+    taxonId: p.taxonId ?? null,
+    taxonGroup: normalizeTaxonGroup(p.taxonGroup),
+    count: Number(p.count) || 1,
+    updatedAt: p.updatedAt || new Date(nowMs).toISOString(),
+  }));
+  return {
+    schemaVersion: 1,
+    type: 'kryss_speech_pairs',
+    exportedAt: new Date(nowMs).toISOString(),
+    pairs,
+  };
 }
 
 /**
- * Sender køa av anonyme tekstpar i éin samla POST-førespurnad når brukaren er på nett.
- * Tømer køa berre ved HTTP 2xx. Feilar stille utan feilmelding til brukaren.
+ * Returnerer pent formatert JSON-streng klar for nedlasting.
  *
- * @param {typeof fetch} [fetchImpl]
- * @returns {Promise<{ sent: boolean, count: number }>}
+ * @param {{ nowMs?: number }} [options]
+ * @returns {string}
  */
-export async function flushShareOutboxIfOnline(fetchImpl = undefined) {
-  if (flushInFlight) return flushInFlight;
+export function exportSpeechPairsJson(options = {}) {
+  return JSON.stringify(buildSpeechPairsExportPayload(options), null, 2);
+}
+
+/**
+ * Importerer og validerer tale-tekstpar frå JSON-tekst (støttar både `{ pairs: [...] }`
+ * og rein liste `[...]`). Flettar trygt inn i eksisterande lokale par og pushar
+ * endringar til serveren dersom synkronisering er slått på.
+ *
+ * @param {string} jsonText
+ * @param {{ nowMs?: number }} [options]
+ * @returns {{ ok: boolean, imported: number, updated: number, skipped: number, totalActive: number, errorCode?: string }}
+ */
+export function importSpeechPairsFromText(jsonText, { nowMs = Date.now() } = {}) {
+  if (typeof jsonText !== 'string' || !jsonText.trim()) {
+    return { ok: false, imported: 0, updated: 0, skipped: 0, totalActive: getLocalLearnedPairs().length, errorCode: 'empty_file' };
+  }
+  const byteLen = typeof TextEncoder !== 'undefined'
+    ? new TextEncoder().encode(jsonText).length
+    : jsonText.length;
+  if (byteLen > MAX_SPEECH_IMPORT_BYTES) {
+    return { ok: false, imported: 0, updated: 0, skipped: 0, totalActive: getLocalLearnedPairs().length, errorCode: 'file_too_large' };
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    return { ok: false, imported: 0, updated: 0, skipped: 0, totalActive: getLocalLearnedPairs().length, errorCode: 'invalid_json' };
+  }
+
+  const rawList = Array.isArray(parsed)
+    ? parsed
+    : (Array.isArray(parsed?.pairs) ? parsed.pairs : null);
+  if (!rawList) {
+    return { ok: false, imported: 0, updated: 0, skipped: 0, totalActive: getLocalLearnedPairs().length, errorCode: 'invalid_format' };
+  }
+
+  const existingRecords = getAllLocalSpeechRecords({ nowMs });
+  const byKey = new Map();
+  for (const r of existingRecords) {
+    byKey.set(recordKey(r.rawNormalized, r.taxonGroup), r);
+  }
+
+  // Dedupliser case-insensitivt i importfila (siste gyldige oppføring vinn)
+  const importDedup = new Map();
+  let skipped = 0;
+  for (const item of rawList) {
+    if (!item || typeof item !== 'object' || item.deletedAt) {
+      skipped += 1;
+      continue;
+    }
+    const checked = validateAndNormalizeSpeechPair(
+      { ...item, deletedAt: null },
+      { nowMs }
+    );
+    if (!checked.ok) {
+      skipped += 1;
+      continue;
+    }
+    const pair = checked.pair;
+    const key = recordKey(pair.rawNormalized, pair.taxonGroup);
+    const prevImp = importDedup.get(key);
+    if (!prevImp || parseTimestampMs(pair.updatedAt) >= parseTimestampMs(prevImp.updatedAt)) {
+      importDedup.set(key, pair);
+    }
+  }
+
+  if (importDedup.size === 0) {
+    return {
+      ok: false,
+      imported: 0,
+      updated: 0,
+      skipped,
+      totalActive: getLocalLearnedPairs().length,
+      errorCode: 'no_valid_pairs',
+    };
+  }
+
+  let activeCount = existingRecords.filter((p) => !p.deletedAt).length;
+  let imported = 0;
+  let updated = 0;
+  const changedForSync = [];
+  const nowIso = new Date(nowMs).toISOString();
+
+  for (const [key, pair] of importDedup.entries()) {
+    const existing = byKey.get(key);
+    if (existing && !existing.deletedAt) {
+      const changedTarget =
+        existing.speciesName !== pair.speciesName ||
+        (existing.speciesDisplayName || existing.speciesName) !== pair.speciesDisplayName ||
+        String(existing.taxonId ?? '') !== String(pair.taxonId ?? '');
+      if (changedTarget || parseTimestampMs(pair.updatedAt) > parseTimestampMs(existing.updatedAt)) {
+        const nextPair = {
+          ...pair,
+          count: Math.max(Number(existing.count) || 1, Number(pair.count) || 1),
+          updatedAt: parseTimestampMs(pair.updatedAt) > parseTimestampMs(existing.updatedAt)
+            ? pair.updatedAt
+            : nowIso,
+          deletedAt: null,
+        };
+        byKey.set(key, nextPair);
+        changedForSync.push(nextPair);
+        updated += 1;
+      } else {
+        skipped += 1;
+      }
+    } else {
+      if (activeCount >= MAX_SPEECH_PAIRS_LOCAL) {
+        skipped += 1;
+        continue;
+      }
+      // Dersom oppføringa var ein eldre tombstone lokalt, sørg for at importen er nyare
+      const existTs = existing ? Math.max(parseTimestampMs(existing.updatedAt), parseTimestampMs(existing.deletedAt)) : 0;
+      const impTs = parseTimestampMs(pair.updatedAt);
+      const nextPair = {
+        ...pair,
+        updatedAt: impTs > existTs ? pair.updatedAt : new Date(Math.max(nowMs, existTs + 1)).toISOString(),
+        deletedAt: null,
+      };
+      byKey.set(key, nextPair);
+      changedForSync.push(nextPair);
+      activeCount += 1;
+      imported += 1;
+    }
+  }
+
+  saveAllLocalSpeechRecords(Array.from(byKey.values()));
+  notifyLearningChanged();
+
+  if (changedForSync.length > 0) {
+    queueAndPushIfSyncEnabled(changedForSync);
+  }
+
+  return {
+    ok: true,
+    imported,
+    updated,
+    skipped,
+    totalActive: getLocalLearnedPairs().length,
+  };
+}
+
+// --- Autentisering og server-synkronisering ---
+
+function readStoredAoTokens() {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = JSON.parse(localStorage.getItem('ao_tokens') || 'null');
+    return raw && typeof raw === 'object' ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Sjekkar om brukaren har aktiv Kryss-innlogging (enten overføringssesjon eller AO-tokens).
+ *
+ * @returns {{ hasSyncSession: boolean, hasAoLogin: boolean, username: string, session: object | null }}
+ */
+export function getSpeechSyncAuthStatus() {
+  const session = lesOverforingssesjon();
+  const konto = kontoKontekst();
+  const tokens = readStoredAoTokens();
+  const hasAoLogin = Boolean(
+    session ||
+    (tokens && ((tokens.loginToken && tokens.authCookie) || (tokens.ao3Cookies && tokens.ao3UserId)))
+  );
+  return {
+    hasSyncSession: Boolean(session),
+    hasAoLogin,
+    username: konto.brukernavn || '',
+    session,
+  };
+}
+
+/**
+ * Sikrar at me har ein gyldig Bearer-sesjon (`arbeidsliste_sesjon_v1`).
+ * Prøver først eksisterande overføringssesjon, deretter stille fornying frå aktiv AO2-sesjon.
+ *
+ * @param {{ fetchImpl?: typeof fetch }} [options]
+ * @returns {Promise<object | null>}
+ */
+export async function ensureSpeechSyncSession({ fetchImpl = undefined } = {}) {
+  const existing = lesOverforingssesjon();
+  if (existing?.token) return existing;
+
+  const tokens = readStoredAoTokens();
+  if (!tokens?.loginToken || !tokens?.authCookie) return null;
+
+  const doFetch = fetchImpl || (typeof fetch === 'function' ? fetch : null);
+  if (!doFetch) return null;
+
+  const konto = kontoKontekst();
+  try {
+    const resp = await doFetch(`${getSpeechSyncApiBase()}/sesjon`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        loginToken: tokens.loginToken,
+        authCookie: tokens.authCookie,
+      }),
+      cache: 'no-store',
+    });
+    if (!resp || !resp.ok) return null;
+    const data = await resp.json().catch(() => null);
+    if (!data?.sesjon || !sammeKontoKontekst(konto)) return null;
+    if (data.refreshedAuthCookie || data.refreshedLoginToken) {
+      const updatedTokens = { ...tokens };
+      if (data.refreshedAuthCookie) updatedTokens.authCookie = data.refreshedAuthCookie;
+      if (data.refreshedLoginToken) updatedTokens.loginToken = data.refreshedLoginToken;
+      writeJsonStorage('ao_tokens', updatedTokens);
+    }
+    if (!lagreOverforingssesjon(data.sesjon, konto)) return null;
+    return lesOverforingssesjon();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Stadfestar AO-kontoen med passord via `/api/arbeidsliste-overforing/innlogging`
+ * (same innloggingsveg som listeoverføring mellom einingar).
+ *
+ * @param {string} username
+ * @param {string} password
+ * @param {{ fetchImpl?: typeof fetch }} [options]
+ * @returns {Promise<{ ok: boolean, sesjon?: object, error?: string, errorCode?: string }>}
+ */
+export async function confirmAoAccountForSpeechSync(username, password, { fetchImpl = undefined } = {}) {
+  const cleanUser = String(username || '').trim();
+  const cleanPass = String(password || '');
+  if (!cleanUser || !cleanPass) {
+    return { ok: false, errorCode: 'credentials_required' };
+  }
+  const doFetch = fetchImpl || (typeof fetch === 'function' ? fetch : null);
+  if (!doFetch) return { ok: false, errorCode: 'network_error' };
+
+  const konto = kontoKontekst();
+  try {
+    const resp = await doFetch(`${OVERFORING_API}/innlogging`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: cleanUser, password: cleanPass }),
+      cache: 'no-store',
+    });
+    const data = await resp.json().catch(() => null);
+    if (!resp.ok || !data?.sesjon) {
+      return {
+        ok: false,
+        error: data?.error || '',
+        errorCode: data?.errorCode || 'account_verify_failed',
+      };
+    }
+    if (!konto.brukernavn && typeof localStorage !== 'undefined') {
+      localStorage.setItem('ao_username', cleanUser);
+    }
+    const oppdatertKonto = kontoKontekst();
+    if (!lagreOverforingssesjon(data.sesjon, oppdatertKonto)) {
+      return { ok: false, errorCode: 'context_changed' };
+    }
+    updateSpeechSyncMeta({ needsAuth: false, lastError: '', lastErrorCode: '' });
+    return { ok: true, sesjon: lesOverforingssesjon() };
+  } catch {
+    return { ok: false, errorCode: 'network_error' };
+  }
+}
+
+function isOnlineNow() {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  return true;
+}
+
+/**
+ * Pushar ventande lokale endringar/tombstones til serveren.
+ * Haldar på køa ved offline, 429 eller nettverksfeil slik at dei blir prøvde igjen seinare.
+ *
+ * @param {{ fetchImpl?: typeof fetch, session?: object | null, nowMs?: number }} [options]
+ * @returns {Promise<{ ok: boolean, pushed: number, status?: number, needsAuth?: boolean, errorCode?: string, retryAfter?: number }>}
+ */
+export async function pushPendingSpeechChanges(options = {}) {
+  if (!isSpeechSyncEnabled()) return { ok: false, pushed: 0, errorCode: 'sync_disabled' };
+  if (!isOnlineNow()) return { ok: false, pushed: 0, errorCode: 'offline' };
+
+  const queue = getSpeechSyncQueue();
+  if (queue.length === 0) return { ok: true, pushed: 0 };
+
+  const doFetch = options.fetchImpl || (typeof fetch === 'function' ? fetch : null);
+  if (!doFetch) return { ok: false, pushed: 0, errorCode: 'network_error' };
+
+  const session = options.session || await ensureSpeechSyncSession({ fetchImpl: doFetch });
+  if (!session?.token) {
+    updateSpeechSyncMeta({ needsAuth: true, lastErrorCode: 'login_required' });
+    return { ok: false, pushed: 0, status: 401, needsAuth: true, errorCode: 'login_required' };
+  }
+
+  const nowMs = options.nowMs ?? Date.now();
+  let remaining = [...queue];
+  let totalPushed = 0;
+
+  while (remaining.length > 0) {
+    const batch = remaining.slice(0, PUSH_BATCH_SIZE);
+    try {
+      const resp = await doFetch(`${getSpeechSyncApiBase()}/sync`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.token}`,
+        },
+        body: JSON.stringify({ changes: batch }),
+        cache: 'no-store',
+      });
+      const data = await resp.json().catch(() => null);
+      if (resp.status === 401) {
+        updateSpeechSyncMeta({ needsAuth: true, lastErrorCode: 'login_required' });
+        return { ok: false, pushed: totalPushed, status: 401, needsAuth: true, errorCode: 'login_required' };
+      }
+      if (resp.status === 429) {
+        const retryAfter = Number(resp.headers?.get?.('Retry-After')) || Number(data?.errorParams?.retryAfter) || 60;
+        updateSpeechSyncMeta({ lastErrorCode: 'rate_limited', lastError: data?.error || '' });
+        return { ok: false, pushed: totalPushed, status: 429, errorCode: 'rate_limited', retryAfter };
+      }
+      if (!resp.ok || !data?.ok) {
+        updateSpeechSyncMeta({ lastErrorCode: data?.errorCode || 'sync_failed', lastError: data?.error || '' });
+        return { ok: false, pushed: totalPushed, status: resp.status, errorCode: data?.errorCode || 'sync_failed' };
+      }
+
+      remaining = remaining.slice(batch.length);
+      writeSpeechSyncQueue(remaining);
+      totalPushed += batch.length;
+
+      if (Array.isArray(data.pairs)) {
+        const merged = mergeSpeechPairRecords(getAllLocalSpeechRecords({ nowMs }), data.pairs, { nowMs });
+        saveAllLocalSpeechRecords(merged);
+      }
+
+      const etag = resp.headers?.get?.('ETag') || data.etag || null;
+      updateSpeechSyncMeta({
+        lastSyncAt: new Date(nowMs).toISOString(),
+        lastSyncMs: nowMs,
+        etag,
+        lastServerTime: data.serverTime || new Date(nowMs).toISOString(),
+        lastError: '',
+        lastErrorCode: '',
+        needsAuth: false,
+      });
+    } catch {
+      return { ok: false, pushed: totalPushed, errorCode: 'network_error' };
+    }
+  }
+
+  return { ok: true, pushed: totalPushed };
+}
+
+/**
+ * Køyrer full tovegs synkronisering (push ventande kø + hent oppdateringar med ETag/since).
+ *
+ * @param {{ force?: boolean, forceFull?: boolean, fetchImpl?: typeof fetch, nowMs?: number, session?: object | null }} [options]
+ * @returns {Promise<{ ok: boolean, notModified?: boolean, skipped?: boolean, needsAuth?: boolean, status?: number, errorCode?: string, activeCount?: number }>}
+ */
+export async function syncSpeechPairsNow(options = {}) {
+  if (syncInFlight) return syncInFlight;
 
   const runner = (async () => {
-    if (!isShareCorrectionsEnabled()) return { sent: false, count: 0 };
-    const url = getSubmitAliasUrl();
-    if (!url) return { sent: false, count: 0 };
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      return { sent: false, count: 0 };
+    if (!isSpeechSyncEnabled()) {
+      return { ok: false, skipped: true, errorCode: 'sync_disabled' };
+    }
+    if (!isOnlineNow()) {
+      return { ok: false, skipped: true, errorCode: 'offline' };
     }
 
-    const outbox = getShareOutbox();
-    if (outbox.length === 0) return { sent: false, count: 0 };
+    const nowMs = options.nowMs ?? Date.now();
+    const meta = getSpeechSyncMeta();
+    const queue = getSpeechSyncQueue();
 
-    const doFetch = fetchImpl || (typeof fetch === 'function' ? fetch : null);
-    if (!doFetch) return { sent: false, count: 0 };
+    // Ved automatisk oppstartssynk (force !== true), ikkje hent unødig ofte om køa er tom
+    if (!options.force && queue.length === 0 && meta.lastSyncMs > 0 && (nowMs - meta.lastSyncMs) < SPEECH_SYNC_STARTUP_INTERVAL_MS) {
+      return { ok: true, skipped: true, activeCount: getLocalLearnedPairs().length };
+    }
+
+    const doFetch = options.fetchImpl || (typeof fetch === 'function' ? fetch : null);
+    if (!doFetch) {
+      return { ok: false, errorCode: 'network_error' };
+    }
+
+    const session = options.session || await ensureSpeechSyncSession({ fetchImpl: doFetch });
+    if (!session?.token) {
+      updateSpeechSyncMeta({ needsAuth: true, lastErrorCode: 'login_required' });
+      return { ok: false, needsAuth: true, status: 401, errorCode: 'login_required' };
+    }
+
+    // Første synk på eininga: legg eksisterande lokale par inn i køa slik at dei blir sende opp
+    if (!meta.lastSyncAt || options.forceFull) {
+      const localAll = getAllLocalSpeechRecords({ nowMs });
+      if (localAll.length > 0) {
+        enqueueSpeechSyncChanges(localAll);
+      }
+    }
+
+    const hasPending = getSpeechSyncQueue().length > 0;
+    if (hasPending) {
+      const pushRes = await pushPendingSpeechChanges({ fetchImpl: doFetch, session, nowMs });
+      if (!pushRes.ok) {
+        return pushRes;
+      }
+      // pushPendingSpeechChanges returnerte allereie heile den sorterte serverlista og oppdaterte meta
+      return { ok: true, notModified: false, activeCount: getLocalLearnedPairs().length };
+    }
+
+    // Hent oppdateringar frå serveren med ETag (og since-tidsstempel når me har synka før)
+    const useSince = Boolean(meta.lastServerTime && !options.forceFull);
+    const url = useSince
+      ? `${getSpeechSyncApiBase()}?since=${encodeURIComponent(meta.lastServerTime)}`
+      : getSpeechSyncApiBase();
+
+    const headers = { Authorization: `Bearer ${session.token}` };
+    if (meta.etag && !options.forceFull) {
+      headers['If-None-Match'] = meta.etag;
+    }
 
     try {
-      const resp = await doFetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(outbox),
-      });
-      if (resp && resp.ok) {
-        writeJsonStorage(SPEECH_LEARNING_OUTBOX_KEY, []);
-        return { sent: true, count: outbox.length };
+      const resp = await doFetch(url, { method: 'GET', headers, cache: 'no-store' });
+      if (resp.status === 304) {
+        const etag = resp.headers?.get?.('ETag') || meta.etag;
+        updateSpeechSyncMeta({
+          lastSyncAt: new Date(nowMs).toISOString(),
+          lastSyncMs: nowMs,
+          etag,
+          lastError: '',
+          lastErrorCode: '',
+          needsAuth: false,
+        });
+        return { ok: true, notModified: true, status: 304, activeCount: getLocalLearnedPairs().length };
       }
-      return { sent: false, count: 0 };
+
+      const data = await resp.json().catch(() => null);
+      if (resp.status === 401) {
+        updateSpeechSyncMeta({ needsAuth: true, lastErrorCode: 'login_required' });
+        return { ok: false, needsAuth: true, status: 401, errorCode: 'login_required' };
+      }
+      if (resp.status === 429) {
+        const retryAfter = Number(resp.headers?.get?.('Retry-After')) || Number(data?.errorParams?.retryAfter) || 60;
+        updateSpeechSyncMeta({ lastErrorCode: 'rate_limited', lastError: data?.error || '' });
+        return { ok: false, status: 429, errorCode: 'rate_limited', retryAfter };
+      }
+      if (!resp.ok || !data) {
+        updateSpeechSyncMeta({ lastErrorCode: data?.errorCode || 'sync_failed', lastError: data?.error || '' });
+        return { ok: false, status: resp.status, errorCode: data?.errorCode || 'sync_failed' };
+      }
+
+      if (Array.isArray(data.pairs)) {
+        const merged = mergeSpeechPairRecords(getAllLocalSpeechRecords({ nowMs }), data.pairs, { nowMs });
+        saveAllLocalSpeechRecords(merged);
+      }
+
+      const etag = resp.headers?.get?.('ETag') || data.etag || null;
+      updateSpeechSyncMeta({
+        lastSyncAt: new Date(nowMs).toISOString(),
+        lastSyncMs: nowMs,
+        etag,
+        lastServerTime: data.serverTime || new Date(nowMs).toISOString(),
+        lastError: '',
+        lastErrorCode: '',
+        needsAuth: false,
+      });
+
+      return { ok: true, notModified: false, status: 200, activeCount: getLocalLearnedPairs().length };
     } catch {
-      return { sent: false, count: 0 };
+      updateSpeechSyncMeta({ lastErrorCode: 'network_error' });
+      return { ok: false, errorCode: 'network_error' };
     }
   })();
 
-  flushInFlight = runner;
+  syncInFlight = runner;
   try {
     return await runner;
   } finally {
-    flushInFlight = null;
+    syncInFlight = null;
   }
 }
+
+/**
+ * Slettar alle brukaren sine synkroniserte tale-tekstpar frå serveren.
+ *
+ * @param {{ fetchImpl?: typeof fetch, session?: object | null }} [options]
+ * @returns {Promise<{ ok: boolean, deletedCount?: number, needsAuth?: boolean, status?: number, errorCode?: string }>}
+ */
+export async function deleteAllSyncedSpeechPairsFromServer(options = {}) {
+  if (!isOnlineNow()) return { ok: false, errorCode: 'offline' };
+  const doFetch = options.fetchImpl || (typeof fetch === 'function' ? fetch : null);
+  if (!doFetch) return { ok: false, errorCode: 'network_error' };
+
+  const session = options.session || await ensureSpeechSyncSession({ fetchImpl: doFetch });
+  if (!session?.token) {
+    updateSpeechSyncMeta({ needsAuth: true, lastErrorCode: 'login_required' });
+    return { ok: false, needsAuth: true, status: 401, errorCode: 'login_required' };
+  }
+
+  try {
+    const resp = await doFetch(`${getSpeechSyncApiBase()}/slett-alle`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${session.token}`,
+      },
+      body: '{}',
+      cache: 'no-store',
+    });
+    const data = await resp.json().catch(() => null);
+    if (resp.status === 401) {
+      updateSpeechSyncMeta({ needsAuth: true, lastErrorCode: 'login_required' });
+      return { ok: false, needsAuth: true, status: 401, errorCode: 'login_required' };
+    }
+    if (resp.status === 429) {
+      return { ok: false, status: 429, errorCode: 'rate_limited' };
+    }
+    if (!resp.ok || !data?.ok) {
+      return { ok: false, status: resp.status, errorCode: data?.errorCode || 'delete_failed' };
+    }
+
+    writeSpeechSyncQueue([]);
+    updateSpeechSyncMeta({
+      lastSyncAt: null,
+      lastSyncMs: 0,
+      etag: null,
+      lastServerTime: null,
+      lastError: '',
+      lastErrorCode: '',
+      needsAuth: false,
+    });
+    return { ok: true, deletedCount: Number(data.deletedCount) || 0 };
+  } catch {
+    return { ok: false, errorCode: 'network_error' };
+  }
+}
+
+// --- Valfri felles ordliste (lesing dersom konfigurert) ---
 
 /**
  * Normaliserer ein rå respons frå community-aliases.json til ei einsarta liste.
@@ -461,7 +1274,7 @@ export function normalizeCommunityAliasesPayload(payload) {
   for (const entry of rawList) {
     if (!entry || typeof entry !== 'object') continue;
     const rawNormalized = normalizeSpeechPairText(entry.rawNormalized ?? entry.raw ?? '');
-    const speciesName = String(entry.speciesName ?? entry.species ?? '').trim();
+    const speciesName = normalizeTargetText(entry.speciesName ?? entry.species ?? '');
     if (!rawNormalized || rawNormalized.length < 3 || !speciesName) continue;
     out.push({
       rawNormalized,
@@ -501,7 +1314,7 @@ export async function syncCommunityAliasesIfNeeded(options = {}) {
   if (!url) {
     return { updated: false, aliases: existingAliases };
   }
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+  if (!isOnlineNow()) {
     return { updated: false, aliases: existingAliases };
   }
 
@@ -537,18 +1350,31 @@ export async function syncCommunityAliasesIfNeeded(options = {}) {
  * Registrerer automatisk synkronisering ved oppstart og når nett kjem tilbake (`online`).
  */
 export function initSpeechLearningSync() {
+  // Rydd eventuelle gamle nøklar frå tidlegare anonym deling
+  removeStorageKey('kryss_share_speech_corrections_v1');
+  removeStorageKey('kryss_speech_outbox_v1');
+
   if (!onlineListenerRegistered && typeof window !== 'undefined') {
     onlineListenerRegistered = true;
     window.addEventListener('online', () => {
-      void flushShareOutboxIfOnline();
+      if (isSpeechSyncEnabled()) {
+        void syncSpeechPairsNow({ force: false });
+      }
       void syncCommunityAliasesIfNeeded();
     });
+    window.addEventListener(KONTOKONTEKST_ENDRET, () => {
+      updateSpeechSyncMeta({ etag: null, lastServerTime: null, needsAuth: false });
+    });
   }
-  if (typeof navigator === 'undefined' || navigator.onLine !== false) {
-    void flushShareOutboxIfOnline();
+  if (isOnlineNow()) {
+    if (isSpeechSyncEnabled()) {
+      void syncSpeechPairsNow({ force: false });
+    }
     void syncCommunityAliasesIfNeeded();
   }
 }
+
+// --- Matching mot lærte tekstpar ---
 
 function resolveSpeciesFromPool(entry, speciesListOrTargets, lang = 'nn', taxonGroup = '8') {
   const targetId = entry.taxonId != null ? String(entry.taxonId) : null;

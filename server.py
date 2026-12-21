@@ -103,6 +103,7 @@ from src.ao_observers import observer_setup, observere_fra_rad, slaa_opp_alias, 
 from src.ao_delete import slett_funn, er_rapportor, gjelder_gruppe
 from src.ao_delete_site import slett_privat_lokalitet
 from src import arbeidsliste_store
+from src import tale_tekstpar_store
 from src.arbeidsliste_auth import hent_ao_konto, hent_ao_konto_ao3, hent_ao_konto_detaljer
 
 # Lokal lokasjons-database (feature toggle via LOCATION_DB_PATH)
@@ -124,9 +125,17 @@ _arbeidsliste_lager = arbeidsliste_store.ArbeidslisteLager(os.environ.get('DB_PA
 _arbeidsliste_overforinger = threading.BoundedSemaphore(3)
 _arbeidsliste_innlogginger = threading.BoundedSemaphore(2)
 
+_TALE_TEKSTPAR_API = '/api/tale-tekstpar'
+_tale_tekstpar_lager = tale_tekstpar_store.TaleTekstparLager(os.environ.get('DB_PATH', '/data/stats.db'))
+_tale_tekstpar_kapasitet = threading.BoundedSemaphore(6)
+
 
 def _er_arbeidsliste_api(path):
     return path == _ARBEIDSLISTE_API or path.startswith(_ARBEIDSLISTE_API + '/')
+
+
+def _er_tale_tekstpar_api(path):
+    return path == _TALE_TEKSTPAR_API or path.startswith(_TALE_TEKSTPAR_API + '/')
 
 # Miljømerking av snarveien på hjemskjermen. Staging og prod serverer identiske
 # filer, så uten dette får begge navnet «Kryss» og samme ikon — umulig å se
@@ -414,6 +423,23 @@ LOG_EXPORT_WINDOW_SEC = 600
 _arbeidsliste_ip_hits = {}
 _arbeidsliste_skrive_hits = {}
 
+# Rate-limiting for synkronisering av tale-tekstpar (/api/tale-tekstpar*):
+# Tydelege konstanter per IP og per autentisert brukar (time + døgn).
+TALE_TEKSTPAR_IP_MAX_PER_HOUR = 120
+TALE_TEKSTPAR_IP_WINDOW_SEC = 3600
+TALE_TEKSTPAR_USER_SYNC_MAX_PER_HOUR = 60
+TALE_TEKSTPAR_USER_SYNC_MAX_PER_DAY = 300
+TALE_TEKSTPAR_USER_WRITE_MAX_PER_HOUR = 45
+TALE_TEKSTPAR_USER_WRITE_MAX_PER_DAY = 200
+TALE_TEKSTPAR_HOUR_WINDOW_SEC = 3600
+TALE_TEKSTPAR_DAY_WINDOW_SEC = 86400
+
+_tale_tekstpar_ip_hits = {}
+_tale_tekstpar_user_hour_hits = {}
+_tale_tekstpar_user_day_hits = {}
+_tale_tekstpar_write_hour_hits = {}
+_tale_tekstpar_write_day_hits = {}
+
 # Talekommandoer (POC): hvert kall koster et Gemini-kall
 _tale_hits = {}
 TALE_MAX_PER_WINDOW = 60
@@ -454,7 +480,12 @@ _ALLE_RATE_HITS = (
     _fellestur_poll_hits, _ao_login_hits, _ao3_private_sites_hits, _ao_search_observers_hits,
     _logview_hits, _log_export_hits, _medobs_hits, _push_hits,
     _arbeidsliste_ip_hits, _arbeidsliste_skrive_hits,
+    _tale_tekstpar_ip_hits, _tale_tekstpar_user_hour_hits, _tale_tekstpar_write_hour_hits,
     _ao_skriv_hits, _proxy_hits,
+)
+_DOGN_RATE_HITS = (
+    _tale_tekstpar_user_day_hits,
+    _tale_tekstpar_write_day_hits,
 )
 
 # Opphav som får lesa API-svar på tvers av domene (CORS). Appen kallar API-et
@@ -564,6 +595,9 @@ _MAX_BODY_PER_PATH = {
     _ARBEIDSLISTE_API + '/innlogging': 4096,
     _ARBEIDSLISTE_API + '/slett': 1024,
     _ARBEIDSLISTE_API + '/logg-ut': 1024,
+    _TALE_TEKSTPAR_API + '/sync': tale_tekstpar_store.MAX_BODY_BYTES,
+    _TALE_TEKSTPAR_API + '/slett-alle': 1024,
+    _TALE_TEKSTPAR_API + '/sesjon': 8192,
 }
 _MAX_BODY_FELLESTUR_PEER = 2 * 1024 * 1024  # inntil 50 events à 20 KB
 
@@ -575,15 +609,13 @@ def _max_body_bytes(path):
 
 
 def _rydd_stale_rate_entries(now):
-    """Fjern IP-nøkler uten noen tidsstempel innenfor den siste timen.
-
-    Ingen av vindusbreddene vi bruker er over FELLESTUR_WINDOW_SEC (600s), så
-    en nøkkel uten treff de siste 3600s er garantert utløpt i ALLE bøttene —
-    trygt å fjerne uansett hvilket vindu den opprinnelig ble satt med.
-    """
+    """Fjern IP-/brukarnøklar utan ferske tidsstempel i vindauget."""
     for hits in _ALLE_RATE_HITS:
         for ip in [ip for ip, ts in hits.items() if not ts or now - ts[-1] > _RATE_OPPRYDDING_INTERVALL_SEC]:
             del hits[ip]
+    for hits in _DOGN_RATE_HITS:
+        for nokkel in [k for k, ts in hits.items() if not ts or now - ts[-1] > TALE_TEKSTPAR_DAY_WINDOW_SEC]:
+            del hits[nokkel]
 
 
 def _rate_ok(hits, ip, max_per_window, window_sec):
@@ -601,6 +633,35 @@ def _rate_ok(hits, ip, max_per_window, window_sec):
         nylige.append(now)
         hits[ip] = nylige
         return True
+
+
+def _sjekk_rate_bøtter(sjekkar, *, now=None):
+    """Sjekk fleire rate-limit-bøtter atomisk og returner `(ok, retry_after_sec)`."""
+    import time
+    naa = float(time.time() if now is None else now)
+    with _feedback_lock:
+        if naa - _siste_rate_opprydding[0] > _RATE_OPPRYDDING_INTERVALL_SEC:
+            _siste_rate_opprydding[0] = naa
+            _rydd_stale_rate_entries(naa)
+
+        filtrerte = []
+        maks_vent = 0
+        for hits, nokkel, grense, vindu in sjekkar:
+            nylige = [t for t in hits.get(nokkel, []) if naa - t < vindu]
+            hits[nokkel] = nylige
+            if len(nylige) >= grense:
+                vent = max(1, int(math.ceil(vindu - (naa - nylige[0]))))
+                if vent > maks_vent:
+                    maks_vent = vent
+            filtrerte.append((hits, nokkel, nylige))
+
+        if maks_vent > 0:
+            return False, maks_vent
+
+        for hits, nokkel, nylige in filtrerte:
+            nylige.append(naa)
+            hits[nokkel] = nylige
+        return True, 0
 
 
 def _tell_bilder_ved_sending(observations, result):
@@ -667,14 +728,23 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_OPTIONS(self):
         """Håndter CORS preflight requests."""
-        if _er_arbeidsliste_api(urlparse(self.path).path):
-            self._send_json({'error': 'Overførings-API-et er kun for denne appen.'}, status=405)
+        sti = urlparse(self.path).path
+        if _er_arbeidsliste_api(sti) or _er_tale_tekstpar_api(sti):
+            self._send_json({'error': 'Dette API-et er berre for denne appen.'}, status=405)
             return
         self.send_response(200)
         self._cors_header()
         self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
         self.send_header('Access-Control-Allow-Headers', 'Content-Type, X-AO-User-Id, X-AO-Login-Token, X-AO-Auth-Cookie, X-AO-Username, X-AO3-Cookies')
         self.end_headers()
+
+    def do_DELETE(self):
+        """Handter DELETE-førespurnader for tale-tekstpar."""
+        parsed = urlparse(self.path)
+        if _er_tale_tekstpar_api(parsed.path):
+            self._handle_tale_tekstpar(parsed, None, metode='DELETE')
+            return
+        self._send_json({'error': 'Metode ikkje støtta.'}, status=405)
 
     def do_POST(self):
         """Håndter POST-forespørsler."""
@@ -700,6 +770,10 @@ class Handler(SimpleHTTPRequestHandler):
 
         if _er_arbeidsliste_api(parsed.path):
             self._handle_arbeidsliste(parsed.path, lengde)
+            return
+
+        if _er_tale_tekstpar_api(parsed.path):
+            self._handle_tale_tekstpar(parsed, lengde, metode='POST')
             return
 
         if parsed.path == '/api/logview':
@@ -2778,6 +2852,212 @@ class Handler(SimpleHTTPRequestHandler):
         sesjon = _arbeidsliste_lager.opprett_sesjon(eier)
         self._send_json({'sesjon': {**sesjon, 'alias': alias}})
 
+    def _send_tale_tekstpar_feil(self, melding, kode=None, *, status=400, params=None, extra_headers=None):
+        svar = {'error': melding}
+        if kode:
+            svar['errorCode'] = kode
+        if params:
+            svar['errorParams'] = params
+        self._send_json(svar, status=status, extra_headers=extra_headers)
+
+    @staticmethod
+    def _etag_matcher(if_none_match, etag):
+        if not if_none_match or not etag:
+            return False
+        maal = etag.strip()
+        if maal.startswith('W/'):
+            maal = maal[2:].strip()
+        for del_tag in if_none_match.split(','):
+            kandidat = del_tag.strip()
+            if kandidat == '*':
+                return True
+            if kandidat.startswith('W/'):
+                kandidat = kandidat[2:].strip()
+            if kandidat == maal:
+                return True
+        return False
+
+    def _tom_liten_body(self, lengde):
+        """Tøm liten ulesen POST-body før tidleg feilsvar slik at TCP-koplinga ikkje sender RST."""
+        if lengde and 0 < lengde <= tale_tekstpar_store.MAX_BODY_BYTES:
+            try:
+                _ = self.rfile.read(lengde)
+            except OSError:
+                pass
+
+    def _handle_tale_tekstpar(self, parsed, lengde=None, *, metode='GET'):
+        handling = parsed.path.removeprefix(_TALE_TEKSTPAR_API)
+        if not self._arbeidsliste_samme_opprinnelse():
+            self._tom_liten_body(lengde)
+            self._send_tale_tekstpar_feil(
+                'Synkroniserings-API-et er berre for denne appen.', 'origin_forbidden', status=403
+            )
+            return
+
+        ip = self._client_ip()
+        ok_ip, vent_ip = _sjekk_rate_bøtter([(
+            _tale_tekstpar_ip_hits, ip,
+            TALE_TEKSTPAR_IP_MAX_PER_HOUR, TALE_TEKSTPAR_IP_WINDOW_SEC,
+        )])
+        if not ok_ip:
+            self._tom_liten_body(lengde)
+            self._send_tale_tekstpar_feil(
+                'For mange førespurnader frå denne IP-adressa. Prøv igjen seinare.',
+                'rate_limited',
+                status=429,
+                params={'retryAfter': vent_ip},
+                extra_headers={'Retry-After': str(vent_ip)},
+            )
+            return
+
+        if not _tale_tekstpar_kapasitet.acquire(blocking=False):
+            self._send_tale_tekstpar_feil(
+                'Synkronisering er oppteken. Prøv igjen om litt.', 'busy', status=503
+            )
+            return
+        try:
+            self.connection.settimeout(15)
+            self._tale_tekstpar_svar(parsed, handling, lengde, metode=metode)
+        except tale_tekstpar_store.TaleTekstparFeil as feil:
+            self._send_tale_tekstpar_feil(
+                str(feil), feil.kode, status=feil.status, params=feil.params
+            )
+        except (ValueError, RecursionError):
+            self._send_tale_tekstpar_feil(
+                'Ugyldig førespurnad for synkronisering av tale-tekstpar.',
+                'invalid_request',
+                status=400,
+            )
+        except (ConnectionError, TimeoutError):
+            self.close_connection = True
+        except (sqlite3.Error, OSError):
+            self._send_tale_tekstpar_feil(
+                'Synkronisering kunne ikkje fullførast. Prøv igjen om litt.',
+                'storage_error',
+                status=503,
+            )
+        finally:
+            _tale_tekstpar_kapasitet.release()
+
+    def _tale_tekstpar_sesjon_fra_ao(self, lengde):
+        """Lag ny overføringssesjon frå gyldig eksisterande AO2-innlogging (verifisert mot AO)."""
+        if not _rate_ok(_ao_login_hits, self._client_ip(), AO_LOGIN_MAX_PER_WINDOW, AO_LOGIN_WINDOW_SEC):
+            self._send_tale_tekstpar_feil(
+                'For mange innloggingsforsøk. Prøv igjen seinare.',
+                'login_rate_limited',
+                status=429,
+                extra_headers={'Retry-After': str(AO_LOGIN_WINDOW_SEC)},
+            )
+            return
+        data = self._arbeidsliste_body(lengde)
+        login_token = str(data.get('loginToken') or self.headers.get('X-AO-Login-Token') or '').strip()
+        auth_cookie = str(data.get('authCookie') or self.headers.get('X-AO-Auth-Cookie') or '').strip()
+        if not login_token or not auth_cookie:
+            self._send_tale_tekstpar_feil(
+                'Logg inn og stadfest AO-kontoen for å synkronisera tale-tekstpar.',
+                'login_required',
+                status=401,
+            )
+            return
+
+        def _hent(ac):
+            konto = hent_ao_konto(ac)
+            return {'konto': konto} if konto is not None else {'needsLogin': True}
+
+        res, ny_cookie, nytt_token = self._med_ao_fornyelse(login_token, auth_cookie, _hent)
+        konto = res.get('konto') if isinstance(res, dict) else None
+        if konto is None:
+            self._send_tale_tekstpar_feil(
+                'Kunne ikkje stadfesta eksisterande AO-sesjon. Stadfest AO-kontoen med passord.',
+                'login_required',
+                status=401,
+            )
+            return
+
+        eier, alias = konto
+        sesjon = _arbeidsliste_lager.opprett_sesjon(eier)
+        svar = {'sesjon': {**sesjon, 'alias': alias}}
+        self._send_json(self._legg_til_fornyelse(svar, ny_cookie, nytt_token))
+
+    def _tale_tekstpar_svar(self, parsed, handling, lengde, *, metode='GET'):
+        if metode == 'POST' and handling == '/sesjon' and lengde is not None:
+            self._tale_tekstpar_sesjon_fra_ao(lengde)
+            return
+
+        # Krev alltid server-verifisert Bearer-sesjon (aldri uverifisert brukarnamn).
+        auth = self.headers.get('Authorization', '')
+        token = auth.removeprefix('Bearer ').strip() if auth.startswith('Bearer ') else None
+        eier = _arbeidsliste_lager.hent_sesjonseier(token)
+        if eier is None:
+            self._tom_liten_body(lengde)
+            self._send_tale_tekstpar_feil(
+                'Logg inn og stadfest AO-kontoen for å synkronisera tale-tekstpar.',
+                'login_required',
+                status=401,
+            )
+            return
+
+        er_skriv = (
+            (metode == 'POST' and handling in ('/sync', '/slett-alle'))
+            or (metode == 'DELETE' and handling == '')
+        )
+
+        # Sjekk brukarbaserte rate-grenser (time + døgn, både samla og for skriving).
+        bøtter = [
+            (_tale_tekstpar_user_hour_hits, eier, TALE_TEKSTPAR_USER_SYNC_MAX_PER_HOUR, TALE_TEKSTPAR_HOUR_WINDOW_SEC),
+            (_tale_tekstpar_user_day_hits, eier, TALE_TEKSTPAR_USER_SYNC_MAX_PER_DAY, TALE_TEKSTPAR_DAY_WINDOW_SEC),
+        ]
+        if er_skriv:
+            bøtter.extend([
+                (_tale_tekstpar_write_hour_hits, eier, TALE_TEKSTPAR_USER_WRITE_MAX_PER_HOUR, TALE_TEKSTPAR_HOUR_WINDOW_SEC),
+                (_tale_tekstpar_write_day_hits, eier, TALE_TEKSTPAR_USER_WRITE_MAX_PER_DAY, TALE_TEKSTPAR_DAY_WINDOW_SEC),
+            ])
+        ok_brukar, vent_brukar = _sjekk_rate_bøtter(bøtter)
+        if not ok_brukar:
+            self._tom_liten_body(lengde)
+            self._send_tale_tekstpar_feil(
+                'For mange synkroniseringar. Prøv igjen seinare.',
+                'rate_limited',
+                status=429,
+                params={'retryAfter': vent_brukar},
+                extra_headers={'Retry-After': str(vent_brukar)},
+            )
+            return
+
+        if metode == 'GET' and handling == '':
+            params = parse_qs(parsed.query)
+            since_raw = params.get('since', [None])[0]
+            resultat = _tale_tekstpar_lager.hent_liste(eier, since=since_raw)
+            etag = resultat['etag']
+            if self._etag_matcher(self.headers.get('If-None-Match'), etag):
+                self.send_response(304)
+                self.send_header('ETag', etag)
+                self.send_header('Cache-Control', 'no-store')
+                self._cache_header_set = True
+                self.end_headers()
+                return
+            self._send_json(resultat, status=200, extra_headers={'ETag': etag})
+            return
+
+        if metode == 'POST' and handling == '/sync' and lengde is not None:
+            data = self._arbeidsliste_body(lengde)
+            endringer = data.get('changes')
+            since_raw = data.get('since')
+            resultat = _tale_tekstpar_lager.synkroniser(eier, endringer, since=since_raw)
+            self._send_json(resultat, status=200, extra_headers={'ETag': resultat['etag']})
+            return
+
+        if (metode == 'DELETE' and handling == '') or (metode == 'POST' and handling == '/slett-alle'):
+            if lengde:
+                _ = self.rfile.read(lengde)
+            resultat = _tale_tekstpar_lager.slett_alle(eier)
+            self._send_json(resultat, status=200)
+            return
+
+        self._send_tale_tekstpar_feil(
+            'Synkroniseringshandlinga finst ikkje.', 'action_not_found', status=404
+        )
+
     def _handle_ao_login_post(self):
         """Håndter innlogging til AO (AO3-først ved e-post med AO2 i bakgrunnen; AO2 ved alias)."""
         if not _rate_ok(_ao_login_hits, self._client_ip(), AO_LOGIN_MAX_PER_WINDOW, AO_LOGIN_WINDOW_SEC):
@@ -3061,6 +3341,10 @@ class Handler(SimpleHTTPRequestHandler):
             if format == '"%s" %s %s':
                 logger.debug('[ARBEIDSLISTE-HTTP] status=%s', args[1])
             return
+        if _er_tale_tekstpar_api(path):
+            if format == '"%s" %s %s':
+                logger.debug('[TALE-TEKSTPAR-HTTP] status=%s', args[1])
+            return
         if path.startswith('/api/fellestur') and format == '"%s" %s %s':
             logger.info('[FELLESTUR-HTTP] metode=%s sti=%r status=%s ip=%r',
                         self.command, path[:160], args[1], self._client_ip()[:64])
@@ -3072,6 +3356,9 @@ class Handler(SimpleHTTPRequestHandler):
         parsed = urlparse(self.path)
         if _er_arbeidsliste_api(parsed.path):
             self._handle_arbeidsliste(parsed.path)
+            return
+        if _er_tale_tekstpar_api(parsed.path):
+            self._handle_tale_tekstpar(parsed, None, metode='GET')
             return
         logger.debug(f"IP: {self.client_address[0]} | UA: {self.headers.get('User-Agent', '-')} | PATH: {self.path}")
         if parsed.path in _PROXY_STIAR and not _rate_ok(
@@ -3777,7 +4064,7 @@ class Handler(SimpleHTTPRequestHandler):
             return
         path_no_query = self.path.split('?', 1)[0]
         # Service Worker skal aldri mellomlagres av nettleser eller proxy
-        if _er_arbeidsliste_api(path_no_query):
+        if _er_arbeidsliste_api(path_no_query) or _er_tale_tekstpar_api(path_no_query):
             self.send_header('Cache-Control', 'no-store')
         elif path_no_query.endswith('/sw.js') or path_no_query == 'sw.js':
             self.send_header('Cache-Control', 'no-cache, no-store, must-revalidate')
@@ -3791,7 +4078,7 @@ class Handler(SimpleHTTPRequestHandler):
 
         super().end_headers()
 
-    def _send_json(self, data, status=200):
+    def _send_json(self, data, status=200, extra_headers=None):
         """Send JSON-respons til klient.
 
         API-svar skal aldri lagres i nettleserens HTTP-cache — uten no-store
@@ -3804,8 +4091,12 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(payload)))
-        if not _er_arbeidsliste_api(urlparse(self.path).path):
+        sti = urlparse(self.path).path
+        if not _er_arbeidsliste_api(sti) and not _er_tale_tekstpar_api(sti):
             self._cors_header()
+        if extra_headers:
+            for h_namn, h_verdi in extra_headers.items():
+                self.send_header(h_namn, str(h_verdi))
         self.send_header('Cache-Control', 'no-store')
         self._cache_header_set = True
         self.end_headers()
@@ -3838,14 +4129,17 @@ def _start_arbeidsliste_rydding():
             try:
                 _arbeidsliste_lager.init_db()
                 _arbeidsliste_lager.rydd_utlopte()
+                _tale_tekstpar_lager.init_db()
+                _tale_tekstpar_lager.rydd_gamle_tombstones()
             except (OSError, sqlite3.Error):
-                logger.warning('[ARBEIDSLISTE] Kunne ikke rydde utløpte kopier.')
+                logger.warning('[ARBEIDSLISTE] Kunne ikke rydde utløpte kopier/tombstones.')
             vent.wait(3600)
 
-    # Rydd eksisterende kopier også når overføring er slått av.
+    # Rydd eksisterende kopier og gamle tale-tombstones ved oppstart.
     if _arbeidsliste_aktiv or _arbeidsliste_lager.db_path.is_file():
         try:
             _arbeidsliste_lager.init_db()
+            _tale_tekstpar_lager.init_db()
         except (OSError, sqlite3.Error):
             logger.warning('[ARBEIDSLISTE] Kunne ikke åpne lageret ved oppstart.')
         threading.Thread(target=rydd_og_vent, daemon=True, name='arbeidsliste-rydding').start()

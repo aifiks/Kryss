@@ -30,9 +30,16 @@ import {
     getLocalLearnedPairs,
     deleteLocalLearnedPair,
     clearAllLocalLearnedPairs,
-    isShareCorrectionsEnabled,
-    setShareCorrectionsEnabled,
-    flushShareOutboxIfOnline,
+    isSpeechSyncEnabled,
+    setSpeechSyncEnabled,
+    getSpeechSyncMeta,
+    getSpeechSyncQueue,
+    getSpeechSyncAuthStatus,
+    confirmAoAccountForSpeechSync,
+    syncSpeechPairsNow,
+    deleteAllSyncedSpeechPairsFromServer,
+    exportSpeechPairsJson,
+    importSpeechPairsFromText,
 } from './speech-learning.js';
 import {
     MIC_PREF_KEY,
@@ -748,7 +755,31 @@ export function initWhisperSettingsUI(root = document) {
 }
 
 /**
+ * Formaterer ISO-tidsstempel til kort leseleg lokalt tidspunkt.
+ *
+ * @param {string | null} iso
+ * @returns {string}
+ */
+function formatSyncTimestamp(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    try {
+        return d.toLocaleString(undefined, {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+        });
+    } catch {
+        return d.toISOString().slice(0, 16).replace('T', ' ');
+    }
+}
+
+/**
  * Initialiserer seksjonen «Sjølvlærande talegjenkjenning» i settings.html.
+ * Alle brukardata blir rendra med `textContent` (aldri HTML-injisering).
  *
  * @param {Document | HTMLElement} [root=document]
  * @returns {{ render: () => void } | null}
@@ -757,13 +788,51 @@ export function initSpeechLearningSettingsUI(root = document) {
     const section = root.querySelector('#speech-learning-settings');
     if (!section) return null;
 
-    const shareToggle = section.querySelector('#share-speech-corrections');
+    const syncToggle = section.querySelector('#sync-speech-pairs');
+    const syncControlsEl = section.querySelector('#speech-learning-sync-controls');
+    const accountBadgeEl = section.querySelector('#speech-learning-account-badge');
+    const lastSyncEl = section.querySelector('#speech-learning-last-sync');
+    const pendingEl = section.querySelector('#speech-learning-pending-count');
+    const syncNowBtn = section.querySelector('#speech-learning-sync-now-btn');
+    const deleteServerBtn = section.querySelector('#speech-learning-delete-server-btn');
+    const deleteServerConfirmBox = section.querySelector('#speech-learning-delete-server-confirm');
+    const deleteServerConfirmText = section.querySelector('#speech-learning-delete-server-confirm-text');
+    const deleteServerYesBtn = section.querySelector('#speech-learning-delete-server-yes');
+    const deleteServerNoBtn = section.querySelector('#speech-learning-delete-server-no');
+
+    const authBox = section.querySelector('#speech-sync-auth-box');
+    const showAuthFormBtn = section.querySelector('#speech-sync-show-confirm-btn');
+    const authForm = section.querySelector('#speech-sync-auth-form');
+    const authUserInput = section.querySelector('#speech-sync-auth-username');
+    const authPassInput = section.querySelector('#speech-sync-auth-password');
+    const authCancelBtn = section.querySelector('#speech-sync-auth-cancel');
+
     const countEl = section.querySelector('#speech-learning-count');
     const toggleListBtn = section.querySelector('#speech-learning-toggle-list-btn');
+    const exportBtn = section.querySelector('#speech-learning-export-btn');
+    const importBtn = section.querySelector('#speech-learning-import-btn');
+    const importFileInput = section.querySelector('#speech-learning-import-file');
     const resetBtn = section.querySelector('#speech-learning-reset-btn');
+    const resetConfirmBox = section.querySelector('#speech-learning-reset-confirm');
+    const resetConfirmText = section.querySelector('#speech-learning-reset-confirm-text');
+    const resetYesBtn = section.querySelector('#speech-learning-reset-yes');
+    const resetNoBtn = section.querySelector('#speech-learning-reset-no');
+    const statusEl = section.querySelector('#speech-learning-status');
     const pairsListEl = section.querySelector('#speech-learning-pairs-list');
 
     let listOpen = false;
+    let syncingNow = false;
+    let authFormOpen = false;
+    let serverDeleteConfirmOpen = false;
+    let resetConfirmOpen = false;
+
+    function setStatus(message, tone = 'info') {
+        if (!statusEl) return;
+        const clean = String(message || '').trim();
+        statusEl.textContent = clean;
+        statusEl.dataset.tone = tone;
+        statusEl.hidden = !clean;
+    }
 
     function formatCountText(n) {
         if (n === 0) return t('settings.speech_learning.count_zero');
@@ -776,7 +845,7 @@ export function initSpeechLearningSettingsUI(root = document) {
         pairsListEl.style.display = listOpen ? 'flex' : 'none';
         if (!listOpen) return;
 
-        pairsListEl.innerHTML = '';
+        pairsListEl.textContent = '';
         if (!pairs.length) {
             const empty = document.createElement('div');
             empty.style.cssText = 'font-size:0.84em;color:var(--muted,#94a3b8);padding:4px 0;';
@@ -785,11 +854,8 @@ export function initSpeechLearningSettingsUI(root = document) {
             return;
         }
 
-        const sorted = [...pairs].sort((a, b) =>
-            String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))
-        );
-
-        for (const pair of sorted) {
+        // Lista frå getLocalLearnedPairs() er allereie sortert alfabetisk
+        for (const pair of pairs) {
             const row = document.createElement('div');
             row.className = 'speech-learning-pair-row';
             row.style.cssText = [
@@ -814,6 +880,7 @@ export function initSpeechLearningSettingsUI(root = document) {
             delBtn.className = 'whisper-btn-danger';
             delBtn.style.cssText = 'min-height:44px;min-width:56px;padding:6px 10px;font-size:0.8em;flex-shrink:0;';
             delBtn.textContent = t('settings.speech_learning.delete_pair_btn');
+            delBtn.setAttribute('aria-label', t('settings.speech_learning.delete_pair_aria', { raw: pair.rawNormalized }));
             delBtn.addEventListener('click', () => {
                 deleteLocalLearnedPair(pair);
                 render();
@@ -825,11 +892,80 @@ export function initSpeechLearningSettingsUI(root = document) {
         }
     }
 
+    function renderSyncPanel() {
+        const enabled = isSpeechSyncEnabled();
+        const meta = getSpeechSyncMeta();
+        const queue = getSpeechSyncQueue();
+        const auth = getSpeechSyncAuthStatus();
+
+        if (syncToggle) {
+            syncToggle.checked = enabled;
+        }
+        if (syncControlsEl) {
+            syncControlsEl.hidden = !enabled && !auth.hasSyncSession;
+        }
+        if (accountBadgeEl) {
+            const alias = auth.session?.kontoAlias || auth.username || '';
+            if (alias) {
+                accountBadgeEl.textContent = t('settings.speech_learning.auth_account_badge', { alias });
+                accountBadgeEl.hidden = false;
+            } else {
+                accountBadgeEl.textContent = '';
+                accountBadgeEl.hidden = true;
+            }
+        }
+        if (lastSyncEl) {
+            const formatted = formatSyncTimestamp(meta.lastSyncAt);
+            lastSyncEl.textContent = formatted
+                ? t('settings.speech_learning.last_sync', { time: formatted })
+                : t('settings.speech_learning.last_sync_never');
+        }
+        if (pendingEl) {
+            if (enabled && queue.length > 0) {
+                pendingEl.textContent = t('settings.speech_learning.pending_changes', { n: queue.length });
+                pendingEl.hidden = false;
+            } else {
+                pendingEl.textContent = '';
+                pendingEl.hidden = true;
+            }
+        }
+        if (syncNowBtn) {
+            syncNowBtn.disabled = syncingNow || !enabled;
+            syncNowBtn.textContent = syncingNow
+                ? t('settings.speech_learning.syncing_btn')
+                : t('settings.speech_learning.sync_now_btn');
+        }
+        if (deleteServerBtn) {
+            deleteServerBtn.disabled = syncingNow;
+            deleteServerBtn.textContent = t('settings.speech_learning.delete_server_btn');
+        }
+
+        const showAuthNotice = enabled && (meta.needsAuth || !auth.hasAoLogin);
+        if (authBox) {
+            authBox.hidden = !showAuthNotice && !authFormOpen;
+        }
+        if (authForm) {
+            authForm.hidden = !authFormOpen;
+        }
+        if (authUserInput) {
+            authUserInput.placeholder = t('settings.speech_learning.auth_username_placeholder');
+            if (!authUserInput.value && auth.username) {
+                authUserInput.value = auth.username;
+            }
+        }
+        if (authPassInput) {
+            authPassInput.placeholder = t('settings.speech_learning.auth_password_placeholder');
+        }
+        if (deleteServerConfirmBox) {
+            deleteServerConfirmBox.hidden = !serverDeleteConfirmOpen;
+        }
+        if (deleteServerConfirmText) {
+            deleteServerConfirmText.textContent = t('settings.speech_learning.delete_server_confirm');
+        }
+    }
+
     function render() {
         const pairs = getLocalLearnedPairs();
-        if (shareToggle) {
-            shareToggle.checked = isShareCorrectionsEnabled();
-        }
         if (countEl) {
             countEl.textContent = formatCountText(pairs.length);
         }
@@ -839,19 +975,164 @@ export function initSpeechLearningSettingsUI(root = document) {
                 : t('settings.speech_learning.toggle_list_btn');
             toggleListBtn.disabled = pairs.length === 0 && !listOpen;
         }
+        if (exportBtn) {
+            exportBtn.disabled = pairs.length === 0;
+            exportBtn.textContent = t('settings.speech_learning.export_btn');
+        }
+        if (importBtn) {
+            importBtn.textContent = t('settings.speech_learning.import_btn');
+        }
         if (resetBtn) {
             resetBtn.disabled = pairs.length === 0;
             resetBtn.textContent = t('settings.speech_learning.reset_all_btn');
         }
+        if (resetConfirmBox) {
+            resetConfirmBox.hidden = !resetConfirmOpen || pairs.length === 0;
+        }
+        if (resetConfirmText) {
+            resetConfirmText.textContent = t('settings.speech_learning.confirm_reset', { n: pairs.length });
+        }
+        renderSyncPanel();
         renderPairsList(pairs);
     }
 
-    if (shareToggle) {
-        shareToggle.addEventListener('change', () => {
-            const enabled = Boolean(shareToggle.checked);
-            setShareCorrectionsEnabled(enabled);
-            if (enabled) {
-                void flushShareOutboxIfOnline();
+    async function handleSyncNow({ force = true } = {}) {
+        if (syncingNow) return;
+        syncingNow = true;
+        render();
+        try {
+            const res = await syncSpeechPairsNow({ force });
+            if (res.ok) {
+                authFormOpen = false;
+                const count = res.activeCount ?? getLocalLearnedPairs().length;
+                if (res.notModified) {
+                    setStatus(t('settings.speech_learning.sync_up_to_date', { n: count }), 'ok');
+                } else {
+                    setStatus(t('settings.speech_learning.sync_done', { n: count }), 'ok');
+                }
+            } else if (res.needsAuth || res.errorCode === 'login_required') {
+                setStatus(authBox ? '' : t('settings.speech_learning.auth_needed_hint'), 'error');
+            } else if (res.errorCode === 'offline') {
+                setStatus(t('settings.speech_learning.sync_offline'), 'info');
+            } else if (res.errorCode === 'rate_limited') {
+                setStatus(t('settings.speech_learning.sync_rate_limited', { seconds: res.retryAfter || 60 }), 'error');
+            } else if (res.errorCode === 'quota_exceeded') {
+                setStatus(t('settings.speech_learning.sync_quota_exceeded'), 'error');
+            } else {
+                setStatus(t('settings.speech_learning.sync_error'), 'error');
+            }
+        } finally {
+            syncingNow = false;
+            render();
+        }
+    }
+
+    if (syncToggle) {
+        syncToggle.addEventListener('change', () => {
+            const enabled = Boolean(syncToggle.checked);
+            setSpeechSyncEnabled(enabled);
+            serverDeleteConfirmOpen = false;
+            if (!enabled) {
+                authFormOpen = false;
+                setStatus('');
+                render();
+            } else {
+                render();
+                void handleSyncNow({ force: true });
+            }
+        });
+    }
+
+    if (syncNowBtn) {
+        syncNowBtn.addEventListener('click', () => {
+            void handleSyncNow({ force: true });
+        });
+    }
+
+    if (showAuthFormBtn) {
+        showAuthFormBtn.addEventListener('click', () => {
+            authFormOpen = !authFormOpen;
+            render();
+            if (authFormOpen && authPassInput) {
+                authPassInput.focus();
+            }
+        });
+    }
+
+    if (authCancelBtn) {
+        authCancelBtn.addEventListener('click', () => {
+            authFormOpen = false;
+            if (authPassInput) authPassInput.value = '';
+            render();
+        });
+    }
+
+    if (authForm) {
+        authForm.addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            const username = authUserInput?.value?.trim() || '';
+            const password = authPassInput?.value || '';
+            if (!username || !password) {
+                setStatus(t('settings.speech_learning.auth_failed'), 'error');
+                return;
+            }
+            syncingNow = true;
+            render();
+            try {
+                const res = await confirmAoAccountForSpeechSync(username, password);
+                if (authPassInput) authPassInput.value = '';
+                if (!res.ok) {
+                    setStatus(res.error || t('settings.speech_learning.auth_failed'), 'error');
+                    syncingNow = false;
+                    render();
+                    return;
+                }
+                authFormOpen = false;
+                syncingNow = false;
+                await handleSyncNow({ force: true });
+            } catch {
+                if (authPassInput) authPassInput.value = '';
+                syncingNow = false;
+                setStatus(t('settings.speech_learning.auth_failed'), 'error');
+                render();
+            }
+        });
+    }
+
+    if (deleteServerBtn) {
+        deleteServerBtn.addEventListener('click', () => {
+            serverDeleteConfirmOpen = !serverDeleteConfirmOpen;
+            render();
+        });
+    }
+
+    if (deleteServerNoBtn) {
+        deleteServerNoBtn.addEventListener('click', () => {
+            serverDeleteConfirmOpen = false;
+            render();
+        });
+    }
+
+    if (deleteServerYesBtn) {
+        deleteServerYesBtn.addEventListener('click', async () => {
+            serverDeleteConfirmOpen = false;
+            syncingNow = true;
+            render();
+            try {
+                const res = await deleteAllSyncedSpeechPairsFromServer();
+                if (res.ok) {
+                    setStatus(t('settings.speech_learning.delete_server_done', { n: res.deletedCount ?? 0 }), 'ok');
+                } else if (res.needsAuth || res.errorCode === 'login_required') {
+                    authFormOpen = true;
+                    setStatus(t('settings.speech_learning.auth_needed_hint'), 'error');
+                } else if (res.errorCode === 'rate_limited') {
+                    setStatus(t('settings.speech_learning.sync_rate_limited', { seconds: 60 }), 'error');
+                } else {
+                    setStatus(t('settings.speech_learning.delete_server_error'), 'error');
+                }
+            } finally {
+                syncingNow = false;
+                render();
             }
         });
     }
@@ -863,14 +1144,94 @@ export function initSpeechLearningSettingsUI(root = document) {
         });
     }
 
+    if (exportBtn) {
+        exportBtn.addEventListener('click', () => {
+            const pairs = getLocalLearnedPairs();
+            if (!pairs.length) return;
+            const jsonText = exportSpeechPairsJson();
+            const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const dateTag = new Date().toISOString().slice(0, 10);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `kryss-tale-tekstpar-${dateTag}.json`;
+            a.style.display = 'none';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            setStatus(t('settings.speech_learning.export_done', { n: pairs.length }), 'ok');
+        });
+    }
+
+    if (importBtn && importFileInput) {
+        importBtn.addEventListener('click', () => {
+            importFileInput.value = '';
+            importFileInput.click();
+        });
+        importFileInput.addEventListener('change', async () => {
+            const file = importFileInput.files?.[0];
+            importFileInput.value = '';
+            if (!file) return;
+            try {
+                const text = typeof file.text === 'function'
+                    ? await file.text()
+                    : await new Promise((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onload = () => resolve(String(reader.result || ''));
+                        reader.onerror = () => reject(reader.error || new Error('read_error'));
+                        reader.readAsText(file, 'utf-8');
+                    });
+                const res = importSpeechPairsFromText(text);
+                if (res.ok) {
+                    setStatus(
+                        t('settings.speech_learning.import_done', {
+                            imported: res.imported,
+                            updated: res.updated,
+                            skipped: res.skipped,
+                        }),
+                        'ok'
+                    );
+                } else {
+                    const key = `settings.speech_learning.import_error_${res.errorCode || 'invalid_json'}`;
+                    setStatus(t(key), 'error');
+                }
+            } catch {
+                setStatus(t('settings.speech_learning.import_error_invalid_json'), 'error');
+            }
+            render();
+        });
+    }
+
     if (resetBtn) {
         resetBtn.addEventListener('click', () => {
             const pairs = getLocalLearnedPairs();
             if (!pairs.length) return;
-            const confirmMsg = t('settings.speech_learning.confirm_reset', { n: pairs.length });
-            if (typeof confirm === 'function' && !confirm(confirmMsg)) return;
+            if (resetConfirmBox) {
+                resetConfirmOpen = !resetConfirmOpen;
+                render();
+                return;
+            }
             clearAllLocalLearnedPairs();
             listOpen = false;
+            setStatus(t('settings.speech_learning.reset_done'), 'ok');
+            render();
+        });
+    }
+
+    if (resetNoBtn) {
+        resetNoBtn.addEventListener('click', () => {
+            resetConfirmOpen = false;
+            render();
+        });
+    }
+
+    if (resetYesBtn) {
+        resetYesBtn.addEventListener('click', () => {
+            clearAllLocalLearnedPairs();
+            resetConfirmOpen = false;
+            listOpen = false;
+            setStatus(t('settings.speech_learning.reset_done'), 'ok');
             render();
         });
     }

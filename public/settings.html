@@ -254,6 +254,128 @@
           opacity: 0.5;
           cursor: not-allowed;
         }
+        .whisper-btn-secondary {
+          padding: 9px 14px;
+          border-radius: 8px;
+          border: 1px solid rgba(148, 163, 184, 0.35);
+          background: rgba(148, 163, 184, 0.12);
+          color: var(--text, #e5e7eb);
+          font-size: 0.88em;
+          font-weight: 500;
+          cursor: pointer;
+          text-decoration: none;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+        }
+        body.theme-light .whisper-btn-secondary {
+          background: rgba(15, 23, 42, 0.05);
+          border-color: rgba(15, 23, 42, 0.2);
+          color: #0f172a;
+        }
+        .whisper-btn-secondary:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+        }
+        .speech-sync-panel {
+          margin: 10px 0 12px 0;
+          padding: 10px 12px;
+          border-radius: 10px;
+          border: 1px solid rgba(148, 163, 184, 0.22);
+          background: rgba(15, 23, 42, 0.32);
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+        body.theme-light .speech-sync-panel {
+          background: rgba(15, 23, 42, 0.04);
+          border-color: rgba(15, 23, 42, 0.14);
+        }
+        .speech-sync-meta {
+          font-size: 0.84em;
+          color: var(--muted, #94a3b8);
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+        }
+        body.theme-light .speech-sync-meta {
+          color: #475569;
+        }
+        .speech-sync-actions {
+          display: flex;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+        .speech-inline-box {
+          padding: 10px 12px;
+          border-radius: 8px;
+          border: 1px solid rgba(148, 163, 184, 0.28);
+          background: rgba(15, 23, 42, 0.45);
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+        body.theme-light .speech-inline-box {
+          background: rgba(15, 23, 42, 0.05);
+          border-color: rgba(15, 23, 42, 0.18);
+        }
+        .speech-inline-input {
+          width: 100%;
+          box-sizing: border-box;
+          min-height: 44px;
+          padding: 8px 11px;
+          border-radius: 8px;
+          border: 1px solid rgba(148, 163, 184, 0.35);
+          background: var(--bg, #0f172a);
+          color: var(--text, #e5e7eb);
+          font-size: 16px;
+        }
+        body.theme-light .speech-inline-input {
+          background: #ffffff;
+          color: #0f172a;
+          border-color: rgba(15, 23, 42, 0.24);
+        }
+        .speech-learning-status {
+          margin: 8px 0 0 0;
+          font-size: 0.84em;
+          line-height: 1.4;
+          min-height: 1.2em;
+          color: var(--muted, #94a3b8);
+        }
+        .speech-learning-status[data-tone="ok"] {
+          color: #4ade80;
+        }
+        body.theme-light .speech-learning-status[data-tone="ok"] {
+          color: #15803d;
+        }
+        .speech-learning-status[data-tone="error"] {
+          color: #f87171;
+        }
+        body.theme-light .speech-learning-status[data-tone="error"] {
+          color: #b91c1c;
+        }
+        body.theme-light .speech-learning-pair-row {
+          background: rgba(15, 23, 42, 0.04) !important;
+          border-color: rgba(15, 23, 42, 0.14) !important;
+        }
+        .speech-auth-form {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+        .speech-sync-panel[hidden],
+        .speech-inline-box[hidden],
+        .speech-auth-form[hidden],
+        .speech-learning-status[hidden] {
+          display: none !important;
+        }
+        #speech-learning-settings .settings-row {
+          gap: 12px;
+        }
+        #speech-learning-settings .switch {
+          flex-shrink: 0;
+        }
         .whisper-error {
           display: none;
           margin-top: 10px;
@@ -416,26 +538,86 @@
           <h3 id="speech-learning-heading" class="whisper-heading" data-i18n="settings.speech_learning.heading">Sjølvlærande talegjenkjenning</h3>
         </div>
         <div class="settings-row" style="border-top:none;padding-top:0;margin-bottom:6px;">
-          <label for="share-speech-corrections" class="settings-label" data-i18n="settings.speech_learning.share_label">Del anonyme talerettingar</label>
+          <label for="sync-speech-pairs" class="settings-label" data-i18n="settings.speech_learning.sync_label">Synkroniser tale-tekstpar mellom einingar</label>
           <label class="switch">
-            <input type="checkbox" id="share-speech-corrections" />
+            <input type="checkbox" id="sync-speech-pairs" />
             <span class="slider"></span>
           </label>
         </div>
-        <p style="margin:0 0 12px 0;font-size:0.86em;line-height:1.45;color:var(--muted,#94a3b8);" data-i18n="settings.speech_learning.share_desc">
-          Hjelp til å gjera talegjenkjenninga betre på norske dialektar. Berre tekstpar (t.d. "harde ørn" → "havørn") blir sende når du er på nett. Ingen lydopptak eller persondata blir lagra eller delte.
+        <p style="margin:0 0 12px 0;font-size:0.86em;line-height:1.45;color:var(--muted,#94a3b8);" data-i18n="settings.speech_learning.sync_desc">
+          Valfritt og slått av som standard. Bruker den eksisterande AO-innlogginga di i Kryss for å halda eigne tekstpar (t.d. «harde ørn» → «havørn») oppdaterte på tvers av einingar. Berre tekstpar blir synkroniserte – aldri lydopptak.
         </p>
+
+        <div id="speech-learning-sync-controls" class="speech-sync-panel" hidden>
+          <div class="speech-sync-meta">
+            <span id="speech-learning-account-badge" hidden></span>
+            <span id="speech-learning-last-sync">Ikkje synkronisert enno</span>
+            <span id="speech-learning-pending-count" hidden></span>
+          </div>
+          <div class="speech-sync-actions">
+            <button type="button" id="speech-learning-sync-now-btn" class="whisper-btn-primary" style="min-height:44px;padding:8px 14px;font-size:0.86em;" data-i18n="settings.speech_learning.sync_now_btn">
+              🔄 Synkroniser no
+            </button>
+            <button type="button" id="speech-learning-delete-server-btn" class="whisper-btn-danger" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.delete_server_btn">
+              🗑️ Slett frå server
+            </button>
+          </div>
+
+          <div id="speech-sync-auth-box" class="speech-inline-box" hidden>
+            <p id="speech-sync-auth-hint" style="margin:0;font-size:0.84em;line-height:1.4;color:var(--muted,#94a3b8);" data-i18n="settings.speech_learning.auth_needed_hint">
+              Logg inn på AO-kontoen din eller stadfest passordet for å synkronisera mellom einingar.
+            </p>
+            <div class="speech-sync-actions">
+              <a href="/profil.html" id="speech-sync-login-link" class="whisper-btn-secondary" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.auth_login_link">Opna AO-konto</a>
+              <button type="button" id="speech-sync-show-confirm-btn" class="whisper-btn-primary" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.auth_confirm_btn">Stadfest AO-konto</button>
+            </div>
+            <form id="speech-sync-auth-form" class="speech-auth-form" hidden>
+              <input type="text" id="speech-sync-auth-username" class="speech-inline-input" autocomplete="username" />
+              <input type="password" id="speech-sync-auth-password" class="speech-inline-input" autocomplete="current-password" />
+              <div class="speech-sync-actions">
+                <button type="submit" id="speech-sync-auth-submit" class="whisper-btn-primary" style="min-height:44px;padding:8px 14px;font-size:0.86em;" data-i18n="settings.speech_learning.auth_submit_btn">Stadfest og synkroniser</button>
+                <button type="button" id="speech-sync-auth-cancel" class="whisper-btn-secondary" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.auth_cancel_btn">Avbryt</button>
+              </div>
+            </form>
+          </div>
+
+          <div id="speech-learning-delete-server-confirm" class="speech-inline-box" hidden>
+            <p id="speech-learning-delete-server-confirm-text" style="margin:0;font-size:0.84em;line-height:1.4;"></p>
+            <div class="speech-sync-actions">
+              <button type="button" id="speech-learning-delete-server-yes" class="whisper-btn-danger" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.delete_server_confirm_yes">Ja, slett frå server</button>
+              <button type="button" id="speech-learning-delete-server-no" class="whisper-btn-secondary" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.auth_cancel_btn">Avbryt</button>
+            </div>
+          </div>
+        </div>
+
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
           <span id="speech-learning-count" style="font-size:0.9em;font-weight:600;color:var(--text,#e5e7eb);">0 lærte taleord lokalt</span>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" id="speech-learning-toggle-list-btn" class="whisper-btn-primary" style="min-height:44px;padding:8px 12px;font-size:0.86em;">
               Vis / slett enkeltpar
             </button>
+            <button type="button" id="speech-learning-export-btn" class="whisper-btn-secondary" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.export_btn">
+              ⬇️ Last ned liste
+            </button>
+            <button type="button" id="speech-learning-import-btn" class="whisper-btn-secondary" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.import_btn">
+              ⬆️ Importer liste
+            </button>
+            <input type="file" id="speech-learning-import-file" accept="application/json,.json" hidden />
             <button type="button" id="speech-learning-reset-btn" class="whisper-btn-danger" style="min-height:44px;padding:8px 12px;font-size:0.86em;">
               Nullstill alle
             </button>
           </div>
         </div>
+
+        <div id="speech-learning-reset-confirm" class="speech-inline-box" style="margin-top:10px;" hidden>
+          <p id="speech-learning-reset-confirm-text" style="margin:0;font-size:0.84em;line-height:1.4;"></p>
+          <div class="speech-sync-actions">
+            <button type="button" id="speech-learning-reset-yes" class="whisper-btn-danger" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.reset_confirm_yes">Ja, nullstill lokalt</button>
+            <button type="button" id="speech-learning-reset-no" class="whisper-btn-secondary" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.auth_cancel_btn">Avbryt</button>
+          </div>
+        </div>
+
+        <p id="speech-learning-status" class="speech-learning-status" role="status" aria-live="polite" hidden></p>
         <div id="speech-learning-pairs-list" style="display:none;margin-top:10px;flex-direction:column;gap:6px;"></div>
       </section>
 

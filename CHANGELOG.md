@@ -1,5 +1,12 @@
 # Endringslogg – Kryss
 
+## [0.29.0] - 2026-12-21
+### Lagt til
+- **Synkronisering av tale-tekstpar mellom einingar:** Valfri (av som standard) synkronisering av eigne Whisper-tekstpar knytt til AO-innlogginga di i Kryss, med umiddelbar push og lokal offline-kø, automatisk henting ved oppstart (ETag/304), «Synkroniser no»-knapp, sletting frå serveren og konflikthandtering med tombstones.
+- **Nedlasting og import av tale-tekstpar:** Nye knappar under Sjølvlærande talegjenkjenning for å lasta ned eiga liste som JSON-fil og importera ei liste frå eininga.
+### Endra
+- **Fjerna anonym deling av talerettingar:** Valet for å dela anonyme talerettingar er fjerna, og hjelpesida er oppdatert for både bokmål og nynorsk.
+
 ## [0.28.4] - 2026-12-20
 ### Endra
 - **Overfør arbeidslista:** Endra «Innstillingar»-knappen til «Logg inn» (direkte til AO-innloggingssida), gav stadfestingsknappen namnet «Stadfest AO-konto» / «Bekreft AO-konto» og oppdaterte hjelpesida.

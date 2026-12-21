@@ -78,10 +78,19 @@ describe('Hjelpesida (public/help.html)', () => {
     expect(helpHtml).not.toContain('{dato}');
 
     expect(bokmalDel).toContain('Selvlærende talegjenkjenning');
-    expect(bokmalDel).toContain('Del anonyme talerettinger');
+    expect(bokmalDel).toContain('Synkroniser tale-tekstpar mellom enheter');
+    expect(bokmalDel).toContain('Last ned liste');
+    expect(bokmalDel).toContain('Importer liste');
+    expect(bokmalDel).not.toContain('Del anonyme talerettinger');
     expect(bokmalDel).not.toContain('Sjølvlærande talegjenkjenning');
+    expect(nynorskDel).toContain('Sjølvlærande talegjenkjenning');
+    expect(nynorskDel).toContain('Synkroniser tale-tekstpar mellom einingar');
+    expect(nynorskDel).not.toContain('Del anonyme talerettingar');
     expect(nbJs).toContain("'settings.speech_learning.heading': 'Selvlærende talegjenkjenning'");
-    expect(nbJs).toContain("'settings.speech_learning.share_label': 'Del anonyme talerettinger'");
+    expect(nbJs).toContain("'settings.speech_learning.sync_label': 'Synkroniser tale-tekstpar mellom enheter'");
+    expect(nbJs).not.toContain('settings.speech_learning.share_label');
+    expect(nnJs).toContain("'settings.speech_learning.sync_label': 'Synkroniser tale-tekstpar mellom einingar'");
+    expect(nnJs).not.toContain('settings.speech_learning.share_label');
     expect(nbJs).not.toContain('settings.allow_estimated_count');
     expect(nnJs).not.toContain('settings.allow_estimated_count');
   });
