@@ -558,6 +558,9 @@
             <button type="button" id="speech-learning-sync-now-btn" class="whisper-btn-primary" style="min-height:44px;padding:8px 14px;font-size:0.86em;" data-i18n="settings.speech_learning.sync_now_btn">
               🔄 Synkroniser no
             </button>
+            <button type="button" id="speech-learning-login-btn" class="whisper-btn-secondary" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.login_btn">
+              🔑 Logg inn
+            </button>
             <button type="button" id="speech-learning-delete-server-btn" class="whisper-btn-danger" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.delete_server_btn">
               🗑️ Slett frå server
             </button>
@@ -567,15 +570,12 @@
             <p id="speech-sync-auth-hint" style="margin:0;font-size:0.84em;line-height:1.4;color:var(--muted,#94a3b8);" data-i18n="settings.speech_learning.auth_needed_hint">
               Logg inn på AO-kontoen din eller stadfest passordet for å synkronisera mellom einingar.
             </p>
-            <div class="speech-sync-actions">
-              <a href="/profil.html" id="speech-sync-login-link" class="whisper-btn-secondary" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.auth_login_link">Opna AO-konto</a>
-              <button type="button" id="speech-sync-show-confirm-btn" class="whisper-btn-primary" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.auth_confirm_btn">Stadfest AO-konto</button>
-            </div>
             <form id="speech-sync-auth-form" class="speech-auth-form" hidden>
               <input type="text" id="speech-sync-auth-username" class="speech-inline-input" autocomplete="username" />
               <input type="password" id="speech-sync-auth-password" class="speech-inline-input" autocomplete="current-password" />
               <div class="speech-sync-actions">
-                <button type="submit" id="speech-sync-auth-submit" class="whisper-btn-primary" style="min-height:44px;padding:8px 14px;font-size:0.86em;" data-i18n="settings.speech_learning.auth_submit_btn">Stadfest og synkroniser</button>
+                <button type="submit" id="speech-sync-auth-submit" class="whisper-btn-primary" style="min-height:44px;padding:8px 14px;font-size:0.86em;" data-i18n="settings.speech_learning.auth_submit_btn">Logg inn og synkroniser</button>
+                <a href="/profil.html" id="speech-sync-login-link" class="whisper-btn-secondary" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.auth_login_link">Opna AO-konto</a>
                 <button type="button" id="speech-sync-auth-cancel" class="whisper-btn-secondary" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.auth_cancel_btn">Avbryt</button>
               </div>
             </form>

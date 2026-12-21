@@ -1,5 +1,13 @@
 # Endringslogg – Kryss
 
+## [0.29.2] - 2026-12-21
+### Retta
+- **Synkronisering mellom fleire einingar:** Retta feil der eldre tale-tekstpar lasta opp frå ei anna eining (t.d. iPad) ikkje kom ned til den første eininga ved neste synkronisering. Serveren sporar no eige synk-tidsstempel per mottak, og klienten avstemmer automatisk ved avvik.
+
+## [0.29.1] - 2026-12-21
+### Lagt til
+- **Påloggingsknapp i synk-boksen:** Lagt til ein tydeleg «🔑 Logg inn» / «🔑 Stadfest AO-konto»-knapp direkte i synkroniseringspanelet under Sjølvlærande talegjenkjenning som opnar innloggingsskjemaet på staden.
+
 ## [0.29.0] - 2026-12-21
 ### Lagt til
 - **Synkronisering av tale-tekstpar mellom einingar:** Valfri (av som standard) synkronisering av eigne Whisper-tekstpar knytt til AO-innlogginga di i Kryss, med umiddelbar push og lokal offline-kø, automatisk henting ved oppstart (ETag/304), «Synkroniser no»-knapp, sletting frå serveren og konflikthandtering med tombstones.

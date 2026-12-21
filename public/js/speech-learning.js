@@ -460,7 +460,14 @@ export function isSpeechSyncEnabled() {
 export function setSpeechSyncEnabled(enabled) {
   try {
     if (typeof localStorage === 'undefined') return;
+    const wasEnabled = localStorage.getItem(SPEECH_SYNC_ENABLED_KEY) === '1';
     localStorage.setItem(SPEECH_SYNC_ENABLED_KEY, enabled ? '1' : '0');
+    // Når brukaren slår synkronisering på att, tvingar me ei full tovegs-avstemming
+    // på neste synk slik at par som vart lærte medan synk var av òg blir sende opp.
+    if (!wasEnabled && enabled) {
+      updateSpeechSyncMeta({ lastSyncAt: null, etag: null, lastServerTime: null });
+      return;
+    }
     notifyLearningChanged();
   } catch {
     // Ignorer lagringsfeil
@@ -1177,16 +1184,60 @@ export async function syncSpeechPairsNow(options = {}) {
         saveAllLocalSpeechRecords(merged);
       }
 
-      const etag = resp.headers?.get?.('ETag') || data.etag || null;
+      let finalEtag = resp.headers?.get?.('ETag') || data.etag || null;
+      let finalServerTime = (!useSince || (Array.isArray(data.pairs) && data.pairs.length > 0))
+        ? (data.serverTime || new Date(nowMs).toISOString())
+        : meta.lastServerTime;
+      let serverActiveCount = (data.activeCount !== undefined && data.activeCount !== null && Number.isFinite(Number(data.activeCount)))
+        ? Number(data.activeCount)
+        : null;
+
+      // Sjølvlækande avstemming 1: dersom serveren har fleire aktive par enn me har lokalt
+      // etter ein ?since=-delta, hentar me heile lista éin gong slik at ingenting manglar.
+      let localActiveCount = getLocalLearnedPairs().length;
+      if (useSince && serverActiveCount !== null && localActiveCount < serverActiveCount) {
+        const fullResp = await doFetch(getSpeechSyncApiBase(), {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${session.token}` },
+          cache: 'no-store',
+        });
+        const fullData = await fullResp.json().catch(() => null);
+        if (fullResp.ok && fullData) {
+          if (Array.isArray(fullData.pairs)) {
+            const fullMerged = mergeSpeechPairRecords(getAllLocalSpeechRecords({ nowMs }), fullData.pairs, { nowMs });
+            saveAllLocalSpeechRecords(fullMerged);
+          }
+          finalEtag = fullResp.headers?.get?.('ETag') || fullData.etag || finalEtag;
+          finalServerTime = fullData.serverTime || new Date(nowMs).toISOString();
+          if (fullData.activeCount !== undefined && fullData.activeCount !== null && Number.isFinite(Number(fullData.activeCount))) {
+            serverActiveCount = Number(fullData.activeCount);
+          }
+          localActiveCount = getLocalLearnedPairs().length;
+        }
+      }
+
       updateSpeechSyncMeta({
         lastSyncAt: new Date(nowMs).toISOString(),
         lastSyncMs: nowMs,
-        etag,
-        lastServerTime: data.serverTime || new Date(nowMs).toISOString(),
+        etag: finalEtag,
+        lastServerTime: finalServerTime,
         lastError: '',
         lastErrorCode: '',
         needsAuth: false,
       });
+
+      // Sjølvlækande avstemming 2: dersom denne eininga har fleire aktive par lokalt enn
+      // serveren har (t.d. frå før synk vart aktivert), pushar me dei lokale para opp.
+      if (serverActiveCount !== null && localActiveCount > serverActiveCount) {
+        const localAll = getAllLocalSpeechRecords({ nowMs });
+        if (localAll.length > 0) {
+          enqueueSpeechSyncChanges(localAll);
+          const reconcilePush = await pushPendingSpeechChanges({ fetchImpl: doFetch, session, nowMs });
+          if (!reconcilePush.ok) {
+            return reconcilePush;
+          }
+        }
+      }
 
       return { ok: true, notModified: false, status: 200, activeCount: getLocalLearnedPairs().length };
     } catch {

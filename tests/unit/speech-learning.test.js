@@ -353,6 +353,103 @@ describe('speech-learning.js — Sjølvlærande tekstpar, synkronisering, ekspor
       expect(localStorage.getItem('kryss_speech_outbox_v1')).toBeNull();
     });
 
+    it('avstemmer automatisk når server eller eining manglar par, og nullstiller peikar ved reaktivering', async () => {
+      setSpeechSyncEnabled(true);
+      vi.stubGlobal('navigator', { onLine: true });
+
+      // 1) Første synk på eining A (1 lokalt par) -> set lastSyncAt + lastServerTime
+      recordLearnedSpeciesPair({ rawText: 'harde ørn', species: HAVORN, taxonGroup: '8', nowMs: 1_700_000_000_000 });
+      const firstFetch = vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        headers: { get: () => '"etag-a"' },
+        json: async () => ({
+          ok: true,
+          etag: '"etag-a"',
+          activeCount: 1,
+          serverTime: '2026-06-01T12:00:00.000Z',
+          pairs: [
+            { rawNormalized: 'harde ørn', speciesName: 'Havørn', taxonGroup: '8', updatedAt: '2026-06-01T10:00:00.000Z', deletedAt: null },
+          ],
+        }),
+      }));
+      const r1 = await syncSpeechPairsNow({ force: true, fetchImpl: firstFetch, session: TEST_SESSION, nowMs: 1_700_000_001_000 });
+      expect(r1.ok).toBe(true);
+      expect(getLocalLearnedPairs()).toHaveLength(1);
+
+      // 2) Dersom delta (?since=) returnerer tomt men serverActiveCount (2) > lokalt (1),
+      // skal klienten henta full liste automatisk slik at manglande par kjem ned
+      const calls = [];
+      const healDownFetch = vi.fn(async (url) => {
+        calls.push(url);
+        if (url.includes('?since=')) {
+          return {
+            ok: true,
+            status: 200,
+            headers: { get: () => '"etag-delta"' },
+            json: async () => ({
+              ok: true,
+              etag: '"etag-delta"',
+              activeCount: 2,
+              serverTime: '2026-06-01T12:05:00.000Z',
+              pairs: [],
+            }),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => '"etag-full"' },
+          json: async () => ({
+            ok: true,
+            etag: '"etag-full"',
+            activeCount: 2,
+            serverTime: '2026-06-01T12:05:00.000Z',
+            pairs: [
+              { rawNormalized: 'harde ørn', speciesName: 'Havørn', taxonGroup: '8', updatedAt: '2026-06-01T10:00:00.000Z', deletedAt: null },
+              { rawNormalized: 'kroke', speciesName: 'Kråke', taxonGroup: '8', updatedAt: '2026-05-01T08:00:00.000Z', deletedAt: null },
+            ],
+          }),
+        };
+      });
+
+      const r2 = await syncSpeechPairsNow({ force: true, fetchImpl: healDownFetch, session: TEST_SESSION, nowMs: 1_700_000_002_000 });
+      expect(r2.ok).toBe(true);
+      expect(calls).toHaveLength(2);
+      expect(calls[1]).toBe('/api/tale-tekstpar');
+      expect(getLocalLearnedPairs().map((p) => p.rawNormalized)).toEqual(['harde ørn', 'kroke']);
+
+      // 3) Slå synk av, lær eit nytt par lokalt, og slå synk på att ->
+      // setSpeechSyncEnabled(true) nullstiller lastSyncAt så paret blir sendt opp ved neste synk
+      setSpeechSyncEnabled(false);
+      recordLearnedSpeciesPair({ rawText: 'gull ørn', species: KONGEORN, taxonGroup: '8', nowMs: 1_700_000_003_000 });
+      expect(getSpeechSyncQueue()).toHaveLength(0);
+      setSpeechSyncEnabled(true);
+      expect(getSpeechSyncMeta().lastSyncAt).toBeNull();
+
+      let pushedRawKeys = [];
+      const pushAgainFetch = vi.fn(async (url, opts) => {
+        expect(url).toBe('/api/tale-tekstpar/sync');
+        const body = JSON.parse(opts.body);
+        pushedRawKeys = body.changes.map((c) => c.rawNormalized);
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => '"etag-3"' },
+          json: async () => ({
+            ok: true,
+            etag: '"etag-3"',
+            activeCount: 3,
+            serverTime: '2026-06-01T12:10:00.000Z',
+            pairs: body.changes,
+          }),
+        };
+      });
+      const r3 = await syncSpeechPairsNow({ force: true, fetchImpl: pushAgainFetch, session: TEST_SESSION, nowMs: 1_700_000_004_000 });
+      expect(r3.ok).toBe(true);
+      expect(pushedRawKeys).toContain('gull ørn');
+    });
+
     it('hentar fellesliste maks éin gong per døgn og hoppar stille over om URL manglar', async () => {
       const fetchMock = vi.fn(async () => ({
         ok: true,
@@ -408,7 +505,7 @@ describe('speech-learning.js — Sjølvlærande tekstpar, synkronisering, ekspor
   });
 
   describe('Innstillingar UI (nynorsk, rein tekstrendering, utan anonym deling)', () => {
-    it('viser synk-brytar (av som standard), eksport/import, enkeltpar som rein tekst og inline-stadfesting', () => {
+    it('viser synk-brytar (av som standard), eksport/import, enkeltpar som rein tekst og inline-stadfesting', async () => {
       setLanguage('nn');
       recordLearnedSpeciesPair({ rawText: 'harde ørn', species: HAVORN, taxonGroup: '8' });
       recordLearnedSpeciesPair({ rawText: 'kroke', species: KRAKE, taxonGroup: '8' });
@@ -421,8 +518,16 @@ describe('speech-learning.js — Sjølvlærande tekstpar, synkronisering, ekspor
             <span id="speech-learning-last-sync"></span>
             <span id="speech-learning-pending-count" hidden></span>
             <button type="button" id="speech-learning-sync-now-btn"></button>
+            <button type="button" id="speech-learning-login-btn"></button>
             <button type="button" id="speech-learning-delete-server-btn"></button>
-            <div id="speech-sync-auth-box" hidden></div>
+            <div id="speech-sync-auth-box" hidden>
+              <form id="speech-sync-auth-form" hidden>
+                <input type="text" id="speech-sync-auth-username" />
+                <input type="password" id="speech-sync-auth-password" />
+                <button type="submit" id="speech-sync-auth-submit"></button>
+                <button type="button" id="speech-sync-auth-cancel"></button>
+              </form>
+            </div>
             <div id="speech-learning-delete-server-confirm" hidden>
               <p id="speech-learning-delete-server-confirm-text"></p>
               <button type="button" id="speech-learning-delete-server-yes"></button>
@@ -451,6 +556,8 @@ describe('speech-learning.js — Sjølvlærande tekstpar, synkronisering, ekspor
       expect(document.getElementById('share-speech-corrections')).toBeNull();
       const toggle = document.getElementById('sync-speech-pairs');
       const syncPanel = document.getElementById('speech-learning-sync-controls');
+      const loginBtn = document.getElementById('speech-learning-login-btn');
+      const authForm = document.getElementById('speech-sync-auth-form');
       const countEl = document.getElementById('speech-learning-count');
       const listBtn = document.getElementById('speech-learning-toggle-list-btn');
       const resetBtn = document.getElementById('speech-learning-reset-btn');
@@ -463,8 +570,16 @@ describe('speech-learning.js — Sjølvlærande tekstpar, synkronisering, ekspor
 
       toggle.checked = true;
       toggle.dispatchEvent(new Event('change'));
+      await new Promise((r) => setTimeout(r, 0));
       expect(isSpeechSyncEnabled()).toBe(true);
       expect(syncPanel.hidden).toBe(false);
+      expect(loginBtn.disabled).toBe(false);
+      expect(loginBtn.textContent).toContain('Logg inn');
+      expect(authForm.hidden).toBe(true);
+
+      loginBtn.click();
+      expect(authForm.hidden).toBe(false);
+      expect(loginBtn.getAttribute('aria-expanded')).toBe('true');
 
       listBtn.click();
       expect(listEl.style.display).toBe('flex');

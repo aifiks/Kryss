@@ -188,13 +188,16 @@ def test_to_einingar_etag_304_konflikt_tombstone_og_slett_alle(api):
     assert g304.status_code == 304
     assert g304.headers['ETag'] == etag1
 
-    # Eining 2 slettar «kroke» med tombstone ved t2
+    # Eining 2 slettar «kroke» med tombstone ved t2, og lastar samstundes opp eit
+    # eldre lokalt par (frå 7 dagar før) slik som på ein ny eining (t.d. iPad)
+    t_gammal = (na_dt - timedelta(days=7)).strftime('%Y-%m-%dT%H:%M:%S.000Z')
     p2 = requests.post(
         url + '/sync',
         headers=eining2,
         json={
             'changes': [
                 {'rawNormalized': 'kroke', 'speciesName': 'Kråke', 'taxonGroup': '8', 'updatedAt': t2, 'deletedAt': t2},
+                {'rawNormalized': 'ipad par', 'speciesName': 'Tjeld', 'taxonGroup': '8', 'updatedAt': t_gammal},
             ],
         },
         timeout=5,
@@ -203,22 +206,24 @@ def test_to_einingar_etag_304_konflikt_tombstone_og_slett_alle(api):
     etag2 = p2.headers['ETag']
     assert etag2 != etag1
 
-    # Eining 1 hentar med ?since=t1 og gammal ETag -> får 200 med berre tombstonen
+    # Eining 1 hentar med ?since=serverTime frå førre synk og gammal ETag ->
+    # får 200 med både tombstonen og det eldre paret frå eining 2
     delta = requests.get(
         url,
-        params={'since': t1},
+        params={'since': body1['serverTime']},
         headers={**eining1, 'If-None-Match': etag1},
         timeout=5,
     )
     assert delta.status_code == 200
-    assert len(delta.json()['pairs']) == 1
-    assert delta.json()['pairs'][0]['rawNormalized'] == 'kroke'
-    assert delta.json()['pairs'][0]['deletedAt'] == t2
+    delta_par = delta.json()['pairs']
+    assert [p['rawNormalized'] for p in delta_par] == ['ipad par', 'kroke']
+    assert delta_par[0]['deletedAt'] is None
+    assert delta_par[1]['deletedAt'] == t2
 
     # Slett alt frå serveren
     slett = requests.post(url + '/slett-alle', headers=eining1, json={}, timeout=5)
     assert slett.status_code == 200
-    assert slett.json()['deletedCount'] == 2
+    assert slett.json()['deletedCount'] == 3
     assert requests.get(url, headers=eining2, timeout=5).json()['pairs'] == []
 
     # DELETE /api/tale-tekstpar fungerer òg

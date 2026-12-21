@@ -794,6 +794,7 @@ export function initSpeechLearningSettingsUI(root = document) {
     const lastSyncEl = section.querySelector('#speech-learning-last-sync');
     const pendingEl = section.querySelector('#speech-learning-pending-count');
     const syncNowBtn = section.querySelector('#speech-learning-sync-now-btn');
+    const loginBtn = section.querySelector('#speech-learning-login-btn');
     const deleteServerBtn = section.querySelector('#speech-learning-delete-server-btn');
     const deleteServerConfirmBox = section.querySelector('#speech-learning-delete-server-confirm');
     const deleteServerConfirmText = section.querySelector('#speech-learning-delete-server-confirm-text');
@@ -801,10 +802,10 @@ export function initSpeechLearningSettingsUI(root = document) {
     const deleteServerNoBtn = section.querySelector('#speech-learning-delete-server-no');
 
     const authBox = section.querySelector('#speech-sync-auth-box');
-    const showAuthFormBtn = section.querySelector('#speech-sync-show-confirm-btn');
     const authForm = section.querySelector('#speech-sync-auth-form');
     const authUserInput = section.querySelector('#speech-sync-auth-username');
     const authPassInput = section.querySelector('#speech-sync-auth-password');
+    const authSubmitBtn = section.querySelector('#speech-sync-auth-submit');
     const authCancelBtn = section.querySelector('#speech-sync-auth-cancel');
 
     const countEl = section.querySelector('#speech-learning-count');
@@ -929,32 +930,53 @@ export function initSpeechLearningSettingsUI(root = document) {
                 pendingEl.hidden = true;
             }
         }
+        const needsSyncAuth = !auth.hasSyncSession || meta.needsAuth;
         if (syncNowBtn) {
             syncNowBtn.disabled = syncingNow || !enabled;
             syncNowBtn.textContent = syncingNow
                 ? t('settings.speech_learning.syncing_btn')
                 : t('settings.speech_learning.sync_now_btn');
+            syncNowBtn.className = needsSyncAuth ? 'whisper-btn-secondary' : 'whisper-btn-primary';
+        }
+        if (loginBtn) {
+            loginBtn.disabled = syncingNow;
+            if (auth.hasAoLogin && needsSyncAuth) {
+                loginBtn.textContent = t('settings.speech_learning.login_confirm_btn');
+            } else {
+                loginBtn.textContent = t('settings.speech_learning.login_btn');
+            }
+            loginBtn.className = needsSyncAuth ? 'whisper-btn-primary' : 'whisper-btn-secondary';
+            loginBtn.setAttribute('aria-expanded', String(authFormOpen));
         }
         if (deleteServerBtn) {
             deleteServerBtn.disabled = syncingNow;
             deleteServerBtn.textContent = t('settings.speech_learning.delete_server_btn');
         }
 
-        const showAuthNotice = enabled && (meta.needsAuth || !auth.hasAoLogin);
+        const showAuthNotice = enabled && needsSyncAuth;
         if (authBox) {
             authBox.hidden = !showAuthNotice && !authFormOpen;
         }
         if (authForm) {
             authForm.hidden = !authFormOpen;
         }
+        if (authSubmitBtn) {
+            authSubmitBtn.textContent = enabled
+                ? t('settings.speech_learning.auth_submit_btn')
+                : t('settings.speech_learning.login_btn');
+        }
         if (authUserInput) {
-            authUserInput.placeholder = t('settings.speech_learning.auth_username_placeholder');
+            const userLabel = t('settings.speech_learning.auth_username_placeholder');
+            authUserInput.placeholder = userLabel;
+            authUserInput.setAttribute('aria-label', userLabel);
             if (!authUserInput.value && auth.username) {
                 authUserInput.value = auth.username;
             }
         }
         if (authPassInput) {
-            authPassInput.placeholder = t('settings.speech_learning.auth_password_placeholder');
+            const passLabel = t('settings.speech_learning.auth_password_placeholder');
+            authPassInput.placeholder = passLabel;
+            authPassInput.setAttribute('aria-label', passLabel);
         }
         if (deleteServerConfirmBox) {
             deleteServerConfirmBox.hidden = !serverDeleteConfirmOpen;
@@ -1049,12 +1071,17 @@ export function initSpeechLearningSettingsUI(root = document) {
         });
     }
 
-    if (showAuthFormBtn) {
-        showAuthFormBtn.addEventListener('click', () => {
+    if (loginBtn) {
+        loginBtn.addEventListener('click', () => {
             authFormOpen = !authFormOpen;
+            serverDeleteConfirmOpen = false;
             render();
-            if (authFormOpen && authPassInput) {
-                authPassInput.focus();
+            if (authFormOpen) {
+                if (authUserInput && !authUserInput.value) {
+                    authUserInput.focus();
+                } else if (authPassInput) {
+                    authPassInput.focus();
+                }
             }
         });
     }
@@ -1089,7 +1116,13 @@ export function initSpeechLearningSettingsUI(root = document) {
                 }
                 authFormOpen = false;
                 syncingNow = false;
-                await handleSyncNow({ force: true });
+                if (isSpeechSyncEnabled()) {
+                    await handleSyncNow({ force: true });
+                } else {
+                    const alias = res.sesjon?.kontoAlias || username;
+                    setStatus(t('settings.speech_learning.login_done', { alias }), 'ok');
+                    render();
+                }
             } catch {
                 if (authPassInput) authPassInput.value = '';
                 syncingNow = false;
@@ -1102,6 +1135,7 @@ export function initSpeechLearningSettingsUI(root = document) {
     if (deleteServerBtn) {
         deleteServerBtn.addEventListener('click', () => {
             serverDeleteConfirmOpen = !serverDeleteConfirmOpen;
+            if (serverDeleteConfirmOpen) authFormOpen = false;
             render();
         });
     }

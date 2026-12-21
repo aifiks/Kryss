@@ -326,10 +326,11 @@ def _sorter_par(par_liste):
     )
 
 
-def berekn_etag(par_liste, *, since_ts=None):
+def berekn_etag(par_liste, *, since_ts=None, active_count=None):
     """Deterministisk sterk ETag for sortert resultatsett."""
     grunnlag = {
         'since': round(float(since_ts), 3) if since_ts is not None else None,
+        'activeCount': int(active_count) if active_count is not None else None,
         'pairs': par_liste,
     }
     payload = json.dumps(grunnlag, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8')
@@ -368,6 +369,7 @@ class TaleTekstparLager:
                     count INTEGER NOT NULL DEFAULT 1,
                     updated_at REAL NOT NULL,
                     deleted_at REAL,
+                    synced_at REAL NOT NULL DEFAULT 0,
                     PRIMARY KEY (eier, raw_key, taxon_group)
                 );
                 CREATE INDEX IF NOT EXISTS idx_tale_tekstpar_eier_updated
@@ -375,6 +377,22 @@ class TaleTekstparLager:
                 CREATE INDEX IF NOT EXISTS idx_tale_tekstpar_deleted
                     ON tale_tekstpar(deleted_at);
             """)
+            # Migrering for eksisterande databasar utan synced_at-kolonne:
+            # eksisterande rader får gjeldande servertid slik at einingar med eldre
+            # since-peikar fangar opp tekstpar som tidlegare vart hoppa over.
+            kolonnar = {
+                rad['name'] for rad in conn.execute('PRAGMA table_info(tale_tekstpar)').fetchall()
+            }
+            if 'synced_at' not in kolonnar:
+                conn.execute('ALTER TABLE tale_tekstpar ADD COLUMN synced_at REAL NOT NULL DEFAULT 0')
+            migrasjon_ts = round(time.time(), 3)
+            conn.execute(
+                'UPDATE tale_tekstpar SET synced_at = ? WHERE synced_at IS NULL OR synced_at <= 0',
+                (migrasjon_ts,),
+            )
+            conn.execute(
+                'CREATE INDEX IF NOT EXISTS idx_tale_tekstpar_eier_synced ON tale_tekstpar(eier, synced_at)'
+            )
 
     def _rydd_i_transaksjon(self, conn, naa):
         grense = float(naa) - float(self.tombstone_ttl_seconds)
@@ -383,6 +401,14 @@ class TaleTekstparLager:
             (grense,),
         )
         return cursor.rowcount
+
+    def _maks_synced_at(self, conn, eier):
+        rad = conn.execute(
+            'SELECT MAX(synced_at) FROM tale_tekstpar WHERE eier = ?',
+            (eier,),
+        ).fetchone()
+        verdi = rad[0] if rad is not None else None
+        return float(verdi) if verdi is not None else 0.0
 
     def rydd_gamle_tombstones(self, *, naa=None):
         naa_ts = float(time.time() if naa is None else naa)
@@ -397,7 +423,7 @@ class TaleTekstparLager:
                 SELECT raw_key, taxon_group, species_name, species_display_name,
                        taxon_id, count, updated_at, deleted_at
                 FROM tale_tekstpar
-                WHERE eier = ? AND updated_at > ?
+                WHERE eier = ? AND synced_at > ?
                 ORDER BY raw_key COLLATE NOCASE ASC, taxon_group ASC, species_name COLLATE NOCASE ASC
                 """,
                 (eier, float(since_ts)),
@@ -423,17 +449,19 @@ class TaleTekstparLager:
 
     def hent_liste(self, eier, *, since=None, naa=None):
         """Hent sortert liste av tekstpar (og tombstones) for `eier` med ETag."""
-        naa_ts = float(time.time() if naa is None else naa)
+        naa_ts = round(float(time.time() if naa is None else naa), 3)
         since_ts = parse_tidsstempel(since, tillat_none=True) if since not in (None, '') else None
         with self._tilkobling() as conn:
             par = self._hent_rader(conn, eier, since_ts=since_ts)
             aktive = self._tell_aktive(conn, eier)
-        etag = berekn_etag(par, since_ts=since_ts)
+            maks_synced = self._maks_synced_at(conn, eier)
+        etag = berekn_etag(par, since_ts=since_ts, active_count=aktive)
+        server_ts = max(naa_ts, maks_synced)
         return {
             'pairs': par,
             'activeCount': aktive,
             'since': formater_iso(since_ts) if since_ts is not None else None,
-            'serverTime': formater_iso(naa_ts),
+            'serverTime': formater_iso(server_ts),
             'etag': etag,
         }
 
@@ -506,20 +534,24 @@ class TaleTekstparLager:
             if eksisterande_aktive + delta_aktive > self.max_active_pairs:
                 raise KvoteOverskride(self.max_active_pairs)
 
+            prev_maks_synced = self._maks_synced_at(conn, eier)
+            skrive_ts = round(max(naa_ts, prev_maks_synced + 0.001), 3) if planlagde else max(naa_ts, prev_maks_synced)
+
             for inn in planlagde:
                 conn.execute(
                     """
                     INSERT INTO tale_tekstpar
                         (eier, raw_key, taxon_group, species_name, species_display_name,
-                         taxon_id, count, updated_at, deleted_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                         taxon_id, count, updated_at, deleted_at, synced_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(eier, raw_key, taxon_group) DO UPDATE SET
                         species_name = excluded.species_name,
                         species_display_name = excluded.species_display_name,
                         taxon_id = excluded.taxon_id,
                         count = excluded.count,
                         updated_at = excluded.updated_at,
-                        deleted_at = excluded.deleted_at
+                        deleted_at = excluded.deleted_at,
+                        synced_at = excluded.synced_at
                     """,
                     (
                         eier,
@@ -531,6 +563,7 @@ class TaleTekstparLager:
                         inn['count'],
                         inn['updated_at'],
                         inn['deleted_at'],
+                        skrive_ts,
                     ),
                 )
                 akseptert += 1
@@ -558,7 +591,7 @@ class TaleTekstparLager:
             par = self._hent_rader(conn, eier, since_ts=since_ts)
             aktive = self._tell_aktive(conn, eier)
 
-        etag = berekn_etag(par, since_ts=since_ts)
+        etag = berekn_etag(par, since_ts=since_ts, active_count=aktive)
         return {
             'ok': True,
             'pairs': par,
@@ -566,7 +599,7 @@ class TaleTekstparLager:
             'accepted': akseptert,
             'skippedOlder': hoppa_over_eldre,
             'since': formater_iso(since_ts) if since_ts is not None else None,
-            'serverTime': formater_iso(naa_ts),
+            'serverTime': formater_iso(skrive_ts),
             'etag': etag,
         }
 

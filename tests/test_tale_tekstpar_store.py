@@ -167,41 +167,103 @@ def test_tombstone_opprydding_etter_180_dagar(tmp_path):
 
 def test_kvote_etag_since_og_brukarisolasjon(tmp_path):
     lager = _lager(tmp_path, max_active=2)
-    naa = datetime(2026, 6, 1, 12, 0, tzinfo=timezone.utc).timestamp()
+    naa1 = datetime(2026, 6, 1, 12, 0, tzinfo=timezone.utc).timestamp()
+    naa2 = naa1 + 60
     t1 = '2026-06-01T10:00:00.000Z'
     t2 = '2026-06-01T11:00:00.000Z'
 
     res1 = lager.synkroniser('ao:1', [
         {'rawNormalized': 'par ein', 'speciesName': 'Havørn', 'taxonGroup': '8', 'updatedAt': t1},
         {'rawNormalized': 'par to', 'speciesName': 'Kråke', 'taxonGroup': '8', 'updatedAt': t1},
-    ], naa=naa)
+    ], naa=naa1)
     etag1 = res1['etag']
-    assert etag1 == berekn_etag(res1['pairs'])
+    assert etag1 == berekn_etag(res1['pairs'], active_count=2)
 
     # Tredje aktive par skal utløysa kvote-feil
     with pytest.raises(KvoteOverskride) as err:
         lager.synkroniser('ao:1', [
             {'rawNormalized': 'par tre', 'speciesName': 'Tjeld', 'taxonGroup': '8', 'updatedAt': t2},
-        ], naa=naa)
+        ], naa=naa2)
     assert err.value.kode == 'quota_exceeded'
 
     # Sletting av eit eksisterande par er alltid lov sjølv når kvota er full
     res_del = lager.synkroniser('ao:1', [
         {'rawNormalized': 'par ein', 'speciesName': 'Havørn', 'taxonGroup': '8', 'updatedAt': t2, 'deletedAt': t2},
-    ], naa=naa)
+    ], naa=naa2)
     assert res_del['etag'] != etag1
 
     # Brukar B ser ikkje brukar A sine data
-    assert lager.hent_liste('ao:2', naa=naa)['pairs'] == []
+    assert lager.hent_liste('ao:2', naa=naa2)['pairs'] == []
 
-    # since-filtrering returnerer berre rader endra etter tidsstempelet
-    delta = lager.hent_liste('ao:1', since=t1, naa=naa)['pairs']
+    # since-filtrering på serverTime returnerer berre rader synkroniserte etter tidlegare synk
+    delta = lager.hent_liste('ao:1', since=res1['serverTime'], naa=naa2)['pairs']
     assert [p['rawNormalized'] for p in delta] == ['par ein']
 
     # slett_alle fjernar berre eigen brukar sine data
     lager.synkroniser('ao:2', [
         {'rawNormalized': 'brukar b par', 'speciesName': 'Elg', 'taxonGroup': '11', 'updatedAt': t2},
-    ], naa=naa)
-    assert lager.slett_alle('ao:1', naa=naa)['deletedCount'] == 2
-    assert lager.hent_liste('ao:1', naa=naa)['pairs'] == []
-    assert len(lager.hent_liste('ao:2', naa=naa)['pairs']) == 1
+    ], naa=naa2)
+    assert lager.slett_alle('ao:1', naa=naa2)['deletedCount'] == 2
+    assert lager.hent_liste('ao:1', naa=naa2)['pairs'] == []
+    assert len(lager.hent_liste('ao:2', naa=naa2)['pairs']) == 1
+
+
+def test_since_fangar_opp_eldre_tekstpar_fra_anna_eining_og_migrering(tmp_path):
+    """Regresjonstest for to einingar (t.d. telefon + iPad):
+    Eining 1 synkroniserer først ved naa1, deretter lastar Eining 2 opp eldre
+    lokale par (med gamal updatedAt) ved naa2 > naa1. Eining 1 må få desse para
+    ved GET ?since=serverTime1 sjølv om updatedAt er eldre enn serverTime1.
+    """
+    lager = _lager(tmp_path)
+    naa1 = datetime(2026, 6, 10, 12, 0, tzinfo=timezone.utc).timestamp()
+    naa2 = naa1 + 300
+    naa3 = naa2 + 60
+
+    # Eining 1 (telefon) lastar opp sine eksisterande par
+    s25 = lager.synkroniser('ao:1', [
+        {'rawNormalized': 'harde ørn', 'speciesName': 'Havørn', 'taxonGroup': '8', 'updatedAt': '2026-06-05T09:00:00.000Z'},
+    ], naa=naa1)
+
+    # Eining 2 (iPad) lastar opp eit eldre lokalt par frå månaden før
+    ipad = lager.synkroniser('ao:1', [
+        {'rawNormalized': 'ipad par', 'speciesName': 'Tjeld', 'taxonGroup': '8', 'updatedAt': '2026-05-01T08:00:00.000Z'},
+    ], naa=naa2)
+    assert [p['rawNormalized'] for p in ipad['pairs']] == ['harde ørn', 'ipad par']
+
+    # Eining 1 (telefon) hentar med ?since=s25['serverTime'] og MÅ få «ipad par»
+    delta_s25 = lager.hent_liste('ao:1', since=s25['serverTime'], naa=naa3)
+    assert [p['rawNormalized'] for p in delta_s25['pairs']] == ['ipad par']
+    assert delta_s25['activeCount'] == 2
+
+    # Migrering frå gammal database utan synced_at-kolonne
+    import sqlite3
+    gammal_db = tmp_path / 'gammal.db'
+    with sqlite3.connect(gammal_db) as conn:
+        conn.execute("""
+            CREATE TABLE tale_tekstpar (
+                eier TEXT NOT NULL,
+                raw_key TEXT NOT NULL,
+                taxon_group TEXT NOT NULL DEFAULT '8',
+                species_name TEXT NOT NULL DEFAULT '',
+                species_display_name TEXT NOT NULL DEFAULT '',
+                taxon_id TEXT,
+                count INTEGER NOT NULL DEFAULT 1,
+                updated_at REAL NOT NULL,
+                deleted_at REAL,
+                PRIMARY KEY (eier, raw_key, taxon_group)
+            )
+        """)
+        conn.execute(
+            """
+            INSERT INTO tale_tekstpar
+                (eier, raw_key, taxon_group, species_name, species_display_name, taxon_id, count, updated_at, deleted_at)
+            VALUES ('ao:1', 'gammal ipad', '8', 'Kråke', 'Kråke', '1003', 1, ?, NULL)
+            """,
+            (datetime(2026, 5, 1, 8, 0, tzinfo=timezone.utc).timestamp(),),
+        )
+
+    migrert = TaleTekstparLager(gammal_db)
+    migrert.init_db()
+    etter_migrering = migrert.hent_liste('ao:1', since='2026-06-01T00:00:00.000Z')
+    assert [p['rawNormalized'] for p in etter_migrering['pairs']] == ['gammal ipad']
+
