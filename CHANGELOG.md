@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.32.0] - 2026-12-21
+### Lagt til
+- **Gallerihakeboks under Tidlegare sende:** Lagt til hakeboksen «Vis galleri» for å visa eller skjula biletgalleriet etter behov.
+### Endra
+- **Biletgalleri i heile søkjeområdet:** Bilete lasta opp til Artsobservasjoner blir no alltid viste for heile datoområdet i søket («Siste X dagar»), på same måte som ved reine datosøk.
+
 ## [0.31.0] - 2026-12-21
 ### Lagt til
 - **Biletzoom under Tidlegare sende:** Lagt til knipezoom og panorering med fingrane på telefon og nettbrett, dobbelttrykk for rask innzooming, og zoomknappar/mushjul i dagsbiletgalleriet.

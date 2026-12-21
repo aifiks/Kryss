@@ -7,6 +7,11 @@ import {
   lagVarselIkonHtml,
   lagVarselBoksHtml,
   byggDagsbildeGalleriListe,
+  GALLERI_SYNLEG_KEY,
+  lesGalleriSynleg,
+  lagreGalleriSynleg,
+  finnFunnMedBildeIder,
+  byggGalleriKontekst,
   nesteGalleriIndeks,
   GALLERI_MIN_ZOOM,
   GALLERI_MAKS_ZOOM,
@@ -206,11 +211,53 @@ describe('sendt-visning: dagsbiletgalleri og kalender i sendt.html', () => {
     expect(nesteGalleriIndeks(0, 1, 0)).toBe(0);
   });
 
-  it('sendt.html har datoveljar på same rad med overskrift, dagsbiletseksjon og gallerimodal', () => {
+  it('lagrar og les brukarvalet for hakeboksen «Vis galleri» (standard: på)', () => {
+    localStorage.clear();
+    expect(lesGalleriSynleg()).toBe(true);
+    lagreGalleriSynleg(false);
+    expect(localStorage.getItem(GALLERI_SYNLEG_KEY)).toBe('0');
+    expect(lesGalleriSynleg()).toBe(false);
+    lagreGalleriSynleg(true);
+    expect(localStorage.getItem(GALLERI_SYNLEG_KEY)).toBe('1');
+    expect(lesGalleriSynleg()).toBe(true);
+    const trasigStorage = {
+      getItem() { throw new Error('blocked'); },
+      setItem() { throw new Error('blocked'); },
+    };
+    expect(lesGalleriSynleg(trasigStorage)).toBe(true);
+    expect(() => lagreGalleriSynleg(false, trasigStorage)).not.toThrow();
+  });
+
+  it('plukkar ut unike funn-ID-ar med bilete og byggjer gallerikontekst for både dato og periode', () => {
+    expect(finnFunnMedBildeIder([
+      { sightingId: 10, hasImage: false },
+      { sightingId: 11, hasImage: true },
+      { sightingId: 11, hasImage: true },
+      { sightingId: null, hasImage: true },
+      { sightingId: 12, hasImage: true },
+    ])).toEqual([11, 12]);
+
+    expect(byggGalleriKontekst({ valgtDato: '2026-05-17', dager: 7 })).toEqual({
+      dato: '2026-05-17',
+      dager: null,
+    });
+    expect(byggGalleriKontekst({ valgtDato: '', dager: '2' })).toEqual({
+      dato: null,
+      dager: 2,
+    });
+    expect(byggGalleriKontekst({ valgtDato: 'ugyldig', dager: null })).toEqual({
+      dato: null,
+      dager: 14,
+    });
+  });
+
+  it('sendt.html har datoveljar på same rad med overskrift, gallerihakeboks, bileteseksjon og gallerimodal', () => {
     const html = readFileSync(resolve(__dirname, '../../public/sendt.html'), 'utf8');
     expect(html).toContain('class="ao-periode-rad"');
     expect(html).toContain('class="ao-dato-etikett"');
     expect(html).toContain('id="ao-dato"');
+    expect(html).toContain('id="ao-vis-galleri"');
+    expect(html).toContain('data-i18n="sendt.show_gallery"');
     expect(html).toContain('id="ao-dagsbilder"');
     expect(html).toContain('id="galleri-modal"');
     expect(html).toContain('id="gm-galleri-spor"');

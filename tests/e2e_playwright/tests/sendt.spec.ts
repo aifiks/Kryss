@@ -593,3 +593,72 @@ test('endre krever artsvalg fra liste ved artsbytte og sender ny taxon_id ved la
   await expect(page.locator('#funn-1 .funn-art')).toContainText(/kjøttmeis/i);
 });
 
+test('viser biletgalleri også ved periodesøk og lar hakeboksen skjula og visa galleriet', async ({ page }) => {
+  let mediaKall = 0;
+  let sisteSightingIds: number[] = [];
+  await page.addInitScript(() => {
+    localStorage.setItem('ao_tokens', JSON.stringify({ loginToken: 'TEST', authCookie: 'TEST' }));
+  });
+  await page.route('**/api/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/ao-my-sightings') {
+      await route.fulfill({ json: { sightings: funn, total: funn.length } });
+    } else if (path === '/api/ao-sighting-media') {
+      mediaKall++;
+      sisteSightingIds = route.request().postDataJSON().sightingIds || [];
+      await route.fulfill({
+        json: {
+          via: 'ao3',
+          images: [
+            {
+              id: 7001,
+              sightingId: 3,
+              thumbUrl: 'https://mobil.artsobservasjoner.no/medialibrary/demo?preset=small',
+              fullUrl: 'https://mobil.artsobservasjoner.no/medialibrary/demo?preset=large',
+              caption: 'Gråhegre i sivkanten',
+            },
+          ],
+        },
+      });
+    } else {
+      await route.fulfill({ json: { count: 0 } });
+    }
+  });
+
+  await page.goto('/sendt.html');
+  await expect(page.locator('#ao-vis-galleri')).toBeChecked();
+  await expect(page.locator('#ao-dagsbilder')).toBeVisible();
+  await expect(page.locator('#ao-dagsbilder .dagsbilder-tittel')).toContainText('Bilder fra siste 2 dager');
+  await expect(page.locator('#ao-dagsbilder .dagsbilde-kort')).toHaveCount(1);
+  expect(mediaKall).toBe(1);
+  expect(sisteSightingIds).toEqual([3]);
+
+  // Åpne lightbox frå periodesøket og sjekk at datoen for biletet blir vist.
+  await page.locator('#ao-dagsbilder .dagsbilde-kort').first().click();
+  await expect(page.locator('#galleri-modal')).toBeVisible();
+  await expect(page.locator('#gm-galleri-tittel')).toContainText('18. november');
+  await expect(page.locator('#gm-galleri-art')).toContainText('Gråhegre');
+  await page.locator('#gm-galleri-lukk').click();
+  await expect(page.locator('#galleri-modal')).toBeHidden();
+
+  // Skjul og vis galleriet att utan nytt nettverkskall.
+  await page.getByLabel('Vis galleri').uncheck();
+  await expect(page.locator('#ao-dagsbilder')).toBeHidden();
+  await page.getByLabel('Vis galleri').check();
+  await expect(page.locator('#ao-dagsbilder')).toBeVisible();
+  expect(mediaKall).toBe(1);
+
+  // Når galleriet er skjult ved nytt periodesøk, skal det ikkje hentast før brukaren slår det på att.
+  await page.getByLabel('Vis galleri').uncheck();
+  await page.locator('#ao-dager').selectOption('7');
+  await expect(page.locator('#ao-oppdater')).toBeEnabled();
+  await expect(page.locator('#ao-dagsbilder')).toBeHidden();
+  expect(mediaKall).toBe(1);
+
+  await page.getByLabel('Vis galleri').check();
+  await expect(page.locator('#ao-dagsbilder')).toBeVisible();
+  await expect(page.locator('#ao-dagsbilder .dagsbilder-tittel')).toContainText('Bilder fra siste 7 dager');
+  expect(mediaKall).toBe(2);
+});
+
+

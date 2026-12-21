@@ -309,6 +309,71 @@ export function byggDagsbildeGalleriListe(images, funnListe) {
   return ut;
 }
 
+export const GALLERI_SYNLEG_KEY = 'sendt_vis_galleri_v1';
+
+/**
+ * Les brukarvalet for om biletgalleriet skal visast (standard: på).
+ * @param {Storage|null} [storage]
+ * @returns {boolean}
+ */
+export function lesGalleriSynleg(storage = typeof localStorage !== 'undefined' ? localStorage : null) {
+  try {
+    if (!storage || typeof storage.getItem !== 'function') return true;
+    return storage.getItem(GALLERI_SYNLEG_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Lagrar brukarvalet for om biletgalleriet skal visast.
+ * @param {boolean} synleg
+ * @param {Storage|null} [storage]
+ */
+export function lagreGalleriSynleg(synleg, storage = typeof localStorage !== 'undefined' ? localStorage : null) {
+  try {
+    if (!storage || typeof storage.setItem !== 'function') return;
+    storage.setItem(GALLERI_SYNLEG_KEY, synleg ? '1' : '0');
+  } catch {
+    // Privat modus eller full lagring skal ikkje hindra brukaren i å skjula galleriet.
+  }
+}
+
+/**
+ * Plukkar ut unike funn-ID-ar som har bilete i gjeldande søkeresultat.
+ * @param {Array<object>} funnListe
+ * @returns {Array<number|string>}
+ */
+export function finnFunnMedBildeIder(funnListe) {
+  const ut = [];
+  const sett = new Set();
+  for (const f of (Array.isArray(funnListe) ? funnListe : [])) {
+    if (!f || !f.hasImage || !f.sightingId) continue;
+    const nokkel = String(f.sightingId);
+    if (sett.has(nokkel)) continue;
+    sett.add(nokkel);
+    ut.push(f.sightingId);
+  }
+  return ut;
+}
+
+/**
+ * Byggjer gallerikontekst for både reine datosøk og periodesøk («Siste X dagar»).
+ * @param {{ valgtDato?: string|null, dager?: number|string|null }} [opts]
+ * @returns {{ dato: string|null, dager: number|null }}
+ */
+export function byggGalleriKontekst({ valgtDato = null, dager = null } = {}) {
+  const dato = typeof valgtDato === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(valgtDato.trim())
+    ? valgtDato.trim()
+    : null;
+  if (dato) return { dato, dager: null };
+  const n = Number(dager);
+  return {
+    dato: null,
+    dager: Number.isFinite(n) && n > 0 ? Math.round(n) : 14,
+  };
+}
+
 /**
  * Rekn ut neste galleriindeks med rundgang i begge retningar.
  * @param {number} gjeldende
