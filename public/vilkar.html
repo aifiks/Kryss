@@ -36,12 +36,12 @@
         <h1>Vilkår og personvern</h1>
         <a href="/" class="back-link">← Tilbake</a>
       </header>
-      <p class="ingress">Sist endret 08.12.2026.</p>
+      <p class="ingress">Sist endret 21.12.2026.</p>
 
       <div class="boks">
         <strong>Kort fortalt:</strong> Appen er gratis og laget på fritiden.
         Observasjonene dine ligger på telefonen din til du selv sender dem til Artsobservasjoner.
-        Serveren lagrer så lite som mulig, og det meste slettes av seg selv.
+        Serveren lagrer så lite som mulig, og midlertidige delinger og overføringer slettes av seg selv.
       </div>
 
       <h2>Hvem står bak</h2>
@@ -69,47 +69,101 @@
 
       <h2>Det som bare ligger på din enhet</h2>
       <p>
-        Observasjonslista, innstillinger, sendt-logg, nedlastede kartområder og AO-innloggingen din
-        lagres i nettleseren på enheten din. Velger du å lagre passordet, lagres det bare der.
-        Serveren bruker det kun til selve innloggingen hos Artsobservasjoner og lagrer det ikke.
-        «Fjern innlogging» på profilsiden sletter det fra enheten.
+        Observasjonslista, innstillinger, sendt-logg, utkastbilder, nedlastede kartområder,
+        offline AO-lokaliteter, mellomlagrede private lokaliteter og AO-meldinger, oversikt over
+        egne delinger (med slettenøkler), lærte talerettinger (når synkronisering er av),
+        eventuell nedlastet talemodell (NB-Whisper) med lokal feilsøkingslogg, og AO-brukernavn
+        og innloggingsnøkler lagres i nettleseren på enheten din.
+      </p>
+      <p>
+        Passordet ditt til Artsobservasjoner lagres <strong>ikke</strong> — verken på serveren
+        eller i appens lagring på enheten. Serveren bruker det kun ved selve innloggingen hos
+        Artsobservasjoner, og feltet tømmes etterpå. «Fjern innlogging» på profilsiden sletter
+        brukernavn og innloggingsnøkler fra enheten.
       </p>
 
       <h2>Det serveren lagrer</h2>
       <ul>
-        <li><strong>Bruksstatistikk:</strong> ved sidebesøk lagres IP-adresse, nettlesertype og en
-            tilfeldig enhets-ID, for å telle hvor mange som bruker appen. Ingen posisjon.
-            Lagres foreløpig uten fast slettetid.</li>
-        <li><strong>Tekniske logger:</strong> IP-adresse og AO-brukernavn eller -ID ved innlogging og feil,
-            brukt til feilsøking. Eldste logg overskrives fortløpende.</li>
-        <li><strong>Tilbakemeldinger:</strong> meldingen, e-post hvis du oppgir den, IP-adresse og
-            nettlesertype. Eieren får et varsel på e-post.</li>
-        <li><strong>Delte lister:</strong> observasjonene du deler, uten koordinater, og navnet du
-            velger. Har du ikke valgt et navn og AO-brukernavnet ditt er en e-postadresse,
-            brukes e-postadressen som navn på delingssiden. Slettes etter 14 dager, eller når du trekker delingen tilbake.</li>
-        <li><strong>Fellestur:</strong> turens navn, medobservatører og observasjoner, uten
-            koordinater. Slettes etter 48 timer.</li>
-        <li><strong>Overføring av arbeidsliste mellom enheter:</strong> en kopi av lista. Slettes
-            etter sju døgn, eller når du sletter den.</li>
-        <li><strong>Medobservatører:</strong> en sikkerhetskopi av lista din, knyttet til
-            AO-brukernavnet, slik at den ikke forsvinner ved ny installasjon.</li>
-        <li><strong>Varsler:</strong> en adresse fra nettleserens varseltjeneste, hvis du slår på
-            varsler. Slettes når du slår dem av.</li>
-        <li><strong>AO-sesjonen:</strong> innloggingsnøkkelen fra Artsobservasjoner brukes av
-            serveren for å sende og hente på dine vegne.</li>
+        <li><strong>Bruksstatistikk:</strong> ved sidebesøk lagres IP-adresse, nettlesertype
+            (User-Agent, operativsystem og enhetstype) og en tilfeldig enhets-ID lagret i en
+            informasjonskapsel (<code>device_id</code>, to års levetid), for å telle hvor mange
+            som bruker appen. Ingen posisjon. I tillegg telles anonyme eksport- og bildehendelser
+            (kun hendelsestype og tidspunkt, uten IP eller enhets-ID). Lagres foreløpig uten fast
+            slettetid.</li>
+        <li><strong>Tekniske logger:</strong> IP-adresse og AO-brukernavn eller -ID ved innlogging
+            og feil, og lokalitetsnavn med koordinater når du oppretter en ny AO-lokalitet, brukt
+            til feilsøking. Eldste logg overskrives fortløpende.</li>
+        <li><strong>Tilbakemeldinger:</strong> meldingen, e-post hvis du oppgir den,
+            sakstype/saksnummer, app-versjon, IP-adresse og nettleser-/enhetsinfo. Eieren kan få
+            et varsel på e-post. Lagres foreløpig uten fast slettetid.</li>
+        <li><strong>Delte lister:</strong> observasjonene du deler (uten koordinater og uten
+            skjulte funn), eventuelle utvalgte nedskalerte bilder (uten EXIF-metadata), en
+            visningsteller og navnet du velger. Har du ikke valgt et navn og AO-brukernavnet ditt
+            er en e-postadresse, brukes e-postadressen som navn på delingssiden. Utløper etter
+            14 dager (eller når du trekker delingen tilbake), og slettes fra databasen ved
+            opprydding etter utløp.</li>
+        <li><strong>Fellestur:</strong> turens navn, medobservatører og observasjoner (uten
+            koordinater, men inkludert hvem som registrerte funnet og eventuelle kommentarer eller
+            skjul-til-dato). Utløper etter 48 timer og slettes ved opprydding. Hvis deling mot
+            eksterne feltapper (som Enkel-AO / Feltlogg) er aktivert på serveren, kan funnene
+            (uten privat kommentar og skjul-til-dato) videresendes automatisk, og hendelses-ID og
+            turkode lagres da i 7 dager for å unngå duplikater.</li>
+        <li><strong>Overføring av arbeidsliste mellom enheter:</strong> en kopi av lista
+            (inkludert koordinater, nye lokalitetsutkast, private kommentarer, skjul-til-dato og
+            bilder), enhetsnavn, duplikatkvitteringer og en 24-timers innloggingssesjon knyttet
+            til AO-kontoen. Kopi og kvitteringer slettes etter sju døgn, eller når du sletter
+            kopien.</li>
+        <li><strong>Medobservatører:</strong> en sikkerhetskopi av lista di, knyttet til
+            AO-brukernavnet, slik at den ikke forsvinner ved ny installasjon. Lagres uten fast
+            slettetid til du tømmer lista eller ber om sletting.</li>
+        <li><strong>Lærte tale-tekstpar (valgfritt):</strong> hvis du slår på synkronisering i
+            innstillingene, lagres dine egne talerettinger (taletekst til artsnavn, artsgruppe og
+            antall) knyttet til AO-kontoen. Slettede oppføringer beholder en slettemarkør i 180
+            dager for synkronisering mellom enheter, med mindre du velger «Slett alle fra
+            server».</li>
+        <li><strong>Varsler:</strong> en adresse og krypteringsnøkler fra nettleserens
+            varseltjeneste, pluss hvilke varseltema du har valgt, hvis du slår på varsler. Slettes
+            når du slår dem av.</li>
+        <li><strong>AO-sesjonen og meldingsvakt:</strong> ved vanlig bruk sendes
+            innloggingsnøkkelen fra Artsobservasjoner bare gjennom serveren for å sende og hente
+            på dine vegne, uten å lagres på disk. Slår du på <strong>«Meldinger fra
+            Artsobservasjoner» (meldingsvakt)</strong> under Varsler, lagrer serveren derimot en
+            egen AO-sesjon knyttet til kontoen din i databasen for å kunne sjekke uleste meldinger
+            i bakgrunnen (to ganger i timen mellom kl. 06 og 23). Denne slettes når du slår av
+            meldingsvakt på alle enheter.</li>
       </ul>
       <p>Posisjonen din sendes til serveren for å finne stedsnavn og lokaliteter i nærheten,
-        men lagres ikke.</p>
+        men lagres ikke fra selve oppslaget (bortsett fra hvis du overfører en arbeidsliste med
+        koordinater eller oppretter en ny AO-lokalitet, se over).</p>
 
       <h2>Andre tjenester appen bruker</h2>
       <ul>
-        <li><strong>Artsobservasjoner.no:</strong> innlogging, lokaliteter, arter og innsending.</li>
-        <li><strong>OpenStreetMap og Kartverket:</strong> kartbilder hentes direkte fra dem, og
-            stedsnavn slås opp hos OpenStreetMap via serveren.</li>
-        <li><strong>Google Gemini:</strong> brukes kun dersom du benytter talekommandoer (mikrofonen)
-            til å tolke tale til lokasjon eller observasjon.</li>
-        <li><strong>unpkg og cdnjs:</strong> leverer kartbiblioteket.</li>
-        <li><strong>E-postvarsling:</strong> kan brukes for å varsle eieren om nye tilbakemeldinger.</li>
+        <li><strong>Cloudflare:</strong> all trafikk mellom enheten din og Kryss går gjennom
+            Cloudflare.</li>
+        <li><strong>Artsobservasjoner.no og Artsdatabanken:</strong> innlogging, lokaliteter,
+            arter, meldinger og innsending mot både AO2 (<code>www.artsobservasjoner.no</code>) og
+            AO3 (<code>mobil.artsobservasjoner.no</code> og
+            <code>login.artsobservasjoner.no</code>), med Artsdatabankens Artskart som reserve ved
+            artssøk.</li>
+        <li><strong>OpenStreetMap og Kartverket (Geonorge):</strong> kartbilder hentes direkte fra
+            dem, og stedsnavn slås opp hos både OpenStreetMap og Kartverket/Geonorge via
+            serveren.</li>
+        <li><strong>Talegjenkjenning (Hugging Face, jsDelivr og nettleseren):</strong> hvis du
+            slår på lokal talegjenkjenning, lastes NB-Whisper-modellen og tilhørende programvare
+            ned til nettleseren din fra Hugging Face og jsDelivr, og selve talen behandles lokalt
+            på enheten. Bruker du mikrofonen uten nedlastet modell, brukes nettleserens innebygde
+            talegjenkjenning, som kan sende lyd til leverandøren av nettleseren eller
+            operativsystemet (Google, Apple eller Microsoft).</li>
+        <li><strong>unpkg, cdnjs og GitHub:</strong> leverer kartbiblioteket og fargede
+            kartmarkører.</li>
+        <li><strong>Push-tjenester i nettleseren (Google, Apple, Mozilla eller Microsoft):</strong>
+            hvis du slår på varsler, sendes push-meldingene gjennom varseltjenesten til
+            nettleseren din.</li>
+        <li><strong>Eksterne feltapper ved fellestur:</strong> dersom serveren er koblet opp mot
+            eksterne feltapper (for eksempel Enkel-AO / Feltlogg), kan fellestur-funn utveksles
+            med dem.</li>
+        <li><strong>E-postvarsling (for eksempel SMTP2GO eller Resend):</strong> kan brukes for å
+            varsle eieren om nye tilbakemeldinger.</li>
       </ul>
 
       <h2>Dine rettigheter</h2>
@@ -134,12 +188,12 @@
         <h1>Vilkår og personvern</h1>
         <a href="/" class="back-link">← Attende</a>
       </header>
-      <p class="ingress">Sist endra 08.12.2026.</p>
+      <p class="ingress">Sist endra 21.12.2026.</p>
 
       <div class="boks">
         <strong>Kort fortalt:</strong> Appen er gratis og laga på fritida.
         Observasjonane dine ligg på telefonen din til du sjølv sender dei til Artsobservasjoner.
-        Serveren lagrar så lite som mogleg, og det meste vert sletta av seg sjølv.
+        Serveren lagrar så lite som mogleg, og mellombels delingar og overføringar blir sletta av seg sjølve.
       </div>
 
       <h2>Kven står bak</h2>
@@ -167,47 +221,101 @@
 
       <h2>Det som berre ligg på di eining</h2>
       <p>
-        Observasjonslista, innstillingar, sendt-logg, nedlasta kartområde og AO-innlogginga di
-        vert lagra i nettlesaren på eininga di. Vel du å lagra passordet, vert det berre lagra der.
-        Serveren brukar det berre til sjølve innlogginga hjå Artsobservasjoner og lagrar det ikkje.
-        «Fjern innlogging» på profilsida slettar det frå eininga.
+        Observasjonslista, innstillingar, sendt-logg, utkastbilete, nedlasta kartområde,
+        offline AO-lokalitetar, mellomlagra private lokalitetar og AO-meldingar, oversikt over
+        eigne delingar (med slettenøklar), lærte talerettingar (når synkronisering er av),
+        eventuell nedlasta talemodell (NB-Whisper) med lokal feilsøkingslogg, og AO-brukarnamn
+        og innloggingsnøklar blir lagra i nettlesaren på eininga di.
+      </p>
+      <p>
+        Passordet ditt til Artsobservasjoner blir <strong>ikkje</strong> lagra — korkje på
+        serveren eller i appen si lagring på eininga. Serveren bruker det berre ved sjølve
+        innlogginga hjå Artsobservasjoner, og feltet blir tømt etterpå. «Fjern innlogging» på
+        profilsida slettar brukarnamn og innloggingsnøklar frå eininga.
       </p>
 
       <h2>Det serveren lagrar</h2>
       <ul>
-        <li><strong>Bruksstatistikk:</strong> ved sidebesøk vert IP-adresse, nettlesartype og ein
-            tilfeldig einings-ID lagra, for å telja kor mange som brukar appen. Ingen posisjon.
-            Vert førebels lagra utan fast slettetid.</li>
-        <li><strong>Tekniske loggar:</strong> IP-adresse og AO-brukarnamn eller -ID ved innlogging og feil,
-            nytta til feilsøking. Eldste logg vert overskriven fortløpande.</li>
-        <li><strong>Tilbakemeldingar:</strong> meldinga, e-post om du oppgjev han, IP-adresse og
-            nettlesartype. Eigaren får eit varsel på e-post.</li>
-        <li><strong>Delte lister:</strong> observasjonane du deler, utan koordinatar, og namnet du
-            vel. Har du ikkje valt eit namn og AO-brukarnamnet ditt er ei e-postadresse,
-            vert e-postadressa nytta som namn på delingssida. Vert sletta etter 14 dagar, eller når du trekkjer delinga attende.</li>
-        <li><strong>Fellestur:</strong> namnet på turen, medobservatørar og observasjonar, utan
-            koordinatar. Vert sletta etter 48 timar.</li>
-        <li><strong>Overføring av arbeidsliste mellom einingar:</strong> ein kopi av lista. Vert sletta
-            etter sju døgn, eller når du slettar han.</li>
+        <li><strong>Bruksstatistikk:</strong> ved sidebesøk blir IP-adresse, nettlesartype
+            (User-Agent, operativsystem og einingstype) og ein tilfeldig einings-ID lagra i ein
+            informasjonskapsel (<code>device_id</code>, to års levetid), for å telja kor mange
+            som bruker appen. Ingen posisjon. I tillegg blir anonyme eksport- og biletehendingar
+            talde (berre hendingstype og tidspunkt, utan IP eller einings-ID). Blir førebels lagra
+            utan fast slettetid.</li>
+        <li><strong>Tekniske loggar:</strong> IP-adresse og AO-brukarnamn eller -ID ved innlogging
+            og feil, og lokalitetsnamn med koordinatar når du opprettar ein ny AO-lokalitet, brukt
+            til feilsøking. Eldste logg blir overskriven fortløpande.</li>
+        <li><strong>Tilbakemeldingar:</strong> meldinga, e-post om du oppgir han,
+            sakstype/saksnummer, app-versjon, IP-adresse og nettlesar-/einingsinfo. Eigaren kan få
+            eit varsel på e-post. Blir førebels lagra utan fast slettetid.</li>
+        <li><strong>Delte lister:</strong> observasjonane du deler (utan koordinatar og utan
+            skjulte funn), eventuelle utvalde nedskalerte bilete (utan EXIF-metadata), ein
+            visingsteljar og namnet du vel. Har du ikkje valt eit namn og AO-brukarnamnet ditt er
+            ei e-postadresse, blir e-postadressa brukt som namn på delingssida. Går ut etter 14
+            dagar (eller når du trekkjer delinga attende), og blir sletta frå databasen ved
+            opprydding etter utløp.</li>
+        <li><strong>Fellestur:</strong> namnet på turen, medobservatørar og observasjonar (utan
+            koordinatar, men inkludert kven som registrerte funnet og eventuelle kommentarar eller
+            skjul-til-dato). Går ut etter 48 timar og blir sletta ved opprydding. Om deling mot
+            eksterne feltappar (som Enkel-AO / Feltlogg) er aktivert på serveren, kan funna (utan
+            privat kommentar og skjul-til-dato) bli vidaresende automatisk, og hendings-ID og
+            turkode blir då lagra i 7 dagar for å unngå duplikat.</li>
+        <li><strong>Overføring av arbeidsliste mellom einingar:</strong> ein kopi av lista
+            (inkludert koordinatar, nye lokalitetsutkast, private kommentarar, skjul-til-dato og
+            bilete), einingsnamn, duplikatkvitteringar og ei 24-timars innloggingssesjon knytt til
+            AO-kontoen. Kopi og kvitteringar blir sletta etter sju døgn, eller når du slettar
+            kopien.</li>
         <li><strong>Medobservatørar:</strong> ein tryggingskopi av lista di, knytt til
-            AO-brukarnamnet, slik at ho ikkje forsvinn ved ny installasjon.</li>
-        <li><strong>Varsel:</strong> ei adresse frå varseltenesta i nettlesaren, om du slår på
-            varsel. Vert sletta når du slår dei av.</li>
-        <li><strong>AO-sesjonen:</strong> innloggingsnøkkelen frå Artsobservasjoner vert nytta av
-            serveren til å senda og henta på dine vegner.</li>
+            AO-brukarnamnet, slik at ho ikkje forsvinn ved ny installasjon. Blir lagra utan fast
+            slettetid til du tømer lista eller ber om sletting.</li>
+        <li><strong>Lærte tale-tekstpar (valfritt):</strong> om du slår på synkronisering i
+            innstillingane, blir dine eigne talerettingar (taletekst til artsnamn, artsgruppe og
+            antal) lagra knytt til AO-kontoen. Sletta oppføringar beheld ein slettemarkør i 180
+            dagar for synkronisering mellom einingar, med mindre du vel «Slett alle frå
+            server».</li>
+        <li><strong>Varsel:</strong> ei adresse og krypteringsnøklar frå varseltenesta i
+            nettlesaren, pluss kva varseltema du har valt, om du slår på varsel. Blir sletta når
+            du slår dei av.</li>
+        <li><strong>AO-sesjonen og meldingsvakt:</strong> ved vanleg bruk blir
+            innloggingsnøkkelen frå Artsobservasjoner berre send gjennom serveren for å senda og
+            henta på dine vegner, utan å bli lagra på disk. Slår du på <strong>«Meldingar frå
+            Artsobservasjoner» (meldingsvakt)</strong> under Varsel, lagrar serveren derimot ein
+            eigen AO-sesjon knytt til kontoen din i databasen for å kunna sjekka uleste meldingar
+            i bakgrunnen (to gonger i timen mellom kl. 06 og 23). Denne blir sletta når du slår av
+            meldingsvakt på alle einingar.</li>
       </ul>
-      <p>Posisjonen din vert send til serveren for å finna stadnamn og lokalitetar i nærleiken,
-        men vert ikkje lagra.</p>
+      <p>Posisjonen din blir send til serveren for å finna stadnamn og lokalitetar i nærleiken,
+        men blir ikkje lagra frå sjølve oppslaget (bortsett frå om du overfører ei arbeidsliste
+        med koordinatar eller opprettar ein ny AO-lokalitet, sjå over).</p>
 
       <h2>Andre tenester appen brukar</h2>
       <ul>
-        <li><strong>Artsobservasjoner.no:</strong> innlogging, lokalitetar, artar og innsending.</li>
-        <li><strong>OpenStreetMap og Kartverket:</strong> kartbilete vert henta direkte frå dei, og
-            stadnamn vert slegne opp hjå OpenStreetMap via serveren.</li>
-        <li><strong>Google Gemini:</strong> vert berre nytta dersom du brukar talekommandoar (mikrofonen)
-            til å tolka tale til lokasjon eller observasjon.</li>
-        <li><strong>unpkg og cdnjs:</strong> leverer kartbiblioteket.</li>
-        <li><strong>E-postvarsling:</strong> kan nyttast til å varsla eigaren om nye tilbakemeldingar.</li>
+        <li><strong>Cloudflare:</strong> all trafikk mellom eininga di og Kryss går gjennom
+            Cloudflare.</li>
+        <li><strong>Artsobservasjoner.no og Artsdatabanken:</strong> innlogging, lokalitetar,
+            artar, meldingar og innsending mot både AO2 (<code>www.artsobservasjoner.no</code>) og
+            AO3 (<code>mobil.artsobservasjoner.no</code> og
+            <code>login.artsobservasjoner.no</code>), med Artsdatabanken sitt Artskart som reserve
+            ved artssøk.</li>
+        <li><strong>OpenStreetMap og Kartverket (Geonorge):</strong> kartbilete blir henta direkte
+            frå dei, og stadnamn blir slegne opp hjå både OpenStreetMap og Kartverket/Geonorge via
+            serveren.</li>
+        <li><strong>Taleattkjenning (Hugging Face, jsDelivr og nettlesaren):</strong> om du slår
+            på lokal taleattkjenning, blir NB-Whisper-modellen og tilhøyrande programvare lasta ned
+            til nettlesaren din frå Hugging Face og jsDelivr, og sjølve talen blir handsama lokalt
+            på eininga. Bruker du mikrofonen utan nedlasta modell, blir den innebygde
+            taleattkjenninga i nettlesaren brukt, som kan senda lyd til leverandøren av nettlesaren
+            eller operativsystemet (Google, Apple eller Microsoft).</li>
+        <li><strong>unpkg, cdnjs og GitHub:</strong> leverer kartbiblioteket og farga
+            kartmarkørar.</li>
+        <li><strong>Push-tenester i nettlesaren (Google, Apple, Mozilla eller Microsoft):</strong>
+            om du slår på varsel, blir push-meldingane sende gjennom varseltenesta til nettlesaren
+            din.</li>
+        <li><strong>Eksterne feltappar ved fellestur:</strong> dersom serveren er kopla opp mot
+            eksterne feltappar (til dømes Enkel-AO / Feltlogg), kan fellestur-funn bli utveksla med
+            dei.</li>
+        <li><strong>E-postvarsling (til dømes SMTP2GO eller Resend):</strong> kan brukast til å
+            varsla eigaren om nye tilbakemeldingar.</li>
       </ul>
 
       <h2>Dine rettar</h2>

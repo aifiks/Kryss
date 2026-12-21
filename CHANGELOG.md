@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.29.3] - 2026-12-21
+### Endra
+- **Vilkår og personvern:** Oppdatert teksten i vilkår- og personvernsida (bokmål og nynorsk) så ho stemmer med faktisk lagring, meldingsvakt, lokal taleattkjenning, tale-tekstpar, fellestur, arbeidsliste-overføring og tredjepartstenester.
+### Retta
+- **Profiltekst:** Retta utdatert tekst om passordlagring på profilsida så ho speglar at passordet ikkje blir lagra.
+
 ## [0.29.2] - 2026-12-21
 ### Retta
 - **Synkronisering mellom fleire einingar:** Retta feil der eldre tale-tekstpar lasta opp frå ei anna eining (t.d. iPad) ikkje kom ned til den første eininga ved neste synkronisering. Serveren sporar no eige synk-tidsstempel per mottak, og klienten avstemmer automatisk ved avvik.

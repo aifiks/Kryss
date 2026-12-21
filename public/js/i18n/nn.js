@@ -484,7 +484,7 @@ export default {
   'settings.allow_unknown_count.label': 'Tillat ukjent antal',
   'settings.allow_unknown_count.desc': 'Viser ein avkryssingsboks «Ukjent antal» rett under antal-feltet, slik at antal-feltet kan stå tomt. Nyttig for gamle funn utan kjent antal, eller automatiske lyttestasjonar. Av som standard.',
   'settings.ao_login.heading': 'AO-innlogging',
-  'settings.ao_login.desc1': 'Logg inn med Artsobservasjoner-kontoen din for å publisera funn direkte frå appen. Brukarnamn og passord vert berre sende vidare til Artsobservasjoner.no — dei vert <strong>aldri</strong> lagra på serveren, berre lokalt i nettlesaren din så du slepp å logga inn kvar gong. Du vel sjølv: lagra passordet for direkte publisering, eller lat det stå tomt og bruk «Kopier &amp; opne AO-import» i staden. Du kan tøma felta kva tid som helst.',
+  'settings.ao_login.desc1': 'Logg inn med Artsobservasjoner-kontoen din for å publisera funn direkte frå appen. Passordet blir berre brukt ved sjølve innlogginga mot Artsobservasjoner.no og blir <strong>aldri</strong> lagra — berre brukarnamn og innloggingsnøklar blir lagra lokalt i nettlesaren din så du slepp å logga inn kvar gong. Du kan òg lata vera å logga inn og bruka «Kopier &amp; opne AO-import» i staden, og du kan fjerna innlogginga kva tid som helst.',
   'settings.ao_login.desc2': 'Har du ikkje AO-brukar? <a href="https://www.artsobservasjoner.no/UserAccount" target="_blank" rel="noopener" style="color:#3b82f6;text-decoration:underline;">Opprett gratis konto på Artsobservasjoner.no ↗</a>',
   'settings.ao_login.username_label': 'Brukarnamn',
   'settings.ao_login.username_placeholder': 'ditt_brukarnamn',
