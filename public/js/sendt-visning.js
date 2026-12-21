@@ -321,3 +321,108 @@ export function nesteGalleriIndeks(gjeldende, delta, lengde) {
   const start = Number.isFinite(gjeldende) ? gjeldende : 0;
   return ((start + delta) % lengde + lengde) % lengde;
 }
+
+export const GALLERI_MIN_ZOOM = 1;
+export const GALLERI_MAKS_ZOOM = 5;
+export const GALLERI_DOBBELTTRYKK_ZOOM = 2.5;
+
+/**
+ * Klemmar zoomfaktor og forskyving innanfor ramma slik at biletet aldri
+ * glir utanfor synsfeltet når me knipezoomar eller panorerer.
+ *
+ * @param {{ scale?: number, tx?: number, ty?: number }} tilstand
+ * @param {{ rammeBredde?: number, rammeHoyde?: number, bildeBredde?: number, bildeHoyde?: number }} [maal]
+ * @returns {{ scale: number, tx: number, ty: number }}
+ */
+export function klemGalleriTransform(tilstand, maal = {}) {
+  const raaScale = Number.isFinite(tilstand?.scale) ? tilstand.scale : GALLERI_MIN_ZOOM;
+  const scale = Math.max(GALLERI_MIN_ZOOM, Math.min(GALLERI_MAKS_ZOOM, raaScale));
+  if (scale <= GALLERI_MIN_ZOOM + 0.001) {
+    return { scale: GALLERI_MIN_ZOOM, tx: 0, ty: 0 };
+  }
+  const rammeB = Number.isFinite(maal.rammeBredde) && maal.rammeBredde > 0 ? maal.rammeBredde : 0;
+  const rammeH = Number.isFinite(maal.rammeHoyde) && maal.rammeHoyde > 0 ? maal.rammeHoyde : 0;
+  const bildeB = Number.isFinite(maal.bildeBredde) && maal.bildeBredde > 0 ? maal.bildeBredde : rammeB;
+  const bildeH = Number.isFinite(maal.bildeHoyde) && maal.bildeHoyde > 0 ? maal.bildeHoyde : rammeH;
+  const maksTx = rammeB > 0 ? Math.max(0, (bildeB * scale - rammeB) / 2) : 0;
+  const maksTy = rammeH > 0 ? Math.max(0, (bildeH * scale - rammeH) / 2) : 0;
+  const raaTx = Number.isFinite(tilstand?.tx) ? tilstand.tx : 0;
+  const raaTy = Number.isFinite(tilstand?.ty) ? tilstand.ty : 0;
+  return {
+    scale,
+    tx: Math.max(-maksTx, Math.min(maksTx, raaTx)),
+    ty: Math.max(-maksTy, Math.min(maksTy, raaTy)),
+  };
+}
+
+/**
+ * Reknar ut ny zoom- og panoreringsposisjon rundt eit fokuspunkt (målt frå
+ * midten av biletramma), t.d. ved dobbelttrykk, mushjul eller +/- knappar.
+ *
+ * @param {{ scale?: number, tx?: number, ty?: number }} tilstand
+ * @param {number} nyScale
+ * @param {{ x?: number, y?: number }} [fokus]
+ * @param {{ rammeBredde?: number, rammeHoyde?: number, bildeBredde?: number, bildeHoyde?: number }} [maal]
+ * @returns {{ scale: number, tx: number, ty: number }}
+ */
+export function beregnZoomRundtPunkt(tilstand, nyScale, fokus = { x: 0, y: 0 }, maal = {}) {
+  const s0 = Number.isFinite(tilstand?.scale) && tilstand.scale > 0 ? tilstand.scale : GALLERI_MIN_ZOOM;
+  const tx0 = Number.isFinite(tilstand?.tx) ? tilstand.tx : 0;
+  const ty0 = Number.isFinite(tilstand?.ty) ? tilstand.ty : 0;
+  const s1 = Math.max(GALLERI_MIN_ZOOM, Math.min(GALLERI_MAKS_ZOOM, Number(nyScale) || GALLERI_MIN_ZOOM));
+  if (s1 <= GALLERI_MIN_ZOOM + 0.001) {
+    return { scale: GALLERI_MIN_ZOOM, tx: 0, ty: 0 };
+  }
+  const fx = Number.isFinite(fokus?.x) ? fokus.x : 0;
+  const fy = Number.isFinite(fokus?.y) ? fokus.y : 0;
+  const tx1 = fx - ((fx - tx0) / s0) * s1;
+  const ty1 = fy - ((fy - ty0) / s0) * s1;
+  return klemGalleriTransform({ scale: s1, tx: tx1, ty: ty1 }, maal);
+}
+
+/**
+ * Reknar ut ny zoom- og panoreringsposisjon ved tofinger-knipezoom.
+ * Held biletpunktet under startmidtpunktet fast under det nye midtpunktet,
+ * slik at brukaren både kan knipa inn/ut og flytta biletet i same rørsle.
+ *
+ * @param {{ scale?: number, tx?: number, ty?: number }} startTilstand
+ * @param {{ x?: number, y?: number }} startMidt
+ * @param {{ x?: number, y?: number }} noMidt
+ * @param {number} startAvstand
+ * @param {number} noAvstand
+ * @param {{ rammeBredde?: number, rammeHoyde?: number, bildeBredde?: number, bildeHoyde?: number }} [maal]
+ * @returns {{ scale: number, tx: number, ty: number }}
+ */
+export function beregnKnipeTransform(startTilstand, startMidt, noMidt, startAvstand, noAvstand, maal = {}) {
+  if (!Number.isFinite(startAvstand) || startAvstand <= 0) {
+    return klemGalleriTransform(startTilstand, maal);
+  }
+  const s0 = Number.isFinite(startTilstand?.scale) && startTilstand.scale > 0 ? startTilstand.scale : GALLERI_MIN_ZOOM;
+  const tx0 = Number.isFinite(startTilstand?.tx) ? startTilstand.tx : 0;
+  const ty0 = Number.isFinite(startTilstand?.ty) ? startTilstand.ty : 0;
+  const faktor = Number.isFinite(noAvstand) && noAvstand > 0 ? (noAvstand / startAvstand) : 1;
+  const s1 = Math.max(GALLERI_MIN_ZOOM, Math.min(GALLERI_MAKS_ZOOM, s0 * faktor));
+  if (s1 <= GALLERI_MIN_ZOOM + 0.001) {
+    return { scale: GALLERI_MIN_ZOOM, tx: 0, ty: 0 };
+  }
+  const p0x = Number.isFinite(startMidt?.x) ? startMidt.x : 0;
+  const p0y = Number.isFinite(startMidt?.y) ? startMidt.y : 0;
+  const p1x = Number.isFinite(noMidt?.x) ? noMidt.x : p0x;
+  const p1y = Number.isFinite(noMidt?.y) ? noMidt.y : p0y;
+  const tx1 = p1x - ((p0x - tx0) / s0) * s1;
+  const ty1 = p1y - ((p0y - ty0) / s0) * s1;
+  return klemGalleriTransform({ scale: s1, tx: tx1, ty: ty1 }, maal);
+}
+
+/**
+ * Formaterer zoomfaktor for visning på merkelapp (t.d. «2,5×» eller «2×»).
+ * @param {number} scale
+ * @returns {string}
+ */
+export function formaterZoomFaktor(scale) {
+  const s = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  const runda = Math.round(s * 10) / 10;
+  const tekst = Number.isInteger(runda) ? String(runda) : runda.toFixed(1).replace('.', ',');
+  return `${tekst}×`;
+}
+

@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.31.0] - 2026-12-21
+### Lagt til
+- **Biletzoom under Tidlegare sende:** Lagt til knipezoom og panorering med fingrane på telefon og nettbrett, dobbelttrykk for rask innzooming, og zoomknappar/mushjul i dagsbiletgalleriet.
+
 ## [0.30.0] - 2026-12-21
 ### Lagt til
 - **Endra funn (dato og lokalitet):** Lagt til moglegheit for å endra dato og lokalitet direkte i «Endra funn» på «Tidlegare sende».

@@ -8,6 +8,13 @@ import {
   lagVarselBoksHtml,
   byggDagsbildeGalleriListe,
   nesteGalleriIndeks,
+  GALLERI_MIN_ZOOM,
+  GALLERI_MAKS_ZOOM,
+  GALLERI_DOBBELTTRYKK_ZOOM,
+  klemGalleriTransform,
+  beregnZoomRundtPunkt,
+  beregnKnipeTransform,
+  formaterZoomFaktor,
 } from '../../public/js/sendt-visning.js';
 import { setHordalandRulesForTest } from '../../public/js/hordaland-rules.js';
 import { setCachedRarity } from '../../public/js/rarity.js';
@@ -213,5 +220,78 @@ describe('sendt-visning: dagsbiletgalleri og kalender i sendt.html', () => {
     expect(html).toContain('data-varsel-toggle');
     expect(html).toContain('funn-varsel-boks');
     expect(html).toContain('/api/ao-sighting-media');
+    expect(html).toContain('id="gm-galleri-zoom-inn"');
+    expect(html).toContain('id="gm-galleri-zoom-ut"');
+    expect(html).toContain('id="gm-galleri-zoom-nullstill"');
+    expect(html).toContain('touch-action: none');
+    expect(html).toContain('beregnKnipeTransform');
+    expect(html).toContain('gesturestart');
   });
 });
+
+describe('sendt-visning: knipezoom og panorering i dagsbiletgalleriet', () => {
+  const maal = { rammeBredde: 400, rammeHoyde: 300, bildeBredde: 400, bildeHoyde: 250 };
+
+  it('klemmar zoomfaktor mellom 1 og maks og nullstiller panorering ved 1x', () => {
+    expect(klemGalleriTransform({ scale: 0.4, tx: 50, ty: -40 }, maal)).toEqual({
+      scale: GALLERI_MIN_ZOOM,
+      tx: 0,
+      ty: 0,
+    });
+    const overMaks = klemGalleriTransform({ scale: 12, tx: 9999, ty: -9999 }, maal);
+    expect(overMaks.scale).toBe(GALLERI_MAKS_ZOOM);
+    // maksTx = (400*5 - 400)/2 = 800, maksTy = (250*5 - 300)/2 = 475
+    expect(overMaks.tx).toBe(800);
+    expect(overMaks.ty).toBe(-475);
+  });
+
+  it('hindrar vertikal panorering når zooma bilete framleis er lågast innanfor ramma', () => {
+    // 250 * 1.1 = 275 <= 300 → maksTy = 0, medan 400 * 1.1 = 440 → maksTx = 20
+    const res = klemGalleriTransform({ scale: 1.1, tx: 50, ty: 50 }, maal);
+    expect(res.tx).toBeCloseTo(20, 5);
+    expect(res.ty).toBe(0);
+  });
+
+  it('zoomar rundt fokuspunktet ved dobbelttrykk og nullstiller ved 1x', () => {
+    const zooma = beregnZoomRundtPunkt(
+      { scale: 1, tx: 0, ty: 0 },
+      GALLERI_DOBBELTTRYKK_ZOOM,
+      { x: 100, y: 0 },
+      maal,
+    );
+    expect(zooma.scale).toBe(GALLERI_DOBBELTTRYKK_ZOOM);
+    // Punktet x=100 i bilete blir ved 2.5x: tx = 100 - 100*2.5 = -150 (innanfor maksTx=300)
+    expect(zooma.tx).toBeCloseTo(-150, 5);
+    expect(zooma.ty).toBe(0);
+
+    const tilbake = beregnZoomRundtPunkt(zooma, 1, { x: 100, y: 0 }, maal);
+    expect(tilbake).toEqual({ scale: 1, tx: 0, ty: 0 });
+  });
+
+  it('reknar ut tofinger-knipezoom med samtidig forflytting av midtpunktet', () => {
+    const res = beregnKnipeTransform(
+      { scale: 1, tx: 0, ty: 0 },
+      { x: 40, y: 20 },
+      { x: 60, y: 10 },
+      100,
+      200,
+      maal,
+    );
+    expect(res.scale).toBe(2);
+    // tx1 = 60 - 40*2 = -20, ty1 = 10 - 20*2 = -30 (innanfor maksTx=200, maksTy=100)
+    expect(res.tx).toBeCloseTo(-20, 5);
+    expect(res.ty).toBeCloseTo(-30, 5);
+
+    // Ugyldig startavstand skal ikkje gi NaN
+    expect(beregnKnipeTransform({ scale: 2, tx: 10, ty: -10 }, { x: 0, y: 0 }, { x: 0, y: 0 }, 0, 100, maal))
+      .toEqual({ scale: 2, tx: 10, ty: -10 });
+  });
+
+  it('formaterer zoomfaktor med norsk komma', () => {
+    expect(formaterZoomFaktor(1)).toBe('1×');
+    expect(formaterZoomFaktor(2)).toBe('2×');
+    expect(formaterZoomFaktor(2.5)).toBe('2,5×');
+    expect(formaterZoomFaktor(1.34)).toBe('1,3×');
+  });
+});
+

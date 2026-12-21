@@ -436,7 +436,10 @@
       .galleri-bakgrunn { background: rgba(0,0,0,0.88); padding: 12px; }
       .galleri-modal { max-width: 720px; width: 100%; display: flex; flex-direction: column; gap: 10px; }
       .galleri-ramme { position: relative; background: #000; border-radius: 10px; overflow: hidden;
-                       min-height: 220px; height: min(62dvh, 520px); touch-action: pan-y; }
+                       min-height: 220px; height: min(62dvh, 520px); touch-action: none;
+                       user-select: none; -webkit-user-select: none; }
+      .galleri-ramme.er-zooma { cursor: grab; }
+      .galleri-ramme.er-zooma.drar { cursor: grabbing; }
       .galleri-spor { display: flex; width: 300%; height: 100%; transform: translate3d(-33.333333%, 0, 0);
                       will-change: transform; }
       .galleri-spor.glid { transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1); }
@@ -445,16 +448,29 @@
                        overflow: hidden; }
       .galleri-bilde { max-width: 100%; max-height: 100%; width: auto; height: auto;
                        object-fit: contain; display: block; user-select: none;
-                       -webkit-user-drag: none; pointer-events: none; }
+                       -webkit-user-drag: none; pointer-events: none;
+                       transform-origin: center center; will-change: transform; }
+      .galleri-bilde.zoom-glid { transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+      .galleri-zoom-merke { position: absolute; top: 8px; right: 8px; z-index: 3;
+                            min-height: 44px; min-width: 44px; padding: 6px 12px;
+                            border-radius: 999px; border: 1px solid rgba(255,255,255,0.28);
+                            background: rgba(15, 23, 42, 0.78); color: #fff;
+                            font: inherit; font-size: 0.82rem; font-weight: 600;
+                            font-variant-numeric: tabular-nums; cursor: pointer;
+                            backdrop-filter: blur(4px); }
+      .galleri-zoom-merke[hidden] { display: none; }
       @media (prefers-reduced-motion: reduce) {
-        .galleri-spor.glid { transition: none; }
+        .galleri-spor.glid,
+        .galleri-bilde.zoom-glid { transition: none; }
       }
       .galleri-info { display: flex; flex-direction: column; gap: 2px; font-size: 0.88rem; }
       .galleri-art { font-weight: 600; }
       .galleri-detalj { color: var(--muted, #9ca3af); font-size: 0.82rem; }
       .galleri-tekst { font-size: 0.84rem; margin-top: 2px; }
-      .galleri-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-      .galleri-nav .btn-liten { min-width: 44px; min-height: 44px; }
+      .galleri-nav { display: flex; align-items: center; justify-content: space-between;
+                     gap: 6px; flex-wrap: wrap; }
+      .galleri-nav .btn-liten { min-width: 44px; min-height: 44px; padding: 10px 10px; }
+      .galleri-zoom-knappar { display: inline-flex; align-items: center; gap: 4px; }
       .galleri-teller { font-size: 0.85rem; color: var(--muted, #9ca3af); font-variant-numeric: tabular-nums; }
     </style>
   </head>
@@ -711,6 +727,7 @@
               <img id="gm-galleri-bilde-neste" class="galleri-bilde" alt="" referrerpolicy="no-referrer" draggable="false" />
             </div>
           </div>
+          <button type="button" class="galleri-zoom-merke" id="gm-galleri-zoom-nullstill" hidden aria-label="Nullstill zoom" title="Nullstill zoom" data-i18n-attr="aria-label:sendt.gallery_zoom_reset,title:sendt.gallery_zoom_reset"></button>
         </div>
         <div class="galleri-info">
           <div class="galleri-art" id="gm-galleri-art"></div>
@@ -720,6 +737,10 @@
         <div class="galleri-nav">
           <button type="button" class="btn-liten" id="gm-galleri-forrige" aria-label="Forrige bilde" data-i18n-attr="aria-label:sendt.gallery_prev">‹</button>
           <span class="galleri-teller" id="gm-galleri-teller"></span>
+          <span class="galleri-zoom-knappar">
+            <button type="button" class="btn-liten" id="gm-galleri-zoom-ut" aria-label="Zoom ut" title="Zoom ut" data-i18n-attr="aria-label:sendt.gallery_zoom_out,title:sendt.gallery_zoom_out" disabled>−</button>
+            <button type="button" class="btn-liten" id="gm-galleri-zoom-inn" aria-label="Zoom inn" title="Zoom inn" data-i18n-attr="aria-label:sendt.gallery_zoom_in,title:sendt.gallery_zoom_in">+</button>
+          </span>
           <a class="btn-liten" id="gm-galleri-ao" href="#" target="_blank" rel="noopener" hidden>AO ↗</a>
           <button type="button" class="btn-liten" id="gm-galleri-neste" aria-label="Neste bilde" data-i18n-attr="aria-label:sendt.gallery_next">›</button>
         </div>
@@ -761,7 +782,20 @@
       import { initSendtHandlinger, visSentArtNavn, berikFunnMedArtsnavn } from '/js/sendt-handlinger.js';
       import { initCoObserverPicker } from '/js/coobserver-picker.js';
       import { loadHordalandRules } from '/js/hordaland-rules.js';
-      import { finnFunnVarselDetalj, lagVarselIkonHtml, lagVarselBoksHtml, byggDagsbildeGalleriListe, nesteGalleriIndeks } from '/js/sendt-visning.js';
+      import {
+        finnFunnVarselDetalj,
+        lagVarselIkonHtml,
+        lagVarselBoksHtml,
+        byggDagsbildeGalleriListe,
+        nesteGalleriIndeks,
+        GALLERI_MIN_ZOOM,
+        GALLERI_MAKS_ZOOM,
+        GALLERI_DOBBELTTRYKK_ZOOM,
+        klemGalleriTransform,
+        beregnZoomRundtPunkt,
+        beregnKnipeTransform,
+        formaterZoomFaktor,
+      } from '/js/sendt-visning.js';
 
       const MND = ['januar', 'februar', 'mars', 'april', 'mai', 'juni',
         'juli', 'august', 'september', 'oktober', 'november', 'desember'];
@@ -2601,13 +2635,117 @@
       const galleriForrige = document.getElementById('gm-galleri-forrige');
       const galleriNeste = document.getElementById('gm-galleri-neste');
       const galleriRamme = document.getElementById('gm-galleri-ramme');
+      const galleriZoomUt = document.getElementById('gm-galleri-zoom-ut');
+      const galleriZoomInn = document.getElementById('gm-galleri-zoom-inn');
+      const galleriZoomNullstill = document.getElementById('gm-galleri-zoom-nullstill');
       let galleriIndeks = 0;
       let galleriAnimerer = null;
       let galleriSveip = null;
+      let galleriZoom = { scale: GALLERI_MIN_ZOOM, tx: 0, ty: 0 };
+      let galleriKnipe = null;
+      let galleriPan = null;
+      let galleriMusPan = null;
+      let galleriHaddeMusPan = false;
+      let galleriHaddeKnipe = false;
+      let galleriTrykkStart = null;
+      let galleriSisteTrykk = null;
 
       function redusertBevegelse() {
         return typeof window.matchMedia === 'function'
           && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      }
+
+      function erGalleriZooma() {
+        return galleriZoom.scale > GALLERI_MIN_ZOOM + 0.01;
+      }
+
+      function galleriMaal() {
+        return {
+          rammeBredde: galleriRamme?.clientWidth || 0,
+          rammeHoyde: galleriRamme?.clientHeight || 0,
+          bildeBredde: galleriBilde?.offsetWidth || 0,
+          bildeHoyde: galleriBilde?.offsetHeight || 0,
+        };
+      }
+
+      function punktIRamme(clientX, clientY) {
+        const rect = galleriRamme?.getBoundingClientRect();
+        if (!rect || !rect.width || !rect.height) return { x: 0, y: 0 };
+        return {
+          x: clientX - (rect.left + rect.width / 2),
+          y: clientY - (rect.top + rect.height / 2),
+        };
+      }
+
+      function oppdaterGalleriZoomUi(animer = false) {
+        const zooma = erGalleriZooma();
+        if (galleriBilde) {
+          galleriBilde.classList.toggle('zoom-glid', Boolean(animer && !redusertBevegelse()));
+          galleriBilde.style.transform = zooma
+            ? `translate3d(${galleriZoom.tx}px, ${galleriZoom.ty}px, 0) scale(${galleriZoom.scale})`
+            : '';
+        }
+        galleriRamme?.classList.toggle('er-zooma', zooma);
+        if (!zooma) galleriRamme?.classList.remove('drar');
+        if (galleriZoomNullstill) {
+          galleriZoomNullstill.hidden = !zooma;
+          galleriZoomNullstill.textContent = zooma ? `${formaterZoomFaktor(galleriZoom.scale)} ↺` : '';
+        }
+        if (galleriZoomUt) galleriZoomUt.disabled = !zooma;
+        if (galleriZoomInn) galleriZoomInn.disabled = galleriZoom.scale >= GALLERI_MAKS_ZOOM - 0.01;
+      }
+
+      function settGalleriZoom(nyTilstand, animer = false) {
+        galleriZoom = klemGalleriTransform(nyTilstand, galleriMaal());
+        oppdaterGalleriZoomUi(animer);
+      }
+
+      function nullstillGalleriZoom(animer = false) {
+        galleriKnipe = null;
+        galleriPan = null;
+        galleriMusPan = null;
+        galleriZoom = { scale: GALLERI_MIN_ZOOM, tx: 0, ty: 0 };
+        oppdaterGalleriZoomUi(animer);
+      }
+
+      function trinnGalleriZoom(retning, fokus = { x: 0, y: 0 }) {
+        const steg = 1.5;
+        const raaScale = retning > 0 ? galleriZoom.scale * steg : galleriZoom.scale / steg;
+        const maalScale = raaScale < 1.15 ? GALLERI_MIN_ZOOM : raaScale;
+        settGalleriZoom(beregnZoomRundtPunkt(galleriZoom, maalScale, fokus, galleriMaal()), true);
+      }
+
+      function veksleDobbelttrykkZoom(clientX, clientY) {
+        if (erGalleriZooma()) {
+          nullstillGalleriZoom(true);
+        } else {
+          settGalleriZoom(
+            beregnZoomRundtPunkt(galleriZoom, GALLERI_DOBBELTTRYKK_ZOOM, punktIRamme(clientX, clientY), galleriMaal()),
+            true,
+          );
+        }
+      }
+
+      function startGalleriKnipe(touches) {
+        if (galleriAnimerer) avsluttGalleriAnimasjon(true);
+        if (galleriSveip) {
+          galleriSveip = null;
+          nullstillSporPosisjon();
+        }
+        galleriPan = null;
+        galleriTrykkStart = null;
+        galleriSisteTrykk = null;
+        galleriHaddeKnipe = true;
+        galleriRamme?.classList.remove('drar');
+        const t0 = touches[0];
+        const t1 = touches[1];
+        const avstand = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+        const midt = punktIRamme((t0.clientX + t1.clientX) / 2, (t0.clientY + t1.clientY) / 2);
+        galleriKnipe = {
+          startAvstand: Math.max(1, avstand),
+          startMidt: midt,
+          startZoom: { ...galleriZoom },
+        };
       }
 
       function settSporBilde(el, item) {
@@ -2652,6 +2790,7 @@
 
       function skliGalleri(retning, startDx = 0) {
         if (galleriAnimerer) avsluttGalleriAnimasjon(true);
+        if (retning !== 0) nullstillGalleriZoom(false);
         if (retning !== 0 && dagsbilderListe.length <= 1) return;
         const maalIndeks = retning === 0
           ? null
@@ -2679,6 +2818,7 @@
 
       function visGalleriBilde(indeks) {
         if (!dagsbilderListe.length) return;
+        nullstillGalleriZoom(false);
         galleriIndeks = nesteGalleriIndeks(indeks, 0, dagsbilderListe.length);
         const item = dagsbilderListe[galleriIndeks];
         const fleire = dagsbilderListe.length > 1;
@@ -2720,6 +2860,9 @@
         if (!dagsbilderListe.length || !galleriModal) return;
         avsluttGalleriAnimasjon(false);
         galleriSveip = null;
+        galleriHaddeKnipe = false;
+        galleriTrykkStart = null;
+        galleriSisteTrykk = null;
         nullstillSporPosisjon();
         visGalleriBilde(indeks);
         galleriModal.hidden = false;
@@ -2729,6 +2872,10 @@
         if (!galleriModal) return;
         avsluttGalleriAnimasjon(false);
         galleriSveip = null;
+        galleriHaddeKnipe = false;
+        galleriTrykkStart = null;
+        galleriSisteTrykk = null;
+        nullstillGalleriZoom(false);
         nullstillSporPosisjon();
         galleriModal.hidden = true;
         settSporBilde(galleriBildeForrige, null);
@@ -2745,25 +2892,94 @@
       }
       document.getElementById('gm-galleri-lukk')?.addEventListener('click', lukkGalleri);
       galleriModal?.addEventListener('click', (e) => {
+        if (galleriHaddeMusPan) return;
         if (e.target === galleriModal) lukkGalleri();
       });
       galleriForrige?.addEventListener('click', () => skliGalleri(-1));
       galleriNeste?.addEventListener('click', () => skliGalleri(1));
+      galleriZoomInn?.addEventListener('click', () => trinnGalleriZoom(1));
+      galleriZoomUt?.addEventListener('click', () => trinnGalleriZoom(-1));
+      galleriZoomNullstill?.addEventListener('click', () => nullstillGalleriZoom(true));
+
+      // Hindrar at iOS Safari zoomar heile sida når me knipezoomar på biletet
+      galleriRamme?.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+      galleriRamme?.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+
       galleriRamme?.addEventListener('touchstart', (e) => {
-        if (!e.touches || e.touches.length !== 1 || dagsbilderListe.length <= 1) return;
+        if (e.target?.closest?.('button') || !e.touches) return;
+        if (e.touches.length === 2) {
+          e.preventDefault();
+          startGalleriKnipe(e.touches);
+          return;
+        }
+        if (e.touches.length !== 1 || galleriHaddeKnipe) return;
+        const touch = e.touches[0];
+        galleriTrykkStart = { x: touch.clientX, y: touch.clientY, tid: Date.now(), flytta: false };
+        if (erGalleriZooma()) {
+          galleriPan = {
+            startX: touch.clientX,
+            startY: touch.clientY,
+            startTx: galleriZoom.tx,
+            startTy: galleriZoom.ty,
+          };
+          galleriRamme.classList.add('drar');
+          return;
+        }
+        if (dagsbilderListe.length <= 1) return;
         if (galleriAnimerer) avsluttGalleriAnimasjon(true);
         galleriSveip = {
-          startX: e.touches[0].clientX,
-          startY: e.touches[0].clientY,
+          startX: touch.clientX,
+          startY: touch.clientY,
           startTid: Date.now(),
           dx: 0,
           retning: null,
         };
-      }, { passive: true });
+      }, { passive: false });
+
       galleriRamme?.addEventListener('touchmove', (e) => {
-        if (!galleriSveip || !e.touches || e.touches.length !== 1) return;
-        const rawDx = e.touches[0].clientX - galleriSveip.startX;
-        const rawDy = e.touches[0].clientY - galleriSveip.startY;
+        if (!e.touches) return;
+        if (e.touches.length === 2) {
+          e.preventDefault();
+          if (!galleriKnipe) {
+            startGalleriKnipe(e.touches);
+            return;
+          }
+          const t0 = e.touches[0];
+          const t1 = e.touches[1];
+          const avstand = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+          const midt = punktIRamme((t0.clientX + t1.clientX) / 2, (t0.clientY + t1.clientY) / 2);
+          settGalleriZoom(
+            beregnKnipeTransform(
+              galleriKnipe.startZoom,
+              galleriKnipe.startMidt,
+              midt,
+              galleriKnipe.startAvstand,
+              avstand,
+              galleriMaal(),
+            ),
+            false,
+          );
+          return;
+        }
+        if (e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        if (galleriTrykkStart && !galleriTrykkStart.flytta) {
+          if (Math.hypot(touch.clientX - galleriTrykkStart.x, touch.clientY - galleriTrykkStart.y) > 10) {
+            galleriTrykkStart.flytta = true;
+          }
+        }
+        if (galleriPan) {
+          e.preventDefault();
+          settGalleriZoom({
+            scale: galleriZoom.scale,
+            tx: galleriPan.startTx + (touch.clientX - galleriPan.startX),
+            ty: galleriPan.startTy + (touch.clientY - galleriPan.startY),
+          }, false);
+          return;
+        }
+        if (!galleriSveip) return;
+        const rawDx = touch.clientX - galleriSveip.startX;
+        const rawDy = touch.clientY - galleriSveip.startY;
         if (!galleriSveip.retning) {
           if (Math.abs(rawDx) <= 6 && Math.abs(rawDy) <= 6) return;
           galleriSveip.retning = Math.abs(rawDx) >= Math.abs(rawDy) ? 'horisontal' : 'vertikal';
@@ -2776,6 +2992,7 @@
         galleriSpor?.classList.remove('glid');
         settGalleriSporPx(dx);
       }, { passive: false });
+
       function avsluttGalleriSveip(avbrutt = false) {
         if (!galleriSveip) return;
         const { dx, retning, startTid } = galleriSveip;
@@ -2795,12 +3012,134 @@
           skliGalleri(0, dx);
         }
       }
-      galleriRamme?.addEventListener('touchend', () => avsluttGalleriSveip(false), { passive: true });
-      galleriRamme?.addEventListener('touchcancel', () => avsluttGalleriSveip(true), { passive: true });
+
+      galleriRamme?.addEventListener('touchend', (e) => {
+        const att = e.touches ? e.touches.length : 0;
+        if (att === 1 && galleriKnipe) {
+          // Mjuk overgang frå tofinger-knipe til éinfinger-panorering når biletet er zooma inn
+          galleriKnipe = null;
+          if (erGalleriZooma()) {
+            const touch = e.touches[0];
+            galleriPan = {
+              startX: touch.clientX,
+              startY: touch.clientY,
+              startTx: galleriZoom.tx,
+              startTy: galleriZoom.ty,
+            };
+            galleriRamme.classList.add('drar');
+          } else {
+            nullstillGalleriZoom(true);
+          }
+          return;
+        }
+        if (att > 0) return;
+        if (galleriKnipe) {
+          galleriKnipe = null;
+          if (!erGalleriZooma()) nullstillGalleriZoom(true);
+        }
+        if (galleriPan) {
+          galleriPan = null;
+          galleriRamme.classList.remove('drar');
+        }
+        if (galleriSveip) {
+          avsluttGalleriSveip(false);
+        }
+        // Dobbelttrykk på mobil/nettbrett zoomar inn på punktet eller nullstiller
+        if (!galleriHaddeKnipe && galleriTrykkStart && !galleriTrykkStart.flytta) {
+          const no = Date.now();
+          if (no - galleriTrykkStart.tid < 300) {
+            if (galleriSisteTrykk
+                && (no - galleriSisteTrykk.tid) < 320
+                && Math.hypot(galleriTrykkStart.x - galleriSisteTrykk.x, galleriTrykkStart.y - galleriSisteTrykk.y) < 36) {
+              e.preventDefault();
+              galleriSisteTrykk = null;
+              veksleDobbelttrykkZoom(galleriTrykkStart.x, galleriTrykkStart.y);
+            } else {
+              galleriSisteTrykk = { tid: no, x: galleriTrykkStart.x, y: galleriTrykkStart.y };
+            }
+          }
+        }
+        galleriTrykkStart = null;
+        galleriHaddeKnipe = false;
+      }, { passive: false });
+
+      galleriRamme?.addEventListener('touchcancel', () => {
+        galleriKnipe = null;
+        galleriPan = null;
+        galleriTrykkStart = null;
+        galleriHaddeKnipe = false;
+        galleriRamme.classList.remove('drar');
+        avsluttGalleriSveip(true);
+      }, { passive: true });
+
+      // Skrivebordsstøtte: dobbeltklikk, mushjul og dra-panorering når zooma inn
+      galleriRamme?.addEventListener('dblclick', (e) => {
+        if (e.target?.closest?.('button')) return;
+        veksleDobbelttrykkZoom(e.clientX, e.clientY);
+      });
+      galleriRamme?.addEventListener('wheel', (e) => {
+        if (!galleriModal || galleriModal.hidden) return;
+        e.preventDefault();
+        const faktor = Math.exp(-Math.max(-240, Math.min(240, e.deltaY)) * 0.0025);
+        const maalScale = galleriZoom.scale * faktor;
+        settGalleriZoom(
+          beregnZoomRundtPunkt(
+            galleriZoom,
+            maalScale < 1.04 && e.deltaY > 0 ? GALLERI_MIN_ZOOM : maalScale,
+            punktIRamme(e.clientX, e.clientY),
+            galleriMaal(),
+          ),
+          false,
+        );
+      }, { passive: false });
+      galleriRamme?.addEventListener('mousedown', (e) => {
+        if (e.button !== 0 || e.target?.closest?.('button') || !erGalleriZooma()) return;
+        e.preventDefault();
+        galleriMusPan = {
+          startX: e.clientX,
+          startY: e.clientY,
+          startTx: galleriZoom.tx,
+          startTy: galleriZoom.ty,
+        };
+        galleriRamme.classList.add('drar');
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!galleriMusPan) return;
+        const dx = e.clientX - galleriMusPan.startX;
+        const dy = e.clientY - galleriMusPan.startY;
+        if (Math.hypot(dx, dy) > 3) galleriHaddeMusPan = true;
+        settGalleriZoom({
+          scale: galleriZoom.scale,
+          tx: galleriMusPan.startTx + dx,
+          ty: galleriMusPan.startTy + dy,
+        }, false);
+      });
+      window.addEventListener('mouseup', () => {
+        if (!galleriMusPan) return;
+        galleriMusPan = null;
+        galleriRamme?.classList.remove('drar');
+        if (galleriHaddeMusPan) {
+          setTimeout(() => { galleriHaddeMusPan = false; }, 0);
+        }
+      });
+      window.addEventListener('resize', () => {
+        if (!galleriModal || galleriModal.hidden || !erGalleriZooma()) return;
+        settGalleriZoom(galleriZoom, false);
+      });
+
       document.addEventListener('keydown', (e) => {
         if (!galleriModal || galleriModal.hidden) return;
         if (e.key === 'Escape') { lukkGalleri(); }
-        else if (e.key === 'ArrowLeft' && dagsbilderListe.length > 1) {
+        else if (e.key === '+' || e.key === '=') {
+          e.preventDefault();
+          trinnGalleriZoom(1);
+        } else if (e.key === '-' || e.key === '_') {
+          e.preventDefault();
+          trinnGalleriZoom(-1);
+        } else if (e.key === '0') {
+          e.preventDefault();
+          nullstillGalleriZoom(true);
+        } else if (e.key === 'ArrowLeft' && dagsbilderListe.length > 1) {
           skliGalleri(-1);
         } else if (e.key === 'ArrowRight' && dagsbilderListe.length > 1) {
           skliGalleri(1);
