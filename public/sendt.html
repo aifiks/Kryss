@@ -274,7 +274,7 @@
       .em-fast { font-size: 0.8rem; color: var(--muted, #9ca3af); margin: 0 0 14px;
                  padding-top: 10px; border-top: 1px solid var(--border, #334155); }
       .em-rad-par { display: flex; gap: 8px; }
-      .em-rad-par .em-rad { flex: 1; }
+      .em-rad-par .em-rad { flex: 1; min-width: 0; }
 
       /* Artssøk: inputfelt med trefliste under. */
       .em-art-boks { position: relative; }
@@ -291,13 +291,15 @@
       .em-treff .vit { color: var(--muted, #9ca3af); font-size: 0.8rem; font-style: italic; }
       .em-treff .tom { padding: 9px 11px; color: var(--muted, #9ca3af); font-size: 0.85rem; }
 
-      .em-rad input[type="date"] {
+      .em-rad input[type="date"],
+      .em-rad input[type="time"] {
         min-height: 44px; color-scheme: dark; box-sizing: border-box;
         background: var(--felt-search-bg, var(--bg, #0f172a));
         border: 1px solid var(--felt-search-border, var(--border, #334155));
         border-radius: 10px; color: var(--felt-ink, var(--text, #e5e7eb));
       }
-      body.theme-light .em-rad input[type="date"] { color-scheme: light; }
+      body.theme-light .em-rad input[type="date"],
+      body.theme-light .em-rad input[type="time"] { color-scheme: light; }
       .em-sted-sok-rad { display: flex; align-items: center; gap: 6px; }
       .em-sted-sok-rad[hidden] { display: none; }
       .em-sted-sok-rad input { flex: 1; min-width: 0; }
@@ -574,6 +576,17 @@
             <input type="date" id="em-dato" />
           </div>
 
+          <div class="em-rad-par">
+            <div class="em-rad">
+              <label for="em-tid-fra" data-i18n="sendt_actions.time_from">Fra kl.</label>
+              <input type="time" id="em-tid-fra" />
+            </div>
+            <div class="em-rad">
+              <label for="em-tid-til" data-i18n="sendt_actions.time_to">Til kl.</label>
+              <input type="time" id="em-tid-til" />
+            </div>
+          </div>
+
           <div class="em-rad em-art-boks">
             <label for="em-sted" data-i18n="sendt.em_site_label">Lokalitet</label>
             <div class="em-art-valgt" id="em-sted-valgt">
@@ -628,7 +641,7 @@
             </div>
           </div>
 
-          <p class="em-fast" id="em-fast"></p>
+          <p class="em-fast" id="em-fast" hidden></p>
         </div>
 
         <div id="em-kvittering" hidden>
@@ -1657,6 +1670,8 @@
       const emArtValgt = document.getElementById('em-art-valgt');
       const emArtNavn = document.getElementById('em-art-navn');
       const emDato = document.getElementById('em-dato');
+      const emTidFra = document.getElementById('em-tid-fra');
+      const emTidTil = document.getElementById('em-tid-til');
       const emSted = document.getElementById('em-sted');
       const emStedTreff = document.getElementById('em-sted-treff');
       const emStedValgt = document.getElementById('em-sted-valgt');
@@ -1664,6 +1679,38 @@
       const emStedSokRad = document.getElementById('em-sted-sok-rad');
       const emSjelden = document.getElementById('em-sjelden');
       if (emDato) emDato.max = idagIso;
+
+      const erGyldigTid = (s) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(s || '').trim());
+
+      function parseTidsromTekst(raa) {
+        const ren = String(raa || '').replace(/^\s*kl\.\s*/i, '').trim().replace(/[–—]/g, '-');
+        const deler = ren.split(/\s*-\s*/).filter(Boolean);
+        if (deler.length === 1 && erGyldigTid(deler[0])) return { fra: deler[0], til: deler[0] };
+        if (deler.length === 2 && erGyldigTid(deler[0]) && erGyldigTid(deler[1])) {
+          return { fra: deler[0], til: deler[1] };
+        }
+        return { fra: '', til: '' };
+      }
+
+      function formaterTidsrom(fra, til) {
+        if (!fra && !til) return '';
+        if (fra && til && til !== fra) return `${fra}-${til}`;
+        return fra || til;
+      }
+
+      // Når eit funn berre har eitt tidspunkt (eller tomt), følgjer Til kl. med
+      // når brukaren endrar Frå kl. — då slepp ein å endra to felt for eitt klokkeslett.
+      function synkTidTilMedFra() {
+        if (!emOkt) return;
+        const nyFra = String(emTidFra.value || '').trim();
+        const gjeldendeTil = String(emTidTil.value || '').trim();
+        if (!gjeldendeTil || gjeldendeTil === emOkt.forrigeTidFra) {
+          emTidTil.value = nyFra;
+        }
+        emOkt.forrigeTidFra = nyFra;
+      }
+      emTidFra.addEventListener('input', synkTidTilMedFra);
+      emTidFra.addEventListener('change', synkTidTilMedFra);
 
       let artSok = null;        // debounce-timer
       let artSeq = 0;           // race-vakt: bare siste søk får tegne
@@ -2161,11 +2208,19 @@
           : (funn.date && /^\d{4}-\d{2}-\d{2}$/.test(funn.date) ? funn.date : '');
         const opprinneligStedId = String(f0.site_id || funn.siteId || '').trim();
         const opprinneligStedNavn = String(f0.site_name || funn.siteName || '').trim();
+        const f0Fra = erGyldigTid(f0.time_from) ? String(f0.time_from).trim() : '';
+        const f0Til = erGyldigTid(f0.time_to) ? String(f0.time_to).trim() : '';
+        const fallbackTid = (!f0Fra && !f0Til) ? parseTidsromTekst(funn.time) : { fra: '', til: '' };
+        const opprinneligTidFra = f0Fra || fallbackTid.fra;
+        const opprinneligTidTil = f0Til || f0Fra || fallbackTid.til;
         emOkt = {
           id: funn.sightingId, funn: f0,
           opprinneligAntall: f0.quantity, opprinneligAktivitetNavn: f0.activity_navn,
           opprinneligArt: f0.taxon_id, opprinneligArtNavn: visSentArtNavn(funn), opprinneligFunn: funn,
           opprinneligDato,
+          opprinneligTidFra,
+          opprinneligTidTil,
+          forrigeTidFra: opprinneligTidFra,
           opprinneligStedId,
           opprinneligStedNavn,
           opprinneligAlder: f0.age_navn || '', opprinneligKjonn: f0.gender_navn || '',
@@ -2178,6 +2233,8 @@
         emMedobsSok.value = '';
         visValgtArt();
         emDato.value = opprinneligDato;
+        emTidFra.value = opprinneligTidFra;
+        emTidTil.value = opprinneligTidTil;
         visValgtSted();
 
         emAntall.value = f0.quantity || '';
@@ -2218,13 +2275,8 @@
         syncPairGenderOption(emKjonn, emAntall.value, { hintEl: emKjonnParHint });
         emKommentar.value = emOkt.opprinneligKommentar;
 
-        // Klokkeslett vert framleis ikkje endra i enkeltfunn-vindauget.
-        const tidTekst = funn.time || tr('index.common.not_specified');
-        emFast.textContent = tr('sendt.em_fixed_fields', {
-          time: tidTekst,
-          date: f0.dato || '',
-          site: opprinneligStedNavn,
-        });
+        emFast.hidden = true;
+        emFast.textContent = '';
 
         emSkjema.hidden = false;
         emLagre.disabled = false;
@@ -2261,6 +2313,18 @@
           emDato.focus();
           return;
         }
+        let nyTidFra = String(emTidFra.value || '').trim();
+        let nyTidTil = String(emTidTil.value || '').trim();
+        const tidEndret = (nyTidFra !== emOkt.opprinneligTidFra) || (nyTidTil !== emOkt.opprinneligTidTil);
+        if (tidEndret) {
+          if (nyTidFra && !nyTidTil) nyTidTil = nyTidFra;
+          if (!nyTidFra && nyTidTil) nyTidFra = nyTidTil;
+          if (!erGyldigTid(nyTidFra) || !erGyldigTid(nyTidTil) || nyTidTil < nyTidFra) {
+            emSettStatus(tr('sendt_actions.invalid_time'), 'feil');
+            (nyTidFra && nyTidTil && nyTidTil < nyTidFra ? emTidTil : emTidFra).focus();
+            return;
+          }
+        }
         const antall = String(emAntall.value || '').trim();
         if (!antall || Number(antall) < 1) {
           emSettStatus(tr('sendt.count_min_1'), 'feil');
@@ -2279,6 +2343,10 @@
         }
         if (nyDato && nyDato !== emOkt.opprinneligDato) {
           endringer.date = nyDato;
+        }
+        if (tidEndret && (nyTidFra !== emOkt.opprinneligTidFra || nyTidTil !== emOkt.opprinneligTidTil)) {
+          endringer.time_from = nyTidFra;
+          endringer.time_to = nyTidTil;
         }
         if (emOkt.nyttSted && String(emOkt.nyttSted.id) !== String(emOkt.opprinneligStedId)) {
           endringer.site_id = String(emOkt.nyttSted.id);
@@ -2393,6 +2461,10 @@
             const bekreftaDato = ao.UniversalDate ? String(ao.UniversalDate).slice(0, 10) : endringer.date;
             deler.push(formatDato(bekreftaDato));
           }
+          if (endringer.time_from) {
+            const bekreftaTid = formaterTidsrom(endringer.time_from, endringer.time_to);
+            if (bekreftaTid) deler.push(`kl. ${bekreftaTid}`);
+          }
           if (endringer.site_id) {
             const bekreftaSted = ao.SiteName || endringer.site_name || (emOkt.nyttSted && emOkt.nyttSted.navn) || '';
             if (bekreftaSted) deler.push(bekreftaSted);
@@ -2450,6 +2522,13 @@
             funn.date = nyDato;
             patch.date = nyDato;
             maaTegneListePaNytt = true;
+          }
+        }
+        if (endringer.time_from) {
+          const nyTid = formaterTidsrom(endringer.time_from, endringer.time_to);
+          if (nyTid && nyTid !== funn.time) {
+            funn.time = nyTid;
+            patch.time = nyTid;
           }
         }
         if (endringer.site_id) {

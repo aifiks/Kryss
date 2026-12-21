@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.33.0] - 2026-12-21
+### Lagt til
+- **Endra funn (klokkeslett):** Lagt til moglegheit for å endra frå- og til-klokkeslett direkte i «Endra funn» på «Tidlegare sende».
+
 ## [0.32.0] - 2026-12-21
 ### Lagt til
 - **Gallerihakeboks under Tidlegare sende:** Lagt til hakeboksen «Vis galleri» for å visa eller skjula biletgalleriet etter behov.

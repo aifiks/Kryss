@@ -596,3 +596,59 @@ def test_ao3_lagre_funn_endrar_dato_og_lokalitet_og_bekreftar(monkeypatch):
     assert avvik['bekreftet'] is False
 
 
+def test_ao3_lagre_funn_endrar_klokkeslett_ogsaa_utan_end_date(monkeypatch):
+    tilstand = {
+        'id': 9124,
+        'sightingStateType': 'Published',
+        'taxon': {'id': 4617, 'speciesGroupId': 8, 'vernacularName': {'name': 'løvsanger'}, 'scientificName': {'name': 'Phylloscopus trochilus'}},
+        'site': {'id': 300, 'name': 'Melkevika'},
+        'reporter': {'id': 17, 'userAlias': 'rep', 'name': 'Rapportør'},
+        'observers': [{'id': 17, 'userAlias': 'rep', 'name': 'Rapportør'}],
+        'quantity': 1,
+        'activityId': 23,
+        'stageId': None,
+        'genderId': None,
+        'startDate': '2026-12-21T00:00:00Z',
+        'endDate': None,
+        'startTime': None,
+        'endTime': None,
+        'comment': '',
+    }
+    sendt_dto = {}
+
+    def handter(req):
+        p = req.url.path
+        if p == '/core/Sightings/9124' and req.method == 'GET':
+            return httpx.Response(200, json=tilstand)
+        if p == '/core/Sightings/9124/' and req.method == 'PUT':
+            dto = json.loads(req.content)
+            sendt_dto.clear()
+            sendt_dto.update(dto)
+            tilstand['startTime'] = dto['startTime']
+            # AO3 kan returnera endTime=None når startTime == endTime
+            tilstand['endTime'] = None if dto['endTime'] == dto['startTime'] else dto['endTime']
+            tilstand['sightingStateType'] = 'Unpublished'
+            return httpx.Response(200, json=tilstand)
+        if p == '/core/Sightings/Publish' and req.method == 'PUT':
+            tilstand['sightingStateType'] = 'Published'
+            return httpx.Response(200)
+        return httpx.Response(404)
+
+    _mock_klient(monkeypatch, handter)
+    monkeypatch.setattr(ao3_api, '_omvende_verdilister', lambda gid=8: ({23: 'Stasjonær'}, {}, {}))
+    monkeypatch.setattr(ao3_api, '_verdilister', lambda gid=8: ({'stasjonær': 23}, {'': 0}, {'': 0}))
+
+    enkelt = ao3_api.lagre_ao3_funn({'s': 'ok'}, 17, 9124, {'time_from': '09:15', 'time_to': '09:15'})
+    assert enkelt['ok'] is True
+    assert enkelt['bekreftet'] is True
+    assert sendt_dto['startTime'] == '09:15'
+    assert sendt_dto['endTime'] == '09:15'
+    assert enkelt['ao']['FormattedTime'] == '09:15'
+
+    intervall = ao3_api.lagre_ao3_funn({'s': 'ok'}, 17, 9124, {'time_from': '09:15', 'time_to': '11:30'})
+    assert intervall['ok'] is True
+    assert intervall['bekreftet'] is True
+    assert intervall['ao']['FormattedTime'] == '09:15-11:30'
+
+
+

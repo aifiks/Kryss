@@ -1319,7 +1319,9 @@ def lagre_ao3_funn(ao3_cookies, ao3_user_id, sighting_id, endringer, expected_gr
             if 'time_from' in endringer:
                 fra = endringer['time_from']
                 til = endringer['time_to']
-                if 'date' not in endringer and str(detalj.get('startDate') or '')[:10] != str(detalj.get('endDate') or '')[:10]:
+                start_d = _iso_dato_norsk(detalj.get('startDate'))
+                slutt_d = _iso_dato_norsk(detalj.get('endDate')) if detalj.get('endDate') else start_d
+                if 'date' not in endringer and start_d != slutt_d:
                     return {'ok': False, 'error': 'Tidsrom kan berre setjast på funn med same start- og sluttdato.'}
                 dto['startTime'] = fra
                 dto['endTime'] = til
@@ -1404,7 +1406,7 @@ def lagre_ao3_funn(ao3_cookies, ao3_user_id, sighting_id, endringer, expected_gr
             avvik.append(f"Lokalitet: ba om siteId {endringer['site_id']}, AO har {fikk_sid}")
     if 'time_from' in endringer:
         fra_fikk = (etter.get('startTime') or '')[:5]
-        til_fikk = (etter.get('endTime') or '')[:5]
+        til_fikk = (etter.get('endTime') or '')[:5] or fra_fikk
         if (fra_fikk, til_fikk) != (endringer['time_from'], endringer['time_to']):
             avvik.append(f"Tidsrom: ba om {endringer['time_from']}–{endringer['time_to']}, AO har {fra_fikk}–{til_fikk}")
     if medobs_endring is not None:

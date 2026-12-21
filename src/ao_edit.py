@@ -1217,6 +1217,7 @@ def funn_fra_rad(rad):
 
     navn = str(rad.get('SiteName') or '')
     navn = re.sub(r'<[^>]*>', '', navn).strip()
+    tidsrom = _tidsrom_fra_rad(rad)
 
     return {
         'taxon_id': str(rad.get('TaxonId') or ''),
@@ -1231,4 +1232,6 @@ def funn_fra_rad(rad):
         # Kun til VISNING i den lese-only detalje-responsen — bygg_save_body()
         # leser aldri denne, kun endringer.get('quantity').
         'quantity': rad.get('Quantity'),
+        'time_from': tidsrom[0] if tidsrom else None,
+        'time_to': tidsrom[1] if tidsrom else None,
     }

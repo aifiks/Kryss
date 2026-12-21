@@ -225,9 +225,11 @@ describe('sendt.html — bruker visSentArtNavn i visning', () => {
     expect(html).toContain('berikFunnMedArtsnavn(');
   });
 
-  it('har felt for dato og lokalitet i Endra funn og skjuler Attende-knappen når modalen er open', async () => {
+  it('har felt for dato, klokkeslett og lokalitet i Endra funn og skjuler Attende-knappen når modalen er open', async () => {
     const html = readFileSync(resolve(process.cwd(), 'public/sendt.html'), 'utf8');
     expect(html).toContain('id="em-dato"');
+    expect(html).toContain('id="em-tid-fra"');
+    expect(html).toContain('id="em-tid-til"');
     expect(html).toContain('id="em-sted"');
     expect(html).toContain('id="em-sted-bytt"');
     expect(html).toContain('em-modal-apen');
@@ -246,6 +248,9 @@ describe('sendt.html — bruker visSentArtNavn i visning', () => {
       'sendt.em_invalid_date',
       'sendt.em_future_date',
       'sendt.em_fixed_fields',
+      'sendt_actions.time_from',
+      'sendt_actions.time_to',
+      'sendt_actions.invalid_time',
     ];
     for (const key of nyeNoklar) {
       expect(nn[key], `manglar ${key} i nn.js`).toBeTruthy();

@@ -643,7 +643,7 @@
         <div class="quickstart">
           <div class="qs-step">
             <div class="qs-num">1</div>
-            <div><strong>Velg lokalitet på minikartet</strong><span>Minikartet øverst viser nærliggende lokaliteter direkte – trykk på et punkt eller område for å velge det, eller trykk på lokalitetsnavnet midtstilt øverst på kartet for å søke og justere radius.</span></div>
+            <div><strong>Velg lokalitet på minikartet</strong><span>Minikartet øverst viser nærliggende lokaliteter direkte – trykk på et punkt eller område for å velge det, eller trykk på lokalitetsnavnet midtstilt øverst på kartet for å søke og justere radius. Du kan også velge art først og lokalitet etterpå.</span></div>
           </div>
           <div class="qs-step">
             <div class="qs-num">2</div>
@@ -763,7 +763,7 @@
         <p>Trykk på artsgruppe-ikonet øverst til høyre (f.eks. <strong>🦉</strong>) for å velge mellom alle artsgruppene som er rapporterbare på Artsobservasjoner.</p>
         <ul>
           <li><strong>Endre rekkefølge:</strong> Hold inne på en artsgruppe i menyen, dra og slipp for å sortere dem slik du vil.</li>
-          <li><strong>Tilpass…</strong> (nederst i menyen): Her kan du slå på <strong>Flervalg i søk</strong> (viser avkrysningsbokser i menyen slik at du kan søke i flere artsgrupper samtidig) og velge hvilke artsgrupper som skal vises i menyen. Minst én artsgruppe må alltid være synlig.</li>
+          <li><strong>Tilpass…</strong> (nederst i menyen): Her kan du slå på <strong>Flervalg i søk</strong> (viser avkrysningsbokser i menyen slik at du kan søke i flere artsgrupper samtidig – velger du en art fra en annen gruppe, bytter appen automatisk aktiv artsgruppe, skjema og kartvisning) og velge hvilke artsgrupper som skal vises i menyen. Minst én artsgruppe må alltid være synlig.</li>
         </ul>
 
         <h3>Tommeltastatur og talesøk</h3>
@@ -851,7 +851,7 @@
           <li><strong>Kommentar (synlig for alle)</strong></li>
           <li><strong>Avkryssinger:</strong> <strong>Usikker artsbestemming</strong>, <strong>Ikke spontan</strong> (<code>AO2</code>), <strong>Interessant kommentar</strong> (<code>AO2</code>), <strong>Ikke gjenfunnet</strong>, <strong>Ikke funnet</strong> og <strong>Andrehåndsopplysning (ikke observert av deg selv)</strong> (<code>AO2</code>)</li>
           <li><strong>Skjul funn til dato</strong> (datovelger, <code>dd.mm.åååå</code>)</li>
-          <li><strong>Privat kommentar (kun synlig for deg selv)</strong> (<code>AO2</code>)</li>
+          <li><strong>Privat kommentar (kun synlig for deg selv)</strong> (<code>AO2</code> bare hvis du bruker både offentlig og privat kommentar samtidig)</li>
           <li><strong>Prosjekt</strong> (<strong>Søk etter AO-prosjekt</strong>) – i motsetning til de andre feltene <strong>huskes prosjektet til neste funn</strong></li>
           <li><strong>Bilde:</strong> <strong>📷 Velg bilde</strong> eller <strong>📋 Lim inn</strong></li>
         </ul>
@@ -868,9 +868,8 @@
         <h3>Manuell CSV-import</h3>
         <p>Hvis du ikke bruker direkte publisering, kan du kopiere CSV-en og lime inn i AO:</p>
         <ol>
-          <li>Trykk <strong>Kopier &amp; åpne AO3-import</strong></li>
-          <li>Import må gjøres via <strong>www.artsobservasjoner.no</strong>. Har du valgt AO2 får du skrivebordsversjonen, AO3 gir deg mobilversjonen (<strong>mobil.artsobservasjoner.no</strong>)</li>
-          <li>Lim inn hele teksten inkludert overskriftsraden</li>
+          <li>Trykk <strong>Kopier &amp; åpne AO3-import</strong> (åpner import på <strong>mobil.artsobservasjoner.no</strong>) eller <strong>Kopier &amp; åpne AO-import</strong> (åpner klassisk import på <strong>www.artsobservasjoner.no</strong>)</li>
+          <li>Lim inn hele teksten inkludert overskriftsraden på import-siden som åpnes</li>
         </ol>
         <p>Mange lokaliteter har <strong>samme navn</strong> (f.eks. «Byparken»). AO kan velge feil sted.</p>
         <div class="tip">
@@ -880,10 +879,10 @@
         <h2 id="tidligere-sendt">✏️ Tidligere sendt – rette funn, slette og legge til bilder</h2>
         <p><strong>«Tidligere sendt»</strong> har to deler. Øverst ligger <strong>«Mine funn på Artsobservasjoner»</strong>, som hentes rett fra AO. Den er derfor lik på alle enhetene dine: registrerer du med mobilen i felt, finner du de samme funnene igjen på PC-en hjemme. Den tar også med funn du har registrert utenom appen, og overlever at du bytter telefon.</p>
         <p>Lista viser <strong>alt du er med på</strong> – merket med <strong>👤 Egen</strong> for dine egne funn og <strong>👥 Med på</strong> for funn der andre har lagt deg til som observatør. Under lokaliteten står det hvem som rapporterte når det ikke var deg, og alle rader har lenken <strong>AO ↗</strong> rett til funnet hos Artsobservasjoner.</p>
-        <p>Merk at henting og redigering i «Tidligere sendt» krever AO2-innlogging – er du bare logget inn mot AO3, får du lenke videre til «Mine sider» på Artsobservasjoner i stedet.</p>
+        <p>Henting, redigering, sletting, felleshandlinger og bildeopplasting i «Tidligere sendt» fungerer direkte med vanlig <strong>AO3-innlogging</strong> (standard i Kryss) og med <strong>AO2</strong> som reserve.</p>
         <p>Nederst ligger <strong>«Sendt fra denne enheten»</strong> – den lokale kvitteringen for det du har publisert de siste 7 dagene. Den virker uten nett og uten innlogging, og det er herfra du deler funn eller kopierer dem tilbake til arbeidslista.</p>
         <div class="tip">
-          <strong>Filter og dato:</strong> Standard tidsrom er 2 dager. Øverst kan du bytte mellom <strong>Siste 2/7/14/30/60 dager</strong>, bruke datovelgeren <strong>Velg dato</strong> (med <code>✕</code> for å tømme), eller slå på filteret <strong>Bare uten bilde</strong>. Velger du en bestemt dato der funnene har bilder, vises en miniatyrstripe under <strong>Bilder fra valgt dato</strong> – trykk på et bilde for å åpne bildeviseren i fullskjerm (bla med <strong>Forrige bilde</strong> / <strong>Neste bilde</strong> eller sveip).
+          <strong>Filter, dato og galleri:</strong> Standard tidsrom er 2 dager. Øverst kan du bytte mellom <strong>Siste 2/7/14/30/60 dager</strong>, bruke datovelgeren <strong>Velg dato</strong> (med <code>✕</code> for å tømme), slå på <strong>Bare uten bilde</strong>, eller vise/skjule bildegalleriet med <strong>Vis galleri</strong> (på som standard). Når det finnes funn med bilder i valgt periode eller på valgt dato, vises en miniatyrstripe øverst – trykk på et bilde for å åpne bildeviseren i fullskjerm, der du kan bla med <strong>Forrige bilde</strong> / <strong>Neste bilde</strong> eller sveip, og zoome og panorere med to fingre, dobbelttrykk eller zoom-knappene / musehjul.
         </div>
 
         <h3>📷 Legge til bilder etterpå</h3>
@@ -903,17 +902,18 @@
         <p>I <strong>Endre funn</strong> kan du rette:</p>
         <ul>
           <li><strong>Art</strong> – trykk <strong>Bytt art</strong> og søk opp riktig art (viser den gamle i parentes).</li>
+          <li><strong>Dato og klokkeslett</strong> – velg ny observasjonsdato og fra-/til-klokkeslett.</li>
+          <li><strong>Lokalitet</strong> – trykk <strong>Bytt lokalitet</strong> for å velge et nylig sted eller søke hos Artsobservasjoner (viser den gamle i parentes).</li>
           <li><strong>Antall</strong> – skriv inn nytt antall.</li>
           <li><strong>Aktivitet</strong> – lista hentes fra Artsobservasjoner.</li>
           <li><strong>Alder og kjønn</strong> – velg fra nedtrekkslistene.</li>
           <li><strong>Åpen kommentar (synlig for andre)</strong> – legg til eller rett offentlig kommentar.</li>
           <li><strong>Medobservatører</strong> – søk etter observatør hos AO på navn eller alias for å legge til eller fjerne.</li>
         </ul>
-        <p><strong>Dato, tid og lokalitet</strong> endres ikke i enkeltfunn-vinduet (tidsrom kan settes felles via <strong>Handlinger for stedet</strong>, se under). Vil du flytte dato eller lokalitet, gjør du det på Artsobservasjoner.</p>
 
         <h4>Trygg lagring i ett steg</h4>
         <p>Når du åpner <strong>Endre funn</strong>, forblir funnet <strong>publisert og synlig for andre</strong> hele tiden mens du redigerer. Åpning, lagring og ny publisering skjer først i én samlet operasjon på serveren når du trykker <strong>Lagre og publiser</strong>. Trykker du <strong>Avbryt</strong> (eller ✕), lukkes vinduet uten at Artsobservasjoner røres.</p>
-        <p>Etter lagring henter appen funnet tilbake fra Artsobservasjoner og bekrefter hva som faktisk står registrert. Bytter du til en sjelden art, kjøres sjeldenhetssjekken på den <strong>nye</strong> arten før du lagrer.</p>
+        <p>Etter lagring henter appen funnet tilbake fra Artsobservasjoner og bekrefter hva som faktisk står registrert. Endrer du art, dato eller lokalitet, kjøres sjeldenhetssjekken på de <strong>nye</strong> verdiene før du lagrer.</p>
 
         <h4>«Du har funn som ikke er publisert»</h4>
         <p>Skulle noe bli liggende upublisert – for eksempel hvis du startet en redigering på Artsobservasjoners egne sider eller en lagring ble avbrutt – får du et rødt varsel øverst på «Tidligere sendt» med lenke for å publisere hos Artsobservasjoner.</p>
@@ -996,7 +996,7 @@
         <h2 id="innstillinger"><svg class="ic-inline" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg> Innstillinger</h2>
         <p>Åpne innstillinger via <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → Innstillinger</strong> nederst i hjørnet. Lyst og mørkt tema byttes ikke her, men med måne-/sol-knappen øverst i appen. I innstillingene finner du:</p>
         <ul>
-          <li><strong>Talesøk og offline talegjenkjenning</strong> – slå mikrofonen i arts- og lokalitetsfeltet av/på, last ned og administrer lokal NB-Whisper-modell (<strong>GPU · WebGPU (fp32/q4)</strong>, ca. 200 MB anbefalt, eller <strong>CPU · WASM (q8)</strong>, ca. 174 MB), og tilpass <strong>Selvlærende talegjenkjenning</strong>: aktiver eventuelt <strong>Synkroniser tale-tekstpar mellom enheter</strong> (av som standard, bruker AO-innloggingen din, med knappene <strong>🔄 Synkroniser nå</strong> og <strong>🗑️ Slett fra server</strong>), last ned eller importer din egen liste som JSON-fil (<strong>⬇️ Last ned liste</strong> / <strong>⬆️ Importer liste</strong>), og se, slett enkeltpar eller nullstill alle lokale par.</li>
+          <li><strong>Talesøk og offline talegjenkjenning</strong> – slå mikrofonen i arts- og lokalitetsfeltet av/på, last ned og administrer lokal NB-Whisper-modell (<strong>GPU · WebGPU (fp32/q4)</strong>, ca. 200 MB anbefalt, eller <strong>CPU · WASM (q8)</strong>, ca. 174 MB), velg <strong>Mikrofon for talesøk</strong> (<strong>Auto innebygd (anbefalt i bil)</strong>, <strong>Standard (systemvalg)</strong> eller en konkret mikrofon via <strong>Finn mikrofoner</strong> – med lydnivåmåler i sanntid under opptak), og tilpass <strong>Selvlærende talegjenkjenning</strong>: aktiver eventuelt <strong>Synkroniser tale-tekstpar mellom enheter</strong> (av som standard, bruker AO-innloggingen din, med knappene <strong>🔄 Synkroniser nå</strong>, <strong>🔑 Logg inn</strong> og <strong>🗑️ Slett fra server</strong>), last ned eller importer din egen liste som JSON-fil (<strong>⬇️ Last ned liste</strong> / <strong>⬆️ Importer liste</strong>), og se, slett enkeltpar eller nullstill alle lokale par.</li>
           <li><strong>Språk</strong> – bytt mellom <strong>Bokmål</strong> og <strong>Nynorsk</strong>.</li>
           <li><strong>Tommelgrep</strong> – <strong>Venstre hånd</strong> eller <strong>Høyre hånd</strong> (speiler bunnmeny, tastatur og kartkontroller).</li>
           <li><strong>Tommeltastatur</strong> – slå av/på det innebygde norske tastaturet.</li>
@@ -1127,7 +1127,7 @@
         <div class="quickstart">
           <div class="qs-step">
             <div class="qs-num">1</div>
-            <div><strong>Vel lokalitet på minikartet</strong><span>Minikartet øvst viser nærliggjande lokalitetar direkte – trykk på eit punkt eller område for å velja det, eller trykk på lokalitetsnamnet midtstilt øvst på kartet for å søkja og justera radius.</span></div>
+            <div><strong>Vel lokalitet på minikartet</strong><span>Minikartet øvst viser nærliggjande lokalitetar direkte – trykk på eit punkt eller område for å velja det, eller trykk på lokalitetsnamnet midtstilt øvst på kartet for å søkja og justera radius. Du kan òg velja art først og lokalitet etterpå.</span></div>
           </div>
           <div class="qs-step">
             <div class="qs-num">2</div>
@@ -1247,7 +1247,7 @@
         <p>Trykk på artsgruppe-ikonet øvst til høgre (t.d. <strong>🦉</strong>) for å velja mellom alle artsgruppene som er rapporterbare på Artsobservasjoner.</p>
         <ul>
           <li><strong>Endra rekkjefølgje:</strong> Hald inne på ei artsgruppe i menyen, dra og slepp for å sortera dei slik du vil.</li>
-          <li><strong>Tilpass…</strong> (nedst i menyen): Her kan du slå på <strong>Fleirval i søk</strong> (viser avkryssingsboksar i menyen slik at du kan søkja i fleire artsgrupper samtidig) og velja kva artsgrupper som skal visast i menyen. Minst éi artsgruppe må alltid vera synleg.</li>
+          <li><strong>Tilpass…</strong> (nedst i menyen): Her kan du slå på <strong>Fleirval i søk</strong> (viser avkryssingsboksar i menyen slik at du kan søkja i fleire artsgrupper samtidig – vel du ein art frå ei anna gruppe, byter appen automatisk aktiv artsgruppe, skjema og kartvising) og velja kva artsgrupper som skal visast i menyen. Minst éi artsgruppe må alltid vera synleg.</li>
         </ul>
 
         <h3>Tommeltastatur og talesøk</h3>
@@ -1335,7 +1335,7 @@
           <li><strong>Kommentar (synleg for alle)</strong></li>
           <li><strong>Avkryssingar:</strong> <strong>Usikker artsbestemming</strong>, <strong>Ikkje spontan</strong> (<code>AO2</code>), <strong>Interessant kommentar</strong> (<code>AO2</code>), <strong>Ikkje attfunne</strong>, <strong>Ikkje funne</strong> og <strong>Andrehandsopplysning (ikkje observert av deg sjølv)</strong> (<code>AO2</code>)</li>
           <li><strong>Skjul funn til dato</strong> (datoveljar, <code>dd.mm.åååå</code>)</li>
-          <li><strong>Privat kommentar (berre synleg for deg sjølv)</strong> (<code>AO2</code>)</li>
+          <li><strong>Privat kommentar (berre synleg for deg sjølv)</strong> (<code>AO2</code> berre om du brukar både offentleg og privat kommentar samstundes)</li>
           <li><strong>Prosjekt</strong> (<strong>Søk etter AO-prosjekt</strong>) – i motsetning til dei andre felta <strong>vert prosjektet hugsa til neste funn</strong></li>
           <li><strong>Bilete:</strong> <strong>📷 Vel bilete</strong> eller <strong>📋 Lim inn</strong></li>
         </ul>
@@ -1352,9 +1352,8 @@
         <h3>Manuell CSV-import</h3>
         <p>Om du ikkje brukar direkte publisering, kan du kopiera CSV-en og lima inn i AO:</p>
         <ol>
-          <li>Trykk <strong>Kopier &amp; opne AO3-import</strong></li>
-          <li>Import må gjerast via <strong>www.artsobservasjoner.no</strong>. Har du valt AO2 får du skrivebordsversjonen, AO3 gir deg mobilversjonen (<strong>mobil.artsobservasjoner.no</strong>)</li>
-          <li>Lim inn heile teksten inkludert overskriftsrada</li>
+          <li>Trykk <strong>Kopier &amp; opne AO3-import</strong> (opnar import på <strong>mobil.artsobservasjoner.no</strong>) eller <strong>Kopier &amp; opne AO-import</strong> (opnar klassisk import på <strong>www.artsobservasjoner.no</strong>)</li>
+          <li>Lim inn heile teksten inkludert overskriftsrada på importsida som opnar</li>
         </ol>
         <p>Mange lokalitetar har <strong>same namn</strong> (t.d. «Byparken»). AO kan velja feil stad.</p>
         <div class="tip">
@@ -1364,10 +1363,10 @@
         <h2 id="tidligere-sendt">✏️ Tidlegare sende – retta funn, sletta og leggja til bilete</h2>
         <p><strong>«Tidlegare sende»</strong> har to delar. Øvst ligg <strong>«Mine funn på Artsobservasjoner»</strong>, som vert henta rett frå AO. Ho er difor lik på alle einingane dine: registrerer du med mobilen i felt, finn du dei same funna att på PC-en heime. Ho tek òg med funn du har registrert utanom appen, og overlever at du byter telefon.</p>
         <p>Lista viser <strong>alt du er med på</strong> – merkt med <strong>👤 Eige</strong> for dine eigne funn og <strong>👥 Med på</strong> for funn der andre har lagt deg til som observatør. Under lokaliteten står det kven som rapporterte når det ikkje var deg, og alle rader har lenkja <strong>AO ↗</strong> rett til funnet hjå Artsobservasjoner.</p>
-        <p>Merk at henting og redigering i «Tidlegare sende» krev AO2-innlogging – er du berre logga inn mot AO3, får du lenkje vidare til «Mine sider» på Artsobservasjoner i staden.</p>
+        <p>Henting, redigering, sletting, felleshandlingar og bileteopplasting i «Tidlegare sende» fungerer direkte med vanleg <strong>AO3-innlogging</strong> (standard i Kryss) og med <strong>AO2</strong> som reserve.</p>
         <p>Nedst ligg <strong>«Sendt frå denne eininga»</strong> – den lokale kvitteringa for det du har publisert dei siste sju dagane. Ho verkar utan nett og utan innlogging, og det er herifrå du deler funn eller kopierer dei tilbake til arbeidslista.</p>
         <div class="tip">
-          <strong>Filter og dato:</strong> Standard tidsrom er 2 dagar. Øvst kan du byta mellom <strong>Siste 2/7/14/30/60 dagar</strong>, bruka datoveljaren <strong>Vel dato</strong> (med <code>✕</code> for å tøma), eller slå på filteret <strong>Berre utan bilete</strong>. Vel du ein bestemt dato der funna har bilete, vert ei miniatyrstripe vist under <strong>Bilete frå vald dato</strong> – trykk på eit bilete for å opna biletvisaren i fullskjerm (bla med <strong>Førre bilete</strong> / <strong>Neste bilete</strong> eller sveip).
+          <strong>Filter, dato og galleri:</strong> Standard tidsrom er 2 dagar. Øvst kan du byta mellom <strong>Siste 2/7/14/30/60 dagar</strong>, bruka datoveljaren <strong>Vel dato</strong> (med <code>✕</code> for å tøma), slå på <strong>Berre utan bilete</strong>, eller visa/skjula biletgalleriet med <strong>Vis galleri</strong> (på som standard). Når det finst funn med bilete i vald periode eller på vald dato, vert ei miniatyrstripe vist øvst – trykk på eit bilete for å opna biletvisaren i fullskjerm, der du kan bla med <strong>Førre bilete</strong> / <strong>Neste bilete</strong> eller sveip, og zooma og panorera med to fingrar, dobbelttrykk eller zoom-knappane / musehjul.
         </div>
 
         <h3>📷 Leggja til bilete etterpå</h3>
@@ -1387,7 +1386,7 @@
         <p>I <strong>Endra funn</strong> kan du retta:</p>
         <ul>
           <li><strong>Art</strong> – trykk <strong>Byt art</strong> og søk opp rett art (viser den gamle i parentes).</li>
-          <li><strong>Dato</strong> – vel ny observasjonsdato med datoveljaren.</li>
+          <li><strong>Dato og klokkeslett</strong> – vel ny observasjonsdato og frå-/til-klokkeslett.</li>
           <li><strong>Lokalitet</strong> – trykk <strong>Byt lokalitet</strong> for å velja ein nyleg stad eller søkja hjå Artsobservasjoner (viser den gamle i parentes).</li>
           <li><strong>Antal</strong> – skriv inn nytt tal.</li>
           <li><strong>Aktivitet</strong> – lista vert henta frå Artsobservasjoner.</li>
@@ -1395,10 +1394,9 @@
           <li><strong>Open kommentar (synleg for andre)</strong> – legg til eller rett offentleg kommentar.</li>
           <li><strong>Medobservatørar</strong> – søk etter observatør hjå AO på namn eller alias for å leggja til eller fjerna.</li>
         </ul>
-        <p><strong>Klokkeslett</strong> vert ikkje endra i enkeltfunn-vindauget (tidsrom kan setjast felles via <strong>Handlingar for staden</strong>, sjå under, eller på Artsobservasjoner).</p>
 
         <h4>Trygg lagring i eitt steg</h4>
-        <p>Når du opnar <strong>Endra funn</strong>, vert funnet verande <strong>publisert og synleg for andre</strong> heile tida medan du redigerer. Opning, lagring og ny publisering skjer først i éin samla operasjon på serveren når du trykkjer <strong>Lagre og publiser</strong>. Trykkjer du <strong>Avbryt</strong> (eller ✕), lukkar vindauget utan at Artsobservasjoner vert rørt.</p>
+        <p>Når du opnar <strong>Endra funn</strong>, vert funnet verande <strong>publisert og synleg for andre</strong> heile tida medan du redigerer. Opning, lagring og ny publisering skjer først i éin samla operasjon på serveren når du trykkjer <strong>Lagra og publiser</strong>. Trykkjer du <strong>Avbryt</strong> (eller ✕), lukkar vindauget utan at Artsobservasjoner vert rørt.</p>
         <p>Etter lagring hentar appen funnet tilbake frå Artsobservasjoner og stadfestar kva som faktisk står registrert. Endrar du art, dato eller lokalitet, vert raritetssjekken køyrd på dei <strong>nye</strong> verdiane før du lagrar.</p>
 
         <h4>«Du har funn som ikkje er publiserte»</h4>
@@ -1452,11 +1450,11 @@
         </ol>
         <p>Ingen kontoar for å delta – koden er hemmeleg, ikkje privat, akkurat som ei delingslenkje. Alle med koden kan sjå og redigera loggen. Er du innlogga på AO på eininga, vert ditt ekte AO-brukarnamn brukt som «ditt namn» i loggen; utan innlogging kan du skriva eit fritt namn og framleis bidra med funn.</p>
         <p><strong>Tur frå Feltlogg:</strong> Skriv inn den same 5-sifra koden via «Bli med (har kode)».
-          Du får vita om turen er kjend i Kryss eller gjennom hendingar vi har motteke frå Feltlogg.
+          Du får vita om turen er kjend i Kryss eller gjennom hendingar me har motteke frå Feltlogg.
           Ingen oversikt over turane til andre grupper vert vist. Om koden er ukjend, får du eit gult varsel:
           Turen kan vera oppretta i Feltlogg utan funn, eller koden kan vera feil, utgått eller ikkje i bruk.
           Du kan velja «Bli med likevel», men må sjølv kontrollera koden med den som starta turen.
-          Turen vert vist som ikkje stadfesta til vi tek imot ei hending frå ein tilkopla app.</p>
+          Turen vert vist som ikkje stadfesta til me tek imot ei hending frå ein tilkopla app.</p>
 
         <h3>Avslutta turen</h3>
         <p>Det finst ingen «avslutt for alle»-knapp – kvar deltakar forlèt individuelt, på si eiga eining. Men
@@ -1482,7 +1480,7 @@
         <h2 id="innstillinger"><svg class="ic-inline" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg> Innstillingar</h2>
         <p>Opna innstillingar via <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → Innstillingar</strong> nedst i hjørnet. Lyst og mørkt tema byter du ikkje her, men med måne-/sol-knappen øvst i appen. I innstillingane finn du:</p>
         <ul>
-          <li><strong>Talesøk og offline talegjenkjenning</strong> – slå mikrofonen i arts- og lokalitetsfeltet av/på, last ned og administrer lokal NB-Whisper-modell (<strong>GPU · WebGPU (fp32/q4)</strong>, ca. 200 MB tilrådd, eller <strong>CPU · WASM (q8)</strong>, ca. 174 MB), og tilpass <strong>Sjølvlærande talegjenkjenning</strong>: aktiver eventuelt <strong>Synkroniser tale-tekstpar mellom einingar</strong> (av som standard, bruker AO-innlogginga di, med knappane <strong>🔄 Synkroniser no</strong> og <strong>🗑️ Slett frå server</strong>), last ned eller importer di eiga liste som JSON-fil (<strong>⬇️ Last ned liste</strong> / <strong>⬆️ Importer liste</strong>), og sjå, slett enkeltpar eller nullstill alle lokale par.</li>
+          <li><strong>Talesøk og offline talegjenkjenning</strong> – slå mikrofonen i arts- og lokalitetsfeltet av/på, last ned og administrer lokal NB-Whisper-modell (<strong>GPU · WebGPU (fp32/q4)</strong>, ca. 200 MB tilrådd, eller <strong>CPU · WASM (q8)</strong>, ca. 174 MB), vel <strong>Mikrofon for talesøk</strong> (<strong>Auto innebygd (tilrådd i bil)</strong>, <strong>Standard (systemval)</strong> eller ein konkret mikrofon via <strong>Finn mikrofonar</strong> – med lydnivåmålar i sanntid under opptak), og tilpass <strong>Sjølvlærande talegjenkjenning</strong>: aktiver eventuelt <strong>Synkroniser tale-tekstpar mellom einingar</strong> (av som standard, bruker AO-innlogginga di, med knappane <strong>🔄 Synkroniser no</strong>, <strong>🔑 Logg inn</strong> og <strong>🗑️ Slett frå server</strong>), last ned eller importer di eiga liste som JSON-fil (<strong>⬇️ Last ned liste</strong> / <strong>⬆️ Importer liste</strong>), og sjå, slett enkeltpar eller nullstill alle lokale par.</li>
           <li><strong>Språk</strong> – byt mellom <strong>Bokmål</strong> og <strong>Nynorsk</strong>.</li>
           <li><strong>Tommelgrep</strong> – <strong>Venstre hand</strong> eller <strong>Høgre hand</strong> (speglar botnmeny, tastatur og kartkontrollar).</li>
           <li><strong>Tommeltastatur</strong> – slå av/på det innebygde norske tastaturet.</li>

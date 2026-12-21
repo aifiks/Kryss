@@ -94,6 +94,22 @@ describe('Hjelpesida (public/help.html)', () => {
     expect(nbJs).not.toContain('settings.allow_estimated_count');
     expect(nnJs).not.toContain('settings.allow_estimated_count');
   });
+
+  it('dokumenterer at Tidlegare sende fungerer med AO3, og held bokmål og nynorsk synkroniserte om redigering, galleri og mikrofonval', () => {
+    const [bokmalDel, nynorskDel] = helpHtml.split('<template id="help-card-nn">');
+    for (const del of [bokmalDel, nynorskDel]) {
+      expect(del).not.toContain('krever AO2-innlogging');
+      expect(del).not.toContain('krev AO2-innlogging');
+      expect(del).not.toContain('endres ikke i enkeltfunn-vinduet');
+      expect(del).toContain('<strong>AO3-innlogging</strong>');
+      expect(del).toContain('<strong>Dato og klokkeslett</strong>');
+      expect(del).toContain('<strong>Lokalitet</strong>');
+      expect(del).toContain('<strong>Vis galleri</strong>');
+      expect(del).toContain('<strong>Mikrofon for talesøk</strong>');
+    }
+    expect(nynorskDel).toContain('<strong>Lagra og publiser</strong>');
+    expect(bokmalDel).toContain('<strong>Lagre og publiser</strong>');
+  });
 });
 
 describe('Innloggingsmerke i toppheader og lenkje på Tidlegare sende', () => {

@@ -169,3 +169,31 @@ def test_avvik_i_dato_eller_lokalitet_er_ikkje_bekrefta(rad):
     )
     assert res['bekreftet'] is False
 
+
+def test_funn_fra_rad_ekstraherer_klokkeslett():
+    enkelt = ao_edit.funn_fra_rad({'UniversalDate': '2026-12-21', 'FormattedTime': 'kl. 08:45'})
+    assert enkelt['time_from'] == '08:45'
+    assert enkelt['time_to'] == '08:45'
+
+    intervall = ao_edit.funn_fra_rad({'UniversalDate': '2026-12-21', 'FormattedTime': 'kl. 08:45–10:15'})
+    assert intervall['time_from'] == '08:45'
+    assert intervall['time_to'] == '10:15'
+
+    tomt = ao_edit.funn_fra_rad({'UniversalDate': '2026-12-21', 'FormattedTime': ''})
+    assert tomt['time_from'] is None
+    assert tomt['time_to'] is None
+
+
+def test_dato_og_klokkeslett_kan_endrast_samstundes():
+    ny = body({'date': '2026-12-03', 'time_from': '07:30', 'time_to': '08:15'})
+    assert verdier(ny, S + 'StartDate') == ['03.12.2026']
+    assert verdier(ny, S + 'EndDate') == ['03.12.2026']
+    assert verdier(ny, S + 'StartTime') == ['07:30']
+    assert verdier(ny, S + 'EndTime') == ['08:15']
+    res = ao_edit.bekreft(
+        None, 1, FUNN, {'date': '2026-12-03', 'time_from': '07:30', 'time_to': '08:15'},
+        hent_rad=lambda _: {'UniversalDate': '2026-12-03', 'FormattedTime': 'kl. 07:30-08:15'},
+    )
+    assert res['bekreftet'] is True
+
+
