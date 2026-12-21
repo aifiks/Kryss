@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.33.1] - 2026-12-21
+### Retta
+- **Lokalitet ved redigering av funn:** Retta feil der val av ny lokalitet via kartet hoppa tilbake til artssøket og tommeltastaturet når observasjonslista var henta inn frå ei anna eining.
+
 ## [0.33.0] - 2026-12-21
 ### Lagt til
 - **Endra funn (klokkeslett):** Lagt til moglegheit for å endra frå- og til-klokkeslett direkte i «Endra funn» på «Tidlegare sende».

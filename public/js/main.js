@@ -1814,6 +1814,12 @@ async function init() {
     varsle: showToast,
     sendingPagar: aoSendingPagar,
   });
+  // Når ei innhenta arbeidsliste blir gjenopna via Web Lock, må me venta på
+  // at ho er innlasta før me handsamar ventende kartval frå /map.html.
+  if (oppdaterOverforingsknapper?.gjenapningPaagaar) {
+    appState._venterPaInnhentetListe = true;
+    await oppdaterOverforingsknapper.klar;
+  }
 
   if (dom.placeInput && !dom.placeInput.value) {
     dom.placeInput.value = '';
@@ -2022,35 +2028,36 @@ async function init() {
     }, editKartvalg);
   }
 
-  try {
-    const activities = await loadActivities();
-    appState.groupLists = normaliserArtsgruppeLister('8', { activities });
-    const noneOpt = document.createElement('option');
-    noneOpt.value = '';
-    noneOpt.textContent = t('index.common.not_specified');
-    dom.activitySelect.appendChild(noneOpt);
-    activities.forEach(a => {
-      const opt = document.createElement('option');
-      opt.value = a.value;
-      opt.dataset.canonicalLabel = a.label;
-      if (a.group) opt.dataset.activityGroup = a.group;
-      opt.textContent = activityDisplayName(a.label);
-      if (a.selected) opt.selected = true;
-      dom.activitySelect.appendChild(opt);
+  loadActivities()
+    .then((activities) => {
+      appState.groupLists = normaliserArtsgruppeLister('8', { activities });
+      const noneOpt = document.createElement('option');
+      noneOpt.value = '';
+      noneOpt.textContent = t('index.common.not_specified');
+      dom.activitySelect.appendChild(noneOpt);
+      activities.forEach(a => {
+        const opt = document.createElement('option');
+        opt.value = a.value;
+        opt.dataset.canonicalLabel = a.label;
+        if (a.group) opt.dataset.activityGroup = a.group;
+        opt.textContent = activityDisplayName(a.label);
+        if (a.selected) opt.selected = true;
+        dom.activitySelect.appendChild(opt);
+      });
+      renderActivityPills(
+        dom,
+        commitFromActivity,
+        appState.selectedSpeciesGroup || '8',
+        appState.groupMeta?.defaultPills || null
+      );
+      if (pendingSpeciesDraftRestored) {
+        applyPendingSpeciesDraft(pendingSpeciesDraft, appState, dom, { applyFieldsOnly: true });
+        updateSectionStates(appState, dom);
+      }
+    })
+    .catch((e) => {
+      console.error('Kunne ikke laste aktiviteter:', e);
     });
-    renderActivityPills(
-      dom,
-      commitFromActivity,
-      appState.selectedSpeciesGroup || '8',
-      appState.groupMeta?.defaultPills || null
-    );
-    if (pendingSpeciesDraftRestored) {
-      applyPendingSpeciesDraft(pendingSpeciesDraft, appState, dom, { applyFieldsOnly: true });
-      updateSectionStates(appState, dom);
-    }
-  } catch (e) {
-    console.error('Kunne ikke laste aktiviteter:', e);
-  }
 
   logPageView();
   // Hold modalfelt og Lagre over skjermtastaturet (iOS 26), se modal-tastatur.js
@@ -2585,25 +2592,26 @@ window.addEventListener('DOMContentLoaded', () => {
   syncNetworkModeToServiceWorker(getNetworkMode()).catch(() => {});
 
   updateSubtaxaCheckboxState();
-  init();
-  updateMapBtnVisibility();
-  updateModeUI();
-  setupModeToggle();
-  updateOfflineModeUI();
-  setupOfflineModeToggle();
-  setupOfflineDisabledInterceptors();
-  updateAoDirectVisibility();
-  setupFellesturBanner();
-  const autoOpenSearch = Boolean(appState.pendingMapLocationOpenSearch);
-  delete appState.pendingMapLocationOpenSearch;
-  const feltApi = initFeltLayout(appState, dom, callbacks, { autoOpenSearch });
-  // Sjekk alltid på nytt om det ligg usende funn hjå AO kvar gong «Liste / Send» blir opna.
-  document.addEventListener('felt:sheet-opened', (e) => {
-    const kind = e?.detail?.kind;
-    if (kind === 'list' || kind === 'send') {
-      oppdaterAoKoHint(dom, { force: true });
-    }
-  });
+  const initKlar = init();
+  const ferdigMedOppstart = () => {
+    updateMapBtnVisibility();
+    updateModeUI();
+    setupModeToggle();
+    updateOfflineModeUI();
+    setupOfflineModeToggle();
+    setupOfflineDisabledInterceptors();
+    updateAoDirectVisibility();
+    setupFellesturBanner();
+    const autoOpenSearch = Boolean(appState.pendingMapLocationOpenSearch);
+    delete appState.pendingMapLocationOpenSearch;
+    const feltApi = initFeltLayout(appState, dom, callbacks, { autoOpenSearch });
+    // Sjekk alltid på nytt om det ligg usende funn hjå AO kvar gong «Liste / Send» blir opna.
+    document.addEventListener('felt:sheet-opened', (e) => {
+      const kind = e?.detail?.kind;
+      if (kind === 'list' || kind === 'send') {
+        oppdaterAoKoHint(dom, { force: true });
+      }
+    });
 
   const TOUR_LOCAL_KEYS = [
     'fugleobservasjoner_v1',
@@ -2999,5 +3007,14 @@ window.addEventListener('DOMContentLoaded', () => {
         }
       })
       .catch(() => {});
+  }
+  };
+  if (appState._venterPaInnhentetListe) {
+    initKlar.then(() => {
+      delete appState._venterPaInnhentetListe;
+      ferdigMedOppstart();
+    });
+  } else {
+    ferdigMedOppstart();
   }
 });

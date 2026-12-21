@@ -1356,6 +1356,23 @@ async function init() {
 
   // Last felles observasjonsliste (komplett på tvers av fugl, pattedyr og andre grupper)
   appState.observations.splice(0, appState.observations.length, ...loadObservations());
+  // Arbeidsliste-overføring (delt mellom einingar): må initierast og gjenopnast FØR kartval blir handsama.
+  oppdaterOverforingsknapper = initArbeidslisteOverforing({
+    synligeFunn: () => appState.observations,
+    listeEndret: () => {
+      avsluttEtterregistrering();
+      const loaded = loadObservations();
+      appState.observations.splice(0, appState.observations.length, ...loaded);
+      berikObservasjonerMedNynorsk();
+      doRenderObservations();
+      updateSectionStates(appState, dom);
+    },
+    varsle: showToast,
+    sendingPagar: aoSendingPagar,
+  });
+  if (oppdaterOverforingsknapper?.gjenapningPaagaar) {
+    await oppdaterOverforingsknapper.klar;
+  }
   berikObservasjonerMedNynorsk();
   appState.currentPosition = loadLastKnownPosition();
 
@@ -1481,21 +1498,6 @@ async function init() {
     }
   );
   updateCreateSiteBtnVisibility(dom.createSiteBtn, appState.currentPosition);
-
-  // Arbeidsliste-overføring (delt mellom enheter)
-  oppdaterOverforingsknapper = initArbeidslisteOverforing({
-    synligeFunn: () => appState.observations,
-    listeEndret: () => {
-      avsluttEtterregistrering();
-      const loaded = loadObservations();
-      appState.observations.splice(0, appState.observations.length, ...loaded);
-      berikObservasjonerMedNynorsk();
-      doRenderObservations();
-      updateSectionStates(appState, dom);
-    },
-    varsle: showToast,
-    sendingPagar: aoSendingPagar,
-  });
 
   doRenderObservations();
   updateSectionStates(appState, dom);

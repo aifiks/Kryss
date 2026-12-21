@@ -89,7 +89,12 @@ function beskrivObservasjon(obs) {
 
 export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, sendingPagar }) {
   const dialog = document.getElementById('arbeidsliste-dialog');
-  if (!dialog) return () => {};
+  if (!dialog) {
+    const noop = () => {};
+    noop.klar = Promise.resolve();
+    noop.gjenapningPaagaar = false;
+    return noop;
+  }
   const overfor = document.getElementById('arbeidsliste-overfor');
   const hent = document.getElementById('arbeidsliste-hent');
   const lokal = document.getElementById('arbeidsliste-lokal');
@@ -418,6 +423,17 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
     if (event.persisted && lokalVarApen) location.reload();
   });
 
+  // Sjekk synkront om ein lagra innhenta kopi kjem til å bli gjenopna via Web Lock,
+  // slik at oppstarten kan venta på lista før kartval blir handsama.
+  let gjenapningPaagaar = false;
+  try {
+    gjenapningPaagaar = Boolean(
+      !aktivInnhentetListe() && !hentAktivFellestur() && lesInnhentetListe() && !lesPrivatArbeidsliste().length
+    );
+  } catch {
+    gjenapningPaagaar = false;
+  }
+
   async function gjenapneLokalt() {
     try {
       if (!hentAktivFellestur() && lesInnhentetListe() && !bekreftPrivatListe().length) {
@@ -425,10 +441,12 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
         listeEndret();
       }
     } catch {
-      // Brukeren kan åpne den lokale kopien fra menyen.
+      // Brukaren kan opna den lokale kopien frå menyen.
     }
   }
   oppdaterLokalt();
-  gjenapneLokalt();
+  const klar = gjenapneLokalt();
+  oppdaterLokalt.klar = klar;
+  oppdaterLokalt.gjenapningPaagaar = gjenapningPaagaar;
   return oppdaterLokalt;
 }
