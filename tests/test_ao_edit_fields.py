@@ -5,7 +5,7 @@ from unittest.mock import Mock
 import pytest
 
 from src import ao_edit
-from tests.fixtures.ao_edit_form import lag_skjema, S
+from tests.fixtures.ao_edit_form import lag_skjema, S, V
 
 
 FUNN = ao_edit.funn_fra_rad({
@@ -58,6 +58,11 @@ def test_gyldige_tidsgrenser(fra, til):
     {'coobservers': {'mode': 'remove', 'aliases': []}},
     {'coobservers': {'mode': 'add', 'aliases': ['a'] * 11}},
     {'coobservers': {'mode': 'add', 'aliases': 'a'}},
+    {'date': ''}, {'date': '2026-02-31'}, {'date': '18.11.2026'},
+    {'date': '2026-11-18T12:00:00'}, {'date': 20261118}, {'date': None},
+    {'site_id': 0}, {'site_id': -5}, {'site_id': 'abc'}, {'site_id': True},
+    {'site_id': None}, {'site_id': 456, 'site_name': ''},
+    {'site_id': 456, 'site_name': '   '}, {'site_id': 456, 'site_name': 123},
 ])
 def test_ugyldige_endringer_avvises_foer_aapning(monkeypatch, endringer):
     aapne = Mock()
@@ -115,3 +120,52 @@ def test_gammelt_medobsformat_fra_bufret_side_avvises():
     """En gammel side sender `coobserver_aliases`. Den skal ikke få falsk suksess."""
     with pytest.raises(ao_edit.AoEditError, match='Last den inn på nytt'):
         body({'coobserver_aliases': []})
+
+
+def test_dato_endrer_kun_start_og_sluttdato():
+    opprinnelig = body({})
+    ny = body({'date': '2026-12-03'})
+    assert verdier(ny, S + 'StartDate') == ['03.12.2026']
+    assert verdier(ny, S + 'EndDate') == ['03.12.2026']
+    datofelt = {S + 'StartDate', S + 'EndDate'}
+    assert [(n, v) for n, v in ny if n not in datofelt] == [
+        (n, v) for n, v in opprinnelig if n not in datofelt]
+
+
+def test_lokalitet_endrer_kun_selected_site_og_namn():
+    opprinnelig = body({})
+    ny = body({'site_id': 987654, 'site_name': 'Ny vik'})
+    assert verdier(ny, V + 'SelectedSite.Id') == ['987654']
+    assert verdier(ny, 'selectedSiteName') == ['Ny vik']
+    stadsfelt = {V + 'SelectedSite.Id', 'selectedSiteName'}
+    assert [(n, v) for n, v in ny if n not in stadsfelt] == [
+        (n, v) for n, v in opprinnelig if n not in stadsfelt]
+
+
+def test_bekrefter_dato_og_lokalitet_fra_ao():
+    res = ao_edit.bekreft(
+        None, 1, FUNN, {'date': '2026-12-03', 'site_id': 987654, 'site_name': 'Ny vik'},
+        hent_rad=lambda _: {
+            'UniversalDate': '2026-12-03T00:00:00',
+            'SiteId': 987654,
+            'SiteName': 'Ny vik',
+        },
+    )
+    assert res['bekreftet'] is True
+    assert res['ao']['UniversalDate'] == '2026-12-03T00:00:00'
+    assert res['ao']['SiteId'] == 987654
+    assert res['ao']['SiteName'] == 'Ny vik'
+
+
+@pytest.mark.parametrize('rad', [
+    {'UniversalDate': '2026-11-18', 'SiteId': 987654, 'SiteName': 'Ny vik'},
+    {'UniversalDate': '2026-12-03', 'SiteId': 123, 'SiteName': 'Teststed'},
+    {'UniversalDate': '2026-12-03'},
+])
+def test_avvik_i_dato_eller_lokalitet_er_ikkje_bekrefta(rad):
+    res = ao_edit.bekreft(
+        None, 1, FUNN, {'date': '2026-12-03', 'site_id': 987654},
+        hent_rad=lambda _: rad,
+    )
+    assert res['bekreftet'] is False
+

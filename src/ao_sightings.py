@@ -687,7 +687,7 @@ def fetch_my_sightings(login_token, auth_cookie, days=DEFAULT_DAYS, limit=DEFAUL
     return {'sightings': [], 'total': 0, 'truncated': False, 'error': True}
 
 
-def fetch_raw_row(login_token, auth_cookie, sighting_id, days=MAX_DAYS):
+def fetch_raw_row(login_token, auth_cookie, sighting_id, days=MAX_DAYS, date=None):
     """
     Hent AOs UBEARBEIDEDE grid-rad for ett bestemt funn, eller None.
 
@@ -702,7 +702,7 @@ def fetch_raw_row(login_token, auth_cookie, sighting_id, days=MAX_DAYS):
     """
     sighting_id = int(sighting_id)
     with httpx.Client(cookies=_cookies(login_token, auth_cookie), timeout=30) as client:
-        stored, total_pages = _create_stored_search(client, days)
+        stored, total_pages = _create_stored_search(client, days, date=date)
         if not stored:
             return None
 

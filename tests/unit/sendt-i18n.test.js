@@ -224,4 +224,33 @@ describe('sendt.html — bruker visSentArtNavn i visning', () => {
     expect(html).toContain('visSentArtNavn(');
     expect(html).toContain('berikFunnMedArtsnavn(');
   });
+
+  it('har felt for dato og lokalitet i Endra funn og skjuler Attende-knappen når modalen er open', async () => {
+    const html = readFileSync(resolve(process.cwd(), 'public/sendt.html'), 'utf8');
+    expect(html).toContain('id="em-dato"');
+    expect(html).toContain('id="em-sted"');
+    expect(html).toContain('id="em-sted-bytt"');
+    expect(html).toContain('em-modal-apen');
+    expect(html).toMatch(/body\.felt-side\.em-modal-apen\s+\.felt-side-nav/);
+    expect(html).toMatch(/\.felt-side-nav\s*\{\s*display:\s*none\s*!important;/);
+
+    const { default: nn } = await import('../../public/js/i18n/nn.js');
+    const { default: nb } = await import('../../public/js/i18n/nb.js');
+    const nyeNoklar = [
+      'sendt.change_site',
+      'sendt.pick_site_from_list',
+      'sendt.em_date_label',
+      'sendt.em_site_label',
+      'sendt.em_site_search_placeholder',
+      'sendt.em_was_site',
+      'sendt.em_invalid_date',
+      'sendt.em_future_date',
+      'sendt.em_fixed_fields',
+    ];
+    for (const key of nyeNoklar) {
+      expect(nn[key], `manglar ${key} i nn.js`).toBeTruthy();
+      expect(nb[key], `manglar ${key} i nb.js`).toBeTruthy();
+    }
+  });
 });
+

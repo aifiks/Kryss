@@ -33,6 +33,7 @@ sammenligne den, felt for felt og verdi for verdi, mot nettleserens egen
 nye per økt). Sammenligningen ble gjort uten å sende noe til AO.
 """
 
+from datetime import date as _date
 import logging
 import re
 import time
@@ -120,11 +121,29 @@ SELECT_DEFAULTS = {
 EKSTRA_FELT = (('base', 'on'),)
 
 _DATO_RE = re.compile(r'^(\d{2}\.\d{2}\.\d{4})')
+_ISO_DATO_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+_POS_ID_RE = re.compile(r'^[1-9]\d*$')
 _TID_RE = re.compile(r'^(?:[01]\d|2[0-3]):[0-5]\d$')
 
 
 def valider_endringer(endringer):
     """Avvis ugyldige nye felt før åpning gjør funnet upublisert hos AO."""
+    if 'date' in endringer:
+        dato_verdi = endringer.get('date')
+        if not isinstance(dato_verdi, str) or not _ISO_DATO_RE.fullmatch(dato_verdi):
+            raise AoEditError('Oppgi dato som ÅÅÅÅ-MM-DD.')
+        try:
+            _date.fromisoformat(dato_verdi)
+        except ValueError as exc:
+            raise AoEditError('Ugyldig dato.') from exc
+    if 'site_id' in endringer:
+        sid = endringer.get('site_id')
+        if isinstance(sid, bool) or not _POS_ID_RE.fullmatch(str(sid or '').strip()):
+            raise AoEditError('Ugyldig lokalitets-ID.')
+        if 'site_name' in endringer:
+            snavn = endringer.get('site_name')
+            if not isinstance(snavn, str) or not snavn.strip():
+                raise AoEditError('Lokalitetsnamn manglar.')
     if 'time_from' in endringer or 'time_to' in endringer:
         fra, til = endringer.get('time_from'), endringer.get('time_to')
         if (not isinstance(fra, str) or not isinstance(til, str)
@@ -447,8 +466,18 @@ def bygg_save_body(html, funn, endringer=None):
 
     taxon_id = str(endringer.get('taxon_id') or funn['taxon_id'])
     quantity = endringer.get('quantity')
-    dato = _normaliser_dato(funn['dato'])
-    site_id = str(funn['site_id'])
+    opprinnelig_dato = _normaliser_dato(funn['dato'])
+    if 'date' in endringer:
+        ar, md, dg = endringer['date'].split('-')
+        dato = f'{dg}.{md}.{ar}'
+    else:
+        dato = opprinnelig_dato
+    if 'site_id' in endringer:
+        site_id = str(endringer['site_id']).strip()
+        site_name = str(endringer.get('site_name') or funn['site_name']).strip()
+    else:
+        site_id = str(funn['site_id'])
+        site_name = funn['site_name']
     gruppe_id = str(funn.get('gruppe_id') or FUGLER_GRUPPE_ID)
 
     def _slaa_opp(felt_navn, navn, substantiv, bevarer):
@@ -526,7 +555,7 @@ def bygg_save_body(html, funn, endringer=None):
         _S + 'EndDate': [dato],
         _V + 'SelectedSite.Id': [site_id],
         'selectedSite': [''],
-        'selectedSiteName': [funn['site_name']],
+        'selectedSiteName': [site_name],
         'selectedSiteSpeciesGroupId': [gruppe_id],
         'selectedSiteIsFavorite': ['true'],
         'currentSpeciesGroupId': [gruppe_id],
@@ -550,7 +579,7 @@ def bygg_save_body(html, funn, endringer=None):
             raise AoEditError('Redigeringsskjemaet fra AO mangler tidsfeltene.')
         for datofelt in (_S + 'StartDate', _S + 'EndDate'):
             datoer = {_normaliser_dato(v) for n, v, _ in felt if n == datofelt}
-            if datoer != {dato}:
+            if datoer != {opprinnelig_dato}:
                 raise AoEditError('Tidsrom kan bare settes på funn med samme start- og sluttdato.')
         overstyr[_S + 'StartTime'] = [endringer['time_from']]
         overstyr[_S + 'EndTime'] = [endringer['time_to']]
@@ -859,7 +888,7 @@ BEKREFT_PAUSE_S = 1.5
 
 BEKREFT_FELT = (
     'TaxonId', 'Quantity', 'ActivityName', 'UniversalDate', 'FormattedTime',
-    'SiteId', 'StageName', 'GenderName', 'UnitName',
+    'SiteId', 'SiteName', 'StageName', 'GenderName', 'UnitName',
     'DiscoveryMethodName', 'PublicComment', 'PrivateComment',
 )
 
@@ -1128,11 +1157,23 @@ def bekreft(client, sighting_id, funn, endringer, hent_rad=None):
             avvik.append(
                 f'Kommentar: ba om {endringer["comment"]!r}, AO har {rad.get("PublicComment")!r}')
 
+    if 'date' in endringer:
+        ventet = endringer['date']
+        fikk = str(rad.get('UniversalDate') or '')[:10]
+        if ventet != fikk:
+            avvik.append(f'Dato: ba om {ventet}, AO har {fikk or "ingen"}')
+
+    if 'site_id' in endringer:
+        ventet, fikk = _tall(endringer['site_id']), _tall(rad.get('SiteId'))
+        if ventet != fikk:
+            avvik.append(f'Lokalitet: ba om siteId {ventet}, AO har {fikk}')
+
     if 'time_from' in endringer:
         ventet = (endringer['time_from'], endringer['time_to'])
         if _tidsrom_fra_rad(rad) != ventet:
             avvik.append(f'Tidsrom: ba om {ventet[0]}–{ventet[1]}, AO har {rad.get("FormattedTime")!r}')
-        if str(rad.get('UniversalDate') or '')[:10] != str(funn.get('iso_date') or ''):
+        ventet_dato = endringer.get('date') or str(funn.get('iso_date') or '')
+        if str(rad.get('UniversalDate') or '')[:10] != ventet_dato:
             avvik.append('Datoen hos AO avviker etter endring av tidsrom.')
 
     if 'coobservers' in endringer:

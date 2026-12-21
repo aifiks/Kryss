@@ -523,3 +523,76 @@ def test_ao3_funn_pa_lokalitet_sender_site_ids_utan_datofilter(monkeypatch):
     assert ugyldig['error'] is True
     assert len(sendt_payloads) == 2
 
+
+def test_ao3_lagre_funn_endrar_dato_og_lokalitet_og_bekreftar(monkeypatch):
+    tilstand = {
+        'id': 9123,
+        'sightingStateType': 'Published',
+        'taxon': {'id': 4617, 'speciesGroupId': 8, 'vernacularName': {'name': 'løvsanger'}, 'scientificName': {'name': 'Phylloscopus trochilus'}},
+        'site': {'id': 300, 'name': 'Melkevika'},
+        'reporter': {'id': 17, 'userAlias': 'rep', 'name': 'Rapportør'},
+        'observers': [{'id': 17, 'userAlias': 'rep', 'name': 'Rapportør'}],
+        'quantity': 2,
+        'activityId': 23,
+        'stageId': None,
+        'genderId': None,
+        'startDate': '2026-06-01T00:00:00Z',
+        'endDate': '2026-06-01T00:00:00Z',
+        'startTime': '08:00',
+        'endTime': '08:15',
+        'comment': '',
+    }
+    sendt_dto = {}
+
+    def handter(req):
+        p = req.url.path
+        if p == '/core/Sightings/9123' and req.method == 'GET':
+            return httpx.Response(200, json=tilstand)
+        if p == '/core/Sightings/9123/' and req.method == 'PUT':
+            dto = json.loads(req.content)
+            sendt_dto.clear()
+            sendt_dto.update(dto)
+            tilstand['startDate'] = dto['startDate']
+            tilstand['endDate'] = dto['endDate']
+            tilstand['site'] = {'id': dto['siteId'], 'name': 'Hiskholmen'}
+            tilstand['sightingStateType'] = 'Unpublished'
+            return httpx.Response(200, json=tilstand)
+        if p == '/core/Sightings/Publish' and req.method == 'PUT':
+            tilstand['sightingStateType'] = 'Published'
+            return httpx.Response(200)
+        return httpx.Response(404)
+
+    _mock_klient(monkeypatch, handter)
+    monkeypatch.setattr(ao3_api, '_omvende_verdilister', lambda gid=8: ({23: 'Stasjonær'}, {}, {}))
+    monkeypatch.setattr(ao3_api, '_verdilister', lambda gid=8: ({'stasjonær': 23}, {'': 0}, {'': 0}))
+
+    res = ao3_api.lagre_ao3_funn(
+        {'s': 'ok'}, 17, 9123,
+        {'date': '2026-12-19', 'site_id': 977934, 'site_name': 'Hiskholmen'},
+    )
+    assert res['ok'] is True
+    assert res['bekreftet'] is True
+    assert sendt_dto['siteId'] == 977934
+    assert sendt_dto['startDate'] == '2026-12-18T23:00:00.000Z'
+    assert sendt_dto['endDate'] == '2026-12-18T23:00:00.000Z'
+    assert res['ao']['UniversalDate'] == '2026-12-19'
+    assert res['ao']['SiteId'] == 977934
+    assert res['ao']['SiteName'] == 'Hiskholmen'
+
+    # Avvik på tilbakelesing skal gi bekreftet=False
+    tilstand_avvik = dict(tilstand, site={'id': 300, 'name': 'Melkevika'})
+    def handter_avvik(req):
+        if req.url.path == '/core/Sightings/9123' and req.method == 'GET':
+            return httpx.Response(200, json=tilstand_avvik)
+        if req.url.path == '/core/Sightings/9123/' and req.method == 'PUT':
+            return httpx.Response(200, json=tilstand_avvik)
+        if req.url.path == '/core/Sightings/Publish' and req.method == 'PUT':
+            return httpx.Response(200)
+        return httpx.Response(404)
+
+    _mock_klient(monkeypatch, handter_avvik)
+    avvik = ao3_api.lagre_ao3_funn({'s': 'ok'}, 17, 9123, {'site_id': 977934})
+    assert avvik['ok'] is True
+    assert avvik['bekreftet'] is False
+
+

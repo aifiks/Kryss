@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.30.0] - 2026-12-21
+### Lagt til
+- **Endra funn (dato og lokalitet):** Lagt til moglegheit for å endra dato og lokalitet direkte i «Endra funn» på «Tidlegare sende».
+### Retta
+- **Endra funn (Attende-knapp):** Skjult den flytande «← Attende»-knappen medan «Endra funn»-vindauget er ope.
+
 ## [0.29.3] - 2026-12-21
 ### Endra
 - **Vilkår og personvern:** Oppdatert teksten i vilkår- og personvernsida (bokmål og nynorsk) så ho stemmer med faktisk lagring, meldingsvakt, lokal taleattkjenning, tale-tekstpar, fellestur, arbeidsliste-overføring og tredjepartstenester.

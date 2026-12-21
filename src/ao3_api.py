@@ -1108,6 +1108,7 @@ def hent_ao3_funn_detaljer(ao3_cookies, ao3_user_id, sighting_id):
                 'gender_navn': kjo_map.get(kjo_id) or '',
                 'comment': str(kommentar),
                 'iso_date': iso,
+                'gruppe_id': str(gruppe_id),
                 'quantity': detalj.get('quantity'),
                 'time_from': (detalj.get('startTime') or '')[:5] or None,
                 'time_to': (detalj.get('endTime') or '')[:5] or None,
@@ -1303,10 +1304,22 @@ def lagre_ao3_funn(ao3_cookies, ao3_user_id, sighting_id, endringer, expected_gr
             if 'comment' in endringer:
                 dto['comment'] = str(endringer['comment'] or '')
 
+            if 'date' in endringer:
+                ny_dato = _dato_utc_iso(endringer['date'])
+                dto['startDate'] = ny_dato
+                if dto.get('endDate') is not None:
+                    dto['endDate'] = ny_dato
+
+            if 'site_id' in endringer:
+                ny_sid = gyldig_positiv_id(endringer['site_id'])
+                if not ny_sid:
+                    return {'ok': False, 'error': 'Ugyldig lokalitets-ID.'}
+                dto['siteId'] = ny_sid
+
             if 'time_from' in endringer:
                 fra = endringer['time_from']
                 til = endringer['time_to']
-                if str(detalj.get('startDate') or '')[:10] != str(detalj.get('endDate') or '')[:10]:
+                if 'date' not in endringer and str(detalj.get('startDate') or '')[:10] != str(detalj.get('endDate') or '')[:10]:
                     return {'ok': False, 'error': 'Tidsrom kan berre setjast på funn med same start- og sluttdato.'}
                 dto['startTime'] = fra
                 dto['endTime'] = til
@@ -1381,6 +1394,14 @@ def lagre_ao3_funn(ao3_cookies, ao3_user_id, sighting_id, endringer, expected_gr
         fikk_kom = str(etter.get('comment') or '').strip()
         if fikk_kom != str(endringer['comment'] or '').strip():
             avvik.append(f"Kommentar: ba om {endringer['comment']!r}, AO har {fikk_kom!r}")
+    if 'date' in endringer:
+        fikk_dato = _iso_dato_norsk(etter.get('startDate'))
+        if fikk_dato != endringer['date']:
+            avvik.append(f"Dato: ba om {endringer['date']}, AO har {fikk_dato or 'ingen'}")
+    if 'site_id' in endringer:
+        fikk_sid = gyldig_positiv_id((etter.get('site') or {}).get('id'))
+        if fikk_sid != gyldig_positiv_id(endringer['site_id']):
+            avvik.append(f"Lokalitet: ba om siteId {endringer['site_id']}, AO har {fikk_sid}")
     if 'time_from' in endringer:
         fra_fikk = (etter.get('startTime') or '')[:5]
         til_fikk = (etter.get('endTime') or '')[:5]
@@ -1403,10 +1424,14 @@ def lagre_ao3_funn(ao3_cookies, ao3_user_id, sighting_id, endringer, expected_gr
 
     fra_fikk = (etter.get('startTime') or '')[:5]
     til_fikk = (etter.get('endTime') or '')[:5]
+    etter_lok = etter.get('site') or {}
     ao_vis = {
         'TaxonId': (etter.get('taxon') or {}).get('id'),
         'Quantity': etter.get('quantity'),
         'ActivityName': akt_id_til_navn.get(etter.get('activityId')) or '',
+        'UniversalDate': _iso_dato_norsk(etter.get('startDate')),
+        'SiteId': etter_lok.get('id'),
+        'SiteName': str(etter_lok.get('name') or '').strip(),
         'StageName': ald_id_til_navn.get(etter.get('stageId')) or '',
         'GenderName': kjo_id_til_navn.get(etter.get('genderId')) or '',
         'PublicComment': etter.get('comment') or '',

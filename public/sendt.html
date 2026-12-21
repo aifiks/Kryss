@@ -202,11 +202,17 @@
         .funn-handling { display: grid; grid-template-columns: repeat(2, 44px); }
       }
 
-      /* ---- Bildemodal ---- */
+      /* ---- Bildemodal / Endringsmodal ---- */
       .modal-bakgrunn { position: fixed; inset: 0; background: rgba(0,0,0,0.6);
                         display: flex; align-items: center; justify-content: center;
-                        padding: 16px; z-index: 50; overflow-y: auto; }
+                        padding: 16px; z-index: 950; overflow-y: auto; }
       .modal-bakgrunn[hidden] { display: none; }
+      /* Skjul den flytande Attende-knappen frå undersider når ein modal er open,
+         slik at han ikkje ligg over innhald og knappar i vindauget. */
+      body.felt-side.em-modal-apen .felt-side-nav,
+      body.felt-side:has(.modal-bakgrunn:not([hidden])) .felt-side-nav {
+        display: none !important;
+      }
       .modal { background: var(--bg, #0f172a); color: var(--text, #e5e7eb);
                border: 1px solid rgba(148,163,184,0.25); border-radius: 14px;
                padding: 16px; width: 100%; max-width: 620px; margin: auto; }
@@ -285,9 +291,22 @@
       .em-treff .vit { color: var(--muted, #9ca3af); font-size: 0.8rem; font-style: italic; }
       .em-treff .tom { padding: 9px 11px; color: var(--muted, #9ca3af); font-size: 0.85rem; }
 
-      /* Valgt art vises som en «brikke» med mulighet for å angre. */
+      .em-rad input[type="date"] {
+        min-height: 44px; color-scheme: dark; box-sizing: border-box;
+        background: var(--felt-search-bg, var(--bg, #0f172a));
+        border: 1px solid var(--felt-search-border, var(--border, #334155));
+        border-radius: 10px; color: var(--felt-ink, var(--text, #e5e7eb));
+      }
+      body.theme-light .em-rad input[type="date"] { color-scheme: light; }
+      .em-sted-sok-rad { display: flex; align-items: center; gap: 6px; }
+      .em-sted-sok-rad[hidden] { display: none; }
+      .em-sted-sok-rad input { flex: 1; min-width: 0; }
+      .em-sted-sok-rad .ikonknapp { flex: none; }
+
+      /* Valgt art/lokalitet vises som en «brikke» med mulighet for å bytte. */
       .em-art-valgt { display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
                       font-size: 0.9rem; }
+      .em-art-valgt[hidden] { display: none; }
       .em-art-ny { color: #fbbf24; font-weight: 600; }
       body.theme-light .em-art-ny { color: #b45309 !important; }
 
@@ -528,6 +547,26 @@
                    autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
                    aria-autocomplete="list" aria-controls="em-art-treff" hidden />
             <div class="em-treff" id="em-art-treff" role="listbox" hidden></div>
+          </div>
+
+          <div class="em-rad">
+            <label for="em-dato" data-i18n="sendt.em_date_label">Dato</label>
+            <input type="date" id="em-dato" />
+          </div>
+
+          <div class="em-rad em-art-boks">
+            <label for="em-sted" data-i18n="sendt.em_site_label">Lokalitet</label>
+            <div class="em-art-valgt" id="em-sted-valgt">
+              <span id="em-sted-navn"></span>
+              <button type="button" class="btn-liten" id="em-sted-bytt" data-i18n="sendt.change_site">Bytt lokalitet</button>
+            </div>
+            <div class="em-sted-sok-rad" id="em-sted-sok-rad" hidden>
+              <input type="text" id="em-sted" placeholder="Søk etter lokalitet …" data-i18n-attr="placeholder:sendt.em_site_search_placeholder"
+                     autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                     aria-autocomplete="list" aria-controls="em-sted-treff" />
+              <button type="button" class="ikonknapp" id="em-sted-avbryt" aria-label="Avbryt" data-i18n-attr="aria-label:common.cancel">✕</button>
+            </div>
+            <div class="em-treff" id="em-sted-treff" role="listbox" hidden></div>
           </div>
 
           <div class="em-sjelden" id="em-sjelden" hidden role="alert"></div>
@@ -1509,11 +1548,21 @@
       const emArtTreff = document.getElementById('em-art-treff');
       const emArtValgt = document.getElementById('em-art-valgt');
       const emArtNavn = document.getElementById('em-art-navn');
+      const emDato = document.getElementById('em-dato');
+      const emSted = document.getElementById('em-sted');
+      const emStedTreff = document.getElementById('em-sted-treff');
+      const emStedValgt = document.getElementById('em-sted-valgt');
+      const emStedNavn = document.getElementById('em-sted-navn');
+      const emStedSokRad = document.getElementById('em-sted-sok-rad');
       const emSjelden = document.getElementById('em-sjelden');
+      if (emDato) emDato.max = idagIso;
 
       let artSok = null;        // debounce-timer
       let artSeq = 0;           // race-vakt: bare siste søk får tegne
       let artAktivIdx = -1;     // tastaturnavigasjon i artslista
+      let stedSok = null;       // debounce-timer for lokalitetssøk
+      let stedSeq = 0;          // race-vakt for lokalitetssøk
+      let stedAktivIdx = -1;    // tastaturnavigasjon i lokalitetslista
       let sjeldenSeq = 0;       // samme for sjeldenhetssjekken
 
       function visValgtArt() {
@@ -1544,33 +1593,35 @@
       }
 
       /**
-       * Sjeldenhetssjekk på den NYE arten.
+       * Sjeldenhetssjekk på den NYE kombinasjonen av art, lokalitet og dato.
        *
-       * Bytter man til noe sjeldent, bør AOs egen vurdering komme FØR man
-       * bekrefter — ikke som en overraskelse etterpå. Samme endepunkt som
-       * registreringsskjemaet bruker (`rarity.js`).
+       * Bytter man art, dato eller lokalitet til noe sjeldent, bør AOs egen
+       * vurdering komme FØR man bekrefter — ikke som en overraskelse etterpå.
+       * Samme endepunkt som registreringsskjemaet bruker (`rarity.js`).
        */
-      async function sjekkSjeldenhet(taxonId) {
+      async function sjekkSjeldenhet(taxonIdOverstyrt) {
         const minSeq = ++sjeldenSeq;
         emSjelden.hidden = true;
-        if (!taxonId || !emOkt) return;
+        if (!emOkt) return;
         const f = emOkt.funn || {};
-        if (!f.site_id || !f.dato) return;
-
-        // AO vil ha ISO-dato; `funn.dato` er DD.MM.YYYY.
-        const d = String(f.dato).split('.');
-        if (d.length !== 3) return;
-        const iso = `${d[2]}-${d[1]}-${d[0]}`;
+        const taxonId = taxonIdOverstyrt || (emOkt.nyArt && emOkt.nyArt.id) || f.taxon_id;
+        const siteId = (emOkt.nyttSted && emOkt.nyttSted.id) || emOkt.opprinneligStedId || f.site_id;
+        let iso = String(emDato?.value || '').trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+          const d = String(f.dato || '').split('.');
+          iso = d.length === 3 ? `${d[2]}-${d[1]}-${d[0]}` : (emOkt.opprinneligDato || '');
+        }
+        if (!taxonId || !siteId || !iso) return;
 
         const t = hentTokens();
         if (!((t.loginToken && t.authCookie) || (t.ao3Cookies && t.ao3UserId))) return;   // uinnlogget = stille no-op, som i rarity.js
         try {
           const url = `/api/ao-rarity?taxonId=${encodeURIComponent(taxonId)}`
-            + `&siteId=${encodeURIComponent(f.site_id)}&date=${encodeURIComponent(iso)}`;
+            + `&siteId=${encodeURIComponent(siteId)}&date=${encodeURIComponent(iso)}`;
           const r = await fetch(url, {
             headers: aoAuthHeaders(t),
           });
-          if (minSeq !== sjeldenSeq) return;   // brukeren byttet art igjen
+          if (minSeq !== sjeldenSeq) return;   // brukeren endret felt igjen
           if (!r.ok) return;
           const data = await r.json();
           if (minSeq !== sjeldenSeq || !data.warning) return;
@@ -1596,6 +1647,183 @@
         visValgtArt();
         sjekkSjeldenhet(treff.taxonId);
       }
+
+      // --- Lokalitetssøk -------------------------------------------------
+      const harGyldigSiteId = (s) => s && s.id != null && /^[1-9]\d*$/.test(String(s.id).trim());
+
+      function visValgtSted() {
+        const ny = emOkt && emOkt.nyttSted;
+        const opprinnelig = (emOkt && emOkt.opprinneligStedNavn) || tr('sendt.no_site');
+        emStedNavn.innerHTML = ny
+          ? `<span class="em-art-ny">${tekst(ny.navn)}</span>
+             <span class="vit">${tekst(tr('sendt.em_was_site', { site: opprinnelig }))}</span>`
+          : tekst(opprinnelig);
+        emStedValgt.hidden = false;
+        emStedSokRad.hidden = true;
+        emStedTreff.hidden = true;
+      }
+
+      function nyligeStederFraListe() {
+        const sett = new Set();
+        const gjeldendeId = String((emOkt && (emOkt.nyttSted?.id || emOkt.opprinneligStedId)) || '');
+        const ut = [];
+        for (const f of funnCache) {
+          if (!f || !f.siteId || !f.siteName) continue;
+          const id = String(f.siteId).trim();
+          if (!/^[1-9]\d*$/.test(id) || id === gjeldendeId || sett.has(id)) continue;
+          sett.add(id);
+          ut.push({ id, value: f.siteName, presentationvalue: f.siteName, subvalue: '' });
+          if (ut.length >= 8) break;
+        }
+        return ut;
+      }
+
+      function oppdaterAktivtStedTreff() {
+        const knapper = emStedTreff.querySelectorAll('button[data-i]');
+        knapper.forEach((btn, idx) => {
+          btn.setAttribute('aria-selected', idx === stedAktivIdx ? 'true' : 'false');
+        });
+        const aktiv = knapper[stedAktivIdx];
+        if (aktiv && typeof aktiv.scrollIntoView === 'function') {
+          aktiv.scrollIntoView({ block: 'nearest' });
+        }
+      }
+
+      function tegnStedstreff(raaListe, tomTekst = null) {
+        const liste = (Array.isArray(raaListe) ? raaListe : []).filter(harGyldigSiteId);
+        if (!liste.length) {
+          stedAktivIdx = -1;
+          emStedTreff._liste = [];
+          if (tomTekst === false) {
+            emStedTreff.innerHTML = '';
+            emStedTreff.hidden = true;
+            return;
+          }
+          emStedTreff.innerHTML = `<div class="tom">${tekst(tomTekst || tr('sendt.em_no_hits'))}</div>`;
+          emStedTreff.hidden = false;
+          return;
+        }
+        const viste = liste.slice(0, 15);
+        stedAktivIdx = 0;
+        emStedTreff.innerHTML = viste.map((s, i) => {
+          const ikon = s.isMine ? '⭐ ' : (s.isPrivate ? '👤 ' : '');
+          const namn = String(s.presentationvalue || s.value || '').trim();
+          const sub = s.subvalue && s.subvalue !== namn ? String(s.subvalue) : '';
+          return `<button type="button" role="option" data-i="${i}" aria-selected="${i === 0 ? 'true' : 'false'}">${ikon}${tekst(namn)}${sub ? ` <span class="vit">${tekst(sub)}</span>` : ''}</button>`;
+        }).join('');
+        emStedTreff.hidden = false;
+        emStedTreff._liste = viste;
+      }
+
+      function startStedbytte() {
+        clearTimeout(stedSok);
+        stedSeq++;
+        stedAktivIdx = -1;
+        emStedValgt.hidden = true;
+        emStedSokRad.hidden = false;
+        emSted.value = '';
+        emSted.focus();
+        const nylige = nyligeStederFraListe();
+        tegnStedstreff(nylige, false);
+      }
+
+      function velgSted(treff) {
+        const id = String(treff.id).trim();
+        const navn = String(treff.value || treff.presentationvalue || '').trim();
+        if (!id || !navn) return;
+        emOkt.nyttSted = (id === String(emOkt.opprinneligStedId)) ? null : { id, navn };
+        visValgtSted();
+        sjekkSjeldenhet();
+      }
+
+      async function kjorStedSok(q) {
+        const minSeq = ++stedSeq;
+        try {
+          const t = hentTokens();
+          let url = `/api/ao-autocomplete?term=${encodeURIComponent(q)}`;
+          const gruppeId = emOkt?.funn?.gruppe_id;
+          if (gruppeId && String(gruppeId) !== FUGLER_GRUPPE) {
+            url += `&speciesGroupId=${encodeURIComponent(gruppeId)}`;
+          }
+          const resp = await fetch(url, { headers: aoAuthHeaders(t) });
+          const data = await resp.json();
+          if (minSeq !== stedSeq) return;
+          if (data.refreshed_auth_cookie || data.refreshed_login_token) {
+            oppdaterAoTokensFraRespons({
+              refreshedAuthCookie: data.refreshed_auth_cookie,
+              refreshedLoginToken: data.refreshed_login_token,
+            });
+          }
+          tegnStedstreff(data.results || []);
+        } catch (e) {
+          if (minSeq === stedSeq) emStedTreff.hidden = true;
+        }
+      }
+
+      emSted.addEventListener('input', () => {
+        const q = emSted.value.trim();
+        clearTimeout(stedSok);
+        if (q.length < 2) {
+          stedSeq++;
+          stedAktivIdx = -1;
+          const nylige = nyligeStederFraListe().filter((s) =>
+            !q || s.value.toLowerCase().includes(q.toLowerCase())
+          );
+          tegnStedstreff(nylige, false);
+          return;
+        }
+        stedSok = setTimeout(() => kjorStedSok(q), 250);
+      });
+
+      emStedTreff.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-i]');
+        if (!b || !emStedTreff._liste) return;
+        velgSted(emStedTreff._liste[Number(b.dataset.i)]);
+      });
+
+      emSted.addEventListener('keydown', (e) => {
+        const knapper = emStedTreff.querySelectorAll('button[data-i]');
+        if (e.key === 'ArrowDown' && knapper.length) {
+          e.preventDefault();
+          stedAktivIdx = (stedAktivIdx + 1) % knapper.length;
+          oppdaterAktivtStedTreff();
+        } else if (e.key === 'ArrowUp' && knapper.length) {
+          e.preventDefault();
+          stedAktivIdx = (stedAktivIdx - 1 + knapper.length) % knapper.length;
+          oppdaterAktivtStedTreff();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          clearTimeout(stedSok);
+          stedSeq++;
+          emStedTreff.hidden = true;
+          visValgtSted();
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          const valgt = knapper[stedAktivIdx] || knapper[0];
+          if (valgt) {
+            valgt.click();
+          } else if (emSted.value.trim().length >= 2) {
+            clearTimeout(stedSok);
+            kjorStedSok(emSted.value.trim());
+          }
+        }
+      });
+
+      document.getElementById('em-sted-bytt').addEventListener('click', startStedbytte);
+      document.getElementById('em-sted-avbryt').addEventListener('click', () => {
+        clearTimeout(stedSok);
+        stedSeq++;
+        emStedTreff.hidden = true;
+        visValgtSted();
+        document.getElementById('em-sted-bytt').focus();
+      });
+
+      emDato.addEventListener('change', () => {
+        if (emOkt && emDato.value && emDato.value !== emOkt.opprinneligDato) {
+          sjekkSjeldenhet();
+        }
+      });
 
       // Appen rapporterer fugler, og `bygg_save_body()` setter artsgruppe 8 fast.
       // Et treff fra en annen gruppe ville blitt sendt med feil gruppe-ID, så de
@@ -1730,7 +1958,16 @@
         emArtTreff.innerHTML = '';
         emArtTreff._liste = [];
         emArtTreff.hidden = true;
+        clearTimeout(stedSok);
+        stedSeq++;
+        stedAktivIdx = -1;
+        emSted.value = '';
+        emStedTreff.innerHTML = '';
+        emStedTreff._liste = [];
+        emStedTreff.hidden = true;
+        emStedSokRad.hidden = true;
         emModal.hidden = true;
+        document.body.classList.remove('em-modal-apen');
         document.body.style.overflow = '';
         emOkt = null;
         emSettStatus('');
@@ -1762,11 +1999,20 @@
         emArtTreff.innerHTML = '';
         emArtTreff._liste = [];
         emArtTreff.hidden = true;
+        clearTimeout(stedSok);
+        stedSeq++;
+        stedAktivIdx = -1;
+        emSted.value = '';
+        emStedTreff.innerHTML = '';
+        emStedTreff._liste = [];
+        emStedTreff.hidden = true;
+        emStedSokRad.hidden = true;
         emLagre.hidden = false;
         emLagre.disabled = true;
         emAvbryt.textContent = tr('common.cancel');
         emSettStatus('');
         emModal.hidden = false;
+        document.body.classList.add('em-modal-apen');
         document.body.style.overflow = 'hidden';
 
         const t = hentTokens();
@@ -1777,6 +2023,7 @@
             body: JSON.stringify({
               ...aoAuthBody(t),
               sightingId: funn.sightingId,
+              ...(funn.date && /^\d{4}-\d{2}-\d{2}$/.test(funn.date) ? { sightingDate: funn.date } : {}),
             }),
           }).then((x) => x.json());
         } catch (e) {
@@ -1801,18 +2048,29 @@
 
         // Funnet er fortsatt publisert — `/api/ao-sighting-details` er rent lesende.
         const f0 = res.funn || {};
+        const opprinneligDato = (f0.iso_date && /^\d{4}-\d{2}-\d{2}$/.test(f0.iso_date))
+          ? f0.iso_date
+          : (funn.date && /^\d{4}-\d{2}-\d{2}$/.test(funn.date) ? funn.date : '');
+        const opprinneligStedId = String(f0.site_id || funn.siteId || '').trim();
+        const opprinneligStedNavn = String(f0.site_name || funn.siteName || '').trim();
         emOkt = {
           id: funn.sightingId, funn: f0,
           opprinneligAntall: f0.quantity, opprinneligAktivitetNavn: f0.activity_navn,
           opprinneligArt: f0.taxon_id, opprinneligArtNavn: visSentArtNavn(funn), opprinneligFunn: funn,
+          opprinneligDato,
+          opprinneligStedId,
+          opprinneligStedNavn,
           opprinneligAlder: f0.age_navn || '', opprinneligKjonn: f0.gender_navn || '',
           opprinneligKommentar: f0.comment || '',
           opprinneligMedobs: aliasNokkel(res.coobservers || []),
           nyArt: null,
+          nyttSted: null,
         };
         emMedobs.setSelected(res.coobservers || []);
         emMedobsSok.value = '';
         visValgtArt();
+        emDato.value = opprinneligDato;
+        visValgtSted();
 
         emAntall.value = f0.quantity || '';
         const aktiviteter = await lastAktiviteter();
@@ -1852,11 +2110,12 @@
         syncPairGenderOption(emKjonn, emAntall.value, { hintEl: emKjonnParHint });
         emKommentar.value = emOkt.opprinneligKommentar;
 
-        // Det vi IKKE endrer her skal stå synlig, så ingen tror det er glemt.
+        // Klokkeslett vert framleis ikkje endra i enkeltfunn-vindauget.
+        const tidTekst = funn.time || tr('index.common.not_specified');
         emFast.textContent = tr('sendt.em_fixed_fields', {
+          time: tidTekst,
           date: f0.dato || '',
-          time: funn.time || '',
-          site: funn.siteName || '',
+          site: opprinneligStedNavn,
         });
 
         emSkjema.hidden = false;
@@ -1878,6 +2137,22 @@
           emArt.focus();
           return;
         }
+        if (!emStedSokRad.hidden) {
+          emSettStatus(tr('sendt.pick_site_from_list'), 'feil');
+          emSted.focus();
+          return;
+        }
+        const nyDato = String(emDato.value || '').trim();
+        if (emOkt.opprinneligDato && !/^\d{4}-\d{2}-\d{2}$/.test(nyDato)) {
+          emSettStatus(tr('sendt.em_invalid_date'), 'feil');
+          emDato.focus();
+          return;
+        }
+        if (nyDato && nyDato !== emOkt.opprinneligDato && nyDato > idagIso) {
+          emSettStatus(tr('sendt.em_future_date'), 'feil');
+          emDato.focus();
+          return;
+        }
         const antall = String(emAntall.value || '').trim();
         if (!antall || Number(antall) < 1) {
           emSettStatus(tr('sendt.count_min_1'), 'feil');
@@ -1893,6 +2168,13 @@
         const endringer = {};
         if (emOkt.nyArt && String(emOkt.nyArt.id) !== String(emOkt.opprinneligArt)) {
           endringer.taxon_id = String(emOkt.nyArt.id);
+        }
+        if (nyDato && nyDato !== emOkt.opprinneligDato) {
+          endringer.date = nyDato;
+        }
+        if (emOkt.nyttSted && String(emOkt.nyttSted.id) !== String(emOkt.opprinneligStedId)) {
+          endringer.site_id = String(emOkt.nyttSted.id);
+          endringer.site_name = emOkt.nyttSted.navn;
         }
         if (antall !== String(emOkt.opprinneligAntall)) endringer.quantity = antall;
         // Navnet avgjør endring (bokmål-kanonisk, uansett visningsspråk) — samme
@@ -1946,7 +2228,9 @@
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               ...aoAuthBody(t),
-              sightingId: emOkt.id, endringer,
+              sightingId: emOkt.id,
+              ...(emOkt.opprinneligDato ? { sightingDate: emOkt.opprinneligDato } : {}),
+              endringer,
             }),
           }).then((x) => x.json());
         } catch (e) {
@@ -1997,6 +2281,14 @@
         if (res.bekreftet === true) {
           const deler = [];
           if (endringer.taxon_id && emOkt.nyArt) deler.push(visSentArtNavn(emOkt.nyArt));
+          if (endringer.date) {
+            const bekreftaDato = ao.UniversalDate ? String(ao.UniversalDate).slice(0, 10) : endringer.date;
+            deler.push(formatDato(bekreftaDato));
+          }
+          if (endringer.site_id) {
+            const bekreftaSted = ao.SiteName || endringer.site_name || (emOkt.nyttSted && emOkt.nyttSted.navn) || '';
+            if (bekreftaSted) deler.push(bekreftaSted);
+          }
           if (ao.Quantity) deler.push(tr('sendt.em_individuals', { n: ao.Quantity }));
           if (ao.ActivityName) deler.push(activityDisplayName(ao.ActivityName).toLowerCase());
           if (endringer.coobservers) {
@@ -2029,16 +2321,50 @@
       function oppdaterFunnEtterEndring(sightingId, ao, endringer) {
         const funn = funnCache.find((f) => String(f.sightingId) === String(sightingId));
         if (!funn) return;
-        if (ao && ao.Quantity) funn.quantity = ao.Quantity;
-        else if (endringer.quantity) funn.quantity = endringer.quantity;
-        if (ao && ao.ActivityName) funn.activity = ao.ActivityName;
-        else if (endringer.activity_navn) funn.activity = endringer.activity_navn;
+        const patch = {};
+        if (ao && ao.Quantity) { funn.quantity = ao.Quantity; patch.quantity = ao.Quantity; }
+        else if (endringer.quantity) { funn.quantity = endringer.quantity; patch.quantity = endringer.quantity; }
+        if (ao && ao.ActivityName) { funn.activity = ao.ActivityName; patch.activity = ao.ActivityName; }
+        else if (endringer.activity_navn) { funn.activity = endringer.activity_navn; patch.activity = endringer.activity_navn; }
         if (endringer.taxon_id && emOkt && emOkt.nyArt) {
           funn.taxonName = emOkt.nyArt.navn;
           funn.taxonId = emOkt.nyArt.id;
           funn.nynorsk = emOkt.nyArt.nynorsk || null;
           funn.nameNno = emOkt.nyArt.nameNno || emOkt.nyArt.nynorsk || null;
           funn.nameNob = emOkt.nyArt.nameNob || emOkt.nyArt.navn;
+          patch.taxonName = funn.taxonName;
+          patch.taxonId = funn.taxonId;
+        }
+        let maaTegneListePaNytt = false;
+        if (endringer.date) {
+          const nyDato = (ao && ao.UniversalDate) ? String(ao.UniversalDate).slice(0, 10) : endringer.date;
+          if (nyDato && nyDato !== funn.date) {
+            funn.date = nyDato;
+            patch.date = nyDato;
+            maaTegneListePaNytt = true;
+          }
+        }
+        if (endringer.site_id) {
+          const nySiteId = (ao && ao.SiteId) ? (Number(ao.SiteId) || ao.SiteId) : (Number(endringer.site_id) || endringer.site_id);
+          const nySiteNavn = (ao && ao.SiteName) ? ao.SiteName : (endringer.site_name || (emOkt && emOkt.nyttSted && emOkt.nyttSted.navn) || funn.siteName);
+          if (String(nySiteId) !== String(funn.siteId) || nySiteNavn !== funn.siteName) {
+            funn.siteId = nySiteId;
+            funn.siteName = nySiteNavn;
+            patch.siteId = nySiteId;
+            patch.siteName = nySiteNavn;
+            maaTegneListePaNytt = true;
+          }
+        }
+        if (Object.keys(patch).length) {
+          endredeFunn.set(String(sightingId), { seq: ++endringsSeq, patch });
+        }
+
+        if (maaTegneListePaNytt) {
+          funnCache.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+          const maalSted = String(funn.siteId || funn.siteName || '');
+          aapneSteder.set(JSON.stringify([funn.date, maalSted]), true);
+          tegnListe();
+          return;
         }
 
         const rad = document.getElementById(`funn-${sightingId}`);

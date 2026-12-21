@@ -2258,7 +2258,13 @@ class Handler(SimpleHTTPRequestHandler):
                 self._send_json({'ok': False, 'error': 'sightingId mangler'}, status=200)
                 return
 
-            rad = fetch_raw_row(login_token, auth_cookie, sighting_id)
+            sighting_date = data.get('sightingDate')
+            if isinstance(sighting_date, str) and len(sighting_date) == 10 and sighting_date.count('-') == 2:
+                rad = fetch_raw_row(login_token, auth_cookie, sighting_id, date=sighting_date)
+                if not rad:
+                    rad = fetch_raw_row(login_token, auth_cookie, sighting_id)
+            else:
+                rad = fetch_raw_row(login_token, auth_cookie, sighting_id)
             if not rad:
                 self._send_json({'ok': False,
                                  'error': 'Fant ikke funnet blant dine egne funn hos AO.'},
@@ -2358,7 +2364,13 @@ class Handler(SimpleHTTPRequestHandler):
             # tidligere /api/ao-sighting-details-respons klienten måtte ha
             # mellomlagret — unngår å bygge videre på noe som kan ha blitt
             # utdatert mens brukeren så på modalen.
-            rad = fetch_raw_row(login_token, auth_cookie, sighting_id)
+            sighting_date = data.get('sightingDate')
+            if isinstance(sighting_date, str) and len(sighting_date) == 10 and sighting_date.count('-') == 2:
+                rad = fetch_raw_row(login_token, auth_cookie, sighting_id, date=sighting_date)
+                if not rad:
+                    rad = fetch_raw_row(login_token, auth_cookie, sighting_id)
+            else:
+                rad = fetch_raw_row(login_token, auth_cookie, sighting_id)
             if not rad:
                 self._send_json({'ok': False,
                                  'error': 'Fant ikke funnet blant dine egne funn hos AO.'},
@@ -2401,9 +2413,17 @@ class Handler(SimpleHTTPRequestHandler):
                         'ids': [t['id'] for t in treff],
                     }
 
+                bekreft_dato = endringer.get('date') or (
+                    sighting_date if isinstance(sighting_date, str) and len(sighting_date) == 10 and sighting_date.count('-') == 2 else None
+                )
+                hent_rad_fn = (
+                    (lambda sid: fetch_raw_row(login_token, auth_cookie, sid, date=bekreft_dato))
+                    if bekreft_dato
+                    else (lambda sid: fetch_raw_row(login_token, auth_cookie, sid))
+                )
                 res = ao_edit.rediger_atomisk(
                     client, sighting_id, funn, endringer,
-                    hent_rad=lambda sid: fetch_raw_row(login_token, auth_cookie, sid))
+                    hent_rad=hent_rad_fn)
 
             logger.info(f'[AO-EDIT] Lagret funn {sighting_id}, '
                         f'bekreftet={res.get("bekreftet")}')
