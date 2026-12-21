@@ -187,26 +187,93 @@
         margin: 18px 0 6px;
       }
 
-      /* Hopp-til-navigasjon */
+      /* Hopp-til-navigasjon / innhaldsliste */
       .toc {
+        margin: 16px 0 24px;
+        border: 1px solid var(--felt-border, var(--border));
+        border-radius: 12px;
+        background: var(--felt-surface, rgba(148, 163, 184, 0.05));
+        overflow: hidden;
+      }
+      .toc-head {
         display: flex;
-        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
         gap: 8px;
-        margin: 4px 0 8px;
+        padding: 11px 14px 9px;
+        border-bottom: 1px solid var(--felt-border, var(--border));
+        background: var(--felt-subtle, rgba(148, 163, 184, 0.06));
       }
-      .toc a {
-        font-size: 0.82rem;
-        color: var(--accent);
+      .toc-title {
+        font-size: 0.92rem;
+        font-weight: 700;
+        color: var(--felt-ink, var(--text));
+      }
+      .toc-hint {
+        font-size: 0.78rem;
+        color: var(--felt-ink-muted, var(--muted));
+      }
+      .toc-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .toc-list li {
+        margin: 0;
+        border-bottom: 1px solid var(--felt-border, var(--border));
+      }
+      .toc-list li:last-child {
+        border-bottom: none;
+      }
+      .toc-list a {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        padding: 8px 14px;
+        font-size: 0.92rem;
+        color: var(--felt-ink, var(--text));
         text-decoration: none;
-        padding: 6px 13px;
-        border-radius: 999px;
-        border: 1px solid var(--felt-warm-border, rgba(59, 130, 246, 0.3));
-        background: var(--accent-soft);
-        transition: all 0.15s;
-        white-space: nowrap;
+        transition: background-color 0.15s ease;
       }
-      .toc a:hover {
-        opacity: 0.88;
+      .toc-list a:hover,
+      .toc-list a:active {
+        background: var(--accent-soft);
+      }
+      .toc-list a:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
+        background: var(--accent-soft);
+      }
+      .toc-num {
+        flex: 0 0 1.8em;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        font-weight: 700;
+        font-size: 0.85rem;
+        color: var(--accent);
+      }
+      .toc-ic {
+        flex: 0 0 1.4em;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.98rem;
+        line-height: 1;
+      }
+      .toc-label {
+        flex: 1;
+        min-width: 0;
+        font-weight: 500;
+        text-decoration: underline;
+        text-decoration-color: var(--felt-warm-border, rgba(59, 130, 246, 0.35));
+        text-underline-offset: 3px;
+      }
+      .toc-arrow {
+        flex: 0 0 auto;
+        color: var(--felt-ink-muted, var(--muted));
+        font-size: 0.95rem;
+        line-height: 1;
       }
 
       /* Kom i gang – steg */
@@ -621,21 +688,27 @@
         </div>
 
         <!-- Hopp-til-navigasjon -->
-        <nav class="toc" aria-label="Innhold">
-          <a href="#kom-i-gang">🚀 Kom i gang</a>
-          <a href="#ikoner">🔎 Ikonene</a>
-          <a href="#kart">🗺️ Kart &amp; lokasjoner</a>
-          <a href="#registrere">✓ Registrere</a>
-          <a href="#sende">📤 Sende til AO</a>
-          <a href="#tidligere-sendt">✏️ Tidligere sendt</a>
-          <a href="#dele">🔗 Del med venner</a>
-          <a href="#arbeidsliste-overforing">📲 Annen enhet</a>
-          <a href="#fellestur"><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg> Fellestur</a>
-          <a href="#profil"><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg> AO-konto</a>
-          <a href="#artsobservasjoner">📨 Artsobservasjoner</a>
-          <a href="#innstillinger"><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg> Innstillinger</a>
-          <a href="#installer">📱 Installer app</a>
-          <a href="#feilsoking">🩹 Feilsøking</a>
+        <nav class="toc" aria-labelledby="toc-heading-nb">
+          <div class="toc-head">
+            <span class="toc-title" id="toc-heading-nb">Innhold</span>
+            <span class="toc-hint">Trykk for å hoppe til emne</span>
+          </div>
+          <ol class="toc-list">
+            <li><a href="#kom-i-gang"><span class="toc-num" aria-hidden="true">1.</span><span class="toc-ic" aria-hidden="true">🚀</span><span class="toc-label">Kom i gang</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#ikoner"><span class="toc-num" aria-hidden="true">2.</span><span class="toc-ic" aria-hidden="true">🔎</span><span class="toc-label">Ikonene</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#kart"><span class="toc-num" aria-hidden="true">3.</span><span class="toc-ic" aria-hidden="true">🗺️</span><span class="toc-label">Kart &amp; lokasjoner</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#registrere"><span class="toc-num" aria-hidden="true">4.</span><span class="toc-ic" aria-hidden="true">✓</span><span class="toc-label">Registrere</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#sende"><span class="toc-num" aria-hidden="true">5.</span><span class="toc-ic" aria-hidden="true">📤</span><span class="toc-label">Sende til AO</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#tidligere-sendt"><span class="toc-num" aria-hidden="true">6.</span><span class="toc-ic" aria-hidden="true">✏️</span><span class="toc-label">Tidligere sendt</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#dele"><span class="toc-num" aria-hidden="true">7.</span><span class="toc-ic" aria-hidden="true">🔗</span><span class="toc-label">Del med venner</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#arbeidsliste-overforing"><span class="toc-num" aria-hidden="true">8.</span><span class="toc-ic" aria-hidden="true">📲</span><span class="toc-label">Annen enhet</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#fellestur"><span class="toc-num" aria-hidden="true">9.</span><span class="toc-ic" aria-hidden="true"><svg class="ic-inline" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg></span><span class="toc-label">Fellestur</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#profil"><span class="toc-num" aria-hidden="true">10.</span><span class="toc-ic" aria-hidden="true"><svg class="ic-inline" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg></span><span class="toc-label">AO-konto</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#artsobservasjoner"><span class="toc-num" aria-hidden="true">11.</span><span class="toc-ic" aria-hidden="true">📨</span><span class="toc-label">Artsobservasjoner</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#innstillinger"><span class="toc-num" aria-hidden="true">12.</span><span class="toc-ic" aria-hidden="true"><svg class="ic-inline" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span><span class="toc-label">Innstillinger</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#installer"><span class="toc-num" aria-hidden="true">13.</span><span class="toc-ic" aria-hidden="true">📱</span><span class="toc-label">Installer app</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#feilsoking"><span class="toc-num" aria-hidden="true">14.</span><span class="toc-ic" aria-hidden="true">🩹</span><span class="toc-label">Feilsøking</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+          </ol>
         </nav>
 
         <h2 id="kom-i-gang">🚀 Kom i gang på et halvt minutt</h2>
@@ -1105,21 +1178,27 @@
         </div>
 
         <!-- Hopp-til-navigasjon -->
-        <nav class="toc" aria-label="Innhald">
-          <a href="#kom-i-gang">🚀 Kom i gang</a>
-          <a href="#ikoner">🔎 Ikona</a>
-          <a href="#kart">🗺️ Kart &amp; lokalitetar</a>
-          <a href="#registrere">✓ Registrering</a>
-          <a href="#sende">📤 Senda til AO</a>
-          <a href="#tidligere-sendt">✏️ Tidlegare sende</a>
-          <a href="#dele">🔗 Del med vener</a>
-          <a href="#arbeidsliste-overforing">📲 Anna eining</a>
-          <a href="#fellestur"><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg> Fellestur</a>
-          <a href="#profil"><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg> AO-konto</a>
-          <a href="#artsobservasjoner">📨 Artsobservasjoner</a>
-          <a href="#innstillinger"><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg> Innstillingar</a>
-          <a href="#installer">📱 Installer app</a>
-          <a href="#feilsoking">🩹 Feilsøking</a>
+        <nav class="toc" aria-labelledby="toc-heading-nn">
+          <div class="toc-head">
+            <span class="toc-title" id="toc-heading-nn">Innhald</span>
+            <span class="toc-hint">Trykk for å hoppa til emne</span>
+          </div>
+          <ol class="toc-list">
+            <li><a href="#kom-i-gang"><span class="toc-num" aria-hidden="true">1.</span><span class="toc-ic" aria-hidden="true">🚀</span><span class="toc-label">Kom i gang</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#ikoner"><span class="toc-num" aria-hidden="true">2.</span><span class="toc-ic" aria-hidden="true">🔎</span><span class="toc-label">Ikona</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#kart"><span class="toc-num" aria-hidden="true">3.</span><span class="toc-ic" aria-hidden="true">🗺️</span><span class="toc-label">Kart &amp; lokalitetar</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#registrere"><span class="toc-num" aria-hidden="true">4.</span><span class="toc-ic" aria-hidden="true">✓</span><span class="toc-label">Registrering</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#sende"><span class="toc-num" aria-hidden="true">5.</span><span class="toc-ic" aria-hidden="true">📤</span><span class="toc-label">Senda til AO</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#tidligere-sendt"><span class="toc-num" aria-hidden="true">6.</span><span class="toc-ic" aria-hidden="true">✏️</span><span class="toc-label">Tidlegare sende</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#dele"><span class="toc-num" aria-hidden="true">7.</span><span class="toc-ic" aria-hidden="true">🔗</span><span class="toc-label">Del med vener</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#arbeidsliste-overforing"><span class="toc-num" aria-hidden="true">8.</span><span class="toc-ic" aria-hidden="true">📲</span><span class="toc-label">Anna eining</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#fellestur"><span class="toc-num" aria-hidden="true">9.</span><span class="toc-ic" aria-hidden="true"><svg class="ic-inline" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg></span><span class="toc-label">Fellestur</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#profil"><span class="toc-num" aria-hidden="true">10.</span><span class="toc-ic" aria-hidden="true"><svg class="ic-inline" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg></span><span class="toc-label">AO-konto</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#artsobservasjoner"><span class="toc-num" aria-hidden="true">11.</span><span class="toc-ic" aria-hidden="true">📨</span><span class="toc-label">Artsobservasjoner</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#innstillinger"><span class="toc-num" aria-hidden="true">12.</span><span class="toc-ic" aria-hidden="true"><svg class="ic-inline" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span><span class="toc-label">Innstillingar</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#installer"><span class="toc-num" aria-hidden="true">13.</span><span class="toc-ic" aria-hidden="true">📱</span><span class="toc-label">Installer app</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#feilsoking"><span class="toc-num" aria-hidden="true">14.</span><span class="toc-ic" aria-hidden="true">🩹</span><span class="toc-label">Feilsøking</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+          </ol>
         </nav>
 
         <h2 id="kom-i-gang">🚀 Kom i gang på eit halvt minutt</h2>

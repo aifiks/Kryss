@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.33.3] - 2026-12-21
+### Endra
+- **Innhaldsliste i Hjelp:** Bytta ut snarveg-knappane øvst på hjelpesida med ei tydeleg, nummerert innhaldsliste (1–14) i same rekkjefølgje som hjelpeteksten, med understreka lenkjer og ned-pil for å visa at kvart punkt hoppar til seksjonen.
+
 ## [0.33.2] - 2026-12-21
 ### Endra
 - **Kartzoom og klynging:** Set standard GPS-zoom til nivå 15 (200 m på målestokken) og auka terskelen for å slå saman lokalitetar til ei klynge i både minikartet og fullskjermkartet.

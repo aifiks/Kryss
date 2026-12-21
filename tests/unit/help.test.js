@@ -110,6 +110,21 @@ describe('Hjelpesida (public/help.html)', () => {
     expect(nynorskDel).toContain('<strong>Lagra og publiser</strong>');
     expect(bokmalDel).toContain('<strong>Lagre og publiser</strong>');
   });
+
+  it('viser nummerert innhaldsliste i same rekkjefølgje som hjelpeseksjonane i både bokmål og nynorsk', () => {
+    const [bokmalDel, nynorskDel] = helpHtml.split('<template id="help-card-nn">');
+    for (const del of [bokmalDel, nynorskDel]) {
+      const navMatch = del.match(/<nav class="toc"[\s\S]*?<\/nav>/);
+      expect(navMatch).toBeTruthy();
+      const navHtml = navMatch[0];
+      expect(navHtml).toContain('<ol class="toc-list">');
+      const tocIds = [...navHtml.matchAll(/<a href="#([^"]+)">/g)].map(m => m[1]);
+      const headingIds = [...del.matchAll(/<h2 id="([^"]+)">/g)].map(m => m[1]);
+      expect(tocIds).toEqual(headingIds);
+      const nums = [...navHtml.matchAll(/class="toc-num"[^>]*>(\d+)\.</g)].map(m => Number(m[1]));
+      expect(nums).toEqual(tocIds.map((_, i) => i + 1));
+    }
+  });
 });
 
 describe('Innloggingsmerke i toppheader og lenkje på Tidlegare sende', () => {
