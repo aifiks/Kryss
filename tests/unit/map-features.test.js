@@ -179,6 +179,10 @@ describe('Map features: default OSM, dynamic attribution, zoom 15, and GPS recen
     expect(mapHtml).toContain('#map.map-pin-drop-mode .leaflet-userLocation-pane');
     expect(mapHtml).toContain('pointer-events: none !important;');
   });
+
+  it('14. brukar høgare klyngeterskel (maxClusterRadius: 24) så nærliggjande lokalitetar ikkje slår seg saman for tidleg', () => {
+    expect(mapJs).toContain('maxClusterRadius: 24');
+  });
 });
 
 

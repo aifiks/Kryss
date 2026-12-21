@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.33.2] - 2026-12-21
+### Endra
+- **Kartzoom og klynging:** Set standard GPS-zoom til nivå 15 (200 m på målestokken) og auka terskelen for å slå saman lokalitetar til ei klynge i både minikartet og fullskjermkartet.
+
 ## [0.33.1] - 2026-12-21
 ### Retta
 - **Lokalitet ved redigering av funn:** Retta feil der val av ny lokalitet via kartet hoppa tilbake til artssøket og tommeltastaturet når observasjonslista var henta inn frå ei anna eining.

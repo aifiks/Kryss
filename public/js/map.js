@@ -1337,7 +1337,7 @@ const siteLinksGroup = L.layerGroup().addTo(map);
 const siteLayerGroup = (
   typeof L.markerClusterGroup === 'function'
     ? L.markerClusterGroup({
-        maxClusterRadius: 45, disableClusteringAtZoom: 16, spiderfyOnMaxZoom: true, zoomToBoundsOnClick: false,
+        maxClusterRadius: 24, disableClusteringAtZoom: 16, spiderfyOnMaxZoom: true, zoomToBoundsOnClick: false,
         showCoverageOnHover: false, // ikke tegn omrisset av lokalitetene under en samlesirkel ved hover
       })
     : L.layerGroup()

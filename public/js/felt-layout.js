@@ -886,7 +886,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   }
 
   function getSiteTargetZoom(geo) {
-    if (!geo || !geo.isSite) return geo?.isGps ? 16 : 13;
+    if (!geo || !geo.isSite) return geo?.isGps ? 15 : 13;
     return geo.acc >= 500 ? 13 : geo.acc >= 200 ? 14 : 15;
   }
 
@@ -1115,6 +1115,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
+  const MINI_CLUSTER_MIN_SITES = 3;
+
   function clusterMiniMapEntries(entries) {
     if (!miniMap || typeof miniMap.getZoom !== 'function') {
       return { clusters: [], singles: entries };
@@ -1125,7 +1127,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
     const centerLat = typeof miniMap.getCenter === 'function' ? miniMap.getCenter().lat : (entries[0]?.geo.lat || 60);
     const metersPerPixel = (156543.03 * Math.cos((centerLat * Math.PI) / 180)) / Math.pow(2, zoom);
-    const clusterRadiusMeters = Math.max(40, 45 * metersPerPixel);
+    // Høg terskel for klynging: smalare radius (24 px) og minst 3 lokalitetar
+    // slik at einskildstadar og par held seg trykkbare ved vanleg feltzoom.
+    const clusterRadiusMeters = Math.max(25, 24 * metersPerPixel);
     const clusters = [];
     for (const entry of entries) {
       let target = null;
@@ -1147,8 +1151,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       }
     }
     return {
-      clusters: clusters.filter((c) => c.members.length >= 2),
-      singles: clusters.filter((c) => c.members.length === 1).map((c) => c.members[0]),
+      clusters: clusters.filter((c) => c.members.length >= MINI_CLUSTER_MIN_SITES),
+      singles: clusters.filter((c) => c.members.length < MINI_CLUSTER_MIN_SITES).flatMap((c) => c.members),
     };
   }
 
@@ -2086,8 +2090,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
     const focusOnGps = (pos, toastLabel = 'Min posisjon') => {
       renderMiniMapUserMarker(window.L, pos);
-      const currentZoom = typeof miniMap.getZoom === 'function' ? miniMap.getZoom() : 16;
-      const targetZoom = Math.max(Number.isFinite(currentZoom) ? currentZoom : 16, 16);
+      const currentZoom = typeof miniMap.getZoom === 'function' ? miniMap.getZoom() : 15;
+      const targetZoom = Math.max(Number.isFinite(currentZoom) ? currentZoom : 15, 15);
       moveMiniMapTo(pos.lat, pos.lon, targetZoom, { animate: true });
       miniMapCard.dataset.centerLat = pos.lat.toFixed(5);
       miniMapCard.dataset.centerLon = pos.lon.toFixed(5);

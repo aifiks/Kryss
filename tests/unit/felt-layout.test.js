@@ -1179,7 +1179,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       // 1. trykk: hentar GPS og flyg til brukerens posisjon
       recenterBtn.click();
       expect(getCurrentPositionMock).toHaveBeenCalledTimes(1);
-      expect(flyToMock).toHaveBeenLastCalledWith([59.825, 5.25], 16, expect.any(Object));
+      expect(flyToMock).toHaveBeenLastCalledWith([59.825, 5.25], 15, expect.any(Object));
       expect(recenterBtn.classList.contains('is-active')).toBe(true);
       expect(toastEl.hidden).toBe(false);
       expect(toastEl.textContent).toBe('Min posisjon');
@@ -1277,7 +1277,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
 
       // 1. trykk: flyg til kjend GPS (og startar ferskt GPS-oppslag i bakgrunnen)
       recenterBtn.click();
-      expect(flyToMock).toHaveBeenCalledWith([59.825, 5.25], 16, { duration: 0.6 });
+      expect(flyToMock).toHaveBeenCalledWith([59.825, 5.25], 15, { duration: 0.6 });
       expect(invalidateSizeMock).not.toHaveBeenCalled();
 
       // 2. trykk: flyg mjukt tilbake til polygonlokaliteten med flyToBounds (aldri hard fitBounds)
@@ -3430,7 +3430,7 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
     }
   });
 
-  it('viser snurresirkel medan lokalitetar lastar, hentar automatisk ved GPS-panorering og brukar zoom >= 16 utan klynging', async () => {
+  it('viser snurresirkel medan lokalitetar lastar, hentar automatisk ved GPS-panorering og brukar zoom >= 15 (200 m målestokk)', async () => {
     let currentZoom = 13;
     const flyToMock = vi.fn((_coords, zoom) => {
       if (Number.isFinite(zoom)) currentZoom = zoom;
@@ -3494,9 +3494,9 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       expect(spinner).not.toBeNull();
       expect(spinner.hidden).toBe(true);
 
-      // Trykk GPS -> panorerer med zoom >= 16 og startar automatisk lokalitetslasting med snurresirkel
+      // Trykk GPS -> panorerer med zoom >= 15 (200 m målestokk) og startar automatisk lokalitetslasting med snurresirkel
       document.getElementById('felt-mini-map-recenter').click();
-      expect(flyToMock).toHaveBeenLastCalledWith([59.825, 5.25], 16, expect.any(Object));
+      expect(flyToMock).toHaveBeenLastCalledWith([59.825, 5.25], 15, expect.any(Object));
       expect(spinner.hidden).toBe(false);
       await vi.waitFor(() => {
         expect(fetchAoSitesMock).toHaveBeenCalledWith(59.825, 5.25, expect.any(Number));
@@ -3531,6 +3531,78 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
         configurable: true,
         value: origGeo,
       });
+    }
+  });
+
+  it('brukar standard GPS-zoom 15 (200 m målestokk) og klynger berre når minst 3 lokalitetar ligg tett saman', async () => {
+    let currentZoom = 15;
+    const clusterMarkers = [];
+    const singleDots = [];
+
+    window.L = {
+      map: vi.fn((_el, opts) => {
+        if (Number.isFinite(opts?.zoom)) currentZoom = opts.zoom;
+        return {
+          setView: vi.fn((_c, z) => { if (Number.isFinite(z)) currentZoom = z; }),
+          flyTo: vi.fn((_c, z) => { if (Number.isFinite(z)) currentZoom = z; }),
+          getCenter: () => ({ lat: 59.80, lng: 5.20 }),
+          getZoom: () => currentZoom,
+          getSize: () => ({ x: 320, y: 180 }),
+          invalidateSize: vi.fn(),
+          removeLayer: vi.fn(),
+        };
+      }),
+      tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
+      layerGroup: vi.fn(() => ({ addTo: vi.fn(() => ({ clearLayers: vi.fn() })) })),
+      circleMarker: vi.fn((coords, opts) => {
+        if (opts?.className === 'felt-mini-map-site-dot') {
+          singleDots.push(coords);
+        }
+        return { addTo: vi.fn(), bindTooltip: vi.fn(), on: vi.fn() };
+      }),
+      marker: vi.fn((coords, opts) => {
+        if (opts?.icon?.className?.includes('felt-mini-cluster-icon')) {
+          clusterMarkers.push({ coords, html: opts.icon.html });
+        }
+        return { addTo: vi.fn(), on: vi.fn() };
+      }),
+      divIcon: vi.fn((opts) => opts),
+      circle: vi.fn(() => ({ addTo: vi.fn(), bindTooltip: vi.fn(), on: vi.fn() })),
+    };
+
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildReportDom();
+      const state = {
+        observations: [],
+        selectedSpecies: null,
+        currentPlaceName: '',
+        currentPlaceId: null,
+        currentPosition: { lat: 59.80, lon: 5.20, accuracy: 15, isFallback: false },
+        currentAoSites: [
+          // To lokalitetar ~30 m frå kvarandre: skal IKKJE slåast saman til klynge
+          { id: 1, name: 'Par A', lat: 59.8010, lon: 5.2010 },
+          { id: 2, name: 'Par B', lat: 59.8012, lon: 5.2013 },
+          // Tre lokalitetar tett innanfor 25 m: skal slåast saman til ei klynge (3)
+          { id: 3, name: 'Klynge 1', lat: 59.8050, lon: 5.2050 },
+          { id: 4, name: 'Klynge 2', lat: 59.8051, lon: 5.2051 },
+          { id: 5, name: 'Klynge 3', lat: 59.80515, lon: 5.2052 },
+        ],
+      };
+
+      initFeltLayout(state, dom, {});
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // Standard GPS-zoom ved oppstart er 15 (200 m målestokk)
+      expect(currentZoom).toBe(15);
+      expect(document.getElementById('felt-mini-map-card')?.dataset.zoom).toBe('15');
+      // Berre den tette gruppa på 3 blir klynga; paret på 2 held seg som einskildpunkt
+      expect(clusterMarkers).toHaveLength(1);
+      expect(clusterMarkers[0].html).toContain('>3<');
+      expect(singleDots).toHaveLength(2);
+    } finally {
+      delete window.L;
     }
   });
 
