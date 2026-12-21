@@ -17,7 +17,7 @@ Pakken har fire lag:
    `sqlite_log`, `fellestur_peer` deler én databasefil via `DB_PATH`, med hver
    sine tabeller. `location_db` er den eneste med egen database.
 3. **Serverrendret HTML** — `html_templates`.
-4. **Drift og sidekanaler** — `stats_store`, `supabase_log`, `email_notify`,
+4. **Drift og sidekanaler** — `stats_store`, `email_notify`,
    `adminsti`, `utils`.
 
 To gjennomgående prinsipper er verdt å ha klart for seg før man endrer noe her:
@@ -126,19 +126,15 @@ To gjennomgående prinsipper er verdt å ha klart for seg før man endrer noe he
   `[stats_store.py:get_stats]` (returnerer `(stats, kilde)`),
   `[stats_store.py:KJENTE_HENDELSER]`.
 - `[sqlite_log.py:log_view]`, `[sqlite_log.py:log_export]`,
-  `[sqlite_log.py:get_stats]` — primærbackend.
-- `[supabase_log.py:log_view_to_supabase]`,
-  `[supabase_log.py:log_export_to_supabase]`,
-  `[supabase_log.py:get_stats_from_supabase]`,
-  `[supabase_log.py:get_weekly_unique_users]` — valgfri backup.
+  `[sqlite_log.py:get_stats]` — SQLite-backend.
 - `[email_notify.py:send_feedback_notification]`,
   `[email_notify.py:is_configured]`.
 - `[adminsti.py:hent_admin_sti]`, `[adminsti.py:sti_stemmer]`.
 - `[utils.py:mask_token]`, `[utils.py:parse_user_agent]`.
-- `[__init__.py:__all__]` reeksporterer kun seks navn:
+- `[__init__.py:__all__]` reeksporterer fem namn:
   `handle_species_search`, `handle_reverse_geocoding`,
-  `handle_ao_sites_search`, `generate_stats_page`, `generate_error_page`,
-  `log_view_to_supabase`. Alt annet importeres direkte fra sin modul.
+  `handle_ao_sites_search`, `generate_stats_page`, `generate_error_page`.
+  Alt anna blir importert direkte frå sin modul.
 
 ### Underkataloger
 
@@ -367,13 +363,9 @@ Ingen. `__pycache__` er generert og ignorert.
   kun tom melding, og tvinger ukjent type til `'annet'` mot
   `[feedback_store.py:VALID_TYPES]`. `[feedback_store.py:set_status]` avviser
   derimot status utenfor `[feedback_store.py:VALID_STATUSES]`.
-- `[stats_store.py:get_stats]` velger «rikeste kilde»: Supabase kun hvis dens
-  total strengt overstiger SQLites. Dermed leser Pi fra SQLite og Fly fra
-  Supabase uten miljøspesifikk konfigurasjon. `log_view`/`log_export`
-  dobbeltskriver, men returnerer kun SQLite-resultatet.
-- `[supabase_log.py:supabase]` konstrueres kun hvis URL og KEY er satt OG pakken
-  kunne importeres. Alle funksjoner sjekker `if not supabase` — appen er fullt
-  funksjonell uten Supabase.
+- `[stats_store.py:get_stats]` les frå SQLite (`sqlite_log.get_stats()`) og
+  returnerer `(stats, "SQLite")` eller `(None, None)`. `log_view`/`log_export`
+  skriv til SQLite og kastar aldri vidare ved feil.
 - `[email_notify.py:send_feedback_notification]` har streng providerprioritet
   SMTP → `RESEND_API_KEY` → `SMTP2GO_API_KEY`, er en stille no-op uten
   `FEEDBACK_NOTIFY_TO`, setter `Reply-To` kun når melderen oppga e-post, gjør
@@ -452,10 +444,6 @@ Ingen. `__pycache__` er generert og ignorert.
   `[email_notify.py:_send_resend]` `POST https://api.resend.com/emails`;
   `[email_notify.py:_send_smtp2go]`
   `POST https://api.smtp2go.com/v3/email/send`.
-- `[supabase_log.py:log_view_to_supabase]`,
-  `[supabase_log.py:log_export_to_supabase]`,
-  `[supabase_log.py:get_stats_from_supabase]` — Supabase-tabellene `stats` og
-  `exports`, samt RPC `get_stats`.
 
 ### Databaseskriving
 
@@ -516,9 +504,8 @@ Ingen. `__pycache__` er generert og ignorert.
 - `DB_PATH` (fem moduler), `CREDENTIALS_PATH`, `AO_URL`, `AO_AUTH_COOKIE`,
   `AO_LOGIN_TOKEN`, `MY_AO_SITE_IDS`, `ADMIN_STI`, `ADMIN_STI_FIL`,
   `FELLESTUR_PEER_SECRET_PATH`, `FELLESTUR_PEER_PROVIDERS_PATH`,
-  `SUPABASE_URL`/`SUPABASE_KEY` (lest ved import), `FEEDBACK_NOTIFY_TO`,
-  `FEEDBACK_NOTIFY_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`,
-  `RESEND_API_KEY`, `SMTP2GO_API_KEY`.
+  `FEEDBACK_NOTIFY_TO`, `FEEDBACK_NOTIFY_FROM`, `SMTP_HOST`, `SMTP_PORT`,
+  `SMTP_USER`, `SMTP_PASS`, `RESEND_API_KEY`, `SMTP2GO_API_KEY`.
 - `[species_sync.py]` setter loggnivå `WARNING` på loggerne `httpx` og
   `httpcore` ved import.
 - `[html_templates.py:generate_stats_page]` og

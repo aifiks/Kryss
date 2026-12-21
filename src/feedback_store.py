@@ -1,13 +1,12 @@
 """
 Lagring av brukertilbakemeldinger (feil og ønsker).
 
-Anonyme brukere kan melde fra uten innlogging. Hver innmelding får et
-saksnummer (f.eks. «AO-4F7K2») som vises til melderen som kvittering og
-brukes som menneskelig nøkkel når eier følger opp saken.
+Anonyme brukarar kan melda frå utan innlogging. Kvar innmelding får eit
+saksnummer (t.d. «KR-4F7K2») som blir vist til meldaren som kvittering og
+brukt som menneskeleg nøkkel når eigar følgjer opp saka.
 
-Lagres i samme SQLite-database som statistikken (DB_PATH, default
-/data/stats.db) — Pi er primær produksjon og har det varige /data-volumet.
-Følger samme mønster som src/sqlite_log.py.
+Lagrast i same SQLite-database som statistikken (DB_PATH, standard
+/data/stats.db på Docker-volumet). Følgjer same mønster som src/sqlite_log.py.
 
 Utsending av epost-kvittering er bevisst IKKE med i denne fasen (krever
 epost-provider/infrastruktur). Meldere får saksnummeret på skjerm, og eier
@@ -30,7 +29,7 @@ _lock = threading.Lock()
 # Entydig alfabet for saksnummer — utelater tegn som lett forveksles
 # (0/O, 1/I/L). Gjør nummeret trygt å lese opp og skrive av for hånd.
 _CASE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
-_CASE_PREFIX = 'AO-'
+_CASE_PREFIX = 'KR-'
 _CASE_LENGTH = 5
 
 VALID_TYPES = ('feil', 'ønske', 'annet')
@@ -78,7 +77,7 @@ def init_db():
 
 
 def _generate_case_no() -> str:
-    """Lag et kort, ikke-gjettbart saksnummer, f.eks. «AO-4F7K2»."""
+    """Lag eit kort, ikkje-gjettbart saksnummer, t.d. «KR-4F7K2»."""
     body = ''.join(secrets.choice(_CASE_ALPHABET) for _ in range(_CASE_LENGTH))
     return _CASE_PREFIX + body
 

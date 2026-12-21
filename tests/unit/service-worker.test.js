@@ -55,14 +55,14 @@ it.each(['hybrid', 'online'])('gjenbruker eksakte versjoner av appfiler i %s', a
   const { context } = worker(fetchMock);
   const cache = await cachesMock.open(vm.runInContext('CACHE_NAME', context));
   for (const path of ['/js/main.js', '/style.css']) {
-    const current = new Request(`https://example.test${path}?v=v1.60.18`);
+    const current = new Request(`https://example.test${path}?v=0.26.0`);
     await cache.put(current, new Response('aktiv versjon'));
     await cache.put(`https://example.test${path}`, new Response('uversjonert'));
     expect(await (await context.handleAppShellFetch(current)).text()).toBe('aktiv versjon');
   }
   expect(fetchMock).not.toHaveBeenCalled();
 
-  const next = new Request('https://example.test/js/main.js?v=v1.60.19');
+  const next = new Request('https://example.test/js/main.js?v=0.26.1');
   expect(await (await context.handleAppShellFetch(next)).text()).toBe('fra nett');
   expect(fetchMock).toHaveBeenCalledWith(next, { cache: 'no-cache' });
   expect(await (await context.handleAppShellFetch(next)).text()).toBe('fra nett');
@@ -73,7 +73,7 @@ it('revaliderer HTML og uversjonerte appfiler også ved cachetreff', async () =>
   const fetchMock = vi.fn(async () => new Response('fra nett'));
   const { context } = worker(fetchMock);
   const cache = await cachesMock.open(vm.runInContext('CACHE_NAME', context));
-  for (const path of ['/index.html?v=v1.60.18', '/js/main.js']) {
+  for (const path of ['/index.html?v=0.26.0', '/js/main.js']) {
     const request = new Request(`https://example.test${path}`);
     await cache.put(request, new Response('fra cache'));
     expect(await (await context.handleAppShellFetch(request)).text()).toBe('fra nett');
@@ -94,7 +94,7 @@ it('revaliderer versjonerte JS-filer på dev- og preview-verter selv ved cachetr
 });
 
 it.each(['nettverksbrudd', 'HTTP-feil'])('beholder gammel offline-cache hvis appskallet ikke kan oppdateres: %s', async (scenario) => {
-  const oldCache = await cachesMock.open('fugleobs-v194');
+  const oldCache = await cachesMock.open('kryss-v194');
   await oldCache.put('/index.html', new Response('gammelt fungerende appskall'));
   const { handlers, context } = worker(vi.fn(async asset => {
     if (asset === '/js/main.js') {
@@ -107,7 +107,7 @@ it.each(['nettverksbrudd', 'HTTP-feil'])('beholder gammel offline-cache hvis app
   handlers.install({ waitUntil: promise => { installing = promise; } });
   await expect(installing).rejects.toThrow('appskallet er ufullstendig');
   expect(context.self.skipWaiting).not.toHaveBeenCalled();
-  expect(await cachesMock.keys()).toContain('fugleobs-v194');
+  expect(await cachesMock.keys()).toContain('kryss-v194');
   expect(await cachesMock.keys()).not.toContain(vm.runInContext('CACHE_NAME', context));
   expect(await (await oldCache.match('/index.html')).text()).toBe('gammelt fungerende appskall');
 });

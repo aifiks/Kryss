@@ -23,8 +23,8 @@ def start_server(port):
 
 def test_gammel_stats_url_finnes_ikke_lenger():
     """
-    `/stats?key=salo` er fjernet. Standardnøkkelen sto i klartekst i et offentlig
-    repo, altså ingen beskyttelse for den som leste koden.
+    `/stats?key=...` er fjerna — admin-statistikken skal berre liggja bak
+    den hemmelege `/s/<ADMIN_STI>`-adressa.
     """
     port = 38010
     srv = start_server(port)
@@ -33,7 +33,7 @@ def test_gammel_stats_url_finnes_ikke_lenger():
         # Ukjente stier faller gjennom til selve appen, så statuskoden er 200.
         # Det som betyr noe er at ingen admin-data serveres.
         for url in (f'http://127.0.0.1:{port}/stats',
-                    f'http://127.0.0.1:{port}/stats?key=salo'):
+                    f'http://127.0.0.1:{port}/stats?key=testkey'):
             r = requests.get(url)
             assert 'Brukerstatistikk' not in r.text
             assert 'sidevisninger' not in r.text
@@ -62,8 +62,6 @@ def test_feil_hemmelighet_gir_404_ikke_hint(monkeypatch):
 
 def test_riktig_hemmelighet_viser_statistikk(monkeypatch):
     monkeypatch.setenv('ADMIN_STI', 'testhemmelighet')
-    monkeypatch.delenv('SUPABASE_URL', raising=False)
-    monkeypatch.delenv('SUPABASE_KEY', raising=False)
 
     _stats['total'] = 5
     _stats['per_ip'] = {'127.0.0.1': 3, '192.168.1.1': 2}

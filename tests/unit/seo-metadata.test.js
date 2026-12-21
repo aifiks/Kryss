@@ -56,9 +56,11 @@ describe('Open Graph- og delings-metadata for Kryss', () => {
       'Registrer fuglar og natur raskt i felt med kart, fellesturar og krysselister.',
     );
 
+    expect(html).toMatch(/<html\s+lang="nn"/i);
     expect(propMap.get('og:type')).toBe('website');
     expect(propMap.get('og:url')).toBe('https://kryss.ifix.no/');
     expect(propMap.get('og:site_name')).toBe('Kryss');
+    expect(propMap.get('og:locale')).toBe('nn_NO');
     expect(propMap.get('og:title')).toBe('Kryss – Enkel artsregistrering i felt');
     expect(propMap.get('og:description')).toBe(
       'Registrer fuglar og natur raskt i felt med kart, fellesturar og krysselister.',
@@ -73,6 +75,21 @@ describe('Open Graph- og delings-metadata for Kryss', () => {
     expect(nameMap.get('twitter:description')).toBe(
       'Registrer fuglar og natur raskt i felt med kart, fellesturar og krysselister.',
     );
+    expect(nameMap.get('twitter:image')).toBe('https://kryss.ifix.no/og-kryss.jpg');
+  });
+
+  it('har description og Open Graph-metadata på public/arter.html', () => {
+    const html = read('public/arter.html');
+    expect(html).toMatch(/<html\s+lang="nn"/i);
+    const { map: nameMap, duplicates: nameDupes } = extractMetaMap(html, 'name');
+    const { map: propMap, duplicates: propDupes } = extractMetaMap(html, 'property');
+
+    expect(nameDupes.filter((k) => k.startsWith('twitter:') || k === 'description')).toEqual([]);
+    expect(propDupes.filter((k) => k.startsWith('og:'))).toEqual([]);
+    expect(nameMap.get('description')).toBeTruthy();
+    expect(propMap.get('og:locale')).toBe('nn_NO');
+    expect(propMap.get('og:site_name')).toBe('Kryss');
+    expect(propMap.get('og:image')).toBe('https://kryss.ifix.no/og-kryss.jpg');
     expect(nameMap.get('twitter:image')).toBe('https://kryss.ifix.no/og-kryss.jpg');
   });
 

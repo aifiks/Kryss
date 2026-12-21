@@ -22,6 +22,7 @@ fellestur_peer_providers.json
 *.db-shm
 
 # IDE / venv / caches
+.vscode/settings.json
 .venv
 *.pyc
 __pycache__/

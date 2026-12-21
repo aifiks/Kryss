@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) and other AI agents 
 
 **Kryss** (`kryss.ifix.no`) is an offline-first Norwegian field observation Progressive Web App (PWA) designed for one-handed thumb operation on mobile phones (Android/Samsung and iOS/Safari) across all taxa groups (birds, mammals, etc.), with offline map caching, local client-side speech recognition (`nb-whisper-base-ONNX`), and direct import/CSV export to Artsobservasjoner.no.
 
-**Core Tech:** Python 3.12 + `http.server.ThreadingHTTPServer`, vanilla HTML/CSS/JS frontend (ES6 modules), Docker on Synology DS923+ NAS (32 GB RAM) behind Cloudflare (`kryss.ifix.no`), optional Supabase logging.
+**Core Tech:** Python 3.12 + `http.server.ThreadingHTTPServer`, vanilla HTML/CSS/JS frontend (ES6 modules), SQLite (`/data/stats.db`, `/shared/locations.db`), Docker on Synology DS923+ NAS (32 GB RAM) behind Cloudflare (`kryss.ifix.no`).
 
 ## Language & Style Convention
 
@@ -41,7 +41,7 @@ npm run test:with-mock     # Start mock + run tests
 ```bash
 make build                 # Build Docker image
 make run                   # Run container on port 3000
-docker-compose up --build  # Run with mock Nominatim (safe for load testing)
+docker compose up --build  # Run with local docker-compose.yml (e.g. with mock Nominatim)
 
 # Deploy to Synology DS923+ NAS (primary production at kryss.ifix.no)
 # Run pytest + npm test (vitest) manually first, then deploy via Git/Docker script on NAS
@@ -51,9 +51,6 @@ docker-compose up --build  # Run with mock Nominatim (safe for load testing)
 ```bash
 # Populate LocationDB with all public Norwegian AO locations
 LOCATION_DB_PATH=/sti/til/locations.db python3 tools/import_ao_locations.py
-
-# Enrich with municipality/county data afterwards (~60 min, Nominatim 1 req/sec)
-LOCATION_DB_PATH=/sti/til/locations.db python3 /tmp/enrich2.py
 ```
 
 ### Artsdata (run when needed, never per user)
@@ -73,7 +70,7 @@ python3 tools/sync_species_group_species.py --group <ID>
 ```
 `public/data/norske_arter.json` and `public/data/artsgrupper/*` are bundled into the Docker image and precached by the service worker (only `< 100 KB` group files are precached). Data shared by all users is fetched once here, never per user keystroke.
 
-**Gruppe-takson** are marked `erGruppe: true` and `gruppeType: 'ubestemt' | 'familie'`, and intentionally lack `antallFunn` so they sort at the bottom without competing with species. `tests/test_offline_species_data.py` guards both parts. See `docs/artssok-rangering.md`.
+**Gruppe-takson** are marked `erGruppe: true` and `gruppeType: 'ubestemt' | 'familie'`, and intentionally lack `antallFunn` so they sort at the bottom without competing with species. `tests/test_offline_species_data.py` guards both parts.
 
 ### Load Testing
 ```bash
@@ -100,7 +97,7 @@ The `Handler` class routes requests:
 - `/api/ao-my-sightings` (POST) → user's published sightings at AO (`src/ao_sightings.py`), resetting inherited search filters via `_nullstill_arvede_kriterier()`.
 - `/api/ao-upload-image` (POST) → attach photo to an already published sighting (`MAX_UPLOAD_BODY_BYTES`, up to 10 photos/sighting).
 - `/api/ao-queue-count` (POST) → checks pending sightings in AO's review queue (`{'count': N}` or `{'count': null}`).
-- `/api/logview` (POST) → optional Supabase page view logging.
+- `/api/logview` (POST) → SQLite page view logging (`src/stats_store.py` / `src/sqlite_log.py`).
 - `/api/feedback` (POST), `/api/feedback-status` (POST), `/s/<hemmelighet>/tilbakemeldinger` → user feedback stored in `src/feedback_store.py` (SQLite `stats.db`), honeypot + per-IP rate limiting, background email notification via `src/email_notify.py`.
 - `/api/share` (POST), `/api/share-update` (POST), `/api/share-delete` (POST), `/d/<slug>`, `/mine-delinger.html` → shareable trip status links (`src/share_store.py`, 14-day TTL, coordinates stripped, `hideUntil` blocked, progressive JPEG downscaling to ~50 KB).
 - `/api/arbeidsliste-overforing` → cross-device private working list sync verified against AO user ID (24h bearer session, 7-day copy expiry).
@@ -117,8 +114,8 @@ The `Handler` class routes requests:
 - `ao_sightings.py` — Fetches and parses user's published sightings from AO
 - `ao_status.py` — Monitors AO availability
 - `tale.py` — Server-side Gemini speech command parser fallback
-- `html_templates.py` — HTML generation for stats and feedback admin pages
-- `supabase_log.py` — Optional Supabase analytics logging
+- `html_templates.py` — HTML generation for stats, sharing, and feedback admin pages
+- `stats_store.py` / `sqlite_log.py` — SQLite analytics logging (`/data/stats.db`)
 - `feedback_store.py` / `email_notify.py` — SQLite feedback storage and SMTP/HTTP notifications
 - `share_store.py` — SQLite storage for shared observation links
 - `fellestur_store.py` / `fellestur_peer.py` — Shared field trip logbook and peer federation
@@ -162,7 +159,7 @@ except Exception as e:
     print('Feil ved henting frå Artsobservasjonar:', e)
     self._send_json({'sites': []}, status=200)  # IKKJE 500
 ```
-- Never run aggressive load tests against public APIs. Use `docker-compose` mock or `--mode gentle`.
+- Never run aggressive load tests against public APIs. Use local mock services (`mock/`) or `--mode gentle`.
 - Never write to files in `public/data/` at runtime (ephemeral inside Docker container).
 
 ### Testkonto på Artsobservasjoner — reglar
@@ -186,7 +183,7 @@ Testing mot AO skal **IKKJE** skje med eigaren sin eigen konto. Bruk ein dediker
 - `AO_MOBILE_URL` (default: `https://mobil.artsobservasjoner.no`)
 - `NOMINATIM_URL` (default: `https://nominatim.openstreetmap.org/reverse`)
 - `LOCATION_DB_PATH` (e.g. `/shared/locations.db` mounted as Docker volume on Synology DS923+)
-- `SUPABASE_URL`, `SUPABASE_KEY` (optional analytics)
+- `DB_PATH` (default: `/data/stats.db` for analytics, feedback, shares, and fellestur)
 - `GEMINI_API_KEY`, `GEMINI_TALEMODELLER` (optional server-side speech command fallback)
 - `ADMIN_STI` / `ADMIN_STI_FIL` (default `/data/admin_sti.txt` on Docker volume)
 - `FEEDBACK_NOTIFY_TO`, `FEEDBACK_NOTIFY_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` (or `RESEND_API_KEY` / `SMTP2GO_API_KEY`)

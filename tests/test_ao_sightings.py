@@ -164,7 +164,7 @@ def test_override_krever_bare_de_pakrevde_feltene():
 # AO markerer den innloggede observatøren med `iscurrentuser`. Basis-raden er et
 # funn brukeren selv har rapportert og observert.
 MEG = ("<span class='observerlist'><span data-useralias='testbruker' data-userId='15969' "
-       "class='iscurrentuser'>Kjetil Salomonsen</span></span>")
+       "class='iscurrentuser'>Ola Nordmann</span></span>")
 ANDRE = "<span class='observerlist'><span data-useralias='bert'>Bert</span></span>"
 
 AO_RAD = {

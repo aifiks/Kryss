@@ -21,11 +21,11 @@ export const LAST_KNOWN_POSITION_KEY = 'ao_last_known_position_v1';
 const CURRENT_PLACE_KEY = 'current_place_v1';
 
 /**
- * Teknisk beskrivelse av siste feilede saveObservations()-kall (f.eks.
- * "QuotaExceededError: ..."). Rent diagnostisk — vises i feilmeldingen i
- * edit.html slik at en feilmelding ikke feilaktig peker på full lagrings-
- * plass når den egentlige årsaken er noe annet (f.eks. et felt som ikke lar
- * seg JSON-serialisere).
+ * Teknisk skildring av siste feila saveObservations()-kall (t.d.
+ * "QuotaExceededError: ..."). Reint diagnostisk — blir vist i feilmeldinga i
+ * redigeringsmodalen slik at ei feilmelding ikkje feilaktig peikar på full
+ * lagringsplass når den eigentlege årsaka er noko anna (t.d. eit felt som ikkje
+ * lèt seg JSON-serialisera).
  */
 export let lastSaveError = null;
 

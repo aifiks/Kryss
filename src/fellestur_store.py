@@ -1,5 +1,5 @@
 """
-Fellestur — delt feltregistrering for en gruppe fuglefolk på samme tur.
+Fellestur — delt feltregistrering for ei gruppe deltakarar på same tur.
 
 I motsetning til `share_store.py` (én person publiserer et øyeblikksbilde,
 andre bare leser) er dette en **delt kladdebok**: alle som har koden kan

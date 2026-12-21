@@ -364,11 +364,11 @@ def test_avsluttet_av_settes_og_gir_tidsstempel():
     tur = fellestur_store.create_fellestur()
     kode = tur['kode']
 
-    ok = fellestur_store.update_fellestur(kode, avsluttet_av='Kjetil')
+    ok = fellestur_store.update_fellestur(kode, avsluttet_av='Ola')
     assert ok is True
 
     hentet = fellestur_store.get_fellestur(kode)
-    assert hentet['avsluttetAv'] == 'Kjetil'
+    assert hentet['avsluttetAv'] == 'Ola'
     assert hentet['avsluttetTs'] is not None
     assert hentet['avsluttetTs'] <= time.time()
 
@@ -377,12 +377,12 @@ def test_avsluttet_av_er_rent_varsel_stopper_ikke_videre_synk():
     """Turen skal forbli fullt skrivbar etter avsluttet-varselet — se docstring i update_fellestur()."""
     tur = fellestur_store.create_fellestur()
     kode = tur['kode']
-    fellestur_store.update_fellestur(kode, avsluttet_av='Kjetil')
+    fellestur_store.update_fellestur(kode, avsluttet_av='Ola')
 
     resultat = fellestur_store.apply_sync(kode, upserts=[_upsert('uuid-1')])
     assert resultat is not None
     assert len(resultat['observasjoner']) == 1
-    assert resultat['avsluttetAv'] == 'Kjetil'
+    assert resultat['avsluttetAv'] == 'Ola'
 
 
 def test_utlopt_tur_er_utilgjengelig():

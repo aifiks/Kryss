@@ -30,8 +30,8 @@ def _js_json(verdi) -> str:
     return _json.dumps(verdi).replace('</', '<\\/')
 
 
-def generate_stats_page(recent_ips, per_ua, total, per_device=None, per_os=None, per_browser=None, total_unique_ips=0, source="Supabase", total_unique_devices=0, exports=None, trend_30d=None, trend_7d=None, unique_devices_per_day=None, unique_users_per_week=None, exports_per_day=None):
-    """Generer statistikk-side med data fra enten Supabase eller in-memory."""
+def generate_stats_page(recent_ips, per_ua, total, per_device=None, per_os=None, per_browser=None, total_unique_ips=0, source="SQLite", total_unique_devices=0, exports=None, trend_30d=None, trend_7d=None, unique_devices_per_day=None, unique_users_per_week=None, exports_per_day=None):
+    """Generer statistikk-side med data frå enten SQLite eller in-memory."""
     per_device = per_device or {}
     per_os = per_os or {}
     per_browser = per_browser or {}
@@ -344,7 +344,7 @@ def generate_error_page(error_msg):
     return f"""
 <html>
 <body>
-    <h2>Feil ved henting av statistikk fra Supabase:</h2>
+    <h2>Feil ved henting av statistikk:</h2>
     <pre>{_html.escape(str(error_msg))}</pre>
 </body>
 </html>
@@ -596,7 +596,8 @@ def generate_share_page(share, base_url=''):
   <meta name="twitter:title" content="{tittel}" />
   <meta name="twitter:description" content="{beskrivelse}" />
   <meta name="twitter:image" content="{og_image}" />
-  <link rel="icon" href="/favicon.svg" />
+  <link rel="icon" href="/favicon.png" type="image/png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <style>
     :root {{ color-scheme: light dark; }}
     body {{ font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -660,7 +661,8 @@ def generate_share_missing_page():
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Delingen er ikke tilgjengelig</title>
   <meta name="robots" content="noindex, nofollow" />
-  <link rel="icon" href="/favicon.svg" />
+  <link rel="icon" href="/favicon.png" type="image/png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <style>
     :root { color-scheme: light dark; }
     body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;

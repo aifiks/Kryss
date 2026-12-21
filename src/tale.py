@@ -49,7 +49,7 @@ def artsnavn(species_group: str = '8') -> list[str]:
 
 INSTRUKS = """\
 Du tolker korte, talte kommandoer på norsk bokmål til en app for å registrere
-fugleobservasjoner i felt. Svar KUN med JSON etter skjemaet.
+artsobservasjoner i felt. Svar KUN med JSON etter skjemaet.
 
 Kommandoer:
 1. Lokasjon: «ny lokasjon X», «lokasjon X», «bytt til X», «jeg er på X».

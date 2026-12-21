@@ -1,8 +1,7 @@
 /**
- * «✎ Rediger observasjon»-modalen i observasjonslisten (③). Erstatter tidligere
- * navigering til edit.html — samme felt, men vises som modal over index.html i
- * stedet for en egen side. Gjenbruker photo-picker.js og coobserver-picker.js,
- * som også brukes av registrerings-modalen (✎ Flere felt i ②).
+ * «✎ Rediger observasjon»-modalen i observasjonslista (③).
+ * Gjenbrukar photo-picker.js og coobserver-picker.js,
+ * som òg blir brukt av registreringsmodalen (✎ Fleire felt i ②).
  */
 import { saveObservations, lastSaveError, activityDisplayName, activityBokmalName, ageDisplayName, ageBokmalName, genderDisplayName, genderBokmalName, unitDisplayName, unitBokmalName, discoveryMethodDisplayName, discoveryMethodBokmalName, loadAllowUnknownCount, speciesDisplayName, loadLastKnownPosition } from './storage.js';
 import { initPhotoPicker } from './photo-picker.js';

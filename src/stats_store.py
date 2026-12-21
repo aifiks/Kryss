@@ -1,27 +1,18 @@
 """
 Fasade for statistikk-lagring og -uthenting.
 
-Skjuler for resten av appen om dataene ligger i SQLite (primær – Raspberry Pi)
-eller Supabase (backup – Fly). Appkoden (server.py) skal kun kalle funksjonene
-her og trenger ikke vite noe om hvilken backend som er i bruk.
-
-Skriving: dobbeltskriving til begge backends. SQLite skrives alltid; Supabase
-er en no-op hvis den ikke er konfigurert (tom SUPABASE_URL/KEY). Dermed har
-Pi (SQLite) og Fly (Supabase) hver sitt komplette datasett.
-
-Lesing: velger automatisk kilden med mest data («richest source wins»).
-Dermed leser Pi fra SQLite (Supabase er ukonfigurert der) og Fly fra Supabase
-(som har den eldre historikken fra da Fly var hovedplassen) – uten miljø-
-spesifikk konfigurasjon.
+Skjuler for resten av appen korleis statistikken blir lagra i SQLite
+(/data/stats.db på Synology NAS). Appkoden (server.py) kallar berre
+funksjonane her.
 """
 import logging
 
-from src import sqlite_log, supabase_log
+from src import sqlite_log
 
 logger = logging.getLogger('kryss')
 
 # Hendelsestyper i `exports`-tabellen. Den het opprinnelig bare «eksporter», men
-# er i praksis en generell hendelseslogg — vi gjenbruker den i stedet for å lage
+# er i praksis en generell hendelseslogg — me gjenbruker den i stedet for å lage
 # enda en tabell for to tellere.
 EKSPORT_KOPIER = 'copy_open'       # kopiert til utklippstavla, åpnet AOs importside
 EKSPORT_DIREKTE = 'direct'         # sendt direkte til AO fra appen
@@ -32,63 +23,34 @@ KJENTE_HENDELSER = (EKSPORT_KOPIER, EKSPORT_DIREKTE, BILDE_VED_SENDING, BILDE_ET
 
 
 def log_view(ip: str, user_agent: str, device_id: str = '') -> bool:
-    """Logg en sidevisning til alle tilgjengelige backends.
-
-    Returnerer True hvis primærbackend (SQLite) lyktes.
-    """
-    ok = False
+    """Logg ei sidevising til SQLite. Returnerer True viss lagringa lukkast."""
     try:
-        ok = sqlite_log.log_view(ip, user_agent, device_id=device_id)
+        return sqlite_log.log_view(ip, user_agent, device_id=device_id)
     except Exception as e:
-        logger.warning(f"[stats] SQLite-logging feilet: {e}")
-    try:
-        supabase_log.log_view_to_supabase(ip, user_agent, device_id=device_id)
-    except Exception as e:
-        logger.warning(f"[stats] Supabase-logging feilet: {e}")
-    return ok
+        logger.warning(f"[stats] SQLite-logging feila: {e}")
+        return False
 
 
 def log_export(export_type: str) -> bool:
-    """Logg en eksport-hendelse til alle tilgjengelige backends."""
-    ok = False
+    """Logg ei eksport-hending til SQLite."""
     try:
-        ok = sqlite_log.log_export(export_type)
+        return sqlite_log.log_export(export_type)
     except Exception as e:
-        logger.warning(f"[stats] SQLite-eksportlogging feilet: {e}")
-    try:
-        supabase_log.log_export_to_supabase(export_type)
-    except Exception as e:
-        logger.warning(f"[stats] Supabase-eksportlogging feilet: {e}")
-    return ok
+        logger.warning(f"[stats] SQLite-eksportlogging feila: {e}")
+        return False
 
 
 def get_stats():
-    """Hent aggregert statistikk.
+    """Hent aggregert statistikk frå SQLite.
 
-    Returnerer (stats_dict, kilde) der kilde er "SQLite" eller "Supabase",
-    eller (None, None) hvis ingen backend har data. Velger kilden med flest
-    sidevisninger, slik at hvert miljø leser fra sin rikeste backend.
+    Returnerer (stats_dict, "SQLite"), eller (None, None) viss SQLite feilar.
     """
-    sqlite_stats = None
     try:
         sqlite_stats = sqlite_log.get_stats()
     except Exception as e:
-        logger.warning(f"[stats] SQLite-uthenting feilet: {e}")
+        logger.warning(f"[stats] SQLite-uthenting feila: {e}")
+        return None, None
 
-    supa = None
-    try:
-        supa = supabase_log.get_stats_from_supabase()  # None hvis ukonfigurert
-    except Exception as e:
-        logger.warning(f"[stats] Supabase-uthenting feilet: {e}")
-
-    sqlite_total = sqlite_stats.get("total", 0) if sqlite_stats else 0
-    supa_total = supa.get("total", 0) if supa else 0
-
-    # Velg backend med mest data
-    if supa and supa_total > sqlite_total:
-        return supa, "Supabase"
     if sqlite_stats is not None:
         return sqlite_stats, "SQLite"
-    if supa:
-        return supa, "Supabase"
     return None, None

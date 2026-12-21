@@ -174,8 +174,7 @@ def skal_forwardes(tur: dict) -> bool:
     """
     Skal denne turens hendelser sendes videre til konfigurerte providere?
 
-    v1: alltid True — automatisk deling av alt, bevisst besluttet av
-    produkteier (se docs/ANALYSIS_FELLESTUR_FODERASJON.md). Holdt som egen
+    v1: alltid True — automatisk deling av alt. Holdt som egen
     funksjon med turen som parameter nettopp slik at en fremtidig
     per-tur-avgjørelse (f.eks. et eksplisitt "del med tilkoblede apper"-valg
     satt ved opprettelse) kun krever å endre DENNE funksjonen — kallerne og

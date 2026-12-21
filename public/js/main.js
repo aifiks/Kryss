@@ -1,6 +1,6 @@
 /**
- * Main entry point for fugleobservasjoner app
- * Koordinerer alle moduler og setter opp event listeners
+ * Hovudinngang for Kryss
+ * Koordinerer alle modular og set opp event listeners
  */
 
 // Eksisterende moduler

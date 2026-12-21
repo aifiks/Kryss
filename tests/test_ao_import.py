@@ -2430,7 +2430,7 @@ _SAMTALE_HTML = '''<!DOCTYPE html><html><body>
       <td class="messageCol3"><abbr class="timeago" title="2025-11-02T23:12:29">for ca. et år siden</abbr></td>
     </tr>
     <tr>
-      <td class="messageCol1 commentedby"><a class="ap2-ui-link-viewprofile" href="/Profile/2">Kjetil Salomonsen</a><br></td>
+      <td class="messageCol1 commentedby"><a class="ap2-ui-link-viewprofile" href="/Profile/2">Ola Nordmann</a><br></td>
       <td class="messageCol2 comment"><div class="commentcontainer">Beklager, skal huske det fremover.</div></td>
       <td class="messageCol3"><abbr class="timeago" title="2026-10-15T16:27:24">for 1 måned siden</abbr></td>
     </tr>
@@ -2456,7 +2456,7 @@ def test_fetch_ao_conversation_latest_message_henter_siste_rad(monkeypatch):
 
     assert len(foresporsler) == 1
     assert melding == {
-        'avsender': 'Kjetil Salomonsen',
+        'avsender': 'Ola Nordmann',
         'tekst': 'Beklager, skal huske det fremover.',
         'tidIso': '2026-10-15T16:27:24',
         'tidTekst': 'for 1 måned siden',

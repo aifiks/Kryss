@@ -9,7 +9,7 @@ argument-hint: "[feature-idé eller problem]"
 
 Vurderer om ein feature-idé er verd å investera i — før teknisk ressurs blir brukt. Tek stilling til brukarverdi, kostnad, risiko og prioritet, og tilrår éi klar retning.
 
-Prosjektet er **Kryss** (forka frå `enkel-ao`) — éin utviklar, offline-first PWA primært for eigen bruk i felt og deling med fugle- og naturinteresserte vener. Kjernemålet er lynrask, einhands tommelregistrering av alle artsgrupper i felt (inkludert offline kartcaching og lokal taleattkjenning) og smidig eksport/direkteimport til Artsobservasjoner.no. Enkle, driftssikre løysingar vinn alltid over komplekse.
+Prosjektet er **Kryss** — éin utviklar, offline-first PWA primært for eigen bruk i felt og deling med fugle- og naturinteresserte vener. Kjernemålet er lynrask, einhands tommelregistrering av alle artsgrupper i felt (inkludert offline kartcaching og lokal taleattkjenning) og smidig eksport/direkteimport til Artsobservasjoner.no. Enkle, driftssikre løysingar vinn alltid over komplekse.
 
 ---
 

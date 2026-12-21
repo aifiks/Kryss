@@ -408,7 +408,7 @@ export function handleExport(observations, dom) {
   const csv = toCsv(items, { speciesGroupId: groupId });
   if (!csv) return;
 
-  const filename = groupId === '8' ? 'fugleobservasjoner.csv' : `observasjoner-gruppe-${groupId}.csv`;
+  const filename = groupId === '8' ? 'kryss-observasjoner.csv' : `kryss-gruppe-${groupId}.csv`;
   _downloadCsvFile(csv, filename);
   if (dom && dom.exportBtn) flashButton(dom.exportBtn, t('export.flash_downloaded'));
 }
@@ -607,7 +607,7 @@ function visAo3Reserve(dom, utvalg, gyldig, opts = {}, callbacks = {}) {
 
 // AO underkjenner observasjoner med tidspunkt frem i tid («Angi et tidspunkt som ikke
 // er passert») — de importeres, men publiseres aldri. Fang dem her, ikke i AOs
-// gjennomgangskø. Observasjoner kan ha fått fremtidig tid via redigering (edit.html),
+// gjennomgangskø. Observasjoner kan ha fått fremtidig tid via redigeringsmodalen,
 // feil dato ved etterregistrering, eller feilstilt klokke.
 function _findFutureObservation(observations) {
   const now = new Date();

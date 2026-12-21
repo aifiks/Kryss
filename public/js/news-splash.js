@@ -15,8 +15,6 @@
 
 const COOKIE_NAME = 'kryssNewsRead';
 export const STORAGE_KEY = 'kryssNewsRead';
-const LEGACY_COOKIE_NAME = 'enkelAoNewsRead';
-const LEGACY_STORAGE_KEY = 'enkelAoNewsRead';
 
 // Maks antall punkter som vises samtidig. Hindrer en vegg av tekst.
 const MAX_VISIBLE = 4;
@@ -40,18 +38,14 @@ function getCookieValue(name) {
 
 /**
  * Id-en for den nyaste nyheita brukaren har kvittert ut. Tom streng = har aldri
- * lukka splashen. Cookie er hovudkjelda, localStorage er fallback. Les òg frå
- * tidlegare nøkkel (`enkelAoNewsRead`) for mjuk overgang.
+ * lukka splashen. Cookie er hovudkjelda, localStorage er fallback.
  */
 function getLastReadId() {
-  const cookieValue = decodeURIComponent(getCookieValue(COOKIE_NAME))
-    || decodeURIComponent(getCookieValue(LEGACY_COOKIE_NAME));
+  const cookieValue = decodeURIComponent(getCookieValue(COOKIE_NAME));
   if (cookieValue) return cookieValue;
 
   try {
-    return window.localStorage?.getItem(STORAGE_KEY)
-      || window.localStorage?.getItem(LEGACY_STORAGE_KEY)
-      || '';
+    return window.localStorage?.getItem(STORAGE_KEY) || '';
   } catch (e) {
     return '';
   }

@@ -59,12 +59,12 @@ function formatDato(iso) {
 const BILDE_TIDSFRIST_MS = 10_000;
 
 /**
- * Lag en liten delings-thumbnail fra et allerede eksisterende bilde (data-URL).
+ * Lag ein liten delings-thumbnail frå eit bilete som alt finst (data-URL).
  *
- * Egen, mye mindre nedskalering enn AO-kvalitets-bildet fra edit.html —
- * dette skal bo i en offentlig, uinnlogget deling, ikke brukes til
- * artsbestemmelse. Canvas-omtegning fjerner samtidig EXIF (kan inneholde
- * GPS), samme bieffekt som edit.html allerede drar nytte av.
+ * Eiga, mykje mindre nedskalering enn AO-kvalitetsbiletet frå bildeveljaren —
+ * dette skal bu i ei offentleg, uinnlogga deling, ikkje brukast til
+ * artsbestemming. Canvas-omteikning fjernar samstundes EXIF (kan innehalda
+ * GPS), same bieffekt som bildeveljaren alt dreg nytte av.
  */
 function downscaleForShare(dataUrl, quality, maxSide) {
   return new Promise((resolve, reject) => {

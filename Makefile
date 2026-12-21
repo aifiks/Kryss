@@ -38,10 +38,10 @@ rebuild: remove
 	$(MAKE) build
 
 compose-up:
-	docker-compose -f $(COMPOSE_FILE) up --build -d
+	docker compose -f $(COMPOSE_FILE) up --build -d
 
 compose-down:
-	docker-compose -f $(COMPOSE_FILE) down
+	docker compose -f $(COMPOSE_FILE) down
 
 logs:
 	@docker logs --tail 200 $(CONTAINER) || echo "No logs for $(CONTAINER)"
@@ -62,5 +62,5 @@ clean: stop remove
 	@echo "Cleaned local container."
 
 deploy:
-	@echo "Running deploy script via update-app.sh (ENVIRONMENT=${ENVIRONMENT:-staging})"
-	./update-app.sh ${ENVIRONMENT:-staging}
+	@echo "Køyrer oppdateringsskript via update-app.sh"
+	./update-app.sh

@@ -1,6 +1,6 @@
 """
-SQLite-logging for Kryss — erstatning for Supabase.
-Databasefil: DB_PATH (env), default /data/stats.db
+SQLite-logging for Kryss.
+Databasefil: DB_PATH (env), standard /data/stats.db
 """
 from contextlib import contextmanager
 import logging

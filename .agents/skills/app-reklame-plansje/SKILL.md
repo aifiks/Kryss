@@ -18,7 +18,7 @@ Hald tonen personleg, konkret og lavmælt. Dette skal høyrast ut som ein fuglek
 
 ## Kryss: hovudvinkel og nøkkelfunksjonar
 
-**Kryss** (vidareutvikla frå *enkel-ao*) skal seljast med eit tydeleg hovudbodskap først:
+**Kryss** skal seljast med eit tydeleg hovudbodskap først:
 
 **Raskare veg inn i Artsobservasjoner — sjølv utan dekning**
 

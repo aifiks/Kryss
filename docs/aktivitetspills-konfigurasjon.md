@@ -1,40 +1,29 @@
-# Konfigurerbare Aktivitetspills
+# Konfigurerbare aktivitetspills i Kryss
 
 ## Oversikt
 
-Fra versjon 1.18.0 kan brukere konfigurere hvilke aktiviteter som vises som hurtigknapper (pills) i registreringsgrensesnittet.
+Brukaren kan konfigurera kva aktivitetar som blir viste som hurtigknappar (pills) i registreringsgrensesnittet.
 
 ## Funksjonalitet
 
-### Før (v1.17.x)
-- **Hardkodet liste**: De 6 første aktivitetene var fast definert i kode
-- **Kun antall konfigurerbart**: Bruker kunne velge 1-6 pills
-- **Fast rekkefølge**: Alltid Stasjonær, Rastende, Overflygende, Næringssøkende, Trekkende, Sang/spill
+- **Dynamisk liste:** Brukaren vel fritt frå alle aktivitetar i `public/data/activities.json`.
+- **0–8 pills:** Kan ha ingen, få eller mange hurtigknappar (standard er 4).
+- **Eigendefinert rekkjefølgje:** Brukaren avgjer rekkjefølgja.
+- **Konteksttilpassa:** Enkelt å endra ut frå sesong eller lokalitet.
 
-### Etter (v1.18.0+)
-- **Dynamisk liste**: Bruker velger fritt fra alle 75 aktiviteter
-- **0-6 pills**: Kan ha ingen, få eller mange hurtigknapper
-- **Egendefinert rekkefølge**: Brukeren bestemmer rekkefølgen
-- **Kontekst-tilpasset**: Enkelt å endre basert på sesong/lokasjon
+## Brukarrettleiing
 
-## Brukerveiledning
+### Konfigurera pills
 
-### Konfigurere Pills
+1. Gå til **Innstillingar** (trykk ⚙️ eller `/settings.html`).
+2. Opna seksjonen **«Aktivitets-hurtigknappar (0–8)»**.
+3. For å endra ein pill: vel ønskt aktivitet i nedtrekksmenyen.
+4. For å leggja til ein ny pill: trykk **«+ Legg til aktivitet»** og vel aktivitet.
+5. For å fjerna ein pill: trykk 🗑️-knappen ved sida av pillen.
 
-1. Gå til **Innstillinger** (klikk ⚙️ eller `/settings.html`)
-2. Se seksjonen **"Aktivitets-hurtigknapper (0-6)"**
-3. For å endre en pill:
-   - Klikk på dropdown-menyen
-   - Velg ønsket aktivitet
-4. For å legge til ny pill:
-   - Klikk **"+ Legg til aktivitet"**
-   - Velg aktivitet fra dropdown
-5. For å fjerne pill:
-   - Klikk 🗑️-knappen ved siden av pillen
+### Døme på oppsett
 
-### Tips
-
-**Sommer-konfigurasjon:**
+**Sommaroppsett:**
 ```
 Sang/spill
 Revirhevdende
@@ -42,7 +31,7 @@ Næringssøkende
 Hekkefunn
 ```
 
-**Vinter/trekk-konfigurasjon:**
+**Vinter/trekk-oppsett:**
 ```
 Trekkende mot N
 Trekkende mot S
@@ -50,7 +39,7 @@ Rastende
 Overflygende
 ```
 
-**Sjø-konfigurasjon:**
+**Sjø-oppsett:**
 ```
 Svømmende
 Dykkende
@@ -58,9 +47,9 @@ Overflygende
 Rastende
 ```
 
-## Teknisk Implementasjon
+## Teknisk implementasjon
 
-### localStorage Schema
+### `localStorage`-skjema
 
 **Nøkkel:** `activityPills_v1`
 
@@ -76,80 +65,35 @@ Rastende
 }
 ```
 
-**Felter:**
-- `label`: Aktivitetens visningsnavn (brukes til matching mot `<select>`)
-- `value`: Aktivitetens ID-verdi i activities.json (brukes til `<select>`)
-- `short` *(valgfritt)*: Kort visningsnavn på pill-knappen (maks 5 tegn). Tomt/utelatt → vis fullt `label`. Gir mer kompakte knapper slik at flere får plass på skjermen.
+**Felt:**
+- `label`: Kanonisk bokmålsnamn på aktiviteten (brukt til matching mot `<select>` og AO-import).
+- `value`: Aktivitets-ID i `activities.json`.
+- `short` *(valfritt)*: Kort visningsnamn på pill-knappen (maks 5 teikn). Tomt/utelate → viser fullt namn.
 
-### Forkortelser (hybrid, v1.30.0+)
+### Forkortingar
 
-Pill-knappene kan vise et kort navn i stedet for fullt aktivitetsnavn:
-- Kortnavnet er **kun visning** – klikk matcher fortsatt på fullt `label` mot `<select>`.
-- Ved forkortelse settes `title` = fullt navn (tooltip).
-- I innstillinger finnes en **«Foreslå forkortelser»**-knapp med ein nedtrekksmeny for **maks lengde** (1–5 tegn, standard 3, husket mellom økter). Forslagene lages av `suggestActivityShort()` i `storage.js` og er alltid med store bokstaver:
-  - **Grunnregel:** aktiviteter på ett ord får alltid 1 bokstav (Rastende → `R`). Aktiviteter på flere ord får første bokstav fra hvert ord (delt på mellomrom og `/`, komma og andre skilletegn ignoreres), avkortet til valgt maks lengde.
-  - **Spesialregler:** «Trekkende mot `<retning>`» utelater «mot» og beholder hele retningen (`TSØ`/`TSA`, avkortet kun hvis maks lengde < 3). «Lokkelyd, øvrige lyder» blir alltid `L`. «Sang/spill i hekketid og passende hekkebiotop» blir `SIH` ved maks lengde 3. «Sang/spill, ikke hekking» (`SSI`) og «Revir, ikke hekking» (`RIH`) følger grunnregelen.
-  - Knappen fyller **tomme** felt og bytter ut tidligere automatiske forslag (`isAutoSuggestedShort()`), men egne kortnavn overskrives aldri.
-- Brukeren kan når som helst redigere eller skrive egne kortnavn.
+Pill-knappane kan visa eit kort namn i staden for fullt aktivitetsnamn:
+- Kortnamnet er **berre visning** – trykk matchar framleis på fullt `label` mot `<select>`.
+- Ved forkorting blir `title` sett til fullt namn (tooltip).
+- I innstillingar finst ein **«Føreslå forkortingar»**-knapp med nedtrekksmeny for **maks lengde** (1–5 teikn, standard 3). Forslaga blir laga av `suggestActivityShort()` i `public/js/storage.js` med store bokstavar:
+  - **Grunnregel:** Aktivitetar på eitt ord får 1 bokstav (Rastende → `R`). Aktivitetar på fleire ord får første bokstav frå kvart ord (delt på mellomrom og `/`), avkorta til valt maks lengde.
+  - **Spesialreglar:** «Trekkende mot `<retning>`» utelèt «mot» og beheld retninga (`TSØ`/`TSA`). «Lokkelyd, øvrige lyder» blir `L`. «Sang/spill i hekketid og passende hekkebiotop» blir `SIH` ved maks lengde 3.
+  - Knappen fyller **tomme** felt og byter ut tidlegare automatiske forslag (`isAutoSuggestedShort()`), men overskriv aldri eigne kortnamn.
 
-### Migrering
+### Migrering og bakoverkompatibilitet
 
-Brukere med gammelt format (`activityPillCount`) migreres automatisk:
+Eldre oppsett med `activityPillCount` blir automatisk migrert til `activityPills_v1` ved første lasting.
 
-**Gammelt format:**
-```
-activityPillCount = "4"
-```
+### Relevante filer
 
-**Nytt format (etter migrasjon):**
-```json
-{
-  "version": 1,
-  "pills": [
-    { "label": "Stasjonær", "value": "23" },
-    { "label": "Rastende", "value": "22" },
-    { "label": "Overflygende", "value": "24" },
-    { "label": "Næringssøkende", "value": "25" }
-  ]
-}
-```
-
-### Endrede Filer
-
-**Backend/Storage:**
-- `public/js/storage.js` - Nye funksjoner: `saveActivityPills()`, `loadActivityPills()`, `migrateFromOldPillCount()`
-
-**Frontend:**
-- `public/js/observation-commit.js` - Fjernet hardkodet `ALL_ACTIVITY_PILLS`, bruker `loadActivityPills()`
-- `public/settings.html` - Nytt UI med dynamisk liste og +/- knapper
-
-**Data:**
-- `public/data/activities.json` - Eksisterende (ingen endring)
+- `public/js/storage.js` – `saveActivityPills()`, `loadActivityPills()`, `suggestActivityShort()`, `migrateFromOldPillCount()`
+- `public/js/observation-commit.js` – render og bruk av hurtigknappane
+- `public/settings.html` – innstillings-UI med dynamisk liste og forkortingar
+- `public/data/activities.json` – aktivitetsdata
 
 ### Testing
 
-**Unit-tester:**
 ```bash
-python3 -m pytest tests/test_activity_pills_feature.py -v
+npm test                                          # vitest (frå repo-rota)
+cd tests/e2e_playwright && npm test -- pill-sortering.spec.ts
 ```
-
-**E2E-tester:**
-```bash
-cd tests/e2e_playwright
-npm test -- activity-pills.spec.ts
-```
-
-## Bakoverkompatibilitet
-
-- ✅ Eksisterende brukere med `activityPillCount` migreres automatisk
-- ✅ Ingen breaking changes - alle gamle features fungerer
-- ✅ Standard er 4 pills (som før)
-- ℹ️ `activityPillCount` leses ikke lenger, men slettes ikke fra localStorage
-
-## Fremtidige Forbedringer
-
-**Mulige tillegg:**
-- Presets (f.eks. "Sommer", "Vinter", "Sjø")
-- Drag-and-drop for å endre rekkefølge
-- Automatisk bytte basert på måned/lokasjon
-- Import/eksport av konfigurasjoner

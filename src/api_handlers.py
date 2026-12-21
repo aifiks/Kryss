@@ -60,8 +60,7 @@ def fetch_ao_autocomplete(term: str, login_token: str = None, auth_cookie: str =
 
     Returns:
         Dict med 'results' (liste), 'refreshed_auth_cookie' (str eller None) og
-        'refreshed_login_token' (str eller None, se docs/ao-token-autentisering.md
-        korreksjon 6)
+        'refreshed_login_token' (str eller None)
     """
     if not term or len(term) < 2:
         return {'results': [], 'refreshed_auth_cookie': None, 'refreshed_login_token': None}
@@ -197,9 +196,8 @@ _AO_COOKIE_REFRESH_INTERVAL = 300  # 5 minutter (balanse mellom overhead og toke
 # Lock for trådsikker tilgang til alle cacher (ThreadingHTTPServer)
 _cache_lock = threading.Lock()
 
-# Tidligere passordlager. Serveren lagrer IKKE lenger AO-passord (fjernet 01.12.2026,
-# korreksjon 9 i docs/ao-token-autentisering.md): fornyelse skjer kun med
-# brukerens logintoken. Stien beholdes bare for å slette den gamle fila.
+# Tidligere passordlager. Serveren lagrer IKKE lenger AO-passord:
+# fornyelse skjer kun med brukerens logintoken. Stien beholdes bare for å slette den gamle fila.
 _CREDENTIALS_PATH = os.environ.get('CREDENTIALS_PATH', '/data/credentials.json')
 
 
@@ -237,8 +235,7 @@ def _sliding_expiration(auth_cookie: str, user_id: str, login_token: str = None)
 
     VIKTIG: sender ALDRI `logintoken`/`logintoken_ssl` her, selv om kalleren har dem
     (parameteren beholdes kun for signatur-/logg-konsistens med søsterfunksjonen
-    `_is_cookie_expired`). Verifisert empirisk 2026-11-18 (se docs/ao-token-autentisering.md
-    korreksjon 5): å sende logintoken SAMMEN MED en utløpt `.ASPXAUTHNO` bruker opp AO sin
+    `_is_cookie_expired`). Å sende logintoken SAMMEN MED en utløpt `.ASPXAUTHNO` bruker opp AO sin
     engangs stille-revival-kapasitet for det tokenet — selv når selve sliding-forsøket feiler
     (korrekt oppdaget via /LogOn-redirect under) — slik at det påfølgende, rene
     `_refresh_with_logintoken()`-forsøket i `_full_relogin()` alltid møter et allerede brent
@@ -419,7 +416,7 @@ def login_to_ao(username: str, password: str, bind_token: bool = True, *, diskre
 def _refresh_with_logintoken(login_token: str, user_id: str) -> tuple:
     """Gjenoppretter .ASPXAUTHNO via logintoken (AO sin "husk meg"-auto-login).
 
-    VIKTIG — mekanisme (revidert 2026-09-16, se docs/ao-token-autentisering.md):
+    VIKTIG — mekanisme:
     - Må treffe `/LogOn?ReturnUrl=<beskyttet-side>` — IKKE bar forside «/». Husk-meg-logikken
       trigges av redirecten til selve innloggingssiden med en ReturnUrl, ikke av et vilkårlig
       GET mot en anonym side. (Tidligere antatt at beskyttede sider «kortslo» revival — det var
@@ -431,8 +428,7 @@ def _refresh_with_logintoken(login_token: str, user_id: str) -> tuple:
     - Ingen .ASPXAUTHNO må sendes: en gammel/død cookie kortslutter auto-login.
 
     logintoken har ~1 års levetid, så dette gir langvarig sesjon uten passord. Men AO gir et
-    enkelt logintoken nøyaktig ÉN vellykket stille revival (verifisert empirisk 19.11.2026,
-    se docs/ao-token-autentisering.md korreksjon 6) — derfor fanges et eventuelt NYTT, rotert
+    enkelt logintoken nøyaktig ÉN vellykket stille revival — derfor fanges et eventuelt NYTT, rotert
     logintoken her opp og returneres, slik at klienten kan oppdatere sin lagrede kopi og
     dermed ha en gyldig billett til NESTE gang sesjonen utløper. Uten dette ville hver enhet
     fått nøyaktig én gratis fornyelse i hele sin levetid, og falt tilbake til passord for alltid.

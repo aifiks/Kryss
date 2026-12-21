@@ -6,15 +6,15 @@ gjennomgangskøen — altså funn som ennå ikke er publisert. Her leses funn so
 allerede ER publisert, slik at appen kan vise «hva har jeg egentlig sendt», lenke
 rett til funnet, vise AOs egne innvendinger, og se hvilke funn som mangler bilde.
 
-Kjeden er fire steg, bekreftet mot ekte AO 25.10.2026 (`docs/ao-mine-funn-api.md`):
+Kjeden er fire steg, bekreftet mot ekte AO:
 
     GET  /ViewSighting/SearchSighting      → søkeskjemaet (~143 felt + CSRF)
     POST /ViewSighting/ViewSightingAsTable → 302, URL-en inneholder storedSearchCriterias
     GET  (redirect-målet)                  → HTML-en inneholder TotalPageCount
     POST /ViewSighting/BindSightingsGrid   → ren JSON, én rad per funn
 
-Skjemaet har mange felt, men i motsetning til redigeringsskjemaet
-(`docs/ao-rediger-api.md`) er dette **rent lesende**. Et felt vi reproduserer feil
+Skjemaet har mange felt, men i motsetning til redigeringsskjemaet er dette
+**rent lesende**. Et felt vi reproduserer feil
 gir i verste fall et dårlig søk — det kan aldri skade data hos AO. Derfor er
 round-trip-strategien forsvarlig her, selv om den bevisst ble avvist for redigering.
 """
@@ -148,8 +148,7 @@ _HEADERS = {
 
 def _cookies(login_token, auth_cookie):
     # IKKE logintoken: sendt sammen med en utløpt .ASPXAUTHNO bruker AO opp tokenets
-    # ene stille fornyelse på dette kallet, og vi kaster svaret (korreksjon 5 i
-    # docs/ao-token-autentisering.md). En død sesjon gir i stedet needsLogin, og
+    # ene stille fornyelse på dette kallet, og vi kaster svaret. En død sesjon gir i stedet needsLogin, og
     # server.py fornyer én gang via _full_relogin. `login_token` beholdes i signaturen.
     return {
         'AcceptCookies': '1',
@@ -169,7 +168,7 @@ class _FormParser(HTMLParser):
       - felt uten `name` sendes ikke
 
     Dubletter beholdes bevisst i rekkefølge. ASP.NET rendrer checkboxer som et
-    `true`/`false`-par, og det er meningsbærende — se `docs/ao-rediger-api.md`.
+    `true`/`false`-par, og det er meningsbærende.
     """
 
     def __init__(self, form_id):

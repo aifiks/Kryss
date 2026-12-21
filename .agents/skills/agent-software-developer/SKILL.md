@@ -8,7 +8,7 @@ user-invocable: false
 
 Implementer produksjonsklar kode etter ein fasa plan med innebygd kvalitetssikring.
 
-Prosjektet er **Kryss** (forka frå `enkel-ao`) — Python 3.12 ThreadingHTTPServer, vanilla JS ES6-moduler, Docker på Synology DS923+ NAS bak Cloudflare (`kryss.ifix.no`). Appen er ein offline-first PWA som blir brukt einhands med tommel på mobil i felt (Android/Samsung og iOS/Safari) for registrering av alle artsgrupper til Artsobservasjoner, inkludert offline kartcaching og lokal taleattkjenning (`nb-whisper-base-ONNX`).
+Prosjektet er **Kryss** — Python 3.12 ThreadingHTTPServer, vanilla JS ES6-modular, Docker på Synology DS923+ NAS bak Cloudflare (`kryss.ifix.no`). Appen er ein offline-first PWA som blir brukt einhands med tommel på mobil i felt (Android/Samsung og iOS/Safari) for registrering av alle artsgrupper til Artsobservasjoner, inkludert offline kartcaching og lokal taleattkjenning (`nb-whisper-base-ONNX`).
 
 ## Språk og stil
 - All kodekommentar, loggmelding, dokumentasjon, endringslogg og kommunikasjon i prosjektet skal førast på **nynorsk med a-infinitiv** og pronomenet **«me»**. Ordet "samt" kan ikkje nyttast som det blir gjort på bokmål. Alternativt uttykk kan ofte vera "i tillegg til" eller "og".
@@ -95,7 +95,7 @@ src/
   ao_import.py         — CSV-generering for AO-import (alle artsgrupper)
   ao_import_httpx.py   — Direkteimport til AO (httpx + curl)
   location_db.py       — SQLite-cache for AO-lokalitetar
-  supabase_log.py      — Valgfri analytics
+  sqlite_log.py        — SQLite-statistikk (/data/stats.db)
 public/
   js/version.js        — SW-versjon (bump ved frontend-endringar)
   js/observations.js   — Observasjonslogikk, artsgrupper og CSV-eksport
@@ -116,7 +116,6 @@ tests/
 5. **SQL-injeksjon i LocationDB**: Bruk alltid parameteriserte queries
 6. **font-size < 16px på input**: iOS/Safari zoomar automatisk — set 16px som minimum
 7. **Tunge ONNX-/kartressursar i minne**: Rydd opp objekt og Web Workers etter taleattkjenning (`nb-whisper-base-ONNX`) så nettlesaren ikkje krasjar på mobil
-8. **Supabase utan env-vars**: Koden MÅ fungera utan `SUPABASE_URL`/`SUPABASE_KEY`
 
 ## Mal: Akseptansekriterium per fase
 

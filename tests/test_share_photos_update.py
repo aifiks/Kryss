@@ -293,7 +293,7 @@ def test_http_share_update_happy_path():
     try:
         opprett = requests.post(
             f'http://127.0.0.1:{port}/api/share',
-            json={'observations': [_obs('tårnseiler')], 'displayName': 'Kjetil'},
+            json={'observations': [_obs('tårnseiler')], 'displayName': 'Ola'},
         )
         assert opprett.status_code == 200
         data = opprett.json()
@@ -305,7 +305,7 @@ def test_http_share_update_happy_path():
                 'slug': slug,
                 'deleteKey': data['deleteKey'],
                 'observations': [_obs('hubro')],
-                'displayName': 'Kjetil',
+                'displayName': 'Ola',
             },
         )
         assert oppdater.status_code == 200

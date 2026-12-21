@@ -19,10 +19,9 @@ brukerens egne). Cookies MÅ settes på httpx-KLIENTEN, ikke per request — se
 samme gotcha i ao_sightings.py/CLAUDE.md: AO sender antiforgery-cookien med
 GET-svaret, og den må følge med på det påfølgende POST-et.
 
-Appen er fugle-fokusert — vi plukker derfor kun ut Fugler (SpeciesGroup.Id,
-samme verdi som TAXON_GROUP_BIRDS i species_sync.py). De andre taksongruppene
-i JSON-svaret (Pattedyr m.fl.) ignoreres bevisst denne runden, planlagt tatt
-med i en senere versjon.
+Hentar ut Fuglar (SpeciesGroup.Id = 8, same verdi som TAXON_GROUP_BIRDS i
+species_sync.py) frå kortoversikta. Andre artsgrupper i JSON-svaret kan
+leggjast til ved behov.
 """
 
 import logging
@@ -45,8 +44,7 @@ _TOKEN_RE = re.compile(r'name="__RequestVerificationToken"[^>]*value="([^"]+)"')
 
 def _cookies(login_token, auth_cookie):
     # IKKE logintoken: sendt sammen med en utløpt .ASPXAUTHNO bruker AO opp tokenets
-    # ene stille fornyelse på dette kallet, og vi kaster svaret (korreksjon 5 i
-    # docs/ao-token-autentisering.md). En død sesjon gir i stedet needsLogin, og
+    # ene stille fornyelse på dette kallet, og vi kaster svaret. En død sesjon gir i stedet needsLogin, og
     # server.py fornyer én gang via _full_relogin. `login_token` beholdes i signaturen.
     return {
         'AcceptCookies': '1',

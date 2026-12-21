@@ -102,20 +102,20 @@ def test_for_mange_observasjoner_kuttes():
 def test_side_escaper_brukerinnhold():
     share = share_store.create_share(
         [_obs(comment='<script>alert(1)</script>')],
-        display_name='<b>Kjetil</b>',
+        display_name='<b>Ola</b>',
     )
     html = generate_share_page(share_store.get_share(share['slug']))
     assert '<script>alert(1)</script>' not in html
     assert '&lt;script&gt;' in html
-    assert '<b>Kjetil</b>' not in html
+    assert '<b>Ola</b>' not in html
 
 
 def test_side_viser_art_antall_og_sted():
-    share = share_store.create_share([_obs()], display_name='Kjetil')
+    share = share_store.create_share([_obs()], display_name='Ola')
     html = generate_share_page(share_store.get_share(share['slug']))
     assert 'tårnseiler' in html
     assert 'Hylkjesvingen 49' in html
-    assert 'Kjetil' in html
+    assert 'Ola' in html
     assert '26. juli 2026' in html
 
 

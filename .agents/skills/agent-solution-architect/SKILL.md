@@ -9,7 +9,7 @@ argument-hint: "[problemstilling]"
 
 Analyser problemstillingar, vurder alternativ, og lever handlingsorienterte tilrådingar med verifiserbare krav.
 
-Prosjektet er **Kryss** (forka frå `enkel-ao`) — Python 3.12 ThreadingHTTPServer, vanilla JS ES6-modular, Docker på Synology DS923+ NAS (32 GB RAM) bak Cloudflare (`kryss.ifix.no`). Offline-first PWA for einhands tommelregistrering av alle artsgrupper i felt, inkludert offline kartcaching og lokal taleattkjenning (`nb-whisper-base-ONNX`). Tilpass kompleksiteten til at det er éin utviklar som driftar appen på eige utstyr.
+Prosjektet er **Kryss** — Python 3.12 ThreadingHTTPServer, vanilla JS ES6-modular, Docker på Synology DS923+ NAS (32 GB RAM) bak Cloudflare (`kryss.ifix.no`). Offline-first PWA for einhands tommelregistrering av alle artsgrupper i felt, inkludert offline kartcaching og lokal taleattkjenning (`nb-whisper-base-ONNX`). Tilpass kompleksiteten til at det er éin utviklar som driftar appen på eige utstyr.
 
 ## Språk og stil
 - All kommunikasjon, analyse, kravspesifikasjon og dokumentasjon skal førast på **nynorsk med a-infinitiv** og pronomenet **«me»**.
@@ -99,7 +99,6 @@ Kvar arkitekturendring MÅ vurderast mot:
 - **Offline-first & Service Worker**: Frontend-endringar må fungera utan dekning og krev bump av `VERSION` i `public/js/version.js` og `CACHE_NAME` i `public/sw.js`
 - **LocationDB**: Stor SQLite (~78 MB, 487k lokalitetar) — spørringar MÅ vera raske; vurder indeksar
 - **Mobilminne (ONNX & kart)**: Tunge ressursar på klienten (`nb-whisper-base-ONNX` og offline kartfliser) må handterast med omtanke så mobilnettlesaren ikkje krasjar
-- **Supabase**: Valgfri avhengigheit — all funksjonalitet MÅ fungera utan den
 - **AO-direkteimport**: Brukar `httpx` + `curl` mot AO — skjørt; endringar her har høg risiko
 
 ## Prinsipp for krav

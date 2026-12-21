@@ -1,6 +1,6 @@
 """
 Meldingsvakt: push-varsel når det kommer nye meldinger eller varsler hos
-Artsobservasjoner. BETA — se docs/push-ao-meldinger-design.md.
+Artsobservasjoner (BETA).
 
 AO sender ingen varsler selv. Vakten spør derfor AOs telle-kall
 (`/Notification/NewNotifications`) jevnlig på vegne av hver bruker som har slått
@@ -12,8 +12,7 @@ det på, og sender et push når tallet øker.
   med appen, og passordet lagres ikke. Målt 25.11.2026: en ekstra
   innlogging og vaktens token-rotasjon påvirker ikke enhetens sesjon.
 - Telle-kallet sendes med KUN `.ASPXAUTHNO`, aldri `logintoken`. Med en utløpt
-  cookie ville logintokenet ellers blitt brent (korreksjon 5 i
-  docs/ao-token-autentisering.md).
+  cookie ville logintokenet ellers blitt brent.
 - Passordet lagres aldri her og brukes aldri uten at brukeren er til stede. Dør
   sesjonen og vaktens eget logintoken ikke kan gjenopplive den, settes vakten på
   pause og brukeren får ETT varsel om å slå den på igjen.

@@ -14,8 +14,6 @@ build/
 .git/
 .gitignore
 README.md
-bruk.md
-plan.md
 LICENSE
 CONTRIBUTING.md
 .DS_Store

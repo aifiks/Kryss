@@ -1,5 +1,5 @@
 /**
- * Dato/tid-hjelpefunksjoner delt mellom edit.html og redigerings-modalen.
+ * Dato/tid-hjelpefunksjonar for redigeringsmodalen og skjemahandtering.
  */
 
 /** Hent YYYY-MM-DD fra ISO-streng */

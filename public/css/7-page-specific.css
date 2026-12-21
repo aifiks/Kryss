@@ -239,8 +239,8 @@
   left: -12px;
 }
 
-/* «✎ Flere felt før registrering» — samme knapp-form som ✓, men nøytral farge
-   siden den ikke er hovedhandlingen (registrer + åpne edit.html med én gang). */
+/* «✎ Fleire felt før registrering» — same knappform som ✓, men nøytral farge
+   sidan ho ikkje er hovudhandlinga (registrer + opna redigeringsmodal med éin gong). */
 .activity-submit-btn-secondary {
   border-color: var(--border-color-medium);
   background: var(--color-card-bg);
@@ -997,17 +997,6 @@ body.theme-light #search:disabled::placeholder {
         letter-spacing: 0.12em;
         color: var(--muted);
         margin-bottom: 4px;
-      }
-
-      .obs-title-owl {
-        height: 28px;
-        width: auto;
-        opacity: 0.85;
-        display: inline-block;
-      }
-
-      .obs-title-owl-right {
-        transform: scaleX(-1);
       }
 
       .section-main {

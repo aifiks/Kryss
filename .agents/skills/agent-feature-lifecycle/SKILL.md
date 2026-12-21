@@ -9,7 +9,7 @@ argument-hint: "[feature-skildring]"
 
 Orkestrerer heile livssyklusen for ein ny feature — frå analyse via fasa implementering til deploya kode. Koordinerer code-review og test i rett rekkjefølgje og sikrar at ingenting blir hoppa over.
 
-Prosjektet er **Kryss** (forka frå `enkel-ao`) — Python 3.12 ThreadingHTTPServer backend, vanilla JS ES6-modular, Docker på Synology DS923+ NAS bak Cloudflare (`kryss.ifix.no`). Offline-first PWA for einhands tommelregistrering av alle artsgrupper i felt, inkludert offline kartcaching og lokal taleattkjenning (`nb-whisper-base-ONNX`). Ver konservativ med endringar i kjerneflyten (registrering, offline-kø, AO-sending).
+Prosjektet er **Kryss** — Python 3.12 ThreadingHTTPServer backend, vanilla JS ES6-modular, Docker på Synology DS923+ NAS bak Cloudflare (`kryss.ifix.no`). Offline-first PWA for einhands tommelregistrering av alle artsgrupper i felt, inkludert offline kartcaching og lokal taleattkjenning (`nb-whisper-base-ONNX`). Ver konservativ med endringar i kjerneflyten (registrering, offline-kø, AO-sending).
 
 ---
 

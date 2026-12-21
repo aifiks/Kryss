@@ -33,7 +33,7 @@ def start_server(port):
 
 def test_create_feedback_returns_case_no():
     case_no = feedback_store.create_feedback('Testmelding', fb_type='feil', email='a@b.no')
-    assert case_no and case_no.startswith('AO-')
+    assert case_no and case_no.startswith('KR-')
     assert len(case_no) == 3 + feedback_store._CASE_LENGTH
 
     items = feedback_store.list_feedback()
@@ -68,7 +68,7 @@ def test_feedback_endpoint_end_to_end():
         assert r.status_code == 200
         data = r.json()
         assert data['ok'] is True
-        assert data['caseNo'].startswith('AO-')
+        assert data['caseNo'].startswith('KR-')
 
         # Tom melding → 400
         r2 = requests.post(f'http://127.0.0.1:{port}/api/feedback', json={'message': '  '})
@@ -99,7 +99,7 @@ def test_email_notify_noop_when_unconfigured(monkeypatch):
     monkeypatch.delenv('SMTP2GO_API_KEY', raising=False)
     assert email_notify.is_configured() is False
     # Skal returnere False uten å kaste og uten å prøve å sende
-    assert email_notify.send_feedback_notification('AO-TEST1', 'feil', 'hei') is False
+    assert email_notify.send_feedback_notification('KR-TEST1', 'feil', 'hei') is False
 
 
 def test_email_notify_smtp_path(monkeypatch):
@@ -128,12 +128,12 @@ def test_email_notify_smtp_path(monkeypatch):
     monkeypatch.setattr(smtplib, 'SMTP', FakeSMTP)
 
     ok = email_notify.send_feedback_notification(
-        'AO-SMTP1', 'ønske', 'Test SMTP', email='melder@eks.no')
+        'KR-SMTP1', 'ønske', 'Test SMTP', email='melder@eks.no')
     assert ok is True
     assert sent['host'] == 'mail-eu.smtp2go.com' and sent['port'] == 2525
     assert sent['tls'] is True
     assert sent['reply_to'] == 'melder@eks.no'
-    assert 'AO-SMTP1' in sent['subject']
+    assert 'KR-SMTP1' in sent['subject']
 
 
 def test_email_notify_resend_payload(monkeypatch):
@@ -158,12 +158,12 @@ def test_email_notify_resend_payload(monkeypatch):
     monkeypatch.setattr(httpx, 'post', fake_post)
 
     ok = email_notify.send_feedback_notification(
-        'AO-ABC12', 'feil', 'Noe er galt', email='melder@eks.no', app_version='v1.39.0')
+        'KR-ABC12', 'feil', 'Noe er galt', email='melder@eks.no', app_version='0.28.4')
     assert ok is True
     assert 'resend.com' in captured['url']
     assert captured['json']['to'] == ['eier@eks.no']
     assert captured['json']['reply_to'] == 'melder@eks.no'  # svar går til melder
-    assert 'AO-ABC12' in captured['json']['subject']
+    assert 'KR-ABC12' in captured['json']['subject']
 
 
 def test_email_notify_failure_is_swallowed(monkeypatch):
@@ -177,7 +177,7 @@ def test_email_notify_failure_is_swallowed(monkeypatch):
     monkeypatch.setattr(httpx, 'post', boom)
 
     # Skal svelge feilen og returnere False
-    assert email_notify.send_feedback_notification('AO-XYZ99', 'annet', 'test') is False
+    assert email_notify.send_feedback_notification('KR-XYZ99', 'annet', 'test') is False
 
 
 def test_admin_side_ligger_bak_hemmelig_sti(monkeypatch):

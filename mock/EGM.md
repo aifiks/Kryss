@@ -55,7 +55,7 @@ som sendes inn.
   i `[docker-compose.yml:nominatim]`. Endres porten i én fil, må den endres i alle.
 - Rutestiene må være tegn-for-tegn like de stiene serveren setter sammen fra
   base-URL-ene. `/reverse` treffer fordi `NOMINATIM_URL` i seg selv inneholder
-  stien (`[docker-compose.yml:fugle]` setter
+  stien (`[docker-compose.yml:kryss]` set
   `NOMINATIM_URL=http://nominatim:8080/reverse`, og
   `[src/api_handlers.py:handle_reverse_geocoding]` legger bare query-parametere
   på). `/Taxon/PickerSearch` og `/core/Sites/ByBoundingBox` treffer fordi
@@ -79,7 +79,7 @@ som sendes inn.
   (`[src/api_handlers.py:handle_reverse_geocoding]`), ikke her.
 - Den raske mock-en dekker kun `/reverse`
   (`[nominatim_app.py:reverse]`). Den har ingen AO-ruter, så
-  `[docker-compose.yml:fugle]` overstyrer med vilje bare `NOMINATIM_URL` — ikke
+  `[docker-compose.yml:kryss]` overstyrer med vilje berre `NOMINATIM_URL` — ikkje
   `AO_URL` eller `AO_MOBILE_URL`. Skal AO-kall også gå til en mock, må
   timeout-varianten startes manuelt, slik det er beskrevet i `CLAUDE.md`.
 
@@ -105,9 +105,9 @@ som sendes inn.
   `testpaths = tests`). Merk at ingen test under `tests/` importerer disse to
   filene — pytest vokter ikke mock-ene direkte, bare at resten av repoet
   fortsatt er grønt.
-- Rask mock sammen med appen: `docker-compose up --build` bygger `./mock` som
-  tjenesten `nominatim` og peker appens `NOMINATIM_URL` på den
-  (`[docker-compose.yml:nominatim]`, `[docker-compose.yml:fugle]`).
+- Rask mock saman med appen: `docker compose up --build` (med lokal `docker-compose.yml`)
+  byggjer `./mock` som tenesta `nominatim` og peikar `NOMINATIM_URL` på ho
+  (`[docker-compose.yml:nominatim]`, `[docker-compose.yml:kryss]`).
 - Timeout-mock manuelt (ikke med i Docker-bildet, jf. `[Dockerfile:COPY]`):
 
   ```bash

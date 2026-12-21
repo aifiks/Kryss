@@ -1054,7 +1054,7 @@ class Handler(SimpleHTTPRequestHandler):
             _stats['per_ua'][user_agent] = _stats['per_ua'].get(user_agent, 0) + 1
             _stats['devices'].add(device_id)
 
-        # Logg til alle backends (fasaden håndterer SQLite + Supabase)
+        # Logg til SQLite via statistikk-fasaden
         stats_store.log_view(real_ip, user_agent, device_id=device_id)
 
         # Sett cookie hvis ny enhet (2 år levetid)
@@ -3158,7 +3158,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _handle_stats_page(self, parsed):
         """Statistikk-siden. Tilgang er alt avgjort i _handle_admin_side."""
-        # Hent data via fasaden (SQLite primær, Supabase fallback)
+        # Hent data frå SQLite via statistikk-fasaden
         stats, source = stats_store.get_stats()
         if stats:
             html = generate_stats_page(

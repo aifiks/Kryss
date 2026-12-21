@@ -18,7 +18,7 @@ function deling(overrides: Record<string, unknown> = {}) {
     slug: 'abc123def456',
     deleteKey: 'dk-test',
     ts: Date.now(),
-    displayName: 'Kjetil',
+    displayName: 'Ola',
     obsCount: 3,
     dato: '2026-07-27',
     expiresTs: Math.floor(Date.now() / 1000) + 14 * 86400, // aktiv om 14 dager
@@ -84,14 +84,14 @@ test.describe('Mine delinger', () => {
 
   test('viser riktig antall rader med visningsnavn, dato og antall observasjoner', async ({ page }) => {
     await gotoMedDelinger(page, [
-      deling({ slug: 'a1', displayName: 'Kjetil', obsCount: 5 }),
+      deling({ slug: 'a1', displayName: 'Ola', obsCount: 5 }),
       deling({ slug: 'a2', displayName: '', dato: '2026-07-20', obsCount: 1 }),
     ]);
 
     await expect(page.locator('.deling')).toHaveCount(2);
 
     const forste = page.locator('.deling').nth(0);
-    await expect(forste.locator('.deling-tittel')).toContainText('Kjetil');
+    await expect(forste.locator('.deling-tittel')).toContainText('Ola');
     await expect(forste.locator('.deling-meta')).toContainText('5 observasjoner');
 
     // Uten displayName faller tittelen tilbake til formatert dato

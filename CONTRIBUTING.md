@@ -41,7 +41,7 @@ Men eg set stor pris på all tilbakemelding! Sjølv om eg ikkje alltid rekk å s
 
 ## Teknisk
 
-- **Backend:** Python 3.12, `http.server.ThreadingHTTPServer` — ingen web-rammeverk. Nokre få eksterne pakkar (`httpx`, `supabase`, `python-dotenv`, `user-agents`), sjå `requirements.txt`
+- **Backend:** Python 3.12, `http.server.ThreadingHTTPServer` — ingen web-rammeverk. Nokre få eksterne pakkar (`httpx`, `python-dotenv`, `user-agents`, `pywebpush`), sjå `requirements.txt`
 - **Frontend:** Vanilla JavaScript (ES6-modular), HTML, CSS — ingen rammeverk, ingen byggjesteg
 - **Design og ergonomi:** Offline-first PWA laga for einhands tommelbruk i felt (inkl. innebygd tommeltastatur, offline kartcaching og lokal taleattkjenning via `nb-whisper-base-ONNX`)
 - **API:** Proxyer Artsobservasjoner.no, Artsdatabanken, Kartverket og OpenStreetMap Nominatim
@@ -97,7 +97,6 @@ DB_PATH=./stats.db python3 server.py     # http://localhost:3000
 |---|---|
 | `DB_PATH` | Sjå over — bør setjast. Utan den verkar ikkje fellestur, deling, tilbakemelding eller statistikk |
 | `LOCATION_DB_PATH` | Stadssøk utan AO-innlogging gir ingen treff. DB-en er ~78 MB og ligg ikkje i repoet |
-| `SUPABASE_URL` / `_KEY` | Ingen analytics-logging. Alt anna verkar |
 | AO-innlogging | Artssøk og kart verkar; direktesending til AO gjer ikkje |
 | SMTP-variablar | Tilbakemeldingsskjemaet lagrar, men varslar ingen |
 

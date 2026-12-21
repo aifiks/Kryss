@@ -6,8 +6,8 @@ blir sett uten å måtte sjekke /feedback-admin manuelt. Hvis melderen oppga
 e-post, settes `Reply-To` til den — da går et «Svar» rett til brukeren
 («bruker starter på forms, tas videre på e-post»).
 
-Provider auto-detekteres fra miljøvariabler, og hele modulen er en ren no-op
-hvis ingenting er konfigurert (samme filosofi som valgfri Supabase-logging).
+Provider auto-detekterast frå miljøvariablar, og heile modulen er ein rein no-op
+viss ingenting er konfigurert.
 Prioritert rekkefølge:
 
   1. SMTP (SMTP_HOST + SMTP_USER + SMTP_PASS) → send via smtplib/STARTTLS.
@@ -83,8 +83,7 @@ def _send_smtp(sender, to, subject, body, reply_to):
     from email.message import EmailMessage
 
     host = os.environ.get('SMTP_HOST')
-    default_port = '587' if host == 'send.one.com' else '2525'
-    port = int(os.environ.get('SMTP_PORT', default_port))
+    port = int(os.environ.get('SMTP_PORT', '2525'))
     user = os.environ.get('SMTP_USER')
     password = os.environ.get('SMTP_PASS')
 

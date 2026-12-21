@@ -27,7 +27,6 @@ const TEST_SPLASH = {
 beforeEach(() => {
   document.body.innerHTML = '';
   document.cookie = 'kryssNewsRead=; Max-Age=0; Path=/';
-  document.cookie = 'enkelAoNewsRead=; Max-Age=0; Path=/';
   CURRENT_NEWS_SPLASH.enabled = TEST_SPLASH.enabled;
   CURRENT_NEWS_SPLASH.id = TEST_SPLASH.id;
   CURRENT_NEWS_SPLASH.items = TEST_SPLASH.items;
@@ -101,15 +100,6 @@ describe('news-splash', () => {
     expect(document.cookie).toContain(`kryssNewsRead=${encodeURIComponent(CURRENT_NEWS_SPLASH.id)}`);
     expect(hasReadNews()).toBe(true);
     expect(document.querySelector('.news-splash')).toBeFalsy();
-  });
-
-  it('les fallback frå tidlegare enkelAoNewsRead-nøkkel i cookie og localStorage', () => {
-    store.enkelAoNewsRead = CURRENT_NEWS_SPLASH.id;
-    expect(hasReadNews()).toBe(true);
-
-    delete store.enkelAoNewsRead;
-    document.cookie = `enkelAoNewsRead=${encodeURIComponent(CURRENT_NEWS_SPLASH.id)}; Path=/`;
-    expect(hasReadNews()).toBe(true);
   });
 
   it('viser ikke splash når nyheten er manuelt skrudd av', () => {
