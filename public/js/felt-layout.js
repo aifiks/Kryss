@@ -2269,6 +2269,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (!egne.length) return;
     applyMiniMapFetchedSites(egne, { merge: true });
   });
+  window.addEventListener('ao_oppdaterte_lokaliteter', (e) => {
+    const oppdaterte = (e?.detail?.sites || []).filter(
+      (s) => s && typeof s === 'object' && s.id != null && !s.isPrivate
+    );
+    if (!oppdaterte.length) return;
+    applyMiniMapFetchedSites(oppdaterte, { merge: true });
+  });
   window.addEventListener('ao_tokens_updated', () => {
     refreshPrivateSitesForMiniMap({ forceSync: true });
   });

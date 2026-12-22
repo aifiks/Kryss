@@ -1562,77 +1562,104 @@ def handle_ao_sites_search(lat=None, lon=None, size_m=600.0, ao_mobile_base_url=
     except (ValueError, TypeError):
         raise ValueError('Ugyldig lat/lon/size')
 
-    # Kart fra lokal base (KART_FRA_LOKAL_DB=1, foreløpig bare staging): ~2 ms mot 1–3 s hos AO3.
-    # Basen er fuglebasen fra lokalitetsuttrekket + steder Dagens Funn har sett i åpne funn.
-    # Brukerens egne private kommer fra /api/ao-private-sites og flettes inn i nettleseren.
-    # kun_egne: brukerens egne lokaliteter fra AO3, med polygon. Hentes i bakgrunnen av nettleseren
-    # når kartet ellers svarer fra lokal base.
-    if location_db and os.getenv('KART_FRA_LOKAL_DB') == '1' and not kun_egne:
-        if explicit_bbox:
-            local_sites = location_db.search_in_bbox(explicit_bbox['min_y'], explicit_bbox['max_y'],
-                                                     explicit_bbox['min_x'], explicit_bbox['max_x'])
-        else:
-            local_sites = location_db.search_nearby(lat, lon, radius_m=int(size_m))
-        # AO3-rådata gir kartet polygon og nøyaktighetssirkel (site.raw i map.js)
-        raw = location_db.raw_for(s['id'] for s in local_sites)
-        for s in local_sites:
-            if s['id'] in raw:
-                s['raw'] = raw[s['id']]
-        return local_sites, None, None, False
-
-    ao_user_id = user_id or (login_token.split(':')[0] if login_token and ':' in login_token else None)
-    ao_auth = auth_cookie or os.getenv('AO_AUTH_COOKIE')
-
     # Beregn bounding box
     bbox = explicit_bbox if explicit_bbox else _compute_bbox(lat, lon, size_m)
     logger.debug(f'AO-sites: lat={lat:.6f}, lon={lon:.6f}, size_m={size_m:.1f}')
 
-    ao_login = login_token or os.getenv('AO_LOGIN_TOKEN')
-    refreshed_auth_cookie = None
-    refreshed_login_token = None
-    auth_failed = False
-    my_site_ids = set()
-    brukte_ao3_egne = False
-
-    if ao3_cookies:
+    # Kart fra lokal base (KART_FRA_LOKAL_DB=1): ~2 ms mot 1–3 s hos AO3.
+    # Basen er fuglebasen fra lokalitetsuttrekket + steder Dagens Funn har sett i åpne funn.
+    # Brukerens egne private kommer fra /api/ao-private-sites og flettes inn i nettleseren.
+    # I bakgrunnen sjekkar serveren skånsamt mot AO og pushar berre nye/endra offentlege stader.
+    if location_db and os.getenv('KART_FRA_LOKAL_DB') == '1' and not kun_egne:
         try:
-            from src import ao3_api
-            ao3_res = ao3_api.hent_ao3_private_lokaliteter(ao3_cookies)
-            if isinstance(ao3_res, dict) and ao3_res.get('via') == 'ao3':
-                my_site_ids = {int(s['id']) for s in ao3_res.get('sites', []) if s.get('id') is not None}
-                brukte_ao3_egne = True
-            elif isinstance(ao3_res, dict) and ao3_res.get('needsLogin'):
-                auth_failed = True
+            if explicit_bbox:
+                local_sites = location_db.search_in_bbox(
+                    explicit_bbox['min_y'], explicit_bbox['max_y'],
+                    explicit_bbox['min_x'], explicit_bbox['max_x'],
+                    include_raw=True,
+                )
+            else:
+                local_sites = location_db.search_nearby(lat, lon, radius_m=int(size_m), include_raw=True)
+        except TypeError:
+            # Bakoverkompatibel med enkle test-mocks utan include_raw
+            if explicit_bbox:
+                local_sites = location_db.search_in_bbox(
+                    explicit_bbox['min_y'], explicit_bbox['max_y'],
+                    explicit_bbox['min_x'], explicit_bbox['max_x'],
+                )
+            else:
+                local_sites = location_db.search_nearby(lat, lon, radius_m=int(size_m))
+            raw = location_db.raw_for(s['id'] for s in local_sites)
+            for s in local_sites:
+                if s['id'] in raw:
+                    s['raw'] = raw[s['id']]
+        try:
+            from src.location_updater import get_updater
+            get_updater().schedule_check(bbox, location_db, ao_mobile_base_url)
         except Exception as e:
-            logger.warning(f'AO3 private sites i ao-sites feilet: {e}')
+            logger.debug(f'Bakgrunnssjekk for lokalitetar kunne ikkje startast: {e}')
+        return local_sites, None, None, False
 
-    if not brukte_ao3_egne and not auth_failed:
-        # Sørg for gyldig AO2-auth og hent private site-IDer via GeoJSON som reserve
-        ao_auth, refreshed_auth_cookie, refreshed_login_token = _ensure_auth(ao_auth, ao_user_id, login_token, username=username, client_ip=client_ip)
-        my_site_ids, refreshed_auth_cookie, auth_failed = _fetch_private_site_ids(
-            lat, lon, size_m, ao_login, ao_auth, ao_user_id, refreshed_auth_cookie
-        )
+    ao_user_id = user_id or (login_token.split(':')[0] if login_token and ':' in login_token else None)
+    ao_auth = auth_cookie or os.getenv('AO_AUTH_COOKIE')
+    ao_login = login_token or os.getenv('AO_LOGIN_TOKEN')
 
-    # Hent lokale lokasjoner parallelt hvis lokal DB er tilgjengelig
-    local_sites = []
-    if location_db:
+    def _hent_egne_ider():
+        priv_ids = set()
+        ref_cookie = None
+        ref_token = None
+        auth_err = False
+        brukte_ao3 = False
+        if ao3_cookies:
+            try:
+                from src import ao3_api
+                ao3_res = ao3_api.hent_ao3_private_lokaliteter(ao3_cookies)
+                if isinstance(ao3_res, dict) and ao3_res.get('via') == 'ao3':
+                    priv_ids = {int(s['id']) for s in ao3_res.get('sites', []) if s.get('id') is not None}
+                    brukte_ao3 = True
+                elif isinstance(ao3_res, dict) and ao3_res.get('needsLogin'):
+                    auth_err = True
+            except Exception as e:
+                logger.warning(f'AO3 private sites i ao-sites feilet: {e}')
+        if not brukte_ao3 and not auth_err:
+            # Sørg for gyldig AO2-auth og hent private site-IDer via GeoJSON som reserve
+            ny_auth, ref_cookie, ref_token = _ensure_auth(ao_auth, ao_user_id, login_token, username=username, client_ip=client_ip)
+            priv_ids, ref_cookie, auth_err = _fetch_private_site_ids(
+                lat, lon, size_m, ao_login, ny_auth, ao_user_id, ref_cookie
+            )
+        return priv_ids, ref_cookie, ref_token, auth_err
+
+    def _hent_lokal_db():
+        if not location_db:
+            return []
         try:
             if explicit_bbox and hasattr(location_db, 'search_in_bbox'):
-                local_sites = location_db.search_in_bbox(
+                found = location_db.search_in_bbox(
                     explicit_bbox['min_y'],
                     explicit_bbox['max_y'],
                     explicit_bbox['min_x'],
                     explicit_bbox['max_x'],
                 )
             else:
-                local_sites = location_db.search_nearby(lat, lon, radius_m=int(size_m))
-            logger.debug(f'Lokal DB: {len(local_sites)} treff')
+                found = location_db.search_nearby(lat, lon, radius_m=int(size_m))
+            logger.debug(f'Lokal DB: {len(found)} treff')
+            return found
         except Exception as e:
             logger.warning(f'Lokal DB-søk feilet: {e}')
+            return []
+
+    # Køyr AO-private, lokal SQLite og AO-offentlege parallelt så ventetida blir maks éi rundtur
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=3, thread_name_prefix='ao-sites') as pool:
+        fut_private = pool.submit(_hent_egne_ider)
+        fut_local = pool.submit(_hent_lokal_db)
+        fut_public = pool.submit(_fetch_public_sites, bbox, ao_mobile_base_url)
+        my_site_ids, refreshed_auth_cookie, refreshed_login_token, auth_failed = fut_private.result()
+        local_sites = fut_local.result()
 
     # Hent offentlige sites via ByBoundingBox
     try:
-        raw_sites = _fetch_public_sites(bbox, ao_mobile_base_url)
+        raw_sites = fut_public.result()
 
         # Normaliser alle sites
         sites = [_normalize_site(item, my_site_ids) for item in raw_sites if isinstance(item, dict)]

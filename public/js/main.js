@@ -1602,9 +1602,12 @@ function setupEventListeners() {
     if (appState.debounceTimer) {
       clearTimeout(appState.debounceTimer);
     }
+    const activeIds = getActiveSearchGroupIds('8');
+    const erKunLokalFugl = !Array.isArray(activeIds) || activeIds.length === 0 || (activeIds.length === 1 && String(activeIds[0]) === '8');
+    const debounceMs = erKunLokalFugl ? 30 : 300;
     appState.debounceTimer = setTimeout(() => {
       fetchResults(dom.input.value, appState, dom, callbacks);
-    }, 300);
+    }, debounceMs);
   });
 
   dom.input.addEventListener('focus', () => {

@@ -33,6 +33,7 @@ let offlineSpecies = null;
 let latinToNynorskIndex = null;
 let speciesMetaIndex = null;
 const offlineGroupSpeciesCache = new Map();
+const candidateListCache = new WeakMap();
 
 export async function loadOfflineSpecies() {
   if (offlineSpecies) return offlineSpecies;
@@ -190,13 +191,18 @@ const MAX_ARTSTREFF = 15;
 const MAX_UBESTEMTE = 2;
 const MAX_FAMILIAR = 1;
 
-function searchCandidateList(list, term, includeSubtaxa = false, userLanguage = undefined, speciesGroupId = undefined) {
-  const q = (term || '').trim().toLowerCase();
-  if (q.length < 1 || !Array.isArray(list) || list.length === 0) return [];
+function getCachedCandidates(list, includeSubtaxa, speciesGroupId) {
+  let byOptions = candidateListCache.get(list);
+  if (!byOptions) {
+    byOptions = new Map();
+    candidateListCache.set(list, byOptions);
+  }
+  const cacheKey = `${includeSubtaxa ? 1 : 0}:${speciesGroupId ? String(speciesGroupId) : ''}`;
+  if (byOptions.has(cacheKey)) {
+    return byOptions.get(cacheKey);
+  }
 
-  const activeLang = getDefaultUserLanguage(userLanguage);
   const candidates = [];
-
   for (const art of list) {
     const mainEntry = buildCandidateEntry(art, '', false, null);
     if (!mainEntry) continue;
@@ -220,6 +226,17 @@ function searchCandidateList(list, term, includeSubtaxa = false, userLanguage = 
     }
   }
 
+  byOptions.set(cacheKey, candidates);
+  return candidates;
+}
+
+function searchCandidateList(list, term, includeSubtaxa = false, userLanguage = undefined, speciesGroupId = undefined) {
+  const q = (term || '').trim().toLowerCase();
+  if (q.length < 1 || !Array.isArray(list) || list.length === 0) return [];
+
+  const activeLang = getDefaultUserLanguage(userLanguage);
+  const candidates = getCachedCandidates(list, includeSubtaxa, speciesGroupId);
+
   // Sorter, koble underartar via parentId og filtrer via felles poengmodell og tie-breaker
   const ranked = searchSpecies(q, candidates, activeLang);
 
@@ -232,7 +249,7 @@ function searchCandidateList(list, term, includeSubtaxa = false, userLanguage = 
   const grupper = ranked.filter((x) => x.erGruppe);
   const ubestemte = grupper.filter((x) => x.gruppeType === 'ubestemt').slice(0, MAX_UBESTEMTE);
   const familiar = grupper.filter((x) => x.gruppeType !== 'ubestemt').slice(0, MAX_FAMILIAR);
-  return [...artstreff, ...ubestemte, ...familiar];
+  return [...artstreff, ...ubestemte, ...familiar].map((entry) => ({ ...entry }));
 }
 
 export async function searchOfflineSpecies(term, includeSubtaxa = false, userLanguage = undefined) {

@@ -80,7 +80,7 @@
           img.decoding = 'sync';
           img.src = (preload && preload.getAttribute('href')) || '/icon-512.png';
           img.alt = 'Kryss';
-          img.style.cssText = 'width:min(62vw,220px);height:min(62vw,220px);max-width:none;max-height:none;flex-shrink:0;object-fit:contain;display:block;transform:scale(1);filter:blur(0px);opacity:1;transform-origin:center center;transition:transform 500ms ease-in,filter 500ms ease-in,opacity 500ms ease-in;will-change:transform,filter,opacity;';
+          img.style.cssText = 'width:min(62vw,340px);height:min(62vw,340px);max-width:none;max-height:none;flex-shrink:0;object-fit:contain;display:block;transform:scale(1);filter:blur(0px);opacity:1;transform-origin:center center;transition:transform 500ms ease-in,filter 500ms ease-in,opacity 500ms ease-in;will-change:transform,filter,opacity;';
           el.appendChild(img);
           document.body.appendChild(el);
           setTimeout(function () {
@@ -688,7 +688,7 @@
       // Versjonert URL: Cloudflare overstyrer origin sin max-age=300 med 4 timer, så
       // en endret /sw.js kan bli liggende i edge-cachen og aldri nå installerte apper.
       // Bruk inline versjon her: /js/version.js kan selv være cachet i gammel versjon.
-      const VERSION = '0.34.3';
+      const VERSION = '0.35.0';
       if ('serviceWorker' in navigator) {
         const hadController = Boolean(navigator.serviceWorker.controller);
         navigator.serviceWorker.register(`/sw.js?v=${VERSION}`, { updateViaCache: 'none' }).catch(() => {});

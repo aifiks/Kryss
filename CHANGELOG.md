@@ -1,5 +1,21 @@
 # Endringslogg – Kryss
 
+## [0.35.0] - 2026-12-22
+### Lagt til
+- **Bakgrunnssjekk og push av lokalitetar:** Serveren sjekkar AO i bakgrunnen med 15 minutt avkjøling per kartrute (kan slås av med LOKALITET_BAKGRUNNSSJEKK=0) og pushar nye eller endra offentlege lokalitetar til både fullskjermkartet og minikartet via SSE (/api/ao-sites-stream).
+### Endra
+- **Raskare lasting av lokalitetar:** Parallelle AO-kall i live-modus, gjenbruk av SQLite-tilkopling for rådata (og WAL-oppsett kun ved oppstart), og minne-cache for offline-lokalitetar i nettlesaren med automatisk tømming ved skriving og sletting.
+
+## [0.34.5] - 2026-12-22
+### Endra
+- **Oppstartslogo:** Auka maksstorleiken på logoen på oppstartsskjermen frå 220 px til 340 px på både fugle- og artsgruppesida.
+
+## [0.34.4] - 2026-12-22
+### Endra
+- **Responsivitet og lasting:** Slått på HTTP/1.1 Keep-Alive, trygg gzip-komprimering, server-side samanslåing av style.css og permanent cache på versjonerte JS/CSS-filer i serveren.
+- **Raskare i felt:** Service workeren leverer /data/* direkte frå cache med bakgrunnsoppdatering og fell tilbake til cache etter 1,5 s i hybrid-modus.
+- **Raskare artssøk:** Mellomlagrar ferdigbygde artskandidatar og reduserer ventetida ved lokalt fuglesøk frå 300 ms til 30 ms.
+
 ## [0.34.3] - 2026-12-22
 ### Endra
 - **Liste / Send:** Tilpassa gruppehovud, observasjonsrader, antalsknappar, rediger- og sletteknappar og Send inn-knappane til det varme stein- og oransje designspråket på rapporteringssida, utan blå gradientar, venstrestriper og kapslar.

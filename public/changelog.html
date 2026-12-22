@@ -186,6 +186,45 @@
 
         <div class="version">
           <div class="version-header">
+            <span class="version-number">0.35.0</span>
+            <span class="version-date">2026-12-22</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li><strong>Bakgrunnssjekk og push av lokalitetar:</strong> Serveren sjekkar AO i bakgrunnen med 15 minutt avkjøling per kartrute (kan slås av med LOKALITET_BAKGRUNNSSJEKK=0) og pushar nye eller endra offentlege lokalitetar til både fullskjermkartet og minikartet via SSE (/api/ao-sites-stream).</li>
+          </ul>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li><strong>Raskare lasting av lokalitetar:</strong> Parallelle AO-kall i live-modus, gjenbruk av SQLite-tilkopling for rådata (og WAL-oppsett kun ved oppstart), og minne-cache for offline-lokalitetar i nettlesaren med automatisk tømming ved skriving og sletting.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.34.5</span>
+            <span class="version-date">2026-12-22</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li><strong>Oppstartslogo:</strong> Auka maksstorleiken på logoen på oppstartsskjermen frå 220 px til 340 px på både fugle- og artsgruppesida.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.34.4</span>
+            <span class="version-date">2026-12-22</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li><strong>Responsivitet og lasting:</strong> Slått på HTTP/1.1 Keep-Alive, trygg gzip-komprimering, server-side samanslåing av style.css og permanent cache på versjonerte JS/CSS-filer i serveren.</li>
+            <li><strong>Raskare i felt:</strong> Service workeren leverer /data/* direkte frå cache med bakgrunnsoppdatering og fell tilbake til cache etter 1,5 s i hybrid-modus.</li>
+            <li><strong>Raskare artssøk:</strong> Mellomlagrar ferdigbygde artskandidatar og reduserer ventetida ved lokalt fuglesøk frå 300 ms til 30 ms.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
             <span class="version-number">0.34.3</span>
             <span class="version-date">2026-12-22</span>
           </div>

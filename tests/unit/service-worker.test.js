@@ -386,3 +386,42 @@ it('held kartfliser strengt Cache-Only i offline-modus utan nettverkskall', asyn
   expect(resp.status).toBe(504);
   expect(fetchMock).not.toHaveBeenCalled();
 });
+
+it('leverer /data/* direkte frå cache med Stale-While-Revalidate i hybrid-modus', async () => {
+  await syncNetworkModeToServiceWorker('hybrid');
+  const req = new Request('https://example.test/data/norske_arter.json');
+  let resolveNet = null;
+  const fetchMock = vi.fn(() => new Promise((resolve) => { resolveNet = resolve; }));
+  const { context } = workerWithTimers(fetchMock);
+  const appCache = await cachesMock.open(vm.runInContext('CACHE_NAME', context));
+  await appCache.put(req, new Response('["cacha-art"]', { status: 200 }));
+
+  // Skal svara med ein gong utan å venta på nettverket
+  const resp = await context.handleAppShellFetch(req);
+  expect(await resp.text()).toBe('["cacha-art"]');
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+
+  // Når bakgrunnsoppdateringa kjem fram, blir cachen fornya
+  resolveNet(new Response('["ny-art"]', { status: 200 }));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const updated = await appCache.match(req);
+  expect(await updated.text()).toBe('["ny-art"]');
+});
+
+it('fell tilbake til cache etter 1,5 s i hybrid-modus når app-shell heng i felt', async () => {
+  vi.useFakeTimers();
+  await syncNetworkModeToServiceWorker('hybrid');
+  const req = new Request('https://example.test/js/main.js');
+  const fetchMock = vi.fn((_req, init) => new Promise((_resolve, reject) => {
+    init.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+  }));
+  const { context } = workerWithTimers(fetchMock);
+  const appCache = await cachesMock.open(vm.runInContext('CACHE_NAME', context));
+  await appCache.put(req, new Response('cacha main', { status: 200 }));
+
+  const pending = context.handleAppShellFetch(req);
+  await vi.advanceTimersByTimeAsync(1600);
+  const resp = await pending;
+  expect(await resp.text()).toBe('cacha main');
+});
+

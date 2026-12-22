@@ -11,6 +11,7 @@ try:
 except ImportError:
     pass
 
+import gzip
 import ipaddress
 import json
 import logging
@@ -21,6 +22,7 @@ import sqlite3
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import ThreadingMixIn
 from urllib.parse import urlparse, parse_qs, quote
 
 import httpx
@@ -166,6 +168,14 @@ _CSS_LOCAL_IMPORT_RE = re.compile(
     r"""(@import\s+url\(["']?)(css/[^"'?#)\s]+\.css)(["']?\))""",
     re.IGNORECASE,
 )
+_CSS_IMPORT_FULL_RE = re.compile(
+    r"""@import\s+url\(["']?(css/[^"'?#)\s]+\.css)(?:\?[^"')]*)?["']?\)\s*;""",
+    re.IGNORECASE,
+)
+_VERSIONED_QUERY_RE = re.compile(r'(?:^|&)v=v?\d+\.\d+\.\d+(?:&|$)')
+_GZIP_MIN_BYTES = 1024
+_GZIP_EXTS = ('.html', '.css', '.js', '.mjs', '.json', '.svg', '.txt', '.xml', '.webmanifest')
+_GZIP_STATIC_CACHE_MAX = 128
 _STANDARD_I18N_STIER = (
     '/js/i18n.js',
     '/js/i18n.js?v=v1.75.5',
@@ -179,6 +189,10 @@ _STANDARD_I18N_STIER = (
 )
 _i18n_importmap_cache = {}
 _i18n_importmap_lock = threading.Lock()
+_style_css_cache = {}
+_style_css_lock = threading.Lock()
+_static_gzip_cache = {}
+_static_gzip_lock = threading.Lock()
 
 
 def _fil_mtime_ns(filsti):
@@ -300,6 +314,90 @@ def _versjoner_style_css(css_tekst, versjon):
     if not versjon:
         return css_tekst
     return _CSS_LOCAL_IMPORT_RE.sub(rf'\1\2?v={versjon}\3', css_tekst)
+
+
+def _bygg_samla_style_css(style_fil, versjon, public_dir=None):
+    """Slå saman lokale @import-modular i style.css og mellomlagre rå + gzip.
+
+    Reduserer CSS-fossefallet (1 + 9 førespurnader) til éi HTTP-førespurnad utan
+    byggsteg. Kvar innbaka modul får ein versjonert kommentar som merkjer kjelda.
+    """
+    rot = os.path.realpath(public_dir or PUBLIC_DIR)
+    style_real = os.path.realpath(style_fil)
+    with open(style_real, encoding='utf-8') as f:
+        hovud = f.read()
+
+    rel_filer = _CSS_IMPORT_FULL_RE.findall(hovud)
+    mtimes = [(_fil_mtime_ns(style_real),)]
+    godkjende = []
+    for rel in rel_filer:
+        kandidat = os.path.realpath(os.path.join(rot, rel))
+        if kandidat.startswith(rot + os.sep) and os.path.isfile(kandidat):
+            godkjende.append((rel, kandidat))
+            mtimes.append((rel, _fil_mtime_ns(kandidat)))
+        else:
+            godkjende.append((rel, None))
+
+    cache_nokkel = (style_real, versjon, tuple(mtimes))
+    with _style_css_lock:
+        lagra = _style_css_cache.get(cache_nokkel)
+        if lagra is not None:
+            return lagra
+
+    innhald_map = {}
+    for rel, full_sti in godkjende:
+        if full_sti is None:
+            continue
+        try:
+            with open(full_sti, encoding='utf-8') as f:
+                kommentar = f'/* {rel}?v={versjon} */\n' if versjon else f'/* {rel} */\n'
+                innhald_map[rel] = kommentar + f.read().rstrip() + '\n'
+        except OSError:
+            pass
+
+    def _erstatt(treff):
+        rel = treff.group(1)
+        if rel in innhald_map:
+            return innhald_map[rel]
+        if versjon:
+            return f"@import url('{rel}?v={versjon}');"
+        return treff.group(0)
+
+    samla = _CSS_IMPORT_FULL_RE.sub(_erstatt, hovud)
+    raw_bytes = samla.encode('utf-8')
+    gz_bytes = gzip.compress(raw_bytes, compresslevel=6) if len(raw_bytes) >= _GZIP_MIN_BYTES else None
+    resultat = (raw_bytes, gz_bytes)
+    with _style_css_lock:
+        _style_css_cache.clear()
+        _style_css_cache[cache_nokkel] = resultat
+    return resultat
+
+
+def _les_og_gzip_statisk(filsti):
+    """Les og mellomlagre statisk tekstfil med ferdig gzip-variant i minne."""
+    try:
+        st = os.stat(filsti)
+    except OSError:
+        return None, None
+    nokkel = os.path.realpath(filsti)
+    signatur = (st.st_mtime_ns, st.st_size)
+    with _static_gzip_lock:
+        lagra = _static_gzip_cache.get(nokkel)
+        if lagra is not None and lagra[0] == signatur:
+            return lagra[1], lagra[2]
+    try:
+        with open(nokkel, 'rb') as f:
+            raw_bytes = f.read()
+    except OSError:
+        return None, None
+    gz_bytes = gzip.compress(raw_bytes, compresslevel=6) if len(raw_bytes) >= _GZIP_MIN_BYTES else None
+    if gz_bytes is not None and len(gz_bytes) >= len(raw_bytes):
+        gz_bytes = None
+    with _static_gzip_lock:
+        if len(_static_gzip_cache) >= _GZIP_STATIC_CACHE_MAX:
+            _static_gzip_cache.clear()
+        _static_gzip_cache[nokkel] = (signatur, raw_bytes, gz_bytes)
+    return raw_bytes, gz_bytes
 
 
 def _injiser_i18n_importmap(html_tekst, public_dir=None):
@@ -713,11 +811,31 @@ class KryssServer(ThreadingHTTPServer):
 class Handler(SimpleHTTPRequestHandler):
     """HTTP request handler med API-routing."""
 
+    # HTTP/1.1 gir Keep-Alive på statiske filer og API-kall (færre TCP/TLS-oppsett).
+    protocol_version = 'HTTP/1.1'
+
     # Tidsavbrot per socket-operasjon (ikkje på heile førespurnaden). Utan det
     # kunne ei treg eller daud tilkopling halda ein tråd oppteken i det
     # uendelege (slowloris). Lange AO-importar påverkast ikkje: dei ventar på
     # AO, ikkje på klientsocketen.
     timeout = 60
+
+    def _klient_aksepterer_gzip(self):
+        """Returner True dersom Accept-Encoding godtek gzip (med q > 0)."""
+        header = self.headers.get('Accept-Encoding') or ''
+        for del_str in header.lower().split(','):
+            bitar = [b.strip() for b in del_str.split(';')]
+            if not bitar or bitar[0] != 'gzip':
+                continue
+            kvalitet = 1.0
+            for param in bitar[1:]:
+                if param.startswith('q='):
+                    try:
+                        kvalitet = float(param[2:])
+                    except ValueError:
+                        kvalitet = 0.0
+            return kvalitet > 0.0
+        return False
 
     def _cors_header(self):
         """Send CORS-header berre til opphav i kvitlista (`CORS_ALLOWED_ORIGINS`)."""
@@ -736,6 +854,7 @@ class Handler(SimpleHTTPRequestHandler):
         self._cors_header()
         self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
         self.send_header('Access-Control-Allow-Headers', 'Content-Type, X-AO-User-Id, X-AO-Login-Token, X-AO-Auth-Cookie, X-AO-Username, X-AO3-Cookies')
+        self.send_header('Content-Length', '0')
         self.end_headers()
 
     def do_DELETE(self):
@@ -971,6 +1090,7 @@ class Handler(SimpleHTTPRequestHandler):
 
         # For alt annet, returner 404
         self.send_response(404)
+        self.send_header('Content-Length', '0')
         self.end_headers()
     
     def _handle_log_export_post(self):
@@ -1137,15 +1257,19 @@ class Handler(SimpleHTTPRequestHandler):
 
         # Sett cookie hvis ny enhet (2 år levetid)
         if set_cookie:
+            kropp = b'{"ok":true}'
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(kropp)))
             er_https = self.headers.get('X-Forwarded-Proto', '').lower() == 'https'
             cookie_flagg = '; Path=/; Max-Age=63072000; SameSite=Lax; HttpOnly'
             if er_https:
                 cookie_flagg += '; Secure'
             self.send_header('Set-Cookie', f'device_id={device_id}{cookie_flagg}')
+            self.send_header('Cache-Control', 'no-store')
+            self._cache_header_set = True
             self.end_headers()
-            self.wfile.write(b'{"ok":true}')
+            self.wfile.write(kropp)
         else:
             self._send_json({'ok': True})
 
@@ -3443,6 +3567,8 @@ class Handler(SimpleHTTPRequestHandler):
                 self._handle_stedsnavn_api(parsed)
             elif parsed.path == '/api/ao-sites':
                 self._handle_ao_sites_api(parsed)
+            elif parsed.path == '/api/ao-sites-stream':
+                self._handle_ao_sites_stream_api(parsed)
             elif parsed.path == '/api/ao-private-sites':
                 self._handle_ao_private_sites_api()
             elif parsed.path == '/api/private-site-shapes':
@@ -3676,7 +3802,9 @@ class Handler(SimpleHTTPRequestHandler):
             )
             response_data = {'sites': sites}
             if _location_db and os.getenv('KART_FRA_LOKAL_DB') == '1' and not kun_egne:
+                from src.location_updater import get_updater
                 response_data['lokal'] = True  # nettleseren henter egne (med polygon) i bakgrunnen
+                response_data['revision'] = get_updater().current_revision()
             logger.debug(f'ao-sites refresh: refreshed={refreshed_auth_cookie is not None}, auth_failed={auth_failed}')
             if refreshed_auth_cookie:
                 response_data['refreshedAuthCookie'] = refreshed_auth_cookie
@@ -3693,6 +3821,100 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception:
             # Ikke la dette knekke klienten – returner bare tom liste
             self._send_json({'sites': []})
+
+    _ao_sites_stream_max_sec = 55.0
+    _ao_sites_stream_wait_sec = 20.0
+
+    def _handle_ao_sites_stream_api(self, parsed):
+        """SSE-strøm for nye/oppdaterte offentlege lokalitetar frå bakgrunnssjekken."""
+        import time as _time
+        from src.location_updater import get_updater
+
+        params = parse_qs(parsed.query)
+        updater = get_updater()
+
+        since_raw = params.get('since', [''])[0].strip()
+        if since_raw:
+            try:
+                since_rev = max(0, int(since_raw))
+            except ValueError:
+                self._send_json({'error': 'Ugyldig since-parameter'}, status=400)
+                return
+        else:
+            since_rev = updater.current_revision()
+
+        north_raw = (params.get('north', [''])[0] or params.get('maxLat', [''])[0]).strip()
+        south_raw = (params.get('south', [''])[0] or params.get('minLat', [''])[0]).strip()
+        east_raw = (params.get('east', [''])[0] or params.get('maxLon', [''])[0]).strip()
+        west_raw = (params.get('west', [''])[0] or params.get('minLon', [''])[0]).strip()
+        bbox = None
+        if any((north_raw, south_raw, east_raw, west_raw)):
+            if not all((north_raw, south_raw, east_raw, west_raw)):
+                self._send_json({'error': 'Ufullstendig bounding box'}, status=400)
+                return
+            try:
+                north = float(north_raw)
+                south = float(south_raw)
+                east = float(east_raw)
+                west = float(west_raw)
+            except ValueError:
+                self._send_json({'error': 'Ugyldig bounding box'}, status=400)
+                return
+            if not all(math.isfinite(v) for v in (north, south, east, west)) or south > north or west > east:
+                self._send_json({'error': 'Ugyldig bounding box'}, status=400)
+                return
+            bbox = {'min_y': south, 'max_y': north, 'min_x': west, 'max_x': east}
+
+        self.protocol_version = 'HTTP/1.1'
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/event-stream; charset=utf-8')
+        self.send_header('Cache-Control', 'no-cache, no-transform')
+        self.send_header('X-Accel-Buffering', 'no')
+        self._cors_header()
+        self.send_header('Transfer-Encoding', 'chunked')
+        self.send_header('Connection', 'close')
+        self.close_connection = True
+        self.end_headers()
+
+        def write_raw(text):
+            payload = text.encode('utf-8')
+            chunk_header = f'{len(payload):X}\r\n'.encode('ascii')
+            self.wfile.write(chunk_header + payload + b'\r\n')
+            self.wfile.flush()
+
+        deadline = _time.monotonic() + float(self._ao_sites_stream_max_sec)
+        wait_sec = float(self._ao_sites_stream_wait_sec)
+        try:
+            write_raw('retry: 15000\n\n: connected\n\n')
+            while True:
+                rev, sites = updater.changes_since(since_rev, bbox=bbox)
+                if sites:
+                    data = json.dumps({'revision': rev, 'sites': sites}, ensure_ascii=False)
+                    write_raw(f'event: sites\ndata: {data}\n\n')
+                    since_rev = rev
+                else:
+                    since_rev = rev
+
+                remaining = deadline - _time.monotonic()
+                if remaining <= 0:
+                    break
+                timeout = min(wait_sec, remaining)
+                rev, sites = updater.wait_for_updates(since_rev, timeout=timeout, bbox=bbox)
+                if sites:
+                    data = json.dumps({'revision': rev, 'sites': sites}, ensure_ascii=False)
+                    write_raw(f'event: sites\ndata: {data}\n\n')
+                    since_rev = rev
+                else:
+                    since_rev = rev
+                    write_raw(': keepalive\n\n')
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            pass
+        finally:
+            try:
+                self.wfile.write(b'0\r\n\r\n')
+                self.wfile.flush()
+            except Exception:
+                pass
 
     def _handle_private_site_shapes_api(self, parsed):
         """Hent polygon/radius fra AO3 ByBoundingBox for oppgitte private lokalitets-ID-er."""
@@ -4045,7 +4267,8 @@ class Handler(SimpleHTTPRequestHandler):
             real_candidate = os.path.realpath(candidate)
             if (real_candidate.startswith(os.path.realpath(PUBLIC_DIR) + os.sep)
                     and os.path.isfile(real_candidate)):
-                self.path = '/public/' + parsed.path.lstrip('/')
+                suffix = f'?{parsed.query}' if parsed.query else ''
+                self.path = '/public/' + parsed.path.lstrip('/') + suffix
             else:
                 # Filaktige stier (med filendelse) som ikke finnes skal gi ekte 404.
                 # Index.html-fallback her ble liggende i Cloudflare-cachen (4 t):
@@ -4053,6 +4276,7 @@ class Handler(SimpleHTTPRequestHandler):
                 _, ext = os.path.splitext(parsed.path)
                 if ext:
                     self.send_response(404)
+                    self.send_header('Content-Length', '0')
                     self.send_header('Cache-Control', 'no-store')
                     self._cache_header_set = True
                     self.end_headers()
@@ -4069,17 +4293,26 @@ class Handler(SimpleHTTPRequestHandler):
             fil = self.translate_path(self.path)
             if fil and os.path.isfile(fil):
                 try:
-                    with open(fil, encoding='utf-8') as f:
-                        css = _versjoner_style_css(f.read(), _les_app_versjon())
-                    payload = css.encode('utf-8')
-                    self.send_response(200)
-                    self.send_header('Content-Type', 'text/css; charset=utf-8')
-                    self.send_header('Content-Length', str(len(payload)))
-                    self.end_headers()
-                    self.wfile.write(payload)
+                    raw_bytes, gz_bytes = _bygg_samla_style_css(fil, _les_app_versjon())
+                    self._send_bytes(
+                        raw_bytes,
+                        'text/css; charset=utf-8',
+                        precompressed_gz=gz_bytes,
+                    )
                     return
                 except OSError:
                     pass
+        if path_no_query.lower().endswith(_GZIP_EXTS):
+            fil = self.translate_path(self.path)
+            if fil and os.path.isfile(fil):
+                raw_bytes, gz_bytes = _les_og_gzip_statisk(fil)
+                if raw_bytes is not None:
+                    ctype = self.guess_type(fil) or 'application/octet-stream'
+                    if ctype.startswith('text/') or ctype in ('application/javascript', 'application/json', 'application/manifest+json'):
+                        if 'charset=' not in ctype.lower():
+                            ctype = f'{ctype}; charset=utf-8'
+                    self._send_bytes(raw_bytes, ctype, precompressed_gz=gz_bytes)
+                    return
 
         return super().do_GET()
 
@@ -4108,23 +4341,72 @@ class Handler(SimpleHTTPRequestHandler):
         # Respekter eksplisitt satt Cache-Control (f.eks. no-store på 404)
         if getattr(self, '_cache_header_set', False):
             self._cache_header_set = False
+            self._krev_close_om_eintrada()
             super().end_headers()
             return
-        path_no_query = self.path.split('?', 1)[0]
+        parsed_url = urlparse(self.path)
+        path_no_query = parsed_url.path
+        er_versjonert = bool(_VERSIONED_QUERY_RE.search(parsed_url.query or ''))
         # Service Worker skal aldri mellomlagres av nettleser eller proxy
         if _er_arbeidsliste_api(path_no_query) or _er_tale_tekstpar_api(path_no_query):
             self.send_header('Cache-Control', 'no-store')
         elif path_no_query.endswith('/sw.js') or path_no_query == 'sw.js':
             self.send_header('Cache-Control', 'no-cache, no-store, must-revalidate')
             self.send_header('Service-Worker-Allowed', '/')
-        # HTML, JS og CSS: Alltid revalider med server slik at oppdateringer slår inn umiddelbart
+        # Versjonerte JS/CSS-filer (?v=X.Y.Z) kan mellomlagrast permanent
+        elif er_versjonert and path_no_query.endswith(('.js', '.css')):
+            self.send_header('Cache-Control', 'public, max-age=31536000, immutable')
+        # HTML, uversjonert JS/CSS og JSON: Alltid revalider med server slik at oppdateringer slår inn umiddelbart
         elif path_no_query.endswith(('.html', '.js', '.css', '.json')) or path_no_query == '/' or path_no_query == '/public/index.html':
             self.send_header('Cache-Control', 'no-cache, must-revalidate')
         # Andre filer: Standard 1-time cache
         else:
             self.send_header('Cache-Control', 'max-age=3600')
 
+        self._krev_close_om_eintrada()
         super().end_headers()
+
+    def _krev_close_om_eintrada(self):
+        """Lukk tilkoplinga etter eitt svar dersom serveren er eintråda (unngår deadlock)."""
+        if not isinstance(getattr(self, 'server', None), ThreadingMixIn):
+            self.close_connection = True
+            buf = getattr(self, '_headers_buffer', None) or ()
+            if not any(b'connection:' in h.lower() for h in buf):
+                self.send_header('Connection', 'close')
+
+    def _send_bytes(self, raw_bytes, content_type, status=200, extra_headers=None, no_store=False, precompressed_gz=None):
+        """Send rå bytes med valfri gzip-komprimering.
+
+        Svar med `no_store=True` (t.d. admin-sider og API-svar med tokens) blir
+        aldri gzip-komprimerte, som vern mot BREACH-liknande sidekanalsangrep.
+        """
+        payload = raw_bytes
+        bruk_gzip = False
+        kan_komprimera = (not no_store) and len(raw_bytes) >= _GZIP_MIN_BYTES
+        if kan_komprimera and self.command != 'HEAD' and self._klient_aksepterer_gzip():
+            gz = precompressed_gz if precompressed_gz is not None else gzip.compress(raw_bytes, compresslevel=6)
+            if len(gz) < len(raw_bytes):
+                payload = gz
+                bruk_gzip = True
+
+        self.send_response(status)
+        self.send_header('Content-Type', content_type)
+        if kan_komprimera:
+            self.send_header('Vary', 'Accept-Encoding')
+        if bruk_gzip:
+            self.send_header('Content-Encoding', 'gzip')
+        self.send_header('Content-Length', str(len(payload)))
+        if extra_headers:
+            for h_namn, h_verdi in extra_headers.items():
+                self.send_header(h_namn, str(h_verdi))
+        if no_store:
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Pragma', 'no-cache')
+            self.send_header('X-Robots-Tag', 'noindex, nofollow')
+            self._cache_header_set = True
+        self.end_headers()
+        if self.command != 'HEAD':
+            self.wfile.write(payload)
 
     def _send_json(self, data, status=200, extra_headers=None):
         """Send JSON-respons til klient.
@@ -4152,17 +4434,12 @@ class Handler(SimpleHTTPRequestHandler):
     
     def _send_html_response(self, html, status=200, no_store=False):
         """Send HTML-respons til klient."""
-        payload = html.encode('utf-8')
-        self.send_response(status)
-        self.send_header('Content-Type', 'text/html; charset=utf-8')
-        self.send_header('Content-Length', str(len(payload)))
-        if no_store:
-            self.send_header('Cache-Control', 'no-store')
-            self.send_header('Pragma', 'no-cache')
-            self.send_header('X-Robots-Tag', 'noindex, nofollow')
-            self._cache_header_set = True
-        self.end_headers()
-        self.wfile.write(payload)
+        self._send_bytes(
+            html.encode('utf-8'),
+            'text/html; charset=utf-8',
+            status=status,
+            no_store=no_store,
+        )
     
     def _send_error_response(self, error_msg, status=500):
         """Send feilrespons til klient."""

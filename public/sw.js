@@ -2,7 +2,7 @@
  * Service Worker for Kryss (PWA app-shell og kartflis-cache).
  */
 
-const CACHE_NAME = 'kryss-v503';
+const CACHE_NAME = 'kryss-v506';
 const MAP_TILE_CACHE_NAME = 'kryss-kartverket-tiles-v1';
 const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
 const WHISPER_RUNTIME_CACHE_NAME = 'kryss-whisper-runtime-v1';
@@ -203,6 +203,7 @@ if (timer) clearTimeout(timer);
 
 const TILE_FETCH_TIMEOUT_MS = 4500;
 const APP_SHELL_FETCH_TIMEOUT_MS = 5500;
+const HYBRID_APP_SHELL_TIMEOUT_MS = 1500;
 const EXTERNAL_ASSET_FETCH_TIMEOUT_MS = 5500;
 
 async function fetchWithTimeout(request, init, timeoutMs) {
@@ -601,11 +602,39 @@ return new Response('', { status: 504, statusText: 'Offline Mode (Strict Cache O
 }
 }
 
+// Stale-While-Revalidate for store, sjeldan endra /data/*-filer i hybrid-modus:
+// lever cacha artsliste straks og forny ho i bakgrunnen utan å blokkera brukaren.
+if (!isReloadRequest && mode === 'hybrid' && cache && url.pathname.startsWith('/data/')) {
+const cachedData = await cache.match(request).catch(() => null);
+if (cachedData) {
+const refreshPromise = fetchWithTimeout(
+request,
+{ cache: 'no-cache' },
+APP_SHELL_FETCH_TIMEOUT_MS,
+)
+.then((netResponse) => {
+if (!forceClearing && netResponse && netResponse.ok) {
+return cache.put(
+request,
+typeof netResponse.clone === 'function' ? netResponse.clone() : netResponse,
+);
+}
+return undefined;
+})
+.catch(() => {});
+if (typeof refreshPromise.catch === 'function') {
+refreshPromise.catch(() => {});
+}
+return cachedData;
+}
+}
+
+const fetchTimeoutMs = mode === 'hybrid' ? HYBRID_APP_SHELL_TIMEOUT_MS : APP_SHELL_FETCH_TIMEOUT_MS;
 try {
 const netResponse = await fetchWithTimeout(
 request,
 { cache: isReloadRequest ? 'reload' : 'no-cache' },
-APP_SHELL_FETCH_TIMEOUT_MS,
+fetchTimeoutMs,
 );
 if (cache && !isReloadRequest && !forceClearing && netResponse && netResponse.ok) {
 try {

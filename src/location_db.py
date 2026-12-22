@@ -85,6 +85,7 @@ class LocationDB:
     def __init__(self, db_path):
         self.db_path = db_path
         with self._connect() as conn:
+            conn.execute('PRAGMA journal_mode=WAL;')
             row = conn.execute("SELECT sql FROM sqlite_master WHERE name='locations'").fetchone()
             if row and 'lat REAL NOT NULL' in row[0]:
                 logger.info('LocationDB: migrerer lat/lon til nullable...')
@@ -108,12 +109,11 @@ class LocationDB:
 
     @contextmanager
     def _connect(self):
-        """Opprett ny tilkobling. Ny per operasjon for å se WAL-endringer fra andre prosesser."""
+        """Opprett ny tilkobling. WAL-modus er varig i filhovudet og trengst ikkje på kvart oppslag."""
         conn = sqlite3.connect(self.db_path, timeout=30.0)
         try:
             conn.row_factory = sqlite3.Row
             conn.execute('PRAGMA busy_timeout=30000;')
-            conn.execute('PRAGMA journal_mode=WAL;')
             with conn:
                 yield conn
         finally:
@@ -169,10 +169,133 @@ class LocationDB:
                 logger.debug(f'LocationDB: upsert {inserted} lokasjoner fra {source}')
             return inserted
 
-    def search_nearby(self, lat, lon, radius_m=600):
+    def upsert_locations_diff(self, sites, source='ao_bg'):
+        """Sett inn eller oppdater lokalitetar og returner berre dei som faktisk er nye eller endra.
+
+        Me samanliknar namn, koordinatar, privat/super-flagg og overordna ID
+        før skriving, så uendra treff ikkje genererer unødig diskskriving eller
+        push-meldingar til klientane.
+        """
+        kandidatar = []
+        for site in sites or ():
+            if not isinstance(site, dict):
+                continue
+            ao_id = site.get('id')
+            name = site.get('name')
+            lat = site.get('lat')
+            lon = site.get('lon')
+            if ao_id is None or not name or lat is None or lon is None:
+                continue
+            try:
+                ao_id_i = int(ao_id)
+                lat_f = float(lat)
+                lon_f = float(lon)
+            except (ValueError, TypeError):
+                continue
+            if not (math.isfinite(lat_f) and math.isfinite(lon_f)):
+                continue
+            kandidatar.append({
+                'id': ao_id_i,
+                'name': str(name).strip(),
+                'lat': lat_f,
+                'lon': lon_f,
+                'isPrivate': bool(site.get('isPrivate')),
+                'isSuper': bool(site.get('isSuper')),
+                'parentId': site.get('parentId'),
+                'municipality': site.get('municipality'),
+                'county': site.get('county'),
+            })
+        if not kandidatar:
+            return []
+
+        endra = []
+        with self._connect() as conn:
+            eksisterande = {}
+            ider = [k['id'] for k in kandidatar]
+            for start in range(0, len(ider), 500):
+                chunk = ider[start:start + 500]
+                for row in conn.execute(
+                    f"""SELECT ao_id, name, lat, lon, is_private, is_super, parent_id, municipality, county
+                        FROM locations WHERE ao_id IN ({",".join("?" * len(chunk))})""",
+                    chunk,
+                ):
+                    eksisterande[row['ao_id']] = row
+
+            for k in kandidatar:
+                if not k['name']:
+                    continue
+                rad = eksisterande.get(k['id'])
+                is_priv_i = 1 if k['isPrivate'] else 0
+                is_super_i = 1 if k['isSuper'] else 0
+                er_ny = rad is None
+                er_endra = False
+                if rad is not None:
+                    same_coords = (
+                        rad['lat'] is not None
+                        and rad['lon'] is not None
+                        and abs(float(rad['lat']) - k['lat']) < 1e-6
+                        and abs(float(rad['lon']) - k['lon']) < 1e-6
+                    )
+                    er_endra = (
+                        rad['name'] != k['name']
+                        or not same_coords
+                        or int(rad['is_private'] or 0) != is_priv_i
+                        or int(rad['is_super'] or 0) != is_super_i
+                        or rad['parent_id'] != k['parentId']
+                        or (k['municipality'] is not None and rad['municipality'] != k['municipality'])
+                        or (k['county'] is not None and rad['county'] != k['county'])
+                    )
+                if not er_ny and not er_endra:
+                    continue
+                try:
+                    conn.execute(
+                        """INSERT INTO locations (ao_id, name, lat, lon, is_private, is_super, parent_id, municipality, county, source)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                           ON CONFLICT(ao_id) DO UPDATE SET
+                               name=excluded.name,
+                               lat=excluded.lat,
+                               lon=excluded.lon,
+                               is_private=excluded.is_private,
+                               is_super=excluded.is_super,
+                               parent_id=excluded.parent_id,
+                               municipality=COALESCE(excluded.municipality, municipality),
+                               county=COALESCE(excluded.county, county),
+                               updated_at=datetime('now')""",
+                        (
+                            k['id'],
+                            k['name'],
+                            k['lat'],
+                            k['lon'],
+                            is_priv_i,
+                            is_super_i,
+                            k['parentId'],
+                            k['municipality'],
+                            k['county'],
+                            source,
+                        ),
+                    )
+                    endra.append({
+                        'id': k['id'],
+                        'name': k['name'],
+                        'lat': k['lat'],
+                        'lon': k['lon'],
+                        'isPrivate': k['isPrivate'],
+                        'isSuper': k['isSuper'],
+                        'parentId': k['parentId'],
+                        'municipality': k['municipality'] if k['municipality'] is not None else (rad['municipality'] if rad else None),
+                        'county': k['county'] if k['county'] is not None else (rad['county'] if rad else None),
+                        '_source': 'local_db',
+                    })
+                except (ValueError, TypeError, sqlite3.Error) as e:
+                    logger.debug(f'LocationDB upsert_diff feila for site {k["id"]}: {e}')
+        return endra
+
+    def search_nearby(self, lat, lon, radius_m=600, include_raw=False):
         """Finn lokasjoner innenfor radius.
 
         Bruker bounding box for grovfiltrering, deretter haversine for nøyaktighet.
+        Med `include_raw=True` vert rådata (polygon/nøyaktigheit) henta på same
+        SQLite-tilkopling.
 
         Returns:
             Liste med site-dicts.
@@ -190,10 +313,48 @@ class LocationDB:
                 (lat - lat_delta, lat + lat_delta, lon - lon_delta, lon + lon_delta)
             ).fetchall()
 
-        results = []
-        for row in rows:
-            dist = _haversine(lat, lon, row['lat'], row['lon'])
-            if dist <= radius_m:
+            results = []
+            for row in rows:
+                dist = _haversine(lat, lon, row['lat'], row['lon'])
+                if dist <= radius_m:
+                    results.append({
+                        'id': row['ao_id'],
+                        'name': row['name'],
+                        'lat': row['lat'],
+                        'lon': row['lon'],
+                        'isPrivate': bool(row['is_private']),
+                        'isSuper': bool(row['is_super']),
+                        'parentId': row['parent_id'],
+                        'municipality': row['municipality'],
+                        'county': row['county'],
+                        '_source': 'local_db',
+                        '_distance': dist,
+                    })
+            if include_raw and results:
+                raw_map = self._raw_for_conn(conn, [s['id'] for s in results])
+                for s in results:
+                    if s['id'] in raw_map:
+                        s['raw'] = raw_map[s['id']]
+        results.sort(key=lambda s: s['_distance'])
+        return results
+
+    def search_in_bbox(self, south, north, west, east, include_raw=False):
+        """Finn lokasjoner innenfor en eksplisitt geografisk bounding box.
+
+        Med `include_raw=True` vert rådata henta på same SQLite-tilkopling.
+        """
+        with self._connect() as conn:
+            rows = conn.execute(
+                """SELECT ao_id, name, lat, lon, is_private, is_super, parent_id,
+                          municipality, county, source
+                   FROM locations
+                   WHERE lat BETWEEN ? AND ?
+                     AND lon BETWEEN ? AND ?""",
+                (float(south), float(north), float(west), float(east))
+            ).fetchall()
+
+            results = []
+            for row in rows:
                 results.append({
                     'id': row['ao_id'],
                     'name': row['name'],
@@ -205,37 +366,12 @@ class LocationDB:
                     'municipality': row['municipality'],
                     'county': row['county'],
                     '_source': 'local_db',
-                    '_distance': dist,
                 })
-        results.sort(key=lambda s: s['_distance'])
-        return results
-
-    def search_in_bbox(self, south, north, west, east):
-        """Finn lokasjoner innenfor en eksplisitt geografisk bounding box."""
-        with self._connect() as conn:
-            rows = conn.execute(
-                """SELECT ao_id, name, lat, lon, is_private, is_super, parent_id,
-                          municipality, county, source
-                   FROM locations
-                   WHERE lat BETWEEN ? AND ?
-                     AND lon BETWEEN ? AND ?""",
-                (float(south), float(north), float(west), float(east))
-            ).fetchall()
-
-        results = []
-        for row in rows:
-            results.append({
-                'id': row['ao_id'],
-                'name': row['name'],
-                'lat': row['lat'],
-                'lon': row['lon'],
-                'isPrivate': bool(row['is_private']),
-                'isSuper': bool(row['is_super']),
-                'parentId': row['parent_id'],
-                'municipality': row['municipality'],
-                'county': row['county'],
-                '_source': 'local_db',
-            })
+            if include_raw and results:
+                raw_map = self._raw_for_conn(conn, [s['id'] for s in results])
+                for s in results:
+                    if s['id'] in raw_map:
+                        s['raw'] = raw_map[s['id']]
         return results
 
     def search_by_name(self, query, limit=50, lat=None, lon=None):
@@ -286,21 +422,27 @@ class LocationDB:
         with self._connect() as conn:
             return conn.execute('SELECT COUNT(*) FROM locations').fetchone()[0]
 
+    def _raw_for_conn(self, conn, ids):
+        """Hent AO3-rådata over ei eksisterande SQLite-tilkopling."""
+        int_ids = [int(i) for i in ids]
+        raw = {}
+        if not int_ids:
+            return raw
+        if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='location_metadata'").fetchone():
+            return raw
+        for start in range(0, len(int_ids), 500):
+            chunk = int_ids[start:start + 500]
+            for ao_id, raw_json in conn.execute(
+                    f'SELECT ao_id, raw_json FROM location_metadata WHERE raw_json IS NOT NULL '
+                    f'AND ao_id IN ({",".join("?" * len(chunk))})', chunk):
+                raw[ao_id] = json.loads(raw_json)
+        return raw
+
     def raw_for(self, ids):
         """AO3-rådata per ID fra location_metadata (lokalitetsuttrekket): polygon, nøyaktighet osv.
         Tom dict i baser uten den tabellen."""
-        ids = [int(i) for i in ids]
-        raw = {}
         with self._connect() as conn:
-            if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='location_metadata'").fetchone():
-                return raw
-            for start in range(0, len(ids), 500):
-                chunk = ids[start:start + 500]
-                for ao_id, raw_json in conn.execute(
-                        f'SELECT ao_id, raw_json FROM location_metadata WHERE raw_json IS NOT NULL '
-                        f'AND ao_id IN ({",".join("?" * len(chunk))})', chunk):
-                    raw[ao_id] = json.loads(raw_json)
-        return raw
+            return self._raw_for_conn(conn, ids)
 
     def known_ids(self, ids):
         """De av ID-ene som finnes i basen. Basen er fuglebasen fra lokalitetsuttrekket."""

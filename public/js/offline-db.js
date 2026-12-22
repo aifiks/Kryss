@@ -35,7 +35,7 @@ export const DEFAULT_NETWORK_MODE = 'hybrid';
 // En avvikende URL får nettleseren til å bytte ut workeren ved sidebytte, og da mister
 // den modusen sin fra minnet. Versjonert URL omgår Cloudflares edge-cache av /sw.js,
 // og versjonen oppdateres sammen med de andre treffene ved release.
-export const SERVICE_WORKER_URL = '/sw.js?v=0.34.3';
+export const SERVICE_WORKER_URL = '/sw.js?v=0.35.0';
 
 // Trykk på et push-varsel mens appen er åpen: service workeren ber vinduet bytte
 // side når WindowClient.navigate() ikke virker (appvinduet på iPhone). Bare egne sider.
@@ -74,6 +74,16 @@ const memoryFallback = {
   areas: new Map(),
   locations: new Map(),
 };
+
+// Minne-cache for dedupliserte lokalitetar lese frå IndexedDB (unngår gjentekne store.getAll()).
+let cachedAllOfflineLocations = null;
+
+/**
+ * Tøm minne-cachen for lagra offline-lokalitetar etter skriving eller sletting.
+ */
+export function invalidateOfflineLocationsCache() {
+  cachedAllOfflineLocations = null;
+}
 
 /**
  * Normaliser en modusverdi til 'online', 'hybrid' eller 'offline'.
@@ -478,6 +488,8 @@ export async function saveOfflineAreaLocations(bounds, sites, options = {}) {
     });
   }
 
+  invalidateOfflineLocationsCache();
+
   return {
     areaId,
     name: areaName,
@@ -597,6 +609,8 @@ export async function saveOpportunisticOfflineLocations(sites, bounds = null) {
     });
   }
 
+  invalidateOfflineLocationsCache();
+
   return { savedCount: records.length };
 }
 
@@ -605,8 +619,14 @@ export async function saveOpportunisticOfflineLocations(sites, bounds = null) {
  * @returns {Promise<Array<Object>>} Liste med site-objekter (med `areaId` og `boundingBox`)
  */
 export async function getAllOfflineLocations() {
+  if (cachedAllOfflineLocations !== null) {
+    const copy = cachedAllOfflineLocations.map((s) => ({ ...s }));
+    return dropOthersPrivateSites(copy, readShowOthersPrivate());
+  }
+
   const db = await openOfflineDb().catch(() => null);
   let rawRecords = [];
+  let loadedFromIdb = false;
 
   if (db) {
     rawRecords = await new Promise((resolve, reject) => {
@@ -616,6 +636,7 @@ export async function getAllOfflineLocations() {
 
       req.onsuccess = () => {
         db.close();
+        loadedFromIdb = true;
         resolve(Array.isArray(req.result) ? req.result : []);
       };
       req.onerror = () => {
@@ -628,6 +649,7 @@ export async function getAllOfflineLocations() {
 
   if (!rawRecords.length && memoryFallback.locations.size > 0) {
     rawRecords = Array.from(memoryFallback.locations.values());
+    loadedFromIdb = false;
   }
 
   // Dedupliser på siteId slik at samme lokalitet i overlappende bokser kun vises én gang.
@@ -653,9 +675,14 @@ export async function getAllOfflineLocations() {
     }
   });
 
+  const deduped = Array.from(bySiteId.values());
+  if (loadedFromIdb) {
+    cachedAllOfflineLocations = deduped.map((s) => ({ ...s }));
+  }
+
   // Slås «Vis andres private» av etter en nedlasting, skal tidligere lagrede private
   // lokaliteter fra andre heller ikke dukke opp igjen (kart, forslag, autocomplete).
-  return dropOthersPrivateSites(Array.from(bySiteId.values()), readShowOthersPrivate());
+  return dropOthersPrivateSites(deduped, readShowOthersPrivate());
 }
 
 /**
@@ -708,6 +735,7 @@ export async function pruneDeletedPrivateOfflineLocations(validPrivateIds) {
       tx.onerror = () => { db.close(); resolve(0); };
       tx.onabort = () => { db.close(); resolve(0); };
     });
+    if (fjernaDb > 0) invalidateOfflineLocationsCache();
     return fjerna + fjernaDb;
   } catch {
     return fjerna;
@@ -849,6 +877,7 @@ export async function deleteOfflineArea(areaId) {
   const strId = String(areaId);
 
   // Fjern fra memory fallback
+  invalidateOfflineLocationsCache();
   memoryFallback.areas.delete(strId);
   for (const [k, v] of memoryFallback.locations.entries()) {
     if (v && v.areaId === strId) {
@@ -1214,6 +1243,7 @@ export async function syncOfflineAreas(deps = {}) {
  * @returns {Promise<void>}
  */
 export async function clearOfflineDatabase() {
+  invalidateOfflineLocationsCache();
   memoryFallback.areas.clear();
   memoryFallback.locations.clear();
 

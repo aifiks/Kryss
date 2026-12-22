@@ -1818,7 +1818,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(omHtml).toContain('src="/img/vipe-logo.png"');
     expect(indexHtml).toContain('href="/icon-512.png"');
     expect(indexHtml).toContain('kryss-splash-preload');
-    expect(indexHtml).toContain('220px');
+    expect(indexHtml).toContain('340px');
     expect(indexHtml).toContain('1500');
     expect(indexHtml).toContain('scale(1.65)');
     expect(indexHtml).toContain('blur(12px)');
@@ -1826,7 +1826,7 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(indexHtml).toContain('display-mode: standalone');
     expect(arterHtml).toContain('href="/icon-512.png"');
     expect(arterHtml).toContain('kryss-splash-preload');
-    expect(arterHtml).toContain('220px');
+    expect(arterHtml).toContain('340px');
     expect(arterHtml).toContain('1500');
     expect(arterHtml).toContain('scale(1.65)');
     expect(arterHtml).toContain('blur(12px)');

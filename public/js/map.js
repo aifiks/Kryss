@@ -1543,6 +1543,28 @@ window.addEventListener('ao_egne_lokaliteter', (e) => {
   scheduleRenderSites(merged, { fitToBounds: false });
 });
 
+window.addEventListener('ao_oppdaterte_lokaliteter', (e) => {
+  const oppdaterte = (e.detail?.sites || []).filter(
+    (s) => s && typeof s === 'object' && s.id != null && !s.isPrivate
+  );
+  if (!oppdaterte.length) return;
+  const baseList = pendingRenderSites || deferredRenderAfterMove?.sitesToRender || currentRenderedSites;
+  const byId = new Map(oppdaterte.map((s) => [s.id, s]));
+  const merged = baseList.map((s) => {
+    if (!byId.has(s.id)) return s;
+    const incoming = byId.get(s.id);
+    return {
+      ...s,
+      ...incoming,
+      isMine: Boolean(s.isMine),
+      ...(incoming.raw === undefined && s.raw !== undefined ? { raw: s.raw } : {}),
+    };
+  });
+  const finnes = new Set(merged.map((s) => s.id));
+  oppdaterte.forEach((s) => { if (!finnes.has(s.id)) merged.push(s); });
+  scheduleRenderSites(merged, { fitToBounds: false });
+});
+
 function renderSites(sitesToRender, { fitToBounds = false, force = false } = {}) {
   clearTimeout(renderSitesTimer);
   renderSitesTimer = null;

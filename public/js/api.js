@@ -516,6 +516,137 @@ function hentEgneIBakgrunnen(url, headers, konto, signal) {
     .catch(() => {});
 }
 
+let aktivLokalitetStream = null;
+let aktivLokalitetStreamKey = '';
+let aktivLokalitetRevision = null;
+let sisteLokalitetStreamBounds = null;
+let lokalitetStreamListenersBound = false;
+
+function erOfflineModusAktiv() {
+  try {
+    if (localStorage.getItem('offline_mode_v1') === '1') return true;
+    const mode = (localStorage.getItem('network_mode_v1') || '').trim().toLowerCase();
+    return mode === 'offline';
+  } catch {
+    return false;
+  }
+}
+
+export function lukkLokalitetsStream() {
+  if (aktivLokalitetStream) {
+    try {
+      aktivLokalitetStream.close();
+    } catch {
+      // Ignorer lukkefeil
+    }
+  }
+  aktivLokalitetStream = null;
+  aktivLokalitetStreamKey = '';
+}
+
+function bindLokalitetsStreamLivssyklus() {
+  if (lokalitetStreamListenersBound || typeof window === 'undefined') return;
+  lokalitetStreamListenersBound = true;
+  window.addEventListener('pagehide', lukkLokalitetsStream);
+  const handterModusEndring = () => {
+    if (erOfflineModusAktiv()) {
+      lukkLokalitetsStream();
+    } else if (sisteLokalitetStreamBounds) {
+      abonnerPaLokalitetsOppdateringar(sisteLokalitetStreamBounds, aktivLokalitetRevision);
+    }
+  };
+  window.addEventListener('offline_mode_changed', handterModusEndring);
+  window.addEventListener('network_mode_changed', handterModusEndring);
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        lukkLokalitetsStream();
+      } else if (sisteLokalitetStreamBounds && !erOfflineModusAktiv()) {
+        abonnerPaLokalitetsOppdateringar(sisteLokalitetStreamBounds, aktivLokalitetRevision);
+      }
+    });
+  }
+}
+
+/**
+ * Abonner på nye/oppdaterte offentlege lokalitetar via SSE (/api/ao-sites-stream).
+ * Gjenbrukar open straum for same kartrute og lukkar automatisk i offline/bakgrunnsfane.
+ */
+export function abonnerPaLokalitetsOppdateringar(bounds, sinceRevision = null) {
+  if (!bounds || typeof EventSource !== 'function') return;
+  const north = Number(bounds.north);
+  const south = Number(bounds.south);
+  const east = Number(bounds.east);
+  const west = Number(bounds.west);
+  if ([north, south, east, west].some((v) => !Number.isFinite(v)) || south > north || west > east) {
+    return;
+  }
+
+  bindLokalitetsStreamLivssyklus();
+  sisteLokalitetStreamBounds = { north, south, east, west };
+  if (Number.isInteger(sinceRevision) && sinceRevision >= 0) {
+    aktivLokalitetRevision = aktivLokalitetRevision == null
+      ? sinceRevision
+      : Math.max(aktivLokalitetRevision, sinceRevision);
+  }
+
+  if (erOfflineModusAktiv() || (typeof document !== 'undefined' && document.hidden)) {
+    lukkLokalitetsStream();
+    return;
+  }
+
+  const r = (v) => v.toFixed(3);
+  const streamKey = `${r(north)}:${r(south)}:${r(east)}:${r(west)}`;
+  if (
+    aktivLokalitetStream &&
+    aktivLokalitetStreamKey === streamKey &&
+    aktivLokalitetStream.readyState !== EventSource.CLOSED
+  ) {
+    return;
+  }
+
+  lukkLokalitetsStream();
+  const params = new URLSearchParams({
+    north: r(north),
+    south: r(south),
+    east: r(east),
+    west: r(west),
+  });
+  if (aktivLokalitetRevision != null) {
+    params.set('since', String(aktivLokalitetRevision));
+  }
+
+  let es;
+  try {
+    es = new EventSource(`/api/ao-sites-stream?${params.toString()}`);
+  } catch {
+    return;
+  }
+  aktivLokalitetStream = es;
+  aktivLokalitetStreamKey = streamKey;
+
+  es.addEventListener('sites', (event) => {
+    try {
+      const payload = JSON.parse(event.data || '{}');
+      const rev = Number(payload.revision);
+      if (Number.isInteger(rev) && rev >= 0) {
+        aktivLokalitetRevision = aktivLokalitetRevision == null
+          ? rev
+          : Math.max(aktivLokalitetRevision, rev);
+      }
+      const sites = Array.isArray(payload.sites)
+        ? payload.sites.filter((s) => s && typeof s === 'object' && typeof s.name === 'string' && s.name.trim() && !s.isPrivate)
+        : [];
+      if (!sites.length) return;
+      window.dispatchEvent(new CustomEvent('ao_oppdaterte_lokaliteter', {
+        detail: { sites, revision: Number.isInteger(rev) ? rev : aktivLokalitetRevision },
+      }));
+    } catch {
+      // Ignorer ugyldig SSE-payload
+    }
+  });
+}
+
 /**
  * Hent AO-lokaliteter nær posisjon
  * @param {number} lat - Breddegrad
@@ -558,6 +689,19 @@ export async function fetchAoSites(lat, lon, sizeMeters = 1000, isRetry = false,
   const data = await resp.json();
   if (!data || !sammeKontoKontekst(konto)) return [];
   if (data.lokal && hadTokens) hentEgneIBakgrunnen(url, headers, konto, signal);
+  if (data.lokal) {
+    const numLat = Number(lat);
+    const numLon = Number(lon);
+    const radius = Math.max(100, Number(sizeMeters) || 1000);
+    if (Number.isFinite(numLat) && Number.isFinite(numLon)) {
+      const dLat = radius / 111320;
+      const dLon = radius / (111320 * Math.max(0.1, Math.cos((numLat * Math.PI) / 180)));
+      abonnerPaLokalitetsOppdateringar(
+        { north: numLat + dLat, south: numLat - dLat, east: numLon + dLon, west: numLon - dLon },
+        data.revision,
+      );
+    }
+  }
 
   // Håndter refreshed auth cookie / rotert logintoken hvis mottatt
   if (data.refreshedAuthCookie || data.refreshedLoginToken) {
@@ -649,6 +793,7 @@ export async function fetchAoSitesByBounds(bounds, isRetry = false, options = {}
   const data = await resp.json();
   if (!data || !sammeKontoKontekst(konto)) return [];
   if (data.lokal && hadTokens) hentEgneIBakgrunnen(url, headers, konto, signal);
+  if (data.lokal) abonnerPaLokalitetsOppdateringar({ north, south, east, west }, data.revision);
 
   if (data.refreshedAuthCookie || data.refreshedLoginToken) {
     const savedTokens = oppdaterAoTokensFraRespons(data);
