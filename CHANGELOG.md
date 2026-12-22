@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.34.1] - 2026-12-22
+### Lagt til
+- **Cloudflare Pages-proxy:** Lagt til Pages Functions for å vidaresenda /api/*, /d/*, /s/* og /health til api.kryss.ifix.no (kan overstyrast med API_ORIGIN), og public/_headers for å hindra utdatert mellomlagring av service workeren.
+
 ## [0.34.0] - 2026-12-21
 ### Lagt til
 - **Tekststorleik:** Ny innstilling med − og + knappar (−2 til +6, standard 0) på Innstillingar. Justerer skrifta på tekstsider (hjelp, fellestur, artsobservasjoner, innstillingar, varsel, AO-konto, mine delingar og tidlegare sende), i Liste/Send, og på målestokk, lokalitetsvisar og søkefelt i rapporteringsbiletet.
