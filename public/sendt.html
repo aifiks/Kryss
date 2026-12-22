@@ -86,18 +86,20 @@
                   color: var(--felt-ink, #f4f3ef); border: 1px solid var(--felt-search-border, #5e5d53); }
       #ao-oppdater { flex: 1 1 100%; display: inline-flex; align-items: center; justify-content: center;
                      font-weight: 700; }
-      /* Kompakte, tommelvenlege funnkort der art og ikonknappar ligg på éi linje
-         når det er plass, og bryt pent på to linjer på svært smale skjermar (t.d. 320 px). */
-      .funn { position: relative; display: flex; flex-wrap: wrap; align-items: center;
-              justify-content: space-between; gap: 4px 8px;
+      /* Kompakte, tommelvenlege funnkort: artsnamn øvst over full breidd,
+         og rollemerke + tid/detaljar stablet til venstre for handlingsknappane. */
+      .funn { position: relative; display: flex; flex-direction: column; gap: 4px;
               padding: 8px 10px; border-top: 1px solid var(--felt-border, #2d2d28);
               background: var(--felt-surface, #1a1a18); }
-      body[data-hand='left'] .funn { flex-direction: row-reverse; }
-      .funn-hode { flex: 1 1 160px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
       .funn-linje1 { display: flex; align-items: center; gap: 3px 6px; flex-wrap: wrap; min-width: 0; }
       .funn-art { font-weight: 600; font-size: 0.95rem; line-height: 1.25; overflow-wrap: anywhere;
                   color: var(--felt-ink, #f4f3ef); }
       .funn-art .antall { margin-right: 3px; }
+      .funn-bunn { display: flex; flex-wrap: nowrap; align-items: center;
+                   justify-content: space-between; gap: 8px; min-width: 0; }
+      body[data-hand='left'] .funn-bunn { flex-direction: row-reverse; }
+      .funn-under { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column;
+                    align-items: flex-start; gap: 3px; }
       .funn-meta { color: var(--felt-ink-muted, #939085); font-size: 0.8rem; line-height: 1.3;
                    font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
       .funn-meta:empty { display: none; }
@@ -154,9 +156,9 @@
       body.theme-light .funn-rolle.med { background: #fef3c7 !important; border-color: #eab308 !important; color: #92400e !important; }
       .har-bilde { display: inline-flex; align-items: center; justify-content: center;
                    min-width: 24px; min-height: 44px; color: var(--felt-positive, #10b981); flex-shrink: 0; }
-      .advarsel { flex: 1 1 100%; min-width: 0; margin-top: 2px; padding: 8px 10px; border-radius: 9px; font-size: 0.83rem; line-height: 1.4;
+      .advarsel { flex: none; min-width: 0; margin-top: 2px; padding: 8px 10px; border-radius: 9px; font-size: 0.83rem; line-height: 1.4;
                   background: rgba(234, 179, 8, 0.12); border: 1px solid rgba(234, 179, 8, 0.42); }
-      .rad-status { flex: 1 1 100%; min-width: 0; font-size: 0.84rem; }
+      .rad-status { flex: none; min-width: 0; font-size: 0.84rem; }
       .rad-status:empty { display: none; }
       .rad-status.feil { color: var(--felt-danger, #f87171); }
       .rad-status.ok { color: var(--felt-positive, #10b981); }
@@ -252,12 +254,16 @@
       .gruppe-modal .ac-city { color: var(--felt-ink-muted, #939085); margin-left: 6px; }
       @media (max-width: 380px) {
         body { padding: 12px; }
-        .funn { padding: 9px 8px; gap: 4px 6px; }
+        .funn { padding: 8px; gap: 4px; }
+        .funn-bunn { gap: 6px; }
         .funn-handling { gap: 4px; }
         .ikonknapp-endre { width: 44px; min-width: 44px; padding: 0; }
         .ikonknapp-ao { padding: 0 7px; font-size: 0.78rem; }
         .funn-rolle { padding: 1px 6px; }
         .rapportert-av { display: block; }
+      }
+      @media (max-width: 330px) {
+        .funn-bunn { flex-wrap: wrap; }
       }
 
       /* ---- Bildemodal / Endringsmodal ---- */
@@ -1178,22 +1184,24 @@
 
         return `
           <div class="funn" id="funn-${attr(funn.sightingId)}">
-            <div class="funn-hode">
-              <div class="funn-linje1">
-                <span class="funn-art">${funn.quantity ? `<span class="antall">${tekst(funn.quantity)}</span> ` : ''}${tekst(visSentArtNavn(funn))}</span>
-                ${varselMerke}
+            <div class="funn-linje1">
+              <span class="funn-art">${funn.quantity ? `<span class="antall">${tekst(funn.quantity)}</span> ` : ''}${tekst(visSentArtNavn(funn))}</span>
+              ${varselMerke}
+            </div>
+            <div class="funn-bunn">
+              <div class="funn-under">
                 ${rolleHtml(funn)}
                 <span class="funn-meta">${[tekst(detaljer), rapportor].filter(Boolean).join(' · ')}</span>
               </div>
-            </div>
-            <div class="funn-handling">
-              ${harMerke}
-              ${leggTilBilde}
-              ${endre}
-              ${tryggHttpsUrl(funn.url) ? `<a class="ikonknapp ikonknapp-ao" href="${attr(tryggHttpsUrl(funn.url))}" target="_blank" rel="noopener"
-                 aria-label="${attr(tr('sendt.open_on_ao_aria'))}" title="${attr(tr('sendt.view_on_ao_short'))}">AO ↗</a>` : ''}
-              ${fjern}
-              ${slett}
+              <div class="funn-handling">
+                ${harMerke}
+                ${leggTilBilde}
+                ${endre}
+                ${tryggHttpsUrl(funn.url) ? `<a class="ikonknapp ikonknapp-ao" href="${attr(tryggHttpsUrl(funn.url))}" target="_blank" rel="noopener"
+                   aria-label="${attr(tr('sendt.open_on_ao_aria'))}" title="${attr(tr('sendt.view_on_ao_short'))}">AO ↗</a>` : ''}
+                ${fjern}
+                ${slett}
+              </div>
             </div>
             ${varselBoks}
             ${advarsel}
