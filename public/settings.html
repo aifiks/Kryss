@@ -144,6 +144,50 @@
         .theme-seg-btn:not([aria-checked="true"]):hover {
           background: var(--color-accent-soft, rgba(59,130,246,0.15));
         }
+        /* Stepper for tekststorleik (−2 til +6) */
+        .text-size-stepper {
+          display: inline-flex;
+          align-items: center;
+          border: 1px solid var(--border-color-medium, rgba(148,163,184,0.35));
+          border-radius: 10px;
+          overflow: hidden;
+          background: var(--felt-subtle, rgba(148,163,184,0.08));
+        }
+        .text-size-btn {
+          min-width: 52px;
+          min-height: 44px;
+          padding: 0 14px;
+          font-size: 1.25rem;
+          font-weight: 700;
+          line-height: 1;
+          font-family: inherit;
+          background: transparent;
+          color: var(--felt-ink, var(--color-text, #e5e7eb));
+          border: none;
+          cursor: pointer;
+          transition: background 0.15s, opacity 0.15s;
+          -webkit-tap-highlight-color: transparent;
+        }
+        .text-size-btn:hover:not(:disabled) {
+          background: var(--color-accent-soft, rgba(59,130,246,0.15));
+        }
+        .text-size-btn:disabled {
+          opacity: 0.35;
+          cursor: not-allowed;
+        }
+        .text-size-value {
+          min-width: 48px;
+          padding: 0 8px;
+          text-align: center;
+          font-size: 1.05rem;
+          font-weight: 700;
+          font-variant-numeric: tabular-nums;
+          color: var(--felt-ink, var(--color-text, #e5e7eb));
+          border-left: 1px solid var(--border-color-medium, rgba(148,163,184,0.35));
+          border-right: 1px solid var(--border-color-medium, rgba(148,163,184,0.35));
+          line-height: 44px;
+          user-select: none;
+        }
         /* Offline taleattkjenning (NB-Whisper) */
         .whisper-box {
           margin: 0 0 12px 0;
@@ -626,6 +670,18 @@
         <div class="theme-seg" id="lang-seg" role="radiogroup" aria-label="Språk" data-i18n-attr="aria-label:settings.language.label"></div>
       </div>
 
+      <div class="settings-row" id="text-size-setting-row" style="flex-direction: column; align-items: flex-start; gap: 10px; display: flex;">
+        <span class="settings-label" id="text-size-label" data-i18n="settings.text_size.label">Tekststørrelse</span>
+        <div class="text-size-stepper" role="group" aria-labelledby="text-size-label">
+          <button type="button" class="text-size-btn" id="text-size-dec" aria-label="Mindre tekst" data-i18n-attr="aria-label:settings.text_size.decrease">−</button>
+          <span class="text-size-value" id="text-size-value" role="status" aria-live="polite">0</span>
+          <button type="button" class="text-size-btn" id="text-size-inc" aria-label="Større tekst" data-i18n-attr="aria-label:settings.text_size.increase">+</button>
+        </div>
+        <div style="font-size:0.86em;color:var(--muted,#aaa);line-height:1.4;" data-i18n="settings.text_size.desc">
+          Justerer skriftstørrelsen (−2 til +6) på tekstsider, Liste/Send og utvalgte felt på rapporteringssiden. Standard er 0.
+        </div>
+      </div>
+
       <div class="settings-row" id="hand-setting-row" style="flex-direction: column; align-items: flex-start; gap: 10px; display: flex;">
         <span class="settings-label" data-i18n="settings.hand.label">Tommelgrep (for Tommel-layout)</span>
         <div class="theme-seg" id="hand-seg" role="radiogroup" aria-label="Tommelgrep" data-i18n-attr="aria-label:settings.hand.label">
@@ -865,6 +921,62 @@
         document.documentElement.lang = getLanguage();
         document.title = t('settings.page_title');
         renderLangSetting();
+      });
+
+      // Tekststorleik (−2 til +6, standard 0)
+      const TEXT_SIZE_KEY = 'ao_text_size_v1';
+      const TEXT_SIZE_MIN = -2;
+      const TEXT_SIZE_MAX = 6;
+      const textSizeDecBtn = document.getElementById('text-size-dec');
+      const textSizeIncBtn = document.getElementById('text-size-inc');
+      const textSizeValueEl = document.getElementById('text-size-value');
+
+      function readTextSize() {
+        try {
+          const n = parseInt(localStorage.getItem(TEXT_SIZE_KEY), 10);
+          if (Number.isNaN(n)) return 0;
+          return Math.max(TEXT_SIZE_MIN, Math.min(TEXT_SIZE_MAX, n));
+        } catch {
+          return 0;
+        }
+      }
+
+      function formatTextSize(val) {
+        return val > 0 ? `+${val}` : String(val);
+      }
+
+      function renderTextSize(val) {
+        const clamped = Math.max(TEXT_SIZE_MIN, Math.min(TEXT_SIZE_MAX, val));
+        if (textSizeValueEl) textSizeValueEl.textContent = formatTextSize(clamped);
+        if (textSizeDecBtn) textSizeDecBtn.disabled = clamped <= TEXT_SIZE_MIN;
+        if (textSizeIncBtn) textSizeIncBtn.disabled = clamped >= TEXT_SIZE_MAX;
+        if (typeof window.__applyTextSize === 'function') {
+          window.__applyTextSize(clamped);
+        } else if (document.documentElement) {
+          document.documentElement.style.setProperty('--text-size-offset', `${clamped}px`);
+          document.documentElement.dataset.textSize = String(clamped);
+        }
+      }
+
+      function setTextSize(val) {
+        const clamped = Math.max(TEXT_SIZE_MIN, Math.min(TEXT_SIZE_MAX, val));
+        try {
+          if (clamped === 0) localStorage.removeItem(TEXT_SIZE_KEY);
+          else localStorage.setItem(TEXT_SIZE_KEY, String(clamped));
+        } catch { /* ignorer */ }
+        renderTextSize(clamped);
+      }
+
+      if (textSizeDecBtn) {
+        textSizeDecBtn.addEventListener('click', () => setTextSize(readTextSize() - 1));
+      }
+      if (textSizeIncBtn) {
+        textSizeIncBtn.addEventListener('click', () => setTextSize(readTextSize() + 1));
+      }
+      renderTextSize(readTextSize());
+      window.addEventListener('pageshow', () => renderTextSize(readTextSize()));
+      window.addEventListener('storage', (e) => {
+        if (!e || e.key === TEXT_SIZE_KEY || e.key === null) renderTextSize(readTextSize());
       });
 
       // --- Lagring / Offline-data ---

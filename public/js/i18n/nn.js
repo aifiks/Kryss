@@ -6,6 +6,10 @@ export default {
   'settings.language.label': 'Språk',
   'settings.language.nb': 'Bokmål',
   'settings.language.nn': 'Nynorsk',
+  'settings.text_size.label': 'Tekststorleik',
+  'settings.text_size.desc': 'Justerer skriftstorleiken (−2 til +6) på tekstsider, Liste/Send og utvalde felt på rapporteringssida. Standard er 0.',
+  'settings.text_size.decrease': 'Mindre tekst',
+  'settings.text_size.increase': 'Større tekst',
 
   'registration.intro': 'Laga for rask registrering i felt: Vel stad, art og tal. Set alder og kjønn om du ønskjer.',
   'registration.intro_shortcut': 'Trykk på ein aktivitetsknapp for å leggja observasjonen rett i lista. Du treng ikkje trykkja ✓ etterpå.',

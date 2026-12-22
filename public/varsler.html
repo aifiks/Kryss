@@ -53,10 +53,10 @@
     <script src="/js/theme.js"></script>
     <div class="shell">
       <header>
-        <h1>🔔 Varsler</h1>
-        <a href="/" class="back-link">← Tilbake</a>
+        <h1 data-i18n="varsler.heading">🔔 Varsler</h1>
+        <a href="/" class="back-link" data-i18n="settings.back_link">← Tilbake</a>
       </header>
-      <p class="ingress">
+      <p class="ingress" data-i18n="varsler.ingress">
         Få beskjed på telefonen, også når appen er lukket. Du velger selv hva du vil
         varsles om, og kan slå det av igjen når som helst. Valget gjelder bare denne enheten.
       </p>
@@ -90,10 +90,15 @@
     <script type="module">
       // Registrerer service workeren (varsler trenger den), samme som de andre sidene.
       import './js/offline-db.js';
+      import { t, applyTranslations, getLanguage } from './js/i18n.js';
       import {
         VARSELTYPER, pushStotte, aktiveEmner, settEmner, fornyHosServer, lesValgteEmner,
         slaPaAoMeldinger, slaAvAoMeldinger, aoMeldingerStatus, aoMeldingerTilgjengelig,
       } from './js/push-varsel.js';
+
+      applyTranslations();
+      document.documentElement.lang = getLanguage();
+      document.title = `${t('varsler.title')} – Kryss`;
 
       const AO = 'ao-meldinger';
       const melding = document.getElementById('melding');
@@ -120,14 +125,16 @@
             <span class="slider"></span>
           </label>`;
         const tittel = rad.querySelector('.varseltype-tittel');
-        tittel.textContent = type.tittel;
+        const visTittel = type.id === 'nyheter' ? t('push.topic_news_title') : type.tittel;
+        const visTekst = type.id === 'nyheter' ? t('push.topic_news_body') : type.tekst;
+        tittel.textContent = visTittel;
         if (type.beta) {
           const merke = document.createElement('span');
           merke.className = 'beta';
           merke.textContent = 'BETA';
           tittel.appendChild(merke);
         }
-        rad.querySelector('.varseltype-tekst').textContent = type.tekst;
+        rad.querySelector('.varseltype-tekst').textContent = visTekst;
         if (type.id === AO && !aoBrukernavn()) {
           const ekstra = document.createElement('div');
           ekstra.className = 'varseltype-ekstra';
@@ -135,7 +142,7 @@
           rad.querySelector('.varseltype-tekst').after(ekstra);
         }
         const bryter = rad.querySelector('input');
-        bryter.setAttribute('aria-label', type.tittel);
+        bryter.setAttribute('aria-label', visTittel);
         brytere.set(type.id, bryter);
         typer.appendChild(rad);
       }
@@ -231,7 +238,7 @@
               await endreAo(bryter);
             } else {
               await settEmner(valgte());
-              vis(valgte().length ? '✅ Lagret. Du får beskjed når det skjer noe.' : 'Varsler er slått av på denne enheten.');
+              vis(valgte().length ? t('varsler.saved') : t('varsler.disabled'));
             }
           } catch (e) {
             if (id !== AO) bryter.checked = !bryter.checked;

@@ -87,6 +87,42 @@
     localStorage.removeItem('ao_layout_v1');
   } catch (e) {}
 
+  // Tekststorleik (-2 til +6 px offset, standard 0 = uendra frå i dag).
+  // Setjast synkront her for å unngå FOUC på tekstsider, Liste/Send og
+  // utvalde felt på rapporteringssida.
+  var TEXT_SIZE_KEY = 'ao_text_size_v1';
+  var TEXT_SIZE_MIN = -2;
+  var TEXT_SIZE_MAX = 6;
+  function normalizeTextSize(raw) {
+    var n = parseInt(raw, 10);
+    if (isNaN(n)) return 0;
+    if (n < TEXT_SIZE_MIN) return TEXT_SIZE_MIN;
+    if (n > TEXT_SIZE_MAX) return TEXT_SIZE_MAX;
+    return n;
+  }
+  function applyTextSize(raw) {
+    var size = normalizeTextSize(raw);
+    if (document.documentElement) {
+      document.documentElement.style.setProperty('--text-size-offset', size + 'px');
+      document.documentElement.dataset.textSize = String(size);
+    }
+    b.dataset.textSize = String(size);
+    return size;
+  }
+  function syncTextSizeFromStorage() {
+    try {
+      return applyTextSize(localStorage.getItem(TEXT_SIZE_KEY));
+    } catch (e) {
+      return applyTextSize(0);
+    }
+  }
+  syncTextSizeFromStorage();
+  window.__applyTextSize = applyTextSize;
+  window.addEventListener('pageshow', syncTextSizeFromStorage);
+  window.addEventListener('storage', function(e) {
+    if (!e || e.key === TEXT_SIZE_KEY || e.key === null) syncTextSizeFromStorage();
+  });
+
   // Settes som klassisk <script>, ikke type="module" (se filkommentaren over
   // - unngå FOUC), så dette er den ENE stedet appen kan lese språkvalget
   // synkront før i18n.js (en ES-modul) er lastet. window.__isNynorsk er en

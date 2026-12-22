@@ -23,6 +23,7 @@
 html:has(body.felt-side) {
   background-color: #111110;
   color-scheme: dark;
+  font-size: calc(16px + var(--text-size-offset, 0px));
 }
 
 html:has(body.felt-side.theme-light) {
@@ -278,7 +279,7 @@ body.felt-side textarea {
   border: 1px solid var(--felt-search-border) !important;
   border-radius: 10px !important;
   color: var(--felt-ink) !important;
-  font-size: 16px !important; /* hindrar autozoom på iOS */
+  font-size: max(16px, 1rem) !important; /* hindrar autozoom på iOS, veks over 0 */
 }
 
 body.felt-side input:focus,

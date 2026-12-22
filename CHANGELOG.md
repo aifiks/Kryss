@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.34.0] - 2026-12-21
+### Lagt til
+- **Tekststorleik:** Ny innstilling med − og + knappar (−2 til +6, standard 0) på Innstillingar. Justerer skrifta på tekstsider (hjelp, fellestur, artsobservasjoner, innstillingar, varsel, AO-konto, mine delingar og tidlegare sende), i Liste/Send, og på målestokk, lokalitetsvisar og søkefelt i rapporteringsbiletet.
+### Retta
+- **Varsel på nynorsk:** Varselsida viser no «Varsel» i staden for «Varsler» når nynorsk er valt.
+
 ## [0.33.3] - 2026-12-21
 ### Endra
 - **Innhaldsliste i Hjelp:** Bytta ut snarveg-knappane øvst på hjelpesida med ei tydeleg, nummerert innhaldsliste (1–14) i same rekkjefølgje som hjelpeteksten, med understreka lenkjer og ned-pil for å visa at kvart punkt hoppar til seksjonen.
