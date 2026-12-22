@@ -60,6 +60,7 @@ import { initRullehint, oppdaterRullehint } from './pill-rullehint.js';
 import { setupPillsDragToScroll } from './observation-commit.js';
 import { showOfflineNotAvailableDialog } from './ui.js';
 import { utlosFlytteVibrasjon, FLYTT_VIBRASJON_MS } from './haptics.js';
+import { GPS_SETTLE_MS, hentStabilGpsPosisjon } from './utils.js';
 
 const FELT_DEFAULT_MAP_CENTER = { lat: 59.7963, lon: 5.1995 };
 let leafletLoadPromise = null;
@@ -890,12 +891,33 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     return geo.acc >= 500 ? 13 : geo.acc >= 200 ? 14 : 15;
   }
 
+  const MINI_MAP_FLY_MAX_DISTANCE_M = 5000;
+
   function moveMiniMapTo(lat, lon, zoom, { animate = true, duration = 0.6 } = {}) {
     recordMiniMapView(lat, lon, zoom);
     if (!miniMap) return;
-    if (animate && typeof miniMap.flyTo === 'function') {
-      miniMap.flyTo([lat, lon], zoom, { duration });
-    } else if (typeof miniMap.setView === 'function') {
+    if (animate) {
+      const currentCenter = typeof miniMap.getCenter === 'function' ? miniMap.getCenter() : null;
+      const currentZoom = typeof miniMap.getZoom === 'function' ? miniMap.getZoom() : null;
+      const distM = currentCenter && Number.isFinite(currentCenter.lat) && Number.isFinite(currentCenter.lng)
+        ? haversineMeters(currentCenter.lat, currentCenter.lng, lat, lon)
+        : null;
+      // Lang flytting (> 5 km): hopp direkte i staden for kraftig ut-/innzooming
+      if (distM != null && distM > MINI_MAP_FLY_MAX_DISTANCE_M && typeof miniMap.setView === 'function') {
+        miniMap.setView([lat, lon], zoom, { animate: false });
+        return;
+      }
+      // Same zoomnivå på kort avstand: mjuk sidepanorering utan zoom-hopp
+      if (currentZoom === zoom && distM != null && distM <= 1500 && typeof miniMap.panTo === 'function') {
+        miniMap.panTo([lat, lon], { animate: true, duration });
+        return;
+      }
+      if (typeof miniMap.flyTo === 'function') {
+        miniMap.flyTo([lat, lon], zoom, { duration });
+        return;
+      }
+    }
+    if (typeof miniMap.setView === 'function') {
       miniMap.setView([lat, lon], zoom, { animate });
     }
   }
@@ -2039,9 +2061,18 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   });
 
   let miniMapRecenterSeq = 0;
+  let cancelPendingMiniMapGps = null;
+
+  function stopPendingMiniMapGps() {
+    if (typeof cancelPendingMiniMapGps === 'function') {
+      cancelPendingMiniMapGps();
+      cancelPendingMiniMapGps = null;
+    }
+  }
 
   function flyMiniMapToSite(siteGeo) {
     if (!siteGeo) return;
+    stopPendingMiniMapGps();
     miniMapRecenterBtn.classList.remove('is-active');
     miniMapRecenterBtn.classList.remove('is-locating');
     if (siteGeo.polygon && siteGeo.polygon.length >= 3) {
@@ -2062,6 +2093,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       return;
     }
     const reqSeq = ++miniMapRecenterSeq;
+    stopPendingMiniMapGps();
     // Unngå å avbryta animasjon med invalidateSize når kartet alt har gyldig storleik
     if (typeof miniMap.invalidateSize === 'function' && typeof miniMap.getSize === 'function') {
       const sz = miniMap.getSize();
@@ -2116,40 +2148,43 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       } catch (_) {}
     };
 
-    // Gi umiddelbar respons dersom vi allerede har en fersk GPS-posisjon
-    if (existingGps) {
-      focusOnGps(existingGps, 'Min posisjon');
-      ensureSitesForPos(existingGps);
-      emitGpsTourEvent('felt:gps-located', { source: 'gps', pos: existingGps });
-    }
+    const geoApi = typeof navigator !== 'undefined' ? navigator.geolocation : null;
+    const hasGeolocation = Boolean(
+      geoApi && (typeof geoApi.watchPosition === 'function' || typeof geoApi.getCurrentPosition === 'function'),
+    );
 
-    if (typeof navigator === 'undefined' || !navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
-      if (!existingGps) {
-        const lastKnown = parseGeoCandidate(loadLastKnownPosition());
-        if (lastKnown && (!siteGeo.isSite || !isMiniMapCenteredNear(lastKnown.lat, lastKnown.lon))) {
-          focusOnGps(lastKnown, 'Sist kjende posisjon');
-          ensureSitesForPos(lastKnown);
-          emitGpsTourEvent('felt:gps-located', { source: 'lastKnown', pos: lastKnown });
-        } else {
-          flyMiniMapToSite(siteGeo);
-          showMiniMapToast(siteGeo.isSite ? (siteGeo.name || 'Vald lokalitet') : 'GPS ikkje tilgjengeleg');
-          emitGpsTourEvent('felt:gps-failed', { reason: 'unavailable' });
-        }
+    if (!hasGeolocation) {
+      const fallbackPos = existingGps || parseGeoCandidate(loadLastKnownPosition());
+      if (fallbackPos && (!siteGeo.isSite || !isMiniMapCenteredNear(fallbackPos.lat, fallbackPos.lon))) {
+        focusOnGps(fallbackPos, existingGps ? 'Min posisjon' : 'Sist kjende posisjon');
+        ensureSitesForPos(fallbackPos);
+        emitGpsTourEvent('felt:gps-located', { source: existingGps ? 'gps' : 'lastKnown', pos: fallbackPos });
+      } else {
+        flyMiniMapToSite(siteGeo);
+        showMiniMapToast(siteGeo.isSite ? (siteGeo.name || 'Vald lokalitet') : 'GPS ikkje tilgjengeleg');
+        emitGpsTourEvent('felt:gps-failed', { reason: 'unavailable' });
       }
       return;
     }
 
+    // Vent på ein stabilisert fersk GPS-posisjon før me flyttar/zoomar kartet,
+    // så me unngår at kartet først hoppar til gamal posisjon og deretter til ny.
     miniMapRecenterBtn.classList.add('is-locating');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
+    showMiniMapToast('Finn posisjon …', GPS_SETTLE_MS + 1000);
+
+    cancelPendingMiniMapGps = hentStabilGpsPosisjon({
+      geolocation: geoApi,
+      settleMs: GPS_SETTLE_MS,
+      timeoutMs: 12000,
+      onPosition: (fix) => {
         if (reqSeq !== miniMapRecenterSeq) return;
+        cancelPendingMiniMapGps = null;
         miniMapRecenterBtn.classList.remove('is-locating');
-        if (!pos || !pos.coords) return;
         const fresh = {
-          lat: pos.coords.latitude,
-          lon: pos.coords.longitude,
-          acc: Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null,
-          accuracy: pos.coords.accuracy,
+          lat: fix.lat,
+          lon: fix.lon,
+          acc: Number.isFinite(fix.accuracy) ? fix.accuracy : null,
+          accuracy: fix.accuracy,
           isFallback: false,
         };
         appState.currentPosition = {
@@ -2163,24 +2198,25 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         ensureSitesForPos(fresh);
         emitGpsTourEvent('felt:gps-located', { source: 'gps', pos: fresh });
       },
-      (err) => {
+      onError: (err) => {
         if (reqSeq !== miniMapRecenterSeq) return;
+        cancelPendingMiniMapGps = null;
         miniMapRecenterBtn.classList.remove('is-locating');
-        if (existingGps) return;
-        const lastKnown = parseGeoCandidate(loadLastKnownPosition());
-        if (lastKnown) {
-          focusOnGps(lastKnown, 'Sist kjende posisjon');
-          ensureSitesForPos(lastKnown);
-          emitGpsTourEvent('felt:gps-located', { source: 'lastKnown', pos: lastKnown });
+        const fallbackPos = err?.code === 1 ? null : (existingGps || parseGeoCandidate(loadLastKnownPosition()));
+        if (fallbackPos) {
+          focusOnGps(fallbackPos, 'Sist kjende posisjon');
+          ensureSitesForPos(fallbackPos);
+          emitGpsTourEvent('felt:gps-located', { source: 'lastKnown', pos: fallbackPos });
         } else {
           flyMiniMapToSite(siteGeo);
           showMiniMapToast('Fann ikkje GPS-posisjon');
           emitGpsTourEvent('felt:gps-failed', { reason: err?.code === 1 ? 'denied' : 'failed' });
         }
       },
-      { enableHighAccuracy: true, maximumAge: 10000, timeout: 12000 },
-    );
+    });
   }
+
+  window.addEventListener('pagehide', stopPendingMiniMapGps);
 
   miniMapRecenterBtn.addEventListener('click', (e) => {
     e.stopPropagation();

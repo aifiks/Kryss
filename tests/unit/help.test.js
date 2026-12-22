@@ -165,3 +165,122 @@ describe('Innloggingsmerke i toppheader og lenkje på Tidlegare sende', () => {
   });
 });
 
+describe('Støtt Kryss (Vipps) i om.html og help.html', () => {
+  const omHtml = fs.readFileSync(path.join(ROOT, 'public/om.html'), 'utf-8');
+
+  it('viser diskret Støtt Kryss-kort under Kreditering og kjeldekode før Opna Kryss i om.html utan å endra krediteringa', () => {
+    const kreditIdx = omHtml.indexOf('<h3>Kreditering og kjeldekode</h3>');
+    const stottIdx = omHtml.indexOf('<h3 id="stott-kryss-heading">Støtt Kryss</h3>');
+    const sisteCtaIdx = omHtml.lastIndexOf('<a class="cta" href="/">Opna Kryss</a>');
+
+    expect(kreditIdx).toBeGreaterThan(-1);
+    expect(stottIdx).toBeGreaterThan(kreditIdx);
+    expect(sisteCtaIdx).toBeGreaterThan(stottIdx);
+
+    expect(omHtml).toContain('Kryss byggjer vidare på open kjeldekode (MIT-lisens) frå');
+    expect(omHtml).toContain('https://github.com/kjetil-salo/enkel-ao');
+    expect(omHtml).toContain('Kjetil Salomonsen');
+
+    const normalizedOm = omHtml.replace(/\s+/g, ' ');
+    expect(normalizedOm).toContain(
+      'Kryss er gratis og utan reklame. Viss du har glede av appen, kan du gjerne spandera ein kaffi til drift og vidareutvikling via Vipps: <strong>99439149</strong>.'
+    );
+    expect(omHtml).toContain('data-vipps-copy="99439149">Kopier Vipps-nr.</button>');
+  });
+
+  it('viser diskret Vipps-linje og kopier-knapp under Om appen i både bokmål og nynorsk i help.html', () => {
+    const [bokmalDel, nynorskDel] = helpHtml.split('<template id="help-card-nn">');
+
+    expect(bokmalDel).toContain('Spander en kaffe via Vipps <strong>99439149</strong>');
+    expect(bokmalDel).toContain('data-vipps-copy="99439149">Kopier Vipps-nr.</button>');
+    expect(bokmalDel.indexOf('class="vipps-line"')).toBeGreaterThan(bokmalDel.indexOf('<h2>Om appen</h2>'));
+
+    expect(nynorskDel).toContain('Spander ein kaffi via Vipps <strong>99439149</strong>');
+    expect(nynorskDel).toContain('data-vipps-copy="99439149">Kopier Vipps-nr.</button>');
+    expect(nynorskDel.indexOf('class="vipps-line"')).toBeGreaterThan(nynorskDel.indexOf('<h2>Om appen</h2>'));
+  });
+
+  it('kopierer Vipps-nummeret 99439149 og viser «Kopiert!» ved klikk i help.html (både bokmål og nynorsk)', async () => {
+    const written = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text) => {
+          written.push(text);
+        },
+      },
+    });
+
+    const scriptMatch = helpHtml.match(/<script>\s*(if \(typeof window\.__isNynorsk[\s\S]*?)<\/script>/);
+    expect(scriptMatch).toBeTruthy();
+
+    for (const isNn of [false, true]) {
+      window.__isNynorsk = () => isNn;
+      const bodyMatch = helpHtml.match(/<body>([\s\S]*?)<script>\s*if \(typeof window\.__isNynorsk/);
+      expect(bodyMatch).toBeTruthy();
+      document.body.innerHTML = bodyMatch[1];
+
+      const runInline = new Function(scriptMatch[1]);
+      runInline();
+
+      const btn = document.querySelector('[data-vipps-copy="99439149"]');
+      const status = btn?.parentElement?.querySelector('.vipps-copy-status');
+      expect(btn).toBeTruthy();
+      expect(status).toBeTruthy();
+
+      btn.click();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      expect(written[written.length - 1]).toBe('99439149');
+      expect(status.textContent).toBe('Kopiert!');
+      expect(btn.classList.contains('is-copied')).toBe(true);
+    }
+
+    delete window.__isNynorsk;
+  });
+
+  it('kopierer Vipps-nummeret 99439149 og viser «Kopiert!» ved klikk i om.html', async () => {
+    const written = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text) => {
+          written.push(text);
+        },
+      },
+    });
+
+    const mainMatch = omHtml.match(/<main>([\s\S]*?)<\/main>/);
+    const scriptMatch = omHtml.match(/<script type="module">([\s\S]*?)<\/script>/);
+    expect(mainMatch).toBeTruthy();
+    expect(scriptMatch).toBeTruthy();
+
+    document.body.innerHTML = `<main>${mainMatch[1]}</main>`;
+    const copyScript = scriptMatch[1].slice(scriptMatch[1].indexOf('async function kopierTekst'));
+    const runCopy = new Function(copyScript);
+    runCopy();
+
+    const btn = document.getElementById('copy-vipps-btn');
+    const status = btn?.parentElement?.querySelector('.vipps-copy-status');
+    expect(btn).toBeTruthy();
+    expect(status).toBeTruthy();
+
+    btn.click();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    expect(written).toEqual(['99439149']);
+    expect(status.textContent).toBe('Kopiert!');
+    expect(btn.classList.contains('is-copied')).toBe(true);
+  });
+
+  it('legg ikkje telefonnummeret inn i README.md eller .github/FUNDING.yml', () => {
+    const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf-8');
+    expect(readme).not.toContain('99439149');
+    const fundingPath = path.join(ROOT, '.github/FUNDING.yml');
+    if (fs.existsSync(fundingPath)) {
+      expect(fs.readFileSync(fundingPath, 'utf-8')).not.toContain('99439149');
+    }
+  });
+});
+
+

@@ -144,6 +144,53 @@
         cursor: pointer;
       }
       ul { padding-left: 20px; }
+      .support-kort {
+        padding: 14px 16px;
+        margin: 24px 0 0;
+      }
+      .support-kort h3 {
+        margin: 0 0 6px;
+      }
+      .support-kort p {
+        margin: 0 0 12px;
+      }
+      .vipps-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+      }
+      .vipps-copy-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 6px 12px;
+        min-height: 36px;
+        border-radius: 8px;
+        border: 1px solid var(--felt-border-strong, var(--border));
+        background: var(--felt-subtle, rgba(148, 163, 184, 0.1));
+        color: var(--felt-ink, var(--text));
+        font: inherit;
+        font-size: 0.85rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+      }
+      .vipps-copy-btn:hover {
+        border-color: var(--accent);
+      }
+      .vipps-copy-btn:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .vipps-copy-btn.is-copied {
+        border-color: var(--felt-positive, #10b981);
+      }
+      .vipps-copy-status {
+        font-size: 0.85rem;
+        color: var(--felt-positive, #10b981);
+        font-weight: 600;
+      }
       footer { color: var(--muted); font-size: 0.85rem; margin-top: 40px; }
     </style>
     <link rel="stylesheet" href="/style.css" />
@@ -233,6 +280,18 @@
         <a href="https://github.com/kjetil-salo/enkel-ao" rel="noopener">Kjetil Salomonsen</a>.
       </p>
 
+      <section class="kort support-kort" aria-labelledby="stott-kryss-heading">
+        <h3 id="stott-kryss-heading">Støtt Kryss</h3>
+        <p>
+          Kryss er gratis og utan reklame. Viss du har glede av appen, kan du gjerne spandera ein
+          kaffi til drift og vidareutvikling via Vipps: <strong>99439149</strong>.
+        </p>
+        <div class="vipps-actions">
+          <button type="button" id="copy-vipps-btn" class="vipps-copy-btn" data-vipps-copy="99439149">Kopier Vipps-nr.</button>
+          <span class="vipps-copy-status" role="status" aria-live="polite"></span>
+        </div>
+      </section>
+
       <p style="margin-top:32px;">
         Les meir i <a href="/help.html">hjelpesidene</a>, sjå kva som er nytt i
         <a href="/changelog.html">endringsloggen</a>, eller les
@@ -251,6 +310,57 @@
       if (versionEl) versionEl.textContent = VERSION;
       applyTranslations();
       initForceUpdate(document.getElementById('force-update-btn'));
+
+      // Kopierer Vipps-nummeret til utklippstavla med reserveveg for eldre nettlesarar.
+      async function kopierTekst(tekst) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          try {
+            await navigator.clipboard.writeText(tekst);
+            return true;
+          } catch (_err) {
+            // Fall tilbake til execCommand om Clipboard API ikkje er tilgjengeleg.
+          }
+        }
+        const felt = document.createElement('textarea');
+        felt.value = tekst;
+        felt.setAttribute('readonly', '');
+        felt.style.position = 'fixed';
+        felt.style.top = '-1000px';
+        felt.style.opacity = '0';
+        document.body.appendChild(felt);
+        felt.focus();
+        felt.select();
+        let ok = false;
+        try {
+          ok = document.execCommand('copy');
+        } catch (_err) {
+          ok = false;
+        } finally {
+          document.body.removeChild(felt);
+        }
+        return ok;
+      }
+
+      const vippsKnapp = document.getElementById('copy-vipps-btn');
+      if (vippsKnapp) {
+        let timerId = null;
+        vippsKnapp.addEventListener('click', async () => {
+          const nummer = vippsKnapp.dataset.vippsCopy || '99439149';
+          const ok = await kopierTekst(nummer);
+          const status = vippsKnapp.parentElement?.querySelector('.vipps-copy-status');
+          if (timerId) clearTimeout(timerId);
+          if (ok) {
+            vippsKnapp.classList.add('is-copied');
+            if (status) status.textContent = 'Kopiert!';
+          } else if (status) {
+            status.textContent = 'Klarte ikkje kopiera';
+          }
+          timerId = setTimeout(() => {
+            vippsKnapp.classList.remove('is-copied');
+            if (status) status.textContent = '';
+          }, 2200);
+        });
+      }
     </script>
   </body>
 </html>

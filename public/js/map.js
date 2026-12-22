@@ -6,7 +6,7 @@
 import { createAoSite, ensureAoTokens, ensureAoPrivateSites, fetchAoSitesCached, fetchAoSitesByBounds, getCachedPrivateSites, hasFreshPrivateSitesCache, hasActiveAoLogin, loadSpeciesGroupsIndex } from './api.js';
 import { mergeAoSitesWithPrivateCache, isPrivateSite, shouldShowOthersPrivateSites, DEFAULT_MAP_CENTER } from './location.js';
 import { saveLastKnownPosition, loadLastKnownPosition, clearLastKnownPosition } from './storage.js';
-import { haversine } from './utils.js';
+import { haversine, GPS_SETTLE_MS, hentStabilGpsPosisjon } from './utils.js';
 import { t, getLanguage, applyTranslations } from './i18n.js';
 import { byggFunnPopupDom, lagFunnSirkelStorrelse } from './funn-kart.js';
 import { byggReturUrlMedSiteId } from './private-sites-ui.js';
@@ -1208,9 +1208,26 @@ function moveMapToTarget(lat, lon, targetZoom) {
 }
 
 let gpsRecenterSeq = 0;
+let cancelPendingGpsRecenter = null;
+
+function stopPendingGpsRecenter() {
+  if (typeof cancelPendingGpsRecenter === 'function') {
+    cancelPendingGpsRecenter();
+    cancelPendingGpsRecenter = null;
+  }
+}
+
+window.addEventListener('pagehide', stopPendingGpsRecenter);
+window.addEventListener('beforeunload', stopPendingGpsRecenter);
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') stopPendingGpsRecenter();
+  });
+}
 
 function recenterToGps() {
   const reqSeq = ++gpsRecenterSeq;
+  stopPendingGpsRecenter();
   const btn = document.getElementById('gps-recenter-btn');
   const selectedSite = resolveSelectedSiteCoords();
 
@@ -1227,7 +1244,12 @@ function recenterToGps() {
   // Stopp pågåande watchPosition så ikkje to high-accuracy GPS-søk køyrer samstundes.
   clearMapGpsWatch();
 
-  if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+  const hasGeolocation = Boolean(
+    navigator.geolocation &&
+    (typeof navigator.geolocation.watchPosition === 'function' ||
+      typeof navigator.geolocation.getCurrentPosition === 'function'),
+  );
+  if (!hasGeolocation) {
     if (btn) btn.classList.remove('is-locating');
     if (missingLocationBanner) {
       missingLocationBanner.textContent = t('map.geo_unsupported');
@@ -1239,24 +1261,27 @@ function recenterToGps() {
 
   if (btn) btn.classList.add('is-locating');
 
-  navigator.geolocation.getCurrentPosition(
-    (pos) => {
+  cancelPendingGpsRecenter = hentStabilGpsPosisjon({
+    geolocation: navigator.geolocation,
+    settleMs: GPS_SETTLE_MS,
+    timeoutMs: 15000,
+    onPosition: (fix) => {
       if (reqSeq !== gpsRecenterSeq) return;
+      cancelPendingGpsRecenter = null;
       if (btn) btn.classList.remove('is-locating');
-      if (!pos || !pos.coords) return;
       userHasMovedMap = true;
-      const { latitude, longitude, accuracy } = pos.coords;
-      updateUserPositionOnMap({ lat: latitude, lon: longitude, accuracy });
+      updateUserPositionOnMap({ lat: fix.lat, lon: fix.lon, accuracy: fix.accuracy });
       const targetZoom = Math.max(map.getZoom(), GEOLOCATION_ZOOM_LEVEL);
-      moveMapToTarget(latitude, longitude, targetZoom);
+      moveMapToTarget(fix.lat, fix.lon, targetZoom);
       const siteAfter = resolveSelectedSiteCoords();
       if (siteAfter) {
         gpsToggleTarget = 'site';
         updateGpsToggleButtonUi(siteAfter);
       }
     },
-    (err) => {
+    onError: (err) => {
       if (reqSeq !== gpsRecenterSeq) return;
+      cancelPendingGpsRecenter = null;
       if (btn) btn.classList.remove('is-locating');
       console.warn('Kunne ikke hente fersk GPS-posisjon:', err);
       if (err && err.code === 1) {
@@ -1278,8 +1303,7 @@ function recenterToGps() {
         }, 4000);
       }
     },
-    { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
-  );
+  });
 }
 
 const gpsRecenterBtn = document.getElementById('gps-recenter-btn');

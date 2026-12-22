@@ -1275,10 +1275,17 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
 
       const recenterBtn = document.getElementById('felt-mini-map-recenter');
 
-      // 1. trykk: flyg til kjend GPS (og startar ferskt GPS-oppslag i bakgrunnen)
+      // 1. trykk: hoppar IKKE til gamal lagra posisjon før fersk GPS er klar
       recenterBtn.click();
-      expect(flyToMock).toHaveBeenCalledWith([59.825, 5.25], 15, { duration: 0.6 });
+      expect(flyToMock).not.toHaveBeenCalled();
+      expect(recenterBtn.classList.contains('is-locating')).toBe(true);
       expect(invalidateSizeMock).not.toHaveBeenCalled();
+
+      // Ferskt GPS-oppslag kjem inn -> flyg mjukt éin gong til ny posisjon
+      pendingGeoSuccess?.({ coords: { latitude: 59.825, longitude: 5.25, accuracy: 15 } });
+      expect(flyToMock).toHaveBeenCalledTimes(1);
+      expect(flyToMock).toHaveBeenCalledWith([59.825, 5.25], 15, { duration: 0.6 });
+      expect(recenterBtn.classList.contains('is-locating')).toBe(false);
 
       // 2. trykk: flyg mjukt tilbake til polygonlokaliteten med flyToBounds (aldri hard fitBounds)
       recenterBtn.click();
@@ -1291,11 +1298,111 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
       expect(invalidateSizeMock).not.toHaveBeenCalled();
       expect(recenterBtn.classList.contains('is-active')).toBe(false);
 
-      // Dersom det gamle GPS-oppslaget kjem inn etter retur, skal det ikkje riva kartet bort att
+      // Dersom eit forseinka GPS-svar kjem inn etter retur, skal det ikkje riva kartet bort att
       flyToMock.mockClear();
       pendingGeoSuccess?.({ coords: { latitude: 59.826, longitude: 5.251, accuracy: 15 } });
       expect(flyToMock).not.toHaveBeenCalled();
     } finally {
+      delete window.L;
+      Object.defineProperty(navigator, 'geolocation', {
+        configurable: true,
+        value: origGeo,
+      });
+    }
+  });
+
+  it('ventar i eit kort roe-vindauge før innzooming når brukaren har flytta seg til ny posisjon', async () => {
+    vi.useFakeTimers();
+    let currentCenter = { lat: 59.7912, lng: 5.2045 };
+    const flyToMock = vi.fn(([lat, lon]) => {
+      currentCenter = { lat, lng: lon };
+    });
+    const setViewMock = vi.fn(([lat, lon]) => {
+      currentCenter = { lat, lng: lon };
+    });
+
+    window.L = {
+      map: vi.fn(() => ({
+        setView: setViewMock,
+        flyTo: flyToMock,
+        getCenter: () => currentCenter,
+        getZoom: () => 13,
+        getSize: () => ({ x: 320, y: 180 }),
+        invalidateSize: vi.fn(),
+        removeLayer: vi.fn(),
+      })),
+      tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
+      layerGroup: vi.fn(() => ({ addTo: vi.fn(() => ({ clearLayers: vi.fn() })) })),
+      circleMarker: vi.fn(() => ({ addTo: vi.fn() })),
+      marker: vi.fn(() => ({ addTo: vi.fn() })),
+      divIcon: vi.fn((opts) => opts),
+      circle: vi.fn(() => ({ addTo: vi.fn() })),
+      polygon: vi.fn(() => ({ addTo: vi.fn(() => ({ getBounds: vi.fn() })) })),
+    };
+
+    const origGeo = navigator.geolocation;
+    let watchSuccess = null;
+    const clearWatchMock = vi.fn();
+    const watchPositionMock = vi.fn((success) => {
+      watchSuccess = success;
+      return 77;
+    });
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { watchPosition: watchPositionMock, clearWatch: clearWatchMock },
+    });
+
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildReportDom();
+      const state = {
+        observations: [],
+        selectedSpecies: null,
+        currentPlaceName: 'Svortland-Søri',
+        currentPlaceId: 42,
+        currentPosition: { lat: 59.7912, lon: 5.2045, accuracy: 12, isFallback: false },
+        currentAoSites: [{ id: 42, name: 'Svortland-Søri', lat: 59.7912, lon: 5.2045 }],
+      };
+
+      initFeltLayout(state, dom, {});
+      await Promise.resolve();
+      await Promise.resolve();
+      flyToMock.mockClear();
+      setViewMock.mockClear();
+
+      const recenterBtn = document.getElementById('felt-mini-map-recenter');
+      const toastEl = document.getElementById('felt-mini-map-toast');
+
+      recenterBtn.click();
+      expect(watchPositionMock).toHaveBeenCalledTimes(1);
+      expect(recenterBtn.classList.contains('is-locating')).toBe(true);
+      expect(toastEl.textContent).toBe('Finn posisjon …');
+      expect(flyToMock).not.toHaveBeenCalled();
+
+      // Første måling er eit grovt/gamalt fix — kartet skal ikkje hoppa enno
+      watchSuccess({
+        coords: { latitude: 59.792, longitude: 5.206, accuracy: 180 },
+        timestamp: Date.now() - 8000,
+      });
+      expect(flyToMock).not.toHaveBeenCalled();
+
+      // Ny måling etter 900 ms på den ekte nye posisjonen — framleis i roe-vindauget
+      vi.advanceTimersByTime(900);
+      watchSuccess({
+        coords: { latitude: 59.812, longitude: 5.225, accuracy: 18 },
+        timestamp: Date.now(),
+      });
+      expect(flyToMock).not.toHaveBeenCalled();
+
+      // Etter roe-vindauget (1800 ms totalt) zoomar kartet inn éin roleg gong til ny posisjon
+      vi.advanceTimersByTime(950);
+      expect(clearWatchMock).toHaveBeenCalledWith(77);
+      expect(recenterBtn.classList.contains('is-locating')).toBe(false);
+      expect(flyToMock).toHaveBeenCalledTimes(1);
+      expect(flyToMock).toHaveBeenLastCalledWith([59.812, 5.225], 15, expect.any(Object));
+      expect(toastEl.textContent).toBe('Min posisjon');
+    } finally {
+      vi.useRealTimers();
       delete window.L;
       Object.defineProperty(navigator, 'geolocation', {
         configurable: true,

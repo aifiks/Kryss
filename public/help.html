@@ -651,6 +651,48 @@
       body.theme-light .dot {
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2), inset 0 0 0 1.5px rgba(255, 255, 255, 0.7);
       }
+      .vipps-line {
+        font-size: 0.88rem;
+        margin-top: 8px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 8px;
+      }
+      .vipps-copy-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 4px 10px;
+        min-height: 32px;
+        border-radius: 8px;
+        border: 1px solid var(--felt-border-strong, var(--border));
+        background: var(--felt-subtle, rgba(148, 163, 184, 0.1));
+        color: var(--felt-ink, var(--text));
+        font: inherit;
+        font-size: 0.82rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+      }
+      .vipps-copy-btn:hover {
+        border-color: var(--accent);
+      }
+      .vipps-copy-btn:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .vipps-copy-btn.is-copied {
+        border-color: var(--felt-positive, #10b981);
+      }
+      .vipps-copy-status {
+        font-size: 0.82rem;
+        color: var(--felt-positive, #10b981);
+        font-weight: 600;
+      }
+      body.theme-light .vipps-copy-btn {
+        background: var(--felt-subtle, #f1f5f9);
+      }
     </style>
     <link rel="stylesheet" href="/style.css" />
   </head>
@@ -1144,6 +1186,7 @@
         <h2>Om appen</h2>
         <p>Kryss drives av <strong>Espen Bore Hollund</strong>. Appen bygger på fri kildekode fra <a href="https://github.com/kjetil-salo/enkel-ao" rel="noopener" style="color: var(--accent); text-decoration: none;">Kjetil Salomonsen</a>.</p>
         <p style="font-size: 0.88rem; margin-top: 12px;">Kontakt: <a href="mailto:kontakt@example.invalid" style="color: var(--accent); text-decoration: none;">kontakt@example.invalid</a></p>
+        <p class="vipps-line"><span>Støtt Kryss: Spander en kaffe via Vipps <strong>99439149</strong></span><button type="button" class="vipps-copy-btn" data-vipps-copy="99439149">Kopier Vipps-nr.</button><span class="vipps-copy-status" role="status" aria-live="polite"></span></p>
       </div>
       <footer style="text-align:center;color:#888;font-size:0.9em;padding:12px 0;opacity:0.7;">
         Versjon <span id="version"></span> · <a href="/changelog.html" style="color:var(--accent);text-decoration:none;">Endringslogg</a> · <a href="/vilkar.html" style="color:var(--accent);text-decoration:none;">Vilkår og personvern</a> · © 2026 Espen Bore Hollund
@@ -1636,6 +1679,7 @@
         <h2>Om appen</h2>
         <p>Kryss vert driven av <strong>Espen Bore Hollund</strong>. Appen byggjer på fri kjeldekode frå <a href="https://github.com/kjetil-salo/enkel-ao" rel="noopener" style="color: var(--accent); text-decoration: none;">Kjetil Salomonsen</a>.</p>
         <p style="font-size: 0.88rem; margin-top: 12px;">Kontakt: <a href="mailto:kontakt@example.invalid" style="color: var(--accent); text-decoration: none;">kontakt@example.invalid</a></p>
+        <p class="vipps-line"><span>Støtt Kryss: Spander ein kaffi via Vipps <strong>99439149</strong></span><button type="button" class="vipps-copy-btn" data-vipps-copy="99439149">Kopier Vipps-nr.</button><span class="vipps-copy-status" role="status" aria-live="polite"></span></p>
     </template>
     <script>
       if (typeof window.__isNynorsk === 'function' && window.__isNynorsk()) {
@@ -1651,6 +1695,59 @@
           }
         }
       }
+
+      // Kopierer Vipps-nummeret til utklippstavla med reserveveg for eldre nettlesarar.
+      function kopierVippsTekst(tekst) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          return navigator.clipboard.writeText(tekst).then(
+            function () { return true; },
+            function () { return kopierMedTextarea(tekst); }
+          );
+        }
+        return Promise.resolve(kopierMedTextarea(tekst));
+      }
+
+      function kopierMedTextarea(tekst) {
+        var felt = document.createElement('textarea');
+        felt.value = tekst;
+        felt.setAttribute('readonly', '');
+        felt.style.position = 'fixed';
+        felt.style.top = '-1000px';
+        felt.style.opacity = '0';
+        document.body.appendChild(felt);
+        felt.focus();
+        felt.select();
+        var ok = false;
+        try {
+          ok = document.execCommand('copy');
+        } catch (_err) {
+          ok = false;
+        } finally {
+          document.body.removeChild(felt);
+        }
+        return ok;
+      }
+
+      (document.querySelector('.card') || document).addEventListener('click', function (ev) {
+        var knapp = ev.target && ev.target.closest ? ev.target.closest('[data-vipps-copy]') : null;
+        if (!knapp) return;
+        var nummer = knapp.getAttribute('data-vipps-copy') || '99439149';
+        kopierVippsTekst(nummer).then(function (ok) {
+          var status = knapp.parentElement ? knapp.parentElement.querySelector('.vipps-copy-status') : null;
+          if (knapp._vippsTimer) clearTimeout(knapp._vippsTimer);
+          if (ok) {
+            knapp.classList.add('is-copied');
+            if (status) status.textContent = 'Kopiert!';
+          } else if (status) {
+            var erNn = typeof window.__isNynorsk === 'function' && window.__isNynorsk();
+            status.textContent = erNn ? 'Klarte ikkje kopiera' : 'Kunne ikke kopiere';
+          }
+          knapp._vippsTimer = setTimeout(function () {
+            knapp.classList.remove('is-copied');
+            if (status) status.textContent = '';
+          }, 2200);
+        });
+      });
     </script>
     <script type="module">
       import { VERSION } from './js/version.js';
