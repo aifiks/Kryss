@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.35.1] - 2026-12-22
+### Retta
+- **Fullskjermkart offline (ERR_FAILED):** Service workeren brukar no ignoreVary: true og rein url.pathname i cache-oppslag (hindrar bom når serveren sender Vary: Accept-Encoding) og fjernar redirected-flagget frå omdirigerte navigasjonssvar (utan content-encoding/content-length) så /map.html opnar stabilt utan nett.
+
 ## [0.35.0] - 2026-12-22
 ### Lagt til
 - **Bakgrunnssjekk og push av lokalitetar:** Serveren sjekkar AO i bakgrunnen med 15 minutt avkjøling per kartrute (kan slås av med LOKALITET_BAKGRUNNSSJEKK=0) og pushar nye eller endra offentlege lokalitetar til både fullskjermkartet og minikartet via SSE (/api/ao-sites-stream).

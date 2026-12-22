@@ -2,7 +2,7 @@
  * Service Worker for Kryss (PWA app-shell og kartflis-cache).
  */
 
-const CACHE_NAME = 'kryss-v506';
+const CACHE_NAME = 'kryss-v507';
 const MAP_TILE_CACHE_NAME = 'kryss-kartverket-tiles-v1';
 const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
 const WHISPER_RUNTIME_CACHE_NAME = 'kryss-whisper-runtime-v1';
@@ -236,7 +236,8 @@ typeof asset === 'string' && !asset.includes('?') && isI18nPath(asset)
 ? `${asset}?_sw=${encodeURIComponent(CACHE_NAME)}`
 : asset;
 const resp = await fetchAssetWithTimeout(fetchUrl, timeoutMs);
-await cache.put(asset, resp);
+const cleanResp = resp && resp.redirected ? await cleanRedirectedResponse(resp) : resp;
+await cache.put(asset, cleanResp);
 }),
 );
 if (results.some((r) => r.status === 'rejected')) {
@@ -254,7 +255,7 @@ try {
 // forhåndslastingen over. Hvis cachen er tom, må vi forhåndslaste app-skallet.
 const modeCache = await caches.open(MAP_TILE_CACHE_NAME);
 const appCache = await caches.open(CACHE_NAME);
-const hasIndex = Boolean(await appCache.match('/index.html'));
+const hasIndex = Boolean(await appCache.match('/index.html', { ignoreVary: true }));
 if ((await resolveSwNetworkMode(modeCache)) === 'offline' && hasIndex) {
 await self.skipWaiting();
 return;
@@ -531,19 +532,53 @@ throw err;
 }
 
 /**
+ * Fjern `redirected`-flagget frå eit svar før det blir levert til ei navigasjon
+ * (ellers avviser Chromium svaret med ERR_FAILED fordi `redirect` er 'manual').
+ * @param {Response} response
+ * @returns {Promise<Response>}
+ */
+async function cleanRedirectedResponse(response) {
+if (!response || !response.redirected) return response;
+try {
+const body = await response.clone().arrayBuffer();
+const headers = new Headers(response.headers);
+headers.delete('content-encoding');
+headers.delete('content-length');
+return new Response(body, {
+status: response.status,
+statusText: response.statusText,
+headers,
+});
+} catch {
+return response;
+}
+}
+
+/**
  * Slå opp en app-shell-forespørsel i mellomlageret (med fallback til forsiden ved navigasjon).
+ * `ignoreVary: true` sikrar treff sjølv om serveren sender `Vary: Accept-Encoding` og
+ * nettlesaren har anna `Accept-Encoding` ved navigasjon enn ved installasjon.
  * @returns {Promise<Response|null>}
  */
 async function matchAppShell(cache, request) {
 if (!cache) return null;
 try {
+const url = new URL(request.url);
+const matchOpts = { ignoreSearch: true, ignoreVary: true };
 const cached =
-(await cache.match(request)) ||
-(await cache.match(request, { ignoreSearch: true })) ||
-(await cache.match(request.url));
-if (cached) return cached;
+(await cache.match(request, { ignoreVary: true })) ||
+(await cache.match(request, matchOpts)) ||
+(await cache.match(url.pathname, matchOpts)) ||
+(await cache.match(request.url, matchOpts));
+if (cached) {
+return request.mode === 'navigate' ? await cleanRedirectedResponse(cached) : cached;
+}
 if (request.mode === 'navigate') {
-return (await cache.match('/')) || (await cache.match('/index.html')) || null;
+const fallback =
+(await cache.match('/', matchOpts)) ||
+(await cache.match('/index.html', matchOpts)) ||
+null;
+return fallback ? await cleanRedirectedResponse(fallback) : null;
 }
 } catch {
 // Ignorer oppslagsfeil
@@ -578,7 +613,7 @@ const isDevHost =
   url.hostname.startsWith('ais-pre-');
 if (!isReloadRequest && cache && !isDevHost && !isI18nAsset && request.mode !== 'navigate' && /^\?v=v?\d+\.\d+\.\d+$/.test(url.search) &&
     (/^\/js\/.+\.js$/.test(url.pathname) || url.pathname === '/style.css' || /^\/css\/.+\.css$/.test(url.pathname))) {
-const cached = await cache.match(request).catch(() => null);
+const cached = await cache.match(request, { ignoreVary: true }).catch(() => null);
 if (cached) return cached;
 }
 
@@ -605,7 +640,7 @@ return new Response('', { status: 504, statusText: 'Offline Mode (Strict Cache O
 // Stale-While-Revalidate for store, sjeldan endra /data/*-filer i hybrid-modus:
 // lever cacha artsliste straks og forny ho i bakgrunnen utan å blokkera brukaren.
 if (!isReloadRequest && mode === 'hybrid' && cache && url.pathname.startsWith('/data/')) {
-const cachedData = await cache.match(request).catch(() => null);
+const cachedData = await cache.match(request, { ignoreVary: true }).catch(() => null);
 if (cachedData) {
 const refreshPromise = fetchWithTimeout(
 request,
@@ -636,23 +671,26 @@ request,
 { cache: isReloadRequest ? 'reload' : 'no-cache' },
 fetchTimeoutMs,
 );
-if (cache && !isReloadRequest && !forceClearing && netResponse && netResponse.ok) {
+const safeResponse = request.mode === 'navigate' && netResponse && netResponse.redirected
+? await cleanRedirectedResponse(netResponse)
+: netResponse;
+if (cache && !isReloadRequest && !forceClearing && safeResponse && safeResponse.ok) {
 try {
 await cache.put(
 request,
-typeof netResponse.clone === 'function' ? netResponse.clone() : netResponse,
+typeof safeResponse.clone === 'function' ? safeResponse.clone() : safeResponse,
 );
 if (isI18nAsset && url.search) {
 await cache.put(
 url.pathname,
-typeof netResponse.clone === 'function' ? netResponse.clone() : netResponse,
+typeof safeResponse.clone === 'function' ? safeResponse.clone() : safeResponse,
 );
 }
 } catch {
 // Ignorer lagringsfeil
 }
 }
-return netResponse;
+return safeResponse;
 } catch (err) {
 const cached = await matchAppShell(cache, request);
 if (cached) return cached;
@@ -714,9 +752,9 @@ if (mode === 'offline') {
 try {
 const cached =
 cache &&
-((await cache.match(request)) ||
-(await cache.match(request, { ignoreSearch: true })) ||
-(await cache.match(request.url)));
+((await cache.match(request, { ignoreVary: true })) ||
+(await cache.match(request, { ignoreSearch: true, ignoreVary: true })) ||
+(await cache.match(request.url, { ignoreVary: true })));
 if (cached) return cached;
 } catch {
 // Ignorer oppslagsfeil
@@ -751,9 +789,9 @@ return netResponse;
 try {
 const cached =
 cache &&
-((await cache.match(request)) ||
-(await cache.match(request, { ignoreSearch: true })) ||
-(await cache.match(request.url)));
+((await cache.match(request, { ignoreVary: true })) ||
+(await cache.match(request, { ignoreSearch: true, ignoreVary: true })) ||
+(await cache.match(request.url, { ignoreVary: true })));
 if (cached) return cached;
 } catch {
 // Ignorer

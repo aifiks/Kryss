@@ -186,6 +186,17 @@
 
         <div class="version">
           <div class="version-header">
+            <span class="version-number">0.35.1</span>
+            <span class="version-date">2026-12-22</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li><strong>Fullskjermkart offline (ERR_FAILED):</strong> Service workeren brukar no ignoreVary: true og rein url.pathname i cache-oppslag (hindrar bom når serveren sender Vary: Accept-Encoding) og fjernar redirected-flagget frå omdirigerte navigasjonssvar (utan content-encoding/content-length) så /map.html opnar stabilt utan nett.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
             <span class="version-number">0.35.0</span>
             <span class="version-date">2026-12-22</span>
           </div>

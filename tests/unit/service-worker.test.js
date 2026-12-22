@@ -11,7 +11,7 @@ function worker(fetchMock = vi.fn()) {
   const handlers = {};
   const context = vm.createContext({
     self: { addEventListener: (name, fn) => { handlers[name] = fn; }, location: { origin: 'https://example.test' }, skipWaiting: vi.fn(), clients: { claim: vi.fn() } },
-    caches: cachesMock, Response, URL, fetch: fetchMock,
+    caches: cachesMock, Response, Headers, URL, fetch: fetchMock,
   });
   vm.runInContext(source, context);
   return { context, handlers };
@@ -425,3 +425,101 @@ it('fell tilbake til cache etter 1,5 s i hybrid-modus når app-shell heng i felt
   expect(await resp.text()).toBe('cacha main');
 });
 
+it('opnar /map.html (med query) offline sjølv om cachen har Vary: Accept-Encoding', async () => {
+  await syncNetworkModeToServiceWorker('offline');
+  const seenOpts = [];
+  const baseOpen = cachesMock.open;
+  cachesMock.open = async (name) => {
+    const store = await baseOpen(name);
+    const origMatch = store.match;
+    return {
+      ...store,
+      match: async (key, opts) => {
+        seenOpts.push({ key: typeof key === 'string' ? key : key?.url, opts });
+        // Simuler nettlesaren si Vary-sjekk: avvis oppslag utan ignoreVary når lagra svar har Vary
+        const hit = await origMatch(key, opts);
+        if (hit && hit.headers.get('Vary') && !(opts && opts.ignoreVary)) {
+          return undefined;
+        }
+        return hit;
+      },
+    };
+  };
+
+  const fetchMock = vi.fn(async () => { throw new TypeError('Offline'); });
+  const { context } = worker(fetchMock);
+  const appCache = await cachesMock.open(vm.runInContext('CACHE_NAME', context));
+  await appCache.put('/map.html', new Response('<!doctype html><title>Kart</title>', {
+    status: 200,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', Vary: 'Accept-Encoding' },
+  }));
+
+  const navReq = {
+    url: 'https://example.test/map.html?mode=private&returnTo=%2Fartsobservasjoner.html',
+    method: 'GET',
+    mode: 'navigate',
+    cache: 'default',
+  };
+  const resp = await context.handleAppShellFetch(navReq);
+  expect(resp.status).toBe(200);
+  expect(await resp.text()).toContain('<title>Kart</title>');
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(seenOpts.some((c) => c.key === '/map.html' && c.opts?.ignoreVary && c.opts?.ignoreSearch)).toBe(true);
+});
+
+it('fjernar redirected-flagget frå cacha navigasjonssvar for /map.html så Chromium ikkje gir ERR_FAILED', async () => {
+  await syncNetworkModeToServiceWorker('offline');
+  const fetchMock = vi.fn(async () => { throw new TypeError('Offline'); });
+  const { context } = worker(fetchMock);
+  const appCache = await cachesMock.open(vm.runInContext('CACHE_NAME', context));
+  const rawResp = new Response('<!doctype html><title>Kart</title>', {
+    status: 200,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Encoding': 'gzip' },
+  });
+  Object.defineProperty(rawResp, 'redirected', { value: true });
+  const makeRedirectedClone = () => {
+    const c = rawResp.clone();
+    Object.defineProperty(c, 'redirected', { value: true });
+    const origClone = c.clone.bind(c);
+    c.clone = () => {
+      const c2 = origClone();
+      Object.defineProperty(c2, 'redirected', { value: true });
+      return c2;
+    };
+    return c;
+  };
+  await appCache.put('/map.html', { clone: makeRedirectedClone });
+
+  const navReq = {
+    url: 'https://example.test/map.html',
+    method: 'GET',
+    mode: 'navigate',
+    cache: 'default',
+  };
+  const resp = await context.handleAppShellFetch(navReq);
+  expect(resp.redirected).toBe(false);
+  expect(resp.headers.get('content-encoding')).toBeNull();
+  expect(resp.status).toBe(200);
+  expect(await resp.text()).toContain('<title>Kart</title>');
+});
+
+it('fell tilbake til cacha /map.html i hybrid-modus når nettverket feilar', async () => {
+  await syncNetworkModeToServiceWorker('hybrid');
+  const fetchMock = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
+  const { context } = worker(fetchMock);
+  const appCache = await cachesMock.open(vm.runInContext('CACHE_NAME', context));
+  await appCache.put('/map.html', new Response('<!doctype html><title>Kart offline</title>', {
+    status: 200,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', Vary: 'Accept-Encoding' },
+  }));
+
+  const navReq = {
+    url: 'https://example.test/map.html?mode=funn',
+    method: 'GET',
+    mode: 'navigate',
+    cache: 'default',
+  };
+  const resp = await context.handleAppShellFetch(navReq);
+  expect(resp.status).toBe(200);
+  expect(await resp.text()).toContain('Kart offline');
+});
