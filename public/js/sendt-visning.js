@@ -123,7 +123,7 @@ export function finnFunnVarselDetalj(funn, opts = {}) {
     };
   }
 
-  // 2. Fersk lokal AO-cache
+  // 2. Fersk lokal AO-cache (inkludert negativt svar: AO stadfesta ingen varsel/info)
   if (cached && !cached.isStale && cachedNorm) {
     if (cachedNorm.warning) {
       return lagAvCache(
@@ -135,6 +135,7 @@ export function finnFunnVarselDetalj(funn, opts = {}) {
     if (cachedNorm.information) {
       return lagAvCache('scarce', cachedNorm.information, scarceFallback);
     }
+    return null;
   }
 
   // 3. Hordaland-reglar for fugl (respekterer «Vanlig» → null utan nasjonal fallback)

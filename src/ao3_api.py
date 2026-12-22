@@ -855,6 +855,30 @@ def sjekk_ao3_sjeldenhet(ao3_cookies, taxon_id, site_id, date_str, location_db=N
     return {'warning': _slaa_saman(advarslar), 'information': _slaa_saman(info), 'via': 'ao3'}
 
 
+def _omrade_namn(verdi):
+    if isinstance(verdi, dict):
+        return str(verdi.get('name') or verdi.get('municipalityName') or verdi.get('countyName') or '').strip()
+    return str(verdi or '').strip()
+
+
+def _omrade_fra_ao3_site(lok, rad=None):
+    lok = lok if isinstance(lok, dict) else {}
+    rad = rad if isinstance(rad, dict) else {}
+    kommune = (
+        _omrade_namn(lok.get('municipalityName'))
+        or _omrade_namn(lok.get('municipality'))
+        or _omrade_namn(rad.get('municipalityName'))
+        or _omrade_namn(rad.get('municipality'))
+    )
+    fylke = (
+        _omrade_namn(lok.get('countyName'))
+        or _omrade_namn(lok.get('county'))
+        or _omrade_namn(rad.get('countyName'))
+        or _omrade_namn(rad.get('county'))
+    )
+    return kommune, fylke
+
+
 def _formater_sok_rad(rad, ao3_user_id):
     sid = gyldig_positiv_id(rad.get('sightingId'))
     takson = rad.get('taxon') or {}
@@ -868,8 +892,7 @@ def _formater_sok_rad(rad, ao3_user_id):
     rep_id = gyldig_positiv_id(rapportor.get('id'))
     er_rap = bool(rep_id and rep_id == ao3_user_id and not rad.get('notEditable'))
     er_obs = any(gyldig_positiv_id(o.get('id')) == ao3_user_id for o in observatorar if isinstance(o, dict))
-    kommune = str(lok.get('municipalityName') or lok.get('municipality') or rad.get('municipalityName') or '').strip()
-    fylke = str(lok.get('countyName') or lok.get('county') or rad.get('countyName') or '').strip()
+    kommune, fylke = _omrade_fra_ao3_site(lok, rad)
     return {
         'sightingId': sid,
         'taxonId': takson.get('id'),
@@ -1635,6 +1658,7 @@ def hent_ao3_funn_antall(ao3_cookies, sighting_ids, maks_funn=_MAKS_ANTALL_FUNN)
         return {'quantities': {}, 'via': 'ao3'}
 
     antall = {}
+    omrade = {}
     try:
         with _klient(ao3_cookies, timeout=15) as klient:
             def _hent_eitt(sid):
@@ -1650,16 +1674,22 @@ def hent_ao3_funn_antall(ao3_cookies, sighting_ids, maks_funn=_MAKS_ANTALL_FUNN)
                 if not isinstance(detalj, dict):
                     return None
                 q = detalj.get('quantity')
-                if q is None or isinstance(q, bool):
-                    return (str(sid), '')
-                return (str(sid), str(q).strip())
+                q_str = '' if (q is None or isinstance(q, bool)) else str(q).strip()
+                kommune, fylke = _omrade_fra_ao3_site(detalj.get('site'), detalj)
+                return (str(sid), q_str, kommune, fylke)
 
             arbeidarar = min(4, len(ids))
             with ThreadPoolExecutor(max_workers=arbeidarar) as pool:
                 for resultat in pool.map(_hent_eitt, ids):
                     if resultat is not None:
-                        antall[resultat[0]] = resultat[1]
-        return {'quantities': antall, 'via': 'ao3'}
+                        sid_str, q_str, kommune, fylke = resultat
+                        antall[sid_str] = q_str
+                        if kommune or fylke:
+                            omrade[sid_str] = {'municipality': kommune, 'county': fylke}
+        ut = {'quantities': antall, 'via': 'ao3'}
+        if omrade:
+            ut['areas'] = omrade
+        return ut
     except Ao3SessionExpired:
         return {'quantities': {}, 'needsLogin': True}
     except Exception as exc:

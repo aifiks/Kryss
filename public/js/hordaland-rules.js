@@ -248,6 +248,18 @@ export function lookupHordalandRule(taxonOrItem, dateStr = null, municipalityNam
     ? munMatches
     : active.filter((r) => isCountyWideRule(r));
 
+  if (candidates.length === 0) {
+    // Ingen rein fylkesregel og inga kommunetreff (t.d. ukjend kommune for
+    // artar som er «Vanlig» i enkelte kommunar og «Sparsom» i andre, som
+    // pilfink, toppskarv og skjærpiplerke): berre bruk reglane viss alle aktive
+    // reglar er samde om same varselnivå — elles unngår me falske varsel.
+    if (active.length === 1) {
+      return { rule: active[0], taxon: entry };
+    }
+    const levels = new Set(active.map((r) => classifyHordalandRule(r)));
+    if (levels.size !== 1) return null;
+  }
+
   const pool = candidates.length > 0 ? candidates : active;
   let best = pool[0];
   let bestRank = ruleStrictnessRank(best);
@@ -345,8 +357,9 @@ export function resolveHordalandSiteContext(state) {
 
   if (areas) {
     const areaTokens = splitAreaTokens(areas);
-    if (areaTokens.some((tok) => tok === 'hordaland' || HORDALAND_MUNICIPALITIES.has(tok))) {
-      return { inHordaland: true, municipality };
+    const matchedMun = areaTokens.find((tok) => HORDALAND_MUNICIPALITIES.has(tok)) || null;
+    if (matchedMun || areaTokens.includes('hordaland')) {
+      return { inHordaland: true, municipality: municipality || matchedMun };
     }
   }
 

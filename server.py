@@ -2006,7 +2006,7 @@ class Handler(SimpleHTTPRequestHandler):
             return
         mangler = [
             f.get('siteId') for f in sightings
-            if isinstance(f, dict) and f.get('siteId') and not (f.get('municipality') or f.get('county'))
+            if isinstance(f, dict) and f.get('siteId') and not (f.get('municipality') and f.get('county'))
         ]
         if not mangler:
             return

@@ -103,6 +103,54 @@ describe('sendt-visning: blå i og gul trekant på Tidlegare sende', () => {
       speciesGroupId: 8,
       antallFunn: 5,
     })).toBeNull();
+
+    // Pilfink (4400): Vanlig på Bømlo, Sparsom i Bergen — skal ikkje gi blå i på Bømlo
+    // eller når kommune manglar i Hordaland
+    setHordalandRulesForTest({
+      '4400': {
+        name: 'pilfink',
+        sci: 'Passer montanus',
+        rules: [
+          { state: 'Sparsom(t)', warning: '20', area: 'Hordaland, Askøy, Bergen, Stord' },
+          { state: 'Vanlig', area: 'Bømlo, Etne' },
+        ],
+      },
+    });
+    expect(finnFunnVarselMerke({
+      taxonId: 4400,
+      municipality: 'Bømlo',
+      county: 'Vestland',
+      date: '2026-12-22',
+      speciesGroupId: 8,
+      antallFunn: 237855,
+    })).toBeNull();
+    expect(finnFunnVarselMerke({
+      taxonId: 4400,
+      municipality: '',
+      county: 'Hordaland',
+      date: '2026-12-22',
+      speciesGroupId: 8,
+      antallFunn: 237855,
+    })).toBeNull();
+    expect(finnFunnVarselMerke({
+      taxonId: 4400,
+      municipality: 'Bergen',
+      county: 'Vestland',
+      date: '2026-12-22',
+      speciesGroupId: 8,
+      antallFunn: 237855,
+    })?.level).toBe('scarce');
+
+    // Fersk negativ AO-cache (ingen warning/info) skal overstyra statiske Hordaland-reglar
+    setCachedRarity(4400, 777, '2026-12-22', null, null, null);
+    expect(finnFunnVarselMerke({
+      taxonId: 4400,
+      siteId: 777,
+      municipality: 'Bergen',
+      county: 'Vestland',
+      date: '2026-12-22',
+      speciesGroupId: 8,
+    })).toBeNull();
   });
 
   it('fell tilbake til nasjonal sjeldanheitsgruppe på fugl når antallFunn finst', () => {
