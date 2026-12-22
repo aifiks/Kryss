@@ -62,7 +62,7 @@ describe('Cloudflare Pages proxy (functions/_proxy.js)', () => {
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [malUrl, init] = fetchSpy.mock.calls[0];
-    expect(malUrl).toBe('https://api.kryss.ifix.no/api/species?search=meis');
+    expect(malUrl).toBe('https://kryss-api.ifix.no/api/species?search=meis');
     expect(init.method).toBe('GET');
     expect(init.redirect).toBe('manual');
     expect(init.headers.get('x-forwarded-host')).toBe('kryss.ifix.no');
@@ -82,7 +82,7 @@ describe('Cloudflare Pages proxy (functions/_proxy.js)', () => {
       headers: { Origin: 'https://kryss.ifix.no' },
       body: '{}',
     });
-    await onRequest({ request: sameOriginReq, env: { API_ORIGIN: 'https://api.kryss.ifix.no' } });
+    await onRequest({ request: sameOriginReq, env: { API_ORIGIN: 'https://kryss-api.ifix.no' } });
     expect(fetchSpy.mock.calls[0][1].headers.get('origin')).toBeNull();
 
     const crossOriginReq = new Request('https://kryss.ifix.no/api/arbeidsliste-overforing/innlogging', {

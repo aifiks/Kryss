@@ -1,5 +1,10 @@
 # Endringslogg – Kryss
 
+## [0.34.2] - 2026-12-22
+### Endra
+- **Cloudflare Pages-proxy:** Standardverdien for API_ORIGIN er endra frå api.kryss.ifix.no til kryss-api.ifix.no.
+- **Brukarvilkår:** Oppdatert omtalen av Cloudflare til å nemna Cloudflare Pages og API-kall gjennom Cloudflare (bokmål og nynorsk).
+
 ## [0.34.1] - 2026-12-22
 ### Lagt til
 - **Cloudflare Pages-proxy:** Lagt til Pages Functions for å vidaresenda /api/*, /d/*, /s/* og /health til api.kryss.ifix.no (kan overstyrast med API_ORIGIN), og public/_headers for å hindra utdatert mellomlagring av service workeren.

@@ -2,14 +2,14 @@
  * Felles proxy-funksjon for Cloudflare Pages Functions.
  *
  * Vidaresender /api/*, /d/*, /s/* og /health frå Pages (t.d. kryss.ifix.no)
- * til Python-backenden (standard: https://api.kryss.ifix.no), slik at
+ * til Python-backenden (standard: https://kryss-api.ifix.no), slik at
  * frontenden held seg på same opphav og kan bruka relative kall utan CORS-trøbbel.
  *
  * Valfritt miljøoppsett i Cloudflare Pages:
- *   API_ORIGIN=https://api.kryss.ifix.no  (eller staging-URL)
+ *   API_ORIGIN=https://kryss-api.ifix.no  (eller staging-URL)
  */
 
-const STANDARD_API_ORIGIN = 'https://api.kryss.ifix.no';
+const STANDARD_API_ORIGIN = 'https://kryss-api.ifix.no';
 
 const HOP_BY_HOP_HEADERS = [
   'connection',
