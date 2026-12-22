@@ -176,15 +176,15 @@
                  mobil-skjulingen under (header-actions > a) fordi dette er
                  nøyaktig den typen hint som skal synes i felt, ikke gjemmes
                  bak ⋯-menyen. -->
-            <a href="/artsobservasjoner.html#ao-messages-section" id="ao-mail-link" class="header-mail-link" style="display:none;color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; transition: all 0.2s; align-items: center;" title="Meldinger fra Artsobservasjoner" aria-label="Meldinger fra Artsobservasjoner" data-i18n-attr="title:index.mail_link_title,aria-label:index.mail_link_title" onmouseover="this.style.color='var(--accent)'; this.style.background='var(--accent-soft)'" onmouseout="this.style.color='var(--muted)'; this.style.background='transparent'">✉️<span id="ao-mail-badge-count" class="header-mail-badge"></span></a>
+            <a href="/artsobservasjoner.html#ao-messages-section" id="ao-mail-link" class="header-mail-link" style="display:none;color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; transition: all 0.2s; align-items: center;" title="Meldinger fra Artsobservasjoner" aria-label="Meldinger fra Artsobservasjoner" data-i18n-attr="title:index.mail_link_title,aria-label:index.mail_link_title" onmouseover="this.style.color='var(--accent)'; this.style.background='var(--accent-soft)'" onmouseout="this.style.color='var(--muted)'; this.style.background='transparent'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 7L2 7"/></svg><span id="ao-mail-badge-count" class="header-mail-badge"></span></a>
             <button type="button" class="species-group-toggle is-bird" id="species-group-trigger" aria-pressed="false" aria-label="Artsgruppe: Fugl. Trykk for å bytte artsgruppe." title="Artsgruppe: Fugl – trykk for å bytte artsgruppe"><span id="species-group-icon" class="species-group-icon is-flipped" aria-hidden="true">🦉</span></button>
             <!-- Varsler fikk eget ikon fordi siden ellers bare var å finne under
-                 Innstillinger og Hjelp, og ingen lette der. Står foran 📖/⚙️ og
-                 er, som ✉️, unntatt mobil-skjulingen. Blir raden for smal, flytter
+                 Innstillinger og Hjelp, og ingen lette der. Står foran Hjelp/Innstillinger og
+                 er, som meldingsikonet, unntatt mobil-skjulingen. Blir raden for smal, flytter
                  header-plass.js den inn i ⋯-menyen (trinn 3) før nettverksordet går. -->
-            <a href="/varsler.html" id="varsler-header-btn" aria-label="Varsler er av – trykk for å slå på" style="color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; transition: all 0.2s; display: flex; align-items: center;" title="Varsler er av – trykk for å slå på" onmouseover="this.style.color='var(--accent)'; this.style.background='var(--accent-soft)'" onmouseout="this.style.color='var(--muted)'; this.style.background='transparent'">🔕</a>
-            <a href="/help.html" aria-label="Hjelp" data-i18n-attr="aria-label:index.help_link,title:index.help_link" style="color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; transition: all 0.2s; display: flex; align-items: center;" title="Hjelp" onmouseover="this.style.color='var(--accent)'; this.style.background='var(--accent-soft)'" onmouseout="this.style.color='var(--muted)'; this.style.background='transparent'">📖</a>
-            <a href="/settings.html" aria-label="Innstillinger" data-i18n-attr="aria-label:settings.title,title:settings.title" style="color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; transition: all 0.2s; display: flex; align-items: center;" title="Innstillinger" onmouseover="this.style.color='var(--accent)'; this.style.background='var(--accent-soft)'" onmouseout="this.style.color='var(--muted)'; this.style.background='transparent'">⚙️</a>
+            <a href="/varsler.html" id="varsler-header-btn" aria-label="Varsler er av – trykk for å slå på" style="color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; transition: all 0.2s; display: flex; align-items: center;" title="Varsler er av – trykk for å slå på" onmouseover="this.style.color='var(--accent)'; this.style.background='var(--accent-soft)'" onmouseout="this.style.color='var(--muted)'; this.style.background='transparent'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.33-5"/><line x1="1" y1="1" x2="23" y2="23"/></svg></a>
+            <a href="/help.html" aria-label="Hjelp" data-i18n-attr="aria-label:index.help_link,title:index.help_link" style="color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; transition: all 0.2s; display: flex; align-items: center;" title="Hjelp" onmouseover="this.style.color='var(--accent)'; this.style.background='var(--accent-soft)'" onmouseout="this.style.color='var(--muted)'; this.style.background='transparent'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></a>
+            <a href="/settings.html" aria-label="Innstillinger" data-i18n-attr="aria-label:settings.title,title:settings.title" style="color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; transition: all 0.2s; display: flex; align-items: center;" title="Innstillinger" onmouseover="this.style.color='var(--accent)'; this.style.background='var(--accent-soft)'" onmouseout="this.style.color='var(--muted)'; this.style.background='transparent'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
             <!-- ⋯ står sist i raden, der en overflytsmeny hører hjemme: den
                  samler det som ikke har fått eget ikon, og skal ikke dele
                  ikonrekka i to. På mobil skjules ikonlenkene og menyen
@@ -209,9 +209,9 @@
                      id-en beholdes: main.js og inline-scriptet over sperrer den i
                      offline-modus. -->
                 <a href="/fellestur.html" id="fellestur-header-btn" class="alltid-i-meny"><span class="header-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg></span><span data-i18n="main.nav.fellestur">Fellestur</span></a>
-                <a href="/varsler.html" class="varsler-meny-lenke"><span class="header-menu-icon" aria-hidden="true" id="varsler-meny-ikon">🔕</span><span data-i18n="index.varsler_link">Varsler</span></a>
-                <a href="/help.html"><span class="header-menu-icon" aria-hidden="true">📖</span><span data-i18n="index.help_link">Hjelp</span></a>
-                <a href="/settings.html"><span class="header-menu-icon" aria-hidden="true">⚙️</span><span data-i18n="settings.title">Innstillinger</span></a>
+                <a href="/varsler.html" class="varsler-meny-lenke"><span class="header-menu-icon" aria-hidden="true" id="varsler-meny-ikon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.33-5"/><line x1="1" y1="1" x2="23" y2="23"/></svg></span><span data-i18n="index.varsler_link">Varsler</span></a>
+                <a href="/help.html"><span class="header-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span><span data-i18n="index.help_link">Hjelp</span></a>
+                <a href="/settings.html"><span class="header-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span><span data-i18n="settings.title">Innstillinger</span></a>
               </nav>
             </details>
           </div>
@@ -334,8 +334,9 @@
             <span id="loc-text" style="font-size:0.75em;color:var(--muted);line-height:1.2;"></span>
           </div>
           <div id="gps-controls-row" class="row" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:0;">
-            <button class="icon-btn" id="loc-btn" title="Finn AO-lokaliteter nær posisjonen din" data-i18n-attr="title:index.loc.btn_title" style="font-size:0.9em;padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--accent-soft);color:var(--text);transition:all 0.2s;display:flex;align-items:center;gap:4px;height:32px;">
-              <span style="font-size:0.85em;font-weight:500;" data-i18n="index.loc.btn_label">📍 Hent lokasjoner</span>
+            <button class="icon-btn" id="loc-btn" title="Finn AO-lokaliteter nær posisjonen din" data-i18n-attr="title:index.loc.btn_title" style="font-size:0.9em;padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--accent-soft);color:var(--text);transition:all 0.2s;display:flex;align-items:center;gap:6px;height:32px;">
+              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              <span style="font-size:0.85em;font-weight:500;" data-i18n="index.loc.btn_label">Hent lokasjoner</span>
             </button>
             <style>
               #loc-btn {
@@ -359,8 +360,8 @@
                 .row .icon-btn { height:34px !important; }
               }
             </style>
-            <button class="icon-btn" id="loc-map-btn" aria-label="Åpne kart" title="Åpne kart" data-i18n-attr="aria-label:index.map_open,title:index.map_open" style="font-size:1.5em;padding:6px 10px;border:2px solid var(--accent);border-radius:8px;background:var(--accent-soft);color:var(--text);height:38px;min-width:46px;transition:all 0.2s;box-shadow:0 2px 8px rgba(59,130,246,0.10);">🗺️<span id="loc-map-btn-label" style="font-size:0.8rem;font-weight:600;margin-left:6px;vertical-align:middle;">Kart</span></button>
-            <button class="icon-btn" id="create-site-btn" aria-label="Opprett ny AO-lokasjon" title="Opprett ny AO-lokasjon" data-i18n-attr="aria-label:index.create_site.btn_title,title:index.create_site.btn_title" style="font-size:1.3em;padding:6px 10px;border:2px solid var(--accent);border-radius:8px;background:var(--accent-soft);color:var(--text);height:38px;min-width:46px;transition:all 0.2s;display:none;box-shadow:0 2px 8px rgba(59,130,246,0.10);">➕</button>
+            <button class="icon-btn" id="loc-map-btn" aria-label="Åpne kart" title="Åpne kart" data-i18n-attr="aria-label:index.map_open,title:index.map_open" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 10px;border:2px solid var(--accent);border-radius:8px;background:var(--accent-soft);color:var(--text);height:38px;min-width:46px;transition:all 0.2s;box-shadow:0 2px 8px rgba(59,130,246,0.10);"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg><span id="loc-map-btn-label" style="font-size:0.8rem;font-weight:600;">Kart</span></button>
+            <button class="icon-btn" id="create-site-btn" aria-label="Opprett ny AO-lokasjon" title="Opprett ny AO-lokasjon" data-i18n-attr="aria-label:index.create_site.btn_title,title:index.create_site.btn_title" style="display:none;align-items:center;justify-content:center;padding:6px 10px;border:2px solid var(--accent);border-radius:8px;background:var(--accent-soft);color:var(--text);height:38px;min-width:46px;transition:all 0.2s;box-shadow:0 2px 8px rgba(59,130,246,0.10);"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
           </div>
           <div id="radius-row" class="radius-row" style="display:none;">
             <label for="ao-size">Radius</label>
@@ -588,7 +589,7 @@
             </div>
           </div>
           <div class="row" style="margin-top:10px;">
-            <button type="button" class="btn medobs-link" id="medobs-open-btn" data-i18n="index.medobs.modal_heading">👥 Medobservatører</button>
+            <button type="button" class="btn medobs-link ui-inline-ico" id="medobs-open-btn"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span data-i18n="index.medobs.modal_heading">Medobservatører</span></button>
           </div>
 
           <!-- Dato/tid-felt for etterregistreringsmodus (skjult som default) -->
@@ -617,7 +618,7 @@
           <legend>③ Lista di<span id="obs-list-count"></span></legend>
           <div class="obs-list-toolbar" id="obs-list-toolbar" style="display:none;">
             <button type="button" class="obs-map-all-btn" id="show-all-on-map-btn" title="Vis alle lokaliteter med funn på kart" data-i18n-attr="title:observations.show_all_on_map_title">
-              <span aria-hidden="true">🗺️</span>
+              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
               <span data-i18n="observations.show_all_on_map">Vis alle på kart</span>
             </button>
           </div>
@@ -627,7 +628,7 @@
         <fieldset class="section-main section-handlinger">
           <legend>④ Send inn</legend>
           <p id="fellestur-sperre-hint" style="display:none;font-size:0.85em;color:var(--muted);margin:0 0 10px;line-height:1.4;">
-            <span id="fellestur-sperre-before" data-i18n="index.fellestur_sperre.before">👥 Du er på en fellestur — sending til AO gjøres samlet av én person via</span>
+            <span id="fellestur-sperre-before" data-i18n="index.fellestur_sperre.before">Du er på en fellestur — sending til AO gjøres samlet av én person via</span>
             <a id="fellestur-sperre-link" href="/fellestur.html" style="color:var(--accent);" data-i18n="index.fellestur_sperre.link">Fellestur-siden</a>
             <span id="fellestur-sperre-after" data-i18n="index.fellestur_sperre.after">når turen er ferdig, ikke herfra (ellers kan flere sende det samme).</span>
           </p>
@@ -638,7 +639,7 @@
             <div id="ao-direct-row" style="display:none;">
               <div id="ao-queue-hint" style="display:none;margin-bottom:8px;padding:8px 10px;border-radius:8px;font-size:0.82rem;line-height:1.4;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.3);"></div>
               <button class="btn btn-primary-action" id="ao-direct-btn" disabled>
-                <span>📡</span>
+                <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
                 <span data-i18n="index.ao_direct_btn">Publiser på AO</span>
               </button>
               <label style="font-size:0.8em;color:#b0b0b0;display:flex;align-items:center;gap:4px;user-select:none;margin:6px 0 0;" title="Hopper over spørsmålet om å tømme lista, og tømmer den automatisk med en gang sendingen er bekreftet vellykket" data-i18n-attr="title:index.ao_direct_auto_clear_title">
@@ -649,30 +650,30 @@
             </div>
             <!-- CTA for ikke-innloggede: viser at direkte publisering finnes -->
             <a href="/profil.html" class="btn btn-primary-action" id="ao-login-cta" style="display:none;text-decoration:none;">
-              <span>📡</span>
+              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
               <span id="ao-login-cta-text" data-i18n="index.ao_login_cta">Publiser med ett trykk – logg inn</span>
             </a>
             <button class="btn btn-secondary-action" id="copy-open-btn" disabled>
-              <span>📋</span>
+              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
               <span data-i18n="index.copy_open_btn">Kopier &amp; åpne AO-import</span>
             </button>
             <button class="btn btn-secondary-action" id="copy-ao3-btn" disabled>
-              <span>📋</span>
+              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
               <span data-i18n="index.copy_ao3_btn">Kopier &amp; åpne AO3-import</span>
             </button>
             <button class="btn btn-secondary-action" id="share-btn" disabled>
-              <span>🔗</span>
+              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
               <span data-i18n="index.share_btn">Del funnene</span>
             </button>
           </div>
           <div style="margin-top:10px;text-align:center;display:flex;gap:14px;justify-content:center;">
-            <a href="/sendt.html" id="tidligere-sendt-link" style="color:var(--muted);font-size:0.8em;text-decoration:none;" data-i18n="index.sendt_link">📤 Tidligere sendt</a>
-            <a href="/mine-delinger.html" id="mine-delinger-link" style="color:var(--muted);font-size:0.8em;text-decoration:none;" data-i18n="index.delinger_link">🔗 Mine delinger</a>
+            <a href="/sendt.html" id="tidligere-sendt-link" class="ui-inline-ico" style="color:var(--muted);font-size:0.8em;text-decoration:none;"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span data-i18n="index.sendt_link">Tidligere sendt</span></a>
+            <a href="/mine-delinger.html" id="mine-delinger-link" class="ui-inline-ico" style="color:var(--muted);font-size:0.8em;text-decoration:none;"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span data-i18n="index.delinger_link">Mine delinger</span></a>
           </div>
         </fieldset>
         <div style="margin-top:8px;text-align:center;">
           <button class="btn btn-danger-muted" id="clear-btn" disabled style="font-size:0.75em;border:none;background:transparent;color:var(--muted);">
-            <span>🗑️</span>
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
             <span data-i18n="index.clear_btn">Tøm liste</span>
           </button>
         </div>
@@ -687,7 +688,7 @@
       // Versjonert URL: Cloudflare overstyrer origin sin max-age=300 med 4 timer, så
       // en endret /sw.js kan bli liggende i edge-cachen og aldri nå installerte apper.
       // Bruk inline versjon her: /js/version.js kan selv være cachet i gammel versjon.
-      const VERSION = '0.34.2';
+      const VERSION = '0.34.3';
       if ('serviceWorker' in navigator) {
         const hadController = Boolean(navigator.serviceWorker.controller);
         navigator.serviceWorker.register(`/sw.js?v=${VERSION}`, { updateViaCache: 'none' }).catch(() => {});
@@ -710,7 +711,7 @@
         }
       }
     </script>
-    <footer class="footer-credit">Versjon <span id="version"></span>  |  <button type="button" id="force-update-btn" data-i18n="settings.update.btn" style="background:none;border:none;padding:0;font:inherit;font-size:inherit !important;line-height:inherit;color:var(--accent);cursor:pointer;">🔄 Hent nyeste versjon</button>  |  <a href="/om.html" style="color:var(--accent);text-decoration:none;">Om</a>  |  <a href="/changelog.html" style="color:var(--accent);text-decoration:none;">Endringslogg</a>  |  <a href="/feedback.html" data-i18n="index.feedback_link" style="color:var(--accent);text-decoration:none;">Gi tilbakemelding</a>  |  <a href="/vilkar.html" style="color:var(--accent);text-decoration:none;">Vilkår</a>  |  © 2026 Espen Bore Hollund</footer>
+    <footer class="footer-credit">Versjon <span id="version"></span>  |  <button type="button" id="force-update-btn" data-i18n="settings.update.btn" style="background:none;border:none;padding:0;font:inherit;font-size:inherit !important;line-height:inherit;color:var(--accent);cursor:pointer;">Hent nyeste versjon</button>  |  <a href="/om.html" style="color:var(--accent);text-decoration:none;">Om</a>  |  <a href="/changelog.html" style="color:var(--accent);text-decoration:none;">Endringslogg</a>  |  <a href="/feedback.html" data-i18n="index.feedback_link" style="color:var(--accent);text-decoration:none;">Gi tilbakemelding</a>  |  <a href="/vilkar.html" style="color:var(--accent);text-decoration:none;">Vilkår</a>  |  © 2026 Espen Bore Hollund</footer>
     <script type="module" src="/js/force-update.js"></script>
     <script type="module">
       import { VERSION } from '/js/version.js';
@@ -720,7 +721,7 @@
     <!-- Modal: Medobservatører -->
     <div id="medobs-modal" style="display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,0.5);align-items:center;justify-content:center;">
       <div style="background:var(--card-bg);border-radius:12px;padding:20px;max-width:380px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,0.3);max-height:85vh;overflow-y:auto;">
-        <h3 style="margin:0 0 12px 0;font-size:1.1em;" data-i18n="index.medobs.modal_heading">👥 Medobservatører</h3>
+        <h3 class="ui-inline-ico" style="margin:0 0 12px 0;font-size:1.1em;"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span data-i18n="index.medobs.modal_heading">Medobservatører</span></h3>
         <table id="medobs-modal-table" style="width:100%;border-collapse:collapse;table-layout:fixed;">
           <thead>
             <tr>
@@ -846,13 +847,13 @@
                    modul-instansen direkte. -->
               <input type="hidden" id="extra-photo-value" />
               <div style="display:flex;gap:8px;">
-                <button type="button" id="extra-photo-pick-btn" class="btn-ghost" style="flex:1;" data-i18n="index.extra.photo_pick">📷 Velg bilde</button>
-                <button type="button" id="extra-photo-paste-btn" class="btn-ghost skjult" style="flex:1;" data-i18n="index.common.paste">📋 Lim inn</button>
+                <button type="button" id="extra-photo-pick-btn" class="btn-ghost ui-inline-ico" style="flex:1;justify-content:center;"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span data-i18n="index.extra.photo_pick">Velg bilde</span></button>
+                <button type="button" id="extra-photo-paste-btn" class="btn-ghost skjult ui-inline-ico" style="flex:1;justify-content:center;"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg><span data-i18n="index.common.paste">Lim inn</span></button>
               </div>
               <div id="extra-photo-preview-wrap" style="display:none;margin-top:8px;">
                 <img id="extra-photo-preview" style="max-width:100%;border-radius:8px;display:block;" alt="Valgt bilde" />
                 <div style="display:flex;gap:8px;margin-top:6px;">
-                  <button type="button" id="extra-photo-edit-btn" class="btn-ghost" style="flex:1;" data-i18n="index.photo_edit_btn">✂️ Beskjær og juster</button>
+                  <button type="button" id="extra-photo-edit-btn" class="btn-ghost ui-inline-ico" style="flex:1;justify-content:center;"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.13 1 6 16a2 2 0 0 0 2 2h15"/><path d="M1 6.13 16 6a2 2 0 0 1 2 2v15"/></svg><span data-i18n="index.photo_edit_btn">Beskjær og juster</span></button>
                   <button type="button" id="extra-photo-remove-btn" class="btn-ghost" data-i18n="index.extra.photo_remove">Fjern bilde</button>
                 </div>
               </div>
@@ -917,7 +918,7 @@
                 title="Hent nærliggende lokaliteter fra GPS"
                 aria-label="Hent nærliggende lokaliteter fra GPS"
                 data-i18n-attr="title:index.em.gps_title,aria-label:index.em.gps_title"
-              >📍</button>
+              ><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></button>
               <button
                 type="button"
                 id="em-place-map-btn"
@@ -925,7 +926,7 @@
                 title="Velg lokalitet fra kart"
                 aria-label="Velg lokalitet fra kart"
                 data-i18n-attr="title:observations.group_edit.map_title,aria-label:observations.group_edit.map_title"
-              >🗺️</button>
+              ><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg></button>
             </div>
             <div id="em-place-status" class="em-place-status" style="display:none;" aria-live="polite"></div>
             <div id="em-place-gps-dropdown" class="ao-sites-dropdown-list em-place-gps-dropdown" style="display:none;"></div>
@@ -1064,13 +1065,13 @@
           <label style="display:block;color:var(--muted);font-size:0.85em;margin:10px 0 4px 0;" data-i18n="index.extra.photo_label">Bilde</label>
           <input id="em-photo" type="file" accept="image/*" hidden />
           <div style="display:flex;gap:8px;">
-            <button type="button" id="em-photo-pick-btn" class="btn-ghost" style="flex:1;" data-i18n="index.extra.photo_pick">📷 Velg bilde</button>
-            <button type="button" id="em-photo-paste-btn" class="btn-ghost skjult" style="flex:1;" data-i18n="index.common.paste">📋 Lim inn</button>
+            <button type="button" id="em-photo-pick-btn" class="btn-ghost ui-inline-ico" style="flex:1;justify-content:center;"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span data-i18n="index.extra.photo_pick">Velg bilde</span></button>
+            <button type="button" id="em-photo-paste-btn" class="btn-ghost skjult ui-inline-ico" style="flex:1;justify-content:center;"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg><span data-i18n="index.common.paste">Lim inn</span></button>
           </div>
           <div id="em-photo-preview-wrap" style="display:none;margin-top:8px;">
             <img id="em-photo-preview" style="max-width:100%;border-radius:8px;display:block;" alt="Valgt bilde" />
             <div style="display:flex;gap:8px;margin-top:6px;">
-              <button type="button" id="em-photo-edit-btn" class="btn-ghost" style="flex:1;" data-i18n="index.photo_edit_btn">✂️ Beskjær og juster</button>
+              <button type="button" id="em-photo-edit-btn" class="btn-ghost ui-inline-ico" style="flex:1;justify-content:center;"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.13 1 6 16a2 2 0 0 0 2 2h15"/><path d="M1 6.13 16 6a2 2 0 0 1 2 2v15"/></svg><span data-i18n="index.photo_edit_btn">Beskjær og juster</span></button>
               <button type="button" id="em-photo-remove-btn" class="btn-ghost" data-i18n="index.extra.photo_remove">Fjern bilde</button>
             </div>
           </div>

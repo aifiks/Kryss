@@ -33,11 +33,491 @@
     document.documentElement.classList.add('samsung-browser');
   }
 
+  // Fargepalett-tilpassing (ao_color_palette_v1):
+  // Lèt brukaren testa førehandsvalde fargetema eller velja kvar einskild
+  // GUI-farge sjølv for både lyst og mørkt tema, utan FOUC og utan å røra
+  // toppknappane i header (--felt-header-warm*).
+  var PALETTE_KEY = 'ao_color_palette_v1';
+  var DEFAULT_PRESET_ID = 'kryss-default';
+  var PALETTE_FIELDS = [
+    { key: 'canvas', cssVar: '--felt-canvas', group: 'surfaces' },
+    { key: 'surface', cssVar: '--felt-surface', group: 'surfaces' },
+    { key: 'subtle', cssVar: '--felt-subtle', group: 'surfaces' },
+    { key: 'border', cssVar: '--felt-border', group: 'surfaces' },
+    { key: 'borderStrong', cssVar: '--felt-border-strong', group: 'surfaces' },
+    { key: 'ink', cssVar: '--felt-ink', group: 'text' },
+    { key: 'inkSecondary', cssVar: '--felt-ink-secondary', group: 'text' },
+    { key: 'inkMuted', cssVar: '--felt-ink-muted', group: 'text' },
+    { key: 'segTrack', cssVar: '--felt-seg-track', group: 'choices' },
+    { key: 'segActiveBg', cssVar: '--felt-seg-active-bg', group: 'choices' },
+    { key: 'segActiveInk', cssVar: '--felt-seg-active-ink', group: 'choices' },
+    { key: 'segActiveBorder', cssVar: '--felt-seg-active-border', group: 'choices' },
+    { key: 'accent', cssVar: '--felt-warm', group: 'actions' },
+    { key: 'actionBg', cssVar: '--felt-action-bg', group: 'actions' },
+    { key: 'actionInk', cssVar: '--felt-action-ink', group: 'actions' },
+    { key: 'cta', cssVar: '--felt-cta', group: 'actions' },
+    { key: 'ctaInk', cssVar: '--felt-cta-ink', group: 'actions' },
+    { key: 'positive', cssVar: '--felt-positive', group: 'actions' },
+    { key: 'danger', cssVar: '--felt-danger', group: 'actions' },
+  ];
+
+  var BASE_LIGHT = {
+    canvas: '#feffff',
+    surface: '#ffffff',
+    subtle: '#ebebea',
+    border: '#d8d8d6',
+    borderStrong: '#999795',
+    ink: '#141412',
+    inkSecondary: '#2c2a25',
+    inkMuted: '#4a473f',
+    segTrack: '#e5e5e3',
+    segActiveBg: '#feffff',
+    segActiveInk: '#141412',
+    segActiveBorder: '#161614',
+    accent: '#161614',
+    actionBg: '#161614',
+    actionInk: '#ffffff',
+    cta: '#161614',
+    ctaInk: '#ffffff',
+    positive: '#000000',
+    danger: '#b91c1c',
+  };
+
+  var BASE_DARK = {
+    canvas: '#111110',
+    surface: '#1a1a18',
+    subtle: '#242420',
+    border: '#2d2d28',
+    borderStrong: '#46463e',
+    ink: '#f4f3ef',
+    inkSecondary: '#c4c1b7',
+    inkMuted: '#939085',
+    segTrack: '#1e1e1b',
+    segActiveBg: '#2e241d',
+    segActiveInk: '#fb923c',
+    segActiveBorder: '#f97316',
+    accent: '#f97316',
+    actionBg: '#c2410c',
+    actionInk: '#ffffff',
+    cta: '#f4f3ef',
+    ctaInk: '#121210',
+    positive: '#10b981',
+    danger: '#f87171',
+  };
+
+  function mergeObj(base, patch) {
+    var out = {};
+    var k;
+    for (k in base) {
+      if (Object.prototype.hasOwnProperty.call(base, k)) out[k] = base[k];
+    }
+    if (patch) {
+      for (k in patch) {
+        if (Object.prototype.hasOwnProperty.call(patch, k)) out[k] = patch[k];
+      }
+    }
+    return out;
+  }
+
+  var PALETTE_PRESETS = [
+    {
+      id: 'kryss-default',
+      light: mergeObj(BASE_LIGHT, null),
+      dark: mergeObj(BASE_DARK, null),
+    },
+    {
+      id: 'warm-orange',
+      light: mergeObj(BASE_LIGHT, {
+        canvas: '#f3f2ed',
+        subtle: '#eceae3',
+        border: '#d9d6cc',
+        borderStrong: '#b4afa1',
+        segTrack: '#e6e3da',
+        segActiveBg: '#ffffff',
+        segActiveInk: '#c2410c',
+        segActiveBorder: '#c2410c',
+        accent: '#c2410c',
+        actionBg: '#c2410c',
+        actionInk: '#ffffff',
+        positive: '#047857',
+      }),
+      dark: mergeObj(BASE_DARK, null),
+    },
+    {
+      id: 'forest',
+      light: mergeObj(BASE_LIGHT, {
+        canvas: '#f2f4f0',
+        subtle: '#e7ece4',
+        border: '#d3dccf',
+        borderStrong: '#a7b5a1',
+        segTrack: '#e2e9df',
+        segActiveBg: '#ffffff',
+        segActiveInk: '#166534',
+        segActiveBorder: '#166534',
+        accent: '#166534',
+        actionBg: '#166534',
+        actionInk: '#ffffff',
+        positive: '#15803d',
+      }),
+      dark: mergeObj(BASE_DARK, {
+        canvas: '#0f1310',
+        surface: '#171d18',
+        subtle: '#202822',
+        border: '#2b362d',
+        borderStrong: '#435446',
+        segTrack: '#18201a',
+        segActiveBg: '#1d3324',
+        segActiveInk: '#6ee7b7',
+        segActiveBorder: '#34d399',
+        accent: '#34d399',
+        actionBg: '#15803d',
+        actionInk: '#ffffff',
+        positive: '#22c55e',
+      }),
+    },
+    {
+      id: 'fjord',
+      light: mergeObj(BASE_LIGHT, {
+        canvas: '#f1f4f8',
+        subtle: '#e5ebf2',
+        border: '#cfd8e3',
+        borderStrong: '#9fb0c4',
+        segTrack: '#dfe7f0',
+        segActiveBg: '#ffffff',
+        segActiveInk: '#1d4ed8',
+        segActiveBorder: '#1d4ed8',
+        accent: '#1d4ed8',
+        actionBg: '#1d4ed8',
+        actionInk: '#ffffff',
+      }),
+      dark: mergeObj(BASE_DARK, {
+        canvas: '#0e1217',
+        surface: '#161c24',
+        subtle: '#1f2733',
+        border: '#2b3646',
+        borderStrong: '#44556d',
+        segTrack: '#171f29',
+        segActiveBg: '#1b2d45',
+        segActiveInk: '#93c5fd',
+        segActiveBorder: '#60a5fa',
+        accent: '#60a5fa',
+        actionBg: '#2563eb',
+        actionInk: '#ffffff',
+      }),
+    },
+    {
+      id: 'ochre',
+      light: mergeObj(BASE_LIGHT, {
+        canvas: '#f5f2ea',
+        subtle: '#ede7d9',
+        border: '#ddd4c0',
+        borderStrong: '#b8aa8d',
+        segTrack: '#e8e0cf',
+        segActiveBg: '#ffffff',
+        segActiveInk: '#854d0e',
+        segActiveBorder: '#9a5b08',
+        accent: '#9a5b08',
+        actionBg: '#9a5b08',
+        actionInk: '#ffffff',
+      }),
+      dark: mergeObj(BASE_DARK, {
+        canvas: '#13110e',
+        surface: '#1c1915',
+        subtle: '#26221c',
+        border: '#352f26',
+        borderStrong: '#52493b',
+        segTrack: '#211d17',
+        segActiveBg: '#362a18',
+        segActiveInk: '#fbbf24',
+        segActiveBorder: '#f59e0b',
+        accent: '#f59e0b',
+        actionBg: '#b45309',
+        actionInk: '#ffffff',
+      }),
+    },
+    {
+      id: 'slate-ocean',
+      light: mergeObj(BASE_LIGHT, {
+        canvas: '#f0f4f5',
+        subtle: '#e3ebed',
+        border: '#ccd9dc',
+        borderStrong: '#99b0b6',
+        segTrack: '#dce6e9',
+        segActiveBg: '#ffffff',
+        segActiveInk: '#0e7490',
+        segActiveBorder: '#0e7490',
+        accent: '#0e7490',
+        actionBg: '#0e7490',
+        actionInk: '#ffffff',
+      }),
+      dark: mergeObj(BASE_DARK, {
+        canvas: '#0d1316',
+        surface: '#141d21',
+        subtle: '#1c282e',
+        border: '#27373f',
+        borderStrong: '#3e5662',
+        segTrack: '#162126',
+        segActiveBg: '#17313d',
+        segActiveInk: '#7dd3fc',
+        segActiveBorder: '#38bdf8',
+        accent: '#38bdf8',
+        actionBg: '#0e7490',
+        actionInk: '#ffffff',
+      }),
+    },
+    {
+      id: 'heather',
+      light: mergeObj(BASE_LIGHT, {
+        canvas: '#f4f2f6',
+        subtle: '#eae6ef',
+        border: '#d8d1e1',
+        borderStrong: '#b0a5be',
+        segTrack: '#e5e0ec',
+        segActiveBg: '#ffffff',
+        segActiveInk: '#6d28d9',
+        segActiveBorder: '#6d28d9',
+        accent: '#6d28d9',
+        actionBg: '#6d28d9',
+        actionInk: '#ffffff',
+      }),
+      dark: mergeObj(BASE_DARK, {
+        canvas: '#121016',
+        surface: '#1b1821',
+        subtle: '#25212d',
+        border: '#332d3f',
+        borderStrong: '#4f4661',
+        segTrack: '#1f1b27',
+        segActiveBg: '#312345',
+        segActiveInk: '#d8b4fe',
+        segActiveBorder: '#c084fc',
+        accent: '#c084fc',
+        actionBg: '#7c3aed',
+        actionInk: '#ffffff',
+      }),
+    },
+    {
+      id: 'deep-teal',
+      light: mergeObj(BASE_LIGHT, {
+        segTrack: '#e4e7e6',
+        segActiveBg: '#ffffff',
+        segActiveInk: '#0f5c64',
+        segActiveBorder: '#0f5c64',
+        accent: '#0f5c64',
+        actionBg: '#0f5c64',
+        actionInk: '#ffffff',
+      }),
+      dark: mergeObj(BASE_DARK, {
+        segTrack: '#192121',
+        segActiveBg: '#163336',
+        segActiveInk: '#67e8f9',
+        segActiveBorder: '#4db6bd',
+        accent: '#4db6bd',
+        actionBg: '#0f766e',
+        actionInk: '#ffffff',
+      }),
+    },
+    {
+      id: 'monochrome',
+      light: mergeObj(BASE_LIGHT, {
+        canvas: '#f4f4f2',
+        subtle: '#ebebea',
+        border: '#d8d8d6',
+        borderStrong: '#a6a6a3',
+        segTrack: '#e5e5e3',
+        segActiveBg: '#ffffff',
+        segActiveInk: '#141412',
+        segActiveBorder: '#161614',
+        accent: '#161614',
+        actionBg: '#161614',
+        actionInk: '#ffffff',
+      }),
+      dark: mergeObj(BASE_DARK, {
+        canvas: '#101010',
+        surface: '#191919',
+        subtle: '#242424',
+        border: '#303030',
+        borderStrong: '#4b4b4b',
+        segTrack: '#1d1d1d',
+        segActiveBg: '#2e2e2d',
+        segActiveInk: '#f4f3ef',
+        segActiveBorder: '#a6a6a3',
+        accent: '#e7e5e0',
+        actionBg: '#f4f3ef',
+        actionInk: '#121210',
+      }),
+    },
+  ];
+
+  function normalizeHex(val) {
+    if (typeof val !== 'string') return null;
+    var s = val.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(s)) return s.toLowerCase();
+    if (/^#[0-9a-fA-F]{3}$/.test(s)) {
+      return ('#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3]).toLowerCase();
+    }
+    return null;
+  }
+
+  function hexToRgb(hex) {
+    var h = normalizeHex(hex);
+    if (!h) return null;
+    return {
+      r: parseInt(h.slice(1, 3), 16),
+      g: parseInt(h.slice(3, 5), 16),
+      b: parseInt(h.slice(5, 7), 16),
+    };
+  }
+
+  function linearChannel(c) {
+    var v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  }
+
+  function relativeLuminance(hex) {
+    var rgb = hexToRgb(hex);
+    if (!rgb) return null;
+    return 0.2126 * linearChannel(rgb.r) + 0.7152 * linearChannel(rgb.g) + 0.0722 * linearChannel(rgb.b);
+  }
+
+  function contrastRatio(hexA, hexB) {
+    var l1 = relativeLuminance(hexA);
+    var l2 = relativeLuminance(hexB);
+    if (l1 === null || l2 === null) return null;
+    var lighter = Math.max(l1, l2);
+    var darker = Math.min(l1, l2);
+    return Math.round(((lighter + 0.05) / (darker + 0.05)) * 10) / 10;
+  }
+
+  function rgbaStr(hex, alpha) {
+    var rgb = hexToRgb(hex);
+    if (!rgb) return '';
+    return 'rgba(' + rgb.r + ', ' + rgb.g + ', ' + rgb.b + ', ' + alpha + ')';
+  }
+
+  function mixHex(hexA, hexB, weightB) {
+    var a = hexToRgb(hexA);
+    var bRgb = hexToRgb(hexB);
+    if (!a || !bRgb) return hexA;
+    var w = Math.max(0, Math.min(1, weightB));
+    var r = Math.round(a.r * (1 - w) + bRgb.r * w);
+    var g = Math.round(a.g * (1 - w) + bRgb.g * w);
+    var bl = Math.round(a.b * (1 - w) + bRgb.b * w);
+    function to2(n) { return (n < 16 ? '0' : '') + n.toString(16); }
+    return '#' + to2(r) + to2(g) + to2(bl);
+  }
+
+  function sanitizeModeColors(raw, fallback) {
+    var out = mergeObj(fallback, null);
+    if (!raw || typeof raw !== 'object') return out;
+    for (var i = 0; i < PALETTE_FIELDS.length; i++) {
+      var k = PALETTE_FIELDS[i].key;
+      var norm = normalizeHex(raw[k]);
+      if (norm) out[k] = norm;
+    }
+    return out;
+  }
+
+  function palettesEqual(a, b) {
+    if (!a || !b) return false;
+    for (var i = 0; i < PALETTE_FIELDS.length; i++) {
+      var k = PALETTE_FIELDS[i].key;
+      if (normalizeHex(a[k]) !== normalizeHex(b[k])) return false;
+    }
+    return true;
+  }
+
+  function resolvePresetId(mode, rawPreset, colors) {
+    var m = mode === 'dark' ? 'dark' : 'light';
+    if (typeof rawPreset === 'string' && rawPreset && rawPreset !== 'custom') {
+      for (var i = 0; i < PALETTE_PRESETS.length; i++) {
+        if (PALETTE_PRESETS[i].id === rawPreset && palettesEqual(colors, PALETTE_PRESETS[i][m])) {
+          return rawPreset;
+        }
+      }
+    }
+    for (var j = 0; j < PALETTE_PRESETS.length; j++) {
+      if (palettesEqual(colors, PALETTE_PRESETS[j][m])) {
+        return PALETTE_PRESETS[j].id;
+      }
+    }
+    return 'custom';
+  }
+
+  function loadStoredPaletteConfig() {
+    try {
+      var raw = localStorage.getItem(PALETTE_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return null;
+      var legacyPreset = typeof parsed.preset === 'string' ? parsed.preset : 'custom';
+      var lightColors = sanitizeModeColors(parsed.light, BASE_LIGHT);
+      var darkColors = sanitizeModeColors(parsed.dark, BASE_DARK);
+      var lightPreset = resolvePresetId('light', typeof parsed.lightPreset === 'string' ? parsed.lightPreset : legacyPreset, lightColors);
+      var darkPreset = resolvePresetId('dark', typeof parsed.darkPreset === 'string' ? parsed.darkPreset : legacyPreset, darkColors);
+      return {
+        preset: lightPreset === darkPreset ? lightPreset : legacyPreset,
+        lightPreset: lightPreset,
+        darkPreset: darkPreset,
+        light: lightColors,
+        dark: darkColors,
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  var PALETTE_ALL_VARS = [
+    '--felt-canvas', '--felt-surface', '--felt-subtle', '--felt-border', '--felt-border-strong',
+    '--felt-ink', '--felt-ink-secondary', '--felt-ink-muted',
+    '--felt-seg-track', '--felt-seg-active-bg', '--felt-seg-active-ink', '--felt-seg-active-border',
+    '--felt-warm', '--felt-warm-soft', '--felt-warm-border',
+    '--felt-selection-bg', '--felt-selection-ink',
+    '--felt-action-bg', '--felt-action-ink',
+    '--felt-cta', '--felt-cta-ink',
+    '--felt-positive', '--felt-positive-soft', '--felt-positive-border',
+    '--felt-danger', '--felt-danger-soft',
+    '--felt-search-bg', '--felt-search-border', '--felt-row-alt',
+  ];
+
+  function clearPaletteStyles() {
+    for (var i = 0; i < PALETTE_ALL_VARS.length; i++) {
+      b.style.removeProperty(PALETTE_ALL_VARS[i]);
+    }
+  }
+
+  function applyColorPalette() {
+    var cfg = loadStoredPaletteConfig();
+    if (!cfg) {
+      clearPaletteStyles();
+      return null;
+    }
+    var isLight = b.classList.contains('theme-light');
+    var colors = isLight ? cfg.light : cfg.dark;
+    for (var i = 0; i < PALETTE_FIELDS.length; i++) {
+      var f = PALETTE_FIELDS[i];
+      b.style.setProperty(f.cssVar, colors[f.key]);
+    }
+    b.style.setProperty('--felt-warm-soft', rgbaStr(colors.accent, isLight ? 0.11 : 0.17));
+    b.style.setProperty('--felt-warm-border', rgbaStr(colors.accent, isLight ? 0.38 : 0.45));
+    b.style.setProperty('--felt-selection-bg', rgbaStr(colors.accent, isLight ? 0.20 : 0.30));
+    b.style.setProperty('--felt-selection-ink', isLight ? mixHex(colors.accent, '#000000', 0.32) : mixHex(colors.accent, '#ffffff', 0.82));
+    b.style.setProperty('--felt-positive-soft', rgbaStr(colors.positive, isLight ? 0.10 : 0.15));
+    b.style.setProperty('--felt-positive-border', rgbaStr(colors.positive, isLight ? 0.36 : 0.42));
+    b.style.setProperty('--felt-danger-soft', rgbaStr(colors.danger, isLight ? 0.09 : 0.14));
+    b.style.setProperty('--felt-search-bg', isLight ? colors.surface : colors.subtle);
+    b.style.setProperty('--felt-search-border', colors.borderStrong);
+    b.style.setProperty('--felt-row-alt', colors.subtle);
+    return colors;
+  }
+
   function syncThemeColor() {
+    var customColors = applyColorPalette();
     var isLight = b.classList.contains('theme-light');
     var isReport = b.classList.contains('page-report');
-    var barColor = isLight ? '#ffffff' : '#1a1a18';
-    var rootBg = isReport ? barColor : (isLight ? '#f3f2ed' : '#111110');
+    var barColor = customColors ? customColors.surface : (isLight ? '#ffffff' : '#1a1a18');
+    var rootBg = customColors
+      ? (isReport ? customColors.surface : customColors.canvas)
+      : (isReport ? barColor : (isLight ? '#feffff' : '#111110'));
     if (document.documentElement) {
       document.documentElement.style.colorScheme = isLight ? 'light' : 'dark';
       document.documentElement.style.backgroundColor = rootBg;
@@ -71,6 +551,69 @@
   }
   syncThemeColor();
   window.__syncThemeColor = syncThemeColor;
+
+  function setBaseMode(mode) {
+    var target = mode === 'dark' ? 'dark' : 'light';
+    b.classList.remove('theme-light', 'theme-clean');
+    if (target === 'light') {
+      b.classList.add('theme-light');
+    }
+    try { localStorage.setItem('ao_theme', target); } catch (e) {}
+    syncThemeColor();
+    return target;
+  }
+
+  window.__kryssPalette = {
+    STORAGE_KEY: PALETTE_KEY,
+    DEFAULT_PRESET_ID: DEFAULT_PRESET_ID,
+    FIELDS: PALETTE_FIELDS,
+    PRESETS: PALETTE_PRESETS,
+    normalizeHex: normalizeHex,
+    contrastRatio: contrastRatio,
+    getDefaults: function(mode) {
+      return mergeObj(mode === 'dark' ? BASE_DARK : BASE_LIGHT, null);
+    },
+    loadConfig: function() {
+      var stored = loadStoredPaletteConfig();
+      if (stored) return stored;
+      return {
+        preset: DEFAULT_PRESET_ID,
+        lightPreset: DEFAULT_PRESET_ID,
+        darkPreset: DEFAULT_PRESET_ID,
+        light: mergeObj(BASE_LIGHT, null),
+        dark: mergeObj(BASE_DARK, null),
+      };
+    },
+    hasStoredConfig: function() {
+      return loadStoredPaletteConfig() !== null;
+    },
+    saveConfig: function(cfg) {
+      var fallbackPreset = typeof cfg.preset === 'string' ? cfg.preset : 'custom';
+      var lightColors = sanitizeModeColors(cfg.light, BASE_LIGHT);
+      var darkColors = sanitizeModeColors(cfg.dark, BASE_DARK);
+      var lightPreset = resolvePresetId('light', typeof cfg.lightPreset === 'string' ? cfg.lightPreset : fallbackPreset, lightColors);
+      var darkPreset = resolvePresetId('dark', typeof cfg.darkPreset === 'string' ? cfg.darkPreset : fallbackPreset, darkColors);
+      var clean = {
+        preset: lightPreset === darkPreset ? lightPreset : fallbackPreset,
+        lightPreset: lightPreset,
+        darkPreset: darkPreset,
+        light: lightColors,
+        dark: darkColors,
+      };
+      try { localStorage.setItem(PALETTE_KEY, JSON.stringify(clean)); } catch (e) {}
+      syncThemeColor();
+      return clean;
+    },
+    resetConfig: function() {
+      try { localStorage.removeItem(PALETTE_KEY); } catch (e) {}
+      syncThemeColor();
+    },
+    applyCurrent: syncThemeColor,
+    getBaseMode: function() {
+      return b.classList.contains('theme-light') ? 'light' : 'dark';
+    },
+    setBaseMode: setBaseMode,
+  };
 
   // Tommelmodus er einaste layout (vanleg rapportering er fjerna).
   // Undersider (alt anna enn rapporteringssida og kartet) får klassa
@@ -118,9 +661,21 @@
   }
   syncTextSizeFromStorage();
   window.__applyTextSize = applyTextSize;
-  window.addEventListener('pageshow', syncTextSizeFromStorage);
+  window.addEventListener('pageshow', function() {
+    syncTextSizeFromStorage();
+    syncThemeColor();
+  });
   window.addEventListener('storage', function(e) {
     if (!e || e.key === TEXT_SIZE_KEY || e.key === null) syncTextSizeFromStorage();
+    if (!e || e.key === PALETTE_KEY || e.key === 'ao_theme' || e.key === null) {
+      var nextTheme = localStorage.getItem('ao_theme');
+      if (THEMES.indexOf(nextTheme) !== -1) {
+        b.classList.remove('theme-light', 'theme-clean');
+        if (nextTheme === 'light') b.classList.add('theme-light');
+        else if (nextTheme === 'clean') b.classList.add('theme-light', 'theme-clean');
+      }
+      syncThemeColor();
+    }
   });
 
   // Settes som klassisk <script>, ikke type="module" (se filkommentaren over

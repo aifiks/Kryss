@@ -7,6 +7,7 @@ ukontrollerte 500-unntak.
 """
 
 import base64
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 import json
@@ -1605,6 +1606,65 @@ def hent_ao3_funn_media(ao3_cookies, sighting_ids, maks_funn=_MAKS_MEDIA_FUNN):
     except Exception as exc:
         logger.warning(f'[AO3-MEDIA] Kunne ikkje henta bilete: {type(exc).__name__}')
         return {'images': [], 'error': True}
+
+
+_MAKS_ANTALL_FUNN = 40
+
+
+def hent_ao3_funn_antall(ao3_cookies, sighting_ids, maks_funn=_MAKS_ANTALL_FUNN):
+    """Hent antal (quantity) for ei avgrensa liste publiserte AO3-funn.
+
+    AO3 sitt listesøk (`SearchAsList`) sender ikkje `quantity` i svaret; berre
+    enkeltfunn-endepunktet (`/core/Sightings/{id}`) inneheld talet. Me avgrensar
+    både talet på funn per kall og talet på samtidige oppslag for å vera snille
+    mot AO3.
+    """
+    if not ao3_cookies:
+        return {'quantities': {}, 'needsLogin': True}
+    ids = []
+    sett = set()
+    grense = max(1, min(int(maks_funn or _MAKS_ANTALL_FUNN), _MAKS_ANTALL_FUNN))
+    for raa in (sighting_ids or []):
+        sid = gyldig_positiv_id(raa)
+        if sid and sid not in sett:
+            sett.add(sid)
+            ids.append(sid)
+            if len(ids) >= grense:
+                break
+    if not ids:
+        return {'quantities': {}, 'via': 'ao3'}
+
+    antall = {}
+    try:
+        with _klient(ao3_cookies, timeout=15) as klient:
+            def _hent_eitt(sid):
+                svar = klient.get(f'{AO3}/core/Sightings/{sid}', headers=_headers())
+                if svar.status_code in (401, 403):
+                    raise Ao3SessionExpired()
+                if svar.status_code != 200:
+                    return None
+                try:
+                    detalj = svar.json()
+                except Exception:
+                    return None
+                if not isinstance(detalj, dict):
+                    return None
+                q = detalj.get('quantity')
+                if q is None or isinstance(q, bool):
+                    return (str(sid), '')
+                return (str(sid), str(q).strip())
+
+            arbeidarar = min(4, len(ids))
+            with ThreadPoolExecutor(max_workers=arbeidarar) as pool:
+                for resultat in pool.map(_hent_eitt, ids):
+                    if resultat is not None:
+                        antall[resultat[0]] = resultat[1]
+        return {'quantities': antall, 'via': 'ao3'}
+    except Ao3SessionExpired:
+        return {'quantities': {}, 'needsLogin': True}
+    except Exception as exc:
+        logger.warning(f'[AO3-ANTALL] Kunne ikkje henta antal: {type(exc).__name__}')
+        return {'quantities': {}, 'error': True}
 
 
 def slett_ao3_funn(ao3_cookies, ao3_user_id, sighting_id, expected_group=None):

@@ -46,6 +46,10 @@ body.layout-tommel.page-report {
   --felt-warm-border: rgba(249, 115, 22, 0.44);
   --felt-selection-bg: rgba(249, 115, 22, 0.34);
   --felt-selection-ink: #fff7ed;
+  --felt-header-warm: #f97316;
+  --felt-header-warm-soft: rgba(249, 115, 22, 0.16);
+  --felt-header-warm-border: rgba(249, 115, 22, 0.44);
+  --felt-header-online: #10b981;
   --felt-positive: #10b981;
   --felt-positive-soft: rgba(16, 185, 129, 0.15);
   --felt-positive-border: rgba(16, 185, 129, 0.42);
@@ -161,31 +165,35 @@ body.layout-tommel.page-report > .footer-credit {
 }
 
 body.layout-tommel.page-report.theme-light {
-  --felt-canvas: #f3f2ed;
+  --felt-canvas: #feffff;
   --felt-surface: #ffffff;
-  --felt-subtle: #eceae3;
-  --felt-border: #d9d6cc;
-  --felt-border-strong: #b4afa1;
+  --felt-subtle: #ebebea;
+  --felt-border: #d8d8d6;
+  --felt-border-strong: #999795;
   --felt-ink: #141412;
   --felt-ink-secondary: #2c2a25;
   --felt-ink-muted: #4a473f;
   --felt-cta: #161614;
   --felt-cta-ink: #ffffff;
-  --felt-warm: #c2410c;
-  --felt-warm-soft: rgba(194, 65, 12, 0.10);
-  --felt-warm-border: rgba(194, 65, 12, 0.38);
-  --felt-selection-bg: rgba(234, 88, 12, 0.24);
-  --felt-selection-ink: #7c2d12;
-  --felt-positive: #047857;
-  --felt-positive-soft: rgba(4, 120, 87, 0.10);
-  --felt-positive-border: rgba(4, 120, 87, 0.36);
+  --felt-warm: #161614;
+  --felt-warm-soft: rgba(22, 22, 20, 0.08);
+  --felt-warm-border: rgba(22, 22, 20, 0.34);
+  --felt-selection-bg: rgba(22, 22, 20, 0.14);
+  --felt-selection-ink: #141412;
+  --felt-header-warm: #c2410c;
+  --felt-header-warm-soft: rgba(194, 65, 12, 0.10);
+  --felt-header-warm-border: rgba(194, 65, 12, 0.38);
+  --felt-header-online: #15803d;
+  --felt-positive: #000000;
+  --felt-positive-soft: rgba(0, 0, 0, 0.08);
+  --felt-positive-border: rgba(0, 0, 0, 0.28);
   --felt-danger: #b91c1c;
   --felt-danger-soft: rgba(185, 28, 28, 0.09);
   --felt-search-bg: #ffffff;
-  --felt-search-border: #8d887a;
+  --felt-search-border: #999795;
   --felt-search-shadow: 0 2px 8px rgba(20, 20, 18, 0.09), 0 0 0 1px rgba(20, 20, 18, 0.03);
   --felt-search-placeholder: #504d45;
-  --felt-row-alt: #f2f0e9;
+  --felt-row-alt: #ebebea;
 }
 
 /* ==========================================================================
@@ -416,7 +424,7 @@ body.layout-tommel.page-report .app-header #ao-status-dot:active {
 }
 
 body.layout-tommel.page-report .app-header #ao-status-dot:focus-visible {
-  outline: 2px solid var(--felt-warm);
+  outline: 2px solid var(--felt-header-warm);
   outline-offset: 1px;
 }
 
@@ -427,7 +435,7 @@ body.layout-tommel.page-report .app-header #ao-status-dot.online {
   min-height: 24px;
   padding: 0;
   border-color: transparent;
-  background: var(--felt-positive);
+  background: var(--felt-header-online);
   color: #ffffff;
   font-size: 10.5px;
   font-weight: 700;
@@ -462,8 +470,8 @@ body.layout-tommel.page-report .header-actions > .species-group-toggle {
 }
 
 body.layout-tommel.page-report .header-actions > .species-group-toggle.is-non-bird {
-  background: var(--felt-warm-soft) !important;
-  border-color: var(--felt-warm-border) !important;
+  background: var(--felt-header-warm-soft) !important;
+  border-color: var(--felt-header-warm-border) !important;
 }
 
 body.layout-tommel.page-report .header-actions > .species-group-toggle.is-multi-active {
@@ -471,8 +479,8 @@ body.layout-tommel.page-report .header-actions > .species-group-toggle.is-multi-
   min-width: 34px;
   padding: 0 6px !important;
   gap: 2px;
-  background: var(--felt-warm-soft) !important;
-  border-color: var(--felt-warm-border) !important;
+  background: var(--felt-header-warm-soft) !important;
+  border-color: var(--felt-header-warm-border) !important;
   color: var(--felt-ink) !important;
   font-size: 15px !important;
 }
@@ -552,13 +560,13 @@ body.layout-tommel.page-report .felt-top-btn:active {
 
 body.layout-tommel.page-report .header-actions > a[href="/settings.html"]:focus-visible,
 body.layout-tommel.page-report .felt-top-btn:focus-visible {
-  outline: 2px solid var(--felt-warm);
+  outline: 2px solid var(--felt-header-warm);
   outline-offset: 1px;
 }
 
 body.layout-tommel.page-report #felt-hand-btn.is-active {
   background: transparent !important;
-  color: var(--felt-warm) !important;
+  color: var(--felt-header-warm) !important;
 }
 
 body.layout-tommel.page-report #felt-theme-btn.is-active {
@@ -1444,33 +1452,286 @@ body.layout-tommel.page-report .section-handlinger > legend + * {
 
 body.layout-tommel.page-report .section-liste .obs-list {
   padding: 4px 8px 8px !important;
+  border-top: none !important;
+}
+
+body.layout-tommel.page-report .section-liste .obs-empty-msg {
+  padding: 20px 14px;
+  margin: 4px 0 0;
+  border: 1px dashed var(--felt-border-strong);
+  border-radius: 12px;
+  background: var(--felt-surface);
+  color: var(--felt-ink-muted);
+  text-align: center;
+  line-height: 1.45;
+}
+
+body.layout-tommel.page-report .section-liste .obs-list-toolbar {
+  justify-content: flex-end;
+  margin: 0 !important;
+  padding: 8px 8px 4px !important;
+  box-sizing: border-box;
+}
+
+body.layout-tommel.page-report .section-liste .obs-map-all-btn {
+  min-height: 40px;
+  margin: 0 !important;
+  max-width: 100%;
+  padding: 0 13px;
+  border-radius: 10px !important;
+  border: 1px solid var(--felt-border-strong) !important;
+  background: var(--felt-surface) !important;
+  color: var(--felt-ink) !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+
+body.layout-tommel.page-report .section-liste .obs-map-all-btn:hover {
+  background: var(--felt-subtle) !important;
+  border-color: var(--felt-warm-border) !important;
+}
+
+body.layout-tommel.page-report .section-liste table.obs-table {
+  margin-bottom: 2px;
+}
+
+body.layout-tommel.page-report .section-liste table.obs-table tr.obs-group-row > td.obs-group-title {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 12px 0 4px !important;
+}
+
+body.layout-tommel.page-report .section-liste table.obs-table tbody > tr.obs-group-row:first-child > td.obs-group-title {
+  padding-top: 2px !important;
 }
 
 body.layout-tommel.page-report .section-liste .obs-group-header {
   background: var(--felt-subtle) !important;
   border: 1px solid var(--felt-border) !important;
-  border-radius: 9px !important;
+  border-radius: 12px !important;
   color: var(--felt-ink) !important;
-  margin-top: 6px;
+  padding: 9px 9px 9px 12px;
+  gap: 8px;
+  margin-top: 0;
 }
 
-body.layout-tommel.page-report .section-liste table.obs-table td {
-  border-bottom: 1px solid var(--felt-border) !important;
+body.layout-tommel.page-report .section-liste .obs-group-name-wrap {
+  gap: 2px 8px;
+}
+
+body.layout-tommel.page-report .section-liste .obs-group-name {
+  text-transform: none !important;
+  letter-spacing: -0.01em !important;
+  font-weight: 700;
   color: var(--felt-ink) !important;
+}
+
+body.layout-tommel.page-report .section-liste .obs-group-time {
+  font-family: var(--felt-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--felt-ink-muted) !important;
+}
+
+body.layout-tommel.page-report .section-liste .obs-group-meta {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  color: var(--felt-ink-muted) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+body.layout-tommel.page-report .section-liste .obs-group-actions {
+  gap: 5px;
+}
+
+body.layout-tommel.page-report .section-liste .obs-group-place-btn,
+body.layout-tommel.page-report .section-liste .obs-group-lock-btn,
+body.layout-tommel.page-report .section-liste .obs-group-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 10px;
+  border-width: 1px;
+  border-style: solid;
+  box-shadow: none !important;
+  opacity: 1;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease, transform 100ms ease;
+}
+
+body.layout-tommel.page-report .section-liste .obs-group-place-btn svg,
+body.layout-tommel.page-report .section-liste .obs-group-lock-btn svg,
+body.layout-tommel.page-report .section-liste .obs-group-edit-btn svg,
+body.layout-tommel.page-report .section-liste .edit-obs-btn svg,
+body.layout-tommel.page-report .section-liste .delete-obs-btn svg {
+  display: block;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+body.layout-tommel.page-report .section-liste .obs-group-place-btn {
+  border-color: var(--felt-warm-border) !important;
+  background: var(--felt-warm-soft) !important;
+  color: var(--felt-warm) !important;
+}
+
+body.layout-tommel.page-report .section-liste .obs-group-place-btn:hover,
+body.layout-tommel.page-report .section-liste .obs-group-place-btn:active {
+  border-color: var(--felt-warm) !important;
+  background: var(--felt-warm-soft) !important;
+  color: var(--felt-warm) !important;
+}
+
+body.layout-tommel.page-report .section-liste .obs-group-edit-btn {
+  border-color: var(--felt-border-strong) !important;
+  background: var(--felt-surface) !important;
+  color: var(--felt-ink-secondary) !important;
+}
+
+body.layout-tommel.page-report .section-liste .obs-group-edit-btn:hover,
+body.layout-tommel.page-report .section-liste .obs-group-edit-btn:active {
+  border-color: var(--felt-warm-border) !important;
+  background: var(--felt-warm-soft) !important;
+  color: var(--felt-warm) !important;
+}
+
+body.layout-tommel.page-report .section-liste .obs-group-lock-btn,
+body.layout-tommel.page-report .section-liste .obs-group-lock-btn:focus {
+  border-color: var(--felt-border-strong) !important;
+  background: var(--felt-surface) !important;
+  color: var(--felt-ink-secondary) !important;
+  box-shadow: none !important;
+}
+
+body.layout-tommel.page-report .section-liste .obs-group-lock-btn:hover,
+body.layout-tommel.page-report .section-liste .obs-group-lock-btn:active {
+  border-color: var(--felt-border-strong) !important;
+  background: var(--felt-subtle) !important;
+  color: var(--felt-ink) !important;
+  box-shadow: none !important;
+}
+
+body.layout-tommel.page-report .section-liste .obs-group-lock-btn.is-locked,
+body.layout-tommel.page-report .section-liste .obs-group-lock-btn.is-locked:hover,
+body.layout-tommel.page-report .section-liste .obs-group-lock-btn.is-locked:focus,
+body.layout-tommel.page-report .section-liste .obs-group-lock-btn.is-locked:active {
+  border-color: var(--felt-danger) !important;
+  background: var(--felt-danger-soft) !important;
+  color: var(--felt-danger) !important;
+  box-shadow: none !important;
+}
+
+body.layout-tommel.page-report .section-liste table.obs-table tr:not(.obs-group-row) td {
+  border-bottom: 1px solid var(--felt-border) !important;
+  background: var(--felt-surface) !important;
+  color: var(--felt-ink) !important;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+body.layout-tommel.page-report .section-liste .obs-species {
+  color: var(--felt-ink) !important;
+  font-weight: 600;
+}
+
+body.layout-tommel.page-report .section-liste .obs-activity-inline,
+body.layout-tommel.page-report .section-liste .obs-subline-meta {
+  color: var(--felt-ink-muted) !important;
 }
 
 body.layout-tommel.page-report .section-liste .obs-cell-count span {
   font-family: var(--felt-mono) !important;
   font-variant-numeric: tabular-nums;
+  color: var(--felt-ink);
 }
 
 body.layout-tommel.page-report .section-liste .count-btn {
-  border: 1px solid var(--felt-border) !important;
+  border: 1px solid var(--felt-border-strong) !important;
   background: var(--felt-subtle) !important;
   color: var(--felt-ink) !important;
   border-radius: 9px !important;
-  min-width: 38px !important;
+  min-width: 36px !important;
   min-height: 36px !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+body.layout-tommel.page-report .section-liste .count-btn:hover,
+body.layout-tommel.page-report .section-liste .count-btn:active {
+  background: var(--felt-warm-soft) !important;
+  border-color: var(--felt-warm-border) !important;
+  color: var(--felt-warm) !important;
+  transform: none !important;
+}
+
+body.layout-tommel.page-report .section-liste .edit-obs-btn,
+body.layout-tommel.page-report .section-liste .delete-obs-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 9px;
+  opacity: 1;
+  vertical-align: middle;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+body.layout-tommel.page-report .section-liste .edit-obs-btn {
+  border: 1px solid var(--felt-border-strong) !important;
+  background: var(--felt-subtle) !important;
+  color: var(--felt-ink-secondary) !important;
+}
+
+body.layout-tommel.page-report .section-liste .edit-obs-btn:hover,
+body.layout-tommel.page-report .section-liste .edit-obs-btn:active {
+  border-color: var(--felt-warm-border) !important;
+  background: var(--felt-warm-soft) !important;
+  color: var(--felt-warm) !important;
+}
+
+body.layout-tommel.page-report .section-liste .delete-obs-btn {
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--felt-ink-muted) !important;
+}
+
+body.layout-tommel.page-report .section-liste .delete-obs-btn:hover,
+body.layout-tommel.page-report .section-liste .delete-obs-btn:active {
+  background: var(--felt-danger-soft) !important;
+  border-color: var(--felt-danger) !important;
+  color: var(--felt-danger) !important;
+}
+
+@media (max-width: 360px) {
+  body.layout-tommel.page-report .section-liste .obs-group-place-btn,
+  body.layout-tommel.page-report .section-liste .obs-group-lock-btn,
+  body.layout-tommel.page-report .section-liste .obs-group-edit-btn {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+  }
+
+  body.layout-tommel.page-report .section-liste .count-btn {
+    min-width: 32px !important;
+    min-height: 34px !important;
+    width: 32px !important;
+    height: 34px !important;
+  }
+
+  body.layout-tommel.page-report .section-liste .edit-obs-btn,
+  body.layout-tommel.page-report .section-liste .delete-obs-btn {
+    min-width: 32px;
+    min-height: 36px;
+  }
 }
 
 /* Speglvender observasjonsrader i venstrehandsmodus:
@@ -4018,13 +4279,123 @@ body.layout-tommel.page-report[data-hand="left"] .felt-bottom-nav > :nth-child(4
   margin: 0 !important;
   padding: 12px !important;
   border: 1px solid var(--felt-border) !important;
-  border-radius: 12px !important;
+  border-radius: 13px !important;
   background: var(--felt-subtle) !important;
   box-shadow: none !important;
 }
 
+.felt-sheet .section-handlinger .export-row {
+  margin-top: 4px;
+  gap: 8px;
+}
+
+.felt-sheet .section-handlinger .btn-primary-action {
+  min-height: 48px !important;
+  padding: 10px 16px !important;
+  border-radius: 11px !important;
+  border: 1px solid var(--felt-cta) !important;
+  background: var(--felt-cta) !important;
+  color: var(--felt-cta-ink) !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+}
+
+.felt-sheet .section-handlinger .btn-primary-action:hover:not(:disabled) {
+  filter: none;
+  opacity: 0.92;
+}
+
+.felt-sheet .section-handlinger .btn-primary-action:disabled {
+  opacity: 0.42;
+}
+
+.felt-sheet .section-handlinger .btn-secondary-action {
+  min-height: 44px !important;
+  padding: 9px 14px !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--felt-border-strong) !important;
+  background: var(--felt-surface) !important;
+  color: var(--felt-ink) !important;
+  font-weight: 600 !important;
+  opacity: 1 !important;
+  box-shadow: none !important;
+}
+
+.felt-sheet .section-handlinger .btn-secondary-action:hover:not(:disabled) {
+  border-color: var(--felt-warm-border) !important;
+  background: var(--felt-warm-soft) !important;
+}
+
+.felt-sheet .section-handlinger .btn-secondary-action:disabled {
+  opacity: 0.45 !important;
+}
+
+.felt-sheet .section-handlinger #ao-queue-hint {
+  border-radius: 10px !important;
+  border: 1px solid var(--felt-warm-border) !important;
+  background: var(--felt-warm-soft) !important;
+  color: var(--felt-ink) !important;
+}
+
+.felt-sheet .section-handlinger #ao-direct-row label {
+  color: var(--felt-ink-secondary) !important;
+  min-height: 36px;
+  gap: 8px !important;
+  margin-top: 8px !important;
+}
+
+.felt-sheet .section-handlinger #ao-direct-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--felt-warm);
+}
+
+.felt-sheet .section-handlinger #tidligere-sendt-link,
+.felt-sheet .section-handlinger #mine-delinger-link {
+  flex: 1 1 0;
+  min-height: 42px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid var(--felt-border);
+  background: var(--felt-surface);
+  color: var(--felt-ink-secondary) !important;
+  font-weight: 600;
+  text-decoration: none !important;
+}
+
+.felt-sheet .section-handlinger #tidligere-sendt-link:active,
+.felt-sheet .section-handlinger #mine-delinger-link:active {
+  background: var(--felt-warm-soft);
+  border-color: var(--felt-warm-border);
+  color: var(--felt-warm) !important;
+}
+
+.felt-sheet.is-list #clear-btn {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 10px !important;
+  color: var(--felt-ink-muted) !important;
+  font-size: calc(0.82rem + var(--text-size-offset, 0px)) !important;
+  font-weight: 600;
+  box-shadow: none !important;
+}
+
+.felt-sheet.is-list #clear-btn:hover:not(:disabled),
+.felt-sheet.is-list #clear-btn:active:not(:disabled) {
+  background: var(--felt-danger-soft) !important;
+  color: var(--felt-danger) !important;
+}
+
 .felt-sheet .section-liste .obs-list {
   padding: 0 !important;
+}
+
+body.layout-tommel.page-report .felt-sheet .section-liste .obs-list-toolbar {
+  padding: 0 0 8px !important;
+  margin: 0 !important;
 }
 
 /* Brukarvald tekststorleik (--text-size-offset) i Liste / Send */
@@ -4042,6 +4413,11 @@ body.layout-tommel.page-report .felt-sheet.is-list .felt-sheet-close {
 
 body.layout-tommel.page-report .felt-sheet.is-list .felt-sheet-footer .felt-sheet-close {
   font-size: calc(14px + var(--text-size-offset, 0px));
+  min-height: 46px;
+  border-radius: 11px;
+  border-color: var(--felt-border-strong);
+  background: var(--felt-subtle);
+  color: var(--felt-ink);
 }
 
 body.layout-tommel.page-report .felt-sheet.is-list .section-liste > legend,
@@ -4054,7 +4430,7 @@ body.layout-tommel.page-report .felt-sheet.is-list .obs-list {
 }
 
 body.layout-tommel.page-report .felt-sheet.is-list .obs-group-name {
-  font-size: calc(0.88rem + var(--text-size-offset, 0px));
+  font-size: calc(0.9rem + var(--text-size-offset, 0px));
 }
 
 body.layout-tommel.page-report .felt-sheet.is-list .obs-group-time,
@@ -4076,11 +4452,11 @@ body.layout-tommel.page-report .felt-sheet.is-list .obs-map-all-btn {
 }
 
 body.layout-tommel.page-report .felt-sheet.is-list .btn-primary-action {
-  font-size: calc(0.9rem + var(--text-size-offset, 0px)) !important;
+  font-size: calc(0.92rem + var(--text-size-offset, 0px)) !important;
 }
 
 body.layout-tommel.page-report .felt-sheet.is-list .btn-secondary-action {
-  font-size: calc(0.8rem + var(--text-size-offset, 0px)) !important;
+  font-size: calc(0.85rem + var(--text-size-offset, 0px)) !important;
 }
 
 body.layout-tommel.page-report .felt-sheet.is-list #ao-queue-hint {

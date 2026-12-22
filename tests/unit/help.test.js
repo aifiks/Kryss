@@ -131,7 +131,9 @@ describe('Innloggingsmerke i toppheader og lenkje på Tidlegare sende', () => {
   it('viser #ao-status-dot i tommel-layout med liten grøn sirkel for pålogga brukar', () => {
     expect(feltCss).not.toMatch(/body\.layout-tommel\.page-report\s+#ao-status-dot\s*\{\s*display:\s*none/m);
     expect(feltCss).toMatch(/body\.layout-tommel\.page-report\s+\.app-header\s+#ao-status-dot\s*\{[^}]*display:\s*inline-flex;/);
-    expect(feltCss).toMatch(/body\.layout-tommel\.page-report\s+\.app-header\s+#ao-status-dot\.online\s*\{[^}]*background:\s*var\(--felt-positive\);/);
+    expect(feltCss).toMatch(/body\.layout-tommel\.page-report\s+\.app-header\s+#ao-status-dot\.online\s*\{[^}]*background:\s*var\(--felt-header-online\);/);
+    expect(feltCss).toContain('--felt-header-online: #10b981;');
+    expect(feltCss).toContain('--felt-header-online: #15803d;');
   });
 
   it('lenkjer sendt.not_logged_in til innloggingssida (/profil.html) på både bokmål og nynorsk', () => {

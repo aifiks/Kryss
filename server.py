@@ -836,6 +836,10 @@ class Handler(SimpleHTTPRequestHandler):
             self._handle_ao_sighting_media_post()
             return
 
+        if parsed.path == '/api/ao-sighting-quantities':
+            self._handle_ao_sighting_quantities_post()
+            return
+
         if parsed.path == '/api/ao-site-sightings':
             self._handle_ao_site_sightings_post()
             return
@@ -2110,6 +2114,30 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception as e:
             logger.error(f'[AO-MEDIA] Kunne ikkje henta bilete: {e}')
             self._send_json({'images': [], 'error': True}, status=200)
+
+    def _handle_ao_sighting_quantities_post(self):
+        """Hent antal (quantity) til publiserte AO3-funn når listesøket manglar talet."""
+        try:
+            data = self._read_json_body()
+            ao3_cookies, _ao3_uid = self._les_ao3_auth(data)
+            login_token = data.get('loginToken')
+            sighting_ids = data.get('sightingIds')
+            if not isinstance(sighting_ids, list):
+                sighting_ids = []
+
+            if ao3_cookies:
+                ao3_res = ao3_api.hent_ao3_funn_antall(ao3_cookies, sighting_ids)
+                self._send_json(ao3_res, status=200)
+                return
+
+            if not login_token:
+                self._send_json({'quantities': {}, 'needsLogin': True}, status=200)
+                return
+
+            self._send_json({'quantities': {}, 'via': 'ao2'}, status=200)
+        except Exception as e:
+            logger.error(f'[AO-ANTALL] Kunne ikkje henta antal: {e}')
+            self._send_json({'quantities': {}, 'error': True}, status=200)
 
     def _handle_ao_site_sightings_post(self):
         """Funn registrerte på éin lokalitet via AO3 SearchAsList (rein lesing, på førespurnad)."""

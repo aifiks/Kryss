@@ -318,7 +318,7 @@ describe('renderObservations besøk', () => {
     renderObservations(observations, obsListEl, {}, vi.fn());
 
     const usePlaceBtn = obsListEl.querySelector('.obs-group-place-btn');
-    expect(usePlaceBtn.textContent).toBe('↩');
+    expect(usePlaceBtn.querySelector('svg')).not.toBeNull();
     expect(usePlaceBtn.getAttribute('aria-label')).toBe('Gå tilbake til besøket på Herdla');
   });
 

@@ -160,7 +160,7 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
     if (groupPlaceName) {
       const usePlaceBtn = document.createElement('button');
       usePlaceBtn.type = 'button';
-      usePlaceBtn.textContent = '↩';
+      usePlaceBtn.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/></svg>';
       usePlaceBtn.setAttribute('aria-label', t('observations.visit.back_aria', { place: groupPlaceName }));
       usePlaceBtn.title = visitLocked
         ? t('observations.visit.back_title_locked', { place: groupPlaceName })
@@ -192,8 +192,8 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
     // hengende utenfor huset. Forskjellen bæres av form, ikke av detalj, og
     // leser derfor også i småformat og uten farge.
     lockBtn.innerHTML = visitLocked
-      ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="14" height="10.5" rx="2.5"/><path d="M7.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5"/></svg>'
-      : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="14" height="10.5" rx="2.5"/><path d="M14.5 10.5V7a3.5 3.5 0 0 1 7 0v2"/></svg>';
+      ? '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="10.5" width="14" height="10.5" rx="2.5"/><path d="M7.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5"/></svg>'
+      : '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="10.5" width="14" height="10.5" rx="2.5"/><path d="M14.5 10.5V7a3.5 3.5 0 0 1 7 0v2"/></svg>';
     lockBtn.setAttribute('aria-label', visitLocked ? t('observations.visit.lock_aria_locked') : t('observations.visit.lock_aria_open'));
     lockBtn.title = visitLocked
       ? t('observations.visit.lock_title_locked')
@@ -212,7 +212,7 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
     const editGroupBtn = document.createElement('button');
     editGroupBtn.type = 'button';
     editGroupBtn.className = 'obs-group-edit-btn';
-    editGroupBtn.textContent = '✏️';
+    editGroupBtn.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>';
     editGroupBtn.setAttribute('aria-label', t('observations.group_edit.btn_aria', { place: group.key }));
     editGroupBtn.title = t('observations.group_edit.btn_title');
     editGroupBtn.addEventListener('click', (e) => {
@@ -272,7 +272,7 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
           && !isSkjermingOnlyMessage(obs.rarityWarning.header, obs.rarityWarning.body)) {
         const rarityMerke = document.createElement('span');
         rarityMerke.className = 'obs-rarity-badge';
-        rarityMerke.textContent = '⚠️';
+        rarityMerke.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
         const titleParts = [];
         if (obs.rarityWarning.header) titleParts.push(obs.rarityWarning.header);
         if (obs.rarityWarning.body) titleParts.push(obs.rarityWarning.body);
@@ -305,7 +305,7 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
       } else if (obs.ao3PendingConfirm) {
         const ventarMerke = document.createElement('span');
         ventarMerke.className = 'obs-ao3-pending-badge';
-        ventarMerke.textContent = '⏳';
+        ventarMerke.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>';
         ventarMerke.title = 'Sendt til AO3 – ventar på stadfesting';
         ventarMerke.setAttribute('aria-label', 'Sendt til AO3 – ventar på stadfesting');
         primaryLine.appendChild(ventarMerke);
@@ -315,7 +315,7 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
       if (obs.comment || obs.privateComment) {
         const kommentarMerke = document.createElement('span');
         kommentarMerke.className = 'obs-comment-badge';
-        kommentarMerke.textContent = '💬';
+        kommentarMerke.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
         const titleParts = [];
         if (obs.comment) titleParts.push(`Kommentar: ${obs.comment}`);
         if (obs.privateComment) titleParts.push(`Privat kommentar: ${obs.privateComment}`);
@@ -328,7 +328,7 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
       if (obs.project && obs.project.name) {
         const prosjektMerke = document.createElement('span');
         prosjektMerke.className = 'obs-project-badge';
-        prosjektMerke.textContent = '📁';
+        prosjektMerke.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
         prosjektMerke.title = `Prosjekt: ${obs.project.name}`;
         prosjektMerke.setAttribute('aria-label', `Prosjekt: ${obs.project.name}`);
         primaryLine.appendChild(prosjektMerke);
@@ -591,9 +591,11 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
       // Edit-knapp
       const globalIndex = observations.indexOf(obs);
       const editBtn = document.createElement('button');
+      editBtn.type = 'button';
       editBtn.className = 'edit-obs-btn';
-      editBtn.textContent = '✏️';
+      editBtn.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>';
       editBtn.title = t('obs.edit_aria');
+      editBtn.setAttribute('aria-label', t('obs.edit_aria'));
       editBtn.addEventListener('click', () => {
         if (globalIndex === -1) return;
         openEditModal(observations, globalIndex, () => {
@@ -605,9 +607,11 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
 
       // Delete-knapp
       const deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
       deleteBtn.className = 'delete-obs-btn';
-      deleteBtn.textContent = '🗑️';
+      deleteBtn.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
       deleteBtn.title = t('obs.delete_aria');
+      deleteBtn.setAttribute('aria-label', t('obs.delete_aria'));
       deleteBtn.style.marginLeft = '4px';
       deleteBtn.addEventListener('click', () => {
         if (globalIndex === -1) return;

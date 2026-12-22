@@ -139,3 +139,39 @@ def test_location_db_get_sites_area_map(tmp_path):
         1001: {'municipality': 'Askøy', 'county': 'Vestland'},
         1002: {'municipality': 'Stord', 'county': 'Vestland'},
     }
+
+
+def test_hent_ao3_funn_antall_hentar_og_handterer_ukjent_og_feil(monkeypatch):
+    """hent_ao3_funn_antall hentar quantity frå /core/Sightings/{id} og handterer None/404 gracefully."""
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == '/core/Sightings/501':
+            return httpx.Response(200, json={'sightingId': 501, 'quantity': 7})
+        if req.url.path == '/core/Sightings/502':
+            return httpx.Response(200, json={'sightingId': 502, 'quantity': None})
+        return httpx.Response(404)
+
+    monkeypatch.setattr(
+        ao3_api,
+        '_klient',
+        lambda cookies, timeout=15: httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+
+    res = ao3_api.hent_ao3_funn_antall({'cookie': 'ok'}, [501, '501', 502, 999, 'ugyldig'])
+    assert res == {
+        'quantities': {'501': '7', '502': ''},
+        'via': 'ao3',
+    }
+
+
+def test_hent_ao3_funn_antall_gir_needs_login_ved_401(monkeypatch):
+    """401 frå AO3 gir needsLogin utan å krasja."""
+    monkeypatch.setattr(
+        ao3_api,
+        '_klient',
+        lambda cookies, timeout=15: httpx.Client(
+            transport=httpx.MockTransport(lambda req: httpx.Response(401))
+        ),
+    )
+    res = ao3_api.hent_ao3_funn_antall({'cookie': 'utlopt'}, [501])
+    assert res == {'quantities': {}, 'needsLogin': True}
+

@@ -547,7 +547,7 @@
           <h3 style="margin:0 0 4px 0;font-size:1em;color:var(--text,#e5e7eb);" data-i18n="ao_page.species_heading">Mine fuglearter</h3>
           <p style="font-size:0.82em;color:var(--muted,#aaa);margin:0 0 12px 0;" data-i18n="ao_page.species_desc">Hentet fra Artsobservasjoner. Andre artsgrupper (f.eks. pattedyr) kommer i en senere versjon.</p>
           <div id="ao-species-body" style="display:flex;gap:12px;flex-wrap:wrap;">
-            <p style="margin:0;color:var(--muted,#aaa);" data-i18n="ao_page.species_loading">⏳ Henter …</p>
+            <p style="margin:0;color:var(--muted,#aaa);" data-i18n="ao_page.species_loading">Henter …</p>
           </div>
         </div>
 
@@ -555,7 +555,7 @@
         <div style="margin-top:22px;padding-top:18px;border-top:1px solid rgba(148,163,184,0.12);">
           <div class="ao-sites-toolbar">
             <h3 style="margin:0;font-size:1em;color:var(--text,#e5e7eb);" data-i18n="ao_page.sites_heading">Dine lokaliteter</h3>
-            <button type="button" id="ao-sites-refresh-btn" class="ao-sites-action-btn" data-i18n="ao_page.sites_refresh_btn">🔄 Oppdater</button>
+            <button type="button" id="ao-sites-refresh-btn" class="ao-sites-action-btn ui-inline-ico"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span data-i18n="ao_page.sites_refresh_btn">Oppdater</span></button>
           </div>
           <p style="font-size:0.82em;color:var(--muted,#aaa);margin:0 0 12px 0;" data-i18n="ao_page.sites_desc">Private lokaliteter du har opprettet på Artsobservasjoner.</p>
 
@@ -586,7 +586,7 @@
           </div>
 
           <div id="ao-sites-body">
-            <p style="margin:0;color:var(--muted,#aaa);" data-i18n="ao_page.sites_loading">⏳ Henter …</p>
+            <p style="margin:0;color:var(--muted,#aaa);" data-i18n="ao_page.sites_loading">Henter …</p>
           </div>
 
           <div id="ao-sites-status-msg" class="ao-sites-status-msg" role="status" hidden></div>
@@ -600,7 +600,7 @@
             De fleste er sjelden innom artsobservasjoner.no lenger — her ser du om noen venter på svar derfra, f.eks. en admin som ber deg rette et funn.
           </p>
           <div id="ao-messages-body" style="font-size:0.88em;"></div>
-          <button type="button" id="ao-messages-fetch-preview-btn" style="margin-top:12px;padding:8px 12px;border-radius:8px;border:1px solid rgba(148,163,184,0.3);background:transparent;color:var(--text,#e5e7eb);font-size:0.9em;cursor:pointer;" data-i18n="settings.ao_messages.fetch_preview_btn">📨 Hent meldinger fra AO</button>
+          <button type="button" id="ao-messages-fetch-preview-btn" class="ui-inline-ico" style="margin-top:12px;padding:8px 12px;border-radius:8px;border:1px solid var(--felt-border-strong,rgba(148,163,184,0.3));background:transparent;color:var(--felt-ink,var(--text,#e5e7eb));font-size:0.9em;cursor:pointer;"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 7L2 7"/></svg><span data-i18n="settings.ao_messages.fetch_preview_btn">Hent meldinger fra AO</span></button>
           <p style="margin:6px 0 0 0;font-size:0.78em;color:var(--muted,#aaa);" data-i18n="settings.ao_messages.notif_preview_warning">Å vise disse markerer dem som lest hos Artsobservasjoner — tallet over forsvinner.</p>
           <div id="ao-messages-preview-body" style="font-size:0.82em;margin-top:10px;"></div>
           <div id="ao-notifications-preview-body" style="font-size:0.82em;margin-top:10px;"></div>
@@ -785,12 +785,12 @@
               `</div>`;
           } else if (harAo2 && harAo3) {
             slettHtml =
-              `<button type="button" class="ao-sites-danger-btn" data-action="ask-delete-site" data-site-id="${_esc(sidStr)}">🗑️ ${_esc(t('ao_page.sites_delete_btn'))}</button>` +
+              `<button type="button" class="ao-sites-danger-btn ui-inline-ico" data-action="ask-delete-site" data-site-id="${_esc(sidStr)}"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg><span>${_esc(t('ao_page.sites_delete_btn'))}</span></button>` +
               (delState.error ? `<p class="ao-sites-delete-err">${_esc(delState.error)}</p>` : '');
           } else {
             const msgKey = !harAo2 ? 'ao_page.sites_delete_requires_ao2' : 'ao_page.sites_delete_requires_ao3';
             slettHtml =
-              `<button type="button" class="ao-sites-danger-btn" disabled aria-disabled="true">🗑️ ${_esc(t('ao_page.sites_delete_btn'))}</button>` +
+              `<button type="button" class="ao-sites-danger-btn ui-inline-ico" disabled aria-disabled="true"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg><span>${_esc(t('ao_page.sites_delete_btn'))}</span></button>` +
               `<p class="ao-sites-delete-warning-note">${_esc(t(msgKey))}</p>` +
               `<a class="ao-sites-profile-link" href="/profil.html">${_esc(t('ao_page.sites_delete_go_profile'))}</a>`;
           }
@@ -940,11 +940,11 @@
         const harId = erGyldigSiteId(site);
 
         sitesDetailEl.innerHTML =
-          `<h4 class="ao-sites-detail-title"><span aria-hidden="true">🟡</span><span>${_esc(site.name || '')}</span></h4>` +
+          `<h4 class="ao-sites-detail-title"><span aria-hidden="true" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#eab308;flex-shrink:0;"></span><span>${_esc(site.name || '')}</span></h4>` +
           byggSiteMetaHtml(site) +
           `<div class="ao-sites-detail-actions">` +
-          `<button type="button" class="ao-sites-action-btn" data-action="open-site-modal" data-site-id="${_esc(String(site.id))}">🔎 ${_esc(t('ao_page.sites_detail_open_popup'))}</button>` +
-          `<a class="ao-sites-action-btn" href="${_esc(kartUrl)}">🗺️ ${_esc(t('ao_page.sites_detail_open_map'))}</a>` +
+          `<button type="button" class="ao-sites-action-btn ui-inline-ico" data-action="open-site-modal" data-site-id="${_esc(String(site.id))}"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span>${_esc(t('ao_page.sites_detail_open_popup'))}</span></button>` +
+          `<a class="ao-sites-action-btn ui-inline-ico" href="${_esc(kartUrl)}"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg><span>${_esc(t('ao_page.sites_detail_open_map'))}</span></a>` +
           (aoUrl ? `<a class="ao-sites-action-btn" href="${_esc(aoUrl)}" target="_blank" rel="noopener">${_esc(t('ao_page.sites_detail_open_ao'))}</a>` : '') +
           `</div>` +
           `<p class="ao-sites-detail-note">${_esc(t('ao_page.sites_detail_manage_note'))}</p>` +
@@ -967,11 +967,11 @@
         const aoUrl = _safeHttpsUrl(byggAoLokalitetLenke(site));
         const harId = erGyldigSiteId(site);
 
-        siteModalTitleEl.innerHTML = `<span aria-hidden="true">🟡</span><span>${_esc(site.name || '')}</span>`;
+        siteModalTitleEl.innerHTML = `<span aria-hidden="true" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#eab308;flex-shrink:0;"></span><span>${_esc(site.name || '')}</span>`;
         siteModalBodyEl.innerHTML =
           byggSiteMetaHtml(site) +
           `<div class="ao-sites-detail-actions">` +
-          `<a class="ao-sites-action-btn" href="${_esc(kartUrl)}">🗺️ ${_esc(t('ao_page.sites_detail_open_map'))}</a>` +
+          `<a class="ao-sites-action-btn ui-inline-ico" href="${_esc(kartUrl)}"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg><span>${_esc(t('ao_page.sites_detail_open_map'))}</span></a>` +
           (aoUrl ? `<a class="ao-sites-action-btn" href="${_esc(aoUrl)}" target="_blank" rel="noopener">${_esc(t('ao_page.sites_detail_open_ao'))}</a>` : '') +
           `</div>` +
           `<p class="ao-sites-detail-note">${_esc(t('ao_page.sites_detail_manage_note'))}</p>` +
@@ -1230,7 +1230,7 @@
             const kommune = site.municipality ? `<span class="ao-sites-item-sub">${_esc(site.municipality)}</span>` : '';
             const harKoord = erGyldigLokalitetKoordinat(site);
             const kartKnapp = harKoord
-              ? `<button type="button" class="ao-sites-row-map-btn" data-action="map" data-site-id="${_esc(sid)}" title="${_esc(t('ao_page.sites_show_on_map_title', { name: site.name || '' }))}" aria-label="${_esc(t('ao_page.sites_show_on_map_title', { name: site.name || '' }))}">🗺️</button>`
+              ? `<button type="button" class="ao-sites-row-map-btn" data-action="map" data-site-id="${_esc(sid)}" title="${_esc(t('ao_page.sites_show_on_map_title', { name: site.name || '' }))}" aria-label="${_esc(t('ao_page.sites_show_on_map_title', { name: site.name || '' }))}"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg></button>`
               : '';
             return `<div class="ao-sites-list-item${erValgt ? ' is-selected' : ''}" data-site-id="${_esc(sid)}">` +
               `<button type="button" class="ao-sites-select-btn" data-action="select" data-site-id="${_esc(sid)}">` +

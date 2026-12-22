@@ -190,12 +190,12 @@ describe('Fellestur – bli med via kode', () => {
     fetch.mockResolvedValue(svar(tur()));
     await start('00123');
     expect(document.getElementById('tur-kilde-status').textContent).toContain('Fann turen i Kryss.');
-    expect(document.getElementById('btn-kopier').textContent).toBe('🔗 Kopier delbar lenkje');
-    expect(document.body.textContent).toContain('➕ Registrer på hovudsida');
+    expect(document.getElementById('btn-kopier').textContent).toBe('Kopier delbar lenkje');
+    expect(document.body.textContent).toContain('Registrer på hovudsida');
     expect(document.body.textContent).toContain('Medobservatørar (blir krediterte når turen blir sendt til AO)');
     expect(document.getElementById('medobs-liste').textContent).toContain('Ingen lagt til enno');
     expect(document.body.textContent).toContain('Innlogga på AO som bruker@example.org – dette namnet blir brukt på det du registrerer.');
-    expect(document.getElementById('btn-send-ao').textContent).toBe('📤 Send inn lista og avslutt fellestur');
+    expect(document.getElementById('btn-send-ao').textContent).toBe('Send inn lista og avslutt fellestur');
     expect(document.getElementById('btn-forlat').textContent).toBe('Forlat utan å senda inn');
   });
 });

@@ -27,7 +27,7 @@ html:has(body.felt-side) {
 }
 
 html:has(body.felt-side.theme-light) {
-  background-color: #f3f2ed;
+  background-color: #feffff;
   color-scheme: light;
 }
 
@@ -45,6 +45,12 @@ body.felt-side {
   --felt-warm: #f97316;
   --felt-warm-soft: rgba(249, 115, 22, 0.16);
   --felt-warm-border: rgba(249, 115, 22, 0.44);
+  --felt-action-bg: #c2410c;
+  --felt-action-ink: #ffffff;
+  --felt-seg-track: #1e1e1b;
+  --felt-seg-active-bg: #2e241d;
+  --felt-seg-active-ink: #fb923c;
+  --felt-seg-active-border: #f97316;
   --felt-positive: #10b981;
   --felt-danger: #f87171;
   --felt-search-bg: #242420;
@@ -87,29 +93,44 @@ body.felt-side {
 }
 
 body.felt-side.theme-light {
-  --felt-canvas: #f3f2ed;
+  --felt-canvas: #feffff;
   --felt-surface: #ffffff;
-  --felt-subtle: #eceae3;
-  --felt-border: #d9d6cc;
-  --felt-border-strong: #b4afa1;
+  --felt-subtle: #ebebea;
+  --felt-border: #d8d8d6;
+  --felt-border-strong: #999795;
   --felt-ink: #141412;
   --felt-ink-secondary: #2c2a25;
   --felt-ink-muted: #4a473f;
   --felt-cta: #161614;
   --felt-cta-ink: #ffffff;
-  --felt-warm: #c2410c;
-  --felt-warm-soft: rgba(194, 65, 12, 0.10);
-  --felt-warm-border: rgba(194, 65, 12, 0.38);
-  --felt-positive: #047857;
+  --felt-warm: #161614;
+  --felt-warm-soft: rgba(22, 22, 20, 0.08);
+  --felt-warm-border: rgba(22, 22, 20, 0.34);
+  --felt-action-bg: #161614;
+  --felt-action-ink: #ffffff;
+  --felt-seg-track: #e5e5e3;
+  --felt-seg-active-bg: #feffff;
+  --felt-seg-active-ink: #141412;
+  --felt-seg-active-border: #161614;
+  --felt-positive: #000000;
+  --felt-positive-soft: rgba(0, 0, 0, 0.08);
+  --felt-positive-border: rgba(0, 0, 0, 0.28);
   --felt-danger: #b91c1c;
+  --felt-danger-soft: rgba(185, 28, 28, 0.09);
   --felt-search-bg: #ffffff;
-  --felt-search-border: #8d887a;
+  --felt-search-border: #999795;
 }
 
 body.felt-side.theme-clean {
   --felt-warm: #111111;
   --felt-warm-soft: rgba(0, 0, 0, 0.06);
   --felt-warm-border: rgba(0, 0, 0, 0.3);
+  --felt-action-bg: #111111;
+  --felt-action-ink: #ffffff;
+  --felt-seg-track: #ebebea;
+  --felt-seg-active-bg: #ffffff;
+  --felt-seg-active-ink: #111111;
+  --felt-seg-active-border: #111111;
 }
 
 body.felt-side button,
@@ -125,6 +146,26 @@ body.felt-side .felt-side-back {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+}
+
+/* Heilskapleg linje-SVG-ikon på tvers av alle undersider */
+.ui-ico {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: -0.18em;
+}
+
+.ui-ico-lg {
+  width: 20px;
+  height: 20px;
+}
+
+.ui-inline-ico {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
 }
 
 /* --------------------------------------------------------------------------
@@ -212,10 +253,11 @@ body.felt-side .settings-row {
 
 /* Segmentveljarar (tema, tommelgrep, språk) */
 body.felt-side .theme-seg {
-  background: var(--felt-subtle) !important;
-  border: 1px solid var(--felt-border) !important;
+  background: var(--felt-seg-track, var(--felt-subtle)) !important;
+  border: 1px solid var(--felt-border-strong, var(--felt-border)) !important;
   border-radius: 10px !important;
   padding: 3px !important;
+  gap: 3px;
 }
 
 body.felt-side .theme-seg-btn {
@@ -223,13 +265,14 @@ body.felt-side .theme-seg-btn {
   border-radius: 8px !important;
   background: transparent !important;
   color: var(--felt-ink-secondary) !important;
-  border: none !important;
+  border: 1px solid transparent !important;
   font-weight: 500;
 }
 
 body.felt-side .theme-seg-btn[aria-checked='true'] {
-  background: var(--felt-warm-soft) !important;
-  color: var(--felt-warm) !important;
+  background: var(--felt-seg-active-bg, var(--felt-surface)) !important;
+  color: var(--felt-seg-active-ink, var(--felt-warm)) !important;
+  border: 1px solid var(--felt-seg-active-border, var(--felt-warm-border)) !important;
   font-weight: 700;
 }
 

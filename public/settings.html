@@ -21,8 +21,8 @@
           overflow: visible;
         }
         body.theme-light {
-          background: #ffffff !important;
-          color: #1a1a1a !important;
+          background: var(--felt-canvas, #f3f2ed) !important;
+          color: var(--felt-ink, #141412) !important;
         }
         body .settings-card,
         body.felt-side .settings-card,
@@ -38,7 +38,7 @@
           body .settings-card,
           body.felt-side .settings-card,
           body.theme-light .settings-card {
-            border: 1px solid rgba(148,163,184,0.18) !important;
+            border: 1px solid var(--felt-border, rgba(148,163,184,0.18)) !important;
             border-radius: 12px !important;
           }
         }
@@ -51,12 +51,12 @@
         body.theme-light input[type="text"],
         body.theme-light input[type="password"],
         body.theme-light select {
-          background: #ffffff !important;
-          color: #1a1a1a !important;
-          border-color: #cbd5e1 !important;
+          background: var(--felt-surface, #ffffff) !important;
+          color: var(--felt-ink, #141412) !important;
+          border-color: var(--felt-border-strong, #b4afa1) !important;
         }
         body.theme-light .settings-label {
-          color: #1a1a1a !important;
+          color: var(--felt-ink, #141412) !important;
         }
         .settings-row {
           display: flex;
@@ -105,22 +105,23 @@
           transition: transform 0.2s;
         }
         input:checked + .slider {
-          background: #3b82f6;
+          background: var(--felt-warm, #f97316);
         }
         input:not(:checked) + .slider {
-          background: #6b7280;
+          background: var(--felt-border-strong, #6b7280);
         }
         input:checked + .slider:before {
           transform: translateX(20px);
         }
-        /* Segmentert tema-velger */
+        /* Segmentert valboks */
         .theme-seg {
           display: flex;
           width: 100%;
           max-width: 360px;
-          border: 1px solid var(--border-color-medium, rgba(148,163,184,0.35));
+          border: 1px solid var(--felt-border-strong, rgba(148,163,184,0.35));
           border-radius: 10px;
           overflow: hidden;
+          background: var(--felt-seg-track, var(--felt-subtle, rgba(148,163,184,0.12)));
         }
         .theme-seg-btn {
           flex: 1;
@@ -128,21 +129,21 @@
           font-size: 0.95em;
           font-family: inherit;
           background: transparent;
-          color: var(--color-text, #e5e7eb);
+          color: var(--felt-ink-secondary, var(--color-text, #e5e7eb));
           border: none;
-          border-right: 1px solid var(--border-color-medium, rgba(148,163,184,0.35));
+          border-right: 1px solid var(--felt-border, rgba(148,163,184,0.25));
           cursor: pointer;
-          transition: background 0.15s, color 0.15s;
+          transition: background 0.15s, color 0.15s, border-color 0.15s;
           -webkit-tap-highlight-color: transparent;
         }
         .theme-seg-btn:last-child { border-right: none; }
         .theme-seg-btn[aria-checked="true"] {
-          background: var(--color-accent, #3b82f6);
-          color: #fff;
-          font-weight: 600;
+          background: var(--felt-seg-active-bg, var(--felt-surface, #ffffff));
+          color: var(--felt-seg-active-ink, var(--felt-warm, #c2410c));
+          font-weight: 700;
         }
         .theme-seg-btn:not([aria-checked="true"]):hover {
-          background: var(--color-accent-soft, rgba(59,130,246,0.15));
+          background: var(--felt-warm-soft, rgba(249,115,22,0.12));
         }
         /* Stepper for tekststorleik (−2 til +6) */
         .text-size-stepper {
@@ -169,7 +170,7 @@
           -webkit-tap-highlight-color: transparent;
         }
         .text-size-btn:hover:not(:disabled) {
-          background: var(--color-accent-soft, rgba(59,130,246,0.15));
+          background: var(--felt-warm-soft, rgba(249,115,22,0.14));
         }
         .text-size-btn:disabled {
           opacity: 0.35;
@@ -206,10 +207,7 @@
           margin: 0;
           font-size: 0.98em;
           font-weight: 600;
-          color: var(--text, #e5e7eb);
-        }
-        body.theme-light .whisper-heading {
-          color: #0f172a;
+          color: var(--felt-ink, var(--text, #e5e7eb));
         }
         .whisper-status-badge {
           display: inline-flex;
@@ -219,8 +217,9 @@
           font-weight: 600;
           padding: 3px 9px;
           border-radius: 6px;
-          background: rgba(148, 163, 184, 0.16);
-          color: var(--muted, #94a3b8);
+          background: var(--felt-subtle, rgba(148, 163, 184, 0.16));
+          border: 1px solid var(--felt-border, transparent);
+          color: var(--felt-ink-muted, var(--muted, #94a3b8));
         }
         .whisper-status-dot {
           width: 7px;
@@ -230,31 +229,27 @@
           flex-shrink: 0;
         }
         .whisper-status-badge[data-status="downloading"] {
-          background: rgba(59, 130, 246, 0.16);
-          color: #60a5fa;
-        }
-        body.theme-light .whisper-status-badge[data-status="downloading"] {
-          color: #1d4ed8;
+          background: var(--felt-warm-soft, rgba(249, 115, 22, 0.16));
+          border-color: var(--felt-warm-border, transparent);
+          color: var(--felt-warm, #f97316);
         }
         .whisper-status-badge[data-status="ready"] {
-          background: rgba(34, 197, 94, 0.16);
-          color: #4ade80;
-        }
-        body.theme-light .whisper-status-badge[data-status="ready"] {
-          color: #15803d;
+          background: var(--felt-positive-soft, rgba(16, 185, 129, 0.16));
+          border-color: var(--felt-positive-border, transparent);
+          color: var(--felt-positive, #10b981);
         }
         .whisper-progress-track {
           width: 100%;
           height: 8px;
           border-radius: 999px;
-          background: rgba(148, 163, 184, 0.22);
+          background: var(--felt-subtle, rgba(148, 163, 184, 0.22));
           overflow: hidden;
           margin-top: 10px;
         }
         .whisper-progress-fill {
           height: 100%;
           width: 0%;
-          background: linear-gradient(90deg, #3b82f6, #60a5fa);
+          background: var(--felt-action-bg, var(--felt-warm, #c2410c));
           border-radius: 999px;
           transition: width 0.2s ease;
         }
@@ -262,7 +257,7 @@
           margin-top: 6px;
           font-size: 0.82em;
           font-variant-numeric: tabular-nums;
-          color: var(--muted, #94a3b8);
+          color: var(--felt-ink-muted, var(--muted, #94a3b8));
         }
         .whisper-actions {
           display: flex;
@@ -274,10 +269,10 @@
           padding: 9px 15px;
           border-radius: 8px;
           border: none;
-          background: #3b82f6;
-          color: #ffffff;
+          background: var(--felt-action-bg, #c2410c);
+          color: var(--felt-action-ink, #ffffff);
           font-size: 0.92em;
-          font-weight: 500;
+          font-weight: 600;
           cursor: pointer;
         }
         .whisper-btn-primary:disabled {
@@ -287,11 +282,11 @@
         .whisper-btn-danger {
           padding: 9px 15px;
           border-radius: 8px;
-          border: 1px solid rgba(239, 68, 68, 0.45);
-          background: transparent;
-          color: #ef4444;
+          border: 1px solid var(--felt-danger, rgba(239, 68, 68, 0.45));
+          background: var(--felt-surface, transparent);
+          color: var(--felt-danger, #ef4444);
           font-size: 0.92em;
-          font-weight: 500;
+          font-weight: 600;
           cursor: pointer;
         }
         .whisper-btn-danger:disabled {
@@ -301,22 +296,17 @@
         .whisper-btn-secondary {
           padding: 9px 14px;
           border-radius: 8px;
-          border: 1px solid rgba(148, 163, 184, 0.35);
-          background: rgba(148, 163, 184, 0.12);
-          color: var(--text, #e5e7eb);
+          border: 1px solid var(--felt-border-strong, rgba(148, 163, 184, 0.35));
+          background: var(--felt-surface, rgba(148, 163, 184, 0.12));
+          color: var(--felt-ink, var(--text, #e5e7eb));
           font-size: 0.88em;
-          font-weight: 500;
+          font-weight: 600;
           cursor: pointer;
           text-decoration: none;
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          gap: 6px;
-        }
-        body.theme-light .whisper-btn-secondary {
-          background: rgba(15, 23, 42, 0.05);
-          border-color: rgba(15, 23, 42, 0.2);
-          color: #0f172a;
+          gap: 7px;
         }
         .whisper-btn-secondary:disabled {
           opacity: 0.5;
@@ -326,25 +316,18 @@
           margin: 10px 0 12px 0;
           padding: 10px 12px;
           border-radius: 10px;
-          border: 1px solid rgba(148, 163, 184, 0.22);
-          background: rgba(15, 23, 42, 0.32);
+          border: 1px solid var(--felt-border, rgba(148, 163, 184, 0.22));
+          background: var(--felt-surface, rgba(15, 23, 42, 0.32));
           display: flex;
           flex-direction: column;
           gap: 10px;
         }
-        body.theme-light .speech-sync-panel {
-          background: rgba(15, 23, 42, 0.04);
-          border-color: rgba(15, 23, 42, 0.14);
-        }
         .speech-sync-meta {
           font-size: 0.84em;
-          color: var(--muted, #94a3b8);
+          color: var(--felt-ink-muted, var(--muted, #94a3b8));
           display: flex;
           flex-direction: column;
           gap: 3px;
-        }
-        body.theme-light .speech-sync-meta {
-          color: #475569;
         }
         .speech-sync-actions {
           display: flex;
@@ -354,15 +337,11 @@
         .speech-inline-box {
           padding: 10px 12px;
           border-radius: 8px;
-          border: 1px solid rgba(148, 163, 184, 0.28);
-          background: rgba(15, 23, 42, 0.45);
+          border: 1px solid var(--felt-border, rgba(148, 163, 184, 0.28));
+          background: var(--felt-subtle, rgba(15, 23, 42, 0.45));
           display: flex;
           flex-direction: column;
           gap: 8px;
-        }
-        body.theme-light .speech-inline-box {
-          background: rgba(15, 23, 42, 0.05);
-          border-color: rgba(15, 23, 42, 0.18);
         }
         .speech-inline-input {
           width: 100%;
@@ -370,38 +349,23 @@
           min-height: 44px;
           padding: 8px 11px;
           border-radius: 8px;
-          border: 1px solid rgba(148, 163, 184, 0.35);
-          background: var(--bg, #0f172a);
-          color: var(--text, #e5e7eb);
+          border: 1px solid var(--felt-border-strong, rgba(148, 163, 184, 0.35));
+          background: var(--felt-surface, var(--bg, #0f172a));
+          color: var(--felt-ink, var(--text, #e5e7eb));
           font-size: 16px;
-        }
-        body.theme-light .speech-inline-input {
-          background: #ffffff;
-          color: #0f172a;
-          border-color: rgba(15, 23, 42, 0.24);
         }
         .speech-learning-status {
           margin: 8px 0 0 0;
           font-size: 0.84em;
           line-height: 1.4;
           min-height: 1.2em;
-          color: var(--muted, #94a3b8);
+          color: var(--felt-ink-muted, var(--muted, #94a3b8));
         }
         .speech-learning-status[data-tone="ok"] {
-          color: #4ade80;
-        }
-        body.theme-light .speech-learning-status[data-tone="ok"] {
-          color: #15803d;
+          color: var(--felt-positive, #4ade80);
         }
         .speech-learning-status[data-tone="error"] {
-          color: #f87171;
-        }
-        body.theme-light .speech-learning-status[data-tone="error"] {
-          color: #b91c1c;
-        }
-        body.theme-light .speech-learning-pair-row {
-          background: rgba(15, 23, 42, 0.04) !important;
-          border-color: rgba(15, 23, 42, 0.14) !important;
+          color: var(--felt-danger, #f87171);
         }
         .speech-auth-form {
           display: flex;
@@ -425,18 +389,15 @@
           margin-top: 10px;
           padding: 9px 11px;
           border-radius: 8px;
-          background: rgba(239, 68, 68, 0.12);
-          border: 1px solid rgba(239, 68, 68, 0.35);
-          color: #f87171;
+          background: var(--felt-danger-soft, rgba(239, 68, 68, 0.12));
+          border: 1px solid var(--felt-danger, rgba(239, 68, 68, 0.35));
+          color: var(--felt-danger, #f87171);
           font-size: 0.84em;
-        }
-        body.theme-light .whisper-error {
-          color: #b91c1c;
         }
         .whisper-mic-box {
           margin-top: 12px;
           padding-top: 10px;
-          border-top: 1px solid rgba(148, 163, 184, 0.16);
+          border-top: 1px solid var(--felt-border, rgba(148, 163, 184, 0.16));
           display: flex;
           flex-direction: column;
           gap: 6px;
@@ -451,10 +412,7 @@
         .whisper-mic-label {
           font-size: 0.92em;
           font-weight: 600;
-          color: var(--text, #e5e7eb);
-        }
-        body.theme-light .whisper-mic-label {
-          color: #0f172a;
+          color: var(--felt-ink, var(--text, #e5e7eb));
         }
         .whisper-mic-controls {
           display: flex;
@@ -468,9 +426,9 @@
           min-height: 44px;
           padding: 8px 12px;
           border-radius: 8px;
-          border: 1px solid rgba(148, 163, 184, 0.35);
-          background: rgba(15, 23, 42, 0.55);
-          color: var(--text, #e5e7eb);
+          border: 1px solid var(--felt-border-strong, rgba(148, 163, 184, 0.35));
+          background: var(--felt-surface, rgba(15, 23, 42, 0.55));
+          color: var(--felt-ink, var(--text, #e5e7eb));
           font-size: 16px;
           font-family: inherit;
         }
@@ -478,11 +436,11 @@
           min-height: 44px;
           padding: 8px 12px;
           border-radius: 8px;
-          border: 1px solid rgba(148, 163, 184, 0.35);
-          background: transparent;
-          color: var(--text, #e5e7eb);
+          border: 1px solid var(--felt-border-strong, rgba(148, 163, 184, 0.35));
+          background: var(--felt-surface, transparent);
+          color: var(--felt-ink, var(--text, #e5e7eb));
           font-size: 0.88em;
-          font-weight: 500;
+          font-weight: 600;
           font-family: inherit;
           cursor: pointer;
           white-space: nowrap;
@@ -491,39 +449,34 @@
           opacity: 0.6;
           cursor: wait;
         }
-        body.theme-light .whisper-mic-refresh-btn {
-          color: #0f172a;
-          border-color: #cbd5e1;
-        }
         .whisper-mic-help {
           margin: 0;
           font-size: 0.8em;
           line-height: 1.4;
-          color: var(--muted, #94a3b8);
+          color: var(--felt-ink-muted, var(--muted, #94a3b8));
         }
         .whisper-mic-status {
           display: none;
           margin: 0;
           font-size: 0.8em;
           line-height: 1.4;
-          color: var(--muted, #94a3b8);
+          color: var(--felt-ink-muted, var(--muted, #94a3b8));
         }
       </style>
   </head>
   <body style="margin:0;min-height:100vh;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:radial-gradient(circle at top,#1f2937 0,#020617 55%);color:var(--text,#e5e7eb);padding:6px 0 0 0;">
     <script src="/js/theme.js"></script>
     <div class="settings-card">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
         <h2 style="margin:0;" data-i18n="settings.title">Innstillinger</h2>
-        <a href="/" style="color:#3b82f6;text-decoration:none;font-size:0.9rem;padding:6px 12px;border-radius:8px;" data-i18n="settings.back_link">← Tilbake</a>
-      </div>
-
-      <div style="margin-bottom:18px;">
-        <a href="/profil.html" style="color:#3b82f6;text-decoration:underline;font-size:0.88em;" data-i18n="settings.profile_link">👤 AO-innlogging ligger nå på profilsiden</a>
+        <a href="/" style="color:var(--felt-warm,#f97316);text-decoration:none;font-size:0.9rem;padding:6px 12px;border-radius:8px;" data-i18n="settings.back_link">← Tilbake</a>
       </div>
 
       <div class="settings-row">
-        <span class="settings-label" data-i18n="settings.tale.label">🎙️ Talesøk etter art og underart</span>
+        <span class="settings-label ui-inline-ico">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
+          <span data-i18n="settings.tale.label">Talesøk etter art og underart</span>
+        </span>
         <label class="switch">
           <input type="checkbox" id="tale-kommandoer" />
           <span class="slider"></span>
@@ -599,14 +552,17 @@
             <span id="speech-learning-pending-count" hidden></span>
           </div>
           <div class="speech-sync-actions">
-            <button type="button" id="speech-learning-sync-now-btn" class="whisper-btn-primary" style="min-height:44px;padding:8px 14px;font-size:0.86em;" data-i18n="settings.speech_learning.sync_now_btn">
-              🔄 Synkroniser no
+            <button type="button" id="speech-learning-sync-now-btn" class="whisper-btn-primary ui-inline-ico" style="min-height:44px;padding:8px 14px;font-size:0.86em;">
+              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+              <span class="ui-btn-label" data-i18n="settings.speech_learning.sync_now_btn">Synkroniser no</span>
             </button>
-            <button type="button" id="speech-learning-login-btn" class="whisper-btn-secondary" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.login_btn">
-              🔑 Logg inn
+            <button type="button" id="speech-learning-login-btn" class="whisper-btn-secondary ui-inline-ico" style="min-height:44px;padding:8px 12px;font-size:0.86em;">
+              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+              <span class="ui-btn-label" data-i18n="settings.speech_learning.login_btn">Logg inn</span>
             </button>
-            <button type="button" id="speech-learning-delete-server-btn" class="whisper-btn-danger" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.delete_server_btn">
-              🗑️ Slett frå server
+            <button type="button" id="speech-learning-delete-server-btn" class="whisper-btn-danger ui-inline-ico" style="min-height:44px;padding:8px 12px;font-size:0.86em;">
+              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+              <span class="ui-btn-label" data-i18n="settings.speech_learning.delete_server_btn">Slett frå server</span>
             </button>
           </div>
 
@@ -640,11 +596,13 @@
             <button type="button" id="speech-learning-toggle-list-btn" class="whisper-btn-primary" style="min-height:44px;padding:8px 12px;font-size:0.86em;">
               Vis / slett enkeltpar
             </button>
-            <button type="button" id="speech-learning-export-btn" class="whisper-btn-secondary" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.export_btn">
-              ⬇️ Last ned liste
+            <button type="button" id="speech-learning-export-btn" class="whisper-btn-secondary ui-inline-ico" style="min-height:44px;padding:8px 12px;font-size:0.86em;">
+              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span class="ui-btn-label" data-i18n="settings.speech_learning.export_btn">Last ned liste</span>
             </button>
-            <button type="button" id="speech-learning-import-btn" class="whisper-btn-secondary" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.import_btn">
-              ⬆️ Importer liste
+            <button type="button" id="speech-learning-import-btn" class="whisper-btn-secondary ui-inline-ico" style="min-height:44px;padding:8px 12px;font-size:0.86em;">
+              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span class="ui-btn-label" data-i18n="settings.speech_learning.import_btn">Importer liste</span>
             </button>
             <input type="file" id="speech-learning-import-file" accept="application/json,.json" hidden />
             <button type="button" id="speech-learning-reset-btn" class="whisper-btn-danger" style="min-height:44px;padding:8px 12px;font-size:0.86em;">
@@ -682,6 +640,18 @@
         </div>
       </div>
 
+      <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 8px; margin-bottom: 12px;">
+        <span class="settings-label" data-i18n="settings.palette.heading">Fargetema og farger</span>
+        <div style="font-size:0.92em;color:var(--muted,#aaa);" data-i18n="settings.palette.link_desc">
+          Velg mellom forhåndsvalgte fargetemaer eller tilpass alle fargene selv for lyst og mørkt tema.
+        </div>
+        <a href="/temaveljar.html" id="palette-page-link" class="ui-inline-ico"
+          style="display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--felt-border-strong,rgba(148,163,184,0.3));background:var(--felt-surface,transparent);color:var(--felt-ink,var(--text,#e5e7eb));font-size:0.95em;font-weight:600;text-decoration:none;">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r="0.5" fill="currentColor"/><circle cx="17.5" cy="10.5" r="0.5" fill="currentColor"/><circle cx="8.5" cy="7.5" r="0.5" fill="currentColor"/><circle cx="6.5" cy="12.5" r="0.5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2Z"/></svg>
+          <span data-i18n="settings.palette.open_btn">Åpne temavelger →</span>
+        </a>
+      </div>
+
       <div class="settings-row" id="hand-setting-row" style="flex-direction: column; align-items: flex-start; gap: 10px; display: flex;">
         <span class="settings-label" data-i18n="settings.hand.label">Tommelgrep (for Tommel-layout)</span>
         <div class="theme-seg" id="hand-seg" role="radiogroup" aria-label="Tommelgrep" data-i18n-attr="aria-label:settings.hand.label">
@@ -715,7 +685,10 @@
       </div>
 
       <div style="margin-bottom:18px;">
-        <a href="/varsler.html" style="color:#3b82f6;text-decoration:underline;font-size:0.95em;" data-i18n="settings.notifications_link">🔔 Varsler — få beskjed på telefonen når det kommer nyheter</a>
+        <a href="/varsler.html" class="ui-inline-ico" style="color:var(--felt-warm,#f97316);text-decoration:underline;font-size:0.95em;">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          <span data-i18n="settings.notifications_link">Varsler — få beskjed på telefonen når det kommer nyheter</span>
+        </a>
       </div>
 
       <div id="storage-management-section" style="margin-top:8px;margin-bottom:12px;padding:14px 0;border-top:1px solid rgba(148,163,184,0.14);border-bottom:1px solid rgba(148,163,184,0.14);">
@@ -737,17 +710,19 @@
           </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" id="sync-offline-areas-btn" data-i18n="settings.storage.sync_btn"
-            style="padding:10px 16px;border-radius:8px;border:none;background:#3b82f6;color:white;font-size:0.95em;cursor:pointer;">
-            🔄 Synkroniser offline-områder
+          <button type="button" id="sync-offline-areas-btn" class="ui-inline-ico"
+            style="padding:10px 16px;border-radius:8px;border:none;background:var(--felt-action-bg,#c2410c);color:var(--felt-action-ink,#ffffff);font-weight:600;font-size:0.95em;cursor:pointer;">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+            <span data-i18n="settings.storage.sync_btn">Synkroniser offline-områder</span>
           </button>
-          <button type="button" id="clear-offline-data-btn" data-i18n="settings.storage.clear_btn"
-            style="padding:10px 16px;border-radius:8px;border:1px solid rgba(239,68,68,0.45);background:transparent;color:#ef4444;font-size:0.95em;cursor:pointer;">
-            🗑️ Slett offline-data
+          <button type="button" id="clear-offline-data-btn" class="ui-inline-ico"
+            style="padding:10px 16px;border-radius:8px;border:1px solid var(--felt-danger,rgba(239,68,68,0.45));background:var(--felt-surface,transparent);color:var(--felt-danger,#ef4444);font-weight:600;font-size:0.95em;cursor:pointer;">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+            <span data-i18n="settings.storage.clear_btn">Slett offline-data</span>
           </button>
         </div>
         <div id="offline-sync-progress" role="status" aria-live="polite"
-          style="display:none;margin-top:10px;padding:10px 12px;border-radius:8px;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.3);font-size:0.85em;color:var(--text,#e5e7eb);">
+          style="display:none;margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--felt-warm-soft,rgba(249,115,22,0.12));border:1px solid var(--felt-warm-border,rgba(249,115,22,0.36));font-size:0.85em;color:var(--text,#e5e7eb);">
         </div>
         <div id="offline-storage-status" style="display:none;margin-top:8px;padding:10px;border-radius:8px;font-size:0.85em;"></div>
       </div>
@@ -810,16 +785,18 @@
           Gjenoppretting <strong>erstatter</strong> lista som ligger i appen nå.
         </p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" id="backup-download" data-i18n="settings.backup.download_btn"
-            style="padding:10px 16px;border-radius:8px;border:none;background:#3b82f6;color:white;font-size:0.95em;cursor:pointer;">
-            ⬇️ Last ned sikkerhetskopi
+          <button type="button" id="backup-download" class="ui-inline-ico"
+            style="padding:10px 16px;border-radius:8px;border:none;background:var(--felt-action-bg,#c2410c);color:var(--felt-action-ink,#ffffff);font-weight:600;font-size:0.95em;cursor:pointer;">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span data-i18n="settings.backup.download_btn">Last ned sikkerhetskopi</span>
           </button>
           <button type="button" id="backup-innhentet" class="btn" style="display:none;" data-i18n="settings.backup.innhentet_btn">
             Last ned innhentet liste
           </button>
-          <button type="button" id="backup-restore" data-i18n="settings.backup.restore_btn"
-            style="padding:10px 16px;border-radius:8px;border:1px solid rgba(148,163,184,0.3);background:transparent;color:var(--text,#e5e7eb);font-size:0.95em;cursor:pointer;">
-            ⬆️ Gjenopprett fra fil
+          <button type="button" id="backup-restore" class="ui-inline-ico"
+            style="padding:10px 16px;border-radius:8px;border:1px solid var(--felt-border-strong,rgba(148,163,184,0.3));background:var(--felt-surface,transparent);color:var(--felt-ink,var(--text,#e5e7eb));font-weight:600;font-size:0.95em;cursor:pointer;">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span data-i18n="settings.backup.restore_btn">Gjenopprett fra fil</span>
           </button>
           <input type="file" id="backup-file" accept="application/json,.json" style="display:none;" />
         </div>
@@ -829,21 +806,25 @@
       <div style="margin-top:16px;padding-top:14px;border-top:1px solid rgba(148,163,184,0.14);">
         <h3 style="margin:0 0 4px 0;font-size:1em;color:var(--text,#e5e7eb);" data-i18n="settings.feedback.heading">Tilbakemelding</h3>
         <p style="margin:0 0 10px 0;color:var(--muted,#9ca3af);font-size:0.85em;" data-i18n="settings.feedback.desc">Fant du en feil, eller har du et ønske? Vi vil gjerne høre fra deg.</p>
-        <a href="/feedback.html" data-i18n="settings.feedback.btn"
-          style="display:inline-block;padding:10px 16px;border-radius:8px;border:1px solid rgba(148,163,184,0.3);background:transparent;color:var(--text,#e5e7eb);font-size:0.95em;text-decoration:none;">💬 Gi tilbakemelding</a>
+        <a href="/feedback.html" class="ui-inline-ico"
+          style="padding:10px 16px;border-radius:8px;border:1px solid var(--felt-border-strong,rgba(148,163,184,0.3));background:var(--felt-surface,transparent);color:var(--felt-ink,var(--text,#e5e7eb));font-weight:600;font-size:0.95em;text-decoration:none;">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span data-i18n="settings.feedback.btn">Gi tilbakemelding</span>
+        </a>
       </div>
 
       <div style="margin-top:32px;text-align:center;">
-        <a href="/" style="color:#3b82f6;text-decoration:none;font-size:1.05em;" data-i18n="settings.back_link">← Tilbake</a>
+        <a href="/" style="color:var(--felt-warm,#f97316);text-decoration:none;font-size:1.05em;" data-i18n="settings.back_link">← Tilbake</a>
       </div>
     </div>
 
     <!-- Bekreftelsesmodal for sletting av offline-data -->
     <div id="clear-offline-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="clear-offline-confirm-title"
       style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.75);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;">
-      <div style="background:var(--card-bg,#0f172a);color:var(--text,#e5e7eb);border:1px solid rgba(239,68,68,0.45);border-radius:14px;max-width:420px;width:100%;padding:22px 20px;box-shadow:0 20px 40px rgba(0,0,0,0.45);">
-        <h3 id="clear-offline-confirm-title" data-i18n="settings.storage.clear_title" style="margin:0 0 10px 0;font-size:1.08em;color:#ef4444;">
-          ⚠️ Slett offline-data?
+      <div style="background:var(--felt-surface,var(--card-bg,#0f172a));color:var(--felt-ink,var(--text,#e5e7eb));border:1px solid var(--felt-danger,rgba(239,68,68,0.45));border-radius:14px;max-width:420px;width:100%;padding:22px 20px;box-shadow:0 20px 40px rgba(0,0,0,0.45);">
+        <h3 id="clear-offline-confirm-title" class="ui-inline-ico" style="margin:0 0 10px 0;font-size:1.08em;color:var(--felt-danger,#ef4444);">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span data-i18n="settings.storage.clear_title">Slett offline-data?</span>
         </h3>
         <p id="clear-offline-confirm-text" data-i18n="settings.storage.clear_body" style="margin:0 0 18px 0;font-size:0.95em;line-height:1.45;color:var(--text,#e5e7eb);">
           Er du sikker på at du vil slette alle nedlastede lokaliteter og kartlag? Dette kan ikke angres.
@@ -1244,8 +1225,8 @@
       const backupStatus = document.getElementById('backup-status');
 
       function showBackupStatus(msg, type) {
-        const bg = { info: 'rgba(59,130,246,0.1)', success: 'rgba(34,197,94,0.1)', error: 'rgba(239,68,68,0.1)' }[type];
-        const bd = { info: 'rgba(59,130,246,0.3)', success: 'rgba(34,197,94,0.3)', error: 'rgba(239,68,68,0.3)' }[type];
+        const bg = { info: 'var(--felt-warm-soft, rgba(249,115,22,0.12))', success: 'rgba(34,197,94,0.1)', error: 'rgba(239,68,68,0.1)' }[type];
+        const bd = { info: 'var(--felt-warm-border, rgba(249,115,22,0.36))', success: 'rgba(34,197,94,0.3)', error: 'rgba(239,68,68,0.3)' }[type];
         backupStatus.style.cssText = `display:block;margin-top:8px;padding:10px;border-radius:8px;font-size:0.85em;background:${bg};border:1px solid ${bd};color:${_sc(type)};`;
         backupStatus.textContent = msg;
       }

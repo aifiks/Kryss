@@ -119,8 +119,8 @@ function renderValg() {
   app.innerHTML = `
     <div class="kort">
       <div class="valg">
-        <button class="valg-btn" id="btn-start">🆕<br>${t('fellestur.start_new_btn')}</button>
-        <button class="valg-btn" id="btn-bli-med">🔑<br>${t('fellestur.join_btn')}</button>
+        <button class="valg-btn" id="btn-start"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-bottom:6px;"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><br>${t('fellestur.start_new_btn')}</button>
+        <button class="valg-btn" id="btn-bli-med"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-bottom:6px;"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg><br>${t('fellestur.join_btn')}</button>
       </div>
       <div id="skjema-omrade"></div>
     </div>`;
@@ -515,7 +515,7 @@ function renderObsListe() {
       </div>
       <input type="number" class="obs-antall" min="0" value="${attr(o.count != null ? o.count : '')}"
              data-antall-id="${attr(o.id)}">
-      <button class="obs-slett" data-slett-id="${attr(o.id)}" title="${attr(t('fellestur.delete_title'))}">🗑️</button>
+      <button class="obs-slett" data-slett-id="${attr(o.id)}" title="${attr(t('fellestur.delete_title'))}" aria-label="${attr(t('fellestur.delete_title'))}"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button>
     </div>`;
   }).join('');
 

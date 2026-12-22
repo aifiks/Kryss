@@ -21,14 +21,14 @@
 export const VARSELTYPER = [
   {
     id: 'nyheter',
-    tittel: '📰 Nyheter i appen',
+    tittel: 'Nyheter i appen',
     tekst: 'Et varsel når det kommer noe nytt i Kryss. Sjelden — bare ved større nyheter.',
   },
   {
     // Beta: vises bare med beta-flagget, og bare når serveren kjører
     // meldingsvakten (src/ao_meldingsvakt.py). Påslag krever passordet.
     id: 'ao-meldinger',
-    tittel: '✉️ Meldinger fra Artsobservasjoner',
+    tittel: 'Meldinger fra Artsobservasjoner',
     tekst: 'Få beskjed når noen skriver til deg på Artsobservasjoner, når valideringsstatus '
       + 'endres, eller når noen kommenterer funnene dine.',
     beta: true,

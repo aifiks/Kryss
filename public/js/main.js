@@ -2126,10 +2126,13 @@ async function init() {
   window.addEventListener('pageshow', (e) => { if (e.persisted) oppdaterVarselBjelle(); });
 }
 
+const VARSEL_BJELLE_PA_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>';
+const VARSEL_BJELLE_AV_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.33-5"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+
 /**
- * 🔔 når denne enheten har push-varsler på, 🔕 ellers. HTML-en starter i 🔕,
- * så en nettleser uten push (eller en service worker som aldri blir klar)
- * står trygt på «av». Leser bare lokal tilstand — ingen nettverkskall.
+ * Viser aktiv bjelle når denne eininga har push-varsel på, og bjelle med strek
+ * over elles. HTML-en startar som av, så ein nettlesar utan push (eller ein
+ * service worker som aldri blir klar) står trygt på «av».
  */
 async function oppdaterVarselBjelle() {
   const knapp = document.getElementById('varsler-header-btn');
@@ -2138,12 +2141,13 @@ async function oppdaterVarselBjelle() {
   try {
     pa = (await aktiveEmner()).length > 0;
   } catch {
-    // Ukjent tilstand vises som av; siden selv forteller hva som gjelder.
+    // Ukjend tilstand visast som av; sida sjølv fortel kva som gjeld.
   }
   const tekst = t(pa ? 'index.varsler_pa' : 'index.varsler_av');
-  knapp.textContent = pa ? '🔔' : '🔕';
+  const svg = pa ? VARSEL_BJELLE_PA_SVG : VARSEL_BJELLE_AV_SVG;
+  knapp.innerHTML = svg;
   const menyIkon = document.getElementById('varsler-meny-ikon');
-  if (menyIkon) menyIkon.textContent = pa ? '🔔' : '🔕';
+  if (menyIkon) menyIkon.innerHTML = svg;
   knapp.title = tekst;
   knapp.setAttribute('aria-label', tekst);
 }

@@ -1,5 +1,12 @@
 # Endringslogg – Kryss
 
+## [0.34.3] - 2026-12-22
+### Endra
+- **Liste / Send:** Tilpassa gruppehovud, observasjonsrader, antalsknappar, rediger- og sletteknappar og Send inn-knappane til det varme stein- og oransje designspråket på rapporteringssida, utan blå gradientar, venstrestriper og kapslar.
+- **Tidlegare sende:** Løfta heile sida inn i same designspråk som rapporteringssida med tydelegare filterkort, reinare lokalitetskort og oppdaterte modalar.
+### Retta
+- **Rediger-knapp på Tidlegare sende:** Kvart funn har no ei fullbreid handlingsrad under artsnamnet med ein stor, tydeleg «Endre»-knapp (blyant-ikon og tekst, minst 44 px høg) som speglast i venstrehandsmodus.
+
 ## [0.34.2] - 2026-12-22
 ### Endra
 - **Cloudflare Pages-proxy:** Standardverdien for API_ORIGIN er endra frå api.kryss.ifix.no til kryss-api.ifix.no.

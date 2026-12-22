@@ -418,18 +418,19 @@ body.theme-light .obs-sent-badge {
   display: inline-flex;
   align-items: center;
   margin-left: 6px;
-  padding: 1px 6px;
+  padding: 2px 6px;
   border-radius: var(--radius-full);
-  font-size: 0.8em;
+  font-size: 0.72em;
+  color: #93c5fd;
   background: rgba(96, 165, 250, 0.16);
   vertical-align: middle;
   cursor: default;
 }
 
-/* Ren emoji uten bakgrunn druknet i lyst tema — gi den samme synlige
-   pille-stilen som de andre merkene (✓ sendt, øye = skjult) i stedet. */
+/* Synleg pille-stil i lyst tema, på linje med ✓ sendt og øye = skjult. */
 body.theme-light .obs-comment-badge {
-  background: rgba(29, 78, 216, 0.14);
+  color: #1d4ed8;
+  background: rgba(29, 78, 216, 0.12);
   box-shadow: inset 0 0 0 1px rgba(29, 78, 216, 0.18);
 }
 
@@ -438,16 +439,18 @@ body.theme-light .obs-comment-badge {
   display: inline-flex;
   align-items: center;
   margin-left: 6px;
-  padding: 1px 6px;
+  padding: 2px 6px;
   border-radius: var(--radius-full);
-  font-size: 0.8em;
+  font-size: 0.72em;
+  color: #fbbf24;
   background: rgba(245, 158, 11, 0.16);
   vertical-align: middle;
   cursor: default;
 }
 
 body.theme-light .obs-project-badge {
-  background: rgba(180, 83, 9, 0.14);
+  color: #b45309;
+  background: rgba(180, 83, 9, 0.12);
   box-shadow: inset 0 0 0 1px rgba(180, 83, 9, 0.18);
 }
 
@@ -499,9 +502,38 @@ body.theme-light .obs-project-badge {
   display: inline-flex;
   align-items: center;
   margin-left: 6px;
-  font-size: 0.85em;
+  padding: 2px 5px;
+  border-radius: var(--radius-full);
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.16);
   vertical-align: middle;
   cursor: default;
+}
+
+body.theme-light .obs-rarity-badge {
+  color: #b45309;
+  background: rgba(180, 83, 9, 0.12);
+}
+
+/* Felles reint strek-SVG-ikon på tvers av heile appen */
+.ui-ico {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: -0.18em;
+}
+.ui-ico-lg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+.ui-inline-ico {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* === Sjelden-fugl-feiring (fyrverkeri ved registrering av Warning-art) ===

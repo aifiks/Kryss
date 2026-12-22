@@ -46,7 +46,7 @@
     .fb-hint { color: var(--muted, #9ca3af); font-size: 0.82em; margin-top: 4px; }
     .fb-submit {
       margin-top: 20px; width: 100%; padding: 12px;
-      border-radius: 8px; border: none; background: #3b82f6; color: #fff;
+      border-radius: 8px; border: none; background: var(--felt-action-bg, #c2410c); color: var(--felt-action-ink, #fff);
       font-size: 1.05em; cursor: pointer; font-weight: 600;
     }
     .fb-submit:disabled { opacity: 0.6; cursor: default; }
@@ -58,7 +58,7 @@
       color: #34d399; margin: 12px 0; user-select: all;
     }
     #fb-error { display: none; margin-top: 12px; color: #f87171; font-size: 0.9em; text-align: center; }
-    .fb-back { display: block; margin-top: 28px; text-align: center; color: #3b82f6; text-decoration: none; font-size: 1.05em; }
+    .fb-back { display: block; margin-top: 28px; text-align: center; color: var(--felt-warm, #f97316); text-decoration: none; font-size: 1.05em; }
 
     /* Lyst tema (default for nye brukere) + clean (som arver lys-familien) */
     body.theme-light {
@@ -93,7 +93,7 @@
   <script src="/js/theme.js"></script>
 
   <div class="fb-card">
-    <h2 style="margin:0 0 4px;" data-i18n="feedback.heading">💬 Gi tilbakemelding</h2>
+    <h2 class="ui-inline-ico" style="margin:0 0 4px;"><svg class="ui-ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span data-i18n="feedback.heading">Gi tilbakemelding</span></h2>
     <p class="fb-lead" data-i18n="feedback.lead">
       Meld fra om en feil eller foreslå en forbedring. Du får et saksnummer som kvittering.
     </p>
@@ -101,9 +101,9 @@
     <form id="fb-form">
       <label class="fb-label" for="fb-type" data-i18n="feedback.type_label">Hva gjelder det?</label>
       <select id="fb-type" class="fb-select">
-        <option value="feil" data-i18n="feedback.type_bug">🐛 Feil / noe virker ikke</option>
-        <option value="ønske" data-i18n="feedback.type_feature">💡 Ønske / forslag</option>
-        <option value="annet" data-i18n="feedback.type_other">💬 Annet</option>
+        <option value="feil" data-i18n="feedback.type_bug">Feil / noe virker ikke</option>
+        <option value="ønske" data-i18n="feedback.type_feature">Ønske / forslag</option>
+        <option value="annet" data-i18n="feedback.type_other">Annet</option>
       </select>
 
       <label class="fb-label" for="fb-message" data-i18n="feedback.message_label">Melding</label>
@@ -126,7 +126,7 @@
     </form>
 
     <div id="fb-result">
-      <p style="font-size:2.2em;margin:8px 0;">✅</p>
+      <p style="margin:8px 0;color:var(--felt-positive,#10b981);"><svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11.5 14.5 16 9.5"/></svg></p>
       <p style="margin:0;" data-i18n="feedback.thanks">Takk! Tilbakemeldingen er registrert.</p>
       <p class="fb-hint" style="margin:16px 0 4px;" data-i18n="feedback.case_label">Ditt saksnummer:</p>
       <div id="fb-case"></div>

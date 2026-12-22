@@ -140,16 +140,16 @@ export function initWhisperSettingsUI(root = document) {
         for (const m of models) {
             const isThisDownloading = isAnyDownloading && currentState.downloadingVariantId === m.id;
             const row = document.createElement('div');
-            row.className = 'whisper-model-row';
+            row.className = m.active ? 'whisper-model-row is-active' : 'whisper-model-row';
             row.dataset.variantId = m.id;
             row.style.cssText = [
                 'display:flex',
                 'flex-direction:column',
                 'gap:6px',
                 'padding:10px 12px',
-                'border-radius:8px',
-                `border:1px solid ${m.active ? 'rgba(52,211,153,0.55)' : 'rgba(148,163,184,0.28)'}`,
-                `background:${m.active ? 'rgba(16,185,129,0.08)' : 'rgba(15,23,42,0.45)'}`,
+                'border-radius:10px',
+                `border:1px solid ${m.active ? 'var(--felt-positive-border, var(--felt-warm-border, rgba(16,185,129,0.45)))' : 'var(--felt-border, rgba(148,163,184,0.28))'}`,
+                `background:${m.active ? 'var(--felt-positive-soft, var(--felt-subtle, #ebebea))' : 'var(--felt-surface, var(--card-bg, #ffffff))'}`,
             ].join(';');
 
             const top = document.createElement('div');
@@ -162,7 +162,7 @@ export function initWhisperSettingsUI(root = document) {
             titleLine.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;';
 
             const title = document.createElement('span');
-            title.style.cssText = 'font-weight:600;font-size:0.88em;color:var(--text,#f8fafc);';
+            title.style.cssText = 'font-weight:600;font-size:0.88em;color:var(--felt-ink, var(--text, #141412));';
             title.textContent = m.label;
             titleLine.appendChild(title);
 
@@ -170,7 +170,7 @@ export function initWhisperSettingsUI(root = document) {
             if (m.active) {
                 const activeBadge = document.createElement('span');
                 activeBadge.className = 'whisper-model-active-badge';
-                activeBadge.style.cssText = 'font-size:0.72em;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(16,185,129,0.22);color:#6ee7b7;border:1px solid rgba(52,211,153,0.45);';
+                activeBadge.style.cssText = 'font-size:0.72em;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--felt-positive-soft, rgba(16,185,129,0.16));color:var(--felt-positive, #047857);border:1px solid var(--felt-positive-border, rgba(16,185,129,0.4));';
                 activeBadge.textContent = 'Aktiv';
                 titleLine.appendChild(activeBadge);
             }
@@ -178,15 +178,15 @@ export function initWhisperSettingsUI(root = document) {
                 const tag = document.createElement('span');
                 tag.className = m.recommended ? 'whisper-model-recommended-badge' : 'whisper-model-alt-badge';
                 tag.style.cssText = m.recommended
-                    ? 'font-size:0.72em;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.18);color:#7dd3fc;border:1px solid rgba(56,189,248,0.42);'
-                    : 'font-size:0.72em;padding:1px 6px;border-radius:999px;background:rgba(148,163,184,0.16);color:var(--muted,#94a3b8);';
+                    ? 'font-size:0.72em;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--felt-warm-soft, rgba(22,22,20,0.08));color:var(--felt-warm, #161614);border:1px solid var(--felt-warm-border, rgba(22,22,20,0.34));'
+                    : 'font-size:0.72em;font-weight:600;padding:2px 7px;border-radius:999px;background:var(--felt-subtle, #ebebea);color:var(--felt-ink-secondary, #2c2a25);border:1px solid var(--felt-border, #d8d8d6);';
                 tag.textContent = badgeLabel;
                 titleLine.appendChild(tag);
             }
 
             const statusLine = document.createElement('div');
             statusLine.className = 'whisper-model-status-line';
-            statusLine.style.cssText = 'font-size:0.78em;color:var(--muted,#94a3b8);';
+            statusLine.style.cssText = 'font-size:0.78em;color:var(--felt-ink-muted, var(--muted, #4a473f));';
             if (isThisDownloading) {
                 const clamped = Math.max(0, Math.min(100, Math.round(currentState.percent || 0)));
                 statusLine.textContent = currentState.totalBytes > 0
@@ -206,7 +206,7 @@ export function initWhisperSettingsUI(root = document) {
             if (descText) {
                 const descLine = document.createElement('div');
                 descLine.className = 'whisper-model-desc';
-                descLine.style.cssText = 'font-size:0.76em;line-height:1.35;color:var(--muted,#94a3b8);margin-top:2px;';
+                descLine.style.cssText = 'font-size:0.76em;line-height:1.35;color:var(--felt-ink-muted, var(--muted, #4a473f));margin-top:2px;';
                 descLine.textContent = descText;
                 left.appendChild(descLine);
             }
@@ -866,12 +866,12 @@ export function initSpeechLearningSettingsUI(root = document) {
                 'gap:8px',
                 'padding:6px 10px',
                 'border-radius:8px',
-                'border:1px solid rgba(148,163,184,0.22)',
-                'background:rgba(15,23,42,0.35)',
+                'border:1px solid var(--felt-border, rgba(148,163,184,0.22))',
+                'background:var(--felt-surface, rgba(15,23,42,0.35))',
             ].join(';');
 
             const text = document.createElement('span');
-            text.style.cssText = 'font-size:0.85em;color:var(--text,#e5e7eb);word-break:break-word;';
+            text.style.cssText = 'font-size:0.85em;color:var(--felt-ink, var(--text, #e5e7eb));word-break:break-word;';
             const displaySpecies = pair.speciesDisplayName || pair.speciesName;
             const countSuffix = (Number(pair.count) || 1) > 1 ? ` (${pair.count}×)` : '';
             text.textContent = `«${pair.rawNormalized}» → ${displaySpecies}${countSuffix}`;
@@ -930,27 +930,34 @@ export function initSpeechLearningSettingsUI(root = document) {
                 pendingEl.hidden = true;
             }
         }
+        const setBtnText = (btn, label) => {
+            if (!btn) return;
+            const span = btn.querySelector('.ui-btn-label');
+            if (span) span.textContent = label;
+            else btn.textContent = label;
+        };
+
         const needsSyncAuth = !auth.hasSyncSession || meta.needsAuth;
         if (syncNowBtn) {
             syncNowBtn.disabled = syncingNow || !enabled;
-            syncNowBtn.textContent = syncingNow
+            setBtnText(syncNowBtn, syncingNow
                 ? t('settings.speech_learning.syncing_btn')
-                : t('settings.speech_learning.sync_now_btn');
-            syncNowBtn.className = needsSyncAuth ? 'whisper-btn-secondary' : 'whisper-btn-primary';
+                : t('settings.speech_learning.sync_now_btn'));
+            syncNowBtn.className = `${needsSyncAuth ? 'whisper-btn-secondary' : 'whisper-btn-primary'} ui-inline-ico`;
         }
         if (loginBtn) {
             loginBtn.disabled = syncingNow;
             if (auth.hasAoLogin && needsSyncAuth) {
-                loginBtn.textContent = t('settings.speech_learning.login_confirm_btn');
+                setBtnText(loginBtn, t('settings.speech_learning.login_confirm_btn'));
             } else {
-                loginBtn.textContent = t('settings.speech_learning.login_btn');
+                setBtnText(loginBtn, t('settings.speech_learning.login_btn'));
             }
-            loginBtn.className = needsSyncAuth ? 'whisper-btn-primary' : 'whisper-btn-secondary';
+            loginBtn.className = `${needsSyncAuth ? 'whisper-btn-primary' : 'whisper-btn-secondary'} ui-inline-ico`;
             loginBtn.setAttribute('aria-expanded', String(authFormOpen));
         }
         if (deleteServerBtn) {
             deleteServerBtn.disabled = syncingNow;
-            deleteServerBtn.textContent = t('settings.speech_learning.delete_server_btn');
+            setBtnText(deleteServerBtn, t('settings.speech_learning.delete_server_btn'));
         }
 
         const showAuthNotice = enabled && needsSyncAuth;
@@ -961,9 +968,9 @@ export function initSpeechLearningSettingsUI(root = document) {
             authForm.hidden = !authFormOpen;
         }
         if (authSubmitBtn) {
-            authSubmitBtn.textContent = enabled
+            setBtnText(authSubmitBtn, enabled
                 ? t('settings.speech_learning.auth_submit_btn')
-                : t('settings.speech_learning.login_btn');
+                : t('settings.speech_learning.login_btn'));
         }
         if (authUserInput) {
             const userLabel = t('settings.speech_learning.auth_username_placeholder');
@@ -987,26 +994,32 @@ export function initSpeechLearningSettingsUI(root = document) {
     }
 
     function render() {
+        const setBtnText = (btn, label) => {
+            if (!btn) return;
+            const span = btn.querySelector('.ui-btn-label');
+            if (span) span.textContent = label;
+            else btn.textContent = label;
+        };
         const pairs = getLocalLearnedPairs();
         if (countEl) {
             countEl.textContent = formatCountText(pairs.length);
         }
         if (toggleListBtn) {
-            toggleListBtn.textContent = listOpen
+            setBtnText(toggleListBtn, listOpen
                 ? t('settings.speech_learning.hide_list_btn')
-                : t('settings.speech_learning.toggle_list_btn');
+                : t('settings.speech_learning.toggle_list_btn'));
             toggleListBtn.disabled = pairs.length === 0 && !listOpen;
         }
         if (exportBtn) {
             exportBtn.disabled = pairs.length === 0;
-            exportBtn.textContent = t('settings.speech_learning.export_btn');
+            setBtnText(exportBtn, t('settings.speech_learning.export_btn'));
         }
         if (importBtn) {
-            importBtn.textContent = t('settings.speech_learning.import_btn');
+            setBtnText(importBtn, t('settings.speech_learning.import_btn'));
         }
         if (resetBtn) {
             resetBtn.disabled = pairs.length === 0;
-            resetBtn.textContent = t('settings.speech_learning.reset_all_btn');
+            setBtnText(resetBtn, t('settings.speech_learning.reset_all_btn'));
         }
         if (resetConfirmBox) {
             resetConfirmBox.hidden = !resetConfirmOpen || pairs.length === 0;

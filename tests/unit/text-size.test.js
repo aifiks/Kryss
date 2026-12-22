@@ -99,7 +99,7 @@ describe('Tekststorleik-innstilling', () => {
     expect(varslerHtml).toContain("t('varsler.disabled')");
 
     expect(nn['varsler.title']).toBe('Varsel');
-    expect(nn['varsler.heading']).toBe('🔔 Varsel');
+    expect(nn['varsler.heading']).toBe('Varsel');
     expect(nn['index.varsler_link']).toBe('Varsel');
     expect(nn['settings.notifications_link']).toContain('Varsel');
     expect(nn['varsler.disabled']).not.toMatch(/varsler/i);
