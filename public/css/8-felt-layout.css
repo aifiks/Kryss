@@ -3964,7 +3964,9 @@ body.layout-tommel.page-report[data-hand="left"] .felt-bottom-nav > :nth-child(4
   justify-content: center;
   gap: 2px;
   cursor: pointer;
-  font-size: 10.5px;
+  /* !important slår den globale regelen for button (16px !important)
+     i 7-page-specific.css, så alle fire faner får lik storleik. */
+  font-size: 10.5px !important;
   font-weight: 500;
   padding: 0 2px;
   position: relative;
@@ -4029,7 +4031,7 @@ body.layout-tommel.page-report[data-hand="left"] .felt-bottom-nav > :nth-child(4
 }
 
 .felt-nav-tab-list-send .felt-nav-badge {
-  right: calc(50% - 34px);
+  right: calc(50% - 37px);
 }
 
 .felt-nav-tab.is-active {
@@ -4465,6 +4467,112 @@ body.layout-tommel.page-report .felt-sheet.is-list #ao-queue-hint {
 
 body.layout-tommel.page-report .felt-sheet.is-list #ao-direct-status {
   font-size: calc(0.9rem + var(--text-size-offset, 0px)) !important;
+}
+
+/* Responsiv tabell i «Lista di»: hindrar at ein brei observasjonsrad strekkjer
+   heile tabellen og klipper den siste knappen på lokalitets- eller artsrada. */
+body.layout-tommel.page-report .felt-sheet.is-list table.obs-table,
+body.layout-tommel.page-report .felt-sheet.is-list table.obs-table > tbody,
+body.layout-tommel.page-report .felt-sheet.is-list table.obs-table tr.obs-group-row,
+body.layout-tommel.page-report .felt-sheet.is-list table.obs-table tr.obs-group-row > td.obs-group-title {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+body.layout-tommel.page-report .felt-sheet.is-list .obs-group-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 8px;
+  align-items: center;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+body.layout-tommel.page-report .felt-sheet.is-list .obs-group-name-wrap {
+  min-width: 0;
+}
+
+body.layout-tommel.page-report .felt-sheet.is-list .obs-group-name {
+  overflow-wrap: anywhere;
+}
+
+body.layout-tommel.page-report .felt-sheet.is-list .obs-group-actions {
+  flex-shrink: 0;
+  justify-content: flex-end;
+}
+
+body.layout-tommel.page-report .felt-sheet.is-list table.obs-table tr:not(.obs-group-row) {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+body.layout-tommel.page-report .felt-sheet.is-list table.obs-table td.obs-cell-primary {
+  flex: 1 1 0%;
+  width: auto;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+
+body.layout-tommel.page-report .felt-sheet.is-list table.obs-table td.obs-cell-count {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  width: auto;
+  box-sizing: border-box;
+}
+
+body.layout-tommel.page-report .felt-sheet.is-list table.obs-table td.action-td {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  flex: 0 0 auto;
+  width: auto;
+  box-sizing: border-box;
+}
+
+body.layout-tommel.page-report .felt-sheet.is-list table.obs-table td.action-td .delete-obs-btn {
+  margin-left: 0 !important;
+}
+
+body.layout-tommel.page-report .felt-sheet.is-list .obs-activity-inline {
+  white-space: normal !important;
+}
+
+/* Når tekststorleiken er skrudd opp (+3 til +6 px), legg me art/aktivitet over
+   full breidd og samlar antal + handlingsknappar på linja under. */
+body.layout-tommel.page-report[data-text-size="3"] .felt-sheet.is-list table.obs-table tr:not(.obs-group-row),
+body.layout-tommel.page-report[data-text-size="4"] .felt-sheet.is-list table.obs-table tr:not(.obs-group-row),
+body.layout-tommel.page-report[data-text-size="5"] .felt-sheet.is-list table.obs-table tr:not(.obs-group-row),
+body.layout-tommel.page-report[data-text-size="6"] .felt-sheet.is-list table.obs-table tr:not(.obs-group-row) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px 6px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--felt-border);
+}
+
+body.layout-tommel.page-report[data-text-size="3"] .felt-sheet.is-list table.obs-table tr:not(.obs-group-row) td,
+body.layout-tommel.page-report[data-text-size="4"] .felt-sheet.is-list table.obs-table tr:not(.obs-group-row) td,
+body.layout-tommel.page-report[data-text-size="5"] .felt-sheet.is-list table.obs-table tr:not(.obs-group-row) td,
+body.layout-tommel.page-report[data-text-size="6"] .felt-sheet.is-list table.obs-table tr:not(.obs-group-row) td {
+  border-bottom: none !important;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+body.layout-tommel.page-report[data-text-size="3"] .felt-sheet.is-list table.obs-table td.obs-cell-primary,
+body.layout-tommel.page-report[data-text-size="4"] .felt-sheet.is-list table.obs-table td.obs-cell-primary,
+body.layout-tommel.page-report[data-text-size="5"] .felt-sheet.is-list table.obs-table td.obs-cell-primary,
+body.layout-tommel.page-report[data-text-size="6"] .felt-sheet.is-list table.obs-table td.obs-cell-primary {
+  flex: 1 1 100%;
 }
 
 /* Alder-ark: vanlige aldre (1K, 1K+, 2K, 2K+) ligger NEDERST, nærmest tommel */
