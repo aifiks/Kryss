@@ -206,7 +206,7 @@ export default {
   'sendt.only_without_image': 'Berre utan bilete',
   'sendt.local_heading': 'Sendt frå denne eininga',
   'sendt.local_info': 'Lokal kvittering for det du har publisert dei siste 7 dagane. Verkar utan nett og utan innlogging.',
-  'sendt.footer': 'Fleire val på <a href="https://www.artsobservasjoner.no/User/MyPages" target="_blank" rel="noopener">Mine sider hjå Artsobservasjoner</a>.',
+  'sendt.footer': 'Fleire val på <a href="https://mobil.artsobservasjoner.no/my-page" target="_blank" rel="noopener">Mine sider hjå Artsobservasjoner</a>.',
   'sendt.days_option': 'Siste {n} dagar',
   'sendt.change_species': 'Byt art',
   'sendt.change_site': 'Byt lokalitet',

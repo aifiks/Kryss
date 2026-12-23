@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.35.3] - 2026-12-23
+### Endra
+- **Tidlegare sende – botntekstlenkje:** Endra lenkja til «Mine sider hjå Artsobservasjoner» til `https://mobil.artsobservasjoner.no/my-page`.
+
 ## [0.35.2] - 2026-12-22
 ### Retta
 - **Fullskjermkart – hjelpetekst for private lokalitetar:** Oppdaterte hjelpedialogen til å visa til den blå +-knappen like over kartlagsknappen i staden for «+ øvst til høgre».

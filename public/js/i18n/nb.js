@@ -207,7 +207,7 @@ export default {
   'sendt.only_without_image': 'Bare uten bilde',
   'sendt.local_heading': 'Sendt fra denne enheten',
   'sendt.local_info': 'Lokal kvittering for det du har publisert de siste 7 dagene. Virker uten nett og uten innlogging.',
-  'sendt.footer': 'Flere valg på <a href="https://www.artsobservasjoner.no/User/MyPages" target="_blank" rel="noopener">Mine sider hos Artsobservasjoner</a>.',
+  'sendt.footer': 'Flere valg på <a href="https://mobil.artsobservasjoner.no/my-page" target="_blank" rel="noopener">Mine sider hos Artsobservasjoner</a>.',
   'sendt.days_option': 'Siste {n} dager',
   'sendt.change_species': 'Bytt art',
   'sendt.change_site': 'Bytt lokalitet',
