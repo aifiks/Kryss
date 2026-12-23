@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.39.5] - 2026-12-23
+### Retta
+- **Stadfestingsdialog og sletting av serverkopi:** Stadfestingsdialogar opnar no som ekte modaldialog øvst (framfor «Overfør arbeidslista» og redigering/sletting av sendte funn), og statusmeldinga for sletting og erstatting av serverkopien ventar til du faktisk har stadfesta — slik at serverkopien blir sletta når du trykkjer Slett.
+
 ## [0.39.4] - 2026-12-23
 ### Endra
 - **Pulserande FT-merke:** Minimert fellestur-knapp (FT) pulserer no rolege og tydelege ringar så du lett ser at du registrerer på ein aktiv fellestur (respekterer redusert rørsle på telefonen).

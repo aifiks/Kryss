@@ -790,6 +790,7 @@ export function initAndroidExitConfirm({ win = window } = {}) {
  * @param {string} [opts.confirmText]
  * @param {string} [opts.cancelText]
  * @param {boolean} [opts.danger=false]
+ * @param {AbortSignal|null} [opts.signal=null]
  * @returns {Promise<boolean>}
  */
 export function showConfirmDialog({
@@ -799,26 +800,44 @@ export function showConfirmDialog({
   confirmText = t('common.ok'),
   cancelText = t('common.cancel'),
   danger = false,
+  signal = null,
 } = {}) {
+  if (signal && signal.aborted) return Promise.resolve(false);
   return new Promise((resolve) => {
     const eksisterende = document.getElementById(id);
-    if (eksisterende) eksisterende.remove();
+    if (eksisterende) {
+      if (typeof eksisterende.close === 'function' && eksisterende.open) {
+        try { eksisterende.close(); } catch (_) {}
+      }
+      eksisterende.remove();
+    }
 
     const lysttema = document.body && document.body.classList.contains('theme-light');
     const titleId = `${id}-title`;
     const descId = `${id}-desc`;
 
-    const overlay = document.createElement('div');
+    // Bruker native <dialog> med showModal() slik at stadfestinga legg seg i
+    // top layer framfor andre modale dialogar (t.d. «Overfør arbeidslista»).
+    const overlay = document.createElement('dialog');
     overlay.id = id;
-    overlay.setAttribute('role', 'dialog');
+    overlay.className = 'kryss-confirm-dialog';
     overlay.setAttribute('aria-modal', 'true');
     if (title) overlay.setAttribute('aria-labelledby', titleId);
     if (message) overlay.setAttribute('aria-describedby', descId);
     Object.assign(overlay.style, {
       position: 'fixed',
       inset: '0',
+      width: '100%',
+      height: '100%',
+      maxWidth: 'none',
+      maxHeight: 'none',
+      margin: '0',
+      border: 'none',
+      boxSizing: 'border-box',
+      overflow: 'auto',
       zIndex: '10050',
       background: 'rgba(0, 0, 0, 0.55)',
+      color: 'inherit',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
@@ -914,19 +933,41 @@ export function showConfirmDialog({
     box.appendChild(actions);
     overlay.appendChild(box);
     document.body.appendChild(overlay);
+    if (typeof overlay.showModal === 'function') {
+      try {
+        overlay.showModal();
+      } catch (_) {
+        overlay.setAttribute('open', '');
+      }
+    } else {
+      overlay.setAttribute('open', '');
+    }
 
     let done = false;
     const onKey = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
         lukk(false);
       }
     };
+    const onCancel = (e) => {
+      e.preventDefault();
+      lukk(false);
+    };
+    const onAbort = () => lukk(false);
 
     function lukk(ok) {
       if (done) return;
       done = true;
       window.removeEventListener('keydown', onKey);
+      overlay.removeEventListener('cancel', onCancel);
+      if (signal) signal.removeEventListener('abort', onAbort);
+      if (typeof overlay.close === 'function' && overlay.open) {
+        try {
+          overlay.close();
+        } catch (_) {}
+      }
       overlay.remove();
       resolve(ok);
     }
@@ -936,6 +977,8 @@ export function showConfirmDialog({
     overlay.addEventListener('click', (e) => {
       if (e.target === overlay) lukk(false);
     });
+    overlay.addEventListener('cancel', onCancel);
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
     window.addEventListener('keydown', onKey);
 
     try {

@@ -265,3 +265,33 @@ test('lagrer øyeblikksbildet og varsler om nyere lokale endringer', async ({ co
   await expect(page.locator('#arbeidsliste-status')).toContainText('Nyere lokale endringer');
   expect(api.kopi()?.liste.observations).toEqual([FUNN]);
 });
+
+test('slettedialog legg seg over arbeidsliste-dialog og slettar serverkopien', async ({ context, page }) => {
+  const api = mockOverforing();
+  api.seed();
+  await api.koble(context, 'A');
+  await page.goto('/');
+  await hent(page);
+  await expect(page.locator('#arbeidsliste-slett')).toBeVisible();
+  await page.locator('#arbeidsliste-slett').click();
+
+  const confirmDialog = page.locator('#transfer-delete-dialog');
+  await expect(confirmDialog).toBeVisible();
+  await expect(page.locator('#arbeidsliste-status')).toBeEmpty();
+
+  const okBtn = page.locator('#transfer-delete-dialog-ok-btn');
+  await expect(okBtn).toBeVisible();
+  // Stadfest at knappen ikkje er dekt av #arbeidsliste-dialog under.
+  const trefferBekreft = await okBtn.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const topEl = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return topEl === el || el.contains(topEl);
+  });
+  expect(trefferBekreft).toBe(true);
+
+  await okBtn.click();
+  await expect(confirmDialog).toHaveCount(0);
+  await expect(page.locator('#arbeidsliste-status')).toContainText('slettet');
+  expect(api.kopi()).toBeNull();
+});
+

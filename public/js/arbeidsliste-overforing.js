@@ -344,7 +344,7 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
     if (vilHente) await lastForhandsvisning(signal);
     status.textContent = '';
   }));
-  lagre.addEventListener('click', () => brukNett(t('transfer.saving_copy'), async (signal) => {
+  lagre.addEventListener('click', () => brukNett('', async (signal) => {
     const observations = bekreftPrivatListe();
     if (!observations.length) throw new Error(t('transfer.err_list_empty'));
     const lokalMetadata = aktivInnhentetListe();
@@ -361,14 +361,16 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
           cancelText: t('common.cancel'),
           confirmText: t('transfer.replace_btn'),
           danger: true,
+          signal,
         });
-        if (!ok) {
-          status.textContent = '';
+        if (!ok || signal.aborted) {
+          if (!signal.aborted) status.textContent = '';
           return;
         }
       }
       forsok = { grunnlag, id: crypto.randomUUID() };
     }
+    status.textContent = t('transfer.saving_copy');
     let resultat;
     try {
       resultat = await api('', signal, { body: JSON.stringify({ ...pakke, forsok: forsok.id }) });
@@ -406,11 +408,12 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
     await lastForhandsvisning(signal);
     status.textContent = '';
   }));
-  slett.addEventListener('click', () => brukNett(t('transfer.deleting_copy'), async (signal) => {
+  slett.addEventListener('click', () => brukNett('', async (signal) => {
     if (!kopi) {
       status.textContent = '';
       return;
     }
+    const slettId = kopi.id;
     const okDelete = await showConfirmDialog({
       id: 'transfer-delete-dialog',
       title: t('transfer.delete_title'),
@@ -418,13 +421,15 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
       cancelText: t('common.cancel'),
       confirmText: t('transfer.delete_btn'),
       danger: true,
+      signal,
     });
-    if (!okDelete) {
-      status.textContent = '';
+    if (!okDelete || signal.aborted || !kopi) {
+      if (!signal.aborted) status.textContent = '';
       return;
     }
+    status.textContent = t('transfer.deleting_copy');
     try {
-      await api('/slett', signal, { body: JSON.stringify({ id: kopi.id }) });
+      await api('/slett', signal, { body: JSON.stringify({ id: slettId }) });
     } catch (feil) {
       if (feil.status === 409) await lastMetadata(signal);
       throw feil;

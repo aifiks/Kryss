@@ -1310,3 +1310,8 @@ body:not(.theme-light) .app-logo-badge img {
 .ao2-help-modal-close {
   width: 100%;
 }
+
+.kryss-confirm-dialog::backdrop {
+  background: transparent;
+}
+

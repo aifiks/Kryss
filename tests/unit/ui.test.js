@@ -336,6 +336,44 @@ describe('showConfirmDialog', () => {
     document.getElementById('test-confirm-bg').click();
     await expect(pBg).resolves.toBe(false);
   });
+
+  it('bruker native <dialog> med showModal(), cancel og AbortSignal', async () => {
+    const origShowModal = HTMLDialogElement.prototype.showModal;
+    const origClose = HTMLDialogElement.prototype.close;
+    const showModal = vi.fn(function showModalMock() { this.open = true; });
+    const close = vi.fn(function closeMock() { this.open = false; });
+    HTMLDialogElement.prototype.showModal = showModal;
+    HTMLDialogElement.prototype.close = close;
+    try {
+      const pCancel = showConfirmDialog({
+        id: 'test-confirm-native',
+        title: 'Sletta serverkopien?',
+        message: 'Lokale lister vert behaldne.',
+        danger: true,
+      });
+      const modal = document.getElementById('test-confirm-native');
+      expect(modal.tagName).toBe('DIALOG');
+      expect(showModal).toHaveBeenCalledTimes(1);
+      modal.dispatchEvent(new Event('cancel', { cancelable: true }));
+      await expect(pCancel).resolves.toBe(false);
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(document.getElementById('test-confirm-native')).toBeNull();
+
+      const controller = new AbortController();
+      const pAbort = showConfirmDialog({
+        id: 'test-confirm-abort',
+        title: 'Sletta?',
+        message: 'Test avbryt',
+        signal: controller.signal,
+      });
+      controller.abort();
+      await expect(pAbort).resolves.toBe(false);
+      expect(document.getElementById('test-confirm-abort')).toBeNull();
+    } finally {
+      HTMLDialogElement.prototype.showModal = origShowModal;
+      HTMLDialogElement.prototype.close = origClose;
+    }
+  });
 });
 
 describe('showChoiceDialog', () => {
