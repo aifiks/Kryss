@@ -59,7 +59,7 @@ import { kobleAo2HjelpeKnapper } from './ao2-fields.js';
 import { openShareDialog } from './share.js';
 import { initAutocomplete } from './autocomplete.js';
 import { hentAktivFellestur, forlatFellestur, erObsMedITur, settObsMedITur, rensEkskluderteForTur, hentEnkeltPrivatModus, settEnkeltPrivatModus } from './fellestur-client.js';
-import { oppdaterSpeilFraServer, hentSpeilVersjon, lastSpeil } from './fellestur-sync.js';
+import { oppdaterSpeilFraServer, hentSpeilVersjon, lastSpeil, hentTurMedobservatorer } from './fellestur-sync.js';
 import { aktivInnhentetListe, lukkInnhentetListe } from './arbeidsliste-lokal.js';
 import { initArbeidslisteOverforing } from './arbeidsliste-overforing.js';
 import {
@@ -727,14 +727,29 @@ function oppdaterInnsendingssperreForFellestur(aktiv) {
 function kopierFellesturSpeilTilPrivatListeOgForlat() {
   const aktiv = hentAktivFellestur();
   const kode = aktiv?.kode || null;
-  const turObs = lastSpeil().filter((o) => erObsMedITur(kode, o?.obsId));
+  const turMedobs = hentTurMedobservatorer();
+  // Alle funn blir tekne med til eiga liste; funn brukaren tok vekk haka frå
+  // blir merkte med excludeReporter: true så berre medobservatørane blir sende.
+  const turObs = lastSpeil().map((o) => ({
+    obs: o,
+    erMed: erObsMedITur(kode, o?.obsId),
+  }));
   rensEkskluderteForTur(kode);
-  forlatFellestur(); // fra nå av ruter loadObservations/saveObservations til den private lista
+  forlatFellestur(); // frå no av rutar loadObservations/saveObservations til den private lista
   lukkInnhentetListe();
   const privatListe = loadObservations();
-  turObs.forEach((obs) => {
+  turObs.forEach(({ obs, erMed }) => {
     const { obsId, ...uten } = obs;
-    privatListe.push(uten);
+    const ny = {
+      ...uten,
+      coObservers: leggTilMedobservatorer(uten.coObservers, turMedobs),
+    };
+    if (!erMed) {
+      ny.excludeReporter = true;
+    } else {
+      delete ny.excludeReporter;
+    }
+    privatListe.push(ny);
   });
   saveObservations(privatListe);
 }

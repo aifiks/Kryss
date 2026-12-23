@@ -246,6 +246,11 @@ export function renderObservations(observations, obsListEl, buttons, saveState, 
       if (options.showIncludeCheckbox && !inkluder) {
         tr.classList.add('is-excluded');
       }
+      const erUtanRapportor = !options.showIncludeCheckbox && Boolean(obs.excludeReporter);
+      if (erUtanRapportor) {
+        tr.classList.add('is-reporter-excluded');
+        tr.title = t('obs.exclude_reporter_tooltip');
+      }
 
       const primaryWrap = document.createElement('div');
       primaryWrap.className = options.showIncludeCheckbox ? 'obs-primary-with-check' : 'obs-primary-content';
@@ -370,19 +375,37 @@ export function renderObservations(observations, obsListEl, buttons, saveState, 
       }
       primaryTextWrap.appendChild(primaryLine);
 
-      // Underlinje: enhet, alder, kjønn og metode, og kun når noe faktisk er satt.
+      // Underlinje: eventuell markering for funn utan rapportør, og eining, alder, kjønn og metode.
       const subParts = [];
       if (obs.unit) subParts.push(unitDisplayName(obs.unit));
       if (obs.age) subParts.push(ageDisplayName(obs.age));
       if (obs.gender) subParts.push(genderDisplayName(obs.gender));
       if (obs.discoveryMethod) subParts.push(discoveryMethodDisplayName(obs.discoveryMethod));
-      if (subParts.length) {
+      if (subParts.length || erUtanRapportor) {
         const subline = document.createElement('div');
         subline.className = 'obs-subline';
-        const meta = document.createElement('span');
-        meta.className = 'obs-subline-meta';
-        meta.textContent = subParts.join(', ');
-        subline.appendChild(meta);
+        if (erUtanRapportor) {
+          const medobsNamn = Array.isArray(obs.coObservers)
+            ? obs.coObservers
+                .map((c) => (c && typeof c === 'object' ? (c.name || c.alias || '') : String(c || '')).trim())
+                .filter(Boolean)
+            : [];
+          const merke = document.createElement('span');
+          merke.className = medobsNamn.length
+            ? 'obs-subline-meta obs-subline-reporter-excluded'
+            : 'obs-subline-meta obs-subline-reporter-excluded is-missing-coobs';
+          merke.textContent = medobsNamn.length
+            ? t('obs.exclude_reporter_subline', { names: medobsNamn.join(', ') })
+            : t('obs.exclude_reporter_no_coobs');
+          merke.title = t('obs.exclude_reporter_tooltip');
+          subline.appendChild(merke);
+        }
+        if (subParts.length) {
+          const meta = document.createElement('span');
+          meta.className = 'obs-subline-meta';
+          meta.textContent = subParts.join(', ');
+          subline.appendChild(meta);
+        }
         primaryTextWrap.appendChild(subline);
       }
       primaryWrap.appendChild(primaryTextWrap);

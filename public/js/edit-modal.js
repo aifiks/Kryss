@@ -123,6 +123,8 @@ function queryEls() {
     medobsPicker: document.getElementById('em-medobs-picker'),
     medobsNewName: document.getElementById('em-medobs-new-name'),
     medobsAddBtn: document.getElementById('em-medobs-new-add-btn'),
+    excludeReporter: document.getElementById('em-exclude-reporter'),
+    excludeReporterHint: document.getElementById('em-exclude-reporter-hint'),
   };
 }
 
@@ -472,6 +474,7 @@ function handleEditModalMapClick() {
     secondhand: els.secondhand.checked,
     privateComment: els.privateComment.value,
     coObservers: coObserverPicker ? coObserverPicker.getSelected() : [],
+    excludeReporter: Boolean(els.excludeReporter && els.excludeReporter.checked),
     project: projectPicker ? projectPicker.getValue() : null,
     prosjektEndret,
     photo: photoPicker ? photoPicker.getValue() : undefined,
@@ -670,6 +673,14 @@ function ensureInit() {
     });
   }
 
+  if (els.excludeReporter) {
+    els.excludeReporter.addEventListener('change', () => {
+      if (els.excludeReporterHint) {
+        els.excludeReporterHint.style.display = els.excludeReporter.checked ? 'block' : 'none';
+      }
+    });
+  }
+
   els.form.addEventListener('submit', handleSubmit);
   kobleAo2HjelpeKnapper(els.modal);
 }
@@ -852,6 +863,12 @@ export function openEditModal(observations, index, onSaved, draft = null) {
   }
 
   coObserverPicker.setSelected(draft ? draft.coObservers : obs.coObservers);
+  if (els.excludeReporter) {
+    els.excludeReporter.checked = draft ? !!draft.excludeReporter : !!obs.excludeReporter;
+    if (els.excludeReporterHint) {
+      els.excludeReporterHint.style.display = els.excludeReporter.checked ? 'block' : 'none';
+    }
+  }
 
   projectPicker.setValue(draft && draft.project !== undefined ? draft.project : obs.project);
   prosjektEndret = draft ? Boolean(draft.prosjektEndret) : false;
@@ -1035,7 +1052,14 @@ async function handleSubmit(e) {
   if (photoValue) obs.photo = photoValue;
   else if (photoValue === '') delete obs.photo;
 
-  obs.coObservers = coObserverPicker.getSelected();
+  const valgteMedobs = coObserverPicker.getSelected();
+  const skalUtelateRapportor = Boolean(els.excludeReporter && els.excludeReporter.checked);
+  if (skalUtelateRapportor && !valgteMedobs.length) {
+    alert(t('obs.exclude_reporter_needs_coobserver'));
+    return;
+  }
+  obs.coObservers = valgteMedobs;
+  if (skalUtelateRapportor) obs.excludeReporter = true; else delete obs.excludeReporter;
 
   const prosjekt = projectPicker.getValue();
   if (prosjekt) obs.project = prosjekt; else delete obs.project;

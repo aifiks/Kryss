@@ -19,6 +19,7 @@ import {
 import { renderObservations } from '../../public/js/observations.js';
 import { commitObservation } from '../../public/js/observation-commit.js';
 import { initFeltLayout } from '../../public/js/felt-layout.js';
+import { handleDirectSend } from '../../public/js/export-operations.js';
 
 function lagMiniDomForFeltLayout() {
   document.body.className = 'layout-tommel page-report';
@@ -326,5 +327,135 @@ describe('Liste/Send-arket: to faner og standardopning til Fellestur', () => {
     expect(mainJs).toContain("e.key === 'aktivFellestur_v1'");
     expect(feltLayoutJs).toMatch(/window\.addEventListener\('pageshow',[\s\S]*?syncNavAndLabels\(\);/);
     expect(feltLayoutJs).toContain("e.key === 'aktivFellestur_v1'");
+  });
+
+  it('viser overstreking og medobservatør-merknad i eiga liste når excludeReporter er sett', () => {
+    const el = document.createElement('div');
+    const obs = [
+      {
+        species: { taxonName: 'Blåmeis', nameNno: 'blåmeis', norwegianName: 'blåmeis' },
+        count: 1,
+        activity: 'Stasjonær',
+        placeName: 'Grindavatnet',
+        timestamp: '2026-12-23T10:00:00.000Z',
+        coObservers: ['Gunnar Nordmann'],
+        excludeReporter: true,
+      },
+      {
+        species: { taxonName: 'Kråke', nameNno: 'kråke', norwegianName: 'kråke' },
+        count: 2,
+        activity: 'Stasjonær',
+        placeName: 'Grindavatnet',
+        timestamp: '2026-12-23T10:05:00.000Z',
+        coObservers: ['Gunnar Nordmann'],
+      },
+      {
+        species: { taxonName: 'Dompap', nameNno: 'dompap', norwegianName: 'dompap' },
+        count: 1,
+        activity: 'Stasjonær',
+        placeName: 'Grindavatnet',
+        timestamp: '2026-12-23T10:06:00.000Z',
+        coObservers: [],
+        excludeReporter: true,
+      },
+    ];
+
+    renderObservations(obs, el, {}, vi.fn());
+    const rader = el.querySelectorAll('tr.is-reporter-excluded');
+    expect(rader).toHaveLength(2);
+    expect(rader[0].textContent).toContain('Utan deg · Gunnar Nordmann');
+    expect(rader[1].querySelector('.obs-subline-reporter-excluded.is-missing-coobs')).not.toBeNull();
+    expect(rader[1].textContent).toContain('Utan deg · manglar medobservatør');
+  });
+
+  it('importerer alle fellestur-funn med excludeReporter i staden for å filtrera dei bort', () => {
+    const root = process.cwd();
+    const fellesturJs = fs.readFileSync(path.join(root, 'public/js/fellestur.js'), 'utf-8');
+    const mainJs = fs.readFileSync(path.join(root, 'public/js/main.js'), 'utf-8');
+
+    expect(fellesturJs).not.toContain('.filter((o) => erObsMedITur(');
+    expect(fellesturJs).toContain('if (!erMed) nyObs.excludeReporter = true;');
+    expect(mainJs).not.toContain('lastSpeil().filter((o) => erObsMedITur(');
+    expect(mainJs).toContain('ny.excludeReporter = true;');
+  });
+
+  it('krev medobservatør og AO3 (aldri stille AO2-fallback) ved sending av funn med excludeReporter', async () => {
+    const dom = {
+      aoDirectBtn: document.createElement('button'),
+      aoDirectStatus: document.createElement('div'),
+    };
+    const callbacks = {
+      doRenderObservations: vi.fn(),
+      saveState: vi.fn(),
+    };
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+
+    try {
+      localStorage.setItem('ao_username', 'test@example.org');
+      localStorage.setItem('ao_tokens', JSON.stringify({
+        loginToken: 'ao2-tok',
+        authCookie: 'ao2-cookie',
+      }));
+
+      // 1. Manglar medobservatør → stoppar før nettverkskall
+      const utanMedobs = [{
+        species: { taxonId: 4370, taxonName: 'Blåmeis', nameNno: 'blåmeis' },
+        count: 1,
+        activity: 'Stasjonær',
+        placeName: 'Grindavatnet',
+        placeId: 349566,
+        timestamp: '2026-12-23T10:00:00.000Z',
+        coObservers: [],
+        excludeReporter: true,
+      }];
+      await handleDirectSend(utanMedobs, dom, callbacks);
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(dom.aoDirectStatus.textContent).toContain('manglar medobservatør');
+
+      // 2. Har medobservatør, men berre AO2-innlogging → stoppar og viser AO3-lenkje
+      const medGunnar = [{
+        ...utanMedobs[0],
+        coObservers: ['Gunnar Nordmann'],
+      }];
+      await handleDirectSend(medGunnar, dom, callbacks);
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(dom.aoDirectStatus.querySelector('a[href="/profil.html?krever=ao3"]')).not.toBeNull();
+
+      // 3. Med AO3-innlogging → sender direkte til /api/ao3-import med excludeReporter intakt
+      localStorage.setItem('ao_tokens', JSON.stringify({
+        ao3Cookies: { s: 'ok' },
+        ao3UserId: 17,
+      }));
+      fetchSpy.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ success: true, published: true, count: 2, via: 'ao3' }),
+      });
+      fetchSpy.mockResolvedValueOnce({ ok: true, json: async () => ({}) });
+
+      const beggeFunn = [
+        { ...medGunnar[0] },
+        {
+          species: { taxonId: 4371, taxonName: 'Kråke', nameNno: 'kråke' },
+          count: 2,
+          activity: 'Stasjonær',
+          placeName: 'Grindavatnet',
+          placeId: 349566,
+          timestamp: '2026-12-23T10:05:00.000Z',
+          coObservers: ['Gunnar Nordmann'],
+        },
+      ];
+      await handleDirectSend(beggeFunn, dom, callbacks);
+      expect(fetchSpy).toHaveBeenCalledWith(
+        '/api/ao3-import',
+        expect.objectContaining({ method: 'POST' }),
+      );
+      const sendtBody = JSON.parse(fetchSpy.mock.calls[0][1].body);
+      expect(sendtBody.observations).toHaveLength(2);
+      expect(sendtBody.observations[0].excludeReporter).toBe(true);
+      expect(sendtBody.observations[1].excludeReporter).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

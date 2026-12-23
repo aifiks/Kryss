@@ -41,7 +41,7 @@ _TEKSTFELT = frozenset({
 _FLAGGFELT = frozenset({
     'visitLocked', 'uncertain', 'notSpontaneous', 'interesting', 'notRefound',
     'notFound', 'secondhand', 'hadPhoto', 'ao3PendingConfirm',
-    'estimated', 'countUnknown',
+    'estimated', 'countUnknown', 'excludeReporter',
 })
 _ART_TEKST = frozenset({
     'taxonName', 'scientificNameHtml', 'scientificName', 'latin', 'latinName',

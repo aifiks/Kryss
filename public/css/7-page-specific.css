@@ -1634,6 +1634,18 @@ body.theme-light #search:disabled::placeholder {
         font-size: 0.85em;
         color: var(--muted);
       }
+      tr.is-reporter-excluded .obs-species {
+        text-decoration: line-through;
+        text-decoration-thickness: 1.8px;
+        opacity: 0.72;
+      }
+      .obs-subline-reporter-excluded {
+        color: var(--felt-warm, #d97706);
+        font-weight: 600;
+      }
+      .obs-subline-reporter-excluded.is-missing-coobs {
+        color: var(--danger, #dc2626);
+      }
 
       /* Pluss/minus-knapper for antall i observasjonslisten */
       .count-btn {

@@ -697,6 +697,13 @@
             <input id="em-medobs-new-name" type="text" placeholder="Legg til navn…" autocomplete="off" data-i18n-attr="placeholder:index.medobs.name_placeholder_add" style="flex:1;padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.15);background:rgba(255,255,255,0.02);color:var(--text);box-sizing:border-box;" />
             <button type="button" id="em-medobs-new-add-btn" class="btn-ghost" style="flex-shrink:0;" data-i18n="common.add">Legg til</button>
           </div>
+          <label id="em-exclude-reporter-wrap" style="display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:normal;color:var(--text);cursor:pointer;">
+            <input id="em-exclude-reporter" type="checkbox" style="width:18px;height:18px;flex-shrink:0;" />
+            <span data-i18n="index.em.exclude_reporter_label">Ikkje ta med meg som observatør (berre medobservatørar)</span>
+          </label>
+          <div id="em-exclude-reporter-hint" style="font-size:0.8em;color:var(--muted);margin-top:4px;display:none;" data-i18n="index.em.exclude_reporter_hint">
+            Funnet blir vist med strek over i lista di og sendt via AO3 med berre medobservatørane som observatørar.
+          </div>
           </div>
         </form>
       </div>

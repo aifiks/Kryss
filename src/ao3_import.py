@@ -395,9 +395,13 @@ def _prepare_med_tilbehor(funn):
 
     bilde = _dekod_bilde(funn['photo']) if funn.get('photo') else None
     medobs = _normaliser_medobservatorer(funn.get('coObservers'))
+    exclude_reporter = bool(funn.get('excludeReporter'))
+    if exclude_reporter and not medobs:
+        raise _KanIkkeSende('Funn utan deg som observatør må ha minst éin medobservatør.')
     return felter, {
         'photo': bilde,
         'co_observers': medobs,
+        'exclude_reporter': exclude_reporter,
         'media_license': funn.get('mediaLicense'),
         'site_key': site_key,
     }
@@ -437,11 +441,16 @@ def send_via_ao3(epost, passord, observasjoner, *, media_license=None, ao3_cooki
             brukar_cache = {}
             observator_lister = []
             for funn_obs, (_, tilbehor) in zip(observasjoner, klargjort):
-                ider_for_funn = [observatør]
+                exclude_reporter = bool(tilbehor.get('exclude_reporter'))
+                ider_for_funn = [] if exclude_reporter else [observatør]
                 for person in tilbehor['co_observers']:
                     uid = _finn_medobservator_id(klient, person, brukar_cache)
+                    if exclude_reporter and uid == observatør:
+                        continue
                     if uid not in ider_for_funn:
                         ider_for_funn.append(uid)
+                if not ider_for_funn:
+                    raise _KanIkkeSende('Funn utan deg som observatør manglar gyldig medobservatør i AO3.')
                 lisens = _velg_ao3_lisens(funn_obs, standard_lisens=media_license, konto_lisens=konto_lisens)
                 observator_lister.append((ider_for_funn, tilbehor['photo'], lisens))
 
@@ -485,10 +494,12 @@ def send_via_ao3(epost, passord, observasjoner, *, media_license=None, ao3_cooki
                     forventa_site_id = ny_site_id
                 else:
                     forventa_site_id = felter['siteId']
+                exclude_reporter = bool(tilbehor.get('exclude_reporter'))
                 if (detalj['id'] != funn_id or detalj['site']['id'] != forventa_site_id
                         or detalj['taxon']['id'] != felter['taxonId']
                         or detalj.get('quantity') != felter['quantity']
                         or not set(obs_ider).issubset(detalj_obs_ider)
+                        or (exclude_reporter and observatør in detalj_obs_ider)
                         or not detalj['sightingStateType'] or detalj['sightingStateType'] == 'Published'):
                     raise _KanIkkeSende('AO3-utkastet kunne ikkje verifiserast.')
                 if bilde is not None:
@@ -516,6 +527,10 @@ def send_via_ao3(epost, passord, observasjoner, *, media_license=None, ao3_cooki
                     str(k[0]): v for k, v in oppretta_lokalitet_ider.items()
                 }
             return resultat
+    except _KanIkkeSende as exc:
+        if innsending_startet:
+            return {'success': False, 'code': 'ao3_unconfirmed'}
+        return {'success': False, 'code': 'ao3_manual', 'error': str(exc)}
     except (httpx.HTTPError, KeyError, TypeError, ValueError, StopIteration, AttributeError):
         if innsending_startet:
             return {'success': False, 'code': 'ao3_unconfirmed'}

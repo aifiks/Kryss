@@ -14,7 +14,7 @@
  * Se docs/deling-av-observasjoner-plan.md for søsterfunksjonen "deling"
  * (read-only, én skriver) — fellestur er det motsatte: flere skrivere.
  */
-import { loadObservations, saveObservations, loadAllowUnknownCount, speciesDisplayName } from './storage.js';
+import { loadObservations, saveObservations, loadAllowUnknownCount, speciesDisplayName, leggTilMedobservatorer } from './storage.js';
 import { berikArterMedNynorsk } from './species_offline.js';
 import { resolveVisitIdForNewObservation } from './visits.js';
 import { hentAktivFellestur, settAktivFellestur, forlatFellestur, hentMittNavn, settMittNavn, erObsMedITur, rensEkskluderteForTur } from './fellestur-client.js';
@@ -694,12 +694,6 @@ async function oppdaterFraServer(manuell) {
 
 // ---------- Hent inn i lokal arbeidsliste og forlat ----------
 
-function medobsPadded(navn) {
-  const res = Array(10).fill('');
-  (navn || []).slice(0, 10).forEach((n, i) => { res[i] = n; });
-  return res;
-}
-
 async function sendTilArbeidsliste() {
   const tur = state.tur;
   if (!tur.observasjoner.length) {
@@ -734,21 +728,22 @@ async function sendTilArbeidsliste() {
   // speilet så lenge en fellestur er aktiv (samme bryter som hovedsiden
   // bruker) — uten dette ville "den lokale lista" vi bygger her faktisk
   // vært speilet, og aldri havne i den private arbeidslista.
+  // Alle funn frå fellesturen blir henta inn — også dei brukaren tok bort haka
+  // frå (merka med excludeReporter: true så berre medobservatørane blir sende).
   const turKode = state.kode;
   const sortert = [...tur.observasjoner]
-    .filter((o) => erObsMedITur(turKode, o.id))
-    .sort((a, b) => a.created_ts - b.created_ts);
+    .sort((a, b) => a.created_ts - b.created_ts)
+    .map((o) => ({ obs: o, erMed: erObsMedITur(turKode, o.id) }));
   rensEkskluderteForTur(turKode);
   forlatFellestur();
   stopPolling();
 
   const eksisterende = loadObservations();
-  const coObservers = medobsPadded(tur.medobservatorer);
 
   // Sorter kronologisk så besøks-grupperingen (resolveVisitIdForNewObservation)
   // bygges i riktig rekkefølge, akkurat som når man registrerer fortløpende.
 
-  for (const o of sortert) {
+  for (const { obs: o, erMed } of sortert) {
     // Bruker det lagrede tidspunktet fra registreringen (f.eks. hvis den ble
     // gjort i etterregistreringsmodus), med server-tidspunktet som fallback.
     const now = o.timestamp ? new Date(o.timestamp) : new Date(o.created_ts * 1000);
@@ -765,10 +760,24 @@ async function sendTilArbeidsliste() {
       timestamp: now.toISOString(),
       age: o.age || '',
       gender: o.gender || '',
-      coObservers,
+      coObservers: leggTilMedobservatorer(o.coObservers, tur.medobservatorer),
       comment: o.comment || '',
     };
+    if (o.speciesGroupId) nyObs.speciesGroupId = o.speciesGroupId;
+    if (o.unit) nyObs.unit = o.unit;
+    if (o.discoveryMethod) nyObs.discoveryMethod = o.discoveryMethod;
     if (o.tilKlokkeslett) nyObs.tilKlokkeslett = o.tilKlokkeslett;
+    if (o.hideUntil) nyObs.hideUntil = o.hideUntil;
+    if (o.uncertain) nyObs.uncertain = true;
+    if (o.notSpontaneous) nyObs.notSpontaneous = true;
+    if (o.interesting) nyObs.interesting = true;
+    if (o.notRefound) nyObs.notRefound = true;
+    if (o.notFound) nyObs.notFound = true;
+    if (o.secondhand) nyObs.secondhand = true;
+    if (o.privateComment) nyObs.privateComment = o.privateComment;
+    if (o.project) nyObs.project = o.project;
+    if (o.newSiteInfo) nyObs.newSiteInfo = o.newSiteInfo;
+    if (!erMed) nyObs.excludeReporter = true;
     eksisterende.push(nyObs);
   }
 

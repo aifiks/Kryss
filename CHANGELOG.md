@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.42.0] - 2026-12-23
+### Lagt til
+- **Fellestur utan deg som observatør:** Når du hentar inn eller kopierer ei fellestur-liste til eiga liste, kjem alle funna med — også dei du fjerna haka frå. Desse blir viste med strek over artsnamnet i eiga liste, kan slåast av eller på i redigeringsmodalen, og blir sende til AO3 med berre medobservatørane som observatørar.
+
 ## [0.41.0] - 2026-12-23
 ### Lagt til
 - **AO2/AO3-status på profilsida og i UI:** Profilsida viser no tydeleg om du er innlogga på AO3, AO2 eller begge, og om ei teneste er nede. Funksjonar som krev AO2 eller AO3 (t.d. sletta tom lokalitet og AO2-merkte felt) viser no tydeleg merke, nedetidsmelding dersom AO2 er nede, og direkte lenkje til profilsida for å kopla til den manglande innlogginga.

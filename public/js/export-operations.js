@@ -96,6 +96,7 @@ export function _aoFunnNøkkel(funn) {
     Boolean(funn.interesting),
     Boolean(funn.notRefound),
     Boolean(funn.notFound),
+    Boolean(funn.excludeReporter),
     medobs,
   ]);
 }
@@ -924,7 +925,50 @@ export async function handleDirectSend(observations, dom, callbacks) {
     allowOfflineBypass = true;
   }
 
+  // Funn merkte med excludeReporter (t.d. frå fellestur der brukaren fjerna
+  // haka på seg sjølv) krev minst éin medobservatør og må sendast via AO3,
+  // sidan AO2-import alltid legg til den innlogga rapportøren som observatør.
+  const harExcludeReporter = utvalg.some((o) => Boolean(o && o.excludeReporter));
+  if (harExcludeReporter) {
+    const utenMedobs = utvalg.find((o) => {
+      if (!o || !o.excludeReporter) return false;
+      const gyldige = Array.isArray(o.coObservers)
+        ? o.coObservers.filter((c) => {
+            const n = c && typeof c === 'object' ? (c.name || c.alias || '') : String(c || '');
+            return n.trim() !== '';
+          })
+        : [];
+      return gyldige.length === 0;
+    });
+    if (utenMedobs) {
+      const navn = speciesDisplayName(utenMedobs.species) || (utenMedobs.species && utenMedobs.species.taxonName) || t('export.future_obs_fallback');
+      dom.aoDirectStatus.style.cssText = `display:block;margin-top:8px;padding:10px;border-radius:8px;font-size:0.9rem;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:${_statusColor('error')};`;
+      dom.aoDirectStatus.textContent = t('export.exclude_reporter_missing_coobs', { name: navn });
+      return;
+    }
+    if (!hasAo3) {
+      const loggInnAo3 = document.createElement('a');
+      loggInnAo3.href = '/profil.html?krever=ao3';
+      loggInnAo3.className = 'btn btn-primary-action';
+      loggInnAo3.textContent = t('export.ao3_login_add_btn');
+      visAo3Valg(dom, t('export.exclude_reporter_requires_ao3'), loggInnAo3);
+      return;
+    }
+  }
+
   const ao2Vurdering = finnAo2FelterForLista(utvalg);
+  if (harExcludeReporter && ao2Vurdering.kreverAo2) {
+    const feltTekst = hentAo2FeltLabels(ao2Vurdering.feltNokler).join(', ');
+    dom.aoDirectStatus.style.cssText = `display:block;margin-top:8px;padding:10px;border-radius:8px;font-size:0.9rem;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:${_statusColor('error')};`;
+    dom.aoDirectStatus.textContent = t('export.exclude_reporter_ao2_conflict', { fields: feltTekst });
+    return;
+  }
+  if (harExcludeReporter && innhentet) {
+    dom.aoDirectStatus.style.cssText = `display:block;margin-top:8px;padding:10px;border-radius:8px;font-size:0.9rem;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:${_statusColor('error')};`;
+    dom.aoDirectStatus.textContent = t('export.exclude_reporter_copied_not_supported');
+    return;
+  }
+
   const harEpostBrukarnamn = username.includes('@');
   const kanBrukaAo3Primert = hasAo3 && !innhentet && !ao2Vurdering.kreverAo2;
 
@@ -944,6 +988,7 @@ export async function handleDirectSend(observations, dom, callbacks) {
   let importKallStartet = false;
   let importAvvistFørInnsending = false;
   let ao3AlleredeForsokt = false;
+  let sisteAo3Feil = '';
   senderTilAo = true;
 
   // Tøm listen automatisk ved vellykket sending dersom innstillingen er aktivert
@@ -1057,6 +1102,7 @@ export async function handleDirectSend(observations, dom, callbacks) {
       return 'needsLogin';
     }
     if (resultat?.code === 'ao3_manual') {
+      sisteAo3Feil = typeof resultat.error === 'string' ? resultat.error : '';
       oppdaterUavklarteFunn(utvalg.filter((o) => !uavklarte.has(_aoFunnNøkkel(o))), false);
       return 'manual';
     }
@@ -1110,6 +1156,20 @@ export async function handleDirectSend(observations, dom, callbacks) {
       ao3AlleredeForsokt = true;
       if (!reserveGyldig()) {
         throw new Error(t('export.list_or_account_changed'));
+      }
+      if (harExcludeReporter) {
+        // Aldri fall tilbake til AO2 når eit funn skal sendast utan rapportøren,
+        // sidan AO2 alltid legg til innlogga brukar som observatør.
+        if (utfall === 'needsLogin') {
+          const loggInnAo3 = document.createElement('a');
+          loggInnAo3.href = '/profil.html?krever=ao3';
+          loggInnAo3.className = 'btn btn-primary-action';
+          loggInnAo3.textContent = t('export.ao3_login_add_btn');
+          visAo3Valg(dom, t('export.ao3_session_expired'), loggInnAo3);
+          dom.aoDirectBtn.disabled = false;
+          return;
+        }
+        throw new Error(sisteAo3Feil || t('export.exclude_reporter_ao3_failed'));
       }
       if (!hasAo2 && !password) {
         if (utfall === 'needsLogin') {
