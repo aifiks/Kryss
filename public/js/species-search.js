@@ -19,7 +19,7 @@ import {
 import { speciesDisplayName, loadNynorskArtsnavn, isNynorsk } from './storage.js';
 import { sjeldenhetsgruppe } from './species-matcher.js';
 import { getCachedRarity, normalizeRarityMessages, resolveRarityDate } from './rarity.js';
-import { isOfflineMode as isAppOfflineMode } from './offline-db.js';
+import { getNetworkMode, isOfflineMode as isAppOfflineMode } from './offline-db.js';
 import { t } from './i18n.js';
 import { getActiveSearchGroupIds } from './species-group-prefs.js';
 import {
@@ -34,13 +34,17 @@ export { searchSpecies };
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const KOMMUNE_RARITY_STORAGE_KEY = 'ao_kommune_rarity_v1';
 const KOMMUNE_RARITY_TTL_MS = 180 * 24 * 60 * 60 * 1000;
-const BATCH_DEBOUNCE_MS = 350;
+const BATCH_DEBOUNCE_MS = 450;
+const BATCH_MAX_TAXONS = 6;
 
 const kommuneMemoryCache = new Map(); // '<areaKey>::<weekNo>' -> { entries, ts }
 const siteToAreaKey = new Map(); // '<siteId>::<weekNo>' -> areaKey
 const preloadedSiteWeeks = new Set();
 let batchDebounceTimer = null;
 let batchSeq = 0;
+let activeListState = null;
+let activeListDom = null;
+let rarityUpdateListenerBound = false;
 
 function isOfflineForRarity() {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
@@ -105,6 +109,15 @@ function mergeKommuneEntries(siteId, areaKey, weekNo, entries) {
     store.siteMap[`${siteId}::${weekNo}`] = areaKey;
   }
   saveKommuneStorage(store);
+  if (typeof document !== 'undefined' && typeof CustomEvent === 'function') {
+    try {
+      document.dispatchEvent(new CustomEvent('ao:rarity-updated', {
+        detail: { siteId, areaKey, weekNo },
+      }));
+    } catch {
+      // ignorer
+    }
+  }
 }
 
 function getKommuneCachedEntry(taxonId, state) {
@@ -147,7 +160,8 @@ function getKommuneCachedEntry(taxonId, state) {
  * Førehandslast cacha kommune-sjeldenheit når lokalitet blir vald eller ved oppstart.
  */
 export async function preloadKommuneRarity(state) {
-  if (resolveHordalandSiteContext(state).inHordaland) {
+  const mode = isOfflineForRarity() ? 'offline' : getNetworkMode();
+  if (mode !== 'hybrid' && resolveHordalandSiteContext(state).inHordaland) {
     loadHordalandRules().catch(() => {});
   }
   const siteId = state && state.currentPlaceId;
@@ -289,7 +303,8 @@ export function getSpeciesRarityBadgeInfo(item, state = null) {
     }
   }
 
-  if (String(state?.selectedSpeciesGroup || '8') === '8') {
+  const mode = isOfflineForRarity() ? 'offline' : getNetworkMode();
+  if (mode !== 'hybrid' && String(state?.selectedSpeciesGroup || '8') === '8') {
     const hordalandBadge = getHordalandRarityBadgeInfo(item, state, dateStr);
     if (hordalandBadge !== undefined) {
       return hordalandBadge;
@@ -439,6 +454,30 @@ export function buildSpeciesResultItem(item, isSelected, onSelect, state = null)
   return div;
 }
 
+function refreshOpenBadges(state, dom) {
+  if (!dom || !dom.resultsEl || !state || !Array.isArray(state.currentResults) || !state.currentResults.length) {
+    return;
+  }
+  const byTaxonId = new Map();
+  for (const it of state.currentResults) {
+    if (!it) continue;
+    const tid = it.taxonId ?? it.id;
+    if (tid != null) byTaxonId.set(String(tid), it);
+  }
+  dom.resultsEl.querySelectorAll('.result-item[data-taxon-id]').forEach((el) => {
+    const it = byTaxonId.get(el.dataset.taxonId);
+    if (it) appendOrUpdateBadge(el, it, state);
+  });
+}
+
+function ensureRarityUpdateListener() {
+  if (rarityUpdateListenerBound || typeof document === 'undefined') return;
+  rarityUpdateListenerBound = true;
+  document.addEventListener('ao:rarity-updated', () => {
+    refreshOpenBadges(activeListState, activeListDom);
+  });
+}
+
 function scheduleBatchRarityCheck(state, dom) {
   if (batchDebounceTimer) {
     clearTimeout(batchDebounceTimer);
@@ -448,6 +487,8 @@ function scheduleBatchRarityCheck(state, dom) {
   if (!siteId || isOfflineForRarity() || typeof fetch !== 'function') return;
   if (!state.currentResults || !state.currentResults.length) return;
 
+  const dateStr = resolveRarityDate(state);
+  const weekNo = isoWeekNo(dateStr);
   const missingIds = [];
   const seen = new Set();
   for (const item of state.currentResults) {
@@ -455,16 +496,15 @@ function scheduleBatchRarityCheck(state, dom) {
     const tid = Number(item.taxonId ?? item.id);
     if (!Number.isInteger(tid) || tid <= 0 || seen.has(tid)) continue;
     seen.add(tid);
-    if (getKommuneCachedEntry(tid, state) === undefined) {
-      missingIds.push(tid);
-      if (missingIds.length >= 12) break;
-    }
+    if (getKommuneCachedEntry(tid, state) !== undefined) continue;
+    const localCached = dateStr ? getCachedRarity(tid, siteId, dateStr, state) : null;
+    if (localCached && !localCached.isStale) continue;
+    missingIds.push(tid);
+    if (missingIds.length >= BATCH_MAX_TAXONS) break;
   }
   if (!missingIds.length) return;
 
   const seq = ++batchSeq;
-  const dateStr = resolveRarityDate(state);
-  const weekNo = isoWeekNo(dateStr);
 
   batchDebounceTimer = setTimeout(async () => {
     if (seq !== batchSeq || isOfflineForRarity()) return;
@@ -488,13 +528,9 @@ function scheduleBatchRarityCheck(state, dom) {
       oppdaterAoTokensFraRespons(data);
       if (data.areaKey && data.entries) {
         mergeKommuneEntries(siteId, data.areaKey, data.weekNo || weekNo, data.entries);
+      } else {
+        refreshOpenBadges(state, dom);
       }
-      if (seq !== batchSeq || !dom || !dom.resultsEl) return;
-      const rows = dom.resultsEl.querySelectorAll('.result-item');
-      rows.forEach((rowEl, idx) => {
-        const item = state.currentResults[idx];
-        if (item) appendOrUpdateBadge(rowEl, item, state);
-      });
     } catch {
       // Stille no-op ved nettverksfeil
     }
@@ -502,6 +538,9 @@ function scheduleBatchRarityCheck(state, dom) {
 }
 
 export function renderResults(state, dom) {
+  activeListState = state;
+  activeListDom = dom;
+  ensureRarityUpdateListener();
   dom.resultsEl.innerHTML = '';
 
   if (!state.currentResults.length) {
@@ -526,18 +565,11 @@ export function renderResults(state, dom) {
   });
 
   dom.resultCount.textContent = `${state.currentResults.length} treff`;
-  if (!getLoadedHordalandRules() && String(state?.selectedSpeciesGroup || '8') === '8' && resolveHordalandSiteContext(state).inHordaland) {
+  const mode = isOfflineForRarity() ? 'offline' : getNetworkMode();
+  if (mode !== 'hybrid' && !getLoadedHordalandRules() && String(state?.selectedSpeciesGroup || '8') === '8' && resolveHordalandSiteContext(state).inHordaland) {
     loadHordalandRules().then((loaded) => {
       if (!loaded || !dom.resultsEl || !Array.isArray(state.currentResults)) return;
-      const byTaxonId = new Map();
-      for (const it of state.currentResults) {
-        const tid = it && (it.taxonId ?? it.id);
-        if (tid != null) byTaxonId.set(String(tid), it);
-      }
-      dom.resultsEl.querySelectorAll('.result-item[data-taxon-id]').forEach((el) => {
-        const it = byTaxonId.get(el.dataset.taxonId);
-        if (it) appendOrUpdateBadge(el, it, state);
-      });
+      refreshOpenBadges(state, dom);
     }).catch(() => {});
   }
   scheduleBatchRarityCheck(state, dom);

@@ -507,7 +507,7 @@ class LocationDB:
             return None
         with self._connect() as conn:
             row = conn.execute(
-                'SELECT municipality, county, areas, areas_updated_at FROM locations WHERE ao_id = ?',
+                'SELECT lat, lon, municipality, county, areas, areas_updated_at FROM locations WHERE ao_id = ?',
                 (sid,)
             ).fetchone()
         if not row:
@@ -530,6 +530,8 @@ class LocationDB:
             'areas_csv': fresh_areas,
             'municipality': row['municipality'],
             'county': row['county'],
+            'lat': row['lat'],
+            'lon': row['lon'],
         }
 
     def get_sites_area_map(self, site_ids):

@@ -245,6 +245,15 @@ export function setCachedRarity(taxonId, siteId, dateStr, areasCsv, warning, inf
   }
 
   saveRarityCache(cache);
+  if (typeof document !== 'undefined' && typeof CustomEvent === 'function') {
+    try {
+      document.dispatchEvent(new CustomEvent('ao:rarity-updated', {
+        detail: { taxonId, siteId, dateStr },
+      }));
+    } catch {
+      // ignorer
+    }
+  }
 }
 
 function getAoHeaders() {

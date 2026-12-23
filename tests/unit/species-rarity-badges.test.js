@@ -166,8 +166,8 @@ describe('Sjeldenheitsmerke i artslista (blå i og gul trekant)', () => {
     expect(dom.resultsEl.querySelector('.species-rarity-badge')).toBeNull();
     expect(globalThis.fetch).not.toHaveBeenCalled();
 
-    // Etter ~350 ms debounce og oppløyst fetch-promise
-    await vi.advanceTimersByTimeAsync(400);
+    // Etter ~450 ms debounce og oppløyst fetch-promise
+    await vi.advanceTimersByTimeAsync(500);
     await Promise.resolve();
     await Promise.resolve();
 
@@ -220,6 +220,96 @@ describe('Sjeldenheitsmerke i artslista (blå i og gul trekant)', () => {
     const stateSite = { currentPlaceId: 703, observations: [{ date: dateStr }] };
     const badgeCached = getSpeciesRarityBadgeInfo({ taxonId: 3853, taxonName: 'hønsehauk', antallFunn: 75680 }, stateSite);
     expect(badgeCached?.level).toBe('scarce');
+  });
+
+  it('hybridmodus brukar ikkje Hordaland-cache, sender maks 6 artar og oppdaterer merke medan lista er open', async () => {
+    vi.useFakeTimers();
+    const { setNetworkMode } = await import('../../public/js/offline-db.js');
+    const { setHordalandRulesForTest } = await import('../../public/js/hordaland-rules.js');
+    setNetworkMode('hybrid');
+    setHordalandRulesForTest({
+      '4227': {
+        name: 'stillits',
+        sci: 'Carduelis carduelis',
+        rules: [{ area: 'Bergen', state: 'Sparsom(t)', warning: '20' }],
+      },
+    });
+
+    const today = new Date();
+    const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const week = isoWeekNo(dateStr);
+
+    // Art 9200 har allereie fersk lokal cache -> skal ikkje inn i batch-kallet
+    setCachedRarity(9200, 710, dateStr, null, { Header: 'Allereie henta' }, null);
+
+    const results = [
+      { taxonId: 4227, taxonName: 'stillits', scientificName: 'Carduelis carduelis', antallFunn: 50000 },
+      { taxonId: 9200, taxonName: 'art0', antallFunn: 50000 },
+      { taxonId: 9201, taxonName: 'art1', antallFunn: 50000 },
+      { taxonId: 9202, taxonName: 'art2', antallFunn: 50000 },
+      { taxonId: 9203, taxonName: 'art3', antallFunn: 50000 },
+      { taxonId: 9204, taxonName: 'art4', antallFunn: 50000 },
+      { taxonId: 9205, taxonName: 'art5', antallFunn: 50000 },
+      { taxonId: 9206, taxonName: 'art6', antallFunn: 50000 },
+    ];
+    const state = {
+      selectedSpeciesGroup: '8',
+      currentPlaceId: 710,
+      currentPlaceCounty: 'Vestland',
+      currentPlaceMunicipality: 'Bergen',
+      observations: [{ date: dateStr }],
+      activeIndex: 0,
+      currentResults: results,
+    };
+    const dom = {
+      resultsEl: document.getElementById('results'),
+      resultCount: document.getElementById('result-count'),
+    };
+
+    try {
+      // I hybridmodus skal stillits ikkje få Hordaland-merke før nettverket har svart
+      expect(getSpeciesRarityBadgeInfo(results[0], state)).toBeNull();
+
+      let resolveFetch;
+      globalThis.fetch = vi.fn(() => new Promise((resolve) => {
+        resolveFetch = resolve;
+      }));
+
+      renderResults(state, dom);
+      await vi.advanceTimersByTimeAsync(500);
+
+      expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+      const sentBody = JSON.parse(globalThis.fetch.mock.calls[0][1].body);
+      expect(sentBody.taxonIds).toHaveLength(6);
+      expect(sentBody.taxonIds).not.toContain(9200);
+      expect(sentBody.taxonIds[0]).toBe(4227);
+
+      // Ny info blir lagra via rarity.js medan lista framleis er open -> merke oppdaterer seg straks
+      setCachedRarity(9206, 710, dateStr, null, { Header: 'Nettinfo live' }, null);
+      const row9206 = dom.resultsEl.querySelector('.result-item[data-taxon-id="9206"]');
+      expect(row9206?.querySelector('.species-rarity-badge.is-rare')?.getAttribute('aria-label')).toBe('Nettinfo live');
+
+      // Når batch-svaret landar medan lista er open -> oppdater merke på stillits (4227)
+      resolveFetch({
+        ok: true,
+        json: async () => ({
+          areaKey: 'kommune:bergen|vestland',
+          weekNo: week,
+          entries: {
+            4227: { warning: { Header: 'Sjeldan frå AO3' }, information: null },
+          },
+        }),
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      const row4227 = dom.resultsEl.querySelector('.result-item[data-taxon-id="4227"]');
+      expect(row4227?.querySelector('.species-rarity-badge.is-rare')?.getAttribute('aria-label')).toBe('Sjeldan frå AO3');
+    } finally {
+      setHordalandRulesForTest(null);
+      setNetworkMode('online');
+    }
   });
 });
 

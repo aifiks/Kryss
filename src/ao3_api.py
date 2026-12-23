@@ -775,50 +775,8 @@ def _normaliser_skjerming_i_rarity(warning, information):
     return warning, information
 
 
-def sjekk_ao3_sjeldenhet(ao3_cookies, taxon_id, site_id, date_str, location_db=None):
-    """Sjekk AO3 si sanntidsvurdering for art × lokalitet × dato."""
-    tid = gyldig_positiv_id(taxon_id)
-    sid = gyldig_positiv_id(site_id)
-    if not tid or not sid or not isinstance(date_str, str) or not _DATO_ISO_RE.fullmatch(date_str.strip()):
-        return None
-    dato_str = date_str.strip()
-
-    lat = lon = None
-    if location_db is not None:
-        try:
-            raadata = location_db.raw_for([sid])
-            rad = raadata.get(sid) if isinstance(raadata, dict) else None
-            if isinstance(rad, dict):
-                lat = rad.get('latitude') if rad.get('latitude') is not None else rad.get('lat')
-                lon = rad.get('longitude') if rad.get('longitude') is not None else rad.get('lon')
-        except Exception as e:
-            logger.debug(f'[AO3-RARITY] Lokal DB-oppslag feila for {sid}: {e}')
-
-    try:
-        with _klient(ao3_cookies, timeout=10) as klient:
-            if lat is None or lon is None:
-                lok = _ao3_get(klient, f'/core/Sites/{sid}').json()
-                lat = lok.get('latitude')
-                lon = lok.get('longitude')
-            if lat is None or lon is None:
-                return None
-            tidspunkt = f'{dato_str}T00:00:00'
-            svar = _ao3_post(
-                klient, '/core/ValidationRules/ValidateSighting',
-                json_body={
-                    'taxonId': tid,
-                    'latitude': float(lat),
-                    'longitude': float(lon),
-                    'sightingStart': tidspunkt,
-                    'sightingEnd': tidspunkt,
-                },
-            ).json()
-    except Ao3SessionExpired:
-        return {'needsLogin': True}
-    except Exception as e:
-        logger.warning(f'[AO3-RARITY] ValidateSighting feila: {type(e).__name__}')
-        return None
-
+def _parse_ao3_sjeldenhetsmeldingar(svar):
+    """Parse AO3 ValidateSighting-svar til warning/information (flytt rein skjerming til info)."""
     meldingar = svar.get('messages') if isinstance(svar, dict) else None
     if not isinstance(meldingar, list):
         return {'warning': None, 'information': None, 'via': 'ao3'}
@@ -853,6 +811,98 @@ def sjekk_ao3_sjeldenhet(ao3_cookies, taxon_id, site_id, date_str, location_db=N
         }
 
     return {'warning': _slaa_saman(advarslar), 'information': _slaa_saman(info), 'via': 'ao3'}
+
+
+def hent_ao3_site_koordinatar(klient, site_id, location_db=None):
+    """Hent (lat, lon, kommune, fylke) for site_id — lokalt først, eitt AO3-kall berre om naudsynt."""
+    sid = gyldig_positiv_id(site_id)
+    if not sid:
+        return None, None, '', ''
+    lat = lon = None
+    kommune = fylke = ''
+    rad = None
+    if location_db is not None:
+        if hasattr(location_db, 'get_site_rarity_context'):
+            try:
+                ctx = location_db.get_site_rarity_context(sid)
+                if isinstance(ctx, dict):
+                    if ctx.get('lat') is not None:
+                        lat = ctx.get('lat')
+                    if ctx.get('lon') is not None:
+                        lon = ctx.get('lon')
+                    kommune = str(ctx.get('municipality') or '').strip()
+                    fylke = str(ctx.get('county') or '').strip()
+            except Exception as e:
+                logger.debug(f'[AO3-RARITY] Lokal kontekst-oppslag feila for {sid}: {e}')
+        if lat is None or lon is None or not kommune:
+            try:
+                raadata = location_db.raw_for([sid])
+                rad = raadata.get(sid) if isinstance(raadata, dict) else None
+                if isinstance(rad, dict):
+                    if lat is None:
+                        lat = rad.get('latitude') if rad.get('latitude') is not None else rad.get('lat')
+                    if lon is None:
+                        lon = rad.get('longitude') if rad.get('longitude') is not None else rad.get('lon')
+                    ao_kommune, ao_fylke = _omrade_fra_ao3_site({}, rad)
+                    kommune = kommune or ao_kommune
+                    fylke = fylke or ao_fylke
+            except Exception as e:
+                logger.debug(f'[AO3-RARITY] Lokal DB-oppslag feila for {sid}: {e}')
+    if (lat is None or lon is None or not kommune) and klient is not None:
+        lok = _ao3_get(klient, f'/core/Sites/{sid}').json()
+        if lat is None:
+            lat = lok.get('latitude')
+        if lon is None:
+            lon = lok.get('longitude')
+        ao_kommune, ao_fylke = _omrade_fra_ao3_site(lok, rad)
+        kommune = kommune or ao_kommune
+        fylke = fylke or ao_fylke
+    return lat, lon, kommune, fylke
+
+
+def sjekk_ao3_sjeldenhet_med_klient(klient, taxon_id, lat, lon, date_str):
+    """Sjekk AO3 ValidateSighting med eksisterande httpx-klient (gjenbruk av TCP/TLS)."""
+    tid = gyldig_positiv_id(taxon_id)
+    if not tid or lat is None or lon is None or not isinstance(date_str, str) or not _DATO_ISO_RE.fullmatch(date_str.strip()):
+        return None
+    dato_str = date_str.strip()
+    tidspunkt = f'{dato_str}T00:00:00'
+    try:
+        svar = _ao3_post(
+            klient, '/core/ValidationRules/ValidateSighting',
+            json_body={
+                'taxonId': tid,
+                'latitude': float(lat),
+                'longitude': float(lon),
+                'sightingStart': tidspunkt,
+                'sightingEnd': tidspunkt,
+            },
+        ).json()
+    except Ao3SessionExpired:
+        return {'needsLogin': True}
+    except Exception as e:
+        logger.warning(f'[AO3-RARITY] ValidateSighting feila: {type(e).__name__}')
+        return None
+    return _parse_ao3_sjeldenhetsmeldingar(svar)
+
+
+def sjekk_ao3_sjeldenhet(ao3_cookies, taxon_id, site_id, date_str, location_db=None):
+    """Sjekk AO3 si sanntidsvurdering for art × lokalitet × dato."""
+    tid = gyldig_positiv_id(taxon_id)
+    sid = gyldig_positiv_id(site_id)
+    if not tid or not sid or not isinstance(date_str, str) or not _DATO_ISO_RE.fullmatch(date_str.strip()):
+        return None
+    try:
+        with _klient(ao3_cookies, timeout=10) as klient:
+            lat, lon, _, _ = hent_ao3_site_koordinatar(klient, sid, location_db=location_db)
+            if lat is None or lon is None:
+                return None
+            return sjekk_ao3_sjeldenhet_med_klient(klient, tid, lat, lon, date_str)
+    except Ao3SessionExpired:
+        return {'needsLogin': True}
+    except Exception as e:
+        logger.warning(f'[AO3-RARITY] ValidateSighting feila: {type(e).__name__}')
+        return None
 
 
 def _omrade_namn(verdi):

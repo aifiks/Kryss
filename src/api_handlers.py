@@ -1912,7 +1912,7 @@ def get_ao_rarity(taxon_id, site_id, date_str: str, user_id: str = None, login_t
 
 
 RARITY_MIN_INTERVAL_SEC = 0.85
-RARITY_BATCH_MAX_FETCHES = 8
+RARITY_BATCH_MAX_FETCHES = 6
 
 _rarity_rate_lock = threading.Lock()
 _rarity_last_call_ts = 0.0
@@ -1957,6 +1957,46 @@ def _rate_limited_check_taxon_rarity(area_key: str, taxon_id: int, week_no: int,
             _rarity_inflight.pop(key, None)
 
 
+def _rate_limited_check_ao3_rarity(area_key: str, taxon_id: int, week_no: int,
+                                   klient, lat: float, lon: float, date_str: str):
+    """Køyr AO3 ValidateSighting gjennom global rate-limit-kø med deduplikering."""
+    global _rarity_last_call_ts
+    from src import ao3_api
+
+    key = (str(area_key), int(taxon_id), int(week_no))
+
+    with _rarity_inflight_lock:
+        existing = _rarity_inflight.get(key)
+        if existing is not None:
+            holder = existing
+            is_owner = False
+        else:
+            holder = {'event': threading.Event(), 'result': None}
+            _rarity_inflight[key] = holder
+            is_owner = True
+
+    if not is_owner:
+        holder['event'].wait(timeout=15)
+        return holder['result']
+
+    try:
+        with _rarity_rate_lock:
+            elapsed = time.monotonic() - _rarity_last_call_ts
+            wait = RARITY_MIN_INTERVAL_SEC - elapsed
+            if wait > 0:
+                time.sleep(wait)
+            res = ao3_api.sjekk_ao3_sjeldenhet_med_klient(
+                klient, taxon_id, lat, lon, date_str
+            )
+            _rarity_last_call_ts = time.monotonic()
+        holder['result'] = res
+        return res
+    finally:
+        holder['event'].set()
+        with _rarity_inflight_lock:
+            _rarity_inflight.pop(key, None)
+
+
 def _resolve_rarity_date_str(date_str: str = None) -> str:
     if isinstance(date_str, str) and re.fullmatch(r'\d{4}-\d{2}-\d{2}', date_str.strip()):
         return date_str.strip()
@@ -1984,8 +2024,10 @@ def get_ao_rarity_kommune(site_id, date_str: str = None, location_db=None) -> di
 def get_ao_rarity_batch(site_id, taxon_ids, date_str: str = None,
                         user_id: str = None, login_token: str = None,
                         auth_cookie: str = None, location_db=None,
-                        username: str = None, client_ip: str = None) -> tuple:
-    """Slå opp sjeldenheit for synlege artar i kommune-cachen og hent manglande frå AO (maks 8)."""
+                        username: str = None, client_ip: str = None,
+                        ao3_cookies: dict = None) -> tuple:
+    """Slå opp sjeldenheit for synlege artar i kommune-cachen og hent manglande frå AO3 (maks 6)."""
+    from src import ao3_api
     from src.location_db import iso_week_no, normalise_area_key
 
     resolved_date = _resolve_rarity_date_str(date_str)
@@ -2007,58 +2049,57 @@ def get_ao_rarity_batch(site_id, taxon_ids, date_str: str = None,
 
     ctx = location_db.get_site_rarity_context(site_id)
     area_key = ctx.get('area_key') if ctx else None
-    areas_csv = ctx.get('areas_csv') if ctx else None
 
     entries = _normaliser_skjerming_i_entries(
         location_db.get_rarity_for_area_week(area_key, week_no, taxon_ids=clean_ids)
     ) if area_key else {}
     missing = [tid for tid in clean_ids if str(tid) not in entries]
 
-    is_logged_in = bool(login_token and (auth_cookie or user_id))
-    if not missing or not is_logged_in:
+    # Artssøkelista hentar berre frå AO3 (ikkje AO2). Utan AO3-sesjon returnerer me cachen.
+    if not missing or not ao3_cookies:
         return {'areaKey': area_key, 'weekNo': week_no, 'entries': entries}, None, None
 
-    auth_cookie, refreshed_auth_cookie, refreshed_login_token = _ensure_auth(
-        auth_cookie, user_id, login_token, username=username, client_ip=client_ip
-    )
-    if getattr(_auth_status, 'fornyelse_feilet', False) or not auth_cookie:
-        payload = {'areaKey': area_key, 'weekNo': week_no, 'entries': entries}
-        if getattr(_auth_status, 'fornyelse_feilet', False):
-            payload['needsLogin'] = True
-        return payload, refreshed_auth_cookie, refreshed_login_token
-
-    if not areas_csv:
-        areas_csv = fetch_site_areas(site_id, auth_cookie, login_token)
-        if areas_csv:
-            try:
-                location_db.set_areas(site_id, areas_csv)
-            except Exception as e:
-                logger.warning(f'[AO-RARITY] Kunne ikkje cacha Areas for site {site_id}: {e}')
-            if not area_key:
-                area_key = normalise_area_key(areas_csv=areas_csv)
+    new_to_cache = []
+    needs_login = False
+    try:
+        with ao3_api._klient(ao3_cookies, timeout=10) as klient:
+            lat, lon, kommune, fylke = ao3_api.hent_ao3_site_koordinatar(
+                klient, site_id, location_db=location_db
+            )
+            if not area_key and (kommune or fylke):
+                area_key = normalise_area_key(municipality=kommune, county=fylke)
                 if area_key:
                     entries = _normaliser_skjerming_i_entries(
                         location_db.get_rarity_for_area_week(area_key, week_no, taxon_ids=clean_ids)
                     )
                     missing = [tid for tid in clean_ids if str(tid) not in entries]
 
-    if not areas_csv or not area_key or not missing:
-        return {'areaKey': area_key, 'weekNo': week_no, 'entries': entries}, refreshed_auth_cookie, refreshed_login_token
+            if lat is None or lon is None or not area_key or not missing:
+                return {'areaKey': area_key, 'weekNo': week_no, 'entries': entries}, None, None
 
-    new_to_cache = []
-    for tid in missing[:RARITY_BATCH_MAX_FETCHES]:
-        res = _rate_limited_check_taxon_rarity(
-            area_key, tid, week_no, areas_csv, resolved_date, auth_cookie, login_token
-        )
-        if res is None:
-            continue
-        w, info = _normaliser_skjerming_i_rarity(res.get('warning') or None, res.get('information') or None)
-        w = w or None
-        info = info or None
-        new_to_cache.append((tid, w, info))
-        entries[str(tid)] = {'warning': w, 'information': info}
+            for tid in missing[:RARITY_BATCH_MAX_FETCHES]:
+                res = _rate_limited_check_ao3_rarity(
+                    area_key, tid, week_no, klient, lat, lon, resolved_date
+                )
+                if isinstance(res, dict) and res.get('needsLogin'):
+                    needs_login = True
+                    break
+                if res is None:
+                    continue
+                w, info = _normaliser_skjerming_i_rarity(res.get('warning') or None, res.get('information') or None)
+                w = w or None
+                info = info or None
+                new_to_cache.append((tid, w, info))
+                entries[str(tid)] = {'warning': w, 'information': info}
+    except ao3_api.Ao3SessionExpired:
+        needs_login = True
+    except Exception as e:
+        logger.warning(f'[AO3-RARITY-BATCH] Feila for site={site_id}: {type(e).__name__}')
 
     if new_to_cache:
         location_db.set_rarity_entries(area_key, week_no, new_to_cache)
 
-    return {'areaKey': area_key, 'weekNo': week_no, 'entries': entries}, refreshed_auth_cookie, refreshed_login_token
+    payload = {'areaKey': area_key, 'weekNo': week_no, 'entries': entries}
+    if needs_login:
+        payload['needsLogin'] = True
+    return payload, None, None

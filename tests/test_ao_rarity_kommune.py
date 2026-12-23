@@ -137,6 +137,7 @@ def test_get_ao_rarity_kommune_works_without_login(tmp_path):
 
 
 def test_get_ao_rarity_batch_returns_cache_only_when_logged_out(tmp_path):
+    from src import ao3_api
     db = _make_db(tmp_path)
     _insert_site(db, 301, municipality="Oslo", areas_csv="0301")
     ctx = db.get_site_rarity_context(301)
@@ -147,23 +148,32 @@ def test_get_ao_rarity_batch_returns_cache_only_when_logged_out(tmp_path):
         [(10, None, "Få observasjonar")],
     )
 
-    with patch.object(api_handlers, "check_taxon_rarity") as mock_check:
+    with (
+        patch.object(api_handlers, "check_taxon_rarity") as mock_ao2,
+        patch.object(ao3_api, "sjekk_ao3_sjeldenhet_med_klient") as mock_ao3,
+    ):
+        # Utan AO3-cookies skal verken AO2 eller AO3 bli kalla (sjølv om AO2-token finst)
         body, _, _ = api_handlers.get_ao_rarity_batch(
             301,
             [10, 20, 30],
             date_str="2026-06-01",
-            user_id=None,
-            login_token=None,
-            auth_cookie=None,
+            user_id="99",
+            login_token="ao2-tok",
+            auth_cookie="ao2-cookie",
             location_db=db,
+            ao3_cookies=None,
         )
 
-    assert mock_check.call_count == 0
+    assert mock_ao2.call_count == 0
+    assert mock_ao3.call_count == 0
     assert "10" in body["entries"]
     assert "20" not in body["entries"]
 
 
 def test_get_ao_rarity_batch_caps_fetches_and_caches_negative(tmp_path):
+    from contextlib import nullcontext
+    from src import ao3_api
+
     db = _make_db(tmp_path)
     _insert_site(db, 401, municipality="Tromsø", areas_csv="5501,550105")
     ctx = db.get_site_rarity_context(401)
@@ -175,40 +185,68 @@ def test_get_ao_rarity_batch_caps_fetches_and_caches_negative(tmp_path):
         [(1, "Cacha varsel", None)],
     )
 
-    taxon_ids = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]  # 10 manglande
+    taxon_ids = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  # 9 manglande
+    fake_client = object()
 
-    def fake_check(taxon_id, areas, date_str, auth_cookie, login_token=None):
+    def fake_ao3_check(klient, taxon_id, lat, lon, date_str):
+        assert klient is fake_client
         if int(taxon_id) == 2:
-            return {"warning": "Sjeldan", "information": None}
-        return {"warning": None, "information": None}
+            return {"warning": "Sjeldan", "information": None, "via": "ao3"}
+        return {"warning": None, "information": None, "via": "ao3"}
 
     with (
         patch.object(api_handlers, "RARITY_MIN_INTERVAL_SEC", 0.0),
-        patch.object(api_handlers, "_ensure_auth", return_value=("cookie=1", None, None)),
-        patch.object(api_handlers, "check_taxon_rarity", side_effect=fake_check) as mock_check,
+        patch.object(ao3_api, "_klient", return_value=nullcontext(fake_client)) as mock_client,
+        patch.object(ao3_api, "sjekk_ao3_sjeldenhet_med_klient", side_effect=fake_ao3_check) as mock_ao3,
+        patch.object(api_handlers, "check_taxon_rarity") as mock_ao2,
     ):
         body, _, _ = api_handlers.get_ao_rarity_batch(
             401,
             taxon_ids,
             date_str="2026-06-10",
-            user_id=99,
-            login_token="tok",
-            auth_cookie="cookie=1",
             location_db=db,
+            ao3_cookies={"session": "ok"},
         )
 
-    # Maks 8 nye oppslag per førespurnad
-    assert mock_check.call_count == api_handlers.RARITY_BATCH_MAX_FETCHES == 8
-    # Alle 8 + 1 cacha skal vera i svaret, og art 3 skal vera negativt cacha
+    assert mock_ao2.call_count == 0
+    assert mock_client.call_count == 1
+    # Maks 6 nye oppslag per førespurnad (gylden middelveg)
+    assert mock_ao3.call_count == api_handlers.RARITY_BATCH_MAX_FETCHES == 6
     assert body["entries"]["1"]["warning"] == "Cacha varsel"
     assert body["entries"]["2"]["warning"] == "Sjeldan"
     assert body["entries"]["3"] == {"warning": None, "information": None}
-    assert "10" not in body["entries"]
-    assert "11" not in body["entries"]
+    assert "7" in body["entries"]
+    assert "8" not in body["entries"]
+    assert "9" not in body["entries"]
 
     # Bekreft at negativ caching er skriven til SQLite
     persisted = db.get_rarity_for_area_week(ctx["area_key"], week)
     assert persisted["3"] == {"warning": None, "information": None}
+
+
+def test_get_ao_rarity_batch_stops_on_ao3_session_expired(tmp_path):
+    from contextlib import nullcontext
+    from src import ao3_api
+
+    db = _make_db(tmp_path)
+    _insert_site(db, 402, municipality="Bergen", areas_csv="4601")
+
+    with (
+        patch.object(api_handlers, "RARITY_MIN_INTERVAL_SEC", 0.0),
+        patch.object(ao3_api, "_klient", return_value=nullcontext(object())),
+        patch.object(ao3_api, "sjekk_ao3_sjeldenhet_med_klient", return_value={"needsLogin": True}) as mock_ao3,
+    ):
+        body, _, _ = api_handlers.get_ao_rarity_batch(
+            402,
+            [11, 12, 13],
+            date_str="2026-06-10",
+            location_db=db,
+            ao3_cookies={"session": "expired"},
+        )
+
+    assert mock_ao3.call_count == 1
+    assert body.get("needsLogin") is True
+    assert body["entries"] == {}
 
 
 def test_rate_limit_spacing_and_inflight_dedup():

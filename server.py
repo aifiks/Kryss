@@ -4274,6 +4274,7 @@ class Handler(SimpleHTTPRequestHandler):
         if not isinstance(taxon_ids, list):
             taxon_ids = []
 
+        ao3_cookies, _ = self._les_ao3_auth()
         login_token, auth_cookie, user_id, username = self._read_ao_auth_headers()
         try:
             result, refreshed_auth_cookie, refreshed_login_token = get_ao_rarity_batch(
@@ -4286,6 +4287,7 @@ class Handler(SimpleHTTPRequestHandler):
                 location_db=_location_db,
                 username=username,
                 client_ip=self._client_ip(),
+                ao3_cookies=ao3_cookies,
             )
             response_data = result or {'areaKey': None, 'weekNo': None, 'entries': {}}
             if refreshed_auth_cookie:
