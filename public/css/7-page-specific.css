@@ -3365,6 +3365,28 @@ body.theme-clean .loc-pinned {
   margin-block: var(--space-sm);
 }
 
+.arbeidsliste-bunn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+}
+
+.arbeidsliste-bunn #arbeidsliste-avbryt {
+  margin-left: auto;
+}
+
+body[data-hand="left"] .arbeidsliste-bunn {
+  flex-direction: row-reverse;
+}
+
+body[data-hand="left"] .arbeidsliste-bunn #arbeidsliste-avbryt {
+  margin-left: 0;
+  margin-right: auto;
+}
+
 /* ===== Profil: «Ny her?» for brukere uten AO-konto =====
    Vises over innloggingsfeltene når enheten ikke har noen AO-innlogging
    (styres med hidden-attributtet i profil.html — sett derfor aldri display

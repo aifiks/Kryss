@@ -198,6 +198,10 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
     oppdaterKnapper();
     Promise.resolve().then(() => handling(aktivJobb.signal)).catch((feil) => {
       if (aktivJobb.signal.aborted || feil.name === 'AbortError') return;
+      if (feil.erAktivFellestur) {
+        status.textContent = '';
+        return visFellesturDialog(feil, aktivJobb.signal);
+      }
       if (feil.status === 401) {
         sesjon = null;
         kopi = null;
@@ -297,8 +301,26 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
     });
   }
 
+  function visFellesturDialog(feil, signal) {
+    return new Promise((resolve) => {
+      showNoticeDialog({
+        id: 'transfer-fellestur-dialog',
+        icon: '⚠️',
+        title: t('transfer.err_copy_fellestur_first_title'),
+        message: feil.message,
+        okText: t('common.ok'),
+        signal,
+        onClose: resolve,
+      });
+    });
+  }
+
   function bekreftPrivatListe() {
-    if (hentAktivFellestur()) throw new Error(t('transfer.err_copy_fellestur_first'));
+    if (hentAktivFellestur()) {
+      const feil = new Error(t('transfer.err_copy_fellestur_first'));
+      feil.erAktivFellestur = true;
+      throw feil;
+    }
     return bekreftLagretListe();
   }
 
@@ -501,6 +523,10 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
       }
       listeEndret();
     } catch (feil) {
+      if (feil?.erAktivFellestur) {
+        await visFellesturDialog(feil, null);
+        return;
+      }
       varsle(feil.message);
     }
   });

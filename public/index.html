@@ -285,7 +285,7 @@
         </script>
         <script>
           // Details gir tastaturstyring også i eldre Safari. Lukk i tillegg
-          // ved trykk utenfor og Escape, uten å stjele fokus fra skjemaet.
+          // ved trykk utenfor, Escape, navigasjon bort og bfcache-retur.
           const headerMenu = document.getElementById('header-menu');
           document.addEventListener('pointerdown', (event) => {
             if (headerMenu && !headerMenu.contains(event.target)) headerMenu.open = false;
@@ -296,6 +296,11 @@
               headerMenu.querySelector('summary')?.focus();
             }
           });
+          const lukkHeaderMeny = () => {
+            if (headerMenu) headerMenu.open = false;
+          };
+          window.addEventListener('pagehide', lukkHeaderMeny);
+          window.addEventListener('pageshow', lukkHeaderMeny);
         </script>
 
         <!-- Vises kun når en fellestur er aktiv på denne enheten -->
@@ -695,7 +700,7 @@
       // Versjonert URL: Cloudflare overstyrer origin sin max-age=300 med 4 timer, så
       // en endret /sw.js kan bli liggende i edge-cachen og aldri nå installerte apper.
       // Bruk inline versjon her: /js/version.js kan selv være cachet i gammel versjon.
-      const VERSION = '0.39.7';
+      const VERSION = '0.39.8';
       if ('serviceWorker' in navigator) {
         const hadController = Boolean(navigator.serviceWorker.controller);
         navigator.serviceWorker.register(`/sw.js?v=${VERSION}`, { updateViaCache: 'none' }).catch(() => {});
@@ -1135,14 +1140,16 @@
         <button type="button" class="btn" id="arbeidsliste-lagre" hidden data-i18n="index.arbeidsliste.lagre">Lagre privat kopi</button>
         <button type="button" class="btn" id="arbeidsliste-forhandsvis" hidden data-i18n="index.arbeidsliste.forhandsvis">Forhåndsvis kopien</button>
         <button type="button" class="btn" id="arbeidsliste-slett" hidden data-i18n="index.arbeidsliste.slett">Slett serverkopien</button>
-        <button type="button" class="btn" id="arbeidsliste-avbryt" data-i18n="common.cancel">Avbryt</button>
       </div>
       <p id="arbeidsliste-advarsel" hidden data-i18n="index.arbeidsliste.advarsel">
         Lista finnes fortsatt på den andre enheten. Sjekk om funn allerede er sendt og publiser fra én enhet.
         Når du henter inn lista, blir den lagret i denne nettleseren og kan åpnes her uten nett.
       </p>
       <ul id="arbeidsliste-rader" class="arbeidsliste-rader"></ul>
-      <button type="button" class="btn btn-primary-action" id="arbeidsliste-ta-inn" hidden data-i18n="index.arbeidsliste.ta_inn">Hent inn i Lista di</button>
+      <div class="arbeidsliste-bunn">
+        <button type="button" class="btn btn-primary-action" id="arbeidsliste-ta-inn" hidden data-i18n="index.arbeidsliste.ta_inn">Hent inn i Lista di</button>
+        <button type="button" class="btn" id="arbeidsliste-avbryt" data-i18n="common.close">Lukk</button>
+      </div>
     </dialog>
 
   </body>

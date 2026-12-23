@@ -1382,6 +1382,7 @@ export default {
   'transfer.checking': 'Sjekkar overføring …',
   'transfer.unavailable': 'Listeoverføring er førebels utilgjengeleg.',
   'transfer.login_both_devices': 'Logg inn med same AO-konto på begge einingane.',
+  'transfer.err_copy_fellestur_first_title': 'Aktiv fellestur',
   'transfer.err_copy_fellestur_first': 'Kopier fyrst fellesturen til privat liste frå Fellestur-sida.',
   'transfer.err_wait_sending': 'Vent til den pågåande AO-sendinga er ferdig.',
   'transfer.err_unsaved_changes': 'Den synlege lista har endringar som manglar i lokal lagring. Ta vare på dei og prøv igjen.',

@@ -145,6 +145,11 @@
               headerMenu.querySelector('summary')?.focus();
             }
           });
+          const lukkHeaderMeny = () => {
+            if (headerMenu) headerMenu.open = false;
+          };
+          window.addEventListener('pagehide', lukkHeaderMeny);
+          window.addEventListener('pageshow', lukkHeaderMeny);
         </script>
 
         <!-- Vises kun når en fellestur er aktiv på denne enheten -->
@@ -735,11 +740,13 @@
         <button type="button" class="btn" id="arbeidsliste-lagre" hidden data-i18n="index.arbeidsliste.lagre">Lagre privat kopi</button>
         <button type="button" class="btn" id="arbeidsliste-forhandsvis" hidden data-i18n="index.arbeidsliste.forhandsvis">Forhåndsvis kopien</button>
         <button type="button" class="btn" id="arbeidsliste-slett" hidden data-i18n="index.arbeidsliste.slett">Slett serverkopien</button>
-        <button type="button" class="btn" id="arbeidsliste-avbryt" data-i18n="common.cancel">Avbryt</button>
       </div>
       <p id="arbeidsliste-advarsel" hidden data-i18n="index.arbeidsliste.advarsel_kort">Lista finnes fortsatt på den andre enheten. Sjekk om funn allerede er sendt og publiser fra én enhet.</p>
       <ul id="arbeidsliste-rader" class="arbeidsliste-rader"></ul>
-      <button type="button" class="btn btn-primary-action" id="arbeidsliste-ta-inn" hidden data-i18n="index.arbeidsliste.ta_inn">Hent inn i Lista di</button>
+      <div class="arbeidsliste-bunn">
+        <button type="button" class="btn btn-primary-action" id="arbeidsliste-ta-inn" hidden data-i18n="index.arbeidsliste.ta_inn">Hent inn i Lista di</button>
+        <button type="button" class="btn" id="arbeidsliste-avbryt" data-i18n="common.close">Lukk</button>
+      </div>
     </dialog>
   </body>
 </html>

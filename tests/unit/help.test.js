@@ -145,17 +145,29 @@ describe('Innloggingsmerke i toppheader og lenkje på Tidlegare sende', () => {
     expect(nnLine).not.toContain('/settings.html');
   });
 
-  it('brukar Stadfest/Bekreft AO-konto og Avbryt (utan Logg inn-knapp) i arbeidsliste-dialogen og help.html', () => {
+  it('brukar Stadfest/Bekreft AO-konto og Lat att/Lukk nede til høgre (venstre i venstremodus) i arbeidsliste-dialogen og help.html', () => {
     const indexHtml = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf-8');
     const arterHtml = fs.readFileSync(path.join(ROOT, 'public/arter.html'), 'utf-8');
+    const pageCss = fs.readFileSync(path.join(ROOT, 'public/css/7-page-specific.css'), 'utf-8');
     for (const html of [indexHtml, arterHtml]) {
       expect(html).toContain('id="arbeidsliste-logg-inn" data-i18n="index.arbeidsliste.logg_inn"');
-      expect(html).toContain('id="arbeidsliste-avbryt" data-i18n="common.cancel"');
+      expect(html).toContain('<div class="arbeidsliste-bunn">');
+      expect(html).toContain('id="arbeidsliste-avbryt" data-i18n="common.close"');
+      expect(html).not.toContain('id="arbeidsliste-avbryt" data-i18n="common.cancel"');
       expect(html).not.toContain('id="arbeidsliste-innstillinger"');
       expect(html).not.toContain('value="lukk" data-i18n="common.close"');
+      const bunnMatch = html.match(/<div class="arbeidsliste-bunn">([\s\S]*?)<\/div>/);
+      expect(bunnMatch).not.toBeNull();
+      expect(bunnMatch[1]).toContain('id="arbeidsliste-ta-inn"');
+      expect(bunnMatch[1]).toContain('id="arbeidsliste-avbryt"');
     }
+    expect(pageCss).toContain('.arbeidsliste-bunn #arbeidsliste-avbryt {\n  margin-left: auto;\n}');
+    expect(pageCss).toContain('body[data-hand="left"] .arbeidsliste-bunn {\n  flex-direction: row-reverse;\n}');
+    expect(pageCss).toContain('body[data-hand="left"] .arbeidsliste-bunn #arbeidsliste-avbryt {\n  margin-left: 0;\n  margin-right: auto;\n}');
     expect(nbJs).toContain("'index.arbeidsliste.logg_inn': 'Bekreft AO-konto'");
     expect(nnJs).toContain("'index.arbeidsliste.logg_inn': 'Stadfest AO-konto'");
+    expect(nbJs).toContain("'transfer.err_copy_fellestur_first_title': 'Aktiv fellestur'");
+    expect(nnJs).toContain("'transfer.err_copy_fellestur_first_title': 'Aktiv fellestur'");
     expect(nnJs).toContain("'transfer.server_invalid_observation_fields': 'Observasjon {n} har felt som ikkje kan overførast.'");
 
     const [bokmalDel, nynorskDel] = helpHtml.split('<template id="help-card-nn">');

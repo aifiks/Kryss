@@ -4860,5 +4860,44 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       delete window.L;
     }
   });
+
+  it('lukkar menysida (bunnarket og header-menyen) ved pagehide og pageshow frå bfcache', () => {
+    const dom = buildReportDom();
+    document.body.classList.add('layout-tommel', 'page-report');
+    const api = initFeltLayout(
+      { observations: [], selectedSpeciesGroup: '8', groupLists: { activities: [] } },
+      dom,
+      { doCommit: vi.fn() }
+    );
+
+    const menuTab = document.querySelector('[data-felt-nav="menu"]');
+    const backdrop = document.querySelector('.felt-sheet-backdrop');
+
+    // Opne menysida og simuler navigasjon bort (pagehide)
+    api.openMenuSheet({ forceOpen: true });
+    expect(backdrop.hidden).toBe(false);
+    expect(menuTab.classList.contains('is-active')).toBe(true);
+
+    window.dispatchEvent(new Event('pagehide'));
+    expect(backdrop.hidden).toBe(true);
+    expect(menuTab.classList.contains('is-active')).toBe(false);
+
+    // Simuler bfcache-retur der menyen framleis er open (pageshow persisted)
+    api.openMenuSheet({ forceOpen: true });
+    expect(backdrop.hidden).toBe(false);
+
+    const pageShowEv = new Event('pageshow');
+    Object.defineProperty(pageShowEv, 'persisted', { value: true });
+    window.dispatchEvent(pageShowEv);
+    expect(backdrop.hidden).toBe(true);
+    expect(menuTab.classList.contains('is-active')).toBe(false);
+
+    const indexHtml = fs.readFileSync(path.join(process.cwd(), 'public/index.html'), 'utf-8');
+    const arterHtml = fs.readFileSync(path.join(process.cwd(), 'public/arter.html'), 'utf-8');
+    for (const html of [indexHtml, arterHtml]) {
+      expect(html).toContain("window.addEventListener('pagehide', lukkHeaderMeny);");
+      expect(html).toContain("window.addEventListener('pageshow', lukkHeaderMeny);");
+    }
+  });
 });
 

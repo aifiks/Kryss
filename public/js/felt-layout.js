@@ -6644,6 +6644,17 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
   });
 
+  // Lukk menysida ved navigasjon bort og ved retur frå bfcache (Attende-knappen),
+  // slik at rapporteringsbiletet alltid opnar utan open menyside.
+  const closeMenuSheetOnNav = () => {
+    if (!card.isConnected) return;
+    if (activeSheetKind === 'menu' && !sheetBackdrop.hidden) {
+      closeSheet();
+    }
+  };
+  window.addEventListener('pagehide', closeMenuSheetOnNav);
+  window.addEventListener('pageshow', closeMenuSheetOnNav);
+
   document.addEventListener('tale:tilstand', (e) => {
     const tilstand = e.detail?.tilstand || 'klar';
     const erOpptak = tilstand === 'opptak';

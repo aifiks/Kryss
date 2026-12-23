@@ -1,5 +1,10 @@
 # Endringslogg – Kryss
 
+## [0.39.8] - 2026-12-23
+### Endra
+- **Overfør arbeidslista:** Endra «Avbryt» til «Lat att» og flytta knappen ned til høgre i dialogen (ned til venstre i venstremodus).
+- **Aktiv fellestur ved listeoverføring:** Meldinga «Kopier fyrst fellesturen til privat liste frå Fellestur-sida.» kjem no opp i ein eigen dialog i staden for som anonym statustekst.
+
 ## [0.39.7] - 2026-12-23
 ### Retta
 - **Tekstjustering for listeoverføring:** Endra «slett den lokale lista» til «tøm den lokale lista» i varselet når den lokale lista ikkje er tom.
