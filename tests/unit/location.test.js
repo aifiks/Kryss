@@ -907,3 +907,19 @@ describe('initLocation — enableHighAccuracy: true', () => {
   });
 });
 
+describe('isAoLoggedIn', () => {
+  it('godtek rein AO3-innlogging i tillegg til AO2', async () => {
+    const { isAoLoggedIn } = await import('../../public/js/location.js');
+    localStorageStore.ao_username = 'test@example.org';
+    localStorageStore.ao_tokens = JSON.stringify({ ao3Cookies: { s: '1' }, ao3UserId: '42' });
+    expect(isAoLoggedIn()).toBe(true);
+
+    localStorageStore.ao_tokens = JSON.stringify({});
+    expect(isAoLoggedIn()).toBe(false);
+
+    delete localStorageStore.ao_username;
+    delete localStorageStore.ao_tokens;
+  });
+});
+
+

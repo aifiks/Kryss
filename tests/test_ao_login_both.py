@@ -87,7 +87,7 @@ def test_ao_login_include_ao2_tolerar_at_ao2_er_nede(monkeypatch):
 
 
 def test_ao_login_utan_include_ao2_blokkerer_ikkje(monkeypatch):
-    frigjort = threading.Event()
+    ao2_kall = []
     monkeypatch.setattr(server, '_ao_login_hits', {})
     monkeypatch.setattr(
         server,
@@ -96,7 +96,7 @@ def test_ao_login_utan_include_ao2_blokkerer_ikkje(monkeypatch):
     )
 
     def treg_ao2(*a, **kw):
-        frigjort.wait(timeout=5)
+        ao2_kall.append(1)
         return {'authCookie': 'late', 'loginToken': 'late', 'userId': '99'}
 
     monkeypatch.setattr(server, 'login_to_ao', treg_ao2)
@@ -110,7 +110,38 @@ def test_ao_login_utan_include_ao2_blokkerer_ikkje(monkeypatch):
         assert status == 200
         assert body == {'success': True, 'via': 'ao3', 'ao3Cookies': {'s': '1'}, 'ao3UserId': 42}
         assert time.monotonic() - t0 < 1.0
+        assert ao2_kall == []
     finally:
-        frigjort.set()
         srv.shutdown()
         srv.server_close()
+
+
+def test_ao_login_include_ao2_melder_ao2_unavailable_ved_502(monkeypatch):
+    import httpx
+    monkeypatch.setattr(server, '_ao_login_hits', {})
+    monkeypatch.setattr(
+        server,
+        'logg_inn_pa_ao3',
+        lambda *a, **kw: {'success': True, 'via': 'ao3', 'ao3Cookies': {'s': '1'}, 'ao3UserId': 42},
+    )
+
+    def ao2_502(*a, **kw):
+        req = httpx.Request('POST', 'https://www.artsobservasjoner.no/LogOn')
+        resp = httpx.Response(502, request=req)
+        raise httpx.HTTPStatusError('502', request=req, response=resp)
+
+    monkeypatch.setattr(server, 'login_to_ao', ao2_502)
+    srv = _start_test_server()
+    try:
+        status, body = _post_login(
+            srv.server_port,
+            {'username': 'test@example.org', 'password': 'secret', 'allowAo3': True, 'includeAo2': True},
+        )
+        assert status == 200
+        assert body['success'] is True
+        assert body['via'] == 'ao3'
+        assert body['ao2Unavailable'] is True
+    finally:
+        srv.shutdown()
+        srv.server_close()
+

@@ -816,7 +816,9 @@ export function openMapPage(userPosition, sites, sizeMeters, speciesGroup = '8',
 export function isAoLoggedIn() {
   try {
     const t = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
-    return !!(localStorage.getItem('ao_username') && t && t.loginToken && t.authCookie);
+    const harAo3 = Boolean(t && t.ao3Cookies && t.ao3UserId);
+    const harAo2 = Boolean(t && t.loginToken && t.authCookie);
+    return Boolean(localStorage.getItem('ao_username') && (harAo3 || harAo2));
   } catch {
     return false;
   }

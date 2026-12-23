@@ -307,15 +307,19 @@ describe('Støtt Kryss (Vipps) i om.html og help.html', () => {
 });
 
 describe('Fellestur-minimering i hjelp og stilsett', () => {
-  it('fjernar «Prøv han/den gjerne» og dokumenterer minimering med raudt talmerke i både bokmål og nynorsk', () => {
+  it('fjernar «Prøv han/den gjerne», fjernar punkt 4, skjuler Feltlogg og dokumenterer pulserande Fellestur-knapp med artstal i både bokmål og nynorsk', () => {
     expect(helpHtml).not.toContain('Prøv den gjerne!');
     expect(helpHtml).not.toContain('Prøv han gjerne!');
 
     const [bokmalDel, nynorskDel] = helpHtml.split('<template id="help-card-nn">');
-    expect(bokmalDel).toContain('Minimer varselet over kartet:');
-    expect(bokmalDel).toContain('rødt tallmerke');
-    expect(nynorskDel).toContain('Minimer varselet over kartet:');
-    expect(nynorskDel).toContain('raudt talmerke');
+    expect(bokmalDel).not.toContain('Minimer varselet over kartet:');
+    expect(bokmalDel).toContain('<p hidden><strong>Tur fra Feltlogg:</strong>');
+    expect(bokmalDel).toContain('antall unike arter på turen');
+    expect(bokmalDel).toContain('+ Eget funn til Lista di');
+    expect(nynorskDel).not.toContain('Minimer varselet over kartet:');
+    expect(nynorskDel).toContain('<p hidden><strong>Tur frå Feltlogg:</strong>');
+    expect(nynorskDel).toContain('antal unike artar på turen');
+    expect(nynorskDel).toContain('+ Eige funn til Lista di');
   });
 
   it('gir talmerket for antal funn på minimert FT-knapp raud bakgrunn', () => {

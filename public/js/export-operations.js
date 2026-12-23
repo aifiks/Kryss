@@ -12,6 +12,7 @@ import { hentAktivFellestur } from './fellestur-client.js';
 import { aktivInnhentetListe } from './arbeidsliste-lokal.js';
 import { kontoKontekst, sammeKontoKontekst } from './arbeidsliste-sesjon.js';
 import { finnAo2FelterForLista, hentAo2FeltLabels } from './ao2-fields.js';
+import { hentAoStatusTilstand, settAo2NedeLokalt } from './ao-status.js';
 import {
   markObservationsAo3Pending,
   syncAo3PendingConfirmBanner,
@@ -534,13 +535,21 @@ function feilVedAoSending(svar, standardmelding) {
   return feil;
 }
 
-function visAo3Valg(dom, tekst, handling) {
+function visAo3Valg(dom, tekst, ...handlinger) {
   const status = dom.aoDirectStatus;
   status.style.cssText = `display:block;margin-top:8px;padding:10px;border-radius:8px;font-size:0.9rem;background:rgba(234,179,8,0.1);border:1px solid rgba(234,179,8,0.4);color:${_statusColor('error')};`;
   const melding = document.createElement('p');
   melding.setAttribute('role', 'status');
   melding.textContent = tekst;
-  status.replaceChildren(melding, handling);
+  const liste = handlinger.filter(Boolean);
+  if (liste.length <= 1) {
+    status.replaceChildren(melding, ...liste);
+  } else {
+    const rad = document.createElement('div');
+    rad.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;';
+    rad.append(...liste);
+    status.replaceChildren(melding, rad);
+  }
   return melding;
 }
 
@@ -1111,12 +1120,43 @@ export async function handleDirectSend(observations, dom, callbacks) {
       _renderProgress(dom, 1, 3, t('export.progress_logging_in'));
     }
 
-    const hasAo3 = Boolean(tokens.ao3Cookies && tokens.ao3UserId);
-    if (!hasAo2 && !hasAo3 && !password) {
+    const hasAo3Now = Boolean(tokens.ao3Cookies && tokens.ao3UserId);
+    if (!hasAo2 && !hasAo3Now && !password) {
       if (innhentet) {
         throw new Error(t('export.ao2_login_failed'));
       }
       throw feilVedAoSending({ code: 'ao2_login_via_ao3' }, t('export.ao2_login_failed'));
+    }
+
+    // Brukaren er innlogga på berre AO3, men sendinga krev AO2 (AO2-felt eller innhenta liste)
+    if (!hasAo2 && hasAo3Now && !password && (ao2Vurdering.kreverAo2 || innhentet)) {
+      const { ao2ErNede } = hentAoStatusTilstand();
+      const feltTekst = hentAo2FeltLabels(ao2Vurdering.feltNokler).join(', ');
+      let melding;
+      if (innhentet) {
+        melding = t(ao2ErNede === true ? 'export.ao2_required_copied_down' : 'export.ao2_required_copied');
+      } else {
+        melding = t(
+          ao2ErNede === true ? 'export.ao2_required_fields_down' : 'export.ao2_required_fields_login',
+          { fields: feltTekst }
+        );
+      }
+      const loggInnAo2 = document.createElement('a');
+      loggInnAo2.href = '/profil.html?krever=ao2';
+      loggInnAo2.className = 'btn btn-primary-action';
+      loggInnAo2.textContent = t('export.ao2_login_add_btn');
+      const knappar = [loggInnAo2];
+      if (!innhentet) {
+        const kopier = document.createElement('button');
+        kopier.type = 'button';
+        kopier.className = 'btn btn-secondary-action';
+        kopier.textContent = t('export.ao3_copy_open_btn');
+        kopier.addEventListener('click', () => handleCopyAo3(utvalg, dom));
+        knappar.push(kopier);
+      }
+      visAo3Valg(dom, melding, ...knappar);
+      dom.aoDirectBtn.disabled = false;
+      return;
     }
 
     if (password) {
@@ -1366,6 +1406,9 @@ export async function handleDirectSend(observations, dom, callbacks) {
 
     completeSuccessfulSend(importResult);
   } catch (error) {
+    if (error.code === 'ao2_unavailable_before_import') {
+      settAo2NedeLokalt(true);
+    }
     const innloggetViaAo3 = error.code === 'ao2_login_via_ao3';
     const kanBrukeReserve = innloggetViaAo3 || error.code === 'ao2_unavailable_before_import';
     if (importKallStartet && (kanBrukeReserve || importAvvistFørInnsending)) {

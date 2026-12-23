@@ -630,6 +630,7 @@
       import { aoAuthBody, getCachedPrivateSites, ensureAoTokens, fetchAndCachePrivateSites, hasActiveAoLogin, removeCachedPrivateSite } from './js/api.js';
       import { createBaseMapLayers, resolveInitialBaseLayerName, savePreferredBaseLayerName } from './js/map-tiles.js';
       import { berikFunnMedArtsnavn, visSentArtNavn } from './js/sendt-handlinger.js';
+      import { initAoStatus, hentAoStatusTilstand, onAoStatusChange, settAo2NedeLokalt } from './js/ao-status.js';
       import {
         erGyldigLokalitetKoordinat,
         filtrerPrivateLokalitetar,
@@ -639,6 +640,7 @@
         hentLokalitetPolygonLatLng,
       } from './js/private-sites-ui.js';
 
+      initAoStatus();
       applyTranslations();
       document.title = t('ao_page.page_title');
 
@@ -752,12 +754,12 @@
           return `<p class="ao-sites-detail-note">${_esc(t('ao_page.sites_sightings_loading'))}</p>`;
         }
         if (entry.requiresAo3) {
-          return `<p class="ao-sites-detail-note">${_esc(t('ao_page.sites_sightings_requires_ao3'))}</p>` +
-            `<a class="ao-sites-profile-link" href="/profil.html">${_esc(t('ao_page.sites_delete_go_profile'))}</a>`;
+          return `<p class="ao-sites-detail-note"><span class="ao3-badge">AO3</span> ${_esc(t('ao_page.sites_sightings_requires_ao3'))}</p>` +
+            `<a class="ao-sites-profile-link" href="/profil.html?krever=ao3">${_esc(t('ao_page.sites_delete_go_profile_ao3'))}</a>`;
         }
         if (entry.needsLogin) {
           return `<p class="ao-sites-detail-note">${_esc(t('ao_page.sites_sightings_needs_login'))}</p>` +
-            `<a class="ao-sites-profile-link" href="/profil.html">${_esc(t('ao_page.sites_delete_go_profile'))}</a>`;
+            `<a class="ao-sites-profile-link" href="/profil.html?krever=ao3">${_esc(t('ao_page.sites_delete_go_profile_ao3'))}</a>`;
         }
         if (entry.error) {
           return `<p class="ao-sites-detail-note" style="margin-bottom:8px;">${_esc(t('ao_page.sites_sightings_error'))}</p>` +
@@ -768,31 +770,45 @@
           const auth = aoAuthBody();
           const harAo2 = Boolean(auth && auth.loginToken && auth.authCookie);
           const harAo3 = Boolean(auth && auth.ao3Cookies && auth.ao3UserId);
+          const { ao2ErNede } = hentAoStatusTilstand();
           const delState = siteDeleteState.get(sidStr) || {};
+          const ao2BadgeHtml = `<span class="ao2-badge">${_esc(t('ao2.badge'))}</span>`;
           let slettHtml = '';
           if (delState.confirming) {
             const name = (site && site.name) || sidStr;
+            const errLenkje = delState.requiresAo2Login
+              ? `<a class="ao-sites-profile-link" href="/profil.html?krever=ao2" style="display:inline-block;margin-top:6px;">${_esc(t('ao_page.sites_delete_go_profile_ao2'))}</a>`
+              : '';
             slettHtml =
               `<div class="ao-sites-delete-confirm">` +
-              `<p>${_esc(t('ao_page.sites_delete_confirm_text', { name }))}</p>` +
+              `<p>${_esc(t('ao_page.sites_delete_confirm_text', { name }))} ${ao2BadgeHtml}</p>` +
               `<div class="ao-sites-delete-actions">` +
               `<button type="button" class="ao-sites-danger-btn" data-action="confirm-delete-site" data-site-id="${_esc(sidStr)}"${delState.deleting ? ' disabled' : ''}>` +
               `${_esc(delState.deleting ? t('ao_page.sites_delete_deleting') : t('ao_page.sites_delete_confirm_yes'))}</button>` +
               `<button type="button" class="ao-sites-action-btn" data-action="cancel-delete-site" data-site-id="${_esc(sidStr)}"${delState.deleting ? ' disabled' : ''}>` +
               `${_esc(t('ao_page.sites_delete_cancel'))}</button>` +
               `</div>` +
-              (delState.error ? `<p class="ao-sites-delete-err" style="margin-top:8px;">${_esc(delState.error)}</p>` : '') +
+              (delState.error ? `<p class="ao-sites-delete-err" style="margin-top:8px;">${_esc(delState.error)}</p>${errLenkje}` : '') +
               `</div>`;
           } else if (harAo2 && harAo3) {
+            const nedeVarsel = ao2ErNede === true
+              ? `<p class="ao-sites-delete-warning-note">${_esc(t('ao_page.sites_delete_ao2_down'))}</p>`
+              : '';
             slettHtml =
-              `<button type="button" class="ao-sites-danger-btn ui-inline-ico" data-action="ask-delete-site" data-site-id="${_esc(sidStr)}"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg><span>${_esc(t('ao_page.sites_delete_btn'))}</span></button>` +
+              `<button type="button" class="ao-sites-danger-btn ui-inline-ico" data-action="ask-delete-site" data-site-id="${_esc(sidStr)}"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg><span>${_esc(t('ao_page.sites_delete_btn'))}</span> ${ao2BadgeHtml}</button>` +
+              nedeVarsel +
               (delState.error ? `<p class="ao-sites-delete-err">${_esc(delState.error)}</p>` : '');
           } else {
-            const msgKey = !harAo2 ? 'ao_page.sites_delete_requires_ao2' : 'ao_page.sites_delete_requires_ao3';
+            const manglerAo2 = !harAo2;
+            const msgKey = manglerAo2
+              ? (ao2ErNede === true ? 'ao_page.sites_delete_requires_ao2_down' : 'ao_page.sites_delete_requires_ao2')
+              : 'ao_page.sites_delete_requires_ao3';
+            const profilHref = manglerAo2 ? '/profil.html?krever=ao2' : '/profil.html?krever=ao3';
+            const profilTekstKey = manglerAo2 ? 'ao_page.sites_delete_go_profile_ao2' : 'ao_page.sites_delete_go_profile_ao3';
             slettHtml =
-              `<button type="button" class="ao-sites-danger-btn ui-inline-ico" disabled aria-disabled="true"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg><span>${_esc(t('ao_page.sites_delete_btn'))}</span></button>` +
+              `<button type="button" class="ao-sites-danger-btn ui-inline-ico" disabled aria-disabled="true"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg><span>${_esc(t('ao_page.sites_delete_btn'))}</span> ${ao2BadgeHtml}</button>` +
               `<p class="ao-sites-delete-warning-note">${_esc(t(msgKey))}</p>` +
-              `<a class="ao-sites-profile-link" href="/profil.html">${_esc(t('ao_page.sites_delete_go_profile'))}</a>`;
+              `<a class="ao-sites-profile-link" href="${profilHref}">${_esc(t(profilTekstKey))}</a>`;
           }
           return `<p class="ao-sites-sightings-empty">${_esc(t('ao_page.sites_sightings_empty'))}</p>` +
             `<div class="ao-sites-delete-box">${slettHtml}</div>`;
@@ -1034,13 +1050,30 @@
             renderLokaliteter(neste, { fitMap: false });
             return;
           }
-          const feil = (data && data.error) || t('ao_page.sites_delete_error');
-          siteDeleteState.set(sidStr, { confirming: true, deleting: false, error: feil });
+          if (data && data.ao2Unavailable) {
+            settAo2NedeLokalt(true);
+          }
+          const feil = (data && data.ao2Unavailable)
+            ? t('ao_page.sites_delete_ao2_down')
+            : ((data && data.error) || t('ao_page.sites_delete_error'));
+          siteDeleteState.set(sidStr, {
+            confirming: true,
+            deleting: false,
+            error: feil,
+            requiresAo2Login: Boolean(data && data.needsLogin && data.requiresAo2),
+          });
         } catch {
           siteDeleteState.set(sidStr, { confirming: true, deleting: false, error: t('ao_page.sites_delete_error') });
         }
         renderLokalitetFunn(siteId);
       }
+
+      onAoStatusChange(() => {
+        if (valgtSiteId != null) renderLokalitetFunn(valgtSiteId);
+        if (modalSiteId != null && String(modalSiteId) !== String(valgtSiteId)) {
+          renderLokalitetFunn(modalSiteId);
+        }
+      });
 
       function handterSiteHandlingKlikk(e) {
         const btn = e.target.closest('button[data-action]');

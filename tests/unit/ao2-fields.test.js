@@ -8,6 +8,7 @@ import {
 } from '../../public/js/ao2-fields.js';
 import { setLanguage, t } from '../../public/js/i18n.js';
 import { handleDirectSend, handleCopyAo3 } from '../../public/js/export-operations.js';
+import { settAo2NedeLokalt } from '../../public/js/ao-status.js';
 
 function lagGyldigObs(overstyring = {}) {
   return {
@@ -28,6 +29,7 @@ describe('ao2-fields – deteksjon av AO2-spesifikke felt', () => {
   });
 
   afterEach(() => {
+    settAo2NedeLokalt(null);
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     document.body.innerHTML = '';
@@ -62,6 +64,15 @@ describe('ao2-fields – deteksjon av AO2-spesifikke felt', () => {
     expect(finnAo2FelterForObs(lagGyldigObs({ comment: 'A', privateComment: 'B' }))).toEqual(['bothComments']);
     expect(finnAo2FelterForObs(lagGyldigObs({ placeId: null }))).toEqual(['missingPlaceId']);
     expect(finnAo2FelterForObs(lagGyldigObs({ placeId: 0 }))).toEqual(['missingPlaceId']);
+  });
+
+  it('godtek nyoppretta AO3-lokalitet (negativ placeId + newSiteInfo) utan å tvinga AO2', () => {
+    const obsMedNyLok = lagGyldigObs({
+      placeId: -1700000111,
+      newSiteInfo: { siteName: 'Ny myr', latitude: 60.1, longitude: 5.2, accuracy: 25 },
+    });
+    expect(finnAo2FelterForObs(obsMedNyLok)).toEqual([]);
+    expect(finnAo2FelterForLista([obsMedNyLok]).kreverAo2).toBe(false);
   });
 
   it('skil mellom manglarPlaceId og andre AO2-felt i listevurdering og omsetjing', () => {
@@ -118,6 +129,27 @@ describe('ao2-fields – deteksjon av AO2-spesifikke felt', () => {
     modal2.querySelector('.ao2-help-modal-close').click();
     expect(document.getElementById('ao2-help-modal')).toBeNull();
   });
+
+  it('viser direkte lenkje til AO2-innlogging i hjelpemodalen når brukaren berre er innlogga på AO3', () => {
+    localStorage.setItem('ao_tokens', JSON.stringify({ ao3Cookies: { s: 'ok' }, ao3UserId: '77' }));
+    settAo2NedeLokalt(false);
+
+    visAo2FeltInfoModal('interesting');
+    const modal = document.getElementById('ao2-help-modal');
+    const lenkje = modal.querySelector('a.ao2-help-modal-status-link');
+    expect(lenkje).not.toBeNull();
+    expect(lenkje.getAttribute('href')).toBe('/profil.html?krever=ao2');
+    expect(modal.textContent).toContain('AO3');
+  });
+
+  it('viser AO2-nedetidsmelding i hjelpemodalen når AO2 er nede', () => {
+    settAo2NedeLokalt(true);
+
+    visAo2FeltInfoModal('interesting');
+    const modal = document.getElementById('ao2-help-modal');
+    expect(modal.textContent).toContain('AO2');
+    expect(modal.textContent).toContain('nede');
+  });
 });
 
 describe('direkte innsending med AO3 som standard og AO2 ved AO2-felt', () => {
@@ -147,6 +179,7 @@ describe('direkte innsending med AO3 som standard og AO2 ved AO2-felt', () => {
   });
 
   afterEach(() => {
+    settAo2NedeLokalt(null);
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     document.body.innerHTML = '';
@@ -228,6 +261,33 @@ describe('direkte innsending med AO3 som standard og AO2 ved AO2-felt', () => {
 
     expect(dom.aoDirectStatus.textContent).toContain('Interessant');
     expect(dom.aoDirectStatus.textContent).toContain('Andrehands');
+  });
+
+  it('viser lenkje til AO2-innlogging når brukaren berre har AO3 og sender funn med AO2-felt', async () => {
+    localStorage.setItem('ao_tokens', JSON.stringify({ ao3Cookies: { s: 'ok' }, ao3UserId: '77' }));
+    settAo2NedeLokalt(false);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    await handleDirectSend([lagGyldigObs({ interesting: true })], dom, callbacks);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    const lenkje = dom.aoDirectStatus.querySelector('a[href="/profil.html?krever=ao2"]');
+    expect(lenkje).not.toBeNull();
+    expect(dom.aoDirectStatus.textContent).toContain('Interessant');
+  });
+
+  it('opplyser at AO2 er nede når brukaren berre har AO3 og sender AO2-felt medan AO2 er nede', async () => {
+    localStorage.setItem('ao_tokens', JSON.stringify({ ao3Cookies: { s: 'ok' }, ao3UserId: '77' }));
+    settAo2NedeLokalt(true);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    await handleDirectSend([lagGyldigObs({ interesting: true })], dom, callbacks);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(dom.aoDirectStatus.textContent).toContain('nede');
+    expect(dom.aoDirectStatus.textContent).toContain('Interessant');
   });
 
   it('kopierer AO3-tilpassa CSV og opnar AO3-importsida når brukaren trykkjer «Kopier & opne AO3-import»', async () => {

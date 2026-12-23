@@ -22,13 +22,13 @@ function erParObservasjon(obs) {
  * @param {Object} buttons - Objekt med knapper som skal aktiveres
  * @param {Function} saveState - Callback for å lagre state
  */
-export function renderObservations(observations, obsListEl, buttons, saveState) {
+export function renderObservations(observations, obsListEl, buttons, saveState, options = {}) {
   obsListEl.innerHTML = '';
 
   if (!observations.length) {
     const item = document.createElement('div');
     item.className = 'obs-empty-msg';
-    item.textContent = t('observations.empty_list');
+    item.textContent = options.emptyMessage || t('observations.empty_list');
     obsListEl.appendChild(item);
     if (buttons && buttons.obsListToolbar) buttons.obsListToolbar.style.display = 'none';
     if (buttons && buttons.showAllOnMapBtn) buttons.showAllOnMapBtn.disabled = true;
@@ -204,7 +204,7 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
       const nextLocked = !visitLocked;
       setVisitLocked(observations, group.visitKey, nextLocked);
       saveState();
-      renderObservations(observations, obsListEl, buttons, saveState);
+      renderObservations(observations, obsListEl, buttons, saveState, options);
       showToast(nextLocked ? t('observations.visit.lock_toast_locked') : t('observations.visit.lock_toast_reopened'), { raw: true });
     });
     groupActions.appendChild(lockBtn);
@@ -239,6 +239,41 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
       // Bedre bruk av bredden enn egne smale kolonner for aktivitet/detaljer.
       const primaryTd = document.createElement('td');
       primaryTd.className = 'obs-cell-primary';
+
+      const inkluder = options.showIncludeCheckbox
+        ? (typeof options.isIncluded === 'function' ? options.isIncluded(obs) : true)
+        : true;
+      if (options.showIncludeCheckbox && !inkluder) {
+        tr.classList.add('is-excluded');
+      }
+
+      const primaryWrap = document.createElement('div');
+      primaryWrap.className = options.showIncludeCheckbox ? 'obs-primary-with-check' : 'obs-primary-content';
+
+      if (options.showIncludeCheckbox) {
+        const checkLabel = document.createElement('label');
+        checkLabel.className = 'obs-include-wrap';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.className = 'obs-include-checkbox';
+        checkbox.checked = !!inkluder;
+        const artForAria = (obs.species && speciesDisplayName(obs.species)) || '';
+        checkbox.setAttribute('aria-label', t('felt.sheet.fellestur_include_aria', { art: artForAria }));
+        checkbox.title = checkbox.getAttribute('aria-label');
+        checkbox.addEventListener('click', (e) => e.stopPropagation());
+        checkbox.addEventListener('change', () => {
+          const med = checkbox.checked;
+          tr.classList.toggle('is-excluded', !med);
+          if (typeof options.onToggleInclude === 'function') {
+            options.onToggleInclude(obs, med);
+          }
+        });
+        checkLabel.appendChild(checkbox);
+        primaryWrap.appendChild(checkLabel);
+      }
+
+      const primaryTextWrap = document.createElement('div');
+      primaryTextWrap.className = 'obs-primary-text';
 
       const primaryLine = document.createElement('div');
       primaryLine.className = 'obs-primary';
@@ -333,7 +368,7 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
         prosjektMerke.setAttribute('aria-label', `Prosjekt: ${obs.project.name}`);
         primaryLine.appendChild(prosjektMerke);
       }
-      primaryTd.appendChild(primaryLine);
+      primaryTextWrap.appendChild(primaryLine);
 
       // Underlinje: enhet, alder, kjønn og metode, og kun når noe faktisk er satt.
       const subParts = [];
@@ -348,8 +383,10 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
         meta.className = 'obs-subline-meta';
         meta.textContent = subParts.join(', ');
         subline.appendChild(meta);
-        primaryTd.appendChild(subline);
+        primaryTextWrap.appendChild(subline);
       }
+      primaryWrap.appendChild(primaryTextWrap);
+      primaryTd.appendChild(primaryWrap);
       tr.appendChild(primaryTd);
 
       const countTd = document.createElement('td');
@@ -549,7 +586,7 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
             obs.count = null;
             obs.tilKlokkeslett = toLocalISOString(new Date());
             saveState();
-            renderObservations(observations, obsListEl, buttons, saveState);
+            renderObservations(observations, obsListEl, buttons, saveState, options);
             return;
           }
           const num = parseInt(val, 10);
@@ -565,7 +602,7 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
           obs.count = num;
           obs.tilKlokkeslett = toLocalISOString(new Date());
           saveState();
-          renderObservations(observations, obsListEl, buttons, saveState);
+          renderObservations(observations, obsListEl, buttons, saveState, options);
         }
         
         input.addEventListener('keydown', (e) => {
@@ -599,7 +636,7 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
       editBtn.addEventListener('click', () => {
         if (globalIndex === -1) return;
         openEditModal(observations, globalIndex, () => {
-          renderObservations(observations, obsListEl, buttons, saveState);
+          renderObservations(observations, obsListEl, buttons, saveState, options);
           saveState();
         });
       });
@@ -623,7 +660,7 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
 
         // Fjern fra array
         observations.splice(globalIndex, 1);
-        renderObservations(observations, obsListEl, buttons, saveState);
+        renderObservations(observations, obsListEl, buttons, saveState, options);
         saveState();
 
         // Vis toast med undo-mulighet
@@ -632,7 +669,7 @@ export function renderObservations(observations, obsListEl, buttons, saveState) 
           onUndo: () => {
             // Sett tilbake observasjonen på samme posisjon
             observations.splice(deletedIndex, 0, deletedObs);
-            renderObservations(observations, obsListEl, buttons, saveState);
+            renderObservations(observations, obsListEl, buttons, saveState, options);
             saveState();
             showToast(t('observations.restored_toast', { art: speciesName }));
           }

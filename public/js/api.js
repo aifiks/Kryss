@@ -660,26 +660,9 @@ export async function fetchAoSites(lat, lon, sizeMeters = 1000, isRetry = false,
   const konto = kontoKontekst();
   let url = `/api/ao-sites?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&size=${encodeURIComponent(sizeMeters)}`;
 
-  // Hent tokens fra localStorage og send som headers
-  const headers = {};
-  let hadTokens = false;
-  try {
-    const savedTokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
-    if (savedTokens.userId) {
-      headers['X-AO-User-Id'] = savedTokens.userId;
-    }
-    if (savedTokens.loginToken) {
-      headers['X-AO-Login-Token'] = savedTokens.loginToken;
-      hadTokens = true;
-    }
-    if (savedTokens.authCookie) {
-      headers['X-AO-Auth-Cookie'] = savedTokens.authCookie;
-    }
-    const savedUsername = localStorage.getItem('ao_username');
-    if (savedUsername) headers['X-AO-Username'] = savedUsername;
-  } catch (e) {
-    // Ignorer feil ved parsing
-  }
+  // Hent AO3- og AO2-tokens frå localStorage og send som headers (AO3 først på server)
+  const headers = aoAuthHeaders();
+  const hadTokens = Boolean(headers['X-AO-Login-Token'] || headers['X-AO3-Cookies']);
 
   const resp = await fetch(url, signal ? { headers, signal } : { headers });
   if (!resp.ok) {
@@ -771,21 +754,8 @@ export async function fetchAoSitesByBounds(bounds, isRetry = false, options = {}
   });
   const url = `/api/ao-sites?${params.toString()}`;
 
-  const headers = {};
-  let hadTokens = false;
-  try {
-    const savedTokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
-    if (savedTokens.userId) headers['X-AO-User-Id'] = savedTokens.userId;
-    if (savedTokens.loginToken) {
-      headers['X-AO-Login-Token'] = savedTokens.loginToken;
-      hadTokens = true;
-    }
-    if (savedTokens.authCookie) headers['X-AO-Auth-Cookie'] = savedTokens.authCookie;
-    const savedUsername = localStorage.getItem('ao_username');
-    if (savedUsername) headers['X-AO-Username'] = savedUsername;
-  } catch (e) {
-    // Ignorer feil ved parsing
-  }
+  const headers = aoAuthHeaders();
+  const hadTokens = Boolean(headers['X-AO-Login-Token'] || headers['X-AO3-Cookies']);
 
   const resp = await fetch(url, signal ? { headers, signal } : { headers });
   if (!resp.ok) return [];

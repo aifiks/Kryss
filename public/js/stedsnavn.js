@@ -12,6 +12,7 @@
 import { haversine } from './utils.js';
 import { getNetworkMode } from './offline-db.js';
 import { t } from './i18n.js';
+import { aoAuthHeaders } from './api.js';
 
 // PoC: lagring av stedsnavn i offline-områder er ikke med ennå (krever ny
 // IndexedDB-versjon, se docs/stedsnavn-forslag.md). Uten nett gir dette ingen
@@ -151,11 +152,10 @@ export async function hentStedsnavnForslag(lat, lon, deps = {}) {
     try {
       let headers;
       try {
-        const raw = typeof localStorage !== 'undefined' && localStorage.getItem('ao_tokens');
-        const tokens = raw ? JSON.parse(raw) : null;
-        if (tokens && tokens.ao3Cookies) {
-          headers = { 'X-AO3-Cookies': tokens.ao3Cookies };
-          if (tokens.ao3UserId) headers['X-AO3-User-Id'] = String(tokens.ao3UserId);
+        const aoHdr = aoAuthHeaders();
+        if (aoHdr['X-AO3-Cookies']) {
+          headers = { 'X-AO3-Cookies': aoHdr['X-AO3-Cookies'] };
+          if (aoHdr['X-AO-User-Id']) headers['X-AO-User-Id'] = aoHdr['X-AO-User-Id'];
         }
       } catch {
         // Ignorer manglande/ugyldig localStorage i testar

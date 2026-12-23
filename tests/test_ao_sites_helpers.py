@@ -426,3 +426,175 @@ def test_fetch_ao_autocomplete_passes_through_rotated_login_token(monkeypatch):
     data = fetch_ao_autocomplete('Hylkje', login_token='123:abc', auth_cookie='gammel-cookie', user_id='123')
 
     assert data['refreshed_login_token'] == 'nytt-rotert-logintoken'
+
+
+# --- _fetch_private_site_ids avkjøling ---
+
+def _make_http_status_error(status_code):
+    import httpx
+    req = httpx.Request('POST', 'https://www.artsobservasjoner.no/Map/GetSitesGeoJson')
+    resp = httpx.Response(status_code, request=req)
+    return httpx.HTTPStatusError(f'Server error {status_code}', request=req, response=resp)
+
+
+def test_fetch_private_site_ids_502_triggers_cooldown(monkeypatch, caplog):
+    """Ein 502 frå GetSitesGeoJson skal setja avkjøling så neste kall ikkje hamrar AO."""
+    import logging
+    from src import api_handlers
+
+    api_handlers._reset_get_sites_geojson_cooldown()
+    try:
+        clock = {'t': 100.0}
+        csrf_calls = []
+        post_calls = []
+
+        monkeypatch.setattr(api_handlers.time, 'monotonic', lambda: clock['t'])
+        monkeypatch.setattr(
+            api_handlers, 'fetch_csrf_tokens',
+            lambda ao_login, auth_val: csrf_calls.append(1) or ('form', 'cookie', None)
+        )
+
+        class FailingClient:
+            def __init__(self, **kwargs): pass
+            def post(self, url, **kwargs):
+                post_calls.append(url)
+                raise _make_http_status_error(502)
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+
+        monkeypatch.setattr('httpx.Client', FailingClient)
+
+        with caplog.at_level(logging.WARNING, logger='kryss'):
+            ids1, _, auth_failed1 = api_handlers._fetch_private_site_ids(
+                59.9, 10.7, 1000, '123:abc', 'auth-cookie', '123', None
+            )
+            clock['t'] += 1.0
+            ids2, _, auth_failed2 = api_handlers._fetch_private_site_ids(
+                59.9, 10.7, 1000, '123:abc', 'auth-cookie', '123', None
+            )
+
+        assert ids1 == set() and auth_failed1 is False
+        assert ids2 == set() and auth_failed2 is False
+        assert len(csrf_calls) == 1
+        assert len(post_calls) == 1
+        warnings = [r.message for r in caplog.records if r.levelno == logging.WARNING]
+        assert len(warnings) == 1
+        assert '502' in warnings[0]
+        assert '60 s' in warnings[0]
+    finally:
+        api_handlers._reset_get_sites_geojson_cooldown()
+
+
+def test_fetch_private_site_ids_backoff_and_reset_on_success(monkeypatch):
+    """Eksponentiell avkjøling aukar ved gjentekne feil, stoppar på maks og nullstillast ved suksess."""
+    from src import api_handlers
+
+    api_handlers._reset_get_sites_geojson_cooldown()
+    try:
+        clock = {'t': 10.0}
+        state = {'fail': True, 'posts': 0}
+
+        monkeypatch.setattr(api_handlers.time, 'monotonic', lambda: clock['t'])
+        monkeypatch.setattr(
+            api_handlers, 'fetch_csrf_tokens',
+            lambda ao_login, auth_val: ('form', 'cookie', None)
+        )
+
+        class ToggleResponse:
+            text = '{"points":{"features":[{"properties":{"siteId":42,"isPrivate":true}}]}}'
+            cookies = {}
+            def raise_for_status(self): pass
+            def json(self):
+                return {'points': {'features': [{'properties': {'siteId': 42, 'isPrivate': True}}]}}
+
+        class ToggleClient:
+            def __init__(self, **kwargs): pass
+            def post(self, url, **kwargs):
+                state['posts'] += 1
+                if state['fail']:
+                    raise _make_http_status_error(502)
+                return ToggleResponse()
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+
+        monkeypatch.setattr('httpx.Client', ToggleClient)
+
+        # 1. feil -> 60s pause
+        api_handlers._fetch_private_site_ids(59.9, 10.7, 1000, '123:abc', 'auth', '123', None)
+        assert state['posts'] == 1
+        clock['t'] += 59.0
+        api_handlers._fetch_private_site_ids(59.9, 10.7, 1000, '123:abc', 'auth', '123', None)
+        assert state['posts'] == 1
+
+        # 2. feil etter 60s -> 120s pause
+        clock['t'] += 2.0
+        api_handlers._fetch_private_site_ids(59.9, 10.7, 1000, '123:abc', 'auth', '123', None)
+        assert state['posts'] == 2
+        clock['t'] += 119.0
+        api_handlers._fetch_private_site_ids(59.9, 10.7, 1000, '123:abc', 'auth', '123', None)
+        assert state['posts'] == 2
+
+        # Suksess etter utløpt pause nullstiller tellaren
+        state['fail'] = False
+        clock['t'] += 2.0
+        ids, _, auth_failed = api_handlers._fetch_private_site_ids(
+            59.9, 10.7, 1000, '123:abc', 'auth', '123', None
+        )
+        assert state['posts'] == 3
+        assert ids == {42}
+        assert auth_failed is False
+
+        # Ny feil etter suksess startar att på 60s (ikkje 240s)
+        state['fail'] = True
+        api_handlers._fetch_private_site_ids(59.9, 10.7, 1000, '123:abc', 'auth', '123', None)
+        assert state['posts'] == 4
+        clock['t'] += 61.0
+        state['fail'] = False
+        ids, _, _ = api_handlers._fetch_private_site_ids(
+            59.9, 10.7, 1000, '123:abc', 'auth', '123', None
+        )
+        assert state['posts'] == 5
+        assert ids == {42}
+    finally:
+        api_handlers._reset_get_sites_geojson_cooldown()
+
+
+def test_fetch_private_site_ids_network_error_triggers_cooldown(monkeypatch):
+    """Nettverksfeil/tidsavbrot mot GetSitesGeoJson skal òg aktivera avkjøling."""
+    import httpx
+    from src import api_handlers
+
+    api_handlers._reset_get_sites_geojson_cooldown()
+    try:
+        clock = {'t': 50.0}
+        posts = []
+
+        monkeypatch.setattr(api_handlers.time, 'monotonic', lambda: clock['t'])
+        monkeypatch.setattr(
+            api_handlers, 'fetch_csrf_tokens',
+            lambda ao_login, auth_val: ('form', 'cookie', None)
+        )
+
+        class TimeoutClient:
+            def __init__(self, **kwargs): pass
+            def post(self, url, **kwargs):
+                posts.append(url)
+                raise httpx.ConnectTimeout('timeout')
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+
+        monkeypatch.setattr('httpx.Client', TimeoutClient)
+
+        ids1, _, _ = api_handlers._fetch_private_site_ids(
+            59.9, 10.7, 1000, '123:abc', 'auth', '123', None
+        )
+        clock['t'] += 5.0
+        ids2, _, _ = api_handlers._fetch_private_site_ids(
+            59.9, 10.7, 1000, '123:abc', 'auth', '123', None
+        )
+        assert ids1 == set()
+        assert ids2 == set()
+        assert len(posts) == 1
+    finally:
+        api_handlers._reset_get_sites_geojson_cooldown()
+

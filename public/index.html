@@ -309,6 +309,7 @@
             <div class="fellestur-banner-row">
               <span><span data-i18n="index.fellestur_banner.prefix">På fellestur: </span><strong id="fellestur-banner-navn"></strong><span data-i18n="index.fellestur_banner.suffix"> — det du registrerer havner i den delte loggen</span></span>
               <span class="fellestur-banner-actions">
+                <button type="button" id="fellestur-solo-btn" data-i18n="felt.sheet.fellestur_solo_btn" class="fellestur-banner-solo">+ Eige funn til Lista di</button>
                 <a href="/fellestur.html" data-i18n="index.see_log" class="fellestur-banner-link">Se logg</a>
                 <button type="button" id="fellestur-forlat-btn" data-i18n="index.fellestur_banner.leave" class="fellestur-banner-leave">Forlat</button>
                 <button type="button" id="fellestur-minimer-btn" class="fellestur-banner-min" data-i18n-attr="title:index.fellestur_banner.minimize_title" title="Minimer fellestur-linja"><svg class="fellestur-banner-min-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 15 12 9 18 15"/></svg><span data-i18n="index.fellestur_banner.minimize">Minimer</span></button>
@@ -316,10 +317,10 @@
             </div>
             <div id="fellestur-avsluttet-varsel" class="fellestur-avsluttet-varsel" style="display:none;"></div>
           </div>
-          <button type="button" id="fellestur-mini-btn" class="fellestur-mini-btn" hidden aria-label="Vis fellestur-linja" title="Vis fellestur-linja">
-            <span class="fellestur-mini-badge">FT</span>
-            <span class="fellestur-mini-count" id="fellestur-mini-count" hidden></span>
-          </button>
+        </div>
+        <div id="fellestur-solo-bar" class="fellestur-solo-bar" role="status" aria-live="polite" hidden>
+          <span class="fellestur-solo-bar-text" data-i18n="felt.sheet.fellestur_solo_banner">Eige funn: neste registrering blir lagra berre i Lista di (ikkje i fellesturen).</span>
+          <button type="button" id="fellestur-solo-cancel-btn" class="fellestur-solo-cancel-btn" data-i18n="felt.sheet.fellestur_solo_cancel">Avbryt</button>
         </div>
 
         <!-- Kompakt festet linje som viser aktiv plass (vises når plass er valgt) -->
@@ -700,7 +701,7 @@
       // Versjonert URL: Cloudflare overstyrer origin sin max-age=300 med 4 timer, så
       // en endret /sw.js kan bli liggende i edge-cachen og aldri nå installerte apper.
       // Bruk inline versjon her: /js/version.js kan selv være cachet i gammel versjon.
-      const VERSION = '0.39.9';
+      const VERSION = '0.41.0';
       if ('serviceWorker' in navigator) {
         const hadController = Boolean(navigator.serviceWorker.controller);
         navigator.serviceWorker.register(`/sw.js?v=${VERSION}`, { updateViaCache: 'none' }).catch(() => {});

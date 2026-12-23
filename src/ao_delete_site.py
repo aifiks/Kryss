@@ -121,12 +121,30 @@ def slett_privat_lokalitet(login_token, auth_cookie, site_id, ao3_cookies=None, 
                     'requiresAo2': True,
                     'error': 'AO2-økt har gått ut. Logg inn på nytt på profilsida.',
                 }
+            if svar.status_code >= 500:
+                from src import ao_status
+                ao_status.marker_ao2_nede(svar.status_code)
+                logger.warning('[AO-SLETT-LOK] AO2 svarte %s ved sletting av %s', svar.status_code, sid)
+                return {
+                    'ok': False,
+                    'ao2Unavailable': True,
+                    'error': 'Gamle AO (AO2) er nede akkurat no, så lokaliteten kan ikkje slettast før AO2 er oppe att.',
+                }
             if svar.status_code != 200:
                 logger.warning('[AO-SLETT-LOK] AO2 svarte %s ved sletting av %s', svar.status_code, sid)
                 return {'ok': False, 'error': 'Artsobservasjoner godtok ikkje slettinga.'}
 
             logger.info('[AO-SLETT-LOK] Sletta tom privat lokalitet %s via AO2', sid)
             return {'ok': True, 'siteId': sid}
+    except httpx.HTTPError as exc:
+        from src import ao_status
+        ao_status.marker_ao2_nede(type(exc).__name__)
+        logger.warning('[AO-SLETT-LOK] AO2 utilgjengeleg ved sletting av lokalitet %s: %s', sid, type(exc).__name__)
+        return {
+            'ok': False,
+            'ao2Unavailable': True,
+            'error': 'Gamle AO (AO2) er nede akkurat no, så lokaliteten kan ikkje slettast før AO2 er oppe att.',
+        }
     except Exception as exc:
         logger.warning('[AO-SLETT-LOK] Feil ved sletting av lokalitet %s: %s', sid, type(exc).__name__)
         return {'ok': False, 'error': 'Kunne ikkje sletta lokaliteten akkurat no.'}

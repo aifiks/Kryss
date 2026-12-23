@@ -1,5 +1,30 @@
 # Endringslogg – Kryss
 
+## [0.41.0] - 2026-12-23
+### Lagt til
+- **AO2/AO3-status på profilsida og i UI:** Profilsida viser no tydeleg om du er innlogga på AO3, AO2 eller begge, og om ei teneste er nede. Funksjonar som krev AO2 eller AO3 (t.d. sletta tom lokalitet og AO2-merkte felt) viser no tydeleg merke, nedetidsmelding dersom AO2 er nede, og direkte lenkje til profilsida for å kopla til den manglande innlogginga.
+
+## [0.40.0] - 2026-12-23
+### Lagt til
+- **Fellestur-liste med faner:** Flytta fellesturlista inn i Liste/Send med fanene «Lista di» og «Fellestur». Under fellestur opnar Fellestur-fana som standard kvar gong.
+- **Hake per observasjon:** Kvar deltakar kan fjerna haka ved funn dei ikkje var med på eller fekk med seg, utan at det påverkar andre deltakarar.
+- **Eitt eige funn til Lista di:** Knapp under fellestur for å registrera eitt funn åleine til Lista di (med Avbryt). Neste funn går automatisk tilbake til fellesturen.
+- **Artstal på Fellestur-knappen:** Viser eit talmerke på Fellestur-knappen i botnmenyen med tal på unike artar på turen.
+### Endra
+- **Fellestur-indikator på botnmenyen:** Fjerna det blå FT-merket på hovudsida. No lyser og pulserer Fellestur-knappen nede på botnmenyen medan ein fellestur er aktiv (raudt om turen er avslutta, og utan rørsle når redusert rørsle er slått på). Oppdaterer òg open Fellestur-liste automatisk ved synking og lèt deg trykkja på den minimerte stripa for å opna banneret att.
+- **Hjelpeside for fellestur:** Oppdaterte hjelpeteksten på bokmål og nynorsk med pulserande Fellestur-knapp, artstal, fanene Lista di og Fellestur, hake per funn og eige funn til Lista di.
+### Retta
+- **Eige funn i fellestur-banner:** Retta ein feil der knappen for eige funn i banneret prøvde å lukka lista utan tilgang til felt-arket.
+- **Tidlege 413/429-svar i server.py:** Unngår brote TCP-samband (TCP RST) slik at klienten alltid får lese feilmeldinga ved for stor førespurnad eller rate-limit.
+
+## [0.39.11] - 2026-12-23
+### Endra
+- **Fellestur-dialog:** Endra teksten frå «arbeidslista» til «Lista di» i dialogen etter at loggen er henta inn.
+
+## [0.39.10] - 2026-12-23
+### Endra
+- **Fellestur:** Flytta loggen til rett under overskrifta «Fellestur».
+
 ## [0.39.9] - 2026-12-23
 ### Retta
 - **Tastatur (Android):** Trykk på tilbakeknappen lukkar no det opne tastaturet i staden for å spørja om avslutting.

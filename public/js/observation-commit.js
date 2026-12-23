@@ -2,7 +2,8 @@
  * Observasjons-modul for validering, lagring og aktivitets-pills
  */
 
-import { defaultCoObservers, loadActivityPills, saveActivityPills, speciesDisplayName, activityDisplayName, activityBokmalName, genderBokmalName, unitBokmalName, discoveryMethodBokmalName, loadRoundTime5 } from './storage.js';
+import { defaultCoObservers, loadActivityPills, saveActivityPills, speciesDisplayName, activityDisplayName, activityBokmalName, genderBokmalName, unitBokmalName, discoveryMethodBokmalName, loadRoundTime5, lesPrivatArbeidsliste, lagrePrivatArbeidsliste } from './storage.js';
+import { hentAktivFellestur, hentEnkeltPrivatModus, settEnkeltPrivatModus } from './fellestur-client.js';
 import { showToast } from './ui.js';
 import { t } from './i18n.js';
 import { toLocalISOString } from './utils.js';
@@ -194,7 +195,18 @@ export function commitObservation(state, dom, callbacks) {
   // havner i et avsluttet besøk, men ↩ er et eksplisitt valg om nettopp det.
   // Da må obsen også arve låsen, ellers ville gruppa stille låse seg opp igjen
   // (gruppa regnes som låst bare når alle obsene i den er det).
-  const etterreg = state.etterregVisitKey
+  const erEnkeltPrivat = !!(hentAktivFellestur() && hentEnkeltPrivatModus());
+  let privatListe = null;
+  if (erEnkeltPrivat) {
+    try {
+      privatListe = lesPrivatArbeidsliste();
+    } catch {
+      privatListe = [];
+    }
+  }
+  const targetListe = erEnkeltPrivat ? privatListe : state.observations;
+
+  const etterreg = !erEnkeltPrivat && state.etterregVisitKey
     && visitExists(state.observations, state.etterregVisitKey);
 
   let visitId;
@@ -210,7 +222,7 @@ export function commitObservation(state, dom, callbacks) {
     }
   } else {
     visitId = resolveVisitIdForNewObservation(
-      state.observations, place, state.currentPlaceId || null, new Date(timestamp));
+      targetListe, place, state.currentPlaceId || null, new Date(timestamp));
   }
 
   // Valider tidene som faktisk blir lagret — ikke skjemaets. Sto klokka i
@@ -242,7 +254,7 @@ export function commitObservation(state, dom, callbacks) {
     timestamp,
     age,
     gender,
-    coObservers: defaultCoObservers(),
+    coObservers: defaultCoObservers({ inkluderFellestur: !erEnkeltPrivat }),
   };
   if (unit) obs.unit = unit;
   if (discoveryMethod) obs.discoveryMethod = discoveryMethod;
@@ -307,16 +319,32 @@ export function commitObservation(state, dom, callbacks) {
 
   const utkast = lesUtkast(dom);
   const listeKontekst = callbacks.hentListeKontekst?.();
-  state.observations.unshift(obs);
-  if (callbacks.saveState() === false) {
-    state.observations.splice(state.observations.indexOf(obs), 1);
+  if (erEnkeltPrivat) {
+    if (!obs.obsId && typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      obs.obsId = crypto.randomUUID();
+    }
+    privatListe.unshift(obs);
+    if (lagrePrivatArbeidsliste(privatListe) === false) {
+      privatListe.shift();
+      showToast(t('registration.save_failed'), { raw: true });
+      return;
+    }
+    // Nullstill ein-gongs privat modus straks — neste funn går tilbake til fellesturen.
+    settEnkeltPrivatModus(false);
+    document.dispatchEvent(new CustomEvent('privatliste:endret'));
     callbacks.doRenderObservations();
-    showToast(t('registration.save_failed'), { raw: true });
-    return;
+  } else {
+    state.observations.unshift(obs);
+    if (callbacks.saveState() === false) {
+      state.observations.splice(state.observations.indexOf(obs), 1);
+      callbacks.doRenderObservations();
+      showToast(t('registration.save_failed'), { raw: true });
+      return;
+    }
+    callbacks.doRenderObservations();
   }
-  callbacks.doRenderObservations();
   try {
-    document.dispatchEvent(new CustomEvent('observation:committed', { detail: { obs } }));
+    document.dispatchEvent(new CustomEvent('observation:committed', { detail: { obs, erEnkeltPrivat } }));
   } catch { /* Ignorer i miljø utan CustomEvent. */ }
   try { localStorage.setItem('activityShortcutUsed_v1', '1'); } catch { /* Valgfri veiledningsmarkør. */ }
 
@@ -403,15 +431,30 @@ export function commitObservation(state, dom, callbacks) {
   if (obs.rarityWarning) {
     try { celebrateRareFind(artNavnToast || obs.species.taxonName); } catch { /* Feiring er kosmetisk. */ }
   }
-  showToast(t('registration.added', {
+  showToast(t(erEnkeltPrivat ? 'registration.added_solo' : 'registration.added', {
     count: count == null ? '' : `${count} `,
     art: artNavnToast,
     activity: activity ? activityDisplayName(activity) : t('index.common.not_specified'),
   }), {
     raw: true,
     borderColor: 'var(--color-success)',
-    duration: 2500,
+    duration: erEnkeltPrivat ? 3500 : 2500,
     onUndo: function angreRegistrering() {
+      if (erEnkeltPrivat) {
+        let liste;
+        try { liste = lesPrivatArbeidsliste(); } catch { return; }
+        const index = liste.findIndex((o) => o && ((obs.obsId && o.obsId === obs.obsId) || (o.timestamp === obs.timestamp && o.species?.taxonName === obs.species?.taxonName && o.count === obs.count)));
+        if (index < 0 || liste[index].sentTs) return;
+        liste.splice(index, 1);
+        if (lagrePrivatArbeidsliste(liste) === false) {
+          showToast(t('registration.undo_failed'), { raw: true, duration: 2500 });
+          return;
+        }
+        document.dispatchEvent(new CustomEvent('privatliste:endret'));
+        callbacks.doRenderObservations();
+        showToast(t('registration.undone', { art: artNavnToast }), { raw: true });
+        return;
+      }
       if (callbacks.hentListeKontekst?.() !== listeKontekst || callbacks.sendingPagar?.()) return;
       const index = state.observations.findIndex(o => o === obs || (obs.obsId && o.obsId === obs.obsId));
       if (index < 0 || state.observations[index].sentTs) return;

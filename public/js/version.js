@@ -2,5 +2,5 @@
  * Versjonsnummer for appen (Semantic Versioning: MAJOR.MINOR.PATCH).
  * Holdes synkronisert med package.json og CHANGELOG.md ved hver endring.
  */
-export const VERSION = '0.39.9';
+export const VERSION = '0.41.0';
 export const APP_VERSION = VERSION;

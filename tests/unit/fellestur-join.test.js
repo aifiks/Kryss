@@ -220,4 +220,20 @@ describe('Fellestur – bli med via kode', () => {
     }));
     expect(localStorage.getItem('aktivFellestur_v1')).not.toBeNull();
   });
+
+  it('legg loggen i #logg-omrade rett under overskrifta og tømer han når ein forlèt turen', async () => {
+    document.body.innerHTML = '<div class="shell"><header><h1>Fellestur</h1></header><div id="logg-omrade"></div><p class="ingress">Ingress</p><div id="app"></div></div>';
+    showConfirmDialogMock.mockResolvedValueOnce(true);
+    fetch.mockResolvedValue(svar(tur()));
+    await start('00123');
+
+    const loggOmrade = document.getElementById('logg-omrade');
+    expect(loggOmrade.querySelector('.liste-header')).not.toBeNull();
+    expect(loggOmrade.querySelector('#obs-liste')).not.toBeNull();
+    expect(loggOmrade.querySelector('#poll-status')).not.toBeNull();
+    expect(document.getElementById('app').querySelector('#obs-liste')).toBeNull();
+
+    document.getElementById('btn-forlat').click();
+    await vi.waitFor(() => expect(loggOmrade.innerHTML).toBe(''));
+  });
 });

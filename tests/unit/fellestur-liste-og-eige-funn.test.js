@@ -1,0 +1,330 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  settAktivFellestur,
+  forlatFellestur,
+  erObsMedITur,
+  settObsMedITur,
+  rensEkskluderteForTur,
+  hentEnkeltPrivatModus,
+  settEnkeltPrivatModus,
+} from '../../public/js/fellestur-client.js';
+import {
+  defaultCoObservers,
+  lagrePrivatArbeidsliste,
+  lesPrivatArbeidsliste,
+  saveMedobs,
+} from '../../public/js/storage.js';
+import { renderObservations } from '../../public/js/observations.js';
+import { commitObservation } from '../../public/js/observation-commit.js';
+import { initFeltLayout } from '../../public/js/felt-layout.js';
+
+function lagMiniDomForFeltLayout() {
+  document.body.className = 'layout-tommel page-report';
+  document.body.innerHTML = `
+    <div class="shell shell-main">
+      <div class="card">
+        <div class="header-actions"></div>
+        <div id="loc-pinned"></div>
+        <fieldset class="section-main section-lokasjon">
+          <input id="place-input" type="text" value="Grindavatnet" />
+        </fieldset>
+        <fieldset class="section-main section-observasjon">
+          <input id="species-input" type="text" value="heipiplerke" />
+          <input id="count-input" type="number" value="1" />
+          <input id="count-unknown" type="checkbox" />
+          <select id="activity-select"><option value="Stasjonær" selected>Stasjonær</option></select>
+          <select id="age-select"><option value=""></option></select>
+          <select id="gender-select"><option value=""></option></select>
+        </fieldset>
+        <div class="tablet-list-column">
+          <fieldset class="section-main section-liste">
+            <div id="obs-list-toolbar"></div>
+            <div id="obs-list"></div>
+          </fieldset>
+          <fieldset class="section-main section-handlinger"></fieldset>
+          <div><button id="clear-btn" type="button">Tøm</button></div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  forlatFellestur();
+  localStorage.setItem('app_language_v1', 'nn');
+  if (!window.matchMedia) {
+    window.matchMedia = vi.fn().mockReturnValue({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
+  }
+});
+
+describe('Fellestur-liste: avkryssing per deltakar', () => {
+  it('reknar alle observasjonar som inkluderte som standard og lagrar avhaking per tur', () => {
+    expect(erObsMedITur('12345', 'obs-1')).toBe(true);
+    settObsMedITur('12345', 'obs-1', false);
+    expect(erObsMedITur('12345', 'obs-1')).toBe(false);
+    expect(erObsMedITur('12345', 'obs-2')).toBe(true);
+    expect(erObsMedITur('99999', 'obs-1')).toBe(true);
+
+    settObsMedITur('12345', 'obs-1', true);
+    expect(erObsMedITur('12345', 'obs-1')).toBe(true);
+
+    settObsMedITur('12345', 'obs-3', false);
+    rensEkskluderteForTur('12345');
+    expect(erObsMedITur('12345', 'obs-3')).toBe(true);
+  });
+
+  it('viser avkryssingsboks i renderObservations og oppdaterer .is-excluded', () => {
+    const el = document.createElement('div');
+    const obs = [{
+      obsId: 'obs-1',
+      species: { taxonName: 'Anthus pratensis', norwegianName: 'heipiplerke' },
+      count: 3,
+      activity: 'Stasjonær',
+      placeName: 'Grindavatnet',
+      timestamp: '2026-12-23T20:15:00.000Z',
+    }];
+    const onToggle = vi.fn();
+    renderObservations(obs, el, {}, vi.fn(), {
+      showIncludeCheckbox: true,
+      isIncluded: () => true,
+      onToggleInclude: onToggle,
+    });
+
+    const checkbox = el.querySelector('.obs-include-checkbox');
+    expect(checkbox).not.toBeNull();
+    expect(checkbox.checked).toBe(true);
+
+    checkbox.checked = false;
+    checkbox.dispatchEvent(new Event('change'));
+    expect(onToggle).toHaveBeenCalledWith(obs[0], false);
+    expect(el.querySelector('tr.is-excluded')).not.toBeNull();
+  });
+});
+
+describe('Fellestur: ein-gongs eige funn til Lista di', () => {
+  it('kan slåast på, avbrytast og blir nullstilt når ein forlèt fellesturen', () => {
+    settAktivFellestur({ kode: '12345', navn: 'Testtur' });
+    expect(hentEnkeltPrivatModus()).toBe(false);
+
+    settEnkeltPrivatModus(true);
+    expect(hentEnkeltPrivatModus()).toBe(true);
+
+    settEnkeltPrivatModus(false);
+    expect(hentEnkeltPrivatModus()).toBe(false);
+
+    settEnkeltPrivatModus(true);
+    forlatFellestur();
+    expect(hentEnkeltPrivatModus()).toBe(false);
+  });
+
+  it('krediterer ikkje fellestur-medobservatørar når inkluderFellestur er false', () => {
+    saveMedobs([{ name: 'Eige Medobs', active: true }]);
+    settAktivFellestur({ kode: '12345', navn: 'Testtur' });
+    localStorage.setItem('fellesturMirror_v1', JSON.stringify({
+      kode: '12345',
+      observasjoner: [],
+      bekreftet: [],
+      medobservatorer: ['Tur Deltakar'],
+    }));
+
+    expect(defaultCoObservers({ inkluderFellestur: true })).toContain('Tur Deltakar');
+    const soloCoObs = defaultCoObservers({ inkluderFellestur: false });
+    expect(soloCoObs).toContain('Eige Medobs');
+    expect(soloCoObs).not.toContain('Tur Deltakar');
+  });
+
+  it('lagrar berre eitt funn i privat liste utan å leggja det i fellesturen, og går tilbake til fellestur etterpå', () => {
+    settAktivFellestur({ kode: '12345', navn: 'Testtur' });
+    localStorage.setItem('fellesturMirror_v1', JSON.stringify({
+      kode: '12345',
+      observasjoner: [],
+      bekreftet: [],
+      medobservatorer: ['Tur Deltakar'],
+    }));
+    settEnkeltPrivatModus(true);
+
+    const dom = {
+      input: Object.assign(document.createElement('input'), { value: 'ringdue' }),
+      placeInput: Object.assign(document.createElement('input'), { value: 'Svortlandsmarkjo' }),
+      countInput: Object.assign(document.createElement('input'), { value: '2' }),
+      countUnknownCheckbox: Object.assign(document.createElement('input'), { type: 'checkbox', checked: false }),
+      activitySelect: document.createElement('select'),
+      ageSelect: document.createElement('select'),
+      genderSelect: document.createElement('select'),
+    };
+    const opt = document.createElement('option');
+    opt.value = 'Stasjonær';
+    opt.text = 'Stasjonær';
+    opt.dataset.canonicalLabel = 'Stasjonær';
+    dom.activitySelect.appendChild(opt);
+    dom.activitySelect.selectedIndex = 0;
+
+    const state = {
+      observations: [],
+      selectedSpecies: { taxonName: 'Columba palumbus', norwegianName: 'ringdue', speciesGroupId: '8' },
+      selectedSpeciesGroup: '8',
+      currentPlaceId: 123,
+      currentPosition: null,
+      currentResults: [],
+      activeIndex: -1,
+    };
+    const saveState = vi.fn(() => true);
+    const callbacks = {
+      saveState,
+      doRenderObservations: vi.fn(),
+      renderResults: vi.fn(),
+      updateSectionStates: vi.fn(),
+      hentListeKontekst: () => 'fellestur:12345',
+      sendingPagar: () => false,
+    };
+
+    commitObservation(state, dom, callbacks);
+
+    // Funnet havna berre i privat liste, ikkje i state.observations/fellesturen
+    expect(state.observations).toHaveLength(0);
+    expect(saveState).not.toHaveBeenCalled();
+    const privat = lesPrivatArbeidsliste();
+    expect(privat).toHaveLength(1);
+    expect(privat[0].species.norwegianName).toBe('ringdue');
+    expect(privat[0].coObservers).not.toContain('Tur Deltakar');
+    // Ein-gongs modus er no avslått att
+    expect(hentEnkeltPrivatModus()).toBe(false);
+
+    // Neste funn utan å trykkja knappen på nytt går rett til fellesturen
+    state.selectedSpecies = { taxonName: 'Turdus merula', norwegianName: 'svarttrost', speciesGroupId: '8' };
+    dom.countInput.value = '1';
+    dom.activitySelect.disabled = false;
+    dom.activitySelect.selectedIndex = 0;
+    commitObservation(state, dom, callbacks);
+
+    expect(state.observations).toHaveLength(1);
+    expect(state.observations[0].species.norwegianName).toBe('svarttrost');
+    expect(saveState).toHaveBeenCalledTimes(1);
+    expect(lesPrivatArbeidsliste()).toHaveLength(1);
+  });
+});
+
+describe('Liste/Send-arket: to faner og standardopning til Fellestur', () => {
+  it('viser to faner og opnar Fellestur som standard kvar ny gong under fellestur', () => {
+    lagMiniDomForFeltLayout();
+    settAktivFellestur({ kode: '12345', navn: 'Testtur' });
+    lagrePrivatArbeidsliste([{
+      obsId: 'priv-1',
+      species: { taxonName: 'Columba palumbus', nameNno: 'ringdue', nameNob: 'ringdue', norwegianName: 'ringdue' },
+      count: 1,
+      activity: 'Stasjonær',
+      placeName: 'Heime',
+      timestamp: '2026-12-23T20:00:00.000Z',
+    }]);
+
+    const appState = {
+      observations: [
+        {
+          obsId: 'ft-1',
+          species: { taxonName: 'Anthus pratensis', nameNno: 'heipiplerke', nameNob: 'heipiplerke', norwegianName: 'heipiplerke' },
+          count: 3,
+          activity: 'Stasjonær',
+          placeName: 'Grindavatnet',
+          timestamp: '2026-12-23T20:15:00.000Z',
+        },
+        {
+          obsId: 'ft-2',
+          species: { taxonName: 'Anthus pratensis', nameNno: 'heipiplerke', nameNob: 'heipiplerke', norwegianName: 'heipiplerke' },
+          count: 1,
+          activity: 'Overflyvende',
+          placeName: 'Svortlandsmarkjo',
+          timestamp: '2026-12-23T20:18:00.000Z',
+        },
+        {
+          obsId: 'ft-3',
+          species: { taxonName: 'Columba palumbus', nameNno: 'ringdue', nameNob: 'ringdue', norwegianName: 'ringdue' },
+          count: 2,
+          activity: 'Stasjonær',
+          placeName: 'Svortlandsmarkjo',
+          timestamp: '2026-12-23T20:20:00.000Z',
+        },
+      ],
+      selectedSpeciesGroup: '8',
+    };
+    const dom = {
+      input: document.getElementById('species-input'),
+      placeInput: document.getElementById('place-input'),
+      countInput: document.getElementById('count-input'),
+      countUnknownCheckbox: document.getElementById('count-unknown'),
+      activitySelect: document.getElementById('activity-select'),
+      ageSelect: document.getElementById('age-select'),
+      genderSelect: document.getElementById('gender-select'),
+    };
+
+    const feltApi = initFeltLayout(appState, dom, { saveState: () => true });
+    feltApi.openListSheet({ forceOpen: true });
+
+    const privatTab = document.querySelector('[data-list-tab="privat"]');
+    const ftTab = document.querySelector('[data-list-tab="fellestur"]');
+    expect(privatTab).not.toBeNull();
+    expect(ftTab).not.toBeNull();
+    expect(ftTab.getAttribute('aria-selected')).toBe('true');
+    expect(document.getElementById('felt-sheet-title').textContent).toBe('Fellestur-liste (3)');
+    expect(document.querySelector('#felt-fellestur-obs-list .obs-include-checkbox')).not.toBeNull();
+    expect(document.getElementById('felt-sheet-solo-btn')).not.toBeNull();
+
+    // Byt til Lista di-fana
+    privatTab.click();
+    expect(privatTab.getAttribute('aria-selected')).toBe('true');
+    expect(document.getElementById('felt-sheet-title').textContent).toBe('Lista di (1)');
+    expect(document.getElementById('felt-privat-obs-list').textContent).toContain('ringdue');
+
+    // Lat att og opne på nytt — skal opna Fellestur som standard att!
+    feltApi.closeSheet();
+    feltApi.openListSheet({ forceOpen: true });
+    expect(ftTab.getAttribute('aria-selected')).toBe('true');
+    expect(document.getElementById('felt-sheet-title').textContent).toBe('Fellestur-liste (3)');
+
+    // Botnmeny-knappen Fellestur skal vera opplyst med unikt artstal (2 artar av 3 obs), og slåst av når ein forlèt turen.
+    const fellesturNav = document.querySelector('[data-felt-nav="fellestur"]');
+    const fellesturBadge = document.getElementById('felt-nav-fellestur-badge');
+    expect(fellesturNav.classList.contains('is-fellestur-active')).toBe(true);
+    expect(fellesturBadge.hidden).toBe(false);
+    expect(fellesturBadge.textContent).toBe('2');
+    forlatFellestur();
+    expect(fellesturNav.classList.contains('is-fellestur-active')).toBe(false);
+    expect(fellesturBadge.hidden).toBe(true);
+  });
+
+  it('fjernar det blå FT-merket frå index.html, pulserer Fellestur-knappen og har feltApi i modulscope', () => {
+    const root = process.cwd();
+    const indexHtml = fs.readFileSync(path.join(root, 'public/index.html'), 'utf-8');
+    const feltCss = fs.readFileSync(path.join(root, 'public/css/8-felt-layout.css'), 'utf-8');
+    const mainJs = fs.readFileSync(path.join(root, 'public/js/main.js'), 'utf-8');
+
+    expect(indexHtml).not.toContain('id="fellestur-mini-btn"');
+    expect(indexHtml).not.toContain('class="fellestur-mini-badge"');
+
+    expect(feltCss).toMatch(/\.felt-nav-tab-fellestur\.is-fellestur-active\s+\.felt-nav-icon\s*\{[^}]*animation:\s*fellestur-nav-pulse/s);
+    expect(feltCss).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.felt-nav-tab-fellestur\.is-fellestur-active\s+\.felt-nav-icon/);
+
+    // feltApi må vera deklarert på modulnivå slik at solo-knappen i banneret ikkje kastar ReferenceError.
+    expect(mainJs).toMatch(/^let feltApi = null;/m);
+    expect(mainJs).not.toMatch(/^\s*const feltApi = initFeltLayout\(/m);
+
+    // «Gå til lista» etter fellestur skal opna Liste / Send-arket direkte.
+    const fellesturJs = fs.readFileSync(path.join(root, 'public/js/fellestur.js'), 'utf-8');
+    expect(fellesturJs).toContain("location.href = '/?open=list';");
+    expect(mainJs).toContain("urlParams.get('open') === 'list'");
+    expect(mainJs).toContain('feltApi?.openListSheet?.({ forceOpen: true });');
+
+    // Aktiv fellestur-status skal synkast att ved bfcache (pageshow), fanebyte og storage-hendingar.
+    const feltLayoutJs = fs.readFileSync(path.join(root, 'public/js/felt-layout.js'), 'utf-8');
+    expect(mainJs).toMatch(/window\.addEventListener\('pageshow',[\s\S]*?updateFellesturBanner\(\);/);
+    expect(mainJs).toContain("e.key === 'aktivFellestur_v1'");
+    expect(feltLayoutJs).toMatch(/window\.addEventListener\('pageshow',[\s\S]*?syncNavAndLabels\(\);/);
+    expect(feltLayoutJs).toContain("e.key === 'aktivFellestur_v1'");
+  });
+});

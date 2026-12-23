@@ -17,7 +17,7 @@
 import { loadObservations, saveObservations, loadAllowUnknownCount, speciesDisplayName } from './storage.js';
 import { berikArterMedNynorsk } from './species_offline.js';
 import { resolveVisitIdForNewObservation } from './visits.js';
-import { hentAktivFellestur, settAktivFellestur, forlatFellestur, hentMittNavn, settMittNavn } from './fellestur-client.js';
+import { hentAktivFellestur, settAktivFellestur, forlatFellestur, hentMittNavn, settMittNavn, erObsMedITur, rensEkskluderteForTur } from './fellestur-client.js';
 import { showToast, showConfirmDialog } from './ui.js';
 import { attachAoObserverAutocomplete } from './ao-observer-autocomplete.js';
 import { t, applyTranslations } from './i18n.js';
@@ -30,6 +30,11 @@ document.addEventListener('i18n:language-changed', () => {
 const POLL_MS = 12000;
 
 const app = document.getElementById('app');
+const loggOmrade = document.getElementById('logg-omrade');
+
+function tomLogg() {
+  if (loggOmrade) loggOmrade.innerHTML = '';
+}
 
 const state = {
   kode: null,
@@ -116,6 +121,7 @@ async function hentTur(kode) {
 // ---------- Oppstartsvalg (start ny / bli med) ----------
 
 function renderValg() {
+  tomLogg();
   app.innerHTML = `
     <div class="kort">
       <div class="valg">
@@ -246,6 +252,7 @@ function tilbakeTilKodevalg() {
 }
 
 function visOppstartsfeil(melding, kanProveIgjen = false) {
+  tomLogg();
   app.innerHTML = `<div class="kort">
     <p class="feilmelding" role="alert">${tekst(melding)}</p>
     <div class="rad-btn">
@@ -269,6 +276,7 @@ function turStatusHtml(tur) {
 }
 
 function renderIkkeFunnet() {
+  tomLogg();
   app.innerHTML = `
     <div class="kort">
       <div class="tur-advarsel" role="alert">
@@ -324,7 +332,22 @@ function renderAktivTur() {
        <p class="obs-meta">${t('fellestur.not_logged_in_hint')}</p>`;
   const kopierTekst = t('fellestur.copy_link_button');
 
+  const loggHtml = `
+    <div class="liste-header">
+      <h2>${t('fellestur.log_heading', { n: tur.observasjoner.length })}</h2>
+      <div>
+        <button class="nye-badge" id="btn-nye" style="display:none;"></button>
+        <button class="btn liten" id="btn-oppdater-na">${t('fellestur.update_now_button')}</button>
+      </div>
+    </div>
+    <div id="obs-liste"></div>
+    <p class="oppdater-status" id="poll-status"></p>
+  `;
+
+  if (loggOmrade) loggOmrade.innerHTML = loggHtml;
+
   app.innerHTML = `
+    ${loggOmrade ? '' : loggHtml}
     <div class="kort">
       <div class="kode-visning">${tekst(state.kode)}</div>
       <div id="tur-kilde-status" aria-live="polite">${turStatusHtml(tur)}</div>
@@ -356,16 +379,6 @@ function renderAktivTur() {
         <button class="btn liten" id="btn-forlat">${t('fellestur.leave_button')}</button>
       </div>
     </div>
-
-    <div class="liste-header">
-      <h2>${t('fellestur.log_heading', { n: tur.observasjoner.length })}</h2>
-      <div>
-        <button class="nye-badge" id="btn-nye" style="display:none;"></button>
-        <button class="btn liten" id="btn-oppdater-na">${t('fellestur.update_now_button')}</button>
-      </div>
-    </div>
-    <div id="obs-liste"></div>
-    <p class="oppdater-status" id="poll-status"></p>
   `;
 
   renderMedobsListe();
@@ -721,6 +734,11 @@ async function sendTilArbeidsliste() {
   // speilet så lenge en fellestur er aktiv (samme bryter som hovedsiden
   // bruker) — uten dette ville "den lokale lista" vi bygger her faktisk
   // vært speilet, og aldri havne i den private arbeidslista.
+  const turKode = state.kode;
+  const sortert = [...tur.observasjoner]
+    .filter((o) => erObsMedITur(turKode, o.id))
+    .sort((a, b) => a.created_ts - b.created_ts);
+  rensEkskluderteForTur(turKode);
   forlatFellestur();
   stopPolling();
 
@@ -729,7 +747,6 @@ async function sendTilArbeidsliste() {
 
   // Sorter kronologisk så besøks-grupperingen (resolveVisitIdForNewObservation)
   // bygges i riktig rekkefølge, akkurat som når man registrerer fortløpende.
-  const sortert = [...tur.observasjoner].sort((a, b) => a.created_ts - b.created_ts);
 
   for (const o of sortert) {
     // Bruker det lagrede tidspunktet fra registreringen (f.eks. hvis den ble
@@ -769,7 +786,7 @@ async function sendTilArbeidsliste() {
     confirmText: t('fellestur.go_to_list_btn'),
   });
   if (goToList) {
-    location.href = '/';
+    location.href = '/?open=list';
   }
 }
 

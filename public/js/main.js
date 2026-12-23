@@ -58,7 +58,7 @@ import { handleExport, handleCopy, handleCopyAndOpen, handleCopyAo3, handleClear
 import { kobleAo2HjelpeKnapper } from './ao2-fields.js';
 import { openShareDialog } from './share.js';
 import { initAutocomplete } from './autocomplete.js';
-import { hentAktivFellestur, forlatFellestur } from './fellestur-client.js';
+import { hentAktivFellestur, forlatFellestur, erObsMedITur, settObsMedITur, rensEkskluderteForTur, hentEnkeltPrivatModus, settEnkeltPrivatModus } from './fellestur-client.js';
 import { oppdaterSpeilFraServer, hentSpeilVersjon, lastSpeil } from './fellestur-sync.js';
 import { aktivInnhentetListe, lukkInnhentetListe } from './arbeidsliste-lokal.js';
 import { initArbeidslisteOverforing } from './arbeidsliste-overforing.js';
@@ -248,6 +248,7 @@ appState._callbacks = callbacks;
 // Korte wrappere
 // ============================================================
 let oppdaterOverforingsknapper;
+let feltApi = null;
 
 function saveState() {
   const innhentet = aktivInnhentetListe();
@@ -442,11 +443,17 @@ function doRenderObservations() {
     obsListToolbar: dom.obsListToolbar,
     showAllOnMapBtn: dom.showAllOnMapBtn,
   };
-  renderObservations(appState.observations, dom.obsListEl, buttons, saveState);
+  const aktivTur = hentAktivFellestur();
+  const obsOpts = aktivTur ? {
+    showIncludeCheckbox: true,
+    isIncluded: (o) => erObsMedITur(aktivTur.kode, o?.obsId),
+    onToggleInclude: (o, med) => settObsMedITur(aktivTur.kode, o?.obsId, med),
+  } : {};
+  renderObservations(appState.observations, dom.obsListEl, buttons, saveState, obsOpts);
   // renderObservations() aktiverer knappene rent basert på antall — overstyr
   // dem tilbake til sperret om en fellestur er aktiv (se
   // oppdaterInnsendingssperreForFellestur()).
-  oppdaterInnsendingssperreForFellestur(!!hentAktivFellestur());
+  oppdaterInnsendingssperreForFellestur(!!aktivTur);
   // Lista kan ha endret besøket vi etterregistrerer i (låst, tømt, nye tider)
   oppdaterEtterregMerke();
   oppdaterListeTeller();
@@ -668,6 +675,19 @@ function updateFellesturBanner() {
       varselEl.style.display = 'none';
     }
   }
+  const fellesturNavBtn = document.querySelector('[data-felt-nav="fellestur"]');
+  if (fellesturNavBtn) {
+    fellesturNavBtn.classList.toggle('is-fellestur-active', !!fellestur);
+    fellesturNavBtn.classList.toggle('is-fellestur-ended', avsluttet);
+  }
+  const soloBar = document.getElementById('fellestur-solo-bar');
+  if (soloBar) {
+    soloBar.hidden = !(fellestur && hentEnkeltPrivatModus());
+  }
+  const soloBtn = document.getElementById('fellestur-solo-btn');
+  if (soloBtn) {
+    soloBtn.hidden = !(fellestur && !hentEnkeltPrivatModus());
+  }
   oppdaterInnsendingssperreForFellestur(!!fellestur);
 }
 
@@ -705,7 +725,10 @@ function oppdaterInnsendingssperreForFellestur(aktiv) {
  * på serveren, siden vi bare leser det lokale speilet.
  */
 function kopierFellesturSpeilTilPrivatListeOgForlat() {
-  const turObs = lastSpeil();
+  const aktiv = hentAktivFellestur();
+  const kode = aktiv?.kode || null;
+  const turObs = lastSpeil().filter((o) => erObsMedITur(kode, o?.obsId));
+  rensEkskluderteForTur(kode);
   forlatFellestur(); // fra nå av ruter loadObservations/saveObservations til den private lista
   lukkInnhentetListe();
   const privatListe = loadObservations();
@@ -760,6 +783,15 @@ function setupFellesturBanner() {
       updateFellesturBanner();
     });
   }
+  const bannerEl = document.getElementById('fellestur-banner');
+  if (bannerEl) {
+    bannerEl.addEventListener('click', (e) => {
+      if (!bannerEl.classList.contains('is-minimized')) return;
+      if (e.target.closest('button, a')) return;
+      lagreFellesturBannerMinimert(false);
+      updateFellesturBanner();
+    });
+  }
   const miniBtn = document.getElementById('fellestur-mini-btn');
   if (miniBtn) {
     miniBtn.addEventListener('click', () => {
@@ -767,6 +799,25 @@ function setupFellesturBanner() {
       updateFellesturBanner();
     });
   }
+  const soloBtn = document.getElementById('fellestur-solo-btn');
+  if (soloBtn) {
+    soloBtn.addEventListener('click', () => {
+      settEnkeltPrivatModus(true);
+      feltApi?.closeSheet?.();
+      updateFellesturBanner();
+      dom.input?.focus?.();
+    });
+  }
+  const soloCancelBtn = document.getElementById('fellestur-solo-cancel-btn');
+  if (soloCancelBtn) {
+    soloCancelBtn.addEventListener('click', () => {
+      settEnkeltPrivatModus(false);
+      updateFellesturBanner();
+    });
+  }
+  document.addEventListener('fellestur:enkelt-privat-endret', () => {
+    updateFellesturBanner();
+  });
   updateFellesturBanner();
   startFellesturPollingHvisAktiv();
 }
@@ -842,6 +893,7 @@ async function pollFellestur() {
     appState.observations.splice(0, appState.observations.length, ...flettet);
     doRenderObservations();
     updateFellesturMiniCount();
+    document.dispatchEvent(new CustomEvent('fellestur:liste-oppdatert'));
     berikObservasjonerMedNynorsk();
   }
 }
@@ -2637,7 +2689,7 @@ document.addEventListener('i18n:language-changed', () => {
 
 // Gjenopprettet fra bfcache (tilbake-knappen) eller vanlig navigasjon —
 // les innlogging og nettverksmodus på nytt så badge og modusvelger aldri er utdatert.
-window.addEventListener('pageshow', () => {
+window.addEventListener('pageshow', (e) => {
   try {
     const hand = localStorage.getItem('ao_hand_v1') === 'left' ? 'left' : 'right';
     document.body.dataset.hand = hand;
@@ -2646,11 +2698,28 @@ window.addEventListener('pageshow', () => {
   updateSectionStates(appState, dom);
   renderAoDirectVisibility();
   updateOfflineModeUI();
+  if (e?.persisted) {
+    loadState();
+    doRenderObservations();
+    if (hentAktivFellestur()) {
+      startFellesturPollingHvisAktiv();
+    } else {
+      fellesturAvsluttetAv = null;
+      fellesturAvsluttetTs = null;
+      stopFellesturPolling();
+    }
+  }
+  updateFellesturBanner();
+  feltApi?.syncAll?.();
   syncNetworkModeToServiceWorker(getNetworkMode()).catch(() => {});
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') renderAoDirectVisibility();
+  if (document.visibilityState === 'visible') {
+    renderAoDirectVisibility();
+    updateFellesturBanner();
+    feltApi?.syncAll?.();
+  }
 });
 
 window.addEventListener('network_mode_changed', () => {
@@ -2663,6 +2732,19 @@ window.addEventListener('storage', (e) => {
   }
   if (!e || !e.key || e.key === 'network_mode_v1' || e.key === 'offline_mode_v1') {
     updateOfflineModeUI();
+  }
+  if (!e || !e.key || e.key === 'aktivFellestur_v1') {
+    loadState();
+    doRenderObservations();
+    updateFellesturBanner();
+    if (hentAktivFellestur()) {
+      startFellesturPollingHvisAktiv();
+    } else {
+      fellesturAvsluttetAv = null;
+      fellesturAvsluttetTs = null;
+      stopFellesturPolling();
+    }
+    feltApi?.syncAll?.();
   }
 });
 
@@ -2681,9 +2763,19 @@ window.addEventListener('DOMContentLoaded', () => {
     setupOfflineDisabledInterceptors();
     updateAoDirectVisibility();
     setupFellesturBanner();
-    const autoOpenSearch = Boolean(appState.pendingMapLocationOpenSearch);
+    const urlParams = new URLSearchParams(window.location.search);
+    const shouldOpenList = urlParams.get('open') === 'list';
+    const autoOpenSearch = !shouldOpenList && Boolean(appState.pendingMapLocationOpenSearch);
     delete appState.pendingMapLocationOpenSearch;
-    const feltApi = initFeltLayout(appState, dom, callbacks, { autoOpenSearch });
+    feltApi = initFeltLayout(appState, dom, callbacks, { autoOpenSearch });
+    updateFellesturBanner();
+    if (shouldOpenList) {
+      urlParams.delete('open');
+      const nextSearch = urlParams.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+      try { window.history.replaceState(null, '', nextUrl); } catch (_) {}
+      feltApi?.openListSheet?.({ forceOpen: true });
+    }
     // Sjekk alltid på nytt om det ligg usende funn hjå AO kvar gong «Liste / Send» blir opna.
     document.addEventListener('felt:sheet-opened', (e) => {
       const kind = e?.detail?.kind;
@@ -3053,7 +3145,11 @@ window.addEventListener('DOMContentLoaded', () => {
       const titleEl = document.getElementById('felt-sheet-title');
       const sheetEl = document.getElementById('felt-sheet') || document.querySelector('.felt-sheet');
       if (titleEl && sheetEl?.classList.contains('is-list')) {
-        titleEl.textContent = t('felt.sheet.list_title', { n: (appState.observations || []).length });
+        if (sheetEl.dataset.activeListTab === 'fellestur') {
+          titleEl.textContent = t('felt.sheet.list_title_fellestur', { n: (appState.observations || []).length });
+        } else {
+          titleEl.textContent = t('felt.sheet.list_title', { n: (appState.observations || []).length });
+        }
       }
     },
     openListSheet() {

@@ -1240,6 +1240,46 @@ def _is_cookie_expired(auth_cookie, user_id, login_token):
         return True  # Anta utløpt ved feil
 
 
+_GET_SITES_GEOJSON_COOLDOWN_SEC = 60.0
+_GET_SITES_GEOJSON_MAX_COOLDOWN_SEC = 300.0
+_get_sites_geojson_lock = threading.Lock()
+_get_sites_geojson_cooldown_until = 0.0
+_get_sites_geojson_fail_count = 0
+
+
+def _reset_get_sites_geojson_cooldown():
+    """Nullstill avkjølingsstatus for GetSitesGeoJson (brukt av testar)."""
+    global _get_sites_geojson_cooldown_until, _get_sites_geojson_fail_count
+    with _get_sites_geojson_lock:
+        _get_sites_geojson_cooldown_until = 0.0
+        _get_sites_geojson_fail_count = 0
+
+
+def _er_get_sites_geojson_i_avkjoling():
+    with _get_sites_geojson_lock:
+        return time.monotonic() < _get_sites_geojson_cooldown_until
+
+
+def _registrer_get_sites_geojson_feil():
+    """Set eksponentiell avkjøling (60s -> 120s -> 240s -> 300s) ved AO-feil."""
+    global _get_sites_geojson_cooldown_until, _get_sites_geojson_fail_count
+    with _get_sites_geojson_lock:
+        _get_sites_geojson_fail_count += 1
+        pause = min(
+            _GET_SITES_GEOJSON_COOLDOWN_SEC * (2 ** (_get_sites_geojson_fail_count - 1)),
+            _GET_SITES_GEOJSON_MAX_COOLDOWN_SEC,
+        )
+        _get_sites_geojson_cooldown_until = time.monotonic() + pause
+        return pause
+
+
+def _registrer_get_sites_geojson_suksess():
+    global _get_sites_geojson_cooldown_until, _get_sites_geojson_fail_count
+    with _get_sites_geojson_lock:
+        _get_sites_geojson_cooldown_until = 0.0
+        _get_sites_geojson_fail_count = 0
+
+
 def _fetch_private_site_ids(lat, lon, size_m, ao_login, ao_auth, ao_user_id, refreshed_auth_cookie):
     """Hent brukerens private site-IDer via GetSitesGeoJson.
 
@@ -1250,6 +1290,10 @@ def _fetch_private_site_ids(lat, lon, size_m, ao_login, ao_auth, ao_user_id, ref
     auth_failed = False
 
     if not (ao_login and ao_auth and ao_user_id):
+        return my_site_ids, refreshed_auth_cookie, auth_failed
+
+    if _er_get_sites_geojson_i_avkjoling():
+        logger.debug('GetSitesGeoJson: hoppar over kall (avkjøling etter tidlegare AO-feil)')
         return my_site_ids, refreshed_auth_cookie, auth_failed
 
     try:
@@ -1302,6 +1346,7 @@ def _fetch_private_site_ids(lat, lon, size_m, ao_login, ao_auth, ao_user_id, ref
                 cookies=cookies_dict, json=post_data, timeout=15, follow_redirects=True
             )
             response.raise_for_status()
+            _registrer_get_sites_geojson_suksess()
 
             if not refreshed_auth_cookie and '.ASPXAUTHNO' in response.cookies:
                 refreshed_auth_cookie = response.cookies['.ASPXAUTHNO']
@@ -1325,6 +1370,21 @@ def _fetch_private_site_ids(lat, lon, size_m, ao_login, ao_auth, ao_user_id, ref
                             my_site_ids.add(int(site_id))
 
         logger.debug(f'GetSitesGeoJson: fant {len(my_site_ids)} private site-IDs')
+    except httpx.HTTPStatusError as geojs_err:
+        status_code = geojs_err.response.status_code if geojs_err.response is not None else 0
+        if status_code >= 500 or status_code == 429:
+            pause = _registrer_get_sites_geojson_feil()
+            if status_code >= 500:
+                from src import ao_status as _ao_status
+                _ao_status.marker_ao2_nede(status_code)
+            logger.warning(f'GetSitesGeoJson feila ({status_code}); set avkjøling i {int(pause)} s')
+        else:
+            logger.warning(f'GetSitesGeoJson feilet: {geojs_err}')
+    except httpx.RequestError as geojs_err:
+        pause = _registrer_get_sites_geojson_feil()
+        from src import ao_status as _ao_status
+        _ao_status.marker_ao2_nede(type(geojs_err).__name__)
+        logger.warning(f'GetSitesGeoJson nettverksfeil ({geojs_err}); set avkjøling i {int(pause)} s')
     except Exception as geojs_err:
         logger.warning(f'GetSitesGeoJson feilet: {geojs_err}')
 

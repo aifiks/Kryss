@@ -186,6 +186,63 @@
 
         <div class="version">
           <div class="version-header">
+            <span class="version-number">0.41.0</span>
+            <span class="version-date">2026-12-23</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li><strong>AO2/AO3-status på profilsida og i UI:</strong> Profilsida viser no tydeleg om du er innlogga på AO3, AO2 eller begge, og om ei teneste er nede. Funksjonar som krev AO2 eller AO3 (t.d. sletta tom lokalitet og AO2-merkte felt) viser no tydeleg merke, nedetidsmelding dersom AO2 er nede, og direkte lenkje til profilsida for å kopla til den manglande innlogginga.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.40.0</span>
+            <span class="version-date">2026-12-23</span>
+          </div>
+          <div class="section-title">Lagt til</div>
+          <ul class="changes">
+            <li><strong>Fellestur-liste med faner:</strong> Flytta fellesturlista inn i Liste/Send med fanene «Lista di» og «Fellestur». Under fellestur opnar Fellestur-fana som standard kvar gong.</li>
+            <li><strong>Hake per observasjon:</strong> Kvar deltakar kan fjerna haka ved funn dei ikkje var med på eller fekk med seg, utan at det påverkar andre deltakarar.</li>
+            <li><strong>Eitt eige funn til Lista di:</strong> Knapp under fellestur for å registrera eitt funn åleine til Lista di (med Avbryt). Neste funn går automatisk tilbake til fellesturen.</li>
+            <li><strong>Artstal på Fellestur-knappen:</strong> Viser eit talmerke på Fellestur-knappen i botnmenyen med tal på unike artar på turen.</li>
+          </ul>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li><strong>Fellestur-indikator på botnmenyen:</strong> Fjerna det blå FT-merket på hovudsida. No lyser og pulserer Fellestur-knappen nede på botnmenyen medan ein fellestur er aktiv (raudt om turen er avslutta, og utan rørsle når redusert rørsle er slått på). Oppdaterer òg open Fellestur-liste automatisk ved synking og lèt deg trykkja på den minimerte stripa for å opna banneret att.</li>
+            <li><strong>Hjelpeside for fellestur:</strong> Oppdaterte hjelpeteksten på bokmål og nynorsk med pulserande Fellestur-knapp, artstal, fanene Lista di og Fellestur, hake per funn og eige funn til Lista di.</li>
+          </ul>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li><strong>Eige funn i fellestur-banner:</strong> Retta ein feil der knappen for eige funn i banneret prøvde å lukka lista utan tilgang til felt-arket.</li>
+            <li><strong>Tidlege 413/429-svar i server.py:</strong> Unngår brote TCP-samband (TCP RST) slik at klienten alltid får lese feilmeldinga ved for stor førespurnad eller rate-limit.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.39.11</span>
+            <span class="version-date">2026-12-23</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li><strong>Fellestur-dialog:</strong> Endra teksten frå «arbeidslista» til «Lista di» i dialogen etter at loggen er henta inn.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.39.10</span>
+            <span class="version-date">2026-12-23</span>
+          </div>
+          <div class="section-title">Endra</div>
+          <ul class="changes">
+            <li><strong>Fellestur:</strong> Flytta loggen til rett under overskrifta «Fellestur».</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
             <span class="version-number">0.39.9</span>
             <span class="version-date">2026-12-23</span>
           </div>

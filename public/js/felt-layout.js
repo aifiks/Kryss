@@ -43,7 +43,17 @@ import {
   isPrivatePlace,
   loadLastKnownPosition,
   saveLastKnownPosition,
+  lesPrivatArbeidsliste,
+  lagrePrivatArbeidsliste,
 } from './storage.js';
+import { renderObservations } from './observations.js';
+import {
+  hentAktivFellestur,
+  erObsMedITur,
+  settObsMedITur,
+  hentEnkeltPrivatModus,
+  settEnkeltPrivatModus,
+} from './fellestur-client.js';
 import * as apiModule from './api.js';
 import { chooseItem } from './species-search.js';
 import {
@@ -412,6 +422,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   const clearHomeNext = clearWrap?.nextSibling || null;
 
   let activeSheetKind = null;
+  let activeListTab = 'privat';
   let baselineHeight = typeof window !== 'undefined' ? window.innerHeight : 0;
   let thumbKbOpen = false;
   let userWantsOsKb = false;
@@ -2310,11 +2321,24 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     syncMiniMapWithNetworkOrPref({ forceRedraw: true });
     refreshPrivateSitesForMiniMap({ forceSync: true });
     if (typeof syncActivityUI === 'function') syncActivityUI();
+    if (typeof syncNavAndLabels === 'function') syncNavAndLabels();
+    if (typeof refreshOpenListSheet === 'function') refreshOpenListSheet();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       syncMiniMapWithNetworkOrPref({ forceRedraw: false });
       refreshPrivateSitesForMiniMap({ forceSync: true });
+      if (typeof syncNavAndLabels === 'function') syncNavAndLabels();
+      if (typeof refreshOpenListSheet === 'function') refreshOpenListSheet();
+    }
+  });
+  window.addEventListener('focus', () => {
+    if (typeof syncNavAndLabels === 'function') syncNavAndLabels();
+  });
+  window.addEventListener('storage', (e) => {
+    if (!e || !e.key || e.key === 'aktivFellestur_v1') {
+      if (typeof syncNavAndLabels === 'function') syncNavAndLabels();
+      if (typeof refreshOpenListSheet === 'function') refreshOpenListSheet();
     }
   });
 
@@ -3261,9 +3285,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   bottomNav.className = 'felt-bottom-nav';
   bottomNav.id = 'felt-bottom-nav';
   bottomNav.innerHTML = `
-    <a href="/fellestur.html" class="felt-nav-tab" data-felt-nav="fellestur">
+    <a href="/fellestur.html" class="felt-nav-tab felt-nav-tab-fellestur" data-felt-nav="fellestur">
       <span class="felt-nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M6 20v-1.2A4 4 0 0 1 10 14.8h4a4 4 0 0 1 4 4V20"/><circle cx="4.5" cy="10" r="2"/><path d="M1.8 19.4v-1a3.2 3.2 0 0 1 2.4-3.1"/><circle cx="19.5" cy="10" r="2"/><path d="M22.2 19.4v-1a3.2 3.2 0 0 0-2.4-3.1"/></svg></span>
       <span class="felt-nav-lbl" data-felt-nav-label="fellestur"></span>
+      <span class="felt-nav-badge felt-nav-badge-fellestur" id="felt-nav-fellestur-badge" hidden>0</span>
     </a>
     <button type="button" class="felt-nav-tab felt-nav-tab-list-send" data-felt-nav="list">
       <span class="felt-nav-list-send-wrap">
@@ -3315,6 +3340,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         <h2 class="felt-sheet-title" id="felt-sheet-title"></h2>
         <button type="button" class="felt-sheet-close" id="felt-sheet-close"></button>
       </div>
+      <div id="felt-list-tabs" class="felt-list-tabs" role="tablist" hidden>
+        <button type="button" role="tab" class="felt-list-tab" data-list-tab="privat" aria-selected="true"></button>
+        <button type="button" role="tab" class="felt-list-tab" data-list-tab="fellestur" aria-selected="false"></button>
+      </div>
       <div id="felt-sheet-body" class="felt-sheet-body"></div>
       <div id="felt-sheet-footer" class="felt-sheet-footer" hidden></div>
     </div>
@@ -3326,9 +3355,241 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   const sheetHeader = sheetBackdrop.querySelector('.felt-sheet-header');
   const sheetTitle = sheetBackdrop.querySelector('#felt-sheet-title');
   const sheetClose = sheetBackdrop.querySelector('#felt-sheet-close');
+  const listTabsBar = sheetBackdrop.querySelector('#felt-list-tabs');
+  const listTabPrivatBtn = listTabsBar.querySelector('[data-list-tab="privat"]');
+  const listTabFellesturBtn = listTabsBar.querySelector('[data-list-tab="fellestur"]');
   const sheetBody = sheetBackdrop.querySelector('#felt-sheet-body');
+
+  function lesPrivatListeTrygt() {
+    try { return lesPrivatArbeidsliste(); } catch { return []; }
+  }
+
+  function updateListSheetChrome() {
+    const aktivTur = hentAktivFellestur();
+    const privatCount = aktivTur ? lesPrivatListeTrygt().length : (appState.observations || []).length;
+    const fellesturCount = aktivTur ? (appState.observations || []).length : 0;
+
+    listTabPrivatBtn.textContent = t('felt.sheet.list_tab_private', { n: privatCount });
+    listTabFellesturBtn.textContent = t('felt.sheet.list_tab_fellestur', { n: fellesturCount });
+    listTabPrivatBtn.classList.toggle('is-active', activeListTab === 'privat');
+    listTabFellesturBtn.classList.toggle('is-active', activeListTab === 'fellestur');
+    listTabPrivatBtn.setAttribute('aria-selected', String(activeListTab === 'privat'));
+    listTabFellesturBtn.setAttribute('aria-selected', String(activeListTab === 'fellestur'));
+    sheetEl.dataset.activeListTab = activeListTab;
+
+    if (activeSheetKind === 'list') {
+      sheetTitle.textContent = activeListTab === 'fellestur'
+        ? t('felt.sheet.list_title_fellestur', { n: fellesturCount })
+        : t('felt.sheet.list_title', { n: privatCount });
+    }
+  }
+
+  function startSoloObservationFromSheet() {
+    settEnkeltPrivatModus(true);
+    closeSheet();
+    dom.input?.focus?.();
+  }
+
+  function renderListSheetContent() {
+    const aktivTur = hentAktivFellestur();
+    updateListSheetChrome();
+    sheetBody.innerHTML = '';
+
+    if (activeListTab === 'fellestur') {
+      const pane = document.createElement('div');
+      pane.className = 'felt-fellestur-pane';
+      pane.id = 'felt-fellestur-pane';
+
+      if (!aktivTur) {
+        const emptyWrap = document.createElement('div');
+        emptyWrap.className = 'felt-fellestur-inactive';
+        const msg = document.createElement('p');
+        msg.className = 'obs-empty-msg';
+        msg.textContent = t('felt.sheet.fellestur_empty_inactive');
+        const link = document.createElement('a');
+        link.href = '/fellestur.html';
+        link.className = 'felt-fellestur-cta-link';
+        link.textContent = t('felt.sheet.fellestur_open_page');
+        emptyWrap.appendChild(msg);
+        emptyWrap.appendChild(link);
+        pane.appendChild(emptyWrap);
+        sheetBody.appendChild(pane);
+        return;
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'felt-fellestur-toolbar';
+
+      const soloActive = hentEnkeltPrivatModus();
+      if (soloActive) {
+        const soloWrap = document.createElement('div');
+        soloWrap.className = 'felt-fellestur-solo-active';
+        const soloMsg = document.createElement('span');
+        soloMsg.textContent = t('felt.sheet.fellestur_solo_banner');
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'felt-fellestur-solo-cancel';
+        cancelBtn.textContent = t('felt.sheet.fellestur_solo_cancel');
+        cancelBtn.addEventListener('click', () => {
+          settEnkeltPrivatModus(false);
+          renderListSheetContent();
+        });
+        soloWrap.appendChild(soloMsg);
+        soloWrap.appendChild(cancelBtn);
+        actions.appendChild(soloWrap);
+      } else {
+        const soloBtn = document.createElement('button');
+        soloBtn.type = 'button';
+        soloBtn.className = 'felt-fellestur-solo-btn';
+        soloBtn.id = 'felt-sheet-solo-btn';
+        soloBtn.textContent = t('felt.sheet.fellestur_solo_btn');
+        soloBtn.addEventListener('click', startSoloObservationFromSheet);
+        actions.appendChild(soloBtn);
+      }
+
+      if ((appState.observations || []).length > 0) {
+        const mapBtn = document.createElement('button');
+        mapBtn.type = 'button';
+        mapBtn.className = 'obs-map-all-btn';
+        mapBtn.innerHTML = '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg><span></span>';
+        mapBtn.querySelector('span').textContent = t('observations.show_all_on_map');
+        mapBtn.addEventListener('click', () => {
+          window.location.href = '/map.html?mode=funn';
+        });
+        actions.appendChild(mapBtn);
+      }
+
+      pane.appendChild(actions);
+
+      const ftListEl = document.createElement('div');
+      ftListEl.className = 'obs-list';
+      ftListEl.id = 'felt-fellestur-obs-list';
+      renderObservations(
+        appState.observations || [],
+        ftListEl,
+        {},
+        () => {
+          const ok = typeof callbacks.saveState === 'function' ? callbacks.saveState() : true;
+          updateListSheetChrome();
+          syncAll();
+          return ok;
+        },
+        {
+          showIncludeCheckbox: true,
+          isIncluded: (o) => erObsMedITur(aktivTur.kode, o?.obsId),
+          onToggleInclude: (o, med) => settObsMedITur(aktivTur.kode, o?.obsId, med),
+          emptyMessage: t('felt.sheet.fellestur_empty_list'),
+        },
+      );
+      pane.appendChild(ftListEl);
+
+      const footerLink = document.createElement('a');
+      footerLink.href = '/fellestur.html';
+      footerLink.className = 'felt-fellestur-manage-link';
+      footerLink.textContent = t('felt.sheet.fellestur_manage_link');
+      pane.appendChild(footerLink);
+
+      sheetBody.appendChild(pane);
+      return;
+    }
+
+    // Fane: Lista di
+    if (aktivTur) {
+      const privPane = document.createElement('div');
+      privPane.className = 'felt-privat-pane';
+      privPane.id = 'felt-privat-pane';
+
+      const note = document.createElement('p');
+      note.className = 'felt-privat-note';
+      note.textContent = t('felt.sheet.fellestur_private_note');
+      privPane.appendChild(note);
+
+      const soloBtn = document.createElement('button');
+      soloBtn.type = 'button';
+      soloBtn.className = 'felt-fellestur-solo-btn';
+      soloBtn.textContent = t('felt.sheet.fellestur_solo_btn');
+      soloBtn.addEventListener('click', startSoloObservationFromSheet);
+      privPane.appendChild(soloBtn);
+
+      const privatObs = lesPrivatListeTrygt();
+      const privListEl = document.createElement('div');
+      privListEl.className = 'obs-list';
+      privListEl.id = 'felt-privat-obs-list';
+      renderObservations(
+        privatObs,
+        privListEl,
+        {},
+        () => {
+          const ok = lagrePrivatArbeidsliste(privatObs);
+          updateListSheetChrome();
+          return ok;
+        },
+      );
+      privPane.appendChild(privListEl);
+      sheetBody.appendChild(privPane);
+    } else {
+      if (listSection) sheetBody.appendChild(listSection);
+    }
+    if (sendSection) sheetBody.appendChild(sendSection);
+    if (clearWrap) sheetBody.appendChild(clearWrap);
+  }
+
+  function switchListTab(tab) {
+    if (tab !== 'privat' && tab !== 'fellestur') return;
+    if (activeListTab === tab) return;
+    activeListTab = tab;
+    renderListSheetContent();
+    sheetBody.scrollTop = 0;
+  }
+
+  listTabPrivatBtn.addEventListener('click', () => switchListTab('privat'));
+  listTabFellesturBtn.addEventListener('click', () => switchListTab('fellestur'));
+
+  const refreshOpenListSheet = () => {
+    if (activeSheetKind === 'list' && !sheetBackdrop.hidden) {
+      renderListSheetContent();
+    } else {
+      updateListSheetChrome();
+    }
+  };
+  document.addEventListener('fellestur:status-endret', () => {
+    syncNavAndLabels();
+    refreshOpenListSheet();
+  });
+  document.addEventListener('fellestur:valg-endret', () => {
+    if (activeSheetKind === 'list' && !sheetBackdrop.hidden && activeListTab === 'fellestur') {
+      updateListSheetChrome();
+    } else {
+      refreshOpenListSheet();
+    }
+  });
+  document.addEventListener('fellestur:liste-oppdatert', refreshOpenListSheet);
+  document.addEventListener('fellestur:enkelt-privat-endret', refreshOpenListSheet);
+  document.addEventListener('privatliste:endret', refreshOpenListSheet);
+  document.addEventListener('observation:committed', refreshOpenListSheet);
   const sheetFooter = sheetBackdrop.querySelector('#felt-sheet-footer');
   const navListBadge = bottomNav.querySelector('#felt-nav-list-badge');
+  const navFellesturBadge = bottomNav.querySelector('#felt-nav-fellestur-badge');
+
+  function tellUnikeArtar(observasjoner) {
+    const artar = new Set();
+    (Array.isArray(observasjoner) ? observasjoner : []).forEach((obs) => {
+      if (!obs || !obs.species) return;
+      const key = (obs.species.taxonName || obs.species.nameNno || obs.species.nameNob || obs.species.norwegianName || '')
+        .trim()
+        .toLowerCase();
+      if (key) artar.add(key);
+    });
+    return artar.size;
+  }
+
+  function syncFellesturBadge() {
+    if (!navFellesturBadge) return;
+    const aktivTur = !!hentAktivFellestur();
+    const n = aktivTur ? tellUnikeArtar(appState.observations) : 0;
+    navFellesturBadge.hidden = !aktivTur || n === 0;
+    navFellesturBadge.textContent = n > 99 ? '99+' : String(n);
+  }
 
   // ------------------------------------------------------------------
   // 6. Tastatur-tilstand (eget tommeltastatur + systemtastatur)
@@ -4240,6 +4501,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       clearHomeParent.insertBefore(clearWrap, clearHomeNext);
     }
     sheetEl.classList.remove('is-tall', 'is-list', 'is-site', 'is-menu');
+    delete sheetEl.dataset.activeListTab;
+    if (listTabsBar) listTabsBar.hidden = true;
     if (sheetHeader && sheetClose.parentElement !== sheetHeader) {
       sheetHeader.appendChild(sheetClose);
     }
@@ -4313,22 +4576,20 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     closeKeyboard();
     restoreMountedSections();
     activeSheetKind = 'list';
+    // Under aktiv fellestur skal Fellesturlista alltid opnast som standard kvar gong
+    activeListTab = hentAktivFellestur() ? 'fellestur' : 'privat';
     setActiveTab('list');
     sheetEl.classList.add('is-tall', 'is-list');
-    const n = (appState.observations || []).length;
-    sheetTitle.textContent = t('felt.sheet.list_title', { n });
+    if (listTabsBar) listTabsBar.hidden = false;
     sheetClose.textContent = t('felt.sheet.done');
     if (sheetFooter) {
       sheetFooter.appendChild(sheetClose);
       sheetFooter.hidden = false;
     }
-    sheetBody.innerHTML = '';
-    if (listSection) sheetBody.appendChild(listSection);
-    if (sendSection) sheetBody.appendChild(sendSection);
-    if (clearWrap) sheetBody.appendChild(clearWrap);
+    renderListSheetContent();
     sheetBackdrop.hidden = false;
     try {
-      document.dispatchEvent(new CustomEvent('felt:sheet-opened', { detail: { kind: 'list' } }));
+      document.dispatchEvent(new CustomEvent('felt:sheet-opened', { detail: { kind: 'list', tab: activeListTab } }));
     } catch { /* ignorer */ }
     if (document.body?.dataset?.kryssTour === '1') {
       sheetBody.scrollTop = 0;
@@ -5167,8 +5428,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (snakkLbl) snakkLbl.textContent = t('felt.nav.snakk');
     if (fellesturNavTab) {
       const offline = typeof isOfflineMode === 'function' && isOfflineMode();
+      const aktivTur = !!hentAktivFellestur();
       const navn = t('main.nav.fellestur');
       fellesturNavTab.classList.toggle('is-offline-disabled', offline);
+      fellesturNavTab.classList.toggle('is-fellestur-active', aktivTur);
+      if (!aktivTur) fellesturNavTab.classList.remove('is-fellestur-ended');
       fellesturNavTab.setAttribute('aria-disabled', offline ? 'true' : 'false');
       if (offline) {
         fellesturNavTab.title = t('main.nav.unavailable_offline_title', { navn });
@@ -5176,6 +5440,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         fellesturNavTab.removeAttribute('title');
       }
     }
+    syncFellesturBadge();
     bottomNav.querySelector('[data-felt-nav-label="menu"]').textContent = t('felt.nav.menu');
 
     const hand = getCurrentHand();
@@ -5770,8 +6035,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const countObs = (appState.observations || []).length;
     navListBadge.hidden = countObs === 0;
     navListBadge.textContent = String(countObs);
+    syncFellesturBadge();
     if (activeSheetKind === 'list') {
-      sheetTitle.textContent = t('felt.sheet.list_title', { n: countObs });
+      updateListSheetChrome();
     }
   }
 

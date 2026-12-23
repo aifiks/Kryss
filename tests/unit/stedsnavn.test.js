@@ -109,6 +109,25 @@ describe('hentStedsnavnForslag', () => {
     expect(fetchFn).not.toHaveBeenCalled();
     expect(res.forslag.map((f) => f.navn)).toEqual(['Lokalt']);
   });
+
+  it('sender base64-koda X-AO3-Cookies til /api/stedsnavn når AO3-økt finst', async () => {
+    localStorage.setItem('ao_tokens', JSON.stringify({
+      ao3Cookies: { '.AspNetCore.Cookies': 'ao3-ok' },
+      ao3UserId: '77',
+    }));
+    try {
+      const fetchFn = vi.fn(async () => svar([{ navn: 'Hiskjo', avstandM: 0, kilde: 'ao3' }]));
+      const hentLokalt = vi.fn(async () => []);
+      await hentStedsnavnForslag(PIN.lat, PIN.lon, { mode: 'online', fetchFn, hentLokalt });
+      const opts = fetchFn.mock.calls[0][1];
+      expect(typeof opts.headers['X-AO3-Cookies']).toBe('string');
+      expect(opts.headers['X-AO3-Cookies']).not.toBe('[object Object]');
+      expect(JSON.parse(atob(opts.headers['X-AO3-Cookies']))).toEqual({ '.AspNetCore.Cookies': 'ao3-ok' });
+      expect(opts.headers['X-AO-User-Id']).toBe('77');
+    } finally {
+      localStorage.removeItem('ao_tokens');
+    }
+  });
 });
 
 describe('initStedsnavnForslag (UI)', () => {

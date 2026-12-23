@@ -355,17 +355,26 @@ body.layout-tommel.page-report .ao-nede-banner {
   font-weight: 600;
 }
 .fellestur-banner.is-minimized {
-  height: 3px;
+  height: 4px;
   min-height: 0;
   padding: 0;
   gap: 0;
   border-bottom: none;
-  background: var(--accent);
+  background: var(--felt-warm, var(--accent));
   overflow: visible;
+  cursor: pointer;
   z-index: 35;
 }
+.fellestur-banner.is-minimized::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -4px;
+  height: 16px;
+}
 .fellestur-banner.is-minimized.is-ended {
-  background: #ef4444;
+  background: var(--felt-danger, #ef4444);
 }
 .fellestur-banner.is-minimized .fellestur-banner-full {
   display: none;
@@ -4270,9 +4279,60 @@ body.layout-tommel.page-report[data-hand="left"] .felt-bottom-nav > :nth-child(4
   background: var(--felt-warm-soft);
 }
 
+.felt-nav-tab-fellestur.is-fellestur-active {
+  color: var(--felt-warm);
+  font-weight: 700;
+}
+
+.felt-nav-tab-fellestur.is-fellestur-active .felt-nav-icon {
+  position: relative;
+  background: var(--felt-warm-soft);
+  border: 1px solid var(--felt-warm-border);
+  box-shadow: 0 0 0 0 var(--felt-warm-soft);
+  animation: fellestur-nav-pulse 2.2s ease-in-out infinite;
+}
+
+.felt-nav-tab-fellestur.is-fellestur-active .felt-nav-icon::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 9px;
+  border: 2px solid var(--felt-warm);
+  opacity: 0;
+  pointer-events: none;
+  animation: fellestur-nav-ring 2.2s ease-out infinite;
+}
+
+.felt-nav-tab-fellestur.is-fellestur-active.is-fellestur-ended {
+  color: var(--felt-danger);
+}
+
+.felt-nav-tab-fellestur.is-fellestur-active.is-fellestur-ended .felt-nav-icon {
+  background: var(--felt-danger-soft);
+  border-color: var(--felt-danger);
+}
+
+.felt-nav-tab-fellestur.is-fellestur-active.is-fellestur-ended .felt-nav-icon::before {
+  border-color: var(--felt-danger);
+}
+
+@keyframes fellestur-nav-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+@keyframes fellestur-nav-ring {
+  0% { transform: scale(1); opacity: 0.65; }
+  75%, 100% { transform: scale(1.45); opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .felt-nav-tab-snakk.is-recording .felt-nav-icon {
     transition: none;
+  }
+  .felt-nav-tab-fellestur.is-fellestur-active .felt-nav-icon,
+  .felt-nav-tab-fellestur.is-fellestur-active .felt-nav-icon::before {
+    animation: none;
   }
 }
 
@@ -4296,6 +4356,17 @@ body.layout-tommel.page-report[data-hand="left"] .felt-bottom-nav > :nth-child(4
 
 .felt-nav-badge[hidden] {
   display: none;
+}
+
+.felt-nav-badge-fellestur {
+  background: var(--felt-warm);
+  color: var(--felt-cta-ink);
+  z-index: 2;
+}
+
+.felt-nav-tab-fellestur.is-fellestur-ended .felt-nav-badge-fellestur {
+  background: var(--felt-danger);
+  color: var(--felt-cta-ink);
 }
 
 /* ==========================================================================
@@ -5009,3 +5080,225 @@ body.layout-tommel.page-report .toast {
   color: var(--felt-cta-ink) !important;
   border: 1px solid var(--felt-border-strong) !important;
 }
+
+/* Faner øvst i Liste/Send-arket (Lista di / Fellestur) */
+.felt-list-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--felt-seg-track, var(--felt-subtle));
+  border: 1px solid var(--felt-border);
+  flex-shrink: 0;
+}
+
+.felt-list-tabs[hidden] {
+  display: none;
+}
+
+.felt-list-tab {
+  min-height: 40px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--felt-ink-secondary);
+  font-family: var(--felt-sans);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 6px 10px;
+  touch-action: manipulation;
+}
+
+.felt-list-tab.is-active {
+  background: var(--felt-seg-active-bg, var(--felt-surface));
+  color: var(--felt-seg-active-ink, var(--felt-warm));
+  border-color: var(--felt-seg-active-border, var(--felt-warm-border));
+  font-weight: 700;
+}
+
+/* Avkryssingshake per observasjon i Fellestur-lista */
+.obs-primary-with-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.obs-primary-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.obs-include-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  min-height: 36px;
+  flex-shrink: 0;
+  cursor: pointer;
+  margin-left: -4px;
+}
+
+.obs-include-checkbox {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--felt-warm);
+  cursor: pointer;
+}
+
+tr.is-excluded td {
+  opacity: 0.45;
+}
+
+tr.is-excluded .obs-species {
+  text-decoration: line-through;
+}
+
+/* Fellestur-fana og eitt-eige-funn-knapp */
+.felt-fellestur-pane,
+.felt-privat-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.felt-fellestur-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.felt-fellestur-solo-btn {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--felt-warm-border);
+  background: var(--felt-warm-soft);
+  color: var(--felt-warm);
+  font-family: var(--felt-sans);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.felt-fellestur-solo-active {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--felt-warm-border);
+  background: var(--felt-warm-soft);
+  color: var(--felt-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.felt-fellestur-solo-cancel,
+.fellestur-solo-cancel-btn {
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--felt-border-strong);
+  background: var(--felt-surface);
+  color: var(--felt-ink);
+  font-family: var(--felt-sans);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  touch-action: manipulation;
+}
+
+.felt-fellestur-inactive {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 12px;
+  text-align: center;
+}
+
+.felt-fellestur-cta-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--felt-cta);
+  color: var(--felt-cta-ink);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.felt-fellestur-manage-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--felt-border);
+  background: var(--felt-subtle);
+  color: var(--felt-ink-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  margin-top: 4px;
+}
+
+.felt-privat-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--felt-ink-muted);
+}
+
+/* Ein-gongs eige-funn-knapp i fellestur-banneret + aktiv linje med Avbryt */
+.fellestur-banner-solo {
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--felt-warm-border);
+  background: var(--felt-warm-soft);
+  color: var(--felt-warm);
+  font-family: var(--felt-sans);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.fellestur-banner-solo[hidden] {
+  display: none;
+}
+
+.fellestur-solo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  margin: 6px 0;
+  border-radius: 10px;
+  border: 1px solid var(--felt-warm-border);
+  background: var(--felt-warm-soft);
+  color: var(--felt-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.fellestur-solo-bar[hidden] {
+  display: none;
+}
+

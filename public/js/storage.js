@@ -310,7 +310,7 @@ export function leggTilMedobservatorer(eksisterende, nye) {
  * Hent standard medobservatører for nye observasjoner
  * @returns {Array<string>} - Array med 10 medobservatør-navn (tomme strenger hvis ingen)
  */
-export function defaultCoObservers() {
+export function defaultCoObservers({ inkluderFellestur = true } = {}) {
   const l = loadMedobs();
   // Alias (unikt hos AO) og eventuell ao3Id sendast med når dei finst, ellers berre namnet.
   const active = (l || [])
@@ -327,7 +327,7 @@ export function defaultCoObservers() {
   // Aktiv fellestur: gruppa krediteres automatisk på hver nye observasjon,
   // uten at man må huke dem av som medobs hver gang. Lokale aktive medobs
   // (huket av manuelt) går foran, innenfor samme 10-plasser-tak.
-  if (hentAktivFellestur()) {
+  if (inkluderFellestur && hentAktivFellestur()) {
     const turMedobs = hentTurMedobservatorer();
     const activeNames = active.map((it) => (it && typeof it === 'object' ? it.name : it));
     (turMedobs || []).forEach((navn) => {
@@ -340,6 +340,27 @@ export function defaultCoObservers() {
     res[i] = active[i];
   }
   return res;
+}
+
+/**
+ * Lagre observasjoner direkte til den private arbeidslista (utan å ruten
+ * gjennom fellestur-speilet). Brukast for eigne funn under fellestur og
+ * redigering i Lista di-fana.
+ * @param {Array} observations
+ * @returns {boolean}
+ */
+export function lagrePrivatArbeidsliste(observations) {
+  if (!window.localStorage) return false;
+  try {
+    const payload = { version: 1, observations: Array.isArray(observations) ? observations : [] };
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    lastSaveError = null;
+    return true;
+  } catch (e) {
+    lastSaveError = `${e.name || 'Feil'}: ${e.message || e}`;
+    console.warn('Kunne ikke lagre privat arbeidsliste til localStorage', e);
+    return false;
+  }
 }
 
 /**

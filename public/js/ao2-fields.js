@@ -9,6 +9,7 @@
  */
 
 import { t } from './i18n.js';
+import { hentAoStatusTilstand } from './ao-status.js';
 
 export const AO2_FIELD_DOCS = Object.freeze({
   interesting: {
@@ -76,7 +77,13 @@ export function finnAo2FelterForObs(obs) {
     funne.push('bothComments');
   }
 
-  if (!(Number(obs.placeId) > 0)) {
+  const nyLok = obs.newSiteInfo;
+  const harNyAo3Lokalitet = Boolean(
+    nyLok && typeof nyLok === 'object'
+    && typeof nyLok.siteName === 'string' && nyLok.siteName.trim() !== ''
+    && nyLok.latitude != null && nyLok.longitude != null
+  );
+  if (!(Number(obs.placeId) > 0) && !harNyAo3Lokalitet) {
     funne.push('missingPlaceId');
   }
 
@@ -162,12 +169,42 @@ export function visAo2FeltInfoModal(feltKey) {
   body.className = 'ao2-help-modal-body';
   body.textContent = t(doc.bodyKey);
 
+  // Vis live AO2-tilstand eller manglande AO2-innlogging med direkte lenkje til profilsida
+  let statusBox = null;
+  const { ao2ErNede } = hentAoStatusTilstand();
+  let lagret = {};
+  try { lagret = JSON.parse(localStorage.getItem('ao_tokens') || '{}') || {}; } catch {}
+  const harAo2 = Boolean(lagret.loginToken && lagret.authCookie);
+  const harAo3 = Boolean(lagret.ao3Cookies && lagret.ao3UserId);
+
+  if (ao2ErNede === true) {
+    statusBox = document.createElement('div');
+    statusBox.className = 'ao2-help-modal-status';
+    statusBox.textContent = t(
+      harAo2 ? 'ao2.modal.status_ao2_down' : 'ao2.modal.status_ao2_down_and_missing'
+    );
+  } else if (harAo3 && !harAo2) {
+    statusBox = document.createElement('div');
+    statusBox.className = 'ao2-help-modal-status is-info';
+    const tekst = document.createElement('div');
+    tekst.textContent = t('ao2.modal.status_missing_ao2');
+    const lenkje = document.createElement('a');
+    lenkje.className = 'ao2-help-modal-status-link';
+    lenkje.href = '/profil.html?krever=ao2';
+    lenkje.textContent = t('ao2.modal.status_login_ao2_link');
+    statusBox.append(tekst, lenkje);
+  }
+
   const closeBtn = document.createElement('button');
   closeBtn.type = 'button';
   closeBtn.className = 'btn btn-primary-action ao2-help-modal-close';
   closeBtn.textContent = t('ao2.modal.ok_btn');
 
-  card.append(header, body, closeBtn);
+  if (statusBox) {
+    card.append(header, body, statusBox, closeBtn);
+  } else {
+    card.append(header, body, closeBtn);
+  }
   backdrop.appendChild(card);
   document.body.appendChild(backdrop);
 

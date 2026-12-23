@@ -312,6 +312,32 @@ describe('fetchAoSites', () => {
     expect(lagret.authCookie).toBe('ny-cookie');
     expect(lagret.loginToken).toBe('nytt-rotert-logintoken');
   });
+
+  it('sender X-AO3-Cookies i fetchAoSites og fetchAoSitesByBounds slik at serveren bruker AO3 først', async () => {
+    const apiMod = await import('../../public/js/api.js');
+    store.ao_tokens = JSON.stringify({
+      ao3Cookies: { '.AspNetCore.Cookies': 'ao3-sess' },
+      ao3UserId: '42',
+    });
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({ sites: [{ name: 'Myra', lat: 59.9, lon: 10.7 }] }),
+    });
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({ sites: [{ name: 'Myra', lat: 59.9, lon: 10.7 }] }),
+    });
+
+    await fetchAoSites(59.9, 10.7);
+    await apiMod.fetchAoSitesByBounds({ north: 60.0, south: 59.8, east: 10.8, west: 10.6 });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    for (const call of fetchMock.mock.calls) {
+      const headers = call[1].headers;
+      expect(headers['X-AO3-Cookies']).toBeTruthy();
+      expect(headers['X-AO-User-Id']).toBe('42');
+    }
+  });
 });
 
 // ─── oppdaterAoTokensFraRespons ────────────────────────────────

@@ -99,3 +99,27 @@ def test_slett_privat_lokalitet_handterer_utlopt_ao2(monkeypatch):
     assert res['ok'] is False
     assert res['needsLogin'] is True
     assert res['requiresAo2'] is True
+
+
+def test_slett_privat_lokalitet_melder_ao2_nede_ved_502(monkeypatch):
+    from src import ao_status
+    ao_status._ao2_cache.update({'ts': 0.0, 'svar': None})
+    monkeypatch.setattr(ao3_api, 'hent_ao3_private_lokaliteter', lambda c: {
+        'sites': [{'id': 3681451, 'name': 'Testtom'}], 'via': 'ao3',
+    })
+    monkeypatch.setattr(ao3_api, 'hent_ao3_funn_pa_lokalitet', lambda c, u, s, page=1, page_size=1: {
+        'sightings': [], 'total': 0, 'via': 'ao3',
+    })
+
+    def handler(url, body, headers):
+        req = httpx.Request('POST', url, json=body, headers=headers)
+        return httpx.Response(502, request=req, content=b'Bad Gateway')
+
+    monkeypatch.setattr(ao_delete_site.httpx, 'Client', lambda **kw: _FakeClient(handler))
+
+    res = ao_delete_site.slett_privat_lokalitet('tok', 'auth', 3681451, {'s': 'ok'}, 17)
+    assert res['ok'] is False
+    assert res['ao2Unavailable'] is True
+    assert 'AO2' in res['error']
+    assert ao_status._ao2_cache['svar']['nede'] is True
+

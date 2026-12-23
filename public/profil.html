@@ -46,6 +46,8 @@
 
       <div>
         <h3 style="margin:0 0 4px 0;font-size:1em;color:var(--text,#e5e7eb);" data-i18n="settings.ao_login.heading">AO-innlogging</h3>
+        <div id="ao-login-context-notice" class="ao-context-banner" role="status" hidden></div>
+        <div id="ao-session-overview" class="ao-session-card" aria-live="polite"></div>
         <p style="font-size:0.82em;color:var(--muted,#aaa);margin:0 0 14px 0;" data-i18n-html="settings.ao_login.desc1">
           Logg inn med Artsobservasjoner-kontoen din for å publisere funn direkte fra appen.
           Passordet brukes kun ved selve innloggingen mot Artsobservasjoner.no og lagres <strong>aldri</strong> —
@@ -105,7 +107,7 @@
         sammeKontoKontekst,
       } from './js/arbeidsliste-sesjon.js';
       import { lagrePrivateAoLokaliteter } from './js/api.js';
-      import { initAoStatus } from './js/ao-status.js';
+      import { initAoStatus, hentAoStatusTilstand, onAoStatusChange, settAo2NedeLokalt } from './js/ao-status.js';
       initAoStatus();
 
       applyTranslations();
@@ -115,10 +117,109 @@
       const aoUsernameInput = document.getElementById('ao-username');
       const aoPasswordInput = document.getElementById('ao-password');
       const togglePasswordBtn = document.getElementById('toggle-ao-password');
+      const sessionOverviewEl = document.getElementById('ao-session-overview');
+      const contextNoticeEl = document.getElementById('ao-login-context-notice');
+
+      const kreverParam = (() => {
+        try {
+          const val = (new URLSearchParams(window.location.search).get('krever') || '').toLowerCase();
+          return val === 'ao2' || val === 'ao3' ? val : '';
+        } catch {
+          return '';
+        }
+      })();
 
       try { localStorage.removeItem('ao_password'); } catch {}
       aoUsernameInput.value = localStorage.getItem('ao_username') || '';
       aoPasswordInput.value = '';
+
+      function lesAktivSesjonsStatus() {
+        let lagret = {};
+        try { lagret = JSON.parse(localStorage.getItem('ao_tokens') || '{}') || {}; } catch {}
+        const harAo2 = Boolean(lagret.loginToken && lagret.authCookie);
+        const harAo3 = Boolean(lagret.ao3Cookies && lagret.ao3UserId);
+        return { harAo2, harAo3 };
+      }
+
+      function renderSesjonsOversikt() {
+        if (!sessionOverviewEl) return;
+        const { harAo2, harAo3 } = lesAktivSesjonsStatus();
+        const { ao2ErNede, ao3ErNede } = hentAoStatusTilstand();
+
+        let samandragKey = 'settings.ao_login.status_none';
+        if (harAo2 && harAo3) samandragKey = 'settings.ao_login.status_both';
+        else if (harAo3) samandragKey = 'settings.ao_login.status_ao3_only';
+        else if (harAo2) samandragKey = 'settings.ao_login.status_ao2_only';
+
+        const lagChip = (etikett, aktiv, erNede) => {
+          const chip = document.createElement('span');
+          const tilstandKlasse = erNede
+            ? 'is-down'
+            : (aktiv ? 'is-ok' : (harAo2 || harAo3 ? 'is-missing' : ''));
+          chip.className = `ao-session-chip${tilstandKlasse ? ` ${tilstandKlasse}` : ''}`;
+          const statusTekst = aktiv
+            ? t('settings.ao_login.chip_logged_in')
+            : t('settings.ao_login.chip_not_logged_in');
+          const nedeTekst = erNede ? ` · ${t('settings.ao_login.chip_down')}` : '';
+          chip.textContent = `${aktiv ? '✓' : '○'} ${etikett}: ${statusTekst}${nedeTekst}`;
+          return chip;
+        };
+
+        sessionOverviewEl.textContent = '';
+
+        const summary = document.createElement('p');
+        summary.className = 'ao-session-summary';
+        summary.textContent = t(samandragKey);
+        sessionOverviewEl.appendChild(summary);
+
+        const chips = document.createElement('div');
+        chips.className = 'ao-session-chips';
+        chips.appendChild(lagChip('AO3', harAo3, ao3ErNede === true));
+        chips.appendChild(lagChip('AO2', harAo2, ao2ErNede === true));
+        sessionOverviewEl.appendChild(chips);
+
+        let hintKey = '';
+        if (harAo3 && !harAo2) {
+          hintKey = ao2ErNede === true
+            ? 'settings.ao_login.hint_ao3_only_ao2_down'
+            : 'settings.ao_login.hint_ao3_only_add_ao2';
+        } else if (harAo2 && !harAo3) {
+          hintKey = ao3ErNede === true
+            ? 'settings.ao_login.hint_ao2_only_ao3_down'
+            : 'settings.ao_login.hint_ao2_only_add_ao3';
+        } else if (!harAo2 && !harAo3 && ao2ErNede === true && ao3ErNede !== true) {
+          hintKey = 'settings.ao_login.hint_none_ao2_down';
+        }
+        if (hintKey) {
+          const hint = document.createElement('p');
+          hint.className = 'ao-session-hint';
+          hint.textContent = t(hintKey);
+          sessionOverviewEl.appendChild(hint);
+        }
+
+        if (contextNoticeEl) {
+          if (kreverParam === 'ao2' && !harAo2) {
+            const nede = ao2ErNede === true;
+            contextNoticeEl.hidden = false;
+            contextNoticeEl.classList.toggle('is-down', nede);
+            contextNoticeEl.textContent = t(
+              nede ? 'settings.ao_login.context_need_ao2_down' : 'settings.ao_login.context_need_ao2'
+            );
+          } else if (kreverParam === 'ao3' && !harAo3) {
+            const nede = ao3ErNede === true;
+            contextNoticeEl.hidden = false;
+            contextNoticeEl.classList.toggle('is-down', nede);
+            contextNoticeEl.textContent = t(
+              nede ? 'settings.ao_login.context_need_ao3_down' : 'settings.ao_login.context_need_ao3'
+            );
+          } else {
+            contextNoticeEl.hidden = true;
+            contextNoticeEl.textContent = '';
+          }
+        }
+      }
+
+      onAoStatusChange(renderSesjonsOversikt);
 
       function glemAoSesjonVedKontobytte() {
         fjernOverforingssesjon();
@@ -161,6 +262,7 @@
         if (val) localStorage.setItem('ao_username', val);
         else localStorage.removeItem('ao_username');
         updateClearLoginVisibility();
+        renderSesjonsOversikt();
       });
 
       aoPasswordInput.addEventListener('input', () => {
@@ -238,6 +340,9 @@
                   nySesjon.loginToken = result.loginToken;
                   nySesjon.authCookie = result.authCookie;
                   if (result.userId) nySesjon.userId = String(result.userId);
+                  settAo2NedeLokalt(false);
+                } else if (result.ao2Unavailable) {
+                  settAo2NedeLokalt(true);
                 }
                 localStorage.setItem('ao_tokens', JSON.stringify(nySesjon));
                 opprettOverforingssesjonFraAo(nySesjon);
@@ -245,7 +350,12 @@
                 localStorage.removeItem('ao_tokens');
               }
               if (Array.isArray(result.sites)) lagrePrivateAoLokaliteter(result.sites, 'ao3');
-              loginStatus.textContent = t(harAo2 && harAo3 ? 'settings.ao_login.both_success' : 'settings.ao_login.ao3_success');
+              const meldingKey = harAo2 && harAo3
+                ? 'settings.ao_login.both_success'
+                : (result.ao2Unavailable
+                  ? 'settings.ao_login.ao3_success_ao2_down'
+                  : 'settings.ao_login.ao3_success');
+              loginStatus.textContent = t(meldingKey);
               return;
             }
             // LAGRE tokenene, ikke bare meld at innloggingen gikk bra — se tilsvarende
@@ -257,10 +367,12 @@
             if (result.ao3Cookies) lagret.ao3Cookies = result.ao3Cookies;
             if (result.ao3UserId) lagret.ao3UserId = result.ao3UserId;
             localStorage.setItem('ao_tokens', JSON.stringify(lagret));
+            settAo2NedeLokalt(false);
             opprettOverforingssesjonFraAo(lagret);
             if (Array.isArray(result.sites)) lagrePrivateAoLokaliteter(result.sites, 'ao3');
             loginStatus.textContent = t('settings.ao_login.success', { id: result.userId });
           } else if (result.code === 'ao2_unavailable_before_import' || result.code === 'ao3_login_unconfirmed') {
+            settAo2NedeLokalt(true);
             // AO er nede (502/503/504 eller ingen svar). Si det rett ut — ikke la det se
             // ut som feil passord. Med e-post er AO3-reserven allerede prøvd.
             throw new Error(username.includes('@')
@@ -278,6 +390,7 @@
           testLoginBtn.disabled = false;
           testLoginBtn.textContent = t('settings.ao_login.login_btn');
           updateClearLoginVisibility();
+          renderSesjonsOversikt();
         }
       });
 
@@ -306,9 +419,15 @@
         loginStatus.style.cssText = `display:block;margin-top:8px;padding:10px;border-radius:8px;font-size:0.85em;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.3);color:${_sc('info')};`;
         loginStatus.textContent = t('settings.ao_login.cleared');
         updateClearLoginVisibility();
+        renderSesjonsOversikt();
       });
 
       updateClearLoginVisibility();
+      renderSesjonsOversikt();
+      if (kreverParam === 'ao2' || kreverParam === 'ao3') {
+        const felt = aoUsernameInput.value.trim() ? aoPasswordInput : aoUsernameInput;
+        try { felt.focus({ preventScroll: true }); } catch {}
+      }
     </script>
   </body>
 </html>

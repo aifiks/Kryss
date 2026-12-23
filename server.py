@@ -18,6 +18,8 @@ import logging
 import math
 import os
 import re
+import select
+import socket
 import sqlite3
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -882,16 +884,13 @@ class Handler(SimpleHTTPRequestHandler):
         except ValueError:
             lengde = -1
         if lengde < 0 or lengde > _max_body_bytes(parsed.path):
-            self.close_connection = True
-            self._send_json({'ok': False, 'error': 'Innholdet er for stort til å sendes'}, status=413)
+            self._send_tidlig_avvisning({'ok': False, 'error': 'Innholdet er for stort til å sendes'}, status=413)
             return
 
         if parsed.path in _AO_SKRIV_STIAR and not _rate_ok(
                 _ao_skriv_hits, self._client_ip(), AO_SKRIV_MAX_PER_WINDOW, AO_SKRIV_WINDOW_SEC):
-            # Bodyen er ikkje lesen, så tilkoplinga kan ikkje gjenbrukast.
-            self.close_connection = True
-            self._send_json({'ok': False, 'error': 'For mange forespørsler — vent litt og prøv igjen.'},
-                            status=429)
+            self._send_tidlig_avvisning({'ok': False, 'error': 'For mange forespørsler — vent litt og prøv igjen.'},
+                                        status=429)
             return
 
         if _er_arbeidsliste_api(parsed.path):
@@ -3371,10 +3370,11 @@ class Handler(SimpleHTTPRequestHandler):
         er_ao3_primar = data.get('allowAo3') is not False and kopi_eier is None and '@' in username
 
         if er_ao3_primar:
-            # Start AO2-innlogging parallelt (brukt både til samtidig innlogging og AO2-fallback).
+            # Berre start AO2 parallelt når klienten eksplisitt ber om begge øktene (includeAo2).
+            # Elles kallar me AO2 berre som reserve dersom AO3 svarar None.
             vil_ha_begge = data.get('includeAo2') is True
-            ao2_pool = ThreadPoolExecutor(max_workers=1)
-            ao2_future = ao2_pool.submit(login_to_ao, username, password)
+            ao2_pool = ThreadPoolExecutor(max_workers=1) if vil_ha_begge else None
+            ao2_future = ao2_pool.submit(login_to_ao, username, password) if ao2_pool else None
             try:
                 ao3_res = logg_inn_pa_ao3(
                     username, password,
@@ -3383,7 +3383,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if ao3_res is not None:
                     svar = dict(ao3_res)
                     har_ao2 = False
-                    if vil_ha_begge:
+                    if vil_ha_begge and ao2_future is not None:
                         try:
                             ao2_res = ao2_future.result(timeout=8)
                             if (
@@ -3397,14 +3397,23 @@ class Handler(SimpleHTTPRequestHandler):
                                     svar['userId'] = ao2_res['userId']
                                 har_ao2 = True
                         except Exception as e:
+                            ao2_status = e.response.status_code if isinstance(e, httpx.HTTPStatusError) else None
+                            er_ao2_nede = (
+                                ao2_status in AO2_DRIFTSFEIL
+                                or isinstance(e, (httpx.RequestError, TimeoutError))
+                            )
+                            if er_ao2_nede:
+                                svar['ao2Unavailable'] = True
+                                from src import ao_status as _ao_status
+                                _ao_status.marker_ao2_nede(ao2_status or type(e).__name__)
                             logger.warning(f'[AO-LOGIN] AO2 utilgjengeleg under samtidig innlogging ({type(e).__name__})')
                     logger.info(f'[AO3-LOGIN] Vellykket via AO3 (ao2={har_ao2}, reason={reason})')
                     self._send_json(svar)
                     return
 
-                # AO3 svara None (feil passord eller AO3 nede) -> sjekk bakgrunns-AO2.
+                # AO3 svara None (feil passord eller AO3 nede) -> bruk AO2 som reserve.
                 try:
-                    result = ao2_future.result(timeout=15)
+                    result = ao2_future.result(timeout=15) if ao2_future is not None else login_to_ao(username, password)
                     logger.info(f'[AO-LOGIN] AO3 feila, fallback til AO2 vellykket (reason={reason})')
                     self._send_json({
                         'success': True,
@@ -3430,7 +3439,8 @@ class Handler(SimpleHTTPRequestHandler):
                 self._send_json({'error': 'Kunne ikke logge inn på Artsobservasjoner.'}, status=500)
                 return
             finally:
-                ao2_pool.shutdown(wait=False)
+                if ao2_pool is not None:
+                    ao2_pool.shutdown(wait=False)
 
         try:
             if kopi_eier is None:
@@ -3654,8 +3664,8 @@ class Handler(SimpleHTTPRequestHandler):
         # Route til riktig handler
         try:
             if parsed.path == '/api/ao-status':
-                from src.ao_status import hent_status
-                self._send_json(hent_status())
+                from src.ao_status import hent_samla_status
+                self._send_json(hent_samla_status())
                 return
             if parsed.path == '/health':
                 import time
@@ -4546,6 +4556,37 @@ class Handler(SimpleHTTPRequestHandler):
         self._cache_header_set = True
         self.end_headers()
         self.wfile.write(payload)
+
+    def _send_tidlig_avvisning(self, data, status):
+        """Send JSON-avvisning utan å lesa heile bodyen inn i minnet.
+
+        Sender Connection: close og stenger skrivesida reint (FIN) etter flush,
+        og tømer kort allereie mottekne bytes i kernel-bufferen slik at Linux
+        ikkje sender TCP RST før klienten rekk å lesa sjølve feilmeldinga.
+        """
+        self.close_connection = True
+        self._send_json(data, status=status, extra_headers={'Connection': 'close'})
+        try:
+            self.wfile.flush()
+        except OSError:
+            return
+        try:
+            self.connection.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass
+        tatt = 0
+        maks_tatt = 24 * 1024 * 1024
+        try:
+            while tatt < maks_tatt:
+                klar, _, _ = select.select([self.connection], [], [], 0.05)
+                if not klar:
+                    break
+                bit = self.connection.recv(65536)
+                if not bit:
+                    break
+                tatt += len(bit)
+        except OSError:
+            pass
     
     def _send_html_response(self, html, status=200, no_store=False):
         """Send HTML-respons til klient."""

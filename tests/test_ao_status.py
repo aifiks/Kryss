@@ -64,3 +64,32 @@ def test_sjekker_ao3_url(monkeypatch):
     monkeypatch.setattr(httpx, 'get', lambda url, *a, **k: kall.append(url) or _R(200))
     ao_status.hent_status(1000)
     assert kall == ['https://mobil.artsobservasjoner.no/']
+
+
+def test_samla_status_skil_mellom_ao3_oppe_og_ao2_nede(monkeypatch):
+    _nullstill()
+    ao_status._ao2_cache.update({'ts': 0.0, 'svar': None})
+
+    def fake_get(url, *a, **k):
+        if 'mobil.' in url:
+            return _R(200)
+        return _R(502)
+
+    monkeypatch.setattr(httpx, 'get', fake_get)
+    res = ao_status.hent_samla_status(2000)
+    assert res['nede'] is False
+    assert res['ao3Nede'] is False
+    assert res['ao2Nede'] is True
+    assert res['ao2Status'] == 502
+
+
+def test_marker_ao2_nede_oppdaterer_cache_passivt(monkeypatch):
+    ao_status._ao2_cache.update({'ts': 0.0, 'svar': None})
+    kall = []
+    monkeypatch.setattr(httpx, 'get', lambda url, *a, **k: kall.append(url) or _R(200))
+    ao_status.marker_ao2_nede(502, naa=3000)
+    res = ao_status.hent_ao2_status(3010)
+    assert res['nede'] is True
+    assert res['status'] == 502
+    assert kall == []
+
