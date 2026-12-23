@@ -646,6 +646,29 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     expect(document.getElementById('felt-thumb-kb').hidden).toBe(true);
   });
 
+  it('lukkar tastaturet og avbryt hendinga ved felt:lukk-tastatur (Android-tilbakeknapp)', () => {
+    document.body.classList.add('layout-tommel', 'page-report');
+    const dom = buildReportDom();
+    initFeltLayout({ observations: [], selectedSpecies: null }, dom, {});
+
+    // Med lukka tastatur blir hendinga ikkje avbroten
+    const evClosed = new CustomEvent('felt:lukk-tastatur', { cancelable: true });
+    document.dispatchEvent(evClosed);
+    expect(evClosed.defaultPrevented).toBe(false);
+
+    // Med ope tommeltastatur blir tastaturet lukka og hendinga avbroten
+    dom.input.click();
+    expect(document.body.classList.contains('felt-kb-open')).toBe(true);
+    expect(document.getElementById('felt-thumb-kb').hidden).toBe(false);
+
+    const evOpen = new CustomEvent('felt:lukk-tastatur', { cancelable: true });
+    document.dispatchEvent(evOpen);
+    expect(evOpen.defaultPrevented).toBe(true);
+    expect(document.body.classList.contains('felt-kb-open')).toBe(false);
+    expect(document.body.classList.contains('felt-thumb-kb-open')).toBe(false);
+    expect(document.getElementById('felt-thumb-kb').hidden).toBe(true);
+  });
+
   it('har alle 29 norske bokstaver og kan veksle til OS-tastatur og tilbake til tommeltastatur', () => {
     document.body.classList.add('layout-tommel', 'page-report');
     const dom = buildReportDom();

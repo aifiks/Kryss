@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.39.9] - 2026-12-23
+### Retta
+- **Tastatur (Android):** Trykk på tilbakeknappen lukkar no det opne tastaturet i staden for å spørja om avslutting.
+
 ## [0.39.8] - 2026-12-23
 ### Endra
 - **Overfør arbeidslista:** Endra «Avbryt» til «Lat att» og flytta knappen ned til høgre i dialogen (ned til venstre i venstremodus).

@@ -6810,6 +6810,19 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       else if (thumbKbOpen) closeKeyboard();
     }
   });
+  // Lukkar tommeltastatur eller aktivt søketastatur ved tilbakeknapp på Android.
+  document.addEventListener('felt:lukk-tastatur', (e) => {
+    if (!card.isConnected) return;
+    const tastaturOpe =
+      thumbKbOpen ||
+      document.body.classList.contains('felt-kb-open') ||
+      document.body.classList.contains('felt-thumb-kb-open') ||
+      (userWantsOsKb && dom.input && document.activeElement === dom.input);
+    if (tastaturOpe) {
+      e.preventDefault();
+      closeKeyboard();
+    }
+  });
 
   // Etter valg av lokalitet (både i bunnarket og ved retur fra kartet):
   // lukk lokalitetsarket, sett markør i skrivefeltet og aktiver det

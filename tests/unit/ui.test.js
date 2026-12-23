@@ -322,6 +322,36 @@ describe('initAndroidExitConfirm', () => {
 
     cleanup();
   });
+
+  it('lukkar ope tastatur ved popstate i staden for å opna avsluttingsdialog', () => {
+    const androidWin = makeFakeWindow('Mozilla/5.0 (Linux; Android 15; Pixel 9)');
+    const cleanup = initAndroidExitConfirm({ win: androidWin });
+    expect(androidWin._pushState).toHaveBeenCalledTimes(1);
+
+    let tastaturOpe = true;
+    const onLukk = (e) => {
+      if (tastaturOpe) {
+        tastaturOpe = false;
+        e.preventDefault();
+      }
+    };
+    document.addEventListener('felt:lukk-tastatur', onLukk);
+
+    try {
+      // Fyrste tilbake-trykk lukkar tastaturet og legg inn ny vakt
+      androidWin.dispatch('popstate');
+      expect(tastaturOpe).toBe(false);
+      expect(document.getElementById('kryss-exit-modal')).toBeNull();
+      expect(androidWin._pushState).toHaveBeenCalledTimes(2);
+
+      // Andre tilbake-trykk (utan ope tastatur) opnar avsluttingsdialogen
+      androidWin.dispatch('popstate');
+      expect(document.getElementById('kryss-exit-modal')).not.toBeNull();
+    } finally {
+      document.removeEventListener('felt:lukk-tastatur', onLukk);
+      cleanup();
+    }
+  });
 });
 
 describe('showConfirmDialog', () => {

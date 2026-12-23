@@ -785,6 +785,16 @@ export function initAndroidExitConfirm({ win = window } = {}) {
   function onPopState() {
     if (exiting || !guardArmed) return;
     guardArmed = false;
+    // Dersom tastaturet er ope, lukkar me det fyrst i staden for å spørja om avslutting.
+    const CustomEventCtor = win.CustomEvent || (typeof CustomEvent === 'function' ? CustomEvent : null);
+    if (CustomEventCtor && win.document && typeof win.document.dispatchEvent === 'function') {
+      const ev = new CustomEventCtor('felt:lukk-tastatur', { cancelable: true });
+      const notCancelled = win.document.dispatchEvent(ev);
+      if (ev.defaultPrevented || notCancelled === false) {
+        pushGuard();
+        return;
+      }
+    }
     showExitConfirmDialog({
       onStay: () => {
         pushGuard();
