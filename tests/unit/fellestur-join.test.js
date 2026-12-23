@@ -1,8 +1,9 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../public/js/storage.js', () => ({ loadObservations: vi.fn(), saveObservations: vi.fn() }));
+vi.mock('../../public/js/storage.js', () => ({ loadObservations: vi.fn(), saveObservations: vi.fn(), speciesDisplayName: vi.fn((s) => s?.norwegianName || s || '') }));
 vi.mock('../../public/js/visits.js', () => ({ resolveVisitIdForNewObservation: vi.fn() }));
-vi.mock('../../public/js/ui.js', () => ({ showToast: vi.fn() }));
+const showConfirmDialogMock = vi.fn().mockResolvedValue(false);
+vi.mock('../../public/js/ui.js', () => ({ showToast: vi.fn(), showConfirmDialog: showConfirmDialogMock }));
 vi.mock('../../public/js/ao-observer-autocomplete.js', () => ({ attachAoObserverAutocomplete: vi.fn() }));
 
 function tur(overrides = {}) {
@@ -195,7 +196,28 @@ describe('Fellestur – bli med via kode', () => {
     expect(document.body.textContent).toContain('Medobservatørar (blir krediterte når turen blir sendt til AO)');
     expect(document.getElementById('medobs-liste').textContent).toContain('Ingen lagt til enno');
     expect(document.body.textContent).toContain('Innlogga på AO som bruker@example.org – dette namnet blir brukt på det du registrerer.');
-    expect(document.getElementById('btn-send-ao').textContent).toBe('Send inn lista og avslutt fellestur');
-    expect(document.getElementById('btn-forlat').textContent).toBe('Forlat utan å senda inn');
+    expect(document.body.textContent).toContain('Hent funna over i di eiga liste og avslutt fellesturen for alle deltakarar. Du kan sjå over og senda observasjonane til Artsobservasjoner frå hovudsida etterpå.');
+    expect(document.getElementById('btn-send-ao').textContent).toBe('Hent funn og avslutt for alle');
+    expect(document.getElementById('btn-forlat').textContent).toBe('Forlat utan å henta funn');
+  });
+
+  it('viser stadfestingsrute som forklarar at turen blir avslutta for alle deltakarar', async () => {
+    showConfirmDialogMock.mockClear();
+    localStorage.setItem('app_language_v1', 'nn');
+    localStorage.setItem('ao_username', 'bruker@example.org');
+    localStorage.setItem('ao_tokens', JSON.stringify({ loginToken: '1:tok', authCookie: 'cook' }));
+    fetch.mockResolvedValue(svar(tur({
+      observasjoner: [{ id: 1, species: 'Kjøttmeis', count: 2, created_ts: 1700000000 }],
+    })));
+    await start('00123');
+    document.getElementById('btn-send-ao').click();
+    await Promise.resolve();
+    expect(showConfirmDialogMock).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'fellestur-fetch-dialog',
+      title: 'Avslutta fellesturen?',
+      message: 'Vil du henta alle 1 funna og avslutta fellesturen for alle deltakarar?',
+      confirmText: 'Hent og avslutt',
+    }));
+    expect(localStorage.getItem('aktivFellestur_v1')).not.toBeNull();
   });
 });
