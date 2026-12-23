@@ -1,6 +1,6 @@
 import { isOfflineMode } from './offline-db.js';
 import { t, getLanguage, getDictionary } from './i18n.js';
-import { showConfirmDialog } from './ui.js';
+import { showConfirmDialog, showNoticeDialog } from './ui.js';
 import { hentAktivFellestur } from './fellestur-client.js';
 import {
   lesArbeidslisteForOverforing, lesPrivatArbeidsliste, speciesDisplayName,
@@ -442,23 +442,45 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
     if (!vistKopi) return;
     function bekreftTomListe() {
       if (bekreftPrivatListe().length || lesPrivatArbeidsliste().length || aktivInnhentetListe()) {
-        throw new Error(t('transfer.err_list_must_be_empty'));
+        const feil = new Error(t('transfer.err_list_must_be_empty'));
+        feil.erIkkeTomListe = true;
+        throw feil;
       }
     }
-    bekreftTomListe();
-    const id = vistKopi.kopi.id;
-    let fersk;
     try {
-      fersk = await api('/innhold', signal, { id });
+      bekreftTomListe();
+      const id = vistKopi.kopi.id;
+      let fersk;
+      try {
+        fersk = await api('/innhold', signal, { id });
+      } catch (feil) {
+        if (feil.status === 404) await lastMetadata(signal);
+        throw feil;
+      }
+      await apneInnhentetListe(() => {
+        if (signal.aborted || sesjon?.token !== lesOverforingssesjon()?.token) throw new DOMException('', 'AbortError');
+        bekreftTomListe();
+        return lagreInnhentetKopi(fersk.kopi, fersk.liste.observations, sesjon.eier);
+      });
     } catch (feil) {
-      if (feil.status === 404) await lastMetadata(signal);
+      if (feil?.erIkkeTomListe) {
+        if (signal.aborted) return;
+        status.textContent = '';
+        await new Promise((resolve) => {
+          showNoticeDialog({
+            id: 'transfer-empty-list-dialog',
+            icon: '⚠️',
+            title: t('transfer.err_list_must_be_empty_title'),
+            message: feil.message,
+            okText: t('common.ok'),
+            signal,
+            onClose: resolve,
+          });
+        });
+        return;
+      }
       throw feil;
     }
-    await apneInnhentetListe(() => {
-      if (signal.aborted || sesjon?.token !== lesOverforingssesjon()?.token) throw new DOMException('', 'AbortError');
-      bekreftTomListe();
-      return lagreInnhentetKopi(fersk.kopi, fersk.liste.observations, sesjon.eier);
-    });
     listeEndret();
     dialog.close();
     varsle(t('transfer.fetched_toast'));

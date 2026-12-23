@@ -198,6 +198,46 @@ describe('showNoticeDialog', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(document.getElementById('test-esc-modal')).toBeNull();
   });
+
+  it('bruker native <dialog> med showModal(), cancel og AbortSignal', () => {
+    const origShowModal = HTMLDialogElement.prototype.showModal;
+    const origClose = HTMLDialogElement.prototype.close;
+    const showModal = vi.fn(function showModalMock() { this.open = true; });
+    const close = vi.fn(function closeMock() { this.open = false; });
+    HTMLDialogElement.prototype.showModal = showModal;
+    HTMLDialogElement.prototype.close = close;
+    try {
+      const onClose = vi.fn();
+      const modal = showNoticeDialog({
+        id: 'test-notice-native',
+        title: 'Arbeidslista må vera tom',
+        message: 'Ta vare på henne fyrst.',
+        onClose,
+      });
+      expect(modal.tagName).toBe('DIALOG');
+      expect(showModal).toHaveBeenCalledTimes(1);
+      modal.dispatchEvent(new Event('cancel', { cancelable: true }));
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(document.getElementById('test-notice-native')).toBeNull();
+
+      const onAbortClose = vi.fn();
+      const controller = new AbortController();
+      showNoticeDialog({
+        id: 'test-notice-abort',
+        title: 'Varsel',
+        message: 'Test avbryt',
+        signal: controller.signal,
+        onClose: onAbortClose,
+      });
+      controller.abort();
+      expect(onAbortClose).toHaveBeenCalledTimes(1);
+      expect(document.getElementById('test-notice-abort')).toBeNull();
+    } finally {
+      HTMLDialogElement.prototype.showModal = origShowModal;
+      HTMLDialogElement.prototype.close = origClose;
+    }
+  });
 });
 
 describe('initAndroidExitConfirm', () => {

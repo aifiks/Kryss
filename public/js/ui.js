@@ -420,6 +420,7 @@ export function showOfflineNotAvailableDialog(
  * @param {string} [opts.okText]
  * @param {boolean} [opts.closeOnBackdrop=false]
  * @param {Function|null} [opts.onClose=null]
+ * @param {AbortSignal|null} [opts.signal=null]
  */
 export function showNoticeDialog({
   id = 'kryss-notice-modal',
@@ -429,23 +430,46 @@ export function showNoticeDialog({
   okText = t('common.ok'),
   closeOnBackdrop = false,
   onClose = null,
+  signal = null,
 } = {}) {
+  if (signal && signal.aborted) {
+    if (typeof onClose === 'function') onClose();
+    return null;
+  }
+
   const eksisterende = document.getElementById(id);
-  if (eksisterende) eksisterende.remove();
+  if (eksisterende) {
+    if (typeof eksisterende.close === 'function' && eksisterende.open) {
+      try { eksisterende.close(); } catch (_) {}
+    }
+    eksisterende.remove();
+  }
 
   const lysttema = document.body && document.body.classList.contains('theme-light');
   const titleId = `${id}-title`;
 
-  const overlay = document.createElement('div');
+  // Bruker native <dialog> med showModal() slik at varselet legg seg i
+  // top layer framfor andre modale dialogar (t.d. «Overfør arbeidslista»).
+  const overlay = document.createElement('dialog');
   overlay.id = id;
+  overlay.className = 'kryss-notice-dialog';
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
   if (title) overlay.setAttribute('aria-labelledby', titleId);
   Object.assign(overlay.style, {
     position: 'fixed',
     inset: '0',
+    width: '100%',
+    height: '100%',
+    maxWidth: 'none',
+    maxHeight: 'none',
+    margin: '0',
+    border: 'none',
+    boxSizing: 'border-box',
+    overflow: 'auto',
     zIndex: '10000',
     background: 'rgba(0, 0, 0, 0.55)',
+    color: 'inherit',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -518,16 +542,41 @@ export function showNoticeDialog({
   box.appendChild(okBtn);
   overlay.appendChild(box);
   document.body.appendChild(overlay);
+  if (typeof overlay.showModal === 'function') {
+    try {
+      overlay.showModal();
+    } catch (_) {
+      overlay.setAttribute('open', '');
+    }
+  } else {
+    overlay.setAttribute('open', '');
+  }
 
+  let done = false;
   const onKey = (e) => {
     if (e.key === 'Escape' || e.key === 'Enter') {
       e.preventDefault();
+      e.stopPropagation();
       lukk();
     }
   };
+  const onCancel = (e) => {
+    e.preventDefault();
+    lukk();
+  };
+  const onAbort = () => lukk();
 
   function lukk() {
+    if (done) return;
+    done = true;
     window.removeEventListener('keydown', onKey);
+    overlay.removeEventListener('cancel', onCancel);
+    if (signal) signal.removeEventListener('abort', onAbort);
+    if (typeof overlay.close === 'function' && overlay.open) {
+      try {
+        overlay.close();
+      } catch (_) {}
+    }
     overlay.remove();
     if (typeof onClose === 'function') onClose();
   }
@@ -538,6 +587,8 @@ export function showNoticeDialog({
       if (e.target === overlay) lukk();
     });
   }
+  overlay.addEventListener('cancel', onCancel);
+  if (signal) signal.addEventListener('abort', onAbort, { once: true });
   window.addEventListener('keydown', onKey);
 
   try {

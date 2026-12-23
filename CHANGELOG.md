@@ -1,5 +1,13 @@
 # Endringslogg – Kryss
 
+## [0.39.7] - 2026-12-23
+### Retta
+- **Tekstjustering for listeoverføring:** Endra «slett den lokale lista» til «tøm den lokale lista» i varselet når den lokale lista ikkje er tom.
+
+## [0.39.6] - 2026-12-23
+### Retta
+- **Varsel når lokal liste ikkje er tom:** Viser no meldinga i eit eige modaldialogvindauge øvst når du prøver å henta inn serverkopien med funn i den lokale lista, med tydelegare tekst og rett nemning («Tryggingskopi» / «Sikkerhetskopi»).
+
 ## [0.39.5] - 2026-12-23
 ### Retta
 - **Stadfestingsdialog og sletting av serverkopi:** Stadfestingsdialogar opnar no som ekte modaldialog øvst (framfor «Overfør arbeidslista» og redigering/sletting av sendte funn), og statusmeldinga for sletting og erstatting av serverkopien ventar til du faktisk har stadfesta — slik at serverkopien blir sletta når du trykkjer Slett.

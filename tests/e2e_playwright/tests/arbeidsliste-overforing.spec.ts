@@ -175,7 +175,20 @@ test('forhåndsvisning bevarer en eksisterende arbeidsliste', async ({ context, 
   await hent(page);
   await expect(page.locator('#arbeidsliste-rader')).toContainText('Tjeld');
   await page.locator('#arbeidsliste-ta-inn').click();
-  await expect(page.locator('#arbeidsliste-status')).toContainText('Arbeidslista må være tom');
+  const varselDialog = page.locator('#transfer-empty-list-dialog');
+  await expect(varselDialog).toBeVisible();
+  await expect(varselDialog).toContainText('Den lokale lista er ikke tom');
+  await expect(varselDialog).toContainText('Sikkerhetskopi i Innstillinger');
+  await expect(page.locator('#arbeidsliste-status')).toBeEmpty();
+  const okBtn = page.locator('#transfer-empty-list-dialog-ok-btn');
+  const trefferOk = await okBtn.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const topEl = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return topEl === el || el.contains(topEl);
+  });
+  expect(trefferOk).toBe(true);
+  await okBtn.click();
+  await expect(varselDialog).toHaveCount(0);
   await expect(page.locator('#obs-list')).toContainText('Hegre');
   expect(await page.evaluate((key) => localStorage.getItem(key), INNHENTET)).toBeNull();
 });

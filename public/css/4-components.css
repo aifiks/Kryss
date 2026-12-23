@@ -1311,7 +1311,8 @@ body:not(.theme-light) .app-logo-badge img {
   width: 100%;
 }
 
-.kryss-confirm-dialog::backdrop {
+.kryss-confirm-dialog::backdrop,
+.kryss-notice-dialog::backdrop {
   background: transparent;
 }
 
