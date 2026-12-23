@@ -233,16 +233,23 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
   async function forsokAutomatiskSesjon(signal) {
     const tokens = lesLagredeAoTokens();
     const konto = kontoKontekst();
-    if (!tokens?.loginToken || !tokens?.authCookie || !konto.brukernavn) return null;
+    const harAo3 = Boolean(tokens?.ao3Cookies && typeof tokens.ao3Cookies === 'object');
+    const harAo2 = Boolean(tokens?.loginToken && tokens?.authCookie);
+    if ((!harAo3 && !harAo2) || !konto.brukernavn) return null;
     try {
-      const body = JSON.stringify({
-        loginToken: tokens.loginToken,
-        authCookie: tokens.authCookie,
-      });
-      const data = await api('/sesjon', signal, { medSesjon: false, body });
+      const payload = {};
+      if (harAo3) payload.ao3Cookies = tokens.ao3Cookies;
+      if (harAo2) {
+        payload.loginToken = tokens.loginToken;
+        payload.authCookie = tokens.authCookie;
+      }
+      const data = await api('/sesjon', signal, { medSesjon: false, body: JSON.stringify(payload) });
       if (!data?.sesjon || !sammeKontoKontekst(konto)) return null;
-      if (data.refreshedAuthCookie || data.refreshedLoginToken) {
+      if (data.refreshedAo3Cookies || data.refreshedAuthCookie || data.refreshedLoginToken) {
         const oppdatert = { ...tokens };
+        if (data.refreshedAo3Cookies && typeof data.refreshedAo3Cookies === 'object') {
+          oppdatert.ao3Cookies = { ...(tokens.ao3Cookies || {}), ...data.refreshedAo3Cookies };
+        }
         if (data.refreshedAuthCookie) oppdatert.authCookie = data.refreshedAuthCookie;
         if (data.refreshedLoginToken) oppdatert.loginToken = data.refreshedLoginToken;
         try { localStorage.setItem('ao_tokens', JSON.stringify(oppdatert)); } catch { /* ignorer */ }
@@ -319,7 +326,10 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
     const password = typeof window.prompt === 'function'
       ? window.prompt(t('transfer.password_prompt', { username: konto.brukernavn }))
       : '';
-    if (!password) throw new Error(t('transfer.err_login_settings_first'));
+    if (!password) {
+      status.textContent = t('transfer.login_both_devices');
+      return;
+    }
     const body = JSON.stringify({ username: konto.brukernavn, password });
     const data = await api('/innlogging', signal, { medSesjon: false, body });
     if (!data.sesjon || !lagreOverforingssesjon(data.sesjon, konto)) return;

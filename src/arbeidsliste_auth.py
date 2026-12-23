@@ -75,3 +75,86 @@ def hent_ao_konto_ao3(epost, passord):
     uid = res['ao3UserId']
     alias = epost.strip()[:80]
     return f'ao:{uid}', alias
+
+
+def _trekk_ut_ao3_brukar(krav):
+    """Trekk ut (kontonøkkel, alias, epost) frå AO3 `/bff/user`-kravlista, eller None."""
+    if not isinstance(krav, list):
+        return None
+    identitet = {}
+    for felt in krav:
+        if not isinstance(felt, dict):
+            continue
+        k = felt.get('type')
+        v = felt.get('value')
+        if isinstance(k, str) and v is not None and k not in identitet:
+            identitet[k] = str(v).strip()
+
+    uid = identitet.get('user_id', '')
+    if not re.fullmatch(r'[1-9][0-9]{0,19}', uid):
+        return None
+
+    epost = None
+    for nokkel in ('email', 'upn', 'preferred_username', 'name'):
+        kandidat = identitet.get(nokkel, '')
+        if kandidat and '@' in kandidat and len(kandidat) <= 200:
+            epost = kandidat
+            break
+
+    fullt_namn = ' '.join(
+        del_ for del_ in (identitet.get('given_name', ''), identitet.get('family_name', '')) if del_
+    ).strip()
+    alias = ''
+    for kandidat in (
+        identitet.get('preferred_username', ''),
+        identitet.get('user_name', ''),
+        identitet.get('name', ''),
+        fullt_namn,
+        epost or '',
+    ):
+        if kandidat:
+            alias = kandidat[:80]
+            break
+    if not alias:
+        alias = f'AO #{uid}'
+    return f'ao:{uid}', alias, epost
+
+
+def hent_ao_konto_detaljer_ao3_sesjon(ao3_cookies):
+    """Stadfest lagra AO3-cookies mot `/bff/user`.
+
+    Returnerer `((kontonøkkel, alias, epost), fornya_cookies)` eller `(None, None)`.
+    """
+    from src.ao3_api import hent_fornya_ao3_cookies, valider_ao3_cookies
+    from src.ao3_import import AO3, _AO3_HEADERS
+
+    cookies = valider_ao3_cookies(ao3_cookies)
+    if not cookies:
+        return None, None
+    try:
+        with httpx.Client(cookies=cookies, timeout=10, follow_redirects=False) as klient:
+            svar = klient.get(
+                AO3 + '/bff/user',
+                headers={**_AO3_HEADERS, 'User-Agent': 'Kryss (rapportering)'},
+            )
+            if svar.is_redirect or svar.status_code != 200:
+                return None, None
+            detaljer = _trekk_ut_ao3_brukar(svar.json())
+            if detaljer is None:
+                return None, None
+            fornya = hent_fornya_ao3_cookies(klient, cookies)
+            return detaljer, fornya
+    except (httpx.HTTPError, ValueError, TypeError, KeyError):
+        return None, None
+
+
+def hent_ao_konto_ao3_sesjon(ao3_cookies):
+    """Stadfest lagra AO3-cookies mot `/bff/user`.
+
+    Returnerer `((kontonøkkel, alias), fornya_cookies)` eller `(None, None)`.
+    """
+    detaljer, fornya = hent_ao_konto_detaljer_ao3_sesjon(ao3_cookies)
+    if detaljer is None:
+        return None, None
+    return (detaljer[0], detaljer[1]), fornya
+

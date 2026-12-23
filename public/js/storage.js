@@ -110,17 +110,28 @@ export function saveMedobs(list) {
 function _medobsAuthTokens() {
   try {
     const t = JSON.parse(window.localStorage.getItem('ao_tokens') || '{}');
-    if (t && t.loginToken && t.authCookie) {
-      return { loginToken: t.loginToken, authCookie: t.authCookie };
+    if (!t || typeof t !== 'object') return null;
+    const auth = {};
+    if (t.ao3Cookies && typeof t.ao3Cookies === 'object') {
+      auth.ao3Cookies = t.ao3Cookies;
+      if (t.ao3UserId) auth.ao3UserId = t.ao3UserId;
     }
+    if (t.loginToken && t.authCookie) {
+      auth.loginToken = t.loginToken;
+      auth.authCookie = t.authCookie;
+    }
+    if (auth.ao3Cookies || auth.loginToken) return auth;
   } catch { /* ingen lagring */ }
   return null;
 }
 
 function _oppdaterMedobsTokens(data) {
-  if (!data || (!data.refreshedAuthCookie && !data.refreshedLoginToken)) return;
+  if (!data || (!data.refreshedAo3Cookies && !data.refreshedAuthCookie && !data.refreshedLoginToken)) return;
   try {
     const t = JSON.parse(window.localStorage.getItem('ao_tokens') || '{}');
+    if (data.refreshedAo3Cookies && typeof data.refreshedAo3Cookies === 'object') {
+      t.ao3Cookies = { ...(t.ao3Cookies || {}), ...data.refreshedAo3Cookies };
+    }
     if (data.refreshedAuthCookie) t.authCookie = data.refreshedAuthCookie;
     if (data.refreshedLoginToken) t.loginToken = data.refreshedLoginToken;
     window.localStorage.setItem('ao_tokens', JSON.stringify(t));

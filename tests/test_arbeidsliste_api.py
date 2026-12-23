@@ -256,3 +256,56 @@ def test_sesjon_fra_ao_og_avvising_av_manglande_eller_ugyldige_token(api, monkey
     )
     assert svar.status_code == 403
     assert svar.json()['errorCode'] == 'origin_forbidden'
+
+
+def test_sesjon_brukar_ao3_forst_og_ao2_som_reserve(api, monkeypatch):
+    url, _, _, profil = api
+    ao3_mock = Mock(return_value=(('ao:42', 'kari@example.org'), {'.AspNetCore.Cookies': 'rotert'}))
+    monkeypatch.setattr(server, 'hent_ao_konto_ao3_sesjon', ao3_mock)
+
+    def fake_med_fornyelse(self, login_token, auth_cookie, fn):
+        return fn(auth_cookie), None, None
+
+    monkeypatch.setattr(server.Handler, '_med_ao_fornyelse', fake_med_fornyelse)
+
+    # AO3-cookies åleine gir overføringssesjon utan AO2-tokens og utan å kalla AO2.
+    svar = requests.post(
+        url + '/sesjon',
+        json={'ao3Cookies': {'.AspNetCore.Cookies': 'gyldig'}},
+        timeout=5,
+    )
+    assert svar.ok
+    assert svar.headers['Cache-Control'] == 'no-store'
+    body = svar.json()
+    assert body['sesjon']['eier'] == 'ao:42'
+    assert body['sesjon']['alias'] == 'kari@example.org'
+    assert body['refreshedAo3Cookies'] == {'.AspNetCore.Cookies': 'rotert'}
+    profil.assert_not_called()
+
+    # Når AO3-verifiseringa feilar, fell /sesjon tilbake til AO2 dersom AO2-tokens finst.
+    ao3_mock.return_value = (None, None)
+    svar_reserve = requests.post(
+        url + '/sesjon',
+        json={
+            'ao3Cookies': {'.AspNetCore.Cookies': 'utlopt'},
+            'loginToken': 'tok',
+            'authCookie': 'mock:A',
+        },
+        timeout=5,
+    )
+    assert svar_reserve.ok
+    assert svar_reserve.json()['sesjon']['eier'] == 'ao:1'
+    assert profil.call_count == 1
+
+
+def test_trekk_ut_ao3_brukar_validerer_user_id_og_alias():
+    krav = [
+        {'type': 'user_id', 'value': '12345'},
+        {'type': 'email', 'value': 'kari@example.org'},
+        {'type': 'preferred_username', 'value': 'Kari'},
+    ]
+    assert arbeidsliste_auth._trekk_ut_ao3_brukar(krav) == ('ao:12345', 'Kari', 'kari@example.org')
+    assert arbeidsliste_auth._trekk_ut_ao3_brukar([{'type': 'user_id', 'value': '17'}]) == ('ao:17', 'AO #17', None)
+    assert arbeidsliste_auth._trekk_ut_ao3_brukar([{'type': 'user_id', 'value': '0'}]) is None
+    assert arbeidsliste_auth._trekk_ut_ao3_brukar([{'type': 'email', 'value': 'x@y.no'}]) is None
+

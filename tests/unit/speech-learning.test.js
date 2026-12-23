@@ -22,6 +22,7 @@ import {
   getCachedCommunityAliases,
   configureSpeechLearning,
   initSpeechLearningSync,
+  ensureSpeechSyncSession,
   COMMUNITY_SYNC_INTERVAL_MS,
   SPEECH_LEARNING_COMMUNITY_CACHE_KEY,
 } from '../../public/js/speech-learning.js';
@@ -602,4 +603,33 @@ describe('speech-learning.js — Sjølvlærande tekstpar, synkronisering, ekspor
       expect(countEl.textContent).toBe('0 lærte taleord lokalt');
     });
   });
+
+  describe('ensureSpeechSyncSession med AO3-cookies', () => {
+    it('opprettar synk-sesjon frå AO3-cookies utan AO2-tokens og lagrar roterte cookies', async () => {
+      localStorage.setItem('ao_username', 'kari@example.org');
+      localStorage.setItem('ao_tokens', JSON.stringify({
+        ao3Cookies: { '.AspNetCore.Cookies': 'gammal' },
+        ao3UserId: 42,
+      }));
+      const fetchMock = vi.fn(async (_url, opts) => {
+        const sendt = JSON.parse(opts.body);
+        expect(sendt).toEqual({ ao3Cookies: { '.AspNetCore.Cookies': 'gammal' } });
+        return {
+          ok: true,
+          json: async () => ({
+            sesjon: { token: 'ny-bearer', eier: 'ao:42', alias: 'kari@example.org', utloperTs: Math.floor(Date.now() / 1000) + 3600 },
+            refreshedAo3Cookies: { '.AspNetCore.Cookies': 'rotert' },
+          }),
+        };
+      });
+
+      const sesjon = await ensureSpeechSyncSession({ fetchImpl: fetchMock });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(sesjon?.token).toBe('ny-bearer');
+      expect(JSON.parse(localStorage.getItem('ao_tokens')).ao3Cookies).toEqual({
+        '.AspNetCore.Cookies': 'rotert',
+      });
+    });
+  });
 });
+

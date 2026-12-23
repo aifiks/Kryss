@@ -225,3 +225,42 @@ def test_for_stor_body_avvises_for_den_leses():
         assert r.json()['ok'] is False
     finally:
         srv.shutdown()
+
+
+def test_medobs_save_og_load_med_ao3_cookies_utan_ao2(monkeypatch):
+    monkeypatch.setattr(
+        server,
+        'hent_ao_konto_detaljer_ao3_sesjon',
+        lambda cookies: (('ao:55', 'Kari', 'kari@example.org'), {'.AspNetCore.Cookies': 'ny'})
+        if cookies.get('.AspNetCore.Cookies') == 'ao3-ok'
+        else (None, None),
+    )
+    port = 38095
+    srv = start_server(port)
+    time.sleep(0.05)
+    try:
+        r_save = requests.post(f'http://127.0.0.1:{port}/api/medobs-save', json={
+            'username': 'kari@example.org',
+            'ao3Cookies': {'.AspNetCore.Cookies': 'ao3-ok'},
+            'list': [{'name': 'Ola Nordmann', 'active': True}],
+        })
+        assert r_save.status_code == 200
+        assert r_save.json()['ok'] is True
+        assert r_save.json()['refreshedAo3Cookies'] == {'.AspNetCore.Cookies': 'ny'}
+
+        r_load = requests.post(f'http://127.0.0.1:{port}/api/medobs-load', json={
+            'username': 'kari@example.org',
+            'ao3Cookies': {'.AspNetCore.Cookies': 'ao3-ok'},
+        })
+        assert r_load.status_code == 200
+        assert r_load.json()['list'] == [{'name': 'Ola Nordmann', 'active': True}]
+
+        # Feil brukarnamn mot gyldig AO3-sesjon skal avvisast med 403.
+        r_forb = requests.post(f'http://127.0.0.1:{port}/api/medobs-load', json={
+            'username': 'annen@example.org',
+            'ao3Cookies': {'.AspNetCore.Cookies': 'ao3-ok'},
+        })
+        assert r_forb.status_code == 403
+    finally:
+        srv.shutdown()
+

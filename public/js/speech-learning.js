@@ -917,27 +917,35 @@ export async function ensureSpeechSyncSession({ fetchImpl = undefined } = {}) {
   if (existing?.token) return existing;
 
   const tokens = readStoredAoTokens();
-  if (!tokens?.loginToken || !tokens?.authCookie) return null;
+  const hasAo3 = Boolean(tokens?.ao3Cookies && typeof tokens.ao3Cookies === 'object');
+  const hasAo2 = Boolean(tokens?.loginToken && tokens?.authCookie);
+  if (!hasAo3 && !hasAo2) return null;
 
   const doFetch = fetchImpl || (typeof fetch === 'function' ? fetch : null);
   if (!doFetch) return null;
 
   const konto = kontoKontekst();
+  const payload = {};
+  if (hasAo3) payload.ao3Cookies = tokens.ao3Cookies;
+  if (hasAo2) {
+    payload.loginToken = tokens.loginToken;
+    payload.authCookie = tokens.authCookie;
+  }
   try {
     const resp = await doFetch(`${getSpeechSyncApiBase()}/sesjon`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        loginToken: tokens.loginToken,
-        authCookie: tokens.authCookie,
-      }),
+      body: JSON.stringify(payload),
       cache: 'no-store',
     });
     if (!resp || !resp.ok) return null;
     const data = await resp.json().catch(() => null);
     if (!data?.sesjon || !sammeKontoKontekst(konto)) return null;
-    if (data.refreshedAuthCookie || data.refreshedLoginToken) {
+    if (data.refreshedAo3Cookies || data.refreshedAuthCookie || data.refreshedLoginToken) {
       const updatedTokens = { ...tokens };
+      if (data.refreshedAo3Cookies && typeof data.refreshedAo3Cookies === 'object') {
+        updatedTokens.ao3Cookies = { ...(tokens.ao3Cookies || {}), ...data.refreshedAo3Cookies };
+      }
       if (data.refreshedAuthCookie) updatedTokens.authCookie = data.refreshedAuthCookie;
       if (data.refreshedLoginToken) updatedTokens.loginToken = data.refreshedLoginToken;
       writeJsonStorage('ao_tokens', updatedTokens);

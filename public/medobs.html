@@ -165,20 +165,49 @@
       // installeres på nytt. localStorage er fortsatt sannheten under
       // normal bruk; dette kallet skal aldri kunne blokkere eller feile
       // synlig for brukeren.
+      function getMedobsAuth() {
+        const tokens = getTokens();
+        const auth = {};
+        if (tokens.ao3Cookies && typeof tokens.ao3Cookies === 'object') {
+          auth.ao3Cookies = tokens.ao3Cookies;
+          if (tokens.ao3UserId) auth.ao3UserId = tokens.ao3UserId;
+        }
+        if (tokens.loginToken && tokens.authCookie) {
+          auth.loginToken = tokens.loginToken;
+          auth.authCookie = tokens.authCookie;
+        }
+        return (auth.ao3Cookies || auth.loginToken) ? auth : null;
+      }
+
+      function saveRefreshedTokens(data) {
+        if (!data || (!data.refreshedAo3Cookies && !data.refreshedAuthCookie && !data.refreshedLoginToken)) return;
+        try {
+          const t = getTokens();
+          if (data.refreshedAo3Cookies && typeof data.refreshedAo3Cookies === 'object') {
+            t.ao3Cookies = { ...(t.ao3Cookies || {}), ...data.refreshedAo3Cookies };
+          }
+          if (data.refreshedAuthCookie) t.authCookie = data.refreshedAuthCookie;
+          if (data.refreshedLoginToken) t.loginToken = data.refreshedLoginToken;
+          localStorage.setItem('ao_tokens', JSON.stringify(t));
+        } catch { /* ignorer */ }
+      }
+
       let syncDebounce = null;
       function syncToServer(list) {
         const username = (localStorage.getItem('ao_username') || '').trim();
-        const tokens = getTokens();
-        if (!username || !tokens.loginToken || !tokens.authCookie) return;
+        if (!username || !getMedobsAuth()) return;
         clearTimeout(syncDebounce);
         syncDebounce = setTimeout(() => {
-          const fersk = getTokens();
-          if (!fersk.loginToken || !fersk.authCookie) return;
+          const auth = getMedobsAuth();
+          if (!auth) return;
           fetch('/api/medobs-save', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username, list, loginToken: fersk.loginToken, authCookie: fersk.authCookie }),
-          }).catch(() => {});
+            body: JSON.stringify({ username, list, ...auth }),
+          })
+            .then((r) => r.json().catch(() => null))
+            .then((data) => saveRefreshedTokens(data))
+            .catch(() => {});
         }, 800);
       }
 
@@ -189,15 +218,16 @@
         try {
           if (localStorage.getItem(KEY)) return false;
           const username = (localStorage.getItem('ao_username') || '').trim();
-          const tokens = getTokens();
-          if (!username || !tokens.loginToken || !tokens.authCookie) return false;
+          const auth = getMedobsAuth();
+          if (!username || !auth) return false;
           const resp = await fetch('/api/medobs-load', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username, loginToken: tokens.loginToken, authCookie: tokens.authCookie }),
+            body: JSON.stringify({ username, ...auth }),
           });
           if (!resp.ok) return false;
           const data = await resp.json();
+          saveRefreshedTokens(data);
           const list = Array.isArray(data.list) ? data.list : [];
           if (list.length === 0) return false;
           localStorage.setItem(KEY, JSON.stringify({

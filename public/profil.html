@@ -97,7 +97,13 @@
 
     <script type="module">
       import { t, applyTranslations } from './js/i18n.js';
-      import { fjernOverforingssesjon, kontoKontekst, sammeKontoKontekst } from './js/arbeidsliste-sesjon.js';
+      import {
+        OVERFORING_API,
+        fjernOverforingssesjon,
+        kontoKontekst,
+        lagreOverforingssesjon,
+        sammeKontoKontekst,
+      } from './js/arbeidsliste-sesjon.js';
       import { lagrePrivateAoLokaliteter } from './js/api.js';
       import { initAoStatus } from './js/ao-status.js';
       initAoStatus();
@@ -119,6 +125,34 @@
         localStorage.removeItem('ao_tokens');
         localStorage.removeItem('ao_private_sites');
         localStorage.removeItem('ao_messages_cache_v1');
+      }
+
+      // Lag overførings- og synkroniseringssesjon med ein gong etter innlogging
+      // (AO3 fyrst, AO2 som reserve), så brukaren slepp å stadfesta passordet på nytt.
+      function opprettOverforingssesjonFraAo(tokens) {
+        if (!tokens || typeof tokens !== 'object') return;
+        const payload = {};
+        if (tokens.ao3Cookies && typeof tokens.ao3Cookies === 'object') {
+          payload.ao3Cookies = tokens.ao3Cookies;
+        }
+        if (tokens.loginToken && tokens.authCookie) {
+          payload.loginToken = tokens.loginToken;
+          payload.authCookie = tokens.authCookie;
+        }
+        if (!payload.ao3Cookies && !payload.loginToken) return;
+        const aktivKonto = kontoKontekst();
+        fetch(`${OVERFORING_API}/sesjon`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          cache: 'no-store',
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            if (!data?.sesjon || !sammeKontoKontekst(aktivKonto)) return;
+            lagreOverforingssesjon(data.sesjon, aktivKonto);
+          })
+          .catch(() => {});
       }
 
       aoUsernameInput.addEventListener('input', () => {
@@ -206,6 +240,7 @@
                   if (result.userId) nySesjon.userId = String(result.userId);
                 }
                 localStorage.setItem('ao_tokens', JSON.stringify(nySesjon));
+                opprettOverforingssesjonFraAo(nySesjon);
               } else {
                 localStorage.removeItem('ao_tokens');
               }
@@ -222,6 +257,7 @@
             if (result.ao3Cookies) lagret.ao3Cookies = result.ao3Cookies;
             if (result.ao3UserId) lagret.ao3UserId = result.ao3UserId;
             localStorage.setItem('ao_tokens', JSON.stringify(lagret));
+            opprettOverforingssesjonFraAo(lagret);
             if (Array.isArray(result.sites)) lagrePrivateAoLokaliteter(result.sites, 'ao3');
             loginStatus.textContent = t('settings.ao_login.success', { id: result.userId });
           } else if (result.code === 'ao2_unavailable_before_import' || result.code === 'ao3_login_unconfirmed') {

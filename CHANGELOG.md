@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.39.0] - 2026-12-23
+### Lagt til
+- **AO3 fyrst for automatisk overføring, talelæring og medobservatør-backup:** Overføring av arbeidsliste, synkronisering av talelæring og reservekopi av medobservatørar stadfestar no kontoen automatisk mot AO3 fyrst (med AO2 som reserve dersom AO3 er nede), og opprettar overføringssesjonen med ein gong etter innlogging på Profil-sida.
+### Retta
+- **Avbryt ved passordstadfesting:** Å trykkja Avbryt på passordspørsmålet i Overfør arbeidslista viser ikkje lenger feilaktig at du må logga inn frå Profil-sida fyrst.
+
 ## [0.38.0] - 2026-12-22
 ### Lagt til
 - **Eigne stadfestingsdialogar:** Erstatta nettlesaren sine native confirm()-vindauge med ein felles app-dialog i Kryss-designet med Avbryt til venstre og tydeleg handlingsknapp til høgre, i tillegg til trevalsdialog når du trykkjer Forlat på rapporteringssida.

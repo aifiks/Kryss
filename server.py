@@ -106,7 +106,13 @@ from src.ao_delete import slett_funn, er_rapportor, gjelder_gruppe
 from src.ao_delete_site import slett_privat_lokalitet
 from src import arbeidsliste_store
 from src import tale_tekstpar_store
-from src.arbeidsliste_auth import hent_ao_konto, hent_ao_konto_ao3, hent_ao_konto_detaljer
+from src.arbeidsliste_auth import (
+    hent_ao_konto,
+    hent_ao_konto_ao3,
+    hent_ao_konto_ao3_sesjon,
+    hent_ao_konto_detaljer,
+    hent_ao_konto_detaljer_ao3_sesjon,
+)
 
 # Lokal lokasjons-database (feature toggle via LOCATION_DB_PATH)
 _location_db = None
@@ -680,9 +686,9 @@ _MAX_BODY_PER_PATH = {
     '/api/fellestur-sync': 8 * 1024 * 1024,
     # Talekommando: noen sekunder lyd som base64 (src/tale.py, MAKS_LYD_BYTES)
     '/api/tale-kommando': 5 * 1024 * 1024,
-    # Maks 50 rader à navn (200 tegn) + aktiv-flagg — se src/medobs_store.py
+    # Maks 50 rader à navn (200 tegn) + aktiv-flagg + AO3-sesjonscookies
     '/api/medobs-save': 64 * 1024,
-    '/api/medobs-load': 4 * 1024,
+    '/api/medobs-load': 32 * 1024,
     # Et PushSubscription-objekt er et endepunkt (<1 KB) og to korte nøkler
     '/api/push-subscribe': 4 * 1024,
     '/api/push-unsubscribe': 4 * 1024,
@@ -691,12 +697,12 @@ _MAX_BODY_PER_PATH = {
     '/api/ao-meldingsvakt-status': 4 * 1024,
     _ARBEIDSLISTE_API: arbeidsliste_store.MAKS_BODY_BYTES + 1024,
     _ARBEIDSLISTE_API + '/innlogging': 4096,
-    _ARBEIDSLISTE_API + '/sesjon': 8192,
+    _ARBEIDSLISTE_API + '/sesjon': 32 * 1024,
     _ARBEIDSLISTE_API + '/slett': 1024,
     _ARBEIDSLISTE_API + '/logg-ut': 1024,
     _TALE_TEKSTPAR_API + '/sync': tale_tekstpar_store.MAX_BODY_BYTES,
     _TALE_TEKSTPAR_API + '/slett-alle': 1024,
-    _TALE_TEKSTPAR_API + '/sesjon': 8192,
+    _TALE_TEKSTPAR_API + '/sesjon': 32 * 1024,
 }
 _MAX_BODY_FELLESTUR_PEER = 2 * 1024 * 1024  # inntil 50 events à 20 KB
 
@@ -1395,23 +1401,71 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json({'error': 'Kunne ikke slette deling'}, status=500)
 
     def _verifiser_medobs_sesjon(self, data, username):
-        """Stadfest at kallaren har ein gyldig AO-sesjon som høyrer til `username`.
+        """Stadfest at kallaren har ein gyldig AO-sesjon (AO3 fyrst, AO2 som reserve) for `username`.
 
-        Returnerer `(status_code, refreshed_cookie, refreshed_token)`.
+        Returnerer `(status_code, refreshed_cookie, refreshed_token, refreshed_ao3_cookies)`.
         `status_code == 200` tyder godkjent; elles 400, 401 eller 403.
         """
         import hashlib
         import time
 
         if not isinstance(username, str) or not username.strip():
-            return 400, None, None
+            return 400, None, None, None
+
+        ao3_cookies, _ = self._les_ao3_auth(data)
         login_token = str(data.get('loginToken') or self.headers.get('X-AO-Login-Token') or '').strip()
         auth_cookie = str(data.get('authCookie') or self.headers.get('X-AO-Auth-Cookie') or '').strip()
-        if not login_token or not auth_cookie:
-            return 401, None, None
+        har_ao2 = bool(login_token and auth_cookie)
+        if not ao3_cookies and not har_ao2:
+            return 401, None, None, None
+
+        oppgitt = username.strip().casefold()
+        naa = time.time()
+
+        def _sjekk_eigar(detaljer):
+            _, alias, epost = detaljer
+            gyldige = set()
+            if alias:
+                gyldige.add(alias.strip().casefold())
+            if epost:
+                gyldige.add(epost.strip().casefold())
+            return oppgitt in gyldige
+
+        nye_ao3_cookies = None
+        if ao3_cookies:
+            ao3_key = 'ao3:' + hashlib.sha256(
+                json.dumps(ao3_cookies, sort_keys=True).encode('utf-8')
+            ).hexdigest()
+            with _medobs_auth_lock:
+                treff = _medobs_auth_cache.get(ao3_key)
+                if treff and treff[1] > naa:
+                    ao3_detaljer = treff[0]
+                else:
+                    _medobs_auth_cache.pop(ao3_key, None)
+                    ao3_detaljer = None
+            if ao3_detaljer is None:
+                ao3_detaljer, nye_ao3_cookies = hent_ao_konto_detaljer_ao3_sesjon(ao3_cookies)
+                if ao3_detaljer is not None:
+                    aktiv_ao3 = nye_ao3_cookies or ao3_cookies
+                    aktiv_key = 'ao3:' + hashlib.sha256(
+                        json.dumps(aktiv_ao3, sort_keys=True).encode('utf-8')
+                    ).hexdigest()
+                    with _medobs_auth_lock:
+                        for k in [k for k, v in _medobs_auth_cache.items() if v[1] <= naa]:
+                            del _medobs_auth_cache[k]
+                        _medobs_auth_cache[aktiv_key] = (ao3_detaljer, naa + 300)
+            if ao3_detaljer is not None:
+                if _sjekk_eigar(ao3_detaljer):
+                    return 200, None, None, nye_ao3_cookies
+                # Dersom brukaren har alias som ao_username medan AO3 berre gav e-post/ID,
+                # la AO2-reserven stadfesta om tilgjengeleg, elles 403.
+                if not har_ao2:
+                    return 403, None, None, nye_ao3_cookies
+
+        if not har_ao2:
+            return 401, None, None, None
 
         cache_key = hashlib.sha256(auth_cookie.encode('utf-8')).hexdigest()
-        naa = time.time()
         with _medobs_auth_lock:
             treff = _medobs_auth_cache.get(cache_key)
             if treff and treff[1] > naa:
@@ -1430,7 +1484,7 @@ class Handler(SimpleHTTPRequestHandler):
             res, ny_cookie, nytt_token = self._med_ao_fornyelse(login_token, auth_cookie, _hent)
             detaljer = res.get('detaljer') if isinstance(res, dict) else None
             if detaljer is None:
-                return 401, None, nytt_token
+                return 401, None, nytt_token, nye_ao3_cookies
 
             aktiv_cookie = ny_cookie or auth_cookie
             aktiv_key = hashlib.sha256(aktiv_cookie.encode('utf-8')).hexdigest()
@@ -1439,15 +1493,10 @@ class Handler(SimpleHTTPRequestHandler):
                     del _medobs_auth_cache[k]
                 _medobs_auth_cache[aktiv_key] = (detaljer, naa + 300)
 
-        _, alias, epost = detaljer
-        oppgitt = username.strip().casefold()
-        gyldige = {alias.strip().casefold()}
-        if epost:
-            gyldige.add(epost.strip().casefold())
-        if oppgitt not in gyldige:
-            return 403, ny_cookie, nytt_token
+        if not _sjekk_eigar(detaljer):
+            return 403, ny_cookie, nytt_token, nye_ao3_cookies
 
-        return 200, ny_cookie, nytt_token
+        return 200, ny_cookie, nytt_token, nye_ao3_cookies
 
     def _handle_medobs_load_post(self):
         """Backup-henting: medobs-lista for en AO-bruker (se src/medobs_store.py)."""
@@ -1460,14 +1509,18 @@ class Handler(SimpleHTTPRequestHandler):
             if not isinstance(username, str) or not username.strip():
                 self._send_json({'list': [], 'error': 'Mangler brukernavn'}, status=400)
                 return
-            status_kode, ny_cookie, nytt_token = self._verifiser_medobs_sesjon(data, username)
+            status_kode, ny_cookie, nytt_token, nye_ao3 = self._verifiser_medobs_sesjon(data, username)
             if status_kode != 200:
                 svar = {'list': [], 'error': 'Krever gyldig AO-innlogging' if status_kode == 401 else 'Ingen tilgang'}
                 if status_kode == 400:
                     svar['error'] = 'Mangler brukernavn'
+                if nye_ao3:
+                    svar['refreshedAo3Cookies'] = nye_ao3
                 self._send_json(self._legg_til_fornyelse(svar, ny_cookie, nytt_token), status=status_kode)
                 return
             svar = {'list': medobs_store.load_list(username)}
+            if nye_ao3:
+                svar['refreshedAo3Cookies'] = nye_ao3
             self._send_json(self._legg_til_fornyelse(svar, ny_cookie, nytt_token))
         except Exception as e:
             logger.warning(f'[medobs] Feil ved henting: {e}')
@@ -1485,13 +1538,17 @@ class Handler(SimpleHTTPRequestHandler):
             if not isinstance(username, str) or not username.strip() or not isinstance(raw_list, list):
                 self._send_json({'ok': False, 'error': 'Mangler brukernavn eller ugyldig liste'}, status=400)
                 return
-            status_kode, ny_cookie, nytt_token = self._verifiser_medobs_sesjon(data, username)
+            status_kode, ny_cookie, nytt_token, nye_ao3 = self._verifiser_medobs_sesjon(data, username)
             if status_kode != 200:
                 svar = {'ok': False, 'error': 'Krever gyldig AO-innlogging' if status_kode == 401 else 'Ingen tilgang'}
+                if nye_ao3:
+                    svar['refreshedAo3Cookies'] = nye_ao3
                 self._send_json(self._legg_til_fornyelse(svar, ny_cookie, nytt_token), status=status_kode)
                 return
             ok = medobs_store.save_list(username, raw_list)
             svar = {'ok': ok}
+            if nye_ao3:
+                svar['refreshedAo3Cookies'] = nye_ao3
             self._send_json(self._legg_til_fornyelse(svar, ny_cookie, nytt_token), status=200 if ok else 500)
         except Exception as e:
             logger.warning(f'[medobs] Feil ved lagring: {e}')
@@ -3028,28 +3085,49 @@ class Handler(SimpleHTTPRequestHandler):
         sesjon = _arbeidsliste_lager.opprett_sesjon(eier)
         self._send_json({'sesjon': {**sesjon, 'alias': alias}})
 
+    def _stadfest_ao_konto_fra_sesjon(self, data):
+        """Stadfest AO-konto frå eksisterande sesjon — AO3 fyrst, AO2 som reserve.
+
+        Returnerer `(konto, ny_cookie, nytt_token, nye_ao3_cookies, hadde_legitimasjon)`.
+        """
+        ao3_cookies, _ = self._les_ao3_auth(data)
+        login_token = str(data.get('loginToken') or self.headers.get('X-AO-Login-Token') or '').strip()
+        auth_cookie = str(data.get('authCookie') or self.headers.get('X-AO-Auth-Cookie') or '').strip()
+        har_ao2 = bool(login_token and auth_cookie)
+        if not ao3_cookies and not har_ao2:
+            return None, None, None, None, False
+
+        konto = None
+        nye_ao3_cookies = None
+        if ao3_cookies:
+            konto, nye_ao3_cookies = hent_ao_konto_ao3_sesjon(ao3_cookies)
+
+        ny_cookie = None
+        nytt_token = None
+        if konto is None and har_ao2:
+            def _hent(ac):
+                k = hent_ao_konto(ac)
+                return {'konto': k} if k is not None else {'needsLogin': True}
+
+            res, ny_cookie, nytt_token = self._med_ao_fornyelse(login_token, auth_cookie, _hent)
+            konto = res.get('konto') if isinstance(res, dict) else None
+
+        return konto, ny_cookie, nytt_token, nye_ao3_cookies, True
+
     def _arbeidsliste_sesjon_fra_ao(self, lengde):
-        """Lag ny overføringssesjon frå gyldig eksisterande AO2-innlogging (verifisert mot AO)."""
+        """Lag ny overføringssesjon frå gyldig AO-sesjon (AO3 fyrst, AO2 som reserve)."""
         if not _rate_ok(_ao_login_hits, self._client_ip(), AO_LOGIN_MAX_PER_WINDOW, AO_LOGIN_WINDOW_SEC):
             self._send_arbeidsliste_feil(
                 'For mange innloggingsforsøk. Prøv igjen seinare.', 'login_rate_limited', status=429
             )
             return
         data = self._arbeidsliste_body(lengde)
-        login_token = str(data.get('loginToken') or self.headers.get('X-AO-Login-Token') or '').strip()
-        auth_cookie = str(data.get('authCookie') or self.headers.get('X-AO-Auth-Cookie') or '').strip()
-        if not login_token or not auth_cookie:
+        konto, ny_cookie, nytt_token, nye_ao3, hadde_legitimasjon = self._stadfest_ao_konto_fra_sesjon(data)
+        if not hadde_legitimasjon:
             self._send_arbeidsliste_feil(
                 'Logg inn for å overføra arbeidslista.', 'login_required', status=401
             )
             return
-
-        def _hent(ac):
-            konto = hent_ao_konto(ac)
-            return {'konto': konto} if konto is not None else {'needsLogin': True}
-
-        res, ny_cookie, nytt_token = self._med_ao_fornyelse(login_token, auth_cookie, _hent)
-        konto = res.get('konto') if isinstance(res, dict) else None
         if konto is None:
             self._send_arbeidsliste_feil(
                 'Kunne ikkje stadfesta eksisterande AO-sesjon. Stadfest AO-kontoen med passord.',
@@ -3061,6 +3139,8 @@ class Handler(SimpleHTTPRequestHandler):
         eier, alias = konto
         sesjon = _arbeidsliste_lager.opprett_sesjon(eier)
         svar = {'sesjon': {**sesjon, 'alias': alias}}
+        if nye_ao3:
+            svar['refreshedAo3Cookies'] = nye_ao3
         self._send_json(self._legg_til_fornyelse(svar, ny_cookie, nytt_token))
 
     def _send_tale_tekstpar_feil(self, melding, kode=None, *, status=400, params=None, extra_headers=None):
@@ -3151,7 +3231,7 @@ class Handler(SimpleHTTPRequestHandler):
             _tale_tekstpar_kapasitet.release()
 
     def _tale_tekstpar_sesjon_fra_ao(self, lengde):
-        """Lag ny overføringssesjon frå gyldig eksisterande AO2-innlogging (verifisert mot AO)."""
+        """Lag ny overføringssesjon frå gyldig AO-sesjon (AO3 fyrst, AO2 som reserve)."""
         if not _rate_ok(_ao_login_hits, self._client_ip(), AO_LOGIN_MAX_PER_WINDOW, AO_LOGIN_WINDOW_SEC):
             self._send_tale_tekstpar_feil(
                 'For mange innloggingsforsøk. Prøv igjen seinare.',
@@ -3161,22 +3241,14 @@ class Handler(SimpleHTTPRequestHandler):
             )
             return
         data = self._arbeidsliste_body(lengde)
-        login_token = str(data.get('loginToken') or self.headers.get('X-AO-Login-Token') or '').strip()
-        auth_cookie = str(data.get('authCookie') or self.headers.get('X-AO-Auth-Cookie') or '').strip()
-        if not login_token or not auth_cookie:
+        konto, ny_cookie, nytt_token, nye_ao3, hadde_legitimasjon = self._stadfest_ao_konto_fra_sesjon(data)
+        if not hadde_legitimasjon:
             self._send_tale_tekstpar_feil(
                 'Logg inn og stadfest AO-kontoen for å synkronisera tale-tekstpar.',
                 'login_required',
                 status=401,
             )
             return
-
-        def _hent(ac):
-            konto = hent_ao_konto(ac)
-            return {'konto': konto} if konto is not None else {'needsLogin': True}
-
-        res, ny_cookie, nytt_token = self._med_ao_fornyelse(login_token, auth_cookie, _hent)
-        konto = res.get('konto') if isinstance(res, dict) else None
         if konto is None:
             self._send_tale_tekstpar_feil(
                 'Kunne ikkje stadfesta eksisterande AO-sesjon. Stadfest AO-kontoen med passord.',
@@ -3188,6 +3260,8 @@ class Handler(SimpleHTTPRequestHandler):
         eier, alias = konto
         sesjon = _arbeidsliste_lager.opprett_sesjon(eier)
         svar = {'sesjon': {**sesjon, 'alias': alias}}
+        if nye_ao3:
+            svar['refreshedAo3Cookies'] = nye_ao3
         self._send_json(self._legg_til_fornyelse(svar, ny_cookie, nytt_token))
 
     def _tale_tekstpar_svar(self, parsed, handling, lengde, *, metode='GET'):
