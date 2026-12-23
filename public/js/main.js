@@ -1132,7 +1132,8 @@ function expandLocation() {
  * Etter at brukeren har valgt en lokalitet: scroll ned til raden med «Art» og «Antall»
  * slik at den står øverst på skjermen. Utløses av 'lokalitet:valgt'-eventet.
  */
-function scrollToArtAntallRow() {
+function scrollToArtAntallRow(e) {
+  if (e?.detail?.suppressAutoKb) return;
   const row = document.getElementById('art-antall-row');
   if (!row) return;
   // Vent til ① er kollapset og layouten har satt seg, ellers scroller vi til gammel posisjon.
@@ -1143,12 +1144,14 @@ function scrollToArtAntallRow() {
   });
 }
 
-function varsleLokalitetValgt() {
+function varsleLokalitetValgt(detail = null) {
   const locPinned = document.getElementById('loc-pinned');
   if (locPinned) {
     locPinned.classList.add('is-released');
   }
-  document.dispatchEvent(new CustomEvent('lokalitet:valgt'));
+  document.dispatchEvent(
+    detail ? new CustomEvent('lokalitet:valgt', { detail }) : new CustomEvent('lokalitet:valgt')
+  );
 }
 
 document.addEventListener('lokalitet:valgt', scrollToArtAntallRow);
@@ -1501,7 +1504,7 @@ function setupEventListeners() {
         }
         collapseLocation();
         updateSectionStates(appState, dom);
-        varsleLokalitetValgt();
+        varsleLokalitetValgt({ suppressAutoKb: true });
       } else if (isCurrentPlaceCleared()) {
         appState.currentPlaceName = '';
         appState.currentPlaceId = null;
@@ -1512,7 +1515,7 @@ function setupEventListeners() {
         }
         expandLocation();
         updateSectionStates(appState, dom);
-        document.dispatchEvent(new CustomEvent('lokalitet:valgt'));
+        document.dispatchEvent(new CustomEvent('lokalitet:valgt', { detail: { suppressAutoKb: true } }));
       }
     }
   });

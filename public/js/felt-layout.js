@@ -6644,12 +6644,15 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
   });
 
-  // Lukk menysida ved navigasjon bort og ved retur frå bfcache (Attende-knappen),
-  // slik at rapporteringsbiletet alltid opnar utan open menyside.
-  const closeMenuSheetOnNav = () => {
+  // Lukk menysida og tommeltastaturet ved navigasjon bort og ved retur frå bfcache
+  // (Attende-knappen), slik at rapporteringsbiletet alltid opnar i normalvisning.
+  const closeMenuSheetOnNav = (e) => {
     if (!card.isConnected) return;
     if (activeSheetKind === 'menu' && !sheetBackdrop.hidden) {
       closeSheet();
+    }
+    if (e?.type === 'pagehide' || e?.persisted) {
+      closeKeyboard();
     }
   };
   window.addEventListener('pagehide', closeMenuSheetOnNav);
@@ -6841,13 +6844,15 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
   }
 
-  document.addEventListener('lokalitet:valgt', () => {
+  document.addEventListener('lokalitet:valgt', (e) => {
     if (!card.isConnected) return;
     syncMiniMap({ forceCenter: true });
     const hasLocation = Boolean(dom.placeInput && dom.placeInput.value.trim());
+    const suppressFromEvent = Boolean(e?.detail?.suppressAutoKb);
     if (
       !hasLocation ||
       appState.selectedSpecies ||
+      suppressFromEvent ||
       suppressNextAutoKbOnSiteSelect ||
       appState.suppressAutoKbOnSiteSelect ||
       document.body?.dataset?.kryssTour === '1'

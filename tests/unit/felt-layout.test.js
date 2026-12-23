@@ -4922,5 +4922,36 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       expect(html).toContain("window.addEventListener('pageshow', lukkHeaderMeny);");
     }
   });
+
+  it('opnar ikkje tommeltastaturet ved bfcache-retur (pageshow) eller lokalitet:valgt med suppressAutoKb', () => {
+    const dom = buildReportDom();
+    dom.placeInput.value = 'Herdla';
+    document.body.classList.add('layout-tommel', 'page-report');
+    const api = initFeltLayout(
+      { observations: [], selectedSpeciesGroup: '8', groupLists: { activities: [] } },
+      dom,
+      { doCommit: vi.fn() }
+    );
+
+    // lokalitet:valgt frå bfcache-retur skal ikkje opna tommeltastaturet
+    document.dispatchEvent(new CustomEvent('lokalitet:valgt', { detail: { suppressAutoKb: true } }));
+    expect(document.body.classList.contains('felt-thumb-kb-open')).toBe(false);
+    expect(document.body.classList.contains('felt-kb-open')).toBe(false);
+
+    // Om tommeltastaturet likevel var ope før retur frå bfcache, skal det lukkast
+    api.openThumbKeyboard();
+    expect(document.body.classList.contains('felt-thumb-kb-open')).toBe(true);
+
+    const pageShowEv = new Event('pageshow');
+    Object.defineProperty(pageShowEv, 'persisted', { value: true });
+    window.dispatchEvent(pageShowEv);
+    expect(document.body.classList.contains('felt-thumb-kb-open')).toBe(false);
+    expect(document.body.classList.contains('felt-kb-open')).toBe(false);
+
+    const mainJs = fs.readFileSync(path.join(process.cwd(), 'public/js/main.js'), 'utf-8');
+    const arterJs = fs.readFileSync(path.join(process.cwd(), 'public/js/arter.js'), 'utf-8');
+    expect(mainJs).toContain('varsleLokalitetValgt({ suppressAutoKb: true });');
+    expect(arterJs).toContain('varsleLokalitetValgt({ suppressAutoKb: true });');
+  });
 });
 

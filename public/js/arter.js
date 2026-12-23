@@ -398,8 +398,10 @@ function findPrivateSiteCoordsInState(name, siteId = null) {
   return null;
 }
 
-function varsleLokalitetValgt() {
-  document.dispatchEvent(new CustomEvent('lokalitet:valgt'));
+function varsleLokalitetValgt(detail = null) {
+  document.dispatchEvent(
+    detail ? new CustomEvent('lokalitet:valgt', { detail }) : new CustomEvent('lokalitet:valgt')
+  );
 }
 
 function varsleLokalitetPosisjonOppdatert() {
@@ -1169,7 +1171,7 @@ function setupEventListeners() {
         expandLocation();
       }
       oppdaterPrivatLokalitetVarsel();
-      varsleLokalitetValgt();
+      varsleLokalitetValgt({ suppressAutoKb: true });
     }
     applyTranslations(document);
     updateSectionStates(appState, dom);
