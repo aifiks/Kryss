@@ -1,6 +1,10 @@
 # Ignorer miljøvariablar og lokale løyndomar
 .env
+.env.*
+!.env.example
 /deploy.env
+*.pem
+*.key
 
 # Lokale Docker-filer
 Dockerfile
@@ -20,6 +24,8 @@ fellestur_peer_providers.json
 *.db-journal
 *.db-wal
 *.db-shm
+*.sqlite
+*.sqlite3
 
 # IDE / venv / caches
 .vscode/settings.json

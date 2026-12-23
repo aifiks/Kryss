@@ -134,7 +134,7 @@
     </div>
 
     <p class="fb-hint" style="margin-top:20px;text-align:center;" data-i18n-html="feedback.direct_contact">
-      Du kan også sende e-post direkte til <a href="mailto:kontakt@example.invalid" style="color:var(--accent,#3b82f6);">kontakt@example.invalid</a>.
+      Du kan også sende e-post direkte til <span data-contact-mail="1" data-mail-style="color:var(--accent,#3b82f6);">e-post (krever JavaScript)</span>.
     </p>
 
     <a href="/" class="fb-back" data-i18n="feedback.back_link">← Tilbake til rapportering</a>
@@ -147,7 +147,20 @@
     import { VERSION } from './js/version.js';
     import { t, applyTranslations } from './js/i18n.js';
 
+    function fyllKontaktEpost() {
+      const addr = ['a', 'o'].join('') + String.fromCharCode(64) + ['if', 'ix', '.', 'no'].join('');
+      document.querySelectorAll('[data-contact-mail]').forEach((el) => {
+        const a = document.createElement('a');
+        a.href = 'mailto:' + addr;
+        a.textContent = addr;
+        const st = el.getAttribute('data-mail-style');
+        if (st) a.setAttribute('style', st);
+        el.replaceWith(a);
+      });
+    }
+
     applyTranslations();
+    fyllKontaktEpost();
     document.title = t('feedback.title');
 
     const form = document.getElementById('fb-form');

@@ -1333,7 +1333,7 @@
 
         <h2>Om appen</h2>
         <p>Kryss drives av <strong>Espen Bore Hollund</strong>. Appen bygger på fri kildekode fra <a href="https://github.com/kjetil-salo/enkel-ao" rel="noopener" style="color: var(--accent); text-decoration: none;">Kjetil Salomonsen</a>.</p>
-        <p style="font-size: 0.88rem; margin-top: 12px;">Kontakt: <a href="mailto:kontakt@example.invalid" style="color: var(--accent); text-decoration: none;">kontakt@example.invalid</a></p>
+        <p style="font-size: 0.88rem; margin-top: 12px;">Kontakt: <span data-contact-mail="1" data-mail-style="color: var(--accent); text-decoration: none;">e-post (krever JavaScript)</span></p>
         <p class="vipps-line"><span>Støtt Kryss: Spander en kaffe via Vipps <strong>99439149</strong></span><button type="button" class="vipps-copy-btn" data-vipps-copy="99439149">Kopier Vipps-nr.</button><span class="vipps-copy-status" role="status" aria-live="polite"></span></p>
       </div>
       <footer style="text-align:center;color:#888;font-size:0.9em;padding:12px 0;opacity:0.7;">
@@ -1826,7 +1826,7 @@
 
         <h2>Om appen</h2>
         <p>Kryss vert driven av <strong>Espen Bore Hollund</strong>. Appen byggjer på fri kjeldekode frå <a href="https://github.com/kjetil-salo/enkel-ao" rel="noopener" style="color: var(--accent); text-decoration: none;">Kjetil Salomonsen</a>.</p>
-        <p style="font-size: 0.88rem; margin-top: 12px;">Kontakt: <a href="mailto:kontakt@example.invalid" style="color: var(--accent); text-decoration: none;">kontakt@example.invalid</a></p>
+        <p style="font-size: 0.88rem; margin-top: 12px;">Kontakt: <span data-contact-mail="1" data-mail-style="color: var(--accent); text-decoration: none;">e-post (krev JavaScript)</span></p>
         <p class="vipps-line"><span>Støtt Kryss: Spander ein kaffi via Vipps <strong>99439149</strong></span><button type="button" class="vipps-copy-btn" data-vipps-copy="99439149">Kopier Vipps-nr.</button><span class="vipps-copy-status" role="status" aria-live="polite"></span></p>
     </template>
     <script>
@@ -1843,6 +1843,19 @@
           }
         }
       }
+
+      (function fyllKontaktEpost() {
+        var addr = ['a', 'o'].join('') + String.fromCharCode(64) + ['if', 'ix', '.', 'no'].join('');
+        var noder = document.querySelectorAll('[data-contact-mail]');
+        for (var i = 0; i < noder.length; i++) {
+          var a = document.createElement('a');
+          a.href = 'mailto:' + addr;
+          a.textContent = addr;
+          var st = noder[i].getAttribute('data-mail-style');
+          if (st) a.setAttribute('style', st);
+          noder[i].parentNode.replaceChild(a, noder[i]);
+        }
+      })();
 
       // Kopierer Vipps-nummeret til utklippstavla med reserveveg for eldre nettlesarar.
       function kopierVippsTekst(tekst) {

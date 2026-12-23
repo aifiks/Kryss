@@ -1596,7 +1596,7 @@ export default {
   'feedback.case_label': 'Ditt saksnummer:',
   'feedback.case_hint': 'Ta vare på dette hvis du vil følge opp saken senere.',
   'feedback.back_link': '← Tilbake til rapportering',
-  'feedback.direct_contact': 'Du kan også sende e-post direkte til <a href="mailto:kontakt@example.invalid" style="color:var(--accent,#3b82f6);">kontakt@example.invalid</a>.',
+  'feedback.direct_contact': 'Du kan også sende e-post direkte til <span data-contact-mail="1" data-mail-style="color:var(--accent,#3b82f6);">e-post (krever JavaScript)</span>.',
 
   // Tidligere sendt — gjenstående nøkler (sendt.html)
   'sendt.how_it_works': 'Slik virker den',

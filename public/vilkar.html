@@ -48,7 +48,7 @@
       <p>
         Kryss drives av Espen Bore Hollund som et privat hobbyprosjekt.
         Espen Bore Hollund er ansvarlig for personopplysningene tjenesten behandler.
-        Kontakt: <a href="mailto:kontakt@example.invalid">kontakt@example.invalid</a>.
+        Kontakt: <span data-contact-mail="1">e-post (krever JavaScript)</span>.
       </p>
       <p>
         Appen er <strong>ikke</strong> laget av eller tilknyttet Artsdatabanken eller
@@ -169,7 +169,7 @@
       <h2>Dine rettigheter</h2>
       <p>
         Du kan be om innsyn i eller sletting av det serveren har om deg, ved å skrive til
-        <a href="mailto:kontakt@example.invalid">kontakt@example.invalid</a>. Du kan også klage til
+        <span data-contact-mail="1">e-post (krever JavaScript)</span>. Du kan også klage til
         <a href="https://www.datatilsynet.no" rel="noopener">Datatilsynet</a>.
       </p>
 
@@ -200,7 +200,7 @@
       <p>
         Kryss vert driven av Espen Bore Hollund som eit privat hobbyprosjekt.
         Espen Bore Hollund er ansvarleg for personopplysningane tenesta handsamar.
-        Kontakt: <a href="mailto:kontakt@example.invalid">kontakt@example.invalid</a>.
+        Kontakt: <span data-contact-mail="1">e-post (krev JavaScript)</span>.
       </p>
       <p>
         Appen er <strong>ikkje</strong> laga av eller knytt til Artsdatabanken eller
@@ -321,7 +321,7 @@
       <h2>Dine rettar</h2>
       <p>
         Du kan be om innsyn i eller sletting av det serveren har om deg, ved å skriva til
-        <a href="mailto:kontakt@example.invalid">kontakt@example.invalid</a>. Du kan òg klaga til
+        <span data-contact-mail="1">e-post (krev JavaScript)</span>. Du kan òg klaga til
         <a href="https://www.datatilsynet.no" rel="noopener">Datatilsynet</a>.
       </p>
 
@@ -355,6 +355,19 @@
           }
         }
 
+        function fyllKontaktEpost(rot) {
+          var addr = ['a', 'o'].join('') + String.fromCharCode(64) + ['if', 'ix', '.', 'no'].join('');
+          var noder = (rot || document).querySelectorAll('[data-contact-mail]');
+          for (var i = 0; i < noder.length; i++) {
+            var a = document.createElement('a');
+            a.href = 'mailto:' + addr;
+            a.textContent = addr;
+            var st = noder[i].getAttribute('data-mail-style');
+            if (st) a.setAttribute('style', st);
+            noder[i].parentNode.replaceChild(a, noder[i]);
+          }
+        }
+
         function oppdaterSprak(erNn) {
           if (erNn) {
             if (tplNn.content && typeof shell.replaceChildren === 'function') {
@@ -367,6 +380,7 @@
             shell.innerHTML = nbHtml;
             document.documentElement.lang = 'nb';
           }
+          fyllKontaktEpost(shell);
         }
 
         oppdaterSprak(erNynorsk());

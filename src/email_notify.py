@@ -52,12 +52,9 @@ def _clean_reply_to(email):
     return kandidat
 
 
-DEFAULT_NOTIFY_TO = 'kontakt@example.invalid'
-
-
 def is_configured() -> bool:
     """True hvis både en provider og mottaker er satt."""
-    to = os.environ.get('FEEDBACK_NOTIFY_TO', DEFAULT_NOTIFY_TO).strip()
+    to = os.environ.get('FEEDBACK_NOTIFY_TO', '').strip()
     smtp = os.environ.get('SMTP_HOST') and os.environ.get('SMTP_USER') and os.environ.get('SMTP_PASS')
     provider = smtp or os.environ.get('RESEND_API_KEY') or os.environ.get('SMTP2GO_API_KEY')
     return bool(to and provider)
@@ -142,9 +139,9 @@ def _send_smtp2go(api_key, sender, to, subject, body, reply_to):
 def send_feedback_notification(case_no, fb_type, message, email='',
                                app_version='', device='') -> bool:
     """Send varsel om ny tilbakemelding til eier. Best effort, kaster aldri."""
-    to = os.environ.get('FEEDBACK_NOTIFY_TO', DEFAULT_NOTIFY_TO).strip()
+    to = os.environ.get('FEEDBACK_NOTIFY_TO', '').strip()
     if not to:
-        return False  # eksplisitt deaktivert med tom FEEDBACK_NOTIFY_TO
+        return False  # krev FEEDBACK_NOTIFY_TO i miljøet
 
     sender = os.environ.get('FEEDBACK_NOTIFY_FROM', to)
     subject = f"[Kryss] Ny tilbakemelding {_enkeltlinje(case_no)} ({_TYPE_LABEL.get(fb_type, _enkeltlinje(fb_type))})"
