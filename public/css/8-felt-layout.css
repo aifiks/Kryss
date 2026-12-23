@@ -447,9 +447,9 @@ body.layout-tommel.page-report .ao-nede-banner {
   height: 18px;
   padding: 0 4px;
   border-radius: 999px;
-  background: var(--felt-surface, #1e293b);
-  color: var(--felt-ink, #f8fafc);
-  border: 1.5px solid var(--accent);
+  background: #dc2626;
+  color: #ffffff;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
   font-size: 10px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -460,7 +460,8 @@ body.layout-tommel.page-report .ao-nede-banner {
   box-sizing: border-box;
 }
 .fellestur-banner.is-ended .fellestur-mini-count {
-  border-color: #ef4444;
+  background: #dc2626;
+  border-color: rgba(255, 255, 255, 0.9);
 }
 .fellestur-mini-count[hidden] {
   display: none;

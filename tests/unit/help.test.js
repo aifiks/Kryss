@@ -190,6 +190,8 @@ describe('Støtt Kryss (Vipps) i om.html og help.html', () => {
     expect(omHtml).toContain('Kryss byggjer vidare på open kjeldekode (MIT-lisens) frå');
     expect(omHtml).toContain('https://github.com/kjetil-salo/enkel-ao');
     expect(omHtml).toContain('Kjetil Salomonsen');
+    expect(omHtml).toContain('https://ao.efugl.no/');
+    expect(omHtml).toContain('mailto:k@vikebo.com');
 
     const normalizedOm = omHtml.replace(/\s+/g, ' ');
     expect(normalizedOm).toContain(
@@ -201,13 +203,24 @@ describe('Støtt Kryss (Vipps) i om.html og help.html', () => {
   it('viser diskret Vipps-linje og kopier-knapp under Om appen i både bokmål og nynorsk i help.html', () => {
     const [bokmalDel, nynorskDel] = helpHtml.split('<template id="help-card-nn">');
 
+    expect(bokmalDel).toContain('https://ao.efugl.no/');
+    expect(bokmalDel).toContain('mailto:k@vikebo.com');
     expect(bokmalDel).toContain('Spander en kaffe via Vipps <strong>99439149</strong>');
     expect(bokmalDel).toContain('data-vipps-copy="99439149">Kopier Vipps-nr.</button>');
     expect(bokmalDel.indexOf('class="vipps-line"')).toBeGreaterThan(bokmalDel.indexOf('<h2>Om appen</h2>'));
 
+    expect(nynorskDel).toContain('https://ao.efugl.no/');
+    expect(nynorskDel).toContain('mailto:k@vikebo.com');
     expect(nynorskDel).toContain('Spander ein kaffi via Vipps <strong>99439149</strong>');
     expect(nynorskDel).toContain('data-vipps-copy="99439149">Kopier Vipps-nr.</button>');
     expect(nynorskDel.indexOf('class="vipps-line"')).toBeGreaterThan(nynorskDel.indexOf('<h2>Om appen</h2>'));
+
+    const vilkarHtml = fs.readFileSync(path.join(ROOT, 'public/vilkar.html'), 'utf-8');
+    const [vilkarNb, vilkarNn] = vilkarHtml.split('<template id="vilkar-nn">');
+    expect(vilkarNb).toContain('https://ao.efugl.no/');
+    expect(vilkarNb).toContain('mailto:k@vikebo.com');
+    expect(vilkarNn).toContain('https://ao.efugl.no/');
+    expect(vilkarNn).toContain('mailto:k@vikebo.com');
   });
 
   it('kopierer Vipps-nummeret 99439149 og viser «Kopiert!» ved klikk i help.html (både bokmål og nynorsk)', async () => {
@@ -290,6 +303,27 @@ describe('Støtt Kryss (Vipps) i om.html og help.html', () => {
     if (fs.existsSync(fundingPath)) {
       expect(fs.readFileSync(fundingPath, 'utf-8')).not.toContain('99439149');
     }
+  });
+});
+
+describe('Fellestur-minimering i hjelp og stilsett', () => {
+  it('fjernar «Prøv han/den gjerne» og dokumenterer minimering med raudt talmerke i både bokmål og nynorsk', () => {
+    expect(helpHtml).not.toContain('Prøv den gjerne!');
+    expect(helpHtml).not.toContain('Prøv han gjerne!');
+
+    const [bokmalDel, nynorskDel] = helpHtml.split('<template id="help-card-nn">');
+    expect(bokmalDel).toContain('Minimer varselet over kartet:');
+    expect(bokmalDel).toContain('rødt tallmerke');
+    expect(nynorskDel).toContain('Minimer varselet over kartet:');
+    expect(nynorskDel).toContain('raudt talmerke');
+  });
+
+  it('gir talmerket for antal funn på minimert FT-knapp raud bakgrunn', () => {
+    const feltCss = fs.readFileSync(path.join(ROOT, 'public/css/8-felt-layout.css'), 'utf-8');
+    const match = feltCss.match(/\.fellestur-mini-count\s*\{([^}]*)\}/);
+    expect(match).not.toBeNull();
+    expect(match[1]).toContain('background: #dc2626;');
+    expect(match[1]).toContain('color: #ffffff;');
   });
 });
 

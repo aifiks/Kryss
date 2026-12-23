@@ -4,7 +4,7 @@ Ein offline-first norsk feltapp (PWA) for å registrera observasjonar og senda d
 
 **Live:** https://kryss.ifix.no
 
-> Byggjer på fri kjeldekode frå [Enkel-AO](https://github.com/kjetil-salo/enkel-ao) av Kjetil Salomonsen.
+> Byggjer på fri kjeldekode frå [Enkel-AO](https://github.com/kjetil-salo/enkel-ao) av Kjetil Salomonsen ([ao.efugl.no](https://ao.efugl.no/), <k@vikebo.com>).
 
 ## Hovudfunksjonar
 
@@ -76,4 +76,4 @@ Dette prosjektet er lisensiert under MIT-lisensen. Sjå [LICENSE](LICENSE) for d
 
 ---
 
-**Utvikla og drifta av Espen Bore Hollund** | Byggjer på [Enkel-AO](https://github.com/kjetil-salo/enkel-ao) av Kjetil Salomonsen | © 2026
+**Utvikla og drifta av Espen Bore Hollund** | Byggjer på [Enkel-AO](https://github.com/kjetil-salo/enkel-ao) av Kjetil Salomonsen ([ao.efugl.no](https://ao.efugl.no/), <k@vikebo.com>) | © 2026
