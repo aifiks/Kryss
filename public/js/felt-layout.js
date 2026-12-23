@@ -6264,6 +6264,37 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           );
         }
       });
+      body.querySelectorAll('a[href]').forEach((link) => {
+        link.addEventListener('click', (e) => {
+          const href = link.getAttribute('href');
+          if (
+            !href ||
+            e.defaultPrevented ||
+            (typeof e.button === 'number' && e.button !== 0) ||
+            e.metaKey ||
+            e.ctrlKey ||
+            e.shiftKey ||
+            e.altKey ||
+            link.target === '_blank'
+          ) {
+            return;
+          }
+          e.preventDefault();
+          closeSheet();
+          // La nettlesaren teikna utan menyside før navigasjon, slik at
+          // tilbake-skjermbiletet (bfcache) på Android ikkje blinkar med open meny.
+          const navigate = () => {
+            window.location.assign(href);
+          };
+          if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(() => {
+              requestAnimationFrame(navigate);
+            });
+          } else {
+            navigate();
+          }
+        });
+      });
       body.querySelector('#felt-m-transfer-overfor')?.addEventListener('click', () => {
         closeSheet();
         overforBtn?.click();

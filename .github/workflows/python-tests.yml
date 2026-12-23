@@ -13,9 +13,9 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: Install Python dependencies
@@ -27,11 +27,11 @@ jobs:
         run: |
           pytest --maxfail=3
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: '24'
       - name: Install Node dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
       - name: Run JS tests (vitest)
         run: npm test
 

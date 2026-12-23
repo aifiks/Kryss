@@ -4953,5 +4953,48 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
     expect(mainJs).toContain('varsleLokalitetValgt({ suppressAutoKb: true });');
     expect(arterJs).toContain('varsleLokalitetValgt({ suppressAutoKb: true });');
   });
+
+  it('lukkar menysida før navigasjon når brukaren trykkjer ei lenkje i menyen', () => {
+    const dom = buildReportDom();
+    document.body.classList.add('layout-tommel', 'page-report');
+    const api = initFeltLayout(
+      { observations: [], selectedSpeciesGroup: '8', groupLists: { activities: [] } },
+      dom,
+      { doCommit: vi.fn() }
+    );
+
+    const origRaf = globalThis.requestAnimationFrame;
+    const rafQueue = [];
+    globalThis.requestAnimationFrame = (cb) => {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    };
+
+    try {
+      const menuTab = document.querySelector('[data-felt-nav="menu"]');
+      const backdrop = document.querySelector('.felt-sheet-backdrop');
+
+      api.openMenuSheet({ forceOpen: true });
+      const omLink = document.querySelector('#felt-sheet-body a[href="/om.html"]');
+      expect(omLink).toBeTruthy();
+      expect(backdrop.hidden).toBe(false);
+
+      // Ctrl-klikk skal ikkje lukka menyen eller stoppa standard oppførsel
+      const ctrlEv = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ctrlKey: true });
+      omLink.dispatchEvent(ctrlEv);
+      expect(ctrlEv.defaultPrevented).toBe(false);
+      expect(backdrop.hidden).toBe(false);
+
+      // Vanleg klikk skal lukka menyen straks og venta animasjonsrammer før navigasjon
+      const clickEv = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+      omLink.dispatchEvent(clickEv);
+      expect(clickEv.defaultPrevented).toBe(true);
+      expect(backdrop.hidden).toBe(true);
+      expect(menuTab.classList.contains('is-active')).toBe(false);
+      expect(rafQueue.length).toBeGreaterThanOrEqual(1);
+    } finally {
+      globalThis.requestAnimationFrame = origRaf;
+    }
+  });
 });
 
