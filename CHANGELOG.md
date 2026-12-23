@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.39.1] - 2026-12-23
+### Retta
+- **Kart i oversikts- og offline-modus:** Fiksa oppstartsfeil på nedlastingsknappen når fullskjermkartet blir opna i oversikts- eller offline-modus.
+
 ## [0.39.0] - 2026-12-23
 ### Lagt til
 - **AO3 fyrst for automatisk overføring, talelæring og medobservatør-backup:** Overføring av arbeidsliste, synkronisering av talelæring og reservekopi av medobservatørar stadfestar no kontoen automatisk mot AO3 fyrst (med AO2 som reserve dersom AO3 er nede), og opprettar overføringssesjonen med ein gong etter innlogging på Profil-sida.

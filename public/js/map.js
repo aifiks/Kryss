@@ -661,7 +661,7 @@ function applyNetworkModeToMap({ force = false } = {}) {
   if (!force && nextMode === lastAppliedNetworkMode) return;
   lastAppliedNetworkMode = nextMode;
 
-  if (typeof abortActiveMapFetches === 'function') {
+  if (!isObservationsOverviewMode && typeof abortActiveMapFetches === 'function') {
     abortActiveMapFetches();
   }
   cancelAllPendingTileLoads();
@@ -2585,10 +2585,11 @@ function setTileDownloadProgressVisible(visible, text = t('map.offline.downloadi
 /** Offline-modus: gjer nedlastingsknappen grå (men trykkbar, så me kan forklara kvifor). */
 function updateDownloadButtonOfflineState() {
   const blocked = isOfflineMode();
-  if (downloadOfflineBtn) {
-    downloadOfflineBtn.classList.toggle('is-offline-blocked', blocked);
-    downloadOfflineBtn.setAttribute('aria-disabled', blocked ? 'true' : 'false');
-    downloadOfflineBtn.title = blocked ? t('map.offline.download_blocked') : t('map.offline_download_this');
+  const btn = document.getElementById('download-offline-area-btn');
+  if (btn) {
+    btn.classList.toggle('is-offline-blocked', blocked);
+    btn.setAttribute('aria-disabled', blocked ? 'true' : 'false');
+    btn.title = blocked ? t('map.offline.download_blocked') : t('map.offline_download_this');
   }
 }
 updateDownloadButtonOfflineState();

@@ -16,6 +16,7 @@ sys.path.insert(0, REPO_ROOT)
 _TMP_DB = os.path.join(tempfile.mkdtemp(), 'medobs_test.db')
 os.environ['DB_PATH'] = _TMP_DB
 
+import server  # noqa: E402
 from src import medobs_store  # noqa: E402
 from server import Handler  # noqa: E402
 

@@ -171,6 +171,7 @@ def test_handle_ao_sites_search_live_mode_runs_in_parallel(monkeypatch):
         barrier.wait()
         return set(), None, False
 
+    monkeypatch.setattr(api_handlers, '_ensure_auth', lambda *args, **kwargs: ('ck', None, None))
     monkeypatch.setattr(api_handlers, '_fetch_public_sites', fake_public)
     monkeypatch.setattr(api_handlers, '_fetch_private_site_ids', fake_private)
     monkeypatch.setattr(api_handlers, '_normalize_site', lambda item, pids: _make_site(item['Id'], name=item['Name']))
