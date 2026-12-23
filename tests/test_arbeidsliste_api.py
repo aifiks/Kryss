@@ -305,7 +305,13 @@ def test_trekk_ut_ao3_brukar_validerer_user_id_og_alias():
         {'type': 'preferred_username', 'value': 'Kari'},
     ]
     assert arbeidsliste_auth._trekk_ut_ao3_brukar(krav) == ('ao:12345', 'Kari', 'kari@example.org')
+    uri_krav = [
+        {'type': 'user_id', 'value': '99'},
+        {'type': 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress', 'value': 'ola@example.org'},
+    ]
+    assert arbeidsliste_auth._trekk_ut_ao3_brukar(uri_krav) == ('ao:99', 'ola@example.org', 'ola@example.org')
     assert arbeidsliste_auth._trekk_ut_ao3_brukar([{'type': 'user_id', 'value': '17'}]) == ('ao:17', 'AO #17', None)
     assert arbeidsliste_auth._trekk_ut_ao3_brukar([{'type': 'user_id', 'value': '0'}]) is None
     assert arbeidsliste_auth._trekk_ut_ao3_brukar([{'type': 'email', 'value': 'x@y.no'}]) is None
+
 

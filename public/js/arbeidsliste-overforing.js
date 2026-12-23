@@ -127,6 +127,12 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
     oppdaterKnapper();
   }
 
+  function visningsAlias(s) {
+    const alias = (s?.alias || '').trim();
+    if (alias && !/^AO #\d+$/.test(alias)) return alias;
+    return kontoKontekst().brukernavn || alias;
+  }
+
   function oppdaterKnapper() {
     loggInn.hidden = !aktivPaServer || Boolean(sesjon);
     lagre.hidden = !aktivPaServer || !sesjon || vilHente;
@@ -135,7 +141,7 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
     taInn.hidden = !aktivPaServer || !sesjon || !vistKopi;
     for (const knapp of handlinger) knapp.disabled = Boolean(jobb);
     info.textContent = sesjon ? oppsummer(kopi) : '';
-    kontoInfo.textContent = sesjon ? t('transfer.ao_account', { alias: sesjon.alias }) : '';
+    kontoInfo.textContent = sesjon ? t('transfer.ao_account', { alias: visningsAlias(sesjon) }) : '';
   }
 
   function oppdaterLokalt() {
@@ -351,7 +357,7 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
         const ok = await showConfirmDialog({
           id: 'transfer-replace-dialog',
           title: t('transfer.replace_title'),
-          message: t('transfer.confirm_replace', { time: tidspunkt(kopi.lagretTs), alias: sesjon.alias }),
+          message: t('transfer.confirm_replace', { time: tidspunkt(kopi.lagretTs), alias: visningsAlias(sesjon) }),
           cancelText: t('common.cancel'),
           confirmText: t('transfer.replace_btn'),
           danger: true,

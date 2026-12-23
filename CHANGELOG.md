@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.39.2] - 2026-12-23
+### Retta
+- **AO-konto i Overfør arbeidslista:** Viser no e-postadresse eller alias i staden for `AO #<tal>` ved AO3-innlogging, både frå AO3-krav og frå lagra innloggingsnamn.
+
 ## [0.39.1] - 2026-12-23
 ### Retta
 - **Kart i oversikts- og offline-modus:** Fiksa oppstartsfeil på nedlastingsknappen når fullskjermkartet blir opna i oversikts- eller offline-modus.

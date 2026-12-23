@@ -87,28 +87,45 @@ def _trekk_ut_ao3_brukar(krav):
             continue
         k = felt.get('type')
         v = felt.get('value')
-        if isinstance(k, str) and v is not None and k not in identitet:
-            identitet[k] = str(v).strip()
+        if not isinstance(k, str) or v is None:
+            continue
+        verdi = str(v).strip()
+        if not verdi:
+            continue
+        if k not in identitet:
+            identitet[k] = verdi
+        # ASP.NET Core / IdentityServer sender ofte fulle XML-URI-ar som
+        # `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress`.
+        kort = k.rsplit('/', 1)[-1].lower()
+        if kort and kort not in identitet:
+            identitet[kort] = verdi
 
     uid = identitet.get('user_id', '')
     if not re.fullmatch(r'[1-9][0-9]{0,19}', uid):
         return None
 
     epost = None
-    for nokkel in ('email', 'upn', 'preferred_username', 'name'):
+    for nokkel in ('email', 'emailaddress', 'upn', 'preferred_username', 'username', 'name'):
         kandidat = identitet.get(nokkel, '')
         if kandidat and '@' in kandidat and len(kandidat) <= 200:
             epost = kandidat
             break
 
     fullt_namn = ' '.join(
-        del_ for del_ in (identitet.get('given_name', ''), identitet.get('family_name', '')) if del_
+        del_ for del_ in (
+            identitet.get('given_name') or identitet.get('givenname') or '',
+            identitet.get('family_name') or identitet.get('surname') or '',
+        ) if del_
     ).strip()
     alias = ''
     for kandidat in (
+        identitet.get('user_alias', ''),
+        identitet.get('alias', ''),
         identitet.get('preferred_username', ''),
         identitet.get('user_name', ''),
+        identitet.get('username', ''),
         identitet.get('name', ''),
+        identitet.get('full_name', ''),
         fullt_namn,
         epost or '',
     ):
