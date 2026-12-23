@@ -691,6 +691,7 @@ _MAX_BODY_PER_PATH = {
     '/api/ao-meldingsvakt-status': 4 * 1024,
     _ARBEIDSLISTE_API: arbeidsliste_store.MAKS_BODY_BYTES + 1024,
     _ARBEIDSLISTE_API + '/innlogging': 4096,
+    _ARBEIDSLISTE_API + '/sesjon': 8192,
     _ARBEIDSLISTE_API + '/slett': 1024,
     _ARBEIDSLISTE_API + '/logg-ut': 1024,
     _TALE_TEKSTPAR_API + '/sync': tale_tekstpar_store.MAX_BODY_BYTES,
@@ -2878,7 +2879,7 @@ class Handler(SimpleHTTPRequestHandler):
                 'For mange førespurnader. Prøv igjen seinare.', 'rate_limited', status=429
             )
             return
-        kapasitet = _arbeidsliste_innlogginger if handling == '/innlogging' else _arbeidsliste_overforinger
+        kapasitet = _arbeidsliste_innlogginger if handling in ('/innlogging', '/sesjon') else _arbeidsliste_overforinger
         if not kapasitet.acquire(blocking=False):
             self._send_arbeidsliste_feil(
                 'Overføring er oppteken. Prøv igjen om litt.', 'busy', status=503
@@ -2941,6 +2942,9 @@ class Handler(SimpleHTTPRequestHandler):
     def _arbeidsliste_svar(self, handling, lengde):
         if handling == '/innlogging' and lengde is not None:
             self._arbeidsliste_innlogging(lengde)
+            return
+        if handling == '/sesjon' and lengde is not None:
+            self._arbeidsliste_sesjon_fra_ao(lengde)
             return
         auth = self.headers.get('Authorization', '')
         token = auth.removeprefix('Bearer ') if auth.startswith('Bearer ') else None
@@ -3023,6 +3027,41 @@ class Handler(SimpleHTTPRequestHandler):
         eier, alias = konto
         sesjon = _arbeidsliste_lager.opprett_sesjon(eier)
         self._send_json({'sesjon': {**sesjon, 'alias': alias}})
+
+    def _arbeidsliste_sesjon_fra_ao(self, lengde):
+        """Lag ny overføringssesjon frå gyldig eksisterande AO2-innlogging (verifisert mot AO)."""
+        if not _rate_ok(_ao_login_hits, self._client_ip(), AO_LOGIN_MAX_PER_WINDOW, AO_LOGIN_WINDOW_SEC):
+            self._send_arbeidsliste_feil(
+                'For mange innloggingsforsøk. Prøv igjen seinare.', 'login_rate_limited', status=429
+            )
+            return
+        data = self._arbeidsliste_body(lengde)
+        login_token = str(data.get('loginToken') or self.headers.get('X-AO-Login-Token') or '').strip()
+        auth_cookie = str(data.get('authCookie') or self.headers.get('X-AO-Auth-Cookie') or '').strip()
+        if not login_token or not auth_cookie:
+            self._send_arbeidsliste_feil(
+                'Logg inn for å overføra arbeidslista.', 'login_required', status=401
+            )
+            return
+
+        def _hent(ac):
+            konto = hent_ao_konto(ac)
+            return {'konto': konto} if konto is not None else {'needsLogin': True}
+
+        res, ny_cookie, nytt_token = self._med_ao_fornyelse(login_token, auth_cookie, _hent)
+        konto = res.get('konto') if isinstance(res, dict) else None
+        if konto is None:
+            self._send_arbeidsliste_feil(
+                'Kunne ikkje stadfesta eksisterande AO-sesjon. Stadfest AO-kontoen med passord.',
+                'login_required',
+                status=401,
+            )
+            return
+
+        eier, alias = konto
+        sesjon = _arbeidsliste_lager.opprett_sesjon(eier)
+        svar = {'sesjon': {**sesjon, 'alias': alias}}
+        self._send_json(self._legg_til_fornyelse(svar, ny_cookie, nytt_token))
 
     def _send_tale_tekstpar_feil(self, melding, kode=None, *, status=400, params=None, extra_headers=None):
         svar = {'error': melding}

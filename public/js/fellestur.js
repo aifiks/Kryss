@@ -18,7 +18,7 @@ import { loadObservations, saveObservations, loadAllowUnknownCount, speciesDispl
 import { berikArterMedNynorsk } from './species_offline.js';
 import { resolveVisitIdForNewObservation } from './visits.js';
 import { hentAktivFellestur, settAktivFellestur, forlatFellestur, hentMittNavn, settMittNavn } from './fellestur-client.js';
-import { showToast } from './ui.js';
+import { showToast, showConfirmDialog } from './ui.js';
 import { attachAoObserverAutocomplete } from './ao-observer-autocomplete.js';
 import { t, applyTranslations } from './i18n.js';
 
@@ -393,8 +393,16 @@ function renderAktivTur() {
 
   document.getElementById('btn-oppdater-na').addEventListener('click', () => oppdaterFraServer(true));
   document.getElementById('btn-send-ao').addEventListener('click', sendTilArbeidsliste);
-  document.getElementById('btn-forlat').addEventListener('click', () => {
-    if (!confirm(t('fellestur.confirm_leave'))) return;
+  document.getElementById('btn-forlat').addEventListener('click', async () => {
+    const ok = await showConfirmDialog({
+      id: 'fellestur-leave-dialog',
+      title: t('fellestur.leave_title'),
+      message: t('fellestur.confirm_leave'),
+      cancelText: t('common.cancel'),
+      confirmText: t('fellestur.leave_confirm_btn'),
+      danger: true,
+    });
+    if (!ok) return;
     forlatFellestur();
     stopPolling();
     const url = new URL(location.origin + '/fellestur.html');
@@ -554,7 +562,15 @@ function renderObsListe() {
   listeEl.querySelectorAll('[data-slett-id]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const id = btn.dataset.slettId;
-      if (!confirm(t('fellestur.confirm_delete'))) return;
+      const ok = await showConfirmDialog({
+        id: 'fellestur-delete-dialog',
+        title: t('fellestur.delete_dialog_title'),
+        message: t('fellestur.confirm_delete'),
+        cancelText: t('common.cancel'),
+        confirmText: t('fellestur.delete_confirm_btn'),
+        danger: true,
+      });
+      if (!ok) return;
       try {
         const { ok, data } = await apiPost('/api/fellestur-sync', { kode: state.kode, deletes: [id] });
         if (ok && data.ok) {
@@ -684,7 +700,14 @@ async function sendTilArbeidsliste() {
     alert(t('fellestur.err_login_required'));
     return;
   }
-  if (!confirm(t('fellestur.confirm_fetch', { n: tur.observasjoner.length }))) {
+  const okFetch = await showConfirmDialog({
+    id: 'fellestur-fetch-dialog',
+    title: t('fellestur.fetch_title'),
+    message: t('fellestur.confirm_fetch', { n: tur.observasjoner.length }),
+    cancelText: t('common.cancel'),
+    confirmText: t('fellestur.fetch_confirm_btn'),
+  });
+  if (!okFetch) {
     return;
   }
 
@@ -738,7 +761,14 @@ async function sendTilArbeidsliste() {
     return;
   }
 
-  if (confirm(t('fellestur.confirm_go_to_list'))) {
+  const goToList = await showConfirmDialog({
+    id: 'fellestur-goto-list-dialog',
+    title: t('fellestur.go_to_list_title'),
+    message: t('fellestur.confirm_go_to_list'),
+    cancelText: t('fellestur.stay_here_btn'),
+    confirmText: t('fellestur.go_to_list_btn'),
+  });
+  if (goToList) {
     location.href = '/';
   }
 }

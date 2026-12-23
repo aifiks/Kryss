@@ -1,5 +1,30 @@
 # Endringslogg – Kryss
 
+## [0.38.0] - 2026-12-22
+### Lagt til
+- **Eigne stadfestingsdialogar:** Erstatta nettlesaren sine native confirm()-vindauge med ein felles app-dialog i Kryss-designet med Avbryt til venstre og tydeleg handlingsknapp til høgre, i tillegg til trevalsdialog når du trykkjer Forlat på rapporteringssida.
+- **Minimerbart fellestur-banner:** Meldinga øvst under fellestur kan no minimerast til ei tynn fargestripe med ein kompakt FT-knapp øvst til venstre på kartet, med talmerke for tal observasjonar, raud farge når turen er avslutta og automatisk opning ved nytt avslutta-varsel.
+### Endra
+- **Forlat fellestur på rapporteringssida:** Vala «Kopier og forlat», «Forlat utan kopi» og «Avbryt» ligg no samla i eitt ryddig vindauge med store tommelknappar.
+
+## [0.37.0] - 2026-12-22
+### Lagt til
+- **Avsluttingsstadfesting på Android:** Når du trykkjer tilbakeknappen på telefonen på rapporteringsbiletet, kjem det opp eit pop-up-vindu som spør om du ønskjer å avslutta appen, med påminning om at observasjonane uansett ligg trygt lagra på telefonen til neste gong.
+
+## [0.36.0] - 2026-12-22
+### Lagt til
+- **Hjelpesida:** Lagt til leseframdrift, seksjonsindikator med hopp til innhaldslista og knappane «Topp» og «Botn» nedst.
+- **Listeoverføring:** Automatisk innlogging med eksisterande AO2-sesjon når du opnar «Overfør arbeidslista», slik at du slepp ekstra passordstadfesting.
+### Endra
+- **Overfør arbeidslista-dialog:** Fjerna «Logg inn»-knappen og topplenka «Lat att», og plassert «Avbryt» nede til høgre ved sida av «Stadfest AO-konto».
+- **Tilbakemelding og Om:** Endra tilbake-lenkja på tilbakemeldingssida til «Attende til rapportering» og fjerna «Opna Kryss»-knappane på Om-sida.
+### Retta
+- **Attende-navigasjon:** Attende-knappen på undersider (t.d. snøggknappar, Varsel og Tilbakemelding) går no tilbake til førre skjermbilete i staden for alltid til rapportering.
+
+## [0.35.4] - 2026-12-22
+### Endra
+- **Innstillingar:** Rydda opp i innstillingssida med fem tydelege grupper, snarvegsrad øvst, klikkbare lenkjerader og samanleggbare underseksjonar for offline taleattkjenning og sjølvlærande talegjenkjenning.
+
 ## [0.35.3] - 2026-12-23
 ### Endra
 - **Tidlegare sende – botntekstlenkje:** Endra lenkja til «Mine sider hjå Artsobservasjoner» til `https://mobil.artsobservasjoner.no/my-page`.

@@ -1,5 +1,6 @@
 import { isOfflineMode } from './offline-db.js';
 import { t, getLanguage, getDictionary } from './i18n.js';
+import { showConfirmDialog } from './ui.js';
 import { hentAktivFellestur } from './fellestur-client.js';
 import {
   lesArbeidslisteForOverforing, lesPrivatArbeidsliste, speciesDisplayName,
@@ -102,7 +103,7 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
   const info = document.getElementById('arbeidsliste-info');
   const kontoInfo = document.getElementById('arbeidsliste-konto');
   const loggInn = document.getElementById('arbeidsliste-logg-inn');
-  const innstillinger = document.getElementById('arbeidsliste-innstillinger');
+  const avbryt = document.getElementById('arbeidsliste-avbryt');
   const lagre = document.getElementById('arbeidsliste-lagre');
   const forhåndsvis = document.getElementById('arbeidsliste-forhandsvis');
   const slett = document.getElementById('arbeidsliste-slett');
@@ -128,7 +129,6 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
 
   function oppdaterKnapper() {
     loggInn.hidden = !aktivPaServer || Boolean(sesjon);
-    innstillinger.hidden = !aktivPaServer || Boolean(sesjon);
     lagre.hidden = !aktivPaServer || !sesjon || vilHente;
     forhåndsvis.hidden = !aktivPaServer || !sesjon || !kopi || Boolean(vistKopi);
     slett.hidden = !aktivPaServer || !sesjon || !kopi;
@@ -221,6 +221,40 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
     visKopi(await api('/innhold', signal, { id: kopi.id }));
   }
 
+  function lesLagredeAoTokens() {
+    try {
+      const raw = JSON.parse(localStorage.getItem('ao_tokens') || 'null');
+      return raw && typeof raw === 'object' ? raw : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function forsokAutomatiskSesjon(signal) {
+    const tokens = lesLagredeAoTokens();
+    const konto = kontoKontekst();
+    if (!tokens?.loginToken || !tokens?.authCookie || !konto.brukernavn) return null;
+    try {
+      const body = JSON.stringify({
+        loginToken: tokens.loginToken,
+        authCookie: tokens.authCookie,
+      });
+      const data = await api('/sesjon', signal, { medSesjon: false, body });
+      if (!data?.sesjon || !sammeKontoKontekst(konto)) return null;
+      if (data.refreshedAuthCookie || data.refreshedLoginToken) {
+        const oppdatert = { ...tokens };
+        if (data.refreshedAuthCookie) oppdatert.authCookie = data.refreshedAuthCookie;
+        if (data.refreshedLoginToken) oppdatert.loginToken = data.refreshedLoginToken;
+        try { localStorage.setItem('ao_tokens', JSON.stringify(oppdatert)); } catch { /* ignorer */ }
+      }
+      if (!lagreOverforingssesjon(data.sesjon, konto)) return null;
+      return lesOverforingssesjon();
+    } catch (feil) {
+      if (signal.aborted || feil?.name === 'AbortError') throw feil;
+      return null;
+    }
+  }
+
   function visDialog(hente) {
     vilHente = hente;
     sesjon = lesOverforingssesjon();
@@ -234,11 +268,19 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
         status.textContent = t('transfer.unavailable');
         return;
       }
+      if (!sesjon) {
+        sesjon = await forsokAutomatiskSesjon(signal);
+      }
       if (sesjon) {
         await lastMetadata(signal);
         if (vilHente) await lastForhandsvisning(signal);
+        status.textContent = '';
+        return;
       }
-      status.textContent = sesjon ? '' : t('transfer.login_both_devices');
+      const konto = kontoKontekst();
+      status.textContent = konto.brukernavn
+        ? t('transfer.login_both_devices')
+        : t('transfer.err_login_settings_first');
     });
   }
 
@@ -295,9 +337,19 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
       kilde: matchMedia('(pointer: coarse)').matches ? t('transfer.device_mobile') : t('transfer.device_desktop'), erstatter: kopi?.id ?? null };
     const grunnlag = JSON.stringify(pakke);
     if (!forsok || forsok.grunnlag !== grunnlag) {
-      if (kopi && !confirm(t('transfer.confirm_replace', { time: tidspunkt(kopi.lagretTs), alias: sesjon.alias }))) {
-        status.textContent = '';
-        return;
+      if (kopi) {
+        const ok = await showConfirmDialog({
+          id: 'transfer-replace-dialog',
+          title: t('transfer.replace_title'),
+          message: t('transfer.confirm_replace', { time: tidspunkt(kopi.lagretTs), alias: sesjon.alias }),
+          cancelText: t('common.cancel'),
+          confirmText: t('transfer.replace_btn'),
+          danger: true,
+        });
+        if (!ok) {
+          status.textContent = '';
+          return;
+        }
       }
       forsok = { grunnlag, id: crypto.randomUUID() };
     }
@@ -339,7 +391,19 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
     status.textContent = '';
   }));
   slett.addEventListener('click', () => brukNett(t('transfer.deleting_copy'), async (signal) => {
-    if (!kopi || !confirm(t('transfer.confirm_delete'))) {
+    if (!kopi) {
+      status.textContent = '';
+      return;
+    }
+    const okDelete = await showConfirmDialog({
+      id: 'transfer-delete-dialog',
+      title: t('transfer.delete_title'),
+      message: t('transfer.confirm_delete'),
+      cancelText: t('common.cancel'),
+      confirmText: t('transfer.delete_btn'),
+      danger: true,
+    });
+    if (!okDelete) {
       status.textContent = '';
       return;
     }
@@ -405,6 +469,7 @@ export function initArbeidslisteOverforing({ synligeFunn, listeEndret, varsle, s
     visKopi();
     if (dialog.open) dialog.close();
   }
+  if (avbryt) avbryt.addEventListener('click', stengDialog);
   dialog.addEventListener('close', () => { if (!dialog.open) stengDialog(); });
   window.addEventListener(KONTOKONTEKST_ENDRET, stengDialog);
   window.addEventListener('storage', (event) => {

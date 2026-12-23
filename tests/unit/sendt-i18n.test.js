@@ -193,6 +193,11 @@ describe('sendt-handlinger.js — nynorsk artsnavn og UI-tekst', () => {
 
     document.querySelector('#gm-utfor').click();
     await vi.waitFor(() => {
+      const okBtn = document.getElementById('sendt-danger-confirm-dialog-ok-btn');
+      expect(okBtn).not.toBeNull();
+    });
+    document.getElementById('sendt-danger-confirm-dialog-ok-btn').click();
+    await vi.waitFor(() => {
       expect(document.querySelector('#gm-resultater li')).not.toBeNull();
     });
     expect(document.querySelector('#gm-resultater li').textContent).toContain('3 lauvsongar');

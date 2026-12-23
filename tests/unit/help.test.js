@@ -145,18 +145,17 @@ describe('Innloggingsmerke i toppheader og lenkje på Tidlegare sende', () => {
     expect(nnLine).not.toContain('/settings.html');
   });
 
-  it('brukar Logg inn (/profil.html) og Stadfest/Bekreft AO-konto i arbeidsliste-dialogen og help.html', () => {
+  it('brukar Stadfest/Bekreft AO-konto og Avbryt (utan Logg inn-knapp) i arbeidsliste-dialogen og help.html', () => {
     const indexHtml = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf-8');
     const arterHtml = fs.readFileSync(path.join(ROOT, 'public/arter.html'), 'utf-8');
     for (const html of [indexHtml, arterHtml]) {
-      expect(html).toContain('id="arbeidsliste-innstillinger" href="/profil.html" data-i18n="index.arbeidsliste.logg_inn_side"');
       expect(html).toContain('id="arbeidsliste-logg-inn" data-i18n="index.arbeidsliste.logg_inn"');
-      expect(html).not.toContain('id="arbeidsliste-innstillinger" href="/settings.html"');
+      expect(html).toContain('id="arbeidsliste-avbryt" data-i18n="common.cancel"');
+      expect(html).not.toContain('id="arbeidsliste-innstillinger"');
+      expect(html).not.toContain('value="lukk" data-i18n="common.close"');
     }
     expect(nbJs).toContain("'index.arbeidsliste.logg_inn': 'Bekreft AO-konto'");
     expect(nnJs).toContain("'index.arbeidsliste.logg_inn': 'Stadfest AO-konto'");
-    expect(nbJs).toContain("'index.arbeidsliste.logg_inn_side': 'Logg inn'");
-    expect(nnJs).toContain("'index.arbeidsliste.logg_inn_side': 'Logg inn'");
     expect(nnJs).toContain("'transfer.server_invalid_observation_fields': 'Observasjon {n} har felt som ikkje kan overførast.'");
 
     const [bokmalDel, nynorskDel] = helpHtml.split('<template id="help-card-nn">');
@@ -168,14 +167,13 @@ describe('Innloggingsmerke i toppheader og lenkje på Tidlegare sende', () => {
 describe('Støtt Kryss (Vipps) i om.html og help.html', () => {
   const omHtml = fs.readFileSync(path.join(ROOT, 'public/om.html'), 'utf-8');
 
-  it('viser diskret Støtt Kryss-kort under Kreditering og kjeldekode før Opna Kryss i om.html utan å endra krediteringa', () => {
+  it('viser diskret Støtt Kryss-kort under Kreditering og kjeldekode i om.html utan Opna Kryss-knappar', () => {
     const kreditIdx = omHtml.indexOf('<h3>Kreditering og kjeldekode</h3>');
     const stottIdx = omHtml.indexOf('<h3 id="stott-kryss-heading">Støtt Kryss</h3>');
-    const sisteCtaIdx = omHtml.lastIndexOf('<a class="cta" href="/">Opna Kryss</a>');
 
     expect(kreditIdx).toBeGreaterThan(-1);
     expect(stottIdx).toBeGreaterThan(kreditIdx);
-    expect(sisteCtaIdx).toBeGreaterThan(stottIdx);
+    expect(omHtml).not.toContain('<a class="cta" href="/">Opna Kryss</a>');
 
     expect(omHtml).toContain('Kryss byggjer vidare på open kjeldekode (MIT-lisens) frå');
     expect(omHtml).toContain('https://github.com/kjetil-salo/enkel-ao');

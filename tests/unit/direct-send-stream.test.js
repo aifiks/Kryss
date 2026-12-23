@@ -277,7 +277,12 @@ describe('SSE Stream Parsing og Error in input stream resiliens', () => {
       await handleDirectSend(observations, dom, callbacks);
       vi.advanceTimersByTime(1500);
 
-      expect(window.confirm).toHaveBeenCalledWith('Sending vellukka! Vil du tøma observasjonslista?');
+      const dialog = document.getElementById('export-clear-after-send-dialog');
+      expect(dialog).not.toBeNull();
+      expect(dialog.textContent).toContain('Sending vellukka! Vil du tøma observasjonslista?');
+      document.getElementById('export-clear-after-send-dialog-cancel-btn').click();
+      await Promise.resolve();
+      await Promise.resolve();
       expect(observations.length).toBe(1);
     });
 
@@ -309,7 +314,6 @@ describe('SSE Stream Parsing og Error in input stream resiliens', () => {
         },
       };
 
-      vi.stubGlobal('confirm', vi.fn(() => true));
       vi.stubGlobal('fetch', vi.fn(async (url) => {
         if (url === '/api/ao-login') return { ok: true, json: async () => ({ success: true }) };
         if (url === '/api/ao-import-stream') return { ok: true, status: 200, body: mockStream };
@@ -320,7 +324,12 @@ describe('SSE Stream Parsing og Error in input stream resiliens', () => {
       if (endret) lagret.push({ species: { taxonName: 'Tjeld' }, count: 2 });
       vi.advanceTimersByTime(1500);
 
-      expect(window.confirm).toHaveBeenCalledWith('Sending vellukka! Vil du tøma observasjonslista?');
+      const dialog = document.getElementById('export-clear-after-send-dialog');
+      expect(dialog).not.toBeNull();
+      expect(dialog.textContent).toContain('Sending vellukka! Vil du tøma observasjonslista?');
+      document.getElementById('export-clear-after-send-dialog-ok-btn').click();
+      await Promise.resolve();
+      await Promise.resolve();
       expect(observations.length).toBe(endret ? 1 : 0);
       if (endret) expect(lagret.at(-1).species.taxonName).toBe('Tjeld');
     });

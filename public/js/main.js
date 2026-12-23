@@ -20,7 +20,7 @@ import { logPageView, loadActivities, fetchAoSites, ensureAoPrivateSites, getCac
 // sjekklisten i CLAUDE.md. Bump SAMTIDIG som index.html sin egen ?v=-tag for
 // main.js, hver gang storage.js får en ny eksport main.js begynner å bruke.
 import { loadObservations, saveObservations, loadAoSearchRadius, saveAoSearchRadius, loadLocationSortMode, saveLocationSortMode, loadAoDirectAutoClear, saveAoDirectAutoClear, saveLastKnownPosition, loadLastKnownPosition, saveCurrentPlace, loadCurrentPlace, clearCurrentPlace, isCurrentPlaceCleared, activityDisplayName, speciesDisplayName, isNynorsk, lesArbeidslisteForOverforing, loadAllowUnknownCount, leggTilMedobservatorer, loadActivityPills, saveActivityPills } from './storage.js';
-import { setStatus, setLocationStatus, showToast, showOfflineNotAvailableDialog, showNoticeDialog, haversine, MODE_SPLASH_DURATION_MS } from './ui.js';
+import { setStatus, setLocationStatus, showToast, showOfflineNotAvailableDialog, showNoticeDialog, showConfirmDialog, showChoiceDialog, initAndroidExitConfirm, haversine, MODE_SPLASH_DURATION_MS } from './ui.js';
 import { t, applyTranslations } from './i18n.js';
 import { DEFAULT_MAP_CENTER, setAoSiteSuggestions, initLocation, openMap, openMapPage, updateCreateSiteBtnVisibility, initCreateSite } from './location.js';
 // Versjonert import: observations.js sitt eget innhold (ikke bare hvilke
@@ -450,6 +450,7 @@ function doRenderObservations() {
   // Lista kan ha endret besøket vi etterregistrerer i (låst, tømt, nye tider)
   oppdaterEtterregMerke();
   oppdaterListeTeller();
+  updateFellesturMiniCount();
   oppdaterSendTomHint();
   oppdaterOverforingsknapper?.();
   syncAo3PendingConfirmBanner(appState.observations, dom, { ...callbacks, showToast });
@@ -609,21 +610,52 @@ function commitFromActivity() {
 let fellesturAvsluttetAv = null;
 let fellesturAvsluttetTs = null;
 
+const FELLESTUR_BANNER_MIN_KEY = 'fellestur_banner_minimized';
+
+function lesFellesturBannerMinimert() {
+  try { return localStorage.getItem(FELLESTUR_BANNER_MIN_KEY) === '1'; } catch { return false; }
+}
+
+function lagreFellesturBannerMinimert(minimert) {
+  try {
+    if (minimert) localStorage.setItem(FELLESTUR_BANNER_MIN_KEY, '1');
+    else localStorage.removeItem(FELLESTUR_BANNER_MIN_KEY);
+  } catch { /* ignorer */ }
+}
+
+function updateFellesturMiniCount() {
+  const countEl = document.getElementById('fellestur-mini-count');
+  if (!countEl) return;
+  const n = Array.isArray(appState.observations) ? appState.observations.length : 0;
+  countEl.hidden = n <= 0;
+  countEl.textContent = n > 99 ? '99+' : String(n);
+}
+
 function updateFellesturBanner() {
   const banner = document.getElementById('fellestur-banner');
   const varselEl = document.getElementById('fellestur-avsluttet-varsel');
+  const miniBtn = document.getElementById('fellestur-mini-btn');
   const fellestur = hentAktivFellestur();
   const avsluttet = !!(fellestur && fellesturAvsluttetAv);
+  const minimert = !!(fellestur && lesFellesturBannerMinimert());
   if (banner) {
     banner.style.display = fellestur ? 'flex' : 'none';
+    banner.classList.toggle('is-ended', avsluttet);
+    banner.classList.toggle('is-minimized', minimert);
     if (fellestur) {
+      const navn = fellestur.navn || fellestur.kode;
       const navnEl = document.getElementById('fellestur-banner-navn');
-      if (navnEl) navnEl.textContent = fellestur.navn || fellestur.kode;
+      if (navnEl) navnEl.textContent = navn;
+      if (miniBtn) {
+        const label = t('index.fellestur_banner.expand_title', { name: navn });
+        miniBtn.setAttribute('aria-label', label);
+        miniBtn.setAttribute('title', label);
+        miniBtn.hidden = !minimert;
+      }
+    } else if (miniBtn) {
+      miniBtn.hidden = true;
     }
-    // Bytt banneret til rød varselfarge når turen er avsluttet — skal ikke
-    // kunne blandes med den vanlige, rolige «du er på fellestur»-fargen.
-    banner.style.background = avsluttet ? 'rgba(239,68,68,0.15)' : 'var(--accent-soft)';
-    banner.style.borderColor = avsluttet ? '#ef4444' : 'var(--accent)';
+    updateFellesturMiniCount();
   }
   if (varselEl) {
     if (avsluttet) {
@@ -686,17 +718,28 @@ function kopierFellesturSpeilTilPrivatListeOgForlat() {
 
 /**
  * Forlat fellesturen på denne enheten. Spør først om den delte lista skal
- * kopieres inn i den private arbeidslista.
+ * kopieres inn i den private arbeidslista, forlates uten kopi, eller avbrytes.
  */
-function forlatFellesturMedValg() {
-  const kopier = confirm('Vil du kopiere fellestur-lista inn i din egen lokale liste før du forlater?');
+async function forlatFellesturMedValg() {
+  const valg = await showChoiceDialog({
+    id: 'fellestur-leave-report-dialog',
+    title: t('index.fellestur_banner.leave_title'),
+    message: t('index.fellestur_banner.leave_body'),
+    choices: [
+      { value: 'copy', label: t('index.fellestur_banner.copy_and_leave'), variant: 'primary' },
+      { value: 'leave', label: t('index.fellestur_banner.leave_without_copy'), variant: 'danger' },
+      { value: 'cancel', label: t('common.cancel'), variant: 'cancel' },
+    ],
+  });
+  if (valg !== 'copy' && valg !== 'leave') return;
 
-  if (kopier) {
+  if (valg === 'copy') {
     kopierFellesturSpeilTilPrivatListeOgForlat();
   } else {
     forlatFellestur();
   }
 
+  lagreFellesturBannerMinimert(false);
   fellesturAvsluttetAv = null;
   fellesturAvsluttetTs = null;
   stopFellesturPolling();
@@ -709,6 +752,20 @@ function setupFellesturBanner() {
   const forlatBtn = document.getElementById('fellestur-forlat-btn');
   if (forlatBtn) {
     forlatBtn.addEventListener('click', forlatFellesturMedValg);
+  }
+  const minimerBtn = document.getElementById('fellestur-minimer-btn');
+  if (minimerBtn) {
+    minimerBtn.addEventListener('click', () => {
+      lagreFellesturBannerMinimert(true);
+      updateFellesturBanner();
+    });
+  }
+  const miniBtn = document.getElementById('fellestur-mini-btn');
+  if (miniBtn) {
+    miniBtn.addEventListener('click', () => {
+      lagreFellesturBannerMinimert(false);
+      updateFellesturBanner();
+    });
   }
   updateFellesturBanner();
   startFellesturPollingHvisAktiv();
@@ -768,6 +825,8 @@ async function pollFellestur() {
     const erNyttAvsluttetVarsel = !fellesturAvsluttetAv && !!data.avsluttetAv;
     fellesturAvsluttetAv = data.avsluttetAv || null;
     fellesturAvsluttetTs = data.avsluttetTs || null;
+    // Utvid banneret automatisk når nokon avsluttar turen så varselet blir sett.
+    if (erNyttAvsluttetVarsel) lagreFellesturBannerMinimert(false);
     updateFellesturBanner();
     // Banneret alene er lett å overse midt i registrering — et engangsvarsel
     // midt på skjermen første gang dette oppdages, i tillegg til at banneret
@@ -782,6 +841,7 @@ async function pollFellestur() {
   if (JSON.stringify(flettet) !== JSON.stringify(appState.observations)) {
     appState.observations.splice(0, appState.observations.length, ...flettet);
     doRenderObservations();
+    updateFellesturMiniCount();
     berikObservasjonerMedNynorsk();
   }
 }
@@ -1396,17 +1456,24 @@ function setupEventListeners() {
   // «Legg til på alle obs» i medobs-modalen (index.html). Må gå via appState —
   // en direkte skriving til localStorage ble overskrevet av neste saveState().
   // Synkron: modalen leser `detail.antall` rett etter dispatch.
-  document.addEventListener('obs:medobs-alle', (e) => {
+  document.addEventListener('obs:medobs-alle', async (e) => {
     const nye = (e.detail && e.detail.coObservers) || [];
     const obs = appState.observations;
     if (nye.length === 0) return;
     if (obs.length === 0) { alert(t('main.no_observations')); return; }
     const navn = nye.map((it) => (it && typeof it === 'object' ? it.name : it)).join(', ');
-    if (!confirm(t('main.medobs_apply_all_confirm', { names: navn, n: obs.length }))) return;
+    const ok = await showConfirmDialog({
+      id: 'medobs-apply-all-dialog',
+      title: t('main.medobs_apply_all_title'),
+      message: t('main.medobs_apply_all_confirm', { names: navn, n: obs.length }),
+      cancelText: t('common.cancel'),
+      confirmText: t('main.medobs_apply_all_btn'),
+    });
+    if (!ok) return;
     obs.forEach((o) => { o.coObservers = leggTilMedobservatorer(o.coObservers, nye); });
     saveState();
     doRenderObservations();
-    e.detail.antall = obs.length;
+    if (typeof e.detail.onDone === 'function') e.detail.onDone(obs.length);
   });
 
   document.addEventListener('obs:rediger-gruppe', (e) => {
@@ -2065,6 +2132,8 @@ async function init() {
   logPageView();
   // Hold modalfelt og Lagre over skjermtastaturet (iOS 26), se modal-tastatur.js
   initModalTastatur();
+  // Spør før avslutting ved tilbakeknapp på Android på rapporteringsbiletet.
+  initAndroidExitConfirm();
   // Gult banner når Artsobservasjoner er nede, se ao-status.js
   initAoStatus();
   // Lokalt/offline talesøk (NB-Whisper + Web Speech fallback) for art og lokalitet, se tale.js

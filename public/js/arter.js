@@ -40,6 +40,8 @@ import {
   showToast,
   showOfflineNotAvailableDialog,
   showNoticeDialog,
+  showChoiceDialog,
+  initAndroidExitConfirm,
   MODE_SPLASH_DURATION_MS,
 } from './ui.js';
 import { t, applyTranslations } from './i18n.js';
@@ -624,6 +626,12 @@ function doRenderObservations() {
   if (dom.obsListCountEl) {
     const n = appState.observations.length;
     dom.obsListCountEl.textContent = n ? ` (${n})` : '';
+  }
+  const ftCountEl = document.getElementById('fellestur-mini-count');
+  if (ftCountEl) {
+    const n = appState.observations.length;
+    ftCountEl.hidden = n <= 0;
+    ftCountEl.textContent = n > 99 ? '99+' : String(n);
   }
   if (dom.sendEmptyHint) {
     dom.sendEmptyHint.style.display = tom ? 'block' : 'none';
@@ -1508,6 +1516,8 @@ async function init() {
 
   // Aktiver tommelmodus (einaste layout)
   initFeltLayout(appState, dom, getCallbacks(), { autoOpenSearch });
+  // Spør før avslutting ved tilbakeknapp på Android på rapporteringsbiletet.
+  initAndroidExitConfirm();
   // Sjekk alltid på nytt om det ligg usende funn hjå AO kvar gong «Liste / Send» blir opna.
   document.addEventListener('felt:sheet-opened', (e) => {
     const kind = e?.detail?.kind;
@@ -1586,26 +1596,65 @@ async function init() {
   logPageView();
 }
 
+const FELLESTUR_BANNER_MIN_KEY = 'fellestur_banner_minimized';
+
+function lesFellesturBannerMinimert() {
+  try { return localStorage.getItem(FELLESTUR_BANNER_MIN_KEY) === '1'; } catch { return false; }
+}
+
+function lagreFellesturBannerMinimert(minimert) {
+  try {
+    if (minimert) localStorage.setItem(FELLESTUR_BANNER_MIN_KEY, '1');
+    else localStorage.removeItem(FELLESTUR_BANNER_MIN_KEY);
+  } catch { /* ignorer */ }
+}
+
 function updateFellesturBanner() {
   const banner = document.getElementById('fellestur-banner');
+  const miniBtn = document.getElementById('fellestur-mini-btn');
+  const countEl = document.getElementById('fellestur-mini-count');
   const fellestur = hentAktivFellestur();
+  const minimert = !!(fellestur && lesFellesturBannerMinimert());
   if (banner) {
     banner.style.display = fellestur ? 'flex' : 'none';
+    banner.classList.toggle('is-minimized', minimert);
     if (fellestur) {
+      const navn = fellestur.navn || fellestur.kode;
       const navnEl = document.getElementById('fellestur-banner-navn');
-      if (navnEl) navnEl.textContent = fellestur.navn || fellestur.kode;
+      if (navnEl) navnEl.textContent = navn;
+      if (miniBtn) {
+        const label = t('index.fellestur_banner.expand_title', { name: navn });
+        miniBtn.setAttribute('aria-label', label);
+        miniBtn.setAttribute('title', label);
+        miniBtn.hidden = !minimert;
+      }
+    } else if (miniBtn) {
+      miniBtn.hidden = true;
     }
-    banner.style.background = 'var(--accent-soft)';
-    banner.style.borderColor = 'var(--accent)';
+    if (countEl) {
+      const n = Array.isArray(appState.observations) ? appState.observations.length : 0;
+      countEl.hidden = n <= 0;
+      countEl.textContent = n > 99 ? '99+' : String(n);
+    }
   }
 }
 
 function setupFellesturBanner() {
   const forlatBtn = document.getElementById('fellestur-forlat-btn');
   if (forlatBtn) {
-    forlatBtn.addEventListener('click', () => {
-      const kopier = confirm('Vil du kopiere fellestur-lista inn i din egen lokale liste før du forlater?');
-      if (kopier) {
+    forlatBtn.addEventListener('click', async () => {
+      const valg = await showChoiceDialog({
+        id: 'fellestur-leave-report-dialog',
+        title: t('index.fellestur_banner.leave_title'),
+        message: t('index.fellestur_banner.leave_body'),
+        choices: [
+          { value: 'copy', label: t('index.fellestur_banner.copy_and_leave'), variant: 'primary' },
+          { value: 'leave', label: t('index.fellestur_banner.leave_without_copy'), variant: 'danger' },
+          { value: 'cancel', label: t('common.cancel'), variant: 'cancel' },
+        ],
+      });
+      if (valg !== 'copy' && valg !== 'leave') return;
+      if (valg === 'copy') {
         const turObs = lastSpeil();
         forlatFellestur();
         lukkInnhentetListe();
@@ -1618,9 +1667,24 @@ function setupFellesturBanner() {
       } else {
         forlatFellestur();
       }
+      lagreFellesturBannerMinimert(false);
       const loaded = loadObservations();
       appState.observations.splice(0, appState.observations.length, ...loaded);
       doRenderObservations();
+      updateFellesturBanner();
+    });
+  }
+  const minimerBtn = document.getElementById('fellestur-minimer-btn');
+  if (minimerBtn) {
+    minimerBtn.addEventListener('click', () => {
+      lagreFellesturBannerMinimert(true);
+      updateFellesturBanner();
+    });
+  }
+  const miniBtn = document.getElementById('fellestur-mini-btn');
+  if (miniBtn) {
+    miniBtn.addEventListener('click', () => {
+      lagreFellesturBannerMinimert(false);
       updateFellesturBanner();
     });
   }

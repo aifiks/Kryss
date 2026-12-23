@@ -3,7 +3,7 @@
  */
 
 import { toCsv } from './observations.js';
-import { flashButton, showToast } from './ui.js';
+import { flashButton, showToast, showConfirmDialog } from './ui.js';
 import { appendSentBatch, loadAoDirectAutoClear, isNynorsk, speciesDisplayName } from './storage.js';
 import { aoAuthBody, loadSpeciesGroupsIndex, getCachedPrivateSites, lagrePrivateAoLokaliteter, fetchAndCachePrivateSites } from './api.js';
 import { t } from './i18n.js';
@@ -964,9 +964,17 @@ export async function handleDirectSend(observations, dom, callbacks) {
         doClearList(forventetListe);
       }, 800);
     } else {
-      setTimeout(() => {
+      setTimeout(async () => {
         try {
-          if (confirm(t('export.confirm_clear_after_send'))) {
+          const okClear = await showConfirmDialog({
+            id: 'export-clear-after-send-dialog',
+            title: t('export.clear_after_send_title'),
+            message: t('export.confirm_clear_after_send'),
+            cancelText: t('export.keep_list_btn'),
+            confirmText: t('export.clear.confirm_btn'),
+            danger: true,
+          });
+          if (okClear) {
             doClearList(forventetListe);
           }
         } catch (_) {}

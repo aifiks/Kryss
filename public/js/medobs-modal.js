@@ -379,16 +379,18 @@ if (modal && tbody && openBtn && closeBtn && applyAllBtn && addRowBtn) {
       return;
     }
 
-    const detail = { coObservers: active, antall: null };
+    const showUpdated = (count) => {
+      if (!count) return;
+      applyAllBtn.textContent = t('medobs.updated_count', { n: count });
+      applyAllBtn.style.background = '#22c55e';
+      setTimeout(() => {
+        applyAllBtn.textContent = t('index.medobs.apply_all');
+        applyAllBtn.style.background = '';
+      }, 2500);
+    };
+    const detail = { coObservers: active, antall: null, onDone: showUpdated };
     document.dispatchEvent(new CustomEvent('obs:medobs-alle', { detail }));
-    if (!detail.antall) return;
-
-    applyAllBtn.textContent = t('medobs.updated_count', { n: detail.antall });
-    applyAllBtn.style.background = '#22c55e';
-    setTimeout(() => {
-      applyAllBtn.textContent = t('index.medobs.apply_all');
-      applyAllBtn.style.background = '';
-    }, 2500);
+    if (detail.antall) showUpdated(detail.antall);
   });
 
   document.addEventListener('i18n:language-changed', () => {

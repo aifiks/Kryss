@@ -22,6 +22,7 @@ import {
   resolveVisitIdForNewObservation,
 } from './visits.js';
 import { kobleAo2HjelpeKnapper } from './ao2-fields.js';
+import { showConfirmDialog } from './ui.js';
 
 let els = null;
 let photoPicker = null;
@@ -878,7 +879,7 @@ export function openEditModal(observations, index, onSaved, draft = null) {
   if (dialog) dialog.scrollTop = 0;
 }
 
-function handleSubmit(e) {
+async function handleSubmit(e) {
   e.preventDefault();
   const obs = currentObservations && currentObservations[currentIdx];
   if (!obs) return;
@@ -1048,7 +1049,14 @@ function handleSubmit(e) {
   // var borte neste gang man så etter.
   if (!lagret && obs.photo) {
     const nyttBilde = typeof photoValue === 'string' && photoValue !== '';
-    const kastBildet = nyttBilde || confirm(t('obs.quota_confirm_remove_photo'));
+    const kastBildet = nyttBilde || await showConfirmDialog({
+      id: 'edit-modal-quota-photo-dialog',
+      title: t('obs.quota_remove_title'),
+      message: t('obs.quota_confirm_remove_photo'),
+      cancelText: t('common.cancel'),
+      confirmText: t('obs.quota_remove_btn'),
+      danger: true,
+    });
     if (kastBildet) {
       delete obs.photo;
       currentObservations[currentIdx] = obs;

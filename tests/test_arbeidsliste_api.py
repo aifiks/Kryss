@@ -209,3 +209,50 @@ def test_feilsvar_har_feilkode_og_parametre_for_sprakomsetjing(api):
     assert body['errorParams'] == {'n': 1}
     assert 'ikkje kan overførast' in body['error']
 
+
+def test_sesjon_fra_ao_og_avvising_av_manglande_eller_ugyldige_token(api, monkeypatch):
+    url, _, _, profil = api
+
+    def fake_med_fornyelse(self, login_token, auth_cookie, fn):
+        return fn(auth_cookie), None, None
+
+    monkeypatch.setattr(server.Handler, '_med_ao_fornyelse', fake_med_fornyelse)
+
+    # Manglande tokens blir avviste med 401.
+    svar = requests.post(url + '/sesjon', json={}, timeout=5)
+    assert svar.status_code == 401
+    assert svar.json()['errorCode'] == 'login_required'
+
+    # Ugyldige tokens blir avviste med 401.
+    profil.side_effect = lambda cookie, **_: ('ao:1', 'A') if cookie == 'mock:A' else None
+    svar = requests.post(
+        url + '/sesjon',
+        json={'loginToken': 'tok', 'authCookie': 'mock:ugyldig'},
+        timeout=5,
+    )
+    assert svar.status_code == 401
+    assert svar.json()['errorCode'] == 'login_required'
+
+    # Gyldige tokens gir overføringssesjon utan passord og returnerer fornya token om tilgjengeleg.
+    svar = requests.post(
+        url + '/sesjon',
+        json={'loginToken': 'tok', 'authCookie': 'mock:A'},
+        timeout=5,
+    )
+    assert svar.ok
+    assert svar.headers['Cache-Control'] == 'no-store'
+    sesjon = svar.json()['sesjon']
+    assert sesjon['eier'] == 'ao:1'
+    assert sesjon['alias'] == 'A'
+    headers = {'Authorization': f"Bearer {sesjon['token']}"}
+    assert requests.get(url, headers=headers, timeout=5).ok
+
+    # Same-origin-sperra gjeld òg for /sesjon.
+    svar = requests.post(
+        url + '/sesjon',
+        headers={'Sec-Fetch-Site': 'cross-site'},
+        json={'loginToken': 'tok', 'authCookie': 'mock:A'},
+        timeout=5,
+    )
+    assert svar.status_code == 403
+    assert svar.json()['errorCode'] == 'origin_forbidden'

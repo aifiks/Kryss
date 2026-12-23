@@ -10,14 +10,20 @@
     <link rel="manifest" href="/manifest.json">
     <link rel="stylesheet" href="style.css" />
       <style>
-        /* Flat layout: éi ytre ramme på desktop, ingen boksar inni boksar.
-           Seksjonane vert skilde av overskrifter og tynne skiljelinjer. */
+        /* Ryddig og flat gruppert layout: éi samla ytre kolonne utan boks inni boks.
+           Kvar seksjon har overskrift + éi flat ramme med tynne skiljelinjer inni. */
+        html {
+          scroll-behavior: smooth;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          html { scroll-behavior: auto; }
+        }
         .settings-card {
-          max-width: 680px;
+          max-width: 640px;
           width: 100%;
           box-sizing: border-box;
-          margin: 12px auto 0 auto;
-          padding: 8px 20px 20px 20px;
+          margin: 8px auto 0 auto;
+          padding: 8px 16px 28px 16px;
           overflow: visible;
         }
         body.theme-light {
@@ -34,20 +40,361 @@
           backdrop-filter: none !important;
           -webkit-backdrop-filter: none !important;
         }
-        @media (min-width: 720px) {
-          body .settings-card,
-          body.felt-side .settings-card,
-          body.theme-light .settings-card {
-            border: 1px solid var(--felt-border, rgba(148,163,184,0.18)) !important;
-            border-radius: 12px !important;
-          }
-        }
-        @media (max-width: 719px) {
+        @media (max-width: 520px) {
           .settings-card {
-            margin-top: 4px;
-            padding: 4px 14px 20px 14px;
+            margin-top: 2px;
+            padding: 6px 12px 24px 12px;
           }
         }
+
+        /* Topp-overskrift */
+        .settings-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 4px 2px 12px 2px;
+        }
+        .settings-header h1 {
+          margin: 0;
+          font-size: 1.4rem !important;
+          font-weight: 700 !important;
+          letter-spacing: -0.02em;
+          color: var(--felt-ink, var(--text, #e5e7eb)) !important;
+        }
+        .settings-back-top {
+          display: inline-flex;
+          align-items: center;
+          min-height: 40px;
+          padding: 0 10px;
+          border-radius: 8px;
+          color: var(--felt-ink-muted, var(--muted, #94a3b8)) !important;
+          text-decoration: none;
+          font-size: 0.92rem;
+          font-weight: 600;
+          white-space: nowrap;
+          flex-shrink: 0;
+        }
+        .settings-back-top:hover {
+          color: var(--felt-ink, var(--text, #e5e7eb)) !important;
+          background: var(--felt-subtle, rgba(148, 163, 184, 0.12));
+        }
+
+        /* Snarvegsrad til seksjonar */
+        .settings-jump-nav {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          overflow-x: auto;
+          padding: 2px 2px 6px 2px;
+          margin: 0 0 6px 0;
+          scrollbar-width: none;
+          -webkit-overflow-scrolling: touch;
+        }
+        .settings-jump-nav::-webkit-scrollbar {
+          display: none;
+        }
+        .settings-jump-link {
+          display: inline-flex;
+          align-items: center;
+          min-height: 40px;
+          padding: 0 13px;
+          border-radius: 10px;
+          border: 1px solid var(--felt-border, rgba(148, 163, 184, 0.24));
+          background: var(--felt-surface, rgba(15, 23, 42, 0.45));
+          color: var(--felt-ink-secondary, var(--text, #e5e7eb)) !important;
+          font-size: 0.88rem;
+          font-weight: 600;
+          text-decoration: none;
+          white-space: nowrap;
+          flex-shrink: 0;
+          transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+        }
+        .settings-jump-link:hover,
+        .settings-jump-link:focus-visible {
+          border-color: var(--felt-warm-border, var(--felt-border-strong));
+          background: var(--felt-warm-soft, var(--felt-subtle));
+          color: var(--felt-ink, var(--text, #e5e7eb)) !important;
+          outline: none;
+        }
+
+        /* Grupperte seksjonar */
+        .settings-section {
+          margin-top: 20px;
+          scroll-margin-top: 12px;
+        }
+        .settings-group-title {
+          margin: 0 4px 8px 4px;
+          font-size: 0.92rem;
+          font-weight: 700;
+          color: var(--felt-ink-secondary, var(--muted, #94a3b8)) !important;
+          letter-spacing: -0.005em;
+        }
+        .settings-group {
+          background: var(--felt-surface, rgba(15, 23, 42, 0.55));
+          border: 1px solid var(--felt-border, rgba(148, 163, 184, 0.2));
+          border-radius: 14px;
+          overflow: hidden;
+        }
+        .settings-group > .settings-item + .settings-item,
+        .settings-group > .settings-item + .settings-item-wrap,
+        .settings-group > .settings-item-wrap + .settings-item,
+        .settings-group > .settings-item-wrap + .settings-item-wrap {
+          border-top: 1px solid var(--felt-border, rgba(148, 163, 184, 0.16));
+        }
+
+        /* Rader inni ei gruppe — ingen ekstra rammer */
+        .settings-row,
+        body.felt-side .settings-group .settings-row,
+        body.theme-light .settings-group .settings-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 14px;
+          margin: 0 !important;
+          padding: 14px 16px !important;
+          border: none !important;
+          border-radius: 0 !important;
+          background: transparent !important;
+        }
+        .settings-row.is-stacked,
+        body.felt-side .settings-group .settings-row.is-stacked,
+        body.theme-light .settings-group .settings-row.is-stacked {
+          flex-direction: column;
+          align-items: stretch;
+          gap: 10px;
+        }
+        .settings-row-text {
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+          flex: 1 1 auto;
+          min-width: 0;
+        }
+        .settings-label,
+        body.theme-light .settings-label {
+          font-size: 1rem;
+          font-weight: 600;
+          line-height: 1.3;
+          color: var(--felt-ink, var(--text, #e5e7eb)) !important;
+        }
+        label.settings-label {
+          cursor: pointer;
+        }
+        .settings-desc {
+          margin: 0;
+          font-size: 0.86rem;
+          line-height: 1.42;
+          color: var(--felt-ink-muted, var(--muted, #94a3b8));
+        }
+        .settings-block {
+          padding: 14px 16px;
+        }
+        .settings-block-title {
+          margin: 0 0 4px 0;
+          font-size: 1rem;
+          font-weight: 600;
+          line-height: 1.3;
+          color: var(--felt-ink, var(--text, #e5e7eb)) !important;
+        }
+        .settings-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+          margin-top: 12px;
+        }
+
+        /* Klikkbare lenkjerader */
+        .settings-link-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          min-height: 56px;
+          padding: 13px 16px;
+          text-decoration: none;
+          color: var(--felt-ink, var(--text, #e5e7eb)) !important;
+          transition: background 150ms ease;
+        }
+        .settings-link-row:hover,
+        .settings-link-row:focus-visible {
+          background: var(--felt-subtle, rgba(148, 163, 184, 0.1));
+          outline: none;
+        }
+        .settings-link-row:focus-visible {
+          box-shadow: inset 0 0 0 2px var(--felt-warm-border, var(--felt-border-strong));
+        }
+        .settings-row-leading {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          flex: 1 1 auto;
+          min-width: 0;
+        }
+        .settings-chevron {
+          width: 18px;
+          height: 18px;
+          flex-shrink: 0;
+          color: var(--felt-ink-muted, var(--muted, #94a3b8));
+          transition: transform 160ms ease;
+        }
+
+        /* Knappar */
+        .settings-btn-primary {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 7px;
+          min-height: 44px;
+          padding: 9px 15px;
+          border-radius: 10px;
+          border: none;
+          background: var(--felt-action-bg, #c2410c);
+          color: var(--felt-action-ink, #ffffff) !important;
+          font-family: inherit;
+          font-size: 0.92rem;
+          font-weight: 600;
+          text-decoration: none;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+        .settings-btn-primary:disabled {
+          opacity: 0.55;
+          cursor: wait;
+        }
+        .settings-btn-secondary {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 7px;
+          min-height: 44px;
+          padding: 9px 14px;
+          border-radius: 10px;
+          border: 1px solid var(--felt-border-strong, rgba(148, 163, 184, 0.35));
+          background: var(--felt-subtle, rgba(148, 163, 184, 0.1));
+          color: var(--felt-ink, var(--text, #e5e7eb)) !important;
+          font-family: inherit;
+          font-size: 0.9rem;
+          font-weight: 600;
+          text-decoration: none;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+        .settings-btn-secondary:hover {
+          border-color: var(--felt-warm-border, var(--felt-border-strong));
+        }
+        .settings-btn-secondary:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+        }
+        .settings-btn-danger {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 7px;
+          min-height: 44px;
+          padding: 9px 14px;
+          border-radius: 10px;
+          border: 1px solid var(--felt-danger, rgba(239, 68, 68, 0.45));
+          background: transparent;
+          color: var(--felt-danger, #ef4444) !important;
+          font-family: inherit;
+          font-size: 0.9rem;
+          font-weight: 600;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+        .settings-btn-danger:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+        }
+
+        /* Lagringstal */
+        .settings-storage-stats {
+          margin: 10px 0 0 0;
+        }
+        .settings-storage-size {
+          display: none;
+          font-size: 1.3rem;
+          font-weight: 700;
+          font-variant-numeric: tabular-nums;
+          line-height: 1.25;
+          margin-bottom: 3px;
+          color: var(--felt-ink, var(--text, #e5e7eb));
+        }
+        .settings-storage-detail {
+          font-size: 0.88rem;
+          color: var(--felt-ink-secondary, var(--text, #e5e7eb));
+        }
+        .settings-storage-breakdown {
+          display: none;
+          margin-top: 2px;
+          font-size: 0.82rem;
+          font-variant-numeric: tabular-nums;
+          color: var(--felt-ink-muted, var(--muted, #94a3b8));
+        }
+        .settings-inline-status {
+          display: none;
+          margin-top: 10px;
+          padding: 10px 12px;
+          border-radius: 10px;
+          font-size: 0.86rem;
+          line-height: 1.4;
+        }
+        .settings-sync-progress {
+          display: none;
+          margin-top: 10px;
+          padding: 10px 12px;
+          border-radius: 10px;
+          background: var(--felt-warm-soft, rgba(249, 115, 22, 0.12));
+          border: 1px solid var(--felt-warm-border, rgba(249, 115, 22, 0.36));
+          font-size: 0.86rem;
+          color: var(--felt-ink, var(--text, #e5e7eb));
+        }
+
+        /* Samanleggbare detaljar (Whisper & sjølvlærande talegjenkjenning) */
+        .settings-disclosure {
+          margin: 0;
+          scroll-margin-top: 12px;
+        }
+        .settings-disclosure-summary {
+          list-style: none;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          min-height: 56px;
+          padding: 13px 16px;
+          cursor: pointer;
+          user-select: none;
+          -webkit-tap-highlight-color: transparent;
+          transition: background 150ms ease;
+        }
+        .settings-disclosure-summary::-webkit-details-marker {
+          display: none;
+        }
+        .settings-disclosure-summary:hover,
+        .settings-disclosure-summary:focus-visible {
+          background: var(--felt-subtle, rgba(148, 163, 184, 0.08));
+          outline: none;
+        }
+        .settings-disclosure-summary:focus-visible {
+          box-shadow: inset 0 0 0 2px var(--felt-warm-border, var(--felt-border-strong));
+        }
+        .settings-disclosure-meta {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-shrink: 0;
+        }
+        .settings-disclosure[open] > .settings-disclosure-summary .settings-chevron {
+          transform: rotate(90deg);
+        }
+        .settings-disclosure-body {
+          padding: 4px 16px 16px 16px;
+        }
+
+        /* Inputfelt */
         body.theme-light input[type="text"],
         body.theme-light input[type="password"],
         body.theme-light select {
@@ -55,43 +402,31 @@
           color: var(--felt-ink, #141412) !important;
           border-color: var(--felt-border-strong, #b4afa1) !important;
         }
-        body.theme-light .settings-label {
-          color: var(--felt-ink, #141412) !important;
-        }
-        .settings-row {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          margin-bottom: 8px;
-          padding: 14px 0 0 0;
-          border-top: 1px solid rgba(148,163,184,0.14);
-        }
-        body.felt-side .settings-row,
-        body.theme-light .settings-row {
-          background: transparent !important;
-          border: none !important;
-          border-top: 1px solid rgba(148,163,184,0.14) !important;
-          border-radius: 0 !important;
-          padding: 14px 0 0 0 !important;
-          margin-bottom: 8px !important;
-        }
-        .settings-label {
-          font-size: 1.08em;
-          color: var(--text, #e5e7eb);
-        }
+
+        /* Brytar (switch) */
         .switch {
           position: relative;
           display: inline-block;
           width: 48px;
           height: 28px;
+          flex-shrink: 0;
         }
-        .switch input { display: none; }
+        .switch input {
+          opacity: 0;
+          width: 0;
+          height: 0;
+          position: absolute;
+        }
+        .switch:focus-within .slider {
+          outline: 2px solid var(--felt-warm-border, var(--felt-warm));
+          outline-offset: 2px;
+        }
         .slider {
           position: absolute;
           cursor: pointer;
           top: 0; left: 0; right: 0; bottom: 0;
           border-radius: 28px;
-          transition: background 0.2s;
+          transition: background 0.18s ease;
         }
         .slider:before {
           position: absolute;
@@ -102,7 +437,7 @@
           bottom: 3px;
           background: #fff;
           border-radius: 50%;
-          transition: transform 0.2s;
+          transition: transform 0.18s ease;
         }
         input:checked + .slider {
           background: var(--felt-warm, #f97316);
@@ -113,28 +448,31 @@
         input:checked + .slider:before {
           transform: translateX(20px);
         }
+
         /* Segmentert valboks */
         .theme-seg {
           display: flex;
           width: 100%;
-          max-width: 360px;
-          border: 1px solid var(--felt-border-strong, rgba(148,163,184,0.35));
+          max-width: 100%;
+          border: 1px solid var(--felt-border-strong, rgba(148, 163, 184, 0.35));
           border-radius: 10px;
           overflow: hidden;
-          background: var(--felt-seg-track, var(--felt-subtle, rgba(148,163,184,0.12)));
+          background: var(--felt-seg-track, var(--felt-subtle, rgba(148, 163, 184, 0.12)));
         }
         .theme-seg-btn {
           flex: 1;
-          padding: 11px 8px;
-          font-size: 0.95em;
+          min-height: 44px;
+          padding: 9px 10px;
+          font-size: 0.94rem;
           font-family: inherit;
           background: transparent;
           color: var(--felt-ink-secondary, var(--color-text, #e5e7eb));
           border: none;
-          border-right: 1px solid var(--felt-border, rgba(148,163,184,0.25));
+          border-right: 1px solid var(--felt-border, rgba(148, 163, 184, 0.25));
           cursor: pointer;
           transition: background 0.15s, color 0.15s, border-color 0.15s;
           -webkit-tap-highlight-color: transparent;
+          white-space: nowrap;
         }
         .theme-seg-btn:last-child { border-right: none; }
         .theme-seg-btn[aria-checked="true"] {
@@ -143,21 +481,23 @@
           font-weight: 700;
         }
         .theme-seg-btn:not([aria-checked="true"]):hover {
-          background: var(--felt-warm-soft, rgba(249,115,22,0.12));
+          background: var(--felt-warm-soft, rgba(249, 115, 22, 0.12));
         }
+
         /* Stepper for tekststorleik (−2 til +6) */
         .text-size-stepper {
           display: inline-flex;
           align-items: center;
-          border: 1px solid var(--border-color-medium, rgba(148,163,184,0.35));
+          flex-shrink: 0;
+          border: 1px solid var(--felt-border-strong, rgba(148, 163, 184, 0.35));
           border-radius: 10px;
           overflow: hidden;
-          background: var(--felt-subtle, rgba(148,163,184,0.08));
+          background: var(--felt-subtle, rgba(148, 163, 184, 0.08));
         }
         .text-size-btn {
-          min-width: 52px;
+          min-width: 48px;
           min-height: 44px;
-          padding: 0 14px;
+          padding: 0 12px;
           font-size: 1.25rem;
           font-weight: 700;
           line-height: 1;
@@ -170,55 +510,34 @@
           -webkit-tap-highlight-color: transparent;
         }
         .text-size-btn:hover:not(:disabled) {
-          background: var(--felt-warm-soft, rgba(249,115,22,0.14));
+          background: var(--felt-warm-soft, rgba(249, 115, 22, 0.14));
         }
         .text-size-btn:disabled {
           opacity: 0.35;
           cursor: not-allowed;
         }
         .text-size-value {
-          min-width: 48px;
+          min-width: 44px;
           padding: 0 8px;
           text-align: center;
-          font-size: 1.05rem;
+          font-size: 1rem;
           font-weight: 700;
           font-variant-numeric: tabular-nums;
           color: var(--felt-ink, var(--color-text, #e5e7eb));
-          border-left: 1px solid var(--border-color-medium, rgba(148,163,184,0.35));
-          border-right: 1px solid var(--border-color-medium, rgba(148,163,184,0.35));
+          border-left: 1px solid var(--felt-border-strong, rgba(148, 163, 184, 0.35));
+          border-right: 1px solid var(--felt-border-strong, rgba(148, 163, 184, 0.35));
           line-height: 44px;
           user-select: none;
         }
+
         /* Offline taleattkjenning (NB-Whisper) */
-        .whisper-box {
-          margin: 0 0 12px 0;
-          padding: 14px 0 6px 0;
-          border-top: 1px solid rgba(148, 163, 184, 0.14);
-        }
-        .whisper-header {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 10px;
-          flex-wrap: wrap;
-          margin-bottom: 6px;
-        }
-        .whisper-heading {
-          margin: 0;
-          font-size: 0.98em;
-          font-weight: 600;
-          color: var(--felt-ink, var(--text, #e5e7eb));
-        }
         .whisper-status-badge {
           display: inline-flex;
           align-items: center;
-          gap: 6px;
-          font-size: 0.8em;
+          gap: 5px;
+          font-size: 0.8rem;
           font-weight: 600;
-          padding: 3px 9px;
-          border-radius: 6px;
-          background: var(--felt-subtle, rgba(148, 163, 184, 0.16));
-          border: 1px solid var(--felt-border, transparent);
+          white-space: nowrap;
           color: var(--felt-ink-muted, var(--muted, #94a3b8));
         }
         .whisper-status-dot {
@@ -229,14 +548,17 @@
           flex-shrink: 0;
         }
         .whisper-status-badge[data-status="downloading"] {
-          background: var(--felt-warm-soft, rgba(249, 115, 22, 0.16));
-          border-color: var(--felt-warm-border, transparent);
           color: var(--felt-warm, #f97316);
         }
         .whisper-status-badge[data-status="ready"] {
-          background: var(--felt-positive-soft, rgba(16, 185, 129, 0.16));
-          border-color: var(--felt-positive-border, transparent);
           color: var(--felt-positive, #10b981);
+        }
+        .whisper-diag-line {
+          display: none;
+          margin-top: 4px;
+          font-size: 0.78rem;
+          font-variant-numeric: tabular-nums;
+          color: var(--felt-ink-muted, var(--muted, #94a3b8));
         }
         .whisper-progress-track {
           width: 100%;
@@ -255,23 +577,19 @@
         }
         .whisper-progress-text {
           margin-top: 6px;
-          font-size: 0.82em;
+          font-size: 0.82rem;
           font-variant-numeric: tabular-nums;
           color: var(--felt-ink-muted, var(--muted, #94a3b8));
         }
-        .whisper-actions {
-          display: flex;
-          gap: 8px;
-          flex-wrap: wrap;
-          margin-top: 12px;
-        }
         .whisper-btn-primary {
-          padding: 9px 15px;
-          border-radius: 8px;
+          min-height: 44px;
+          padding: 9px 14px;
+          border-radius: 10px;
           border: none;
           background: var(--felt-action-bg, #c2410c);
           color: var(--felt-action-ink, #ffffff);
-          font-size: 0.92em;
+          font-family: inherit;
+          font-size: 0.88rem;
           font-weight: 600;
           cursor: pointer;
         }
@@ -280,12 +598,14 @@
           cursor: wait;
         }
         .whisper-btn-danger {
-          padding: 9px 15px;
-          border-radius: 8px;
+          min-height: 44px;
+          padding: 9px 14px;
+          border-radius: 10px;
           border: 1px solid var(--felt-danger, rgba(239, 68, 68, 0.45));
-          background: var(--felt-surface, transparent);
+          background: transparent;
           color: var(--felt-danger, #ef4444);
-          font-size: 0.92em;
+          font-family: inherit;
+          font-size: 0.88rem;
           font-weight: 600;
           cursor: pointer;
         }
@@ -294,12 +614,14 @@
           cursor: not-allowed;
         }
         .whisper-btn-secondary {
+          min-height: 44px;
           padding: 9px 14px;
-          border-radius: 8px;
+          border-radius: 10px;
           border: 1px solid var(--felt-border-strong, rgba(148, 163, 184, 0.35));
-          background: var(--felt-surface, rgba(148, 163, 184, 0.12));
+          background: var(--felt-subtle, rgba(148, 163, 184, 0.12));
           color: var(--felt-ink, var(--text, #e5e7eb));
-          font-size: 0.88em;
+          font-family: inherit;
+          font-size: 0.88rem;
           font-weight: 600;
           cursor: pointer;
           text-decoration: none;
@@ -314,16 +636,16 @@
         }
         .speech-sync-panel {
           margin: 10px 0 12px 0;
-          padding: 10px 12px;
+          padding: 12px;
           border-radius: 10px;
           border: 1px solid var(--felt-border, rgba(148, 163, 184, 0.22));
-          background: var(--felt-surface, rgba(15, 23, 42, 0.32));
+          background: var(--felt-subtle, rgba(15, 23, 42, 0.32));
           display: flex;
           flex-direction: column;
           gap: 10px;
         }
         .speech-sync-meta {
-          font-size: 0.84em;
+          font-size: 0.84rem;
           color: var(--felt-ink-muted, var(--muted, #94a3b8));
           display: flex;
           flex-direction: column;
@@ -338,7 +660,7 @@
           padding: 10px 12px;
           border-radius: 8px;
           border: 1px solid var(--felt-border, rgba(148, 163, 184, 0.28));
-          background: var(--felt-subtle, rgba(15, 23, 42, 0.45));
+          background: var(--felt-surface, rgba(15, 23, 42, 0.45));
           display: flex;
           flex-direction: column;
           gap: 8px;
@@ -356,7 +678,7 @@
         }
         .speech-learning-status {
           margin: 8px 0 0 0;
-          font-size: 0.84em;
+          font-size: 0.84rem;
           line-height: 1.4;
           min-height: 1.2em;
           color: var(--felt-ink-muted, var(--muted, #94a3b8));
@@ -378,12 +700,6 @@
         .speech-learning-status[hidden] {
           display: none !important;
         }
-        #speech-learning-settings .settings-row {
-          gap: 12px;
-        }
-        #speech-learning-settings .switch {
-          flex-shrink: 0;
-        }
         .whisper-error {
           display: none;
           margin-top: 10px;
@@ -392,25 +708,18 @@
           background: var(--felt-danger-soft, rgba(239, 68, 68, 0.12));
           border: 1px solid var(--felt-danger, rgba(239, 68, 68, 0.35));
           color: var(--felt-danger, #f87171);
-          font-size: 0.84em;
+          font-size: 0.84rem;
         }
         .whisper-mic-box {
-          margin-top: 12px;
-          padding-top: 10px;
+          margin-top: 14px;
+          padding-top: 12px;
           border-top: 1px solid var(--felt-border, rgba(148, 163, 184, 0.16));
           display: flex;
           flex-direction: column;
           gap: 6px;
         }
-        .whisper-mic-header {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 8px;
-          flex-wrap: wrap;
-        }
         .whisper-mic-label {
-          font-size: 0.92em;
+          font-size: 0.92rem;
           font-weight: 600;
           color: var(--felt-ink, var(--text, #e5e7eb));
         }
@@ -421,7 +730,7 @@
           flex-wrap: wrap;
         }
         .whisper-mic-select {
-          flex: 1 1 220px;
+          flex: 1 1 200px;
           min-width: 0;
           min-height: 44px;
           padding: 8px 12px;
@@ -437,9 +746,9 @@
           padding: 8px 12px;
           border-radius: 8px;
           border: 1px solid var(--felt-border-strong, rgba(148, 163, 184, 0.35));
-          background: var(--felt-surface, transparent);
+          background: var(--felt-subtle, transparent);
           color: var(--felt-ink, var(--text, #e5e7eb));
-          font-size: 0.88em;
+          font-size: 0.88rem;
           font-weight: 600;
           font-family: inherit;
           cursor: pointer;
@@ -449,372 +758,428 @@
           opacity: 0.6;
           cursor: wait;
         }
-        .whisper-mic-help {
+        .whisper-mic-help,
+        .whisper-mic-status {
           margin: 0;
-          font-size: 0.8em;
+          font-size: 0.82rem;
           line-height: 1.4;
           color: var(--felt-ink-muted, var(--muted, #94a3b8));
         }
         .whisper-mic-status {
           display: none;
-          margin: 0;
-          font-size: 0.8em;
-          line-height: 1.4;
-          color: var(--felt-ink-muted, var(--muted, #94a3b8));
+        }
+        .settings-footer-back {
+          margin-top: 24px;
+          text-align: center;
+        }
+        .settings-footer-back a {
+          display: inline-flex;
+          align-items: center;
+          min-height: 44px;
+          padding: 0 14px;
+          color: var(--felt-ink-muted, var(--muted, #94a3b8)) !important;
+          text-decoration: none;
+          font-size: 0.95rem;
+          font-weight: 600;
         }
       </style>
   </head>
   <body style="margin:0;min-height:100vh;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:radial-gradient(circle at top,#1f2937 0,#020617 55%);color:var(--text,#e5e7eb);padding:6px 0 0 0;">
     <script src="/js/theme.js"></script>
     <div class="settings-card">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-        <h2 style="margin:0;" data-i18n="settings.title">Innstillinger</h2>
-        <a href="/" style="color:var(--felt-warm,#f97316);text-decoration:none;font-size:0.9rem;padding:6px 12px;border-radius:8px;" data-i18n="settings.back_link">← Tilbake</a>
-      </div>
+      <header class="settings-header">
+        <h1 data-i18n="settings.title">Innstillingar</h1>
+        <a href="/" class="settings-back-top" data-i18n="settings.back_link">← Attende</a>
+      </header>
 
-      <div class="settings-row">
-        <span class="settings-label ui-inline-ico">
-          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
-          <span data-i18n="settings.tale.label">Talesøk etter art og underart</span>
-        </span>
-        <label class="switch">
-          <input type="checkbox" id="tale-kommandoer" />
-          <span class="slider"></span>
-        </label>
-      </div>
-      <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:14px;" data-i18n="settings.tale.desc">
-        Viser mikrofonknapp i arts- og lokalitetsfeltet. Si et artsnavn, en underart eller en lokalitet for å søke lokalt og offline.
-      </div>
+      <nav class="settings-jump-nav" aria-label="Snarvegar til seksjonar" data-i18n-attr="aria-label:settings.nav_aria">
+        <a href="#sec-appearance" class="settings-jump-link" data-i18n="settings.nav.appearance">Utsjånad</a>
+        <a href="#sec-field" class="settings-jump-link" data-i18n="settings.nav.field">Feltbruk</a>
+        <a href="#sec-speech" class="settings-jump-link" data-i18n="settings.nav.speech">Tale</a>
+        <a href="#sec-data" class="settings-jump-link" data-i18n="settings.nav.data">Data</a>
+        <a href="#sec-other" class="settings-jump-link" data-i18n="settings.nav.other">Anna</a>
+      </nav>
 
-      <section id="whisper-settings-section" class="whisper-box" aria-labelledby="whisper-heading">
-        <div class="whisper-header">
-          <h3 id="whisper-heading" class="whisper-heading" data-i18n="settings.whisper.heading">Offline talegjenkjenning</h3>
-          <span id="whisper-status-badge" class="whisper-status-badge" data-status="not_downloaded" role="status" aria-live="polite">
-            <span class="whisper-status-dot" aria-hidden="true"></span>
-            <span id="whisper-status-text" data-i18n="settings.whisper.status_not_downloaded">Ikke lastet ned</span>
-          </span>
-        </div>
-        <p style="margin:0;font-size:0.86em;line-height:1.45;color:var(--muted,#94a3b8);" data-i18n="settings.whisper.desc">
-          Last ned Nasjonalbibliotekets norske talemodell (NB-Whisper, ~200 MB) til enheten. Gir offline talegjenkjenning for norske dialekter, nynorsk og bokmål for både fuglearter og lokaliteter – uten internett eller serverkostnad.
-        </p>
-        <div id="whisper-size-info" style="display:none;margin-top:6px;font-size:0.8em;color:var(--muted,#94a3b8);"></div>
-        <div id="whisper-diag-info" style="display:none;margin-top:4px;font-size:0.78em;color:var(--muted,#94a3b8);"></div>
-        <div id="whisper-rec-diag-info" style="display:none;margin-top:4px;font-size:0.78em;color:var(--muted,#94a3b8);"></div>
-        <div id="whisper-worker-diag-info" style="display:none;margin-top:4px;font-size:0.78em;color:var(--muted,#94a3b8);"></div>
-        <div id="whisper-models-list" class="whisper-models-list" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;"></div>
-        <div id="whisper-progress-wrap" style="display:none;" aria-live="polite">
-          <div class="whisper-progress-track">
-            <div id="whisper-progress-bar" class="whisper-progress-fill" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
-          </div>
-          <div id="whisper-progress-text" class="whisper-progress-text"></div>
-        </div>
-        <div id="whisper-error-box" class="whisper-error" role="alert"></div>
-
-        <div id="whisper-mic-setting" class="whisper-mic-box">
-          <div class="whisper-mic-header">
-            <label for="whisper-mic-select" class="whisper-mic-label" data-i18n="settings.whisper.mic_label">Mikrofon for talesøk</label>
-          </div>
-          <div class="whisper-mic-controls">
-            <select id="whisper-mic-select" class="whisper-mic-select" aria-describedby="whisper-mic-help">
-              <option value="auto_internal" data-i18n="settings.whisper.mic_auto_internal">Auto innebygd (anbefalt i bil)</option>
-              <option value="default" data-i18n="settings.whisper.mic_default">Standard (systemvalg)</option>
-            </select>
-            <button type="button" id="whisper-mic-refresh-btn" class="whisper-mic-refresh-btn" data-i18n="settings.whisper.mic_refresh_btn">
-              Finn mikrofoner
-            </button>
-          </div>
-          <p id="whisper-mic-help" class="whisper-mic-help" data-i18n="settings.whisper.mic_help">
-            «Auto innebygd» velger telefonens egen mikrofon framfor bilens Bluetooth handsfree.
-          </p>
-          <p id="whisper-mic-status" class="whisper-mic-status" role="status" aria-live="polite"></p>
-        </div>
-      </section>
-
-      <section id="speech-learning-settings" class="whisper-box" aria-labelledby="speech-learning-heading">
-        <div class="whisper-header" style="margin-bottom:8px;">
-          <h3 id="speech-learning-heading" class="whisper-heading" data-i18n="settings.speech_learning.heading">Sjølvlærande talegjenkjenning</h3>
-        </div>
-        <div class="settings-row" style="border-top:none;padding-top:0;margin-bottom:6px;">
-          <label for="sync-speech-pairs" class="settings-label" data-i18n="settings.speech_learning.sync_label">Synkroniser tale-tekstpar mellom einingar</label>
-          <label class="switch">
-            <input type="checkbox" id="sync-speech-pairs" />
-            <span class="slider"></span>
-          </label>
-        </div>
-        <p style="margin:0 0 12px 0;font-size:0.86em;line-height:1.45;color:var(--muted,#94a3b8);" data-i18n="settings.speech_learning.sync_desc">
-          Valfritt og slått av som standard. Bruker den eksisterande AO-innlogginga di i Kryss for å halda eigne tekstpar (t.d. «harde ørn» → «havørn») oppdaterte på tvers av einingar. Berre tekstpar blir synkroniserte – aldri lydopptak.
-        </p>
-
-        <div id="speech-learning-sync-controls" class="speech-sync-panel" hidden>
-          <div class="speech-sync-meta">
-            <span id="speech-learning-account-badge" hidden></span>
-            <span id="speech-learning-last-sync">Ikkje synkronisert enno</span>
-            <span id="speech-learning-pending-count" hidden></span>
-          </div>
-          <div class="speech-sync-actions">
-            <button type="button" id="speech-learning-sync-now-btn" class="whisper-btn-primary ui-inline-ico" style="min-height:44px;padding:8px 14px;font-size:0.86em;">
-              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-              <span class="ui-btn-label" data-i18n="settings.speech_learning.sync_now_btn">Synkroniser no</span>
-            </button>
-            <button type="button" id="speech-learning-login-btn" class="whisper-btn-secondary ui-inline-ico" style="min-height:44px;padding:8px 12px;font-size:0.86em;">
-              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
-              <span class="ui-btn-label" data-i18n="settings.speech_learning.login_btn">Logg inn</span>
-            </button>
-            <button type="button" id="speech-learning-delete-server-btn" class="whisper-btn-danger ui-inline-ico" style="min-height:44px;padding:8px 12px;font-size:0.86em;">
-              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
-              <span class="ui-btn-label" data-i18n="settings.speech_learning.delete_server_btn">Slett frå server</span>
-            </button>
+      <!-- 1. Utsjånad og grep -->
+      <section class="settings-section" id="sec-appearance" aria-labelledby="sec-appearance-title">
+        <h2 class="settings-group-title" id="sec-appearance-title" data-i18n="settings.group.appearance">Utsjånad og grep</h2>
+        <div class="settings-group">
+          <div class="settings-item settings-row is-stacked" id="language-setting-row">
+            <span class="settings-label" data-i18n="settings.language.label">Språk</span>
+            <div class="theme-seg" id="lang-seg" role="radiogroup" aria-label="Språk" data-i18n-attr="aria-label:settings.language.label"></div>
           </div>
 
-          <div id="speech-sync-auth-box" class="speech-inline-box" hidden>
-            <p id="speech-sync-auth-hint" style="margin:0;font-size:0.84em;line-height:1.4;color:var(--muted,#94a3b8);" data-i18n="settings.speech_learning.auth_needed_hint">
-              Logg inn på AO-kontoen din eller stadfest passordet for å synkronisera mellom einingar.
-            </p>
-            <form id="speech-sync-auth-form" class="speech-auth-form" hidden>
-              <input type="text" id="speech-sync-auth-username" class="speech-inline-input" autocomplete="username" />
-              <input type="password" id="speech-sync-auth-password" class="speech-inline-input" autocomplete="current-password" />
-              <div class="speech-sync-actions">
-                <button type="submit" id="speech-sync-auth-submit" class="whisper-btn-primary" style="min-height:44px;padding:8px 14px;font-size:0.86em;" data-i18n="settings.speech_learning.auth_submit_btn">Logg inn og synkroniser</button>
-                <a href="/profil.html" id="speech-sync-login-link" class="whisper-btn-secondary" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.auth_login_link">Opna AO-konto</a>
-                <button type="button" id="speech-sync-auth-cancel" class="whisper-btn-secondary" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.auth_cancel_btn">Avbryt</button>
+          <div class="settings-item settings-row" id="text-size-setting-row">
+            <div class="settings-row-text">
+              <span class="settings-label" id="text-size-label" data-i18n="settings.text_size.label">Tekststorleik</span>
+              <p class="settings-desc" data-i18n="settings.text_size.desc">
+                Justerer skriftstorleiken (−2 til +6) på tekstsider, Liste/Send og utvalde felt på rapporteringssida. Standard er 0.
+              </p>
+            </div>
+            <div class="text-size-stepper" role="group" aria-labelledby="text-size-label">
+              <button type="button" class="text-size-btn" id="text-size-dec" aria-label="Mindre tekst" data-i18n-attr="aria-label:settings.text_size.decrease">−</button>
+              <span class="text-size-value" id="text-size-value" role="status" aria-live="polite">0</span>
+              <button type="button" class="text-size-btn" id="text-size-inc" aria-label="Større tekst" data-i18n-attr="aria-label:settings.text_size.increase">+</button>
+            </div>
+          </div>
+
+          <a href="/temaveljar.html" id="palette-page-link" class="settings-item settings-link-row">
+            <div class="settings-row-leading">
+              <svg class="ui-ico ui-ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r="0.5" fill="currentColor"/><circle cx="17.5" cy="10.5" r="0.5" fill="currentColor"/><circle cx="8.5" cy="7.5" r="0.5" fill="currentColor"/><circle cx="6.5" cy="12.5" r="0.5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2Z"/></svg>
+              <div class="settings-row-text">
+                <span class="settings-label" data-i18n="settings.palette.heading">Fargetema og fargar</span>
+                <p class="settings-desc" data-i18n="settings.palette.link_desc">Vel mellom førehandsvalde fargetema eller tilpass alle fargane sjølv for lyst og mørkt tema.</p>
               </div>
-            </form>
+            </div>
+            <svg class="settings-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+          </a>
+
+          <div class="settings-item settings-row is-stacked" id="hand-setting-row">
+            <span class="settings-label" data-i18n="settings.hand.label">Tommelgrep (for Tommel-layout)</span>
+            <div class="theme-seg" id="hand-seg" role="radiogroup" aria-label="Tommelgrep" data-i18n-attr="aria-label:settings.hand.label">
+              <button type="button" class="theme-seg-btn" data-hand-value="left" role="radio" aria-checked="false" data-i18n="settings.hand.left">Venstre hand</button>
+              <button type="button" class="theme-seg-btn" data-hand-value="right" role="radio" aria-checked="false" data-i18n="settings.hand.right">Høgre hand</button>
+            </div>
           </div>
 
-          <div id="speech-learning-delete-server-confirm" class="speech-inline-box" hidden>
-            <p id="speech-learning-delete-server-confirm-text" style="margin:0;font-size:0.84em;line-height:1.4;"></p>
-            <div class="speech-sync-actions">
-              <button type="button" id="speech-learning-delete-server-yes" class="whisper-btn-danger" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.delete_server_confirm_yes">Ja, slett frå server</button>
-              <button type="button" id="speech-learning-delete-server-no" class="whisper-btn-secondary" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.auth_cancel_btn">Avbryt</button>
+          <div class="settings-item-wrap" id="thumb-kb-setting-wrap" style="display: none;">
+            <div class="settings-row">
+              <div class="settings-row-text">
+                <label for="thumb-kb-toggle" class="settings-label" data-i18n="settings.thumb_kb.label">Tommeltastatur</label>
+                <p class="settings-desc" data-i18n="settings.thumb_kb.desc">Viser appen sitt eige tommeltastatur ved artssøk i Tommel-layout. Slå av for å bruka telefonen sitt eige tastatur.</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="thumb-kb-toggle" />
+                <span class="slider"></span>
+              </label>
             </div>
           </div>
         </div>
-
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-          <span id="speech-learning-count" style="font-size:0.9em;font-weight:600;color:var(--text,#e5e7eb);">0 lærte taleord lokalt</span>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" id="speech-learning-toggle-list-btn" class="whisper-btn-primary" style="min-height:44px;padding:8px 12px;font-size:0.86em;">
-              Vis / slett enkeltpar
-            </button>
-            <button type="button" id="speech-learning-export-btn" class="whisper-btn-secondary ui-inline-ico" style="min-height:44px;padding:8px 12px;font-size:0.86em;">
-              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span class="ui-btn-label" data-i18n="settings.speech_learning.export_btn">Last ned liste</span>
-            </button>
-            <button type="button" id="speech-learning-import-btn" class="whisper-btn-secondary ui-inline-ico" style="min-height:44px;padding:8px 12px;font-size:0.86em;">
-              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-              <span class="ui-btn-label" data-i18n="settings.speech_learning.import_btn">Importer liste</span>
-            </button>
-            <input type="file" id="speech-learning-import-file" accept="application/json,.json" hidden />
-            <button type="button" id="speech-learning-reset-btn" class="whisper-btn-danger" style="min-height:44px;padding:8px 12px;font-size:0.86em;">
-              Nullstill alle
-            </button>
-          </div>
-        </div>
-
-        <div id="speech-learning-reset-confirm" class="speech-inline-box" style="margin-top:10px;" hidden>
-          <p id="speech-learning-reset-confirm-text" style="margin:0;font-size:0.84em;line-height:1.4;"></p>
-          <div class="speech-sync-actions">
-            <button type="button" id="speech-learning-reset-yes" class="whisper-btn-danger" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.reset_confirm_yes">Ja, nullstill lokalt</button>
-            <button type="button" id="speech-learning-reset-no" class="whisper-btn-secondary" style="min-height:44px;padding:8px 12px;font-size:0.86em;" data-i18n="settings.speech_learning.auth_cancel_btn">Avbryt</button>
-          </div>
-        </div>
-
-        <p id="speech-learning-status" class="speech-learning-status" role="status" aria-live="polite" hidden></p>
-        <div id="speech-learning-pairs-list" style="display:none;margin-top:10px;flex-direction:column;gap:6px;"></div>
       </section>
 
-      <div class="settings-row" id="language-setting-row" style="flex-direction: column; align-items: flex-start; gap: 10px; display: flex;">
-        <span class="settings-label" data-i18n="settings.language.label">Språk</span>
-        <div class="theme-seg" id="lang-seg" role="radiogroup" aria-label="Språk" data-i18n-attr="aria-label:settings.language.label"></div>
-      </div>
-
-      <div class="settings-row" id="text-size-setting-row" style="flex-direction: column; align-items: flex-start; gap: 10px; display: flex;">
-        <span class="settings-label" id="text-size-label" data-i18n="settings.text_size.label">Tekststørrelse</span>
-        <div class="text-size-stepper" role="group" aria-labelledby="text-size-label">
-          <button type="button" class="text-size-btn" id="text-size-dec" aria-label="Mindre tekst" data-i18n-attr="aria-label:settings.text_size.decrease">−</button>
-          <span class="text-size-value" id="text-size-value" role="status" aria-live="polite">0</span>
-          <button type="button" class="text-size-btn" id="text-size-inc" aria-label="Større tekst" data-i18n-attr="aria-label:settings.text_size.increase">+</button>
-        </div>
-        <div style="font-size:0.86em;color:var(--muted,#aaa);line-height:1.4;" data-i18n="settings.text_size.desc">
-          Justerer skriftstørrelsen (−2 til +6) på tekstsider, Liste/Send og utvalgte felt på rapporteringssiden. Standard er 0.
-        </div>
-      </div>
-
-      <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 8px; margin-bottom: 12px;">
-        <span class="settings-label" data-i18n="settings.palette.heading">Fargetema og farger</span>
-        <div style="font-size:0.92em;color:var(--muted,#aaa);" data-i18n="settings.palette.link_desc">
-          Velg mellom forhåndsvalgte fargetemaer eller tilpass alle fargene selv for lyst og mørkt tema.
-        </div>
-        <a href="/temaveljar.html" id="palette-page-link" class="ui-inline-ico"
-          style="display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--felt-border-strong,rgba(148,163,184,0.3));background:var(--felt-surface,transparent);color:var(--felt-ink,var(--text,#e5e7eb));font-size:0.95em;font-weight:600;text-decoration:none;">
-          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r="0.5" fill="currentColor"/><circle cx="17.5" cy="10.5" r="0.5" fill="currentColor"/><circle cx="8.5" cy="7.5" r="0.5" fill="currentColor"/><circle cx="6.5" cy="12.5" r="0.5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2Z"/></svg>
-          <span data-i18n="settings.palette.open_btn">Åpne temavelger →</span>
-        </a>
-      </div>
-
-      <div class="settings-row" id="hand-setting-row" style="flex-direction: column; align-items: flex-start; gap: 10px; display: flex;">
-        <span class="settings-label" data-i18n="settings.hand.label">Tommelgrep (for Tommel-layout)</span>
-        <div class="theme-seg" id="hand-seg" role="radiogroup" aria-label="Tommelgrep" data-i18n-attr="aria-label:settings.hand.label">
-          <button type="button" class="theme-seg-btn" data-hand-value="left" role="radio" aria-checked="false" data-i18n="settings.hand.left">Venstre hånd</button>
-          <button type="button" class="theme-seg-btn" data-hand-value="right" role="radio" aria-checked="false" data-i18n="settings.hand.right">Høyre hånd</button>
-        </div>
-      </div>
-
-      <div id="thumb-kb-setting-wrap" style="display: none;">
-        <div class="settings-row">
-          <span class="settings-label" data-i18n="settings.thumb_kb.label">Tommeltastatur</span>
-          <label class="switch">
-            <input type="checkbox" id="thumb-kb-toggle" />
-            <span class="slider"></span>
-          </label>
-        </div>
-        <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:12px;" data-i18n="settings.thumb_kb.desc">
-          Viser appens eget tommeltastatur ved artssøk i Tommel-layout. Slå av for å bruke telefonens eget tastatur.
-        </div>
-      </div>
-
-      <div class="settings-row">
-        <span class="settings-label" data-i18n="settings.private_sites.label">Vis andres private lokasjoner</span>
-        <label class="switch">
-          <input type="checkbox" id="show-private-sites-on-map" />
-          <span class="slider"></span>
-        </label>
-      </div>
-      <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:12px;" data-i18n="settings.private_sites.desc">
-        Viser andres private lokasjoner på kartet og i lokasjonsforslaget. Av som standard – i tettbygde strøk blir det ellers uoversiktlig. Dine egne lokaliteter vises alltid.
-      </div>
-
-      <div style="margin-bottom:18px;">
-        <a href="/varsler.html" class="ui-inline-ico" style="color:var(--felt-warm,#f97316);text-decoration:underline;font-size:0.95em;">
-          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
-          <span data-i18n="settings.notifications_link">Varsler — få beskjed på telefonen når det kommer nyheter</span>
-        </a>
-      </div>
-
-      <div id="storage-management-section" style="margin-top:8px;margin-bottom:12px;padding:14px 0;border-top:1px solid rgba(148,163,184,0.14);border-bottom:1px solid rgba(148,163,184,0.14);">
-        <h3 style="margin:0 0 4px 0;font-size:1em;color:var(--text,#e5e7eb);" data-i18n="settings.storage.heading">Lagring / Offline-data</h3>
-        <p style="font-size:0.82em;color:var(--muted,#aaa);margin:0 0 10px 0;" data-i18n="settings.storage.desc">
-          Oversikt over lagrede lokaliteter og kartfliser på denne enheten. Du kan oppdatere dine lagrede
-          offline-områder med ferske lokaliteter og manglende kartfliser, eller tømme alt offline-innhold.
-        </p>
-        <div id="offline-storage-stats" style="margin-bottom:12px;">
-          <div id="offline-storage-size"
-            style="display:none;font-size:1.25em;font-weight:700;line-height:1.25;margin-bottom:4px;color:var(--text,#e5e7eb);">
+      <!-- 2. Feltregistrering og kart -->
+      <section class="settings-section" id="sec-field" aria-labelledby="sec-field-title">
+        <h2 class="settings-group-title" id="sec-field-title" data-i18n="settings.group.field">Feltregistrering og kart</h2>
+        <div class="settings-group">
+          <div class="settings-item settings-block">
+            <h3 class="settings-block-title" data-i18n="settings.pills.link_label">Aktivitets-hurtigknappar</h3>
+            <p class="settings-desc" data-i18n="settings.pills.link_desc">Vel inntil 20 aktivitetar som blir viste som hurtigknappar (inntil 10 per rad), rekkjefølgje og korte namn.</p>
+            <div class="settings-actions">
+              <a href="/aktivitetsknappar.html" id="activity-pills-page-link" class="settings-btn-secondary" data-i18n="settings.pills.link_btn">Opna aktivitets-hurtigknappar →</a>
+              <a href="/aktivitetsknappar.html?modus=stadium&amp;gruppe=1" id="stage-pills-page-link" class="settings-btn-secondary" data-i18n="settings.pills.stage_link_btn">Livsstadium (karplanter) →</a>
+            </div>
           </div>
-          <div id="offline-storage-detail" data-i18n="settings.storage.loading"
-            style="font-size:0.88em;color:var(--text,#e5e7eb);">
-            Laster lagringsoversikt …
+
+          <div class="settings-item settings-row">
+            <div class="settings-row-text">
+              <label for="round-time-5" class="settings-label" data-i18n="settings.round_time_5.label">Rund klokkeslett til nærmaste 5 minutt</label>
+              <p class="settings-desc" data-i18n="settings.round_time_5.desc">Når du registrerer i felt, får funnet klokkeslettet runda opp eller ned til nærmaste 5 minutt, til dømes 14:32 til 14:30. Klokkeslett du skriv inn sjølv ved etterregistrering, blir ikkje endra.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="round-time-5" />
+              <span class="slider"></span>
+            </label>
           </div>
-          <div id="offline-storage-breakdown"
-            style="display:none;margin-top:2px;font-size:0.82em;color:var(--muted,#aaa);">
+
+          <div class="settings-item settings-row">
+            <div class="settings-row-text">
+              <span class="settings-label">
+                <label for="allow-unknown-count" data-i18n="settings.allow_unknown_count.label">Tillat ukjent antal</label>
+                <span class="ao2-tag-wrap"><span class="ao2-badge" data-i18n="ao2.badge">AO2</span><button type="button" class="ao2-help-btn" data-ao2-help="unknownCount" data-i18n-attr="aria-label:ao2.help_aria" aria-label="Meir informasjon om AO2-felt">?</button></span>
+              </span>
+              <p class="settings-desc" data-i18n="settings.allow_unknown_count.desc">Viser ein avkryssingsboks «Ukjent antal» rett under antal-feltet, slik at antal-feltet kan stå tomt.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="allow-unknown-count" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="settings-item settings-row">
+            <div class="settings-row-text">
+              <label for="show-private-sites-on-map" class="settings-label" data-i18n="settings.private_sites.label">Vis andre sine private lokasjonar</label>
+              <p class="settings-desc" data-i18n="settings.private_sites.desc">Viser andre sine private lokasjonar på kartet og i lokasjonsforslaget. Av som standard. Dine eigne lokalitetar visest alltid.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="show-private-sites-on-map" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="settings-item settings-row">
+            <div class="settings-row-text">
+              <label for="force-offline-species" class="settings-label" data-i18n="settings.force_offline.label">Tving offline artssøk</label>
+              <p class="settings-desc" data-i18n="settings.force_offline.desc">Når denne er på, blir berre den lokale artslista brukt (ingenting mot Artsobservasjoner).</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="force-offline-species" />
+              <span class="slider"></span>
+            </label>
           </div>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" id="sync-offline-areas-btn" class="ui-inline-ico"
-            style="padding:10px 16px;border-radius:8px;border:none;background:var(--felt-action-bg,#c2410c);color:var(--felt-action-ink,#ffffff);font-weight:600;font-size:0.95em;cursor:pointer;">
-            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-            <span data-i18n="settings.storage.sync_btn">Synkroniser offline-områder</span>
-          </button>
-          <button type="button" id="clear-offline-data-btn" class="ui-inline-ico"
-            style="padding:10px 16px;border-radius:8px;border:1px solid var(--felt-danger,rgba(239,68,68,0.45));background:var(--felt-surface,transparent);color:var(--felt-danger,#ef4444);font-weight:600;font-size:0.95em;cursor:pointer;">
-            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
-            <span data-i18n="settings.storage.clear_btn">Slett offline-data</span>
-          </button>
-        </div>
-        <div id="offline-sync-progress" role="status" aria-live="polite"
-          style="display:none;margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--felt-warm-soft,rgba(249,115,22,0.12));border:1px solid var(--felt-warm-border,rgba(249,115,22,0.36));font-size:0.85em;color:var(--text,#e5e7eb);">
-        </div>
-        <div id="offline-storage-status" style="display:none;margin-top:8px;padding:10px;border-radius:8px;font-size:0.85em;"></div>
-      </div>
+      </section>
 
-      <div class="settings-row" style="flex-direction: column; align-items: flex-start; gap: 8px; margin-bottom: 12px;">
-        <span class="settings-label" data-i18n="settings.pills.link_label">Aktivitets-hurtigknapper</span>
-        <div style="font-size:0.92em;color:var(--muted,#aaa);" data-i18n="settings.pills.link_desc">
-          Velg inntil 20 aktiviteter som vises som hurtigknapper (inntil 10 per rad), rekkefølge og korte navn.
+      <!-- 3. Talesøk og taleattkjenning -->
+      <section class="settings-section" id="sec-speech" aria-labelledby="sec-speech-title">
+        <h2 class="settings-group-title" id="sec-speech-title" data-i18n="settings.group.speech">Talesøk og taleattkjenning</h2>
+        <div class="settings-group">
+          <div class="settings-item settings-row">
+            <div class="settings-row-text">
+              <label for="tale-kommandoer" class="settings-label ui-inline-ico">
+                <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>
+                <span data-i18n="settings.tale.label">Talesøk etter art og lokalitet</span>
+              </label>
+              <p class="settings-desc" data-i18n="settings.tale.desc">Viser mikrofonknapp i arts- og lokalitetsfeltet. Sei eit artsnamn, ein underart eller ein lokalitet for å søkja lokalt og offline.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="tale-kommandoer" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <section id="whisper-settings-section" class="settings-item" aria-labelledby="whisper-heading">
+            <details class="settings-disclosure" id="whisper-disclosure">
+              <summary class="settings-disclosure-summary">
+                <div class="settings-row-text">
+                  <span id="whisper-heading" class="settings-label" data-i18n="settings.whisper.heading">Offline taleattkjenning</span>
+                  <span class="settings-desc" data-i18n="settings.whisper.summary_hint">NB-Whisper · modell og mikrofon</span>
+                </div>
+                <div class="settings-disclosure-meta">
+                  <span id="whisper-status-badge" class="whisper-status-badge" data-status="not_downloaded" role="status" aria-live="polite">
+                    <span class="whisper-status-dot" aria-hidden="true"></span>
+                    <span id="whisper-status-text" data-i18n="settings.whisper.status_not_downloaded">Ikkje lasta ned</span>
+                  </span>
+                  <svg class="settings-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                </div>
+              </summary>
+              <div class="settings-disclosure-body">
+                <p class="settings-desc" data-i18n="settings.whisper.desc">
+                  Last ned Nasjonalbiblioteket sin norske talemodell (NB-Whisper, ~200 MB) til eininga. Gir offline taleattkjenning for norske dialektar, nynorsk og bokmål for både fugleartar og lokalitetar – utan internett eller serverkostnad.
+                </p>
+                <div id="whisper-size-info" class="whisper-diag-line" style="margin-top:8px;"></div>
+                <div id="whisper-diag-info" class="whisper-diag-line"></div>
+                <div id="whisper-rec-diag-info" class="whisper-diag-line"></div>
+                <div id="whisper-worker-diag-info" class="whisper-diag-line"></div>
+                <div id="whisper-models-list" class="whisper-models-list" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;"></div>
+                <div id="whisper-progress-wrap" style="display:none;" aria-live="polite">
+                  <div class="whisper-progress-track">
+                    <div id="whisper-progress-bar" class="whisper-progress-fill" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+                  </div>
+                  <div id="whisper-progress-text" class="whisper-progress-text"></div>
+                </div>
+                <div id="whisper-error-box" class="whisper-error" role="alert"></div>
+
+                <div id="whisper-mic-setting" class="whisper-mic-box">
+                  <label for="whisper-mic-select" class="whisper-mic-label" data-i18n="settings.whisper.mic_label">Mikrofon for talesøk</label>
+                  <div class="whisper-mic-controls">
+                    <select id="whisper-mic-select" class="whisper-mic-select" aria-describedby="whisper-mic-help">
+                      <option value="auto_internal" data-i18n="settings.whisper.mic_auto_internal">Auto innebygd (tilrådd i bil)</option>
+                      <option value="default" data-i18n="settings.whisper.mic_default">Standard (systemval)</option>
+                    </select>
+                    <button type="button" id="whisper-mic-refresh-btn" class="whisper-mic-refresh-btn" data-i18n="settings.whisper.mic_refresh_btn">
+                      Finn mikrofonar
+                    </button>
+                  </div>
+                  <p id="whisper-mic-help" class="whisper-mic-help" data-i18n="settings.whisper.mic_help">
+                    «Auto innebygd» vel telefonen sin eigen mikrofon framfor bilens Bluetooth handsfree.
+                  </p>
+                  <p id="whisper-mic-status" class="whisper-mic-status" role="status" aria-live="polite"></p>
+                </div>
+              </div>
+            </details>
+          </section>
+
+          <section id="speech-learning-settings" class="settings-item" aria-labelledby="speech-learning-heading">
+            <details class="settings-disclosure" id="speech-learning-disclosure">
+              <summary class="settings-disclosure-summary">
+                <div class="settings-row-text">
+                  <span id="speech-learning-heading" class="settings-label" data-i18n="settings.speech_learning.heading">Sjølvlærande talegjenkjenning</span>
+                  <span class="settings-desc" data-i18n="settings.speech_learning.summary_hint">Eigne tekstpar og synkronisering</span>
+                </div>
+                <svg class="settings-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+              </summary>
+              <div class="settings-disclosure-body">
+                <div class="settings-row" style="padding:4px 0 12px 0 !important;">
+                  <div class="settings-row-text">
+                    <label for="sync-speech-pairs" class="settings-label" data-i18n="settings.speech_learning.sync_label">Synkroniser tale-tekstpar mellom einingar</label>
+                    <p class="settings-desc" data-i18n="settings.speech_learning.sync_desc">
+                      Valfritt og slått av som standard. Bruker den eksisterande AO-innlogginga di i Kryss for å halda eigne tekstpar (t.d. «harde ørn» → «havørn») oppdaterte på tvers av einingar. Berre tekstpar blir synkroniserte – aldri lydopptak.
+                    </p>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="sync-speech-pairs" />
+                    <span class="slider"></span>
+                  </label>
+                </div>
+
+                <div id="speech-learning-sync-controls" class="speech-sync-panel" hidden>
+                  <div class="speech-sync-meta">
+                    <span id="speech-learning-account-badge" hidden></span>
+                    <span id="speech-learning-last-sync">Ikkje synkronisert enno</span>
+                    <span id="speech-learning-pending-count" hidden></span>
+                  </div>
+                  <div class="speech-sync-actions">
+                    <button type="button" id="speech-learning-sync-now-btn" class="whisper-btn-primary ui-inline-ico">
+                      <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                      <span class="ui-btn-label" data-i18n="settings.speech_learning.sync_now_btn">Synkroniser no</span>
+                    </button>
+                    <button type="button" id="speech-learning-login-btn" class="whisper-btn-secondary ui-inline-ico">
+                      <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+                      <span class="ui-btn-label" data-i18n="settings.speech_learning.login_btn">Logg inn</span>
+                    </button>
+                    <button type="button" id="speech-learning-delete-server-btn" class="whisper-btn-danger ui-inline-ico">
+                      <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+                      <span class="ui-btn-label" data-i18n="settings.speech_learning.delete_server_btn">Slett frå server</span>
+                    </button>
+                  </div>
+
+                  <div id="speech-sync-auth-box" class="speech-inline-box" hidden>
+                    <p id="speech-sync-auth-hint" class="settings-desc" data-i18n="settings.speech_learning.auth_needed_hint">
+                      Logg inn på AO-kontoen din eller stadfest passordet for å synkronisera mellom einingar.
+                    </p>
+                    <form id="speech-sync-auth-form" class="speech-auth-form" hidden>
+                      <input type="text" id="speech-sync-auth-username" class="speech-inline-input" autocomplete="username" />
+                      <input type="password" id="speech-sync-auth-password" class="speech-inline-input" autocomplete="current-password" />
+                      <div class="speech-sync-actions">
+                        <button type="submit" id="speech-sync-auth-submit" class="whisper-btn-primary" data-i18n="settings.speech_learning.auth_submit_btn">Logg inn og synkroniser</button>
+                        <a href="/profil.html" id="speech-sync-login-link" class="whisper-btn-secondary" data-i18n="settings.speech_learning.auth_login_link">Opna AO-konto</a>
+                        <button type="button" id="speech-sync-auth-cancel" class="whisper-btn-secondary" data-i18n="settings.speech_learning.auth_cancel_btn">Avbryt</button>
+                      </div>
+                    </form>
+                  </div>
+
+                  <div id="speech-learning-delete-server-confirm" class="speech-inline-box" hidden>
+                    <p id="speech-learning-delete-server-confirm-text" class="settings-desc"></p>
+                    <div class="speech-sync-actions">
+                      <button type="button" id="speech-learning-delete-server-yes" class="whisper-btn-danger" data-i18n="settings.speech_learning.delete_server_confirm_yes">Ja, slett frå server</button>
+                      <button type="button" id="speech-learning-delete-server-no" class="whisper-btn-secondary" data-i18n="settings.speech_learning.auth_cancel_btn">Avbryt</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:8px;">
+                  <span id="speech-learning-count" style="font-size:0.9rem;font-weight:600;color:var(--felt-ink,var(--text,#e5e7eb));font-variant-numeric:tabular-nums;">0 lærte taleord lokalt</span>
+                  <div class="speech-sync-actions">
+                    <button type="button" id="speech-learning-toggle-list-btn" class="whisper-btn-primary">
+                      Vis / slett enkeltpar
+                    </button>
+                    <button type="button" id="speech-learning-export-btn" class="whisper-btn-secondary ui-inline-ico">
+                      <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                      <span class="ui-btn-label" data-i18n="settings.speech_learning.export_btn">Last ned liste</span>
+                    </button>
+                    <button type="button" id="speech-learning-import-btn" class="whisper-btn-secondary ui-inline-ico">
+                      <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                      <span class="ui-btn-label" data-i18n="settings.speech_learning.import_btn">Importer liste</span>
+                    </button>
+                    <input type="file" id="speech-learning-import-file" accept="application/json,.json" hidden />
+                    <button type="button" id="speech-learning-reset-btn" class="whisper-btn-danger">
+                      Nullstill alle
+                    </button>
+                  </div>
+                </div>
+
+                <div id="speech-learning-reset-confirm" class="speech-inline-box" style="margin-top:10px;" hidden>
+                  <p id="speech-learning-reset-confirm-text" class="settings-desc"></p>
+                  <div class="speech-sync-actions">
+                    <button type="button" id="speech-learning-reset-yes" class="whisper-btn-danger" data-i18n="settings.speech_learning.reset_confirm_yes">Ja, nullstill lokalt</button>
+                    <button type="button" id="speech-learning-reset-no" class="whisper-btn-secondary" data-i18n="settings.speech_learning.auth_cancel_btn">Avbryt</button>
+                  </div>
+                </div>
+
+                <p id="speech-learning-status" class="speech-learning-status" role="status" aria-live="polite" hidden></p>
+                <div id="speech-learning-pairs-list" style="display:none;margin-top:10px;flex-direction:column;gap:6px;"></div>
+              </div>
+            </details>
+          </section>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <a href="/aktivitetsknappar.html" id="activity-pills-page-link" data-i18n="settings.pills.link_btn"
-            style="display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid rgba(148,163,184,0.3);background:transparent;color:var(--text,#e5e7eb);font-size:0.95em;text-decoration:none;">
-            Åpne aktivitets-hurtigknapper →
+      </section>
+
+      <!-- 4. Offline-data og sikkerheitskopi -->
+      <section class="settings-section" id="sec-data" aria-labelledby="sec-data-title">
+        <h2 class="settings-group-title" id="sec-data-title" data-i18n="settings.group.data">Offline-data og sikkerheitskopi</h2>
+        <div class="settings-group">
+          <div id="storage-management-section" class="settings-item settings-block">
+            <h3 class="settings-block-title" data-i18n="settings.storage.heading">Lagring / Offline-data</h3>
+            <p class="settings-desc" data-i18n="settings.storage.desc">
+              Oversikt over lagra lokalitetar og kartfliser på denne eininga. Du kan oppdatera dei lagra offline-områda med ferske lokalitetar og manglande kartfliser, eller tømma alt offline-innhald.
+            </p>
+            <div id="offline-storage-stats" class="settings-storage-stats">
+              <div id="offline-storage-size" class="settings-storage-size"></div>
+              <div id="offline-storage-detail" class="settings-storage-detail" data-i18n="settings.storage.loading">
+                Lastar lagringsoversikt …
+              </div>
+              <div id="offline-storage-breakdown" class="settings-storage-breakdown"></div>
+            </div>
+            <div class="settings-actions">
+              <button type="button" id="sync-offline-areas-btn" class="settings-btn-primary ui-inline-ico">
+                <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                <span data-i18n="settings.storage.sync_btn">Synkroniser offline-område</span>
+              </button>
+              <button type="button" id="clear-offline-data-btn" class="settings-btn-danger ui-inline-ico">
+                <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+                <span data-i18n="settings.storage.clear_btn">Slett offline-data</span>
+              </button>
+            </div>
+            <div id="offline-sync-progress" class="settings-sync-progress" role="status" aria-live="polite"></div>
+            <div id="offline-storage-status" class="settings-inline-status"></div>
+          </div>
+
+          <div class="settings-item settings-block">
+            <h3 class="settings-block-title" data-i18n="settings.backup.heading">Sikkerheitskopi</h3>
+            <p class="settings-desc" data-i18n-html="settings.backup.desc">
+              Observasjonane dine blir berre lagra i denne nettlesaren. Last ned ein sikkerheitskopi (JSON-fil)
+              før du tømmer nettlesardata eller byter eining – og gjenopprett han ved behov.
+              Gjenoppretting <strong>erstattar</strong> lista som ligg i appen no.
+            </p>
+            <div class="settings-actions">
+              <button type="button" id="backup-download" class="settings-btn-primary ui-inline-ico">
+                <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span data-i18n="settings.backup.download_btn">Last ned sikkerheitskopi</span>
+              </button>
+              <button type="button" id="backup-innhentet" class="btn" style="display:none;" data-i18n="settings.backup.innhentet_btn">
+                Last ned innhenta liste
+              </button>
+              <button type="button" id="backup-restore" class="settings-btn-secondary ui-inline-ico">
+                <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span data-i18n="settings.backup.restore_btn">Gjenopprett frå fil</span>
+              </button>
+              <input type="file" id="backup-file" accept="application/json,.json" style="display:none;" />
+            </div>
+            <div id="backup-status" class="settings-inline-status"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Varsel og tilbakemelding -->
+      <section class="settings-section" id="sec-other" aria-labelledby="sec-other-title">
+        <h2 class="settings-group-title" id="sec-other-title" data-i18n="settings.group.other">Varsel og tilbakemelding</h2>
+        <div class="settings-group">
+          <a href="/varsler.html" class="settings-item settings-link-row">
+            <div class="settings-row-leading">
+              <svg class="ui-ico ui-ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+              <div class="settings-row-text">
+                <span class="settings-label" data-i18n="settings.notifications_title">Varsel</span>
+                <p class="settings-desc" data-i18n="settings.notifications_desc">Få beskjed på telefonen når det kjem nyhende.</p>
+              </div>
+            </div>
+            <svg class="settings-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
           </a>
-          <a href="/aktivitetsknappar.html?modus=stadium&amp;gruppe=1" id="stage-pills-page-link" data-i18n="settings.pills.stage_link_btn"
-            style="display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid rgba(148,163,184,0.3);background:transparent;color:var(--text,#e5e7eb);font-size:0.95em;text-decoration:none;">
-            Livsstadium (karplanter) →
+
+          <a href="/feedback.html" class="settings-item settings-link-row">
+            <div class="settings-row-leading">
+              <svg class="ui-ico ui-ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <div class="settings-row-text">
+                <span class="settings-label" data-i18n="settings.feedback.heading">Tilbakemelding</span>
+                <p class="settings-desc" data-i18n="settings.feedback.desc">Fann du ein feil, eller har du eit ynskje? Vi vil gjerne høyra frå deg.</p>
+              </div>
+            </div>
+            <svg class="settings-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
           </a>
         </div>
-      </div>
+      </section>
 
-      <div class="settings-row">
-        <span class="settings-label" data-i18n="settings.force_offline.label">Tving offline arts-søk</span>
-        <label class="switch">
-          <input type="checkbox" id="force-offline-species" />
-          <span class="slider"></span>
-        </label>
-      </div>
-      <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:12px;" data-i18n="settings.force_offline.desc">
-        Når denne er på, brukes kun den lokale artslisten (ingen søk mot Artsobservasjoner).
-      </div>
-
-      <div class="settings-row">
-        <span class="settings-label" data-i18n="settings.round_time_5.label">Rund klokkeslett til nærmeste 5 minutter</span>
-        <label class="switch">
-          <input type="checkbox" id="round-time-5" />
-          <span class="slider"></span>
-        </label>
-      </div>
-      <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:12px;" data-i18n="settings.round_time_5.desc">
-        Når du registrerer i felt, får funnet klokkeslettet rundet opp eller ned til nærmeste 5 minutter, for eksempel 14:32 til 14:30. Klokkeslett du skriver inn selv ved etterregistrering, endres ikke. Av som standard.
-      </div>
-
-      <div class="settings-row">
-        <span class="settings-label"><span data-i18n="settings.allow_unknown_count.label">Tillat ukjent antall</span> <span class="ao2-tag-wrap"><span class="ao2-badge" data-i18n="ao2.badge">AO2</span><button type="button" class="ao2-help-btn" data-ao2-help="unknownCount" data-i18n-attr="aria-label:ao2.help_aria" aria-label="Mer informasjon om AO2-felt">?</button></span></span>
-        <label class="switch">
-          <input type="checkbox" id="allow-unknown-count" />
-          <span class="slider"></span>
-        </label>
-      </div>
-      <div style="font-size:0.92em;color:var(--muted,#aaa);margin-bottom:12px;" data-i18n="settings.allow_unknown_count.desc">
-        Viser en avkrysningsboks «Ukjent antall» rett under antall-feltet, slik at antall-feltet kan stå tomt. Nyttig for gamle funn uten kjent antall, eller automatiske lyttestasjoner. Av som standard.
-      </div>
-
-      <div style="margin-top:16px;padding-top:14px;border-top:1px solid rgba(148,163,184,0.14);">
-        <h3 style="margin:0 0 4px 0;font-size:1em;color:var(--text,#e5e7eb);" data-i18n="settings.backup.heading">Sikkerhetskopi</h3>
-        <p style="font-size:0.82em;color:var(--muted,#aaa);margin:0 0 14px 0;" data-i18n-html="settings.backup.desc">
-          Observasjonene dine lagres bare i denne nettleseren. Last ned en sikkerhetskopi (JSON-fil)
-          før du tømmer nettleserdata eller bytter enhet – og gjenopprett den ved behov.
-          Gjenoppretting <strong>erstatter</strong> lista som ligger i appen nå.
-        </p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" id="backup-download" class="ui-inline-ico"
-            style="padding:10px 16px;border-radius:8px;border:none;background:var(--felt-action-bg,#c2410c);color:var(--felt-action-ink,#ffffff);font-weight:600;font-size:0.95em;cursor:pointer;">
-            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span data-i18n="settings.backup.download_btn">Last ned sikkerhetskopi</span>
-          </button>
-          <button type="button" id="backup-innhentet" class="btn" style="display:none;" data-i18n="settings.backup.innhentet_btn">
-            Last ned innhentet liste
-          </button>
-          <button type="button" id="backup-restore" class="ui-inline-ico"
-            style="padding:10px 16px;border-radius:8px;border:1px solid var(--felt-border-strong,rgba(148,163,184,0.3));background:var(--felt-surface,transparent);color:var(--felt-ink,var(--text,#e5e7eb));font-weight:600;font-size:0.95em;cursor:pointer;">
-            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-            <span data-i18n="settings.backup.restore_btn">Gjenopprett fra fil</span>
-          </button>
-          <input type="file" id="backup-file" accept="application/json,.json" style="display:none;" />
-        </div>
-        <div id="backup-status" style="display:none;margin-top:8px;padding:10px;border-radius:8px;font-size:0.85em;"></div>
-      </div>
-
-      <div style="margin-top:16px;padding-top:14px;border-top:1px solid rgba(148,163,184,0.14);">
-        <h3 style="margin:0 0 4px 0;font-size:1em;color:var(--text,#e5e7eb);" data-i18n="settings.feedback.heading">Tilbakemelding</h3>
-        <p style="margin:0 0 10px 0;color:var(--muted,#9ca3af);font-size:0.85em;" data-i18n="settings.feedback.desc">Fant du en feil, eller har du et ønske? Vi vil gjerne høre fra deg.</p>
-        <a href="/feedback.html" class="ui-inline-ico"
-          style="padding:10px 16px;border-radius:8px;border:1px solid var(--felt-border-strong,rgba(148,163,184,0.3));background:var(--felt-surface,transparent);color:var(--felt-ink,var(--text,#e5e7eb));font-weight:600;font-size:0.95em;text-decoration:none;">
-          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          <span data-i18n="settings.feedback.btn">Gi tilbakemelding</span>
-        </a>
-      </div>
-
-      <div style="margin-top:32px;text-align:center;">
-        <a href="/" style="color:var(--felt-warm,#f97316);text-decoration:none;font-size:1.05em;" data-i18n="settings.back_link">← Tilbake</a>
+      <div class="settings-footer-back">
+        <a href="/" data-i18n="settings.back_link">← Attende</a>
       </div>
     </div>
 
@@ -874,6 +1239,20 @@
       applyTranslations();
       document.documentElement.lang = getLanguage();
       document.title = t('settings.page_title');
+
+      // Opna samanleggbare seksjonar automatisk om ein lenkjer rett til eit anker inni dei
+      function openDisclosureForHash() {
+        const id = (window.location.hash || '').replace(/^#/, '');
+        if (!id) return;
+        const target = document.getElementById(id);
+        if (!target) return;
+        const details = target.tagName === 'DETAILS' ? target : target.querySelector('details') || target.closest('details');
+        if (details && details.tagName === 'DETAILS') {
+          details.open = true;
+        }
+      }
+      openDisclosureForHash();
+      window.addEventListener('hashchange', openDisclosureForHash);
 
       // Språkveljar (nn / nb)
       const langSeg = document.getElementById('lang-seg');

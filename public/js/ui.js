@@ -547,6 +547,562 @@ export function showNoticeDialog({
   return overlay;
 }
 
+const EXIT_MODAL_ID = 'kryss-exit-modal';
+const EXIT_GUARD_KEY = 'kryssExitGuard';
+
+/**
+ * Viser eit pop-up-vindu som spør om brukaren ønskjer å avslutta appen,
+ * og minner om at observasjonane uansett ligg trygt lagra på telefonen.
+ *
+ * @param {object} [opts]
+ * @param {Function} [opts.onStay]
+ * @param {Function} [opts.onExit]
+ * @returns {HTMLElement}
+ */
+export function showExitConfirmDialog({ onStay = null, onExit = null } = {}) {
+  const eksisterende = document.getElementById(EXIT_MODAL_ID);
+  if (eksisterende) return eksisterende;
+
+  const lysttema = document.body && document.body.classList.contains('theme-light');
+  const titleId = `${EXIT_MODAL_ID}-title`;
+  const descId = `${EXIT_MODAL_ID}-desc`;
+
+  const overlay = document.createElement('div');
+  overlay.id = EXIT_MODAL_ID;
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-labelledby', titleId);
+  overlay.setAttribute('aria-describedby', descId);
+  Object.assign(overlay.style, {
+    position: 'fixed',
+    inset: '0',
+    zIndex: '10050',
+    background: 'rgba(0, 0, 0, 0.55)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '16px',
+  });
+
+  const box = document.createElement('div');
+  Object.assign(box.style, {
+    background: lysttema ? '#ffffff' : 'var(--felt-surface, var(--card-bg, #1e293b))',
+    color: lysttema ? '#141412' : 'var(--felt-ink, var(--text, #e5e7eb))',
+    borderRadius: '16px',
+    padding: '22px 20px 18px',
+    maxWidth: '380px',
+    width: '100%',
+    boxShadow: '0 14px 40px rgba(0, 0, 0, 0.42)',
+    border: `1px solid ${lysttema ? '#e2e8f0' : 'var(--felt-border-strong, rgba(148, 163, 184, 0.28))'}`,
+    boxSizing: 'border-box',
+  });
+
+  const titleEl = document.createElement('h3');
+  titleEl.id = titleId;
+  titleEl.textContent = t('ui.exit.title');
+  Object.assign(titleEl.style, {
+    margin: '0 0 10px 0',
+    fontSize: '1.12rem',
+    fontWeight: '700',
+    lineHeight: '1.3',
+  });
+  box.appendChild(titleEl);
+
+  const msgEl = document.createElement('p');
+  msgEl.id = descId;
+  msgEl.textContent = t('ui.exit.message');
+  Object.assign(msgEl.style, {
+    margin: '0 0 20px 0',
+    fontSize: '0.94rem',
+    color: lysttema ? '#334155' : 'var(--felt-ink-secondary, var(--text, #e5e7eb))',
+    lineHeight: '1.5',
+  });
+  box.appendChild(msgEl);
+
+  const actions = document.createElement('div');
+  Object.assign(actions.style, {
+    display: 'flex',
+    gap: '10px',
+    flexWrap: 'wrap',
+  });
+
+  const stayBtn = document.createElement('button');
+  stayBtn.type = 'button';
+  stayBtn.id = `${EXIT_MODAL_ID}-stay-btn`;
+  stayBtn.textContent = t('ui.exit.stay');
+  Object.assign(stayBtn.style, {
+    flex: '1 1 130px',
+    minHeight: '48px',
+    padding: '10px 16px',
+    borderRadius: '10px',
+    border: 'none',
+    background: 'var(--felt-cta, var(--accent, #3b82f6))',
+    color: 'var(--felt-cta-ink, #ffffff)',
+    fontSize: '0.95rem',
+    fontWeight: '700',
+    cursor: 'pointer',
+  });
+
+  const exitBtn = document.createElement('button');
+  exitBtn.type = 'button';
+  exitBtn.id = `${EXIT_MODAL_ID}-exit-btn`;
+  exitBtn.textContent = t('ui.exit.confirm');
+  Object.assign(exitBtn.style, {
+    flex: '1 1 130px',
+    minHeight: '48px',
+    padding: '10px 16px',
+    borderRadius: '10px',
+    border: `1px solid ${lysttema ? '#cbd5e1' : 'var(--felt-border-strong, rgba(148, 163, 184, 0.35))'}`,
+    background: lysttema ? '#f1f5f9' : 'var(--felt-subtle, rgba(148, 163, 184, 0.14))',
+    color: lysttema ? '#141412' : 'var(--felt-ink, var(--text, #e5e7eb))',
+    fontSize: '0.95rem',
+    fontWeight: '600',
+    cursor: 'pointer',
+  });
+
+  actions.appendChild(stayBtn);
+  actions.appendChild(exitBtn);
+  box.appendChild(actions);
+  overlay.appendChild(box);
+  document.body.appendChild(overlay);
+
+  let closed = false;
+  const onKey = (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      lukk(false);
+    }
+  };
+
+  function lukk(skalAvslutta) {
+    if (closed) return;
+    closed = true;
+    window.removeEventListener('keydown', onKey);
+    overlay.remove();
+    if (skalAvslutta) {
+      if (typeof onExit === 'function') onExit();
+    } else if (typeof onStay === 'function') {
+      onStay();
+    }
+  }
+
+  stayBtn.addEventListener('click', () => lukk(false));
+  exitBtn.addEventListener('click', () => lukk(true));
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) lukk(false);
+  });
+  window.addEventListener('keydown', onKey);
+
+  try {
+    stayBtn.focus();
+  } catch (_) {}
+
+  return overlay;
+}
+
+/**
+ * Fangar tilbakeknappen på Android på rapporteringsbiletet og spør brukaren
+ * om hen ønskjer å avslutta appen, med påminning om at observasjonane ligg
+ * trygt lagra på telefonen.
+ *
+ * @param {{ win?: Window }} [opts]
+ * @returns {Function} oppryddingsfunksjon
+ */
+export function initAndroidExitConfirm({ win = window } = {}) {
+  const ua = (win.navigator && win.navigator.userAgent) || '';
+  if (!/Android/i.test(ua) || !win.history || typeof win.history.pushState !== 'function') {
+    return () => {};
+  }
+
+  let guardArmed = false;
+  let exiting = false;
+
+  function pushGuard() {
+    if (exiting || guardArmed) return;
+    try {
+      const prev = win.history.state && typeof win.history.state === 'object' ? win.history.state : {};
+      win.history.pushState({ ...prev, [EXIT_GUARD_KEY]: true }, '', win.location.href);
+      guardArmed = true;
+    } catch (_) {}
+  }
+
+  function removeDialogIfOpen() {
+    const existing = win.document.getElementById(EXIT_MODAL_ID);
+    if (existing) existing.remove();
+  }
+
+  function onPopState() {
+    if (exiting || !guardArmed) return;
+    guardArmed = false;
+    showExitConfirmDialog({
+      onStay: () => {
+        pushGuard();
+      },
+      onExit: () => {
+        exiting = true;
+        try {
+          win.history.back();
+        } catch (_) {}
+        try {
+          win.close();
+        } catch (_) {}
+      },
+    });
+  }
+
+  function onPageHide() {
+    removeDialogIfOpen();
+    exiting = false;
+  }
+
+  // Sikrar vakt-oppføring både ved oppstart og ved fyrste brukarhandling
+  // (moderne Android Chrome kan krevja brukarinteraksjon før popstate blir fanga).
+  function onFirstInteraction() {
+    if (!guardArmed && !exiting && !win.document.getElementById(EXIT_MODAL_ID)) {
+      pushGuard();
+    }
+  }
+
+  pushGuard();
+  win.addEventListener('popstate', onPopState);
+  win.addEventListener('pagehide', onPageHide);
+  win.document.addEventListener('pointerdown', onFirstInteraction, { passive: true });
+  win.document.addEventListener('keydown', onFirstInteraction, { passive: true });
+
+  return () => {
+    win.removeEventListener('popstate', onPopState);
+    win.removeEventListener('pagehide', onPageHide);
+    win.document.removeEventListener('pointerdown', onFirstInteraction);
+    win.document.removeEventListener('keydown', onFirstInteraction);
+    removeDialogIfOpen();
+  };
+}
+
+/**
+ * Felles in-app stadfestingsdialog som erstattar nettlesaren sin `confirm()`.
+ * Plasserer alltid den trygge/avbrytande knappen til venstre og
+ * stadfestingsknappen til høgre, i tråd med plattformstandarden på mobil.
+ *
+ * @param {object} opts
+ * @param {string} [opts.id='kryss-confirm-modal']
+ * @param {string} [opts.title='']
+ * @param {string} [opts.message='']
+ * @param {string} [opts.confirmText]
+ * @param {string} [opts.cancelText]
+ * @param {boolean} [opts.danger=false]
+ * @returns {Promise<boolean>}
+ */
+export function showConfirmDialog({
+  id = 'kryss-confirm-modal',
+  title = '',
+  message = '',
+  confirmText = t('common.ok'),
+  cancelText = t('common.cancel'),
+  danger = false,
+} = {}) {
+  return new Promise((resolve) => {
+    const eksisterende = document.getElementById(id);
+    if (eksisterende) eksisterende.remove();
+
+    const lysttema = document.body && document.body.classList.contains('theme-light');
+    const titleId = `${id}-title`;
+    const descId = `${id}-desc`;
+
+    const overlay = document.createElement('div');
+    overlay.id = id;
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    if (title) overlay.setAttribute('aria-labelledby', titleId);
+    if (message) overlay.setAttribute('aria-describedby', descId);
+    Object.assign(overlay.style, {
+      position: 'fixed',
+      inset: '0',
+      zIndex: '10050',
+      background: 'rgba(0, 0, 0, 0.55)',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: '16px',
+    });
+
+    const box = document.createElement('div');
+    Object.assign(box.style, {
+      background: lysttema ? '#ffffff' : 'var(--felt-surface, var(--card-bg, #1e293b))',
+      color: lysttema ? '#141412' : 'var(--felt-ink, var(--text, #e5e7eb))',
+      borderRadius: '16px',
+      padding: '22px 20px 18px',
+      maxWidth: '390px',
+      width: '100%',
+      boxShadow: '0 14px 40px rgba(0, 0, 0, 0.42)',
+      border: `1px solid ${lysttema ? '#e2e8f0' : 'var(--felt-border-strong, rgba(148, 163, 184, 0.28))'}`,
+      boxSizing: 'border-box',
+    });
+
+    if (title) {
+      const titleEl = document.createElement('h3');
+      titleEl.id = titleId;
+      titleEl.textContent = title;
+      Object.assign(titleEl.style, {
+        margin: '0 0 10px 0',
+        fontSize: '1.1rem',
+        fontWeight: '700',
+        lineHeight: '1.3',
+      });
+      box.appendChild(titleEl);
+    }
+
+    if (message) {
+      const msgEl = document.createElement('p');
+      msgEl.id = descId;
+      msgEl.textContent = message;
+      Object.assign(msgEl.style, {
+        margin: '0 0 20px 0',
+        fontSize: '0.94rem',
+        color: lysttema ? '#334155' : 'var(--felt-ink-secondary, var(--text, #e5e7eb))',
+        lineHeight: '1.5',
+        whiteSpace: 'pre-line',
+        overflowWrap: 'anywhere',
+      });
+      box.appendChild(msgEl);
+    }
+
+    const actions = document.createElement('div');
+    Object.assign(actions.style, {
+      display: 'flex',
+      gap: '10px',
+      flexWrap: 'wrap',
+    });
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.id = `${id}-cancel-btn`;
+    cancelBtn.dataset.confirmAction = 'cancel';
+    cancelBtn.textContent = cancelText;
+    Object.assign(cancelBtn.style, {
+      flex: '1 1 120px',
+      minHeight: '48px',
+      padding: '10px 14px',
+      borderRadius: '10px',
+      border: `1px solid ${lysttema ? '#cbd5e1' : 'var(--felt-border-strong, rgba(148, 163, 184, 0.35))'}`,
+      background: lysttema ? '#f1f5f9' : 'var(--felt-subtle, rgba(148, 163, 184, 0.14))',
+      color: lysttema ? '#141412' : 'var(--felt-ink, var(--text, #e5e7eb))',
+      fontSize: '0.95rem',
+      fontWeight: '600',
+      cursor: 'pointer',
+    });
+
+    const confirmBtn = document.createElement('button');
+    confirmBtn.type = 'button';
+    confirmBtn.id = `${id}-ok-btn`;
+    confirmBtn.dataset.confirmAction = 'ok';
+    confirmBtn.textContent = confirmText;
+    Object.assign(confirmBtn.style, {
+      flex: '1 1 120px',
+      minHeight: '48px',
+      padding: '10px 14px',
+      borderRadius: '10px',
+      border: 'none',
+      background: danger ? '#dc2626' : 'var(--felt-cta, var(--accent, #3b82f6))',
+      color: danger ? '#ffffff' : 'var(--felt-cta-ink, #ffffff)',
+      fontSize: '0.95rem',
+      fontWeight: '700',
+      cursor: 'pointer',
+    });
+
+    actions.appendChild(cancelBtn);
+    actions.appendChild(confirmBtn);
+    box.appendChild(actions);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+
+    let done = false;
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        lukk(false);
+      }
+    };
+
+    function lukk(ok) {
+      if (done) return;
+      done = true;
+      window.removeEventListener('keydown', onKey);
+      overlay.remove();
+      resolve(ok);
+    }
+
+    cancelBtn.addEventListener('click', () => lukk(false));
+    confirmBtn.addEventListener('click', () => lukk(true));
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) lukk(false);
+    });
+    window.addEventListener('keydown', onKey);
+
+    try {
+      (danger ? cancelBtn : confirmBtn).focus({ preventScroll: true });
+    } catch (_) {}
+  });
+}
+
+/**
+ * In-app valdialog med fleire tydelege handlingsknappar (t.d. når brukaren
+ * forlet ein fellestur frå rapporteringsbiletet og kan velja å kopiera
+ * lista, forlata utan kopi, eller avbryta).
+ *
+ * @param {object} opts
+ * @param {string} [opts.id='kryss-choice-modal']
+ * @param {string} [opts.title='']
+ * @param {string} [opts.message='']
+ * @param {Array<{ value: string, label: string, variant?: 'primary' | 'danger' | 'cancel' }>} opts.choices
+ * @returns {Promise<string|null>}
+ */
+export function showChoiceDialog({
+  id = 'kryss-choice-modal',
+  title = '',
+  message = '',
+  choices = [],
+} = {}) {
+  return new Promise((resolve) => {
+    const eksisterende = document.getElementById(id);
+    if (eksisterende) eksisterende.remove();
+
+    const lysttema = document.body && document.body.classList.contains('theme-light');
+    const titleId = `${id}-title`;
+    const descId = `${id}-desc`;
+
+    const overlay = document.createElement('div');
+    overlay.id = id;
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    if (title) overlay.setAttribute('aria-labelledby', titleId);
+    if (message) overlay.setAttribute('aria-describedby', descId);
+    Object.assign(overlay.style, {
+      position: 'fixed',
+      inset: '0',
+      zIndex: '10050',
+      background: 'rgba(0, 0, 0, 0.55)',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: '16px',
+    });
+
+    const box = document.createElement('div');
+    Object.assign(box.style, {
+      background: lysttema ? '#ffffff' : 'var(--felt-surface, var(--card-bg, #1e293b))',
+      color: lysttema ? '#141412' : 'var(--felt-ink, var(--text, #e5e7eb))',
+      borderRadius: '16px',
+      padding: '22px 20px 18px',
+      maxWidth: '390px',
+      width: '100%',
+      boxShadow: '0 14px 40px rgba(0, 0, 0, 0.42)',
+      border: `1px solid ${lysttema ? '#e2e8f0' : 'var(--felt-border-strong, rgba(148, 163, 184, 0.28))'}`,
+      boxSizing: 'border-box',
+    });
+
+    if (title) {
+      const titleEl = document.createElement('h3');
+      titleEl.id = titleId;
+      titleEl.textContent = title;
+      Object.assign(titleEl.style, {
+        margin: '0 0 10px 0',
+        fontSize: '1.1rem',
+        fontWeight: '700',
+        lineHeight: '1.3',
+      });
+      box.appendChild(titleEl);
+    }
+
+    if (message) {
+      const msgEl = document.createElement('p');
+      msgEl.id = descId;
+      msgEl.textContent = message;
+      Object.assign(msgEl.style, {
+        margin: '0 0 18px 0',
+        fontSize: '0.94rem',
+        color: lysttema ? '#334155' : 'var(--felt-ink-secondary, var(--text, #e5e7eb))',
+        lineHeight: '1.5',
+        whiteSpace: 'pre-line',
+      });
+      box.appendChild(msgEl);
+    }
+
+    const actions = document.createElement('div');
+    Object.assign(actions.style, {
+      display: 'flex',
+      flexDirection: 'column',
+      gap: '10px',
+    });
+
+    let done = false;
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        lukk(null);
+      }
+    };
+
+    function lukk(val) {
+      if (done) return;
+      done = true;
+      window.removeEventListener('keydown', onKey);
+      overlay.remove();
+      resolve(val);
+    }
+
+    let firstFocus = null;
+    for (const choice of choices) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.choiceValue = choice.value;
+      btn.textContent = choice.label;
+      const isPrimary = choice.variant === 'primary';
+      const isDanger = choice.variant === 'danger';
+      Object.assign(btn.style, {
+        width: '100%',
+        minHeight: '48px',
+        padding: '10px 16px',
+        borderRadius: '10px',
+        border: isPrimary || isDanger
+          ? 'none'
+          : `1px solid ${lysttema ? '#cbd5e1' : 'var(--felt-border-strong, rgba(148, 163, 184, 0.35))'}`,
+        background: isPrimary
+          ? 'var(--felt-cta, var(--accent, #3b82f6))'
+          : isDanger
+            ? '#dc2626'
+            : (lysttema ? '#f1f5f9' : 'var(--felt-subtle, rgba(148, 163, 184, 0.14))'),
+        color: isPrimary
+          ? 'var(--felt-cta-ink, #ffffff)'
+          : isDanger
+            ? '#ffffff'
+            : (lysttema ? '#141412' : 'var(--felt-ink, var(--text, #e5e7eb))'),
+        fontSize: '0.95rem',
+        fontWeight: isPrimary ? '700' : '600',
+        cursor: 'pointer',
+      });
+      btn.addEventListener('click', () => lukk(choice.value));
+      actions.appendChild(btn);
+      if (choice.variant === 'cancel' || !firstFocus) {
+        if (choice.variant === 'cancel') firstFocus = btn;
+        else if (!firstFocus) firstFocus = btn;
+      }
+    }
+
+    box.appendChild(actions);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) lukk(null);
+    });
+    window.addEventListener('keydown', onKey);
+
+    try {
+      firstFocus?.focus({ preventScroll: true });
+    } catch (_) {}
+  });
+}
+
 // Re-eksporter haversine fra utils for bakoverkompatibilitet
 export { haversine } from './utils.js';
 

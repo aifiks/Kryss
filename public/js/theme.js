@@ -703,12 +703,38 @@
     document.documentElement.lang = checkIsNynorsk() ? 'nn' : 'nb';
   }
 
+  // Sjekk om me har ei trygg førre side på same opphav å gå attende til.
+  function finnForreSide() {
+    if (!document.referrer || !window.history || window.history.length <= 1) return null;
+    try {
+      var ref = new URL(document.referrer);
+      if (ref.origin !== window.location.origin) return null;
+      var curPath = window.location.pathname + window.location.search;
+      var refPath = ref.pathname + ref.search;
+      if (refPath === curPath) return null;
+      return refPath;
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  function kobleAttendeKlikk(el) {
+    el.addEventListener('click', function (ev) {
+      if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) {
+        return;
+      }
+      ev.preventDefault();
+      window.history.back();
+    });
+  }
+
   // Undersider: fast Attende-knapp nedst, innanfor tommelrekkjevidde
   // (same plassering som botnlinja på rapporteringssida, spegla for venstre hand).
   function leggTilFeltSideNav() {
     if (!b.classList.contains('felt-side') || document.querySelector('.felt-side-nav')) return;
     var kjelde = document.querySelector('a.back-link, a.fb-back, a[data-i18n$="back_link"]');
-    var mal = (kjelde && kjelde.getAttribute('href')) || '/';
+    var forre = finnForreSide();
+    var mal = forre || (kjelde && kjelde.getAttribute('href')) || '/';
     var nav = document.createElement('nav');
     nav.className = 'felt-side-nav';
     nav.setAttribute('aria-label', 'Navigasjon');
@@ -716,8 +742,21 @@
     a.className = 'felt-side-back';
     a.href = mal;
     a.textContent = checkIsNynorsk() ? '← Attende' : '← Tilbake';
+    if (forre) {
+      kobleAttendeKlikk(a);
+    }
     nav.appendChild(a);
     b.appendChild(nav);
+
+    // Kobl òg den øvste generiske «Tilbake»-lenkja til førre side når ho ikkje
+    // er ei eksplisitt «Tilbake til rapportering»-lenkje (t.d. .fb-back).
+    if (forre) {
+      var toppLenkjer = document.querySelectorAll('a.back-link');
+      for (var i = 0; i < toppLenkjer.length; i++) {
+        toppLenkjer[i].setAttribute('href', forre);
+        kobleAttendeKlikk(toppLenkjer[i]);
+      }
+    }
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', leggTilFeltSideNav);

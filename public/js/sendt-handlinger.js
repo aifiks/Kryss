@@ -3,6 +3,7 @@ import { activityBokmalName, activityDisplayName, speciesDisplayName } from './s
 import { getSpeciesMeta, getNynorskByLatin } from './species_offline.js';
 import { initCoObserverPicker } from './coobserver-picker.js';
 import { t } from './i18n.js';
+import { showConfirmDialog } from './ui.js';
 
 /**
  * Visningsnavn for art på et AO-funn eller lagret observasjonsart.
@@ -351,14 +352,31 @@ export function initSendtHandlinger({ hentTokens, onEndring, onFjernet, erOpptat
         remove: 'sendt_actions.medobs_confirm_remove',
         replace: 'sendt_actions.medobs_confirm',
       }[modus];
-      if (!confirm(t(confirmKey, { n: funn.length, title: el('tittel').textContent, list: liste }))) return;
+      const okMedobs = await showConfirmDialog({
+        id: 'sendt-medobs-confirm-dialog',
+        title: t('sendt_actions.confirm_title'),
+        message: t(confirmKey, { n: funn.length, title: el('tittel').textContent, list: liste }),
+        cancelText: t('common.cancel'),
+        confirmText: t('sendt_actions.update_btn'),
+      });
+      if (!okMedobs) return;
     } else if (handling === 'aktivitet') {
       if (!harAktiviteter) return;
       endringer = { activity_id: el('aktivitet').value,
         activity_navn: activityBokmalName(el('aktivitet').selectedOptions[0].textContent) };
     }
-    if (['fjern', 'slett'].includes(handling)
-        && !confirm(`${el('utfor').textContent}?\n${el('tittel').textContent}\n${el('omfang').textContent}\n\n${el('advarsel').textContent}`)) return;
+    if (['fjern', 'slett'].includes(handling)) {
+      const actionLabel = el('utfor').textContent;
+      const okDanger = await showConfirmDialog({
+        id: 'sendt-danger-confirm-dialog',
+        title: `${actionLabel}?`,
+        message: `${el('tittel').textContent}\n${el('omfang').textContent}\n\n${el('advarsel').textContent}`,
+        cancelText: t('common.cancel'),
+        confirmText: actionLabel,
+        danger: true,
+      });
+      if (!okDanger) return;
+    }
     const tokens = { ...hentTokens() };
     laas(true);
     let bekreftede = 0;

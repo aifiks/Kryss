@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { showToast, showNoticeDialog, haversine, setLocationStatus, DEFAULT_TOAST_DURATION_MS, MODE_SPLASH_DURATION_MS } from '../../public/js/ui.js';
+import { showToast, showNoticeDialog, showConfirmDialog, showChoiceDialog, initAndroidExitConfirm, haversine, setLocationStatus, DEFAULT_TOAST_DURATION_MS, MODE_SPLASH_DURATION_MS } from '../../public/js/ui.js';
 
 describe('toast med angre', () => {
   beforeEach(() => { vi.useFakeTimers(); document.body.innerHTML = ''; });
@@ -200,3 +200,172 @@ describe('showNoticeDialog', () => {
   });
 });
 
+describe('initAndroidExitConfirm', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  function makeFakeWindow(userAgent) {
+    const listeners = new Map();
+    const docListeners = new Map();
+    const pushState = vi.fn();
+    const back = vi.fn();
+    const close = vi.fn();
+    return {
+      navigator: { userAgent },
+      location: { href: 'https://kryss.ifix.no/' },
+      history: { state: null, pushState, back },
+      close,
+      document,
+      addEventListener: (type, fn) => {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type).add(fn);
+      },
+      removeEventListener: (type, fn) => listeners.get(type)?.delete(fn),
+      dispatch: (type, ev = {}) => {
+        for (const fn of listeners.get(type) || []) fn(ev);
+      },
+      _pushState: pushState,
+      _back: back,
+      _close: close,
+      _docListeners: docListeners,
+    };
+  }
+
+  it('gjer ingenting på iOS eller skrivebord', () => {
+    const iosWin = makeFakeWindow('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)');
+    const cleanup = initAndroidExitConfirm({ win: iosWin });
+    expect(iosWin._pushState).not.toHaveBeenCalled();
+    iosWin.dispatch('popstate');
+    expect(document.getElementById('kryss-exit-modal')).toBeNull();
+    cleanup();
+  });
+
+  it('viser avsluttingsdialog på Android ved popstate, held brukaren inne ved Hald fram og går attende ved Avslutt', () => {
+    const androidWin = makeFakeWindow('Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36');
+    const cleanup = initAndroidExitConfirm({ win: androidWin });
+    expect(androidWin._pushState).toHaveBeenCalledTimes(1);
+
+    // Fyrste tilbake-trykk opnar stadfestingsdialog
+    androidWin.dispatch('popstate');
+    const modal = document.getElementById('kryss-exit-modal');
+    expect(modal).not.toBeNull();
+    expect(modal.getAttribute('role')).toBe('dialog');
+    expect(modal.textContent).toMatch(/trygt lagr(a|et) på telefonen/);
+
+    // «Hald fram» / «Fortsett» lukkar dialogen og legg inn ny vakt
+    document.getElementById('kryss-exit-modal-stay-btn').click();
+    expect(document.getElementById('kryss-exit-modal')).toBeNull();
+    expect(androidWin._pushState).toHaveBeenCalledTimes(2);
+    expect(androidWin._back).not.toHaveBeenCalled();
+
+    // Nytt tilbake-trykk opnar dialogen igjen, og «Avslutt» går attende
+    androidWin.dispatch('popstate');
+    expect(document.getElementById('kryss-exit-modal')).not.toBeNull();
+    document.getElementById('kryss-exit-modal-exit-btn').click();
+    expect(document.getElementById('kryss-exit-modal')).toBeNull();
+    expect(androidWin._back).toHaveBeenCalledTimes(1);
+
+    cleanup();
+  });
+
+  it('ryddar opp dialog ved Escape og legg inn ny vakt', () => {
+    const androidWin = makeFakeWindow('Mozilla/5.0 (Linux; Android 14; SM-S921B)');
+    const cleanup = initAndroidExitConfirm({ win: androidWin });
+    androidWin.dispatch('popstate');
+    expect(document.getElementById('kryss-exit-modal')).not.toBeNull();
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(document.getElementById('kryss-exit-modal')).toBeNull();
+    expect(androidWin._pushState).toHaveBeenCalledTimes(2);
+    expect(androidWin._back).not.toHaveBeenCalled();
+
+    cleanup();
+  });
+});
+
+describe('showConfirmDialog', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('legg Avbryt til venstre og stadfestingsknapp til høgre, og returnerer true/false', async () => {
+    const p1 = showConfirmDialog({
+      id: 'test-confirm-1',
+      title: 'Forlata fellesturen?',
+      message: 'Loggen ligg att.',
+      cancelText: 'Avbryt',
+      confirmText: 'Forlat',
+      danger: true,
+    });
+    const modal1 = document.getElementById('test-confirm-1');
+    const buttons = modal1.querySelectorAll('button');
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0].textContent).toBe('Avbryt');
+    expect(buttons[1].textContent).toBe('Forlat');
+
+    buttons[0].click();
+    await expect(p1).resolves.toBe(false);
+    expect(document.getElementById('test-confirm-1')).toBeNull();
+
+    const p2 = showConfirmDialog({
+      id: 'test-confirm-2',
+      title: 'Sletta?',
+      message: 'Dette kan ikkje angrast.',
+      confirmText: 'Slett',
+    });
+    document.getElementById('test-confirm-2-ok-btn').click();
+    await expect(p2).resolves.toBe(true);
+    expect(document.getElementById('test-confirm-2')).toBeNull();
+  });
+
+  it('returnerer false ved Escape og klikk på bakgrunn', async () => {
+    const pEsc = showConfirmDialog({
+      id: 'test-confirm-esc',
+      title: 'Stadfest',
+      message: 'Test Escape',
+    });
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await expect(pEsc).resolves.toBe(false);
+
+    const pBg = showConfirmDialog({
+      id: 'test-confirm-bg',
+      title: 'Stadfest',
+      message: 'Test bakgrunn',
+    });
+    document.getElementById('test-confirm-bg').click();
+    await expect(pBg).resolves.toBe(false);
+  });
+});
+
+describe('showChoiceDialog', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('returnerer vald verdi eller null ved Escape', async () => {
+    const pChoice = showChoiceDialog({
+      id: 'test-choice-1',
+      title: 'Forlata fellesturen?',
+      message: 'Vel kva du vil gjera.',
+      choices: [
+        { value: 'copy', label: 'Kopier og forlat', variant: 'primary' },
+        { value: 'leave', label: 'Forlat utan kopi', variant: 'danger' },
+        { value: 'cancel', label: 'Avbryt', variant: 'secondary' },
+      ],
+    });
+    const btns = document.getElementById('test-choice-1').querySelectorAll('button');
+    expect(btns).toHaveLength(3);
+    btns[1].click();
+    await expect(pChoice).resolves.toBe('leave');
+
+    const pEsc = showChoiceDialog({
+      id: 'test-choice-esc',
+      title: 'Forlata?',
+      message: 'Test',
+      choices: [{ value: 'leave', label: 'Forlat' }],
+    });
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await expect(pEsc).resolves.toBeNull();
+  });
+});
