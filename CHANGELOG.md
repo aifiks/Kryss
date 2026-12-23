@@ -1,5 +1,13 @@
 # Endringslogg – Kryss
 
+## [0.39.4] - 2026-12-23
+### Endra
+- **Pulserande FT-merke:** Minimert fellestur-knapp (FT) pulserer no rolege og tydelege ringar så du lett ser at du registrerer på ein aktiv fellestur (respekterer redusert rørsle på telefonen).
+
+## [0.39.3] - 2026-12-23
+### Endra
+- **Minimer-knapp på fellestur-banneret:** Erstatta minus-teiknet med opp-pil og teksten «Minimer», skild ut til høgre for «Forlat» med større tommelflate på mobil.
+
 ## [0.39.2] - 2026-12-23
 ### Retta
 - **AO-konto i Overfør arbeidslista:** Viser no e-postadresse eller alias i staden for `AO #<tal>` ved AO3-innlogging, både frå AO3-krav og frå lagra innloggingsnamn.

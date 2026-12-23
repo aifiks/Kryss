@@ -726,7 +726,7 @@ export default {
   'index.clear_btn': 'Tøm liste',
   'index.photo_edit_btn': 'Beskjer og juster',
   'index.fellestur_banner.leave': 'Forlat',
-  'index.fellestur_banner.minimize': 'Skjul',
+  'index.fellestur_banner.minimize': 'Minimer',
   'index.fellestur_banner.minimize_title': 'Minimer fellestur-linja',
   'index.fellestur_banner.expand_title': 'Vis fellestur-linja: {name}',
   'index.fellestur_banner.leave_title': 'Forlata fellesturen?',
