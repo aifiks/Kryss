@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.35.2] - 2026-12-22
+### Retta
+- **Fullskjermkart – hjelpetekst for private lokalitetar:** Oppdaterte hjelpedialogen til å visa til den blå +-knappen like over kartlagsknappen i staden for «+ øvst til høgre».
+
 ## [0.35.1] - 2026-12-22
 ### Retta
 - **Fullskjermkart offline (ERR_FAILED):** Service workeren brukar no ignoreVary: true og rein url.pathname i cache-oppslag (hindrar bom når serveren sender Vary: Accept-Encoding) og fjernar redirected-flagget frå omdirigerte navigasjonssvar (utan content-encoding/content-length) så /map.html opnar stabilt utan nett.

@@ -842,7 +842,7 @@ export default {
   'map.species_group.only_own_private_group': '{ikon} Berre eigne private',
   'map.species_group.only_own_private_group_title': '{navn} krev eigen privat lokalitet — viser berre dine eigne private lokalitetar',
   'map.species_group.help_title': 'Kvifor vert berre eigne private lokalitetar viste?',
-  'map.species_group.help_body': 'Hjå Artsobservasjoner kan berre fuglar rapporterast på felles, offentlege lokalitetar. Alle andre artsgrupper (inkludert pattedyr) må rapporterast på dine eigne private lokalitetar.\n\nHar du ikkje ein privat lokalitet der du er no, kan du trykkja på + øvst til høgre for å oppretta ein ny.',
+  'map.species_group.help_body': 'Hjå Artsobservasjoner kan berre fuglar rapporterast på felles, offentlege lokalitetar. Alle andre artsgrupper (inkludert pattedyr) må rapporterast på dine eigne private lokalitetar.\n\nHar du ikkje ein privat lokalitet der du er no, kan du trykkja på den blå +-knappen like over kartlagsknappen for å oppretta ein ny.',
 
   // Nynorsk-visningsnavn for AO-aktivitetskoder. Eksisterende strenger fra
   // tidligere ACTIVITY_NYNORSK_MAP er bevart 1:1.

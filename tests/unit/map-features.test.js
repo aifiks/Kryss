@@ -183,6 +183,22 @@ describe('Map features: default OSM, dynamic attribution, zoom 15, and GPS recen
   it('14. brukar høgare klyngeterskel (maxClusterRadius: 24) så nærliggjande lokalitetar ikkje slår seg saman for tidleg', () => {
     expect(mapJs).toContain('maxClusterRadius: 24');
   });
+
+  it('15. hjelpeteksten for private lokalitetar peikar på den blå +-knappen like over kartlagsknappen i både map.html og i18n', () => {
+    const nnJs = fs.readFileSync(path.resolve(__dirname, '../../public/js/i18n/nn.js'), 'utf-8');
+    const nbJs = fs.readFileSync(path.resolve(__dirname, '../../public/js/i18n/nb.js'), 'utf-8');
+
+    expect(mapHtml).toContain('trykkja på den blå +-knappen like over kartlagsknappen');
+    expect(mapHtml).toContain('trykke på den blå +-knappen like over kartlagsknappen');
+    expect(mapHtml).not.toContain('trykkja på + øvst til høgre');
+    expect(mapHtml).not.toContain('trykke på + øverst til høyre');
+
+    expect(nnJs).toContain('trykkja på den blå +-knappen like over kartlagsknappen');
+    expect(nnJs).not.toContain('trykkja på + øvst til høgre');
+
+    expect(nbJs).toContain('trykke på den blå +-knappen like over kartlagsknappen');
+    expect(nbJs).not.toContain('trykke på + øverst til høyre');
+  });
 });
 
 
