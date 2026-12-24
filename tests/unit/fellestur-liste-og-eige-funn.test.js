@@ -20,7 +20,6 @@ import { renderObservations } from '../../public/js/observations.js';
 import { commitObservation } from '../../public/js/observation-commit.js';
 import { initFeltLayout } from '../../public/js/felt-layout.js';
 import { handleDirectSend } from '../../public/js/export-operations.js';
-import { handleDirectSend } from '../../public/js/export-operations.js';
 
 function lagMiniDomForFeltLayout() {
   document.body.className = 'layout-tommel page-report';

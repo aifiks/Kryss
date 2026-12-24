@@ -251,11 +251,6 @@ export function renderObservations(observations, obsListEl, buttons, saveState, 
         tr.classList.add('is-reporter-excluded');
         tr.title = t('obs.exclude_reporter_tooltip');
       }
-      const erUtanRapportor = !options.showIncludeCheckbox && Boolean(obs.excludeReporter);
-      if (erUtanRapportor) {
-        tr.classList.add('is-reporter-excluded');
-        tr.title = t('obs.exclude_reporter_tooltip');
-      }
 
       const primaryWrap = document.createElement('div');
       primaryWrap.className = options.showIncludeCheckbox ? 'obs-primary-with-check' : 'obs-primary-content';

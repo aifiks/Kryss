@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.42.1] - 2026-12-23
+### Retta
+- **Fellestur og eiga liste:** Fjerna dupliserte kodeblokker i observasjonslista, redigeringsmodalen og omsetjingane som gav syntaksfeil ved lasting.
+
 ## [0.42.0] - 2026-12-23
 ### Lagt til
 - **Fellestur utan deg som observatør:** Når du hentar inn eller kopierer ei fellestur-liste til eiga liste, kjem alle funna med — også dei du fjerna haka frå. Desse blir viste med strek over artsnamnet i eiga liste, kan slåast av eller på i redigeringsmodalen, og blir sende til AO3 med berre medobservatørane som observatørar.
