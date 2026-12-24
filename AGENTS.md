@@ -20,10 +20,10 @@ erfaringsmessig går gale når ein agent jobbar i repoet.
 
 I tillegg ligg det ferdige arbeidsskildringar i `.agents/skills/` —
 produkteigarvurdering, løysingsarkitekt, utvikling, teststrategi,
-feature-livssyklus, ny artsgruppe og app-reklameplansje — samt i
+feature-livssyklus, ny artsgruppe og app-reklameplansje — i tillegg til i
 `.agent/skills/` (`versjonering-og-endringslogg` og `kart-synkronisering`,
-som krev at fullskjermkartet og minikartet alltid bruker same datakjelde og blir
-oppdaterte samstundes). Les verktøyet ditt skills derfrå, bruker det dei
+som krev at fullskjermkartet og minikartet alltid brukar same datakjelde og blir
+oppdaterte samstundes). Les verktøyet ditt skills derfrå, brukar det dei
 automatisk. Gjer det ikkje det, er dei verde å lesa som rein dokumentasjon av
 korleis arbeidet er meint å gå.
 

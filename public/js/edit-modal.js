@@ -681,6 +681,14 @@ function ensureInit() {
     });
   }
 
+  if (els.excludeReporter) {
+    els.excludeReporter.addEventListener('change', () => {
+      if (els.excludeReporterHint) {
+        els.excludeReporterHint.style.display = els.excludeReporter.checked ? 'block' : 'none';
+      }
+    });
+  }
+
   els.form.addEventListener('submit', handleSubmit);
   kobleAo2HjelpeKnapper(els.modal);
 }
@@ -863,6 +871,12 @@ export function openEditModal(observations, index, onSaved, draft = null) {
   }
 
   coObserverPicker.setSelected(draft ? draft.coObservers : obs.coObservers);
+  if (els.excludeReporter) {
+    els.excludeReporter.checked = draft ? !!draft.excludeReporter : !!obs.excludeReporter;
+    if (els.excludeReporterHint) {
+      els.excludeReporterHint.style.display = els.excludeReporter.checked ? 'block' : 'none';
+    }
+  }
   if (els.excludeReporter) {
     els.excludeReporter.checked = draft ? !!draft.excludeReporter : !!obs.excludeReporter;
     if (els.excludeReporterHint) {
