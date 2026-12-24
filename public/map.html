@@ -943,6 +943,17 @@
       }
     }
 
+    /* Lyft verktøystabel og målestokk opp over «Last ned område»-knappen når områdeval er ope */
+    body.offline-select-active .map-thumb-tools,
+    body.offline-select-active .map-top-left-bar {
+      bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+    }
+    @media (max-width: 480px) {
+      body.offline-select-active .map-top-left-bar {
+        bottom: calc(126px + env(safe-area-inset-bottom, 0px));
+      }
+    }
+
     .map-sites-status {
       position: absolute;
       top: 50px;

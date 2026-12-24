@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.42.2] - 2026-12-24
+### Retta
+- **Fullskjermkart (områdeval):** Lyfta knappar og målestokk opp over «Last ned område»-knappen så dei ikkje overlappar.
+
 ## [0.42.1] - 2026-12-23
 ### Retta
 - **Fellestur og eiga liste:** Fjerna dupliserte kodeblokker i observasjonslista, redigeringsmodalen og omsetjingane som gav syntaksfeil ved lasting.

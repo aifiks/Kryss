@@ -2481,6 +2481,7 @@ async function updateOfflineDarkOverlay() {
 function enterOfflineSelectMode() {
   if (pinDropMode) exitPinDropMode();
   offlineSelectMode = true;
+  document.body.classList.add('offline-select-active');
 
   // Brukeren har åpnet offline-valg: deaktiver oppstartssikringa
   userHasMovedMap = true;
@@ -2534,6 +2535,7 @@ function enterOfflineSelectMode() {
 
 function exitOfflineSelectMode() {
   stopMapBoxDrag(); offlineSelectMode = false;
+  document.body.classList.remove('offline-select-active');
   if (toggleOfflineBtn) toggleOfflineBtn.textContent = t('map.offline_open_btn');
   if (offlineAreasListBtn) offlineAreasListBtn.style.display = 'none';
   if (offlinePanel) offlinePanel.style.display = 'none';

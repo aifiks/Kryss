@@ -150,6 +150,16 @@ describe('Map features: default OSM, dynamic attribution, zoom 15, and GPS recen
     expect(mapJs).toContain("downloadOfflineBtn.style.display = 'inline-flex'");
     expect(mapJs).toContain("downloadOfflineBtn.style.display = 'none'");
     expect(mapJs).toContain("downloadOfflineBtn.addEventListener('click', startOfflineAreaDownload)");
+
+    // Verktøystabel og målestokk må lyftast over nedlastingsknappen når områdeval er aktivt
+    expect(mapHtml).toMatch(
+      /body\.offline-select-active\s+\.map-thumb-tools,\s*body\.offline-select-active\s+\.map-top-left-bar\s*\{[^}]*bottom:\s*calc\(72px/s
+    );
+    expect(mapHtml).toMatch(
+      /@media\s*\(max-width:\s*480px\)\s*\{\s*body\.offline-select-active\s+\.map-top-left-bar\s*\{[^}]*bottom:\s*calc\(126px/s
+    );
+    expect(mapJs).toContain("document.body.classList.add('offline-select-active')");
+    expect(mapJs).toContain("document.body.classList.remove('offline-select-active')");
   });
 
   it('12. brukar i18n for offline-nedlastingsvarsel og fjernar den gamle «Skjul lokalitetar»-knappen', () => {
