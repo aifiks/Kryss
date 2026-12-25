@@ -9,8 +9,13 @@ import {
   MIN_TILE_ZOOM,
   MAX_TILE_ZOOM,
   MAX_TILE_BATCH_SIZE,
+  MAX_OFFLINE_TILES_PER_AREA,
+  MAX_OFFLINE_AREAS,
+  MAX_OFFLINE_TOTAL_TILES,
   MAP_TILE_CACHE_NAME,
   calculateTilesForBounds,
+  countTilesForBounds,
+  checkOfflineAreaLimits,
   computeDynamicFetchBounds,
   createCenteredBounds,
   createExtentBounds,
@@ -221,7 +226,7 @@ describe('offline map tile calculation and throttled batch caching', () => {
     expect(Math.max(...zoomLevels)).toBe(MAX_TILE_ZOOM);
   });
 
-  it('laster ned kartfliser i puljer (batches) på maks 10 samtidige kall og lagrer i Cache API', async () => {
+  it('laster ned kartfliser i puljer (batches) på maks 4 samtidige kall med cache: no-store og lagrer i Cache API', async () => {
     const storedMap = new Map();
     const mockCache = {
       match: vi.fn(async (url) => storedMap.get(url) || undefined),
@@ -233,7 +238,7 @@ describe('offline map tile calculation and throttled batch caching', () => {
       open: vi.fn(async () => mockCache),
     };
 
-    const totalTiles = 25;
+    const totalTiles = 12;
     const tiles = Array.from({ length: totalTiles }, (_, idx) => ({
       x: 500 + idx,
       y: 300,
@@ -244,8 +249,10 @@ describe('offline map tile calculation and throttled batch caching', () => {
     let inFlight = 0;
     let maxInFlightObserved = 0;
     const progressEvents = [];
+    const seenFetchOpts = [];
 
-    const mockFetch = vi.fn(async (url) => {
+    const mockFetch = vi.fn(async (url, opts) => {
+      seenFetchOpts.push(opts);
       inFlight += 1;
       if (inFlight > maxInFlightObserved) {
         maxInFlightObserved = inFlight;
@@ -263,25 +270,151 @@ describe('offline map tile calculation and throttled batch caching', () => {
     });
 
     const summary = await downloadTilesInBatches(tiles, {
-      batchSize: 50, // Selv om 50 bes om, skal den klampes til MAX_TILE_BATCH_SIZE (10)
+      batchSize: 50, // Sjølv om 50 blir bedt om, skal det klampast til MAX_TILE_BATCH_SIZE (4)
+      batchDelayMs: 0,
       cacheName: MAP_TILE_CACHE_NAME,
       cacheStorage: mockCacheStorage,
       fetchFn: mockFetch,
       onProgress: (info) => progressEvents.push(info),
     });
 
+    expect(MAX_TILE_BATCH_SIZE).toBe(4);
     expect(maxInFlightObserved).toBeLessThanOrEqual(MAX_TILE_BATCH_SIZE);
-    expect(maxInFlightObserved).toBe(10);
-    expect(summary).toEqual({ total: 25, cached: 25, failed: 0 });
+    expect(maxInFlightObserved).toBe(4);
+    expect(summary).toMatchObject({
+      total: 12,
+      cached: 12,
+      failed: 0,
+      aborted: false,
+      stopReason: null,
+    });
+    expect(seenFetchOpts.every((o) => o && o.cache === 'no-store')).toBe(true);
     expect(mockCacheStorage.open).toHaveBeenCalledWith(MAP_TILE_CACHE_NAME);
-    expect(mockCache.put).toHaveBeenCalledTimes(25);
-    expect(progressEvents).toHaveLength(25);
-    expect(progressEvents[progressEvents.length - 1]).toEqual({
-      completed: 25,
-      total: 25,
-      cached: 25,
+    expect(mockCache.put).toHaveBeenCalledTimes(12);
+    expect(progressEvents).toHaveLength(12);
+    expect(progressEvents[progressEvents.length - 1]).toMatchObject({
+      completed: 12,
+      total: 12,
+      cached: 12,
       failed: 0,
     });
+  });
+
+  it('handhevar hardt flistak på 800 fliser på høge breiddegrader (Svalbard)', () => {
+    // 15 × 15 km på 78.22°N (Longyearbyen) ville utan flistak gitt fleire tusen z15-fliser
+    const bounds = createCenteredBounds(78.2232, 15.6267, 15000, 15000);
+    const tileCount = countTilesForBounds(bounds);
+    expect(tileCount).toBeLessThanOrEqual(MAX_OFFLINE_TILES_PER_AREA);
+    expect(boundsAreaKm2(bounds)).toBeLessThanOrEqual(MAX_OFFLINE_AREA_KM2);
+
+    // Dra eit hjørne langt ut på Svalbard skal òg bli klampa til maks 800 fliser
+    const resized = resizeBoundsFromCorner(bounds, 'ne', { lat: 78.5, lon: 16.5 });
+    expect(resized.clamped).toBe(true);
+    expect(countTilesForBounds(resized.bounds)).toBeLessThanOrEqual(MAX_OFFLINE_TILES_PER_AREA);
+  });
+
+  it('sjekkar grenser for maks fliser per område, maks område og maks totalfliser', () => {
+    expect(checkOfflineAreaLimits([], MAX_OFFLINE_TILES_PER_AREA + 1))
+      .toMatchObject({ allowed: false, reason: 'tile_cap' });
+
+    const tenAreas = Array.from({ length: MAX_OFFLINE_AREAS }, (_, i) => ({ areaId: `a${i}`, tileCount: 100 }));
+    expect(checkOfflineAreaLimits(tenAreas, 100))
+      .toMatchObject({ allowed: false, reason: 'max_areas' });
+
+    const heavyAreas = Array.from({ length: 6 }, (_, i) => ({ areaId: `a${i}`, tileCount: 650 }));
+    expect(checkOfflineAreaLimits(heavyAreas, 200))
+      .toMatchObject({ allowed: false, reason: 'max_total_tiles' });
+
+    expect(checkOfflineAreaLimits([{ areaId: 'a1', tileCount: 400 }], 200))
+      .toMatchObject({ allowed: true, reason: null });
+  });
+
+  it('støttar avbryting via AbortController under nedlasting', async () => {
+    const mockCache = { match: vi.fn(async () => undefined), put: vi.fn(async () => {}) };
+    const mockCacheStorage = { open: vi.fn(async () => mockCache) };
+    const controller = new AbortController();
+    const tiles = Array.from({ length: 12 }, (_, idx) => ({
+      x: 100 + idx, y: 200, z: 15,
+      url: `https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/15/200/${100 + idx}.png`,
+    }));
+
+    let calls = 0;
+    const mockFetch = vi.fn(async (url) => {
+      calls += 1;
+      if (calls === 4) controller.abort();
+      return { ok: true, status: 200, url, clone() { return { ...this }; } };
+    });
+
+    const summary = await downloadTilesInBatches(tiles, {
+      batchDelayMs: 0,
+      signal: controller.signal,
+      cacheStorage: mockCacheStorage,
+      fetchFn: mockFetch,
+    });
+
+    expect(summary.aborted).toBe(true);
+    expect(summary.stopReason).toBe('aborted');
+    expect(summary.cached).toBeLessThan(12);
+  });
+
+  it('stoppar med circuit-breaker ved gjentekne HTTP 429/403-svar frå Kartverket', async () => {
+    const mockCache = { match: vi.fn(async () => undefined), put: vi.fn(async () => {}) };
+    const mockCacheStorage = { open: vi.fn(async () => mockCache) };
+    const tiles = Array.from({ length: 16 }, (_, idx) => ({
+      x: 100 + idx, y: 200, z: 15,
+      url: `https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/15/200/${100 + idx}.png`,
+    }));
+
+    const mockFetch = vi.fn(async () => ({
+      ok: false,
+      status: 429,
+      headers: { get: (k) => (k.toLowerCase() === 'retry-after' ? '0' : null) },
+    }));
+
+    const summary = await downloadTilesInBatches(tiles, {
+      batchDelayMs: 0,
+      maxRetries: 1,
+      baseBackoffMs: 1,
+      cacheStorage: mockCacheStorage,
+      fetchFn: mockFetch,
+    });
+
+    expect(summary.rateLimited).toBe(true);
+    expect(summary.stopReason).toBe('rate_limit');
+    expect(summary.failedStatus).toBe(429);
+    // Skal stoppa tidleg i staden for å hamra alle 16 flisene
+    expect(summary.cached).toBe(0);
+    expect(mockFetch.mock.calls.length).toBeLessThan(16);
+  });
+
+  it('stoppar umiddelbart ved QuotaExceededError ved cache.put()', async () => {
+    const quotaErr = new DOMException('Storage full', 'QuotaExceededError');
+    const mockCache = {
+      match: vi.fn(async () => undefined),
+      put: vi.fn(async () => { throw quotaErr; }),
+    };
+    const mockCacheStorage = { open: vi.fn(async () => mockCache) };
+    const tiles = Array.from({ length: 10 }, (_, idx) => ({
+      x: 100 + idx, y: 200, z: 15,
+      url: `https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/15/200/${100 + idx}.png`,
+    }));
+    const mockFetch = vi.fn(async (url) => ({
+      ok: true,
+      status: 200,
+      url,
+      clone() { return { ...this }; },
+    }));
+
+    const summary = await downloadTilesInBatches(tiles, {
+      batchDelayMs: 0,
+      cacheStorage: mockCacheStorage,
+      fetchFn: mockFetch,
+    });
+
+    expect(summary.quotaExceeded).toBe(true);
+    expect(summary.stopReason).toBe('quota');
+    expect(summary.cached).toBe(0);
+    expect(mockFetch.mock.calls.length).toBeLessThanOrEqual(MAX_TILE_BATCH_SIZE);
   });
 });
 

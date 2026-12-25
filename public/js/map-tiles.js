@@ -11,13 +11,14 @@
 import {
   KARTVERKET_TOPO_URL_TEMPLATE,
   MAP_TILE_CACHE_NAME,
+  PASSIVE_TILE_CACHE_NAME,
 } from './offline-area.js';
 import {
   getNetworkMode,
   isOfflineMode,
 } from './offline-db.js';
 
-export { KARTVERKET_TOPO_URL_TEMPLATE, MAP_TILE_CACHE_NAME };
+export { KARTVERKET_TOPO_URL_TEMPLATE, MAP_TILE_CACHE_NAME, PASSIVE_TILE_CACHE_NAME };
 
 export const OSM_URL_TEMPLATE = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 export const KARTVERKET_GRAYSCALE_URL_TEMPLATE =
@@ -172,6 +173,38 @@ export function getBaseLayerAttributionHtml(layerName) {
     return '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>';
   }
   return '<a href="https://www.kartverket.no/" target="_blank" rel="noopener">© Kartverket</a>';
+}
+
+export function getProviderForTemplate(template) {
+  if (template === OSM_URL_TEMPLATE) return 'osm';
+  return 'kartverket';
+}
+
+export function getAttributionForTemplate(template) {
+  if (template === OSM_URL_TEMPLATE) {
+    return '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> bidragsytarar';
+  }
+  return 'Kart: © <a href="https://www.kartverket.no/" target="_blank" rel="noopener">Kartverket</a>';
+}
+
+/**
+ * Opne eit samanslått lese-objekt som sjekkar nedlasta feltområde (MAP_TILE_CACHE_NAME)
+ * først og passiv panorerings-cache (PASSIVE_TILE_CACHE_NAME) deretter.
+ */
+async function openCombinedTileCache(cacheStorage) {
+  if (!cacheStorage || typeof cacheStorage.open !== 'function') return null;
+  const fieldCache = await cacheStorage.open(MAP_TILE_CACHE_NAME).catch(() => null);
+  const passiveCache = await cacheStorage.open(PASSIVE_TILE_CACHE_NAME).catch(() => null);
+  if (!fieldCache && !passiveCache) return null;
+  if (!passiveCache || passiveCache === fieldCache) return fieldCache;
+  if (!fieldCache) return passiveCache;
+  return {
+    async match(url) {
+      const fromField = await fieldCache.match(url);
+      if (fromField) return fromField;
+      return passiveCache.match(url);
+    },
+  };
 }
 
 /** Bygg ferdig flis-URL fra mal og koordinater. */
@@ -431,6 +464,9 @@ export function cancelAllPendingTileLoads() {
  */
 export function createCachedTileLayer(L, urlTemplate, options = {}, hooks = {}) {
   const onTileResult = typeof hooks.onTileResult === 'function' ? hooks.onTileResult : null;
+  const onFallbackSource = typeof hooks.onFallbackSource === 'function' ? hooks.onFallbackSource : null;
+  const sameProviderOnly = Boolean(hooks.sameProviderOnly);
+  const primaryProvider = getProviderForTemplate(urlTemplate);
   const networkTimeoutMs =
     typeof hooks.networkTimeoutMs === 'number' && hooks.networkTimeoutMs >= 0
       ? hooks.networkTimeoutMs
@@ -441,6 +477,47 @@ export function createCachedTileLayer(L, urlTemplate, options = {}, hooks = {}) 
   }
 
   const CachedTileLayer = L.TileLayer.extend({
+    _syncFallbackAttribution(resolvedTemplate) {
+      if (!resolvedTemplate) return;
+      const resolvedProvider = getProviderForTemplate(resolvedTemplate);
+      if (resolvedProvider === primaryProvider) return;
+      const attribHtml = getAttributionForTemplate(resolvedTemplate);
+      if (!this._kryssFallbackAttribs) this._kryssFallbackAttribs = new Set();
+      if (!this._kryssFallbackAttribs.has(attribHtml)) {
+        this._kryssFallbackAttribs.add(attribHtml);
+        if (this._map && this._map.attributionControl && typeof this._map.attributionControl.addAttribution === 'function') {
+          this._map.attributionControl.addAttribution(attribHtml);
+        }
+        if (onFallbackSource) {
+          onFallbackSource({
+            requestedTemplate: urlTemplate,
+            resolvedTemplate,
+            provider: resolvedProvider,
+            attributionHtml: attribHtml,
+          });
+        }
+      }
+    },
+
+    _clearFallbackAttributions(map) {
+      const targetMap = map || this._map;
+      if (!this._kryssFallbackAttribs || this._kryssFallbackAttribs.size === 0) return;
+      if (targetMap && targetMap.attributionControl && typeof targetMap.attributionControl.removeAttribution === 'function') {
+        for (const attrib of this._kryssFallbackAttribs) {
+          targetMap.attributionControl.removeAttribution(attrib);
+        }
+      }
+      this._kryssFallbackAttribs.clear();
+    },
+
+    onRemove(map) {
+      this._clearFallbackAttributions(map);
+      if (L.TileLayer.prototype && typeof L.TileLayer.prototype.onRemove === 'function') {
+        return L.TileLayer.prototype.onRemove.call(this, map);
+      }
+      return this;
+    },
+
     _handleKryssTileUnload(e) {
       const t = e && e.tile;
       if (!t) return;
@@ -577,16 +654,19 @@ export function createCachedTileLayer(L, urlTemplate, options = {}, hooks = {}) 
         const hasCaches = typeof window !== 'undefined' && 'caches' in window && window.caches;
         const isKartverketTopo = urlTemplate === KARTVERKET_TOPO_URL_TEMPLATE;
 
-        // Prioritet når flisa skal hentes fra cachen (offline/hybrid/nettverksfeil):
-        //   valgt lag → 1. Kartverket Topo → 2. OpenStreetMap → 3. Kartverket Gråtone.
-        // For hvert lag prøves først eksakt flis, så over-/underzoom fra cachede nivåer,
-        // før neste lag. Topo brukes altså så langt det rekker, og OSM/Gråtone fyller hullene.
-        const defaultTemplates = [
-          urlTemplate,
-          KARTVERKET_TOPO_URL_TEMPLATE,
-          OSM_URL_TEMPLATE,
-          KARTVERKET_GRAYSCALE_URL_TEMPLATE,
-        ].filter((tpl, idx, arr) => arr.indexOf(tpl) === idx);
+        // Lisens- og leverandørtrygg fallback:
+        // - Kartverket-lag (Topo / Gråtone) fell berre tilbake innan same leverandør
+        //   (Topo <-> Gråtone), aldri stille over til OpenStreetMap.
+        // - OpenStreetMap kan ved offline/timeout falla tilbake til nedlasta Kartverket-fliser
+        //   (med mindre sameProviderOnly er sett), men då vert synleg kreditering oppdatert
+        //   dynamisk med «© Kartverket» slik at krediteringa alltid stemmer med viste fliser.
+        const defaultTemplates = (
+          primaryProvider === 'kartverket'
+            ? [urlTemplate, KARTVERKET_TOPO_URL_TEMPLATE, KARTVERKET_GRAYSCALE_URL_TEMPLATE]
+            : sameProviderOnly
+              ? [OSM_URL_TEMPLATE]
+              : [OSM_URL_TEMPLATE, KARTVERKET_TOPO_URL_TEMPLATE, KARTVERKET_GRAYSCALE_URL_TEMPLATE]
+        ).filter((tpl, idx, arr) => arr.indexOf(tpl) === idx);
 
         const resolveFromCache = async (cache, { skipUrl = null, templates = defaultTemplates } = {}) => {
           for (const tpl of templates) {
@@ -608,6 +688,7 @@ export function createCachedTileLayer(L, urlTemplate, options = {}, hooks = {}) 
                 }
                 if (objectUrl) {
                   attachTileBlobRevoke(tile, objectUrl);
+                  layer._syncFallbackAttribution(tpl);
                   return objectUrl;
                 }
               }
@@ -626,6 +707,7 @@ export function createCachedTileLayer(L, urlTemplate, options = {}, hooks = {}) 
               }
               if (fallback && fallback.url) {
                 if (fallback.owned) attachTileBlobRevoke(tile, fallback.url);
+                layer._syncFallbackAttribution(tpl);
                 return fallback.url;
               }
             } catch (e) {
@@ -664,15 +746,19 @@ export function createCachedTileLayer(L, urlTemplate, options = {}, hooks = {}) 
           settFlisKilde(url, {
             timeoutMs: networkTimeoutMs,
             onNetworkFail: () => {
-              fallBackToCacheOrBlank(window.caches.open(MAP_TILE_CACHE_NAME));
+              fallBackToCacheOrBlank(openCombinedTileCache(window.caches));
             },
           });
           return tile;
         }
 
         pendingTiles.add(tile);
-        window.caches.open(MAP_TILE_CACHE_NAME).then(async (cache) => {
+        openCombinedTileCache(window.caches).then(async (cache) => {
           if (isCancelled()) return;
+          if (!cache) {
+            settFlisKilde(mode === 'offline' ? BLANK_TILE_DATA_URL : url);
+            return;
+          }
           // Hybrid: bruk lokal cache hvis eksakt flis finnes. Ved miss på eksakt URL
           // visast cacha over-/underzoom direkte berre når Kartverket Topo er aktivt
           // (for å unngå lappeteppe mellom OSM og Kartverket Topo).

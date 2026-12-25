@@ -285,6 +285,100 @@ body.theme-clean .offline-toggle-pill.is-offline {
   box-shadow: 0 0 0 2px var(--color-card-bg);
 }
 
+/* Diskret varsel i topplinja når eitt eller fleire nedlasta offline-kart har
+   passert 180-dagars TTL og brukaren er på nett. Kan avvisast for økta. */
+.header-expired-map-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  padding: 0 2px;
+  flex-shrink: 0;
+}
+
+.header-expired-map-wrap[hidden] {
+  display: none !important;
+}
+
+.header-expired-map-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 5px;
+  color: #b45309;
+  text-decoration: none;
+  border-radius: 999px;
+}
+
+body:not(.theme-light) .header-expired-map-link {
+  color: #fbbf24;
+}
+
+.header-expired-map-badge {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: var(--radius-full);
+  background: #d97706;
+  color: #ffffff;
+  font-size: 0.6rem;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  box-shadow: 0 0 0 1.5px var(--color-card-bg);
+}
+
+.header-expired-map-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #b45309;
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: 999px;
+}
+
+body:not(.theme-light) .header-expired-map-dismiss {
+  color: #fcd34d;
+}
+
+.header-expired-map-dismiss:hover,
+.header-expired-map-link:hover {
+  background: rgba(245, 158, 11, 0.22);
+}
+
+.create-site-map-attr {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #1e293b;
+  font-size: 10px;
+  line-height: 1.4;
+  z-index: 2;
+}
+
+.create-site-map-attr a {
+  color: #0f172a;
+  text-decoration: underline;
+}
+
 /* Activity Pills - Klikkbare hurtigknapper */
 .activity-pills {
   display: flex;

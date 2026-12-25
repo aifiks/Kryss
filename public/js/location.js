@@ -871,12 +871,16 @@ export function initCreateSite(getPosition, getPlaceName, onSiteCreated) {
 
     // Vis kartbilde fra OSM tile (kun når ikke i streng Offline-modus)
     const pos = getPosition();
+    const mapAttrEl = document.getElementById('create-site-map-attr');
     if (pos && mapImg && !isOfflineMode()) {
       const z = 15;
       const latRad = pos.lat * Math.PI / 180;
       const tileX = Math.floor((pos.lon + 180) / 360 * Math.pow(2, z));
       const tileY = Math.floor((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * Math.pow(2, z));
       mapImg.src = `https://tile.openstreetmap.org/${z}/${tileX}/${tileY}.png`;
+      if (mapAttrEl) mapAttrEl.style.display = '';
+    } else if (mapAttrEl) {
+      mapAttrEl.style.display = 'none';
     }
 
     if (pos) stedsnavnForslag.oppdater(pos.lat, pos.lon);

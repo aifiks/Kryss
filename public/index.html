@@ -177,6 +177,10 @@
                  nøyaktig den typen hint som skal synes i felt, ikke gjemmes
                  bak ⋯-menyen. -->
             <a href="/artsobservasjoner.html#ao-messages-section" id="ao-mail-link" class="header-mail-link" style="display:none;color: var(--muted); text-decoration: none; font-size: 1.2rem; padding: 4px 8px; border-radius: 8px; transition: all 0.2s; align-items: center;" title="Meldinger fra Artsobservasjoner" aria-label="Meldinger fra Artsobservasjoner" data-i18n-attr="title:index.mail_link_title,aria-label:index.mail_link_title" onmouseover="this.style.color='var(--accent)'; this.style.background='var(--accent-soft)'" onmouseout="this.style.color='var(--muted)'; this.style.background='transparent'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 7L2 7"/></svg><span id="ao-mail-badge-count" class="header-mail-badge"></span></a>
+            <span id="offline-expired-alert" class="header-expired-map-wrap" hidden>
+              <a href="/map.html?openAreas=1" id="offline-expired-link" class="header-expired-map-link" title="Utløpte offline-kart" aria-label="Utløpte offline-kart"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg><span id="offline-expired-badge" class="header-expired-map-badge"></span></a>
+              <button type="button" id="offline-expired-dismiss" class="header-expired-map-dismiss" title="Skjul varsel om utløpte kart for denne økta" aria-label="Skjul varsel om utløpte kart for denne økta" data-i18n-attr="title:header.expired_maps_dismiss,aria-label:header.expired_maps_dismiss">×</button>
+            </span>
             <button type="button" class="species-group-toggle is-bird" id="species-group-trigger" aria-pressed="false" aria-label="Artsgruppe: Fugl. Trykk for å bytte artsgruppe." title="Artsgruppe: Fugl – trykk for å bytte artsgruppe"><span id="species-group-icon" class="species-group-icon is-flipped" aria-hidden="true">🦉</span></button>
             <!-- Varsler fikk eget ikon fordi siden ellers bare var å finne under
                  Innstillinger og Hjelp, og ingen lette der. Står foran Hjelp/Innstillinger og
@@ -701,7 +705,7 @@
       // Versjonert URL: Cloudflare overstyrer origin sin max-age=300 med 4 timer, så
       // en endret /sw.js kan bli liggende i edge-cachen og aldri nå installerte apper.
       // Bruk inline versjon her: /js/version.js kan selv være cachet i gammel versjon.
-      const VERSION = '0.42.2';
+      const VERSION = '0.43.0';
       if ('serviceWorker' in navigator) {
         const hadController = Boolean(navigator.serviceWorker.controller);
         navigator.serviceWorker.register(`/sw.js?v=${VERSION}`, { updateViaCache: 'none' }).catch(() => {});
@@ -1117,6 +1121,7 @@
         <div style="position:relative;width:100%;height:160px;margin-bottom:12px;border-radius:8px;overflow:hidden;background:var(--border);">
           <img id="create-site-map" alt="" style="width:100%;height:100%;object-fit:cover;display:block;" />
           <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:12px;height:12px;background:rgba(239,68,68,0.9);border:2px solid white;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,0.4);pointer-events:none;"></div>
+          <div id="create-site-map-attr" class="create-site-map-attr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></div>
         </div>
         <label for="create-site-name" style="font-size:0.85em;color:var(--muted);" data-i18n="index.create_site.name_label">Lokalitetsnavn</label>
         <input type="text" id="create-site-name" style="width:100%;padding:8px;margin:4px 0 12px 0;border:1px solid var(--border);border-radius:6px;font-size:16px;background:var(--card-bg);color:var(--text);box-sizing:border-box;" />

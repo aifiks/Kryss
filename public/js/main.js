@@ -71,6 +71,8 @@ import {
   fetchLocationsWithNetworkMode,
   saveOpportunisticOfflineLocations,
   syncNetworkModeToServiceWorker,
+  cleanupExpiredAreaTilesIfOnline,
+  getExpiredOfflineAreas,
 } from './offline-db.js';
 import { hentAoMeldinger, totalAoMeldinger } from './ao-messages.js';
 import { artsgruppeVisningsnavn, byttAktivArtsgruppe, fyllArtsgruppeSkjema, normaliserArtsgruppeLister } from './gruppe-skjema.js';
@@ -581,6 +583,61 @@ async function oppdaterAoMeldingBadge() {
   link.setAttribute('aria-label', label);
   link.title = label;
   link.style.display = 'flex';
+}
+
+const EXPIRED_MAP_ALERT_DISMISS_KEY = 'kryss_expired_map_alert_dismissed';
+
+/**
+ * Sjekkar om nokon nedlasta offline-kart har passert 180-dagars TTL når me er
+ * på nett. Ryddar berre utløpte kartfliser når eininga er online (aldri i felt
+ * offline, og rører aldri sjølve området eller AO-lokalitetane i IndexedDB).
+ */
+async function oppdaterUtloptKartVarsel({ runCleanup = false } = {}) {
+  const wrap = document.getElementById('offline-expired-alert');
+  const link = document.getElementById('offline-expired-link');
+  const badge = document.getElementById('offline-expired-badge');
+  const dismissBtn = document.getElementById('offline-expired-dismiss');
+  if (!wrap || !link || !badge) return;
+
+  if (dismissBtn && !dismissBtn.dataset.bound) {
+    dismissBtn.dataset.bound = '1';
+    dismissBtn.addEventListener('click', () => {
+      try { sessionStorage.setItem(EXPIRED_MAP_ALERT_DISMISS_KEY, '1'); } catch (_) {}
+      wrap.hidden = true;
+    });
+  }
+
+  const isOnline = !isOfflineMode() && (typeof navigator === 'undefined' || navigator.onLine !== false);
+  if (!isOnline) {
+    wrap.hidden = true;
+    return;
+  }
+
+  let dismissed = false;
+  try {
+    dismissed = sessionStorage.getItem(EXPIRED_MAP_ALERT_DISMISS_KEY) === '1';
+  } catch (_) {}
+
+  try {
+    if (runCleanup) {
+      await cleanupExpiredAreaTilesIfOnline({ isOnline: true });
+    }
+    const expired = await getExpiredOfflineAreas();
+    if (!expired.length || dismissed) {
+      wrap.hidden = true;
+      return;
+    }
+    const count = expired.length;
+    badge.textContent = count > 9 ? '9+' : String(count);
+    const label = count === 1
+      ? t('header.expired_maps_one_aria')
+      : t('header.expired_maps_aria', { n: count });
+    link.setAttribute('aria-label', label);
+    link.title = label;
+    wrap.hidden = false;
+  } catch (_) {
+    wrap.hidden = true;
+  }
 }
 
 function commitFromActivity() {
@@ -2739,6 +2796,11 @@ document.addEventListener('visibilitychange', () => {
 
 window.addEventListener('network_mode_changed', () => {
   updateOfflineModeUI();
+  oppdaterUtloptKartVarsel({ runCleanup: true });
+});
+
+window.addEventListener('online', () => {
+  oppdaterUtloptKartVarsel({ runCleanup: true });
 });
 
 window.addEventListener('storage', (e) => {
@@ -2777,6 +2839,7 @@ window.addEventListener('DOMContentLoaded', () => {
     setupOfflineModeToggle();
     setupOfflineDisabledInterceptors();
     updateAoDirectVisibility();
+    oppdaterUtloptKartVarsel({ runCleanup: true });
     setupFellesturBanner();
     const urlParams = new URLSearchParams(window.location.search);
     const shouldOpenList = urlParams.get('open') === 'list';

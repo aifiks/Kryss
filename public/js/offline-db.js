@@ -1,9 +1,10 @@
 /**
- * Persistent offline-database (IndexedDB) for nedlastede AO-lokaliteter og kartområder.
+ * Persistent offline-database (IndexedDB) for nedlasta AO-lokalitetar og kartområde.
  *
- * Cachen tømmes ALDRI automatisk (ingen TTL eller automatisk sletting).
- * Hver nedlastet lokalitet lagres i IndexedDB og merkes (tagges) med både
- * boundingBox-ID (`areaId`) og de eksakte koordinatene (`bounds: { north, south, east, west }`).
+ * AO-lokalitetar og sjølve områdemetadataene i IndexedDB vert ALDRI sletta automatisk.
+ * Nedlasta kartfliser i Cache API fungerer som ein mellombels felt-cache med 180 dagars
+ * utløpstid (TTL). Utløpte kartfliser vert BERRE rydda når brukaren er online, og aldri
+ * medan brukaren er offline i felt.
  */
 
 import {
@@ -11,6 +12,7 @@ import {
   mergeCachedSites,
   createCenteredBounds,
   calculateTilesForBounds,
+  countTilesForBounds,
   downloadTilesInBatches,
   filterSitesForOfflineDownload,
   dropOthersPrivateSites,
@@ -19,6 +21,7 @@ import {
   MAX_TILE_BATCH_SIZE,
   KARTVERKET_TOPO_URL_TEMPLATE,
   KB_PER_FLIS,
+  PASSIVE_TILE_CACHE_NAME,
 } from './offline-area.js';
 import { haversine } from './utils.js';
 
@@ -35,7 +38,7 @@ export const DEFAULT_NETWORK_MODE = 'hybrid';
 // En avvikende URL får nettleseren til å bytte ut workeren ved sidebytte, og da mister
 // den modusen sin fra minnet. Versjonert URL omgår Cloudflares edge-cache av /sw.js,
 // og versjonen oppdateres sammen med de andre treffene ved release.
-export const SERVICE_WORKER_URL = '/sw.js?v=0.42.2';
+export const SERVICE_WORKER_URL = '/sw.js?v=0.43.0';
 
 // Trykk på et push-varsel mens appen er åpen: service workeren ber vinduet bytte
 // side når WindowClient.navigate() ikke virker (appvinduet på iPhone). Bare egne sider.
@@ -54,7 +57,13 @@ if (typeof navigator !== 'undefined' && navigator.serviceWorker
 }
 export const NETWORK_MODE_CACHE_URL = 'https://kryss.local/__network_mode__';
 export const MAP_TILE_CACHE_NAME = 'kryss-kartverket-tiles-v1';
+export { PASSIVE_TILE_CACHE_NAME };
 export const OPPORTUNISTIC_AREA_ID = 'opportunistic';
+
+// Mellombels felt-cache for nedlasta kartfliser: 180 dagar (6 månader) TTL.
+export const TILE_TTL_DAYS = 180;
+export const TILE_TTL_MS = TILE_TTL_DAYS * 24 * 60 * 60 * 1000;
+export const TILE_EXPIRING_SOON_DAYS = 14;
 
 /**
  * Er «Vis andres private lokasjoner» slått på i innstillingene? Samme nøkkel som
@@ -435,6 +444,20 @@ export async function saveOfflineAreaLocations(bounds, sites, options = {}) {
       ? options.name.trim()
       : determineAreaName(validSites, options.allSites || []);
 
+  const nowMs = typeof options.now === 'number' && Number.isFinite(options.now) ? options.now : Date.now();
+  const tilesDownloadedAt =
+    typeof options.tilesDownloadedAt === 'string' && options.tilesDownloadedAt
+      ? options.tilesDownloadedAt
+      : new Date(nowMs).toISOString();
+  const tilesExpiresAt =
+    typeof options.tilesExpiresAt === 'string' && options.tilesExpiresAt
+      ? options.tilesExpiresAt
+      : new Date(nowMs + TILE_TTL_MS).toISOString();
+  const tileCount =
+    typeof options.tileCount === 'number' && Number.isFinite(options.tileCount) && options.tileCount >= 0
+      ? options.tileCount
+      : countTilesForBounds(normalizedBounds, OFFLINE_ZOOM_LEVELS);
+
   const areaRecord = {
     areaId,
     name: areaName,
@@ -443,6 +466,10 @@ export async function saveOfflineAreaLocations(bounds, sites, options = {}) {
     privateCount,
     totalCount: records.length,
     downloadedAt,
+    tileCount,
+    tilesDownloadedAt,
+    tilesExpiresAt,
+    tilesExpiredCleanedAt: null,
   };
 
   const db = await openOfflineDb().catch(() => null);
@@ -868,13 +895,398 @@ export async function getOfflineAreas() {
 }
 
 /**
- * Slett et spesifikt nedlastet offline-område og tilhørende lokaliteter.
- * @param {string} areaId
- * @returns {Promise<{ deleted: boolean }>}
+ * Rekn ut utløpsstatus (180-dagars TTL) for kartflisene til eit lagra offline-område.
+ * Område som manglar `tilesExpiresAt` (lagra før oppdateringa) blir behandla som ferske
+ * (180 dagar att) inntil første migrering lagrar tidsstempel.
  */
-export async function deleteOfflineArea(areaId) {
+export function getAreaTileExpiryStatus(area, now = Date.now()) {
+  const safeNow = typeof now === 'number' && Number.isFinite(now) ? now : Date.now();
+  const rawExpires = area && area.tilesExpiresAt;
+  let expiresAtMs = null;
+
+  if (typeof rawExpires === 'number' && Number.isFinite(rawExpires)) {
+    expiresAtMs = rawExpires;
+  } else if (typeof rawExpires === 'string' && rawExpires.trim()) {
+    const parsed = Date.parse(rawExpires);
+    if (!Number.isNaN(parsed)) expiresAtMs = parsed;
+  }
+
+  if (expiresAtMs === null) {
+    return {
+      daysLeft: TILE_TTL_DAYS,
+      expired: false,
+      expiringSoon: false,
+      tilesExpiresAtMs: safeNow + TILE_TTL_MS,
+      tilesCleaned: false,
+      hasTimestamp: false,
+    };
+  }
+
+  const msLeft = expiresAtMs - safeNow;
+  const expired = msLeft <= 0;
+  const daysLeft = expired ? 0 : Math.ceil(msLeft / (24 * 60 * 60 * 1000));
+  const expiringSoon = !expired && daysLeft <= TILE_EXPIRING_SOON_DAYS;
+
+  return {
+    daysLeft,
+    expired,
+    expiringSoon,
+    tilesExpiresAtMs: expiresAtMs,
+    tilesCleaned: Boolean(area && area.tilesExpiredCleanedAt),
+    hasTimestamp: true,
+  };
+}
+
+async function putOfflineAreaRecords(updatedRecords) {
+  if (!Array.isArray(updatedRecords) || updatedRecords.length === 0) return;
+
+  for (const rec of updatedRecords) {
+    if (rec && rec.areaId) {
+      memoryFallback.areas.set(String(rec.areaId), rec);
+    }
+  }
+
+  const db = await openOfflineDb().catch(() => null);
+  if (!db) return;
+
+  await new Promise((resolve) => {
+    try {
+      const tx = db.transaction([OFFLINE_AREAS_STORE], 'readwrite');
+      const store = tx.objectStore(OFFLINE_AREAS_STORE);
+      for (const rec of updatedRecords) {
+        if (rec && rec.areaId) store.put(rec);
+      }
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => { db.close(); resolve(); };
+      tx.onabort = () => { db.close(); resolve(); };
+    } catch {
+      try { db.close(); } catch { /* ignorer */ }
+      resolve();
+    }
+  });
+}
+
+/**
+ * Bakoverkompatibel migrering for eksisterande offline-område utan `tilesExpiresAt`:
+ * startar ein fersk 180-dagars nedteljing ved første innlasting etter oppdatering,
+ * slik at ingenting blir sletta brått. Rører aldri lokalitetane i IndexedDB.
+ */
+export async function ensureOfflineAreaTileTimestamps(options = {}) {
+  const now = typeof options.now === 'number' && Number.isFinite(options.now) ? options.now : Date.now();
+  const areas = await getOfflineAreas().catch(() => []);
+  if (!Array.isArray(areas) || areas.length === 0) return [];
+
+  const toUpdate = [];
+  const result = areas.map((area) => {
+    if (!area || !area.areaId) return area;
+    const hasExpires = Boolean(area.tilesExpiresAt);
+    const hasTileCount = typeof area.tileCount === 'number' && Number.isFinite(area.tileCount);
+    if (hasExpires && hasTileCount) return area;
+
+    const updated = {
+      ...area,
+      tileCount: hasTileCount
+        ? area.tileCount
+        : area.bounds
+          ? countTilesForBounds(area.bounds, OFFLINE_ZOOM_LEVELS)
+          : 0,
+      tilesDownloadedAt: area.tilesDownloadedAt || new Date(now).toISOString(),
+      tilesExpiresAt: area.tilesExpiresAt || new Date(now + TILE_TTL_MS).toISOString(),
+      tilesExpiredCleanedAt: area.tilesExpiredCleanedAt || null,
+    };
+    toUpdate.push(updated);
+    return updated;
+  });
+
+  if (toUpdate.length > 0) {
+    await putOfflineAreaRecords(toUpdate);
+  }
+  return result;
+}
+
+/**
+ * Nullstill 180-dagars TTL for eit lagra område etter manuell oppfrisking av kartfliser.
+ */
+export async function updateOfflineAreaTileTimestamps(areaId, options = {}) {
+  if (!areaId) return null;
+  const strId = String(areaId);
+  const now = typeof options.now === 'number' && Number.isFinite(options.now) ? options.now : Date.now();
+  const areas = await getOfflineAreas().catch(() => []);
+  const target = areas.find((a) => a && String(a.areaId) === strId);
+  if (!target) return null;
+
+  const tileCount =
+    typeof options.tileCount === 'number' && Number.isFinite(options.tileCount)
+      ? options.tileCount
+      : target.bounds
+        ? countTilesForBounds(target.bounds, OFFLINE_ZOOM_LEVELS)
+        : target.tileCount || 0;
+
+  const updated = {
+    ...target,
+    tileCount,
+    tilesDownloadedAt: new Date(now).toISOString(),
+    tilesExpiresAt: new Date(now + TILE_TTL_MS).toISOString(),
+    tilesExpiredCleanedAt: null,
+  };
+  await putOfflineAreaRecords([updated]);
+  return updated;
+}
+
+/**
+ * Fjern kartfliser frå Cache API for sletta eller utløpte område, men BERRE for fliser
+ * som ikkje overlappar med andre aktive (ikkje-utløpte) offline-område.
+ */
+export async function pruneTilesNotCoveredByActiveAreas(
+  removedBoundsList,
+  activeAreas,
+  options = {},
+) {
+  const boundsList = (Array.isArray(removedBoundsList) ? removedBoundsList : []).filter(Boolean);
+  if (boundsList.length === 0) {
+    return { checked: 0, deleted: 0, keptByOverlap: 0 };
+  }
+
+  const cacheName = options.cacheName || MAP_TILE_CACHE_NAME;
+  const cacheStorage =
+    options.cacheStorage !== undefined
+      ? options.cacheStorage
+      : typeof caches !== 'undefined'
+        ? caches
+        : null;
+
+  if (!cacheStorage || typeof cacheStorage.open !== 'function') {
+    return { checked: 0, deleted: 0, keptByOverlap: 0 };
+  }
+
+  const zoomLevels = Array.isArray(options.zoomLevels) ? options.zoomLevels : OFFLINE_ZOOM_LEVELS;
+  const template = options.tileUrlTemplate || KARTVERKET_TOPO_URL_TEMPLATE;
+
+  const keepUrls = new Set();
+  for (const area of Array.isArray(activeAreas) ? activeAreas : []) {
+    if (!area || !area.bounds) continue;
+    const tiles = calculateTilesForBounds(area.bounds, zoomLevels, template);
+    for (const tile of tiles) {
+      keepUrls.add(tile.url);
+    }
+  }
+
+  const candidateUrls = new Set();
+  for (const bounds of boundsList) {
+    const tiles = calculateTilesForBounds(bounds, zoomLevels, template);
+    for (const tile of tiles) {
+      candidateUrls.add(tile.url);
+    }
+  }
+
+  let cache = null;
+  try {
+    cache = await cacheStorage.open(cacheName);
+  } catch {
+    return { checked: candidateUrls.size, deleted: 0, keptByOverlap: 0 };
+  }
+  if (!cache || typeof cache.delete !== 'function') {
+    return { checked: candidateUrls.size, deleted: 0, keptByOverlap: 0 };
+  }
+
+  let deleted = 0;
+  let keptByOverlap = 0;
+  for (const url of candidateUrls) {
+    if (keepUrls.has(url)) {
+      keptByOverlap += 1;
+      continue;
+    }
+    try {
+      const removed = await cache.delete(url);
+      if (removed) deleted += 1;
+    } catch {
+      // Ignorer einskildfeil ved opprydding
+    }
+  }
+
+  return {
+    checked: candidateUrls.size,
+    deleted,
+    keptByOverlap,
+  };
+}
+
+/**
+ * Rydd kartfliser for utløpte offline-område — BERRE når brukaren er online.
+ *
+ * VIKTIG for feltbruk og låg serverlast:
+ * - Slettar ALDRI kartfliser medan brukaren er offline (eller i streng Offline-modus).
+ * - Slettar ALDRI sjølve offline-området eller AO-lokalitetane i IndexedDB.
+ * - Lastar ALDRI ned utløpte område på nytt automatisk i bakgrunnen.
+ * - Held på fliser som overlappar med andre aktive (ikkje-utløpte) område.
+ */
+export async function cleanupExpiredAreaTilesIfOnline(options = {}) {
+  const now = typeof options.now === 'number' && Number.isFinite(options.now) ? options.now : Date.now();
+  const isOnline =
+    typeof options.isOnline === 'boolean'
+      ? options.isOnline
+      : !isOfflineMode() && (typeof navigator === 'undefined' || navigator.onLine !== false);
+
+  if (!isOnline) {
+    return {
+      skippedOffline: true,
+      expiredAreaCount: 0,
+      cleanedAreas: 0,
+      deletedTiles: 0,
+      keptByOverlap: 0,
+      expiredAreas: [],
+    };
+  }
+
+  const areas = await ensureOfflineAreaTileTimestamps({ now });
+  const activeAreas = [];
+  const expiredAreas = [];
+  const expiredToClean = [];
+
+  for (const area of areas) {
+    if (!area) continue;
+    const status = getAreaTileExpiryStatus(area, now);
+    if (status.expired) {
+      expiredAreas.push(area);
+      if (!area.tilesExpiredCleanedAt && area.bounds) {
+        expiredToClean.push(area);
+      }
+    } else {
+      activeAreas.push(area);
+    }
+  }
+
+  let deletedTiles = 0;
+  let keptByOverlap = 0;
+
+  if (expiredToClean.length > 0) {
+    const pruneResult = await pruneTilesNotCoveredByActiveAreas(
+      expiredToClean.map((a) => a.bounds),
+      activeAreas,
+      {
+        cacheStorage: options.cacheStorage,
+        cacheName: options.cacheName,
+      },
+    );
+    deletedTiles = pruneResult.deleted;
+    keptByOverlap = pruneResult.keptByOverlap;
+
+    const cleanedAtIso = new Date(now).toISOString();
+    const updatedRecords = expiredToClean.map((area) => ({
+      ...area,
+      tilesExpiredCleanedAt: cleanedAtIso,
+    }));
+    await putOfflineAreaRecords(updatedRecords);
+  }
+
+  return {
+    skippedOffline: false,
+    expiredAreaCount: expiredAreas.length,
+    cleanedAreas: expiredToClean.length,
+    deletedTiles,
+    keptByOverlap,
+    expiredAreas,
+  };
+}
+
+/**
+ * Hent alle lagra offline-område der kartflisene har passert 180-dagars TTL.
+ */
+export async function getExpiredOfflineAreas(options = {}) {
+  const now = typeof options.now === 'number' && Number.isFinite(options.now) ? options.now : Date.now();
+  const areas = await ensureOfflineAreaTileTimestamps({ now });
+  return areas.filter((area) => area && getAreaTileExpiryStatus(area, now).expired);
+}
+
+/**
+ * Sjekk ledig nettlesarlagring via `navigator.storage.estimate()` før nedlasting startar.
+ * Returnerer `{ ok: true }` dersom det er nok plass eller API-et manglar i nettlesaren.
+ */
+export async function checkStorageQuotaForTiles(tileCount, options = {}) {
+  const safeCount = Math.max(0, Math.floor(Number(tileCount) || 0));
+  const bytesPerTile = Number(options.bytesPerTile) || KB_PER_FLIS * 1024;
+  const headroomBytes =
+    typeof options.headroomBytes === 'number' && options.headroomBytes >= 0
+      ? options.headroomBytes
+      : 5 * 1024 * 1024;
+  const requiredBytes = safeCount * bytesPerTile;
+
+  const estimateFn =
+    typeof options.estimateFn === 'function'
+      ? options.estimateFn
+      : typeof navigator !== 'undefined' &&
+          navigator.storage &&
+          typeof navigator.storage.estimate === 'function'
+        ? () => navigator.storage.estimate()
+        : null;
+
+  if (!estimateFn) {
+    return {
+      ok: true,
+      unsupported: true,
+      requiredBytes,
+      availableBytes: null,
+      usage: null,
+      quota: null,
+    };
+  }
+
+  try {
+    const estimate = await estimateFn();
+    const usage = typeof estimate?.usage === 'number' && Number.isFinite(estimate.usage) ? estimate.usage : null;
+    const quota = typeof estimate?.quota === 'number' && Number.isFinite(estimate.quota) ? estimate.quota : null;
+    if (quota === null || quota <= 0 || usage === null) {
+      return {
+        ok: true,
+        unsupported: false,
+        requiredBytes,
+        availableBytes: null,
+        usage,
+        quota,
+      };
+    }
+    const availableBytes = Math.max(0, quota - usage);
+    const ok = availableBytes >= requiredBytes + headroomBytes;
+    return {
+      ok,
+      unsupported: false,
+      requiredBytes,
+      availableBytes,
+      usage,
+      quota,
+    };
+  } catch {
+    return {
+      ok: true,
+      unsupported: true,
+      requiredBytes,
+      availableBytes: null,
+      usage: null,
+      quota: null,
+    };
+  }
+}
+
+/**
+ * Slett eit spesifikt nedlasta offline-område, tilhøyrande lokalitetar i IndexedDB
+ * og kartflisene til området frå Cache API — men BERRE fliser som ikkje overlappar
+ * med andre aktive (ikkje-utløpte) offline-område.
+ *
+ * @param {string} areaId
+ * @param {Object} [options={}]
+ * @returns {Promise<{ deleted: boolean, deletedTiles?: number, keptByOverlap?: number }>}
+ */
+export async function deleteOfflineArea(areaId, options = {}) {
   if (!areaId) return { deleted: false };
   const strId = String(areaId);
+  const now = typeof options.now === 'number' && Number.isFinite(options.now) ? options.now : Date.now();
+
+  // Les eksisterande område før sletting for å kunna finna overlapp med andre aktive område
+  const existingAreas = await getOfflineAreas().catch(() => []);
+  const targetArea = existingAreas.find((a) => a && String(a.areaId) === strId) || null;
+  const remainingActiveAreas = existingAreas.filter(
+    (a) => a && String(a.areaId) !== strId && !getAreaTileExpiryStatus(a, now).expired,
+  );
 
   // Fjern fra memory fallback
   invalidateOfflineLocationsCache();
@@ -924,7 +1336,22 @@ export async function deleteOfflineArea(areaId) {
     }).catch(() => {});
   }
 
-  return { deleted: true };
+  let deletedTiles = 0;
+  let keptByOverlap = 0;
+  if (targetArea && targetArea.bounds) {
+    const pruneResult = await pruneTilesNotCoveredByActiveAreas(
+      [targetArea.bounds],
+      remainingActiveAreas,
+      {
+        cacheStorage: options.cacheStorage,
+        cacheName: options.cacheName,
+      },
+    );
+    deletedTiles = pruneResult.deleted;
+    keptByOverlap = pruneResult.keptByOverlap;
+  }
+
+  return { deleted: true, deletedTiles, keptByOverlap };
 }
 
 const MAX_TILE_SIZE_SAMPLES = 40;
@@ -1300,6 +1727,13 @@ export async function clearAllOfflineData(options = {}) {
     } catch {
       clearedTiles = false;
     }
+    if (cacheName === MAP_TILE_CACHE_NAME) {
+      try {
+        await cacheStorage.delete(PASSIVE_TILE_CACHE_NAME);
+      } catch {
+        // Ignorer feil ved sletting av passiv fliscache
+      }
+    }
   }
 
   // Gjenopprett gjeldende nettverksmodus-flagg i Cache API / Service Worker
@@ -1334,6 +1768,7 @@ export async function clearAppCachesPreservingMapTiles(customCacheStorage) {
   const keysToDelete = (Array.isArray(keys) ? keys : []).filter(
     (key) =>
       key !== MAP_TILE_CACHE_NAME &&
+      key !== PASSIVE_TILE_CACHE_NAME &&
       key !== 'transformers-cache' &&
       key !== 'kryss-whisper-runtime-v1',
   );

@@ -243,7 +243,22 @@ export function initStedsnavnForslag({ container, input, debounceMs = 500, hent 
 
     const kilde = document.createElement('div');
     kilde.className = 'stedsnavn-kilde';
-    kilde.textContent = t('stedsnavn.kilde');
+    const kildeTekst = String(t('stedsnavn.kilde') || 'Stadnamn © Kartverket');
+    const kartverketIdx = kildeTekst.indexOf('Kartverket');
+    if (kartverketIdx >= 0) {
+      kilde.appendChild(document.createTextNode(kildeTekst.slice(0, kartverketIdx)));
+      const lenkje = document.createElement('a');
+      lenkje.href = 'https://www.kartverket.no/';
+      lenkje.target = '_blank';
+      lenkje.rel = 'noopener noreferrer';
+      lenkje.textContent = 'Kartverket';
+      lenkje.style.cssText = 'color:inherit;text-decoration:underline;';
+      kilde.appendChild(lenkje);
+      const etter = kildeTekst.slice(kartverketIdx + 'Kartverket'.length);
+      if (etter) kilde.appendChild(document.createTextNode(etter));
+    } else {
+      kilde.textContent = kildeTekst;
+    }
     kilde.style.cssText = 'font-size:11px;opacity:0.6;margin-top:4px;';
     container.appendChild(kilde);
     container.hidden = false;

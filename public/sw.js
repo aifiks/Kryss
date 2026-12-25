@@ -2,8 +2,10 @@
  * Service Worker for Kryss (PWA app-shell og kartflis-cache).
  */
 
-const CACHE_NAME = 'kryss-v535';
+const CACHE_NAME = 'kryss-v538';
 const MAP_TILE_CACHE_NAME = 'kryss-kartverket-tiles-v1';
+const PASSIVE_TILE_CACHE_NAME = 'kryss-passive-tiles-v1';
+const PASSIVE_TILE_CACHE_MAX_ENTRIES = 400;
 const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
 const WHISPER_RUNTIME_CACHE_NAME = 'kryss-whisper-runtime-v1';
 const NETWORK_MODE_CACHE_URL = 'https://kryss.local/__network_mode__';
@@ -291,6 +293,7 @@ keys
 .filter((key) =>
 key !== CACHE_NAME &&
 key !== MAP_TILE_CACHE_NAME &&
+key !== PASSIVE_TILE_CACHE_NAME &&
 key !== TRANSFORMERS_CACHE_NAME &&
 key !== WHISPER_RUNTIME_CACHE_NAME
 )
@@ -316,6 +319,7 @@ const clearPromise = caches.keys().then((keys) => Promise.all(
 keys
 .filter((key) =>
 key !== MAP_TILE_CACHE_NAME &&
+key !== PASSIVE_TILE_CACHE_NAME &&
 key !== TRANSFORMERS_CACHE_NAME &&
 key !== WHISPER_RUNTIME_CACHE_NAME,
 )
@@ -440,27 +444,126 @@ return currentNetworkMode;
 return 'hybrid';
 }
 
-async function handleMapTileFetch(request) {
-let cache = null;
-try {
-cache = await caches.open(MAP_TILE_CACHE_NAME);
-} catch {
-cache = null;
+function isSwQuotaExceededError(err) {
+if (!err) return false;
+if (err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED') return true;
+if (err.code === 22 || err.code === 1014) return true;
+return /quota/i.test(String(err.message || ''));
 }
 
-const mode = await resolveSwNetworkMode(cache);
-
-// 1. Offline-modus (Strict Cache-Only): Strengt kun fra lokalt mellomlager
-if (mode === 'offline') {
-if (cache) {
+/**
+ * Hald passiv kartflis-cache innanfor LRU-grensa (maks 400 fliser) ved å sletta
+ * dei eldste oppføringane først. Rører aldri nedlasta feltområde i MAP_TILE_CACHE_NAME.
+ */
+async function trimPassiveTileCache(passiveCache, maxEntries = PASSIVE_TILE_CACHE_MAX_ENTRIES) {
+if (!passiveCache || typeof passiveCache.keys !== 'function' || typeof passiveCache.delete !== 'function') {
+return 0;
+}
 try {
-const cachedResponse = await cache.match(request.url);
-if (cachedResponse) {
-return cachedResponse;
+const keys = await passiveCache.keys();
+if (!Array.isArray(keys) || keys.length <= maxEntries) return 0;
+const excess = keys.slice(0, keys.length - maxEntries);
+await Promise.all(excess.map((req) => passiveCache.delete(req).catch(() => false)));
+return excess.length;
+} catch {
+return 0;
+}
+}
+
+/**
+ * Lagre ei passivt cacha panoreringsflis i PASSIVE_TILE_CACHE_NAME med LRU-grense
+ * og rein handtering av QuotaExceededError (ryddar eldste halvpart og prøver éin gong til).
+ */
+async function storeInPassiveTileCache(passiveCache, url, response) {
+if (!passiveCache || typeof passiveCache.put !== 'function' || !response) return false;
+const clone = () => (typeof response.clone === 'function' ? response.clone() : response);
+try {
+// Slett eventuell eksisterande oppføring først slik at ny put hamnar sist i LRU-rekkjefølgja
+if (typeof passiveCache.delete === 'function') {
+await passiveCache.delete(url).catch(() => {});
+}
+await passiveCache.put(url, clone());
+await trimPassiveTileCache(passiveCache, PASSIVE_TILE_CACHE_MAX_ENTRIES);
+return true;
+} catch (err) {
+if (isSwQuotaExceededError(err) && typeof passiveCache.keys === 'function' && typeof passiveCache.delete === 'function') {
+try {
+const keys = await passiveCache.keys();
+if (Array.isArray(keys) && keys.length > 0) {
+const half = Math.max(1, Math.ceil(keys.length / 2));
+await Promise.all(keys.slice(0, half).map((req) => passiveCache.delete(req).catch(() => false)));
+await passiveCache.put(url, clone());
+return true;
+}
+} catch {
+// Lagringskvota er framleis full — returner svaret utan å krasja
+}
+}
+return false;
+}
+}
+
+/**
+ * Slå opp kartflis i aktivt nedlasta feltområde først, deretter i passiv panorerings-cache.
+ * Ved treff i passiv cache blir oppføringa flytta bakarst i LRU-køa.
+ */
+async function matchTileCaches(fieldCache, passiveCache, url) {
+if (fieldCache && typeof fieldCache.match === 'function') {
+try {
+const fieldHit = await fieldCache.match(url);
+if (fieldHit) return fieldHit;
+} catch {
+// Hald fram til passiv cache
+}
+}
+if (passiveCache && typeof passiveCache.match === 'function') {
+try {
+const passiveHit = await passiveCache.match(url);
+if (passiveHit) {
+if (typeof passiveCache.delete === 'function' && typeof passiveCache.put === 'function' && typeof passiveHit.clone === 'function') {
+const refreshed = passiveHit.clone();
+passiveCache.delete(url).then(() => passiveCache.put(url, refreshed)).catch(() => {});
+}
+return passiveHit;
 }
 } catch {
 // Ignorer oppslagsfeil
 }
+}
+return null;
+}
+
+async function handleMapTileFetch(request) {
+const fieldCache = await openCacheSafe(MAP_TILE_CACHE_NAME);
+const mode = await resolveSwNetworkMode(fieldCache);
+
+// Eksplisitt batch-nedlasting frå downloadTilesInBatches() brukar cache: 'no-store'
+// og skriv sjølv éin gong til MAP_TILE_CACHE_NAME. Service Worker skal då ikkje
+// skriva same flis på nytt i passiv cache (fjernar dobbel cache.put()).
+if (request && request.cache === 'no-store') {
+if (mode === 'offline') {
+return new Response('', {
+status: 504,
+statusText: 'Offline Mode (Strict Cache Only)',
+});
+}
+try {
+return await fetchWithTimeout(request, undefined, TILE_FETCH_TIMEOUT_MS);
+} catch {
+return new Response('', {
+status: 504,
+statusText: 'Tile Network Timeout',
+});
+}
+}
+
+const passiveCache = await openCacheSafe(PASSIVE_TILE_CACHE_NAME);
+
+// 1. Offline-modus (Strict Cache-Only): Strengt kun fra lokalt mellomlager
+if (mode === 'offline') {
+const cachedResponse = await matchTileCaches(fieldCache, passiveCache, request.url);
+if (cachedResponse) {
+return cachedResponse;
 }
 return new Response('', {
 status: 504,
@@ -468,29 +571,16 @@ statusText: 'Offline Mode (Strict Cache Only)',
 });
 }
 
-// 2. Hybrid-modus (Cache-First): Sjekk lokalt mellomlager først, nettverk som fallback
+// 2. Hybrid-modus (Cache-First): Sjekk feltområde og passiv cache først, nettverk som fallback
 if (mode === 'hybrid') {
-if (cache) {
-try {
-const cachedResponse = await cache.match(request.url);
+const cachedResponse = await matchTileCaches(fieldCache, passiveCache, request.url);
 if (cachedResponse) {
 return cachedResponse;
 }
-} catch {
-// Fall tilbake til nettverk
-}
-}
 try {
 const netResponse = await fetchWithTimeout(request, undefined, TILE_FETCH_TIMEOUT_MS);
-if (cache && netResponse && (netResponse.ok || netResponse.type === 'opaque')) {
-try {
-await cache.put(
-request.url,
-typeof netResponse.clone === 'function' ? netResponse.clone() : netResponse,
-);
-} catch {
-// Ignorer kvote-/lagringsfeil
-}
+if (netResponse && (netResponse.ok || netResponse.type === 'opaque')) {
+await storeInPassiveTileCache(passiveCache, request.url, netResponse);
 }
 return netResponse;
 } catch {
@@ -501,31 +591,18 @@ statusText: 'Tile Network Timeout',
 }
 }
 
-// 3. Online-modus (Network-First): Hent alltid ferskeste flis fra nettverket først,
-// og lagre flisen i Cache API slik at den også blir tilgjengelig offline senere.
+// 3. Online-modus (Network-First): Hent ferskaste flis frå nettverket først,
+// og lagre passivt i eigen LRU-avgrensa cache (maks 400 fliser).
 try {
 const netResponse = await fetchWithTimeout(request, undefined, TILE_FETCH_TIMEOUT_MS);
-if (cache && netResponse && (netResponse.ok || netResponse.type === 'opaque')) {
-try {
-await cache.put(
-request.url,
-typeof netResponse.clone === 'function' ? netResponse.clone() : netResponse,
-);
-} catch {
-// Ignorer kvote-/lagringsfeil
-}
+if (netResponse && (netResponse.ok || netResponse.type === 'opaque')) {
+await storeInPassiveTileCache(passiveCache, request.url, netResponse);
 }
 return netResponse;
 } catch (err) {
-if (cache) {
-try {
-const cachedResponse = await cache.match(request.url);
+const cachedResponse = await matchTileCaches(fieldCache, passiveCache, request.url);
 if (cachedResponse) {
 return cachedResponse;
-}
-} catch {
-// Ignorer
-}
 }
 throw err;
 }

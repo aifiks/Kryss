@@ -1994,7 +1994,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
             }
           }
         }
-        miniMapBaseLayers = createBaseMapLayers(L);
+        miniMapBaseLayers = createBaseMapLayers(L, {
+          onFallbackSource: ({ provider }) => {
+            if (provider === 'kartverket' && miniMapAttr && !miniMapAttr.textContent.includes('Kartverket')) {
+              miniMapAttr.innerHTML = `${getBaseLayerAttributionHtml(miniMapActiveBaseName)} · ${getBaseLayerAttributionHtml('Kartverket Topo')}`;
+            }
+          },
+        });
         setMiniMapBaseLayer(resolveInitialBaseLayerName(), { persist: false });
         if (typeof miniMap.createPane === 'function') {
           const rPane = miniMap.createPane('miniMapRadiusPane');

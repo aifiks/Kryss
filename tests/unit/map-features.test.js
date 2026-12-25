@@ -136,7 +136,7 @@ describe('Map features: default OSM, dynamic attribution, zoom 15, and GPS recen
     expect(radiusMatch[0]).toContain('fillColor: polygonColor');
   });
 
-  it('11. fjernar den grøne haka ved offline-boksen og viser midtstilt «Last ned område»-knapp nedst i fullskjermkartet', () => {
+  it('11. fjernar den grøne haka ved offline-boksen og viser «Last ned område»-knapp til venstre ovanfor målestokken på linje med «Skjul namn»', () => {
     expect(mapHtml).not.toContain('offline-check-btn');
     expect(mapHtml).not.toContain('offline-check-hit');
     expect(mapJs).not.toContain('createOfflineCheckMarker');
@@ -145,21 +145,16 @@ describe('Map features: default OSM, dynamic attribution, zoom 15, and GPS recen
     expect(mapHtml).toContain('id="download-offline-area-btn"');
     expect(mapHtml).toContain('Last ned område');
     expect(mapHtml).toMatch(
-      /\.offline-download-action-btn\s*\{[^}]*bottom:\s*calc\(16px[^}]*left:\s*50%;[^}]*transform:\s*translateX\(-50%\);/s
+      /\.offline-download-action-btn\s*\{[^}]*bottom:\s*calc\(68px[^}]*left:\s*10px;[^}]*max-width:\s*calc\(100vw - 172px\);/s
     );
+    expect(mapHtml).toMatch(
+      /body\[data-hand="left"\]\s+\.offline-download-action-btn\s*\{[^}]*left:\s*auto;[^}]*right:\s*10px;/s
+    );
+    expect(mapHtml).not.toContain('body.offline-select-active');
+    expect(mapJs).not.toContain('offline-select-active');
     expect(mapJs).toContain("downloadOfflineBtn.style.display = 'inline-flex'");
     expect(mapJs).toContain("downloadOfflineBtn.style.display = 'none'");
     expect(mapJs).toContain("downloadOfflineBtn.addEventListener('click', startOfflineAreaDownload)");
-
-    // Verktøystabel og målestokk må lyftast over nedlastingsknappen når områdeval er aktivt
-    expect(mapHtml).toMatch(
-      /body\.offline-select-active\s+\.map-thumb-tools,\s*body\.offline-select-active\s+\.map-top-left-bar\s*\{[^}]*bottom:\s*calc\(72px/s
-    );
-    expect(mapHtml).toMatch(
-      /@media\s*\(max-width:\s*480px\)\s*\{\s*body\.offline-select-active\s+\.map-top-left-bar\s*\{[^}]*bottom:\s*calc\(126px/s
-    );
-    expect(mapJs).toContain("document.body.classList.add('offline-select-active')");
-    expect(mapJs).toContain("document.body.classList.remove('offline-select-active')");
   });
 
   it('12. brukar i18n for offline-nedlastingsvarsel og fjernar den gamle «Skjul lokalitetar»-knappen', () => {

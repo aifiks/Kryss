@@ -94,6 +94,8 @@ import {
   syncNetworkModeToServiceWorker,
   getAllOfflineLocations,
   fetchLocationsWithNetworkMode,
+  cleanupExpiredAreaTilesIfOnline,
+  getExpiredOfflineAreas,
 } from './offline-db.js';
 import { hentAoMeldinger, totalAoMeldinger } from './ao-messages.js';
 import { checkRarity } from './rarity.js';
@@ -861,6 +863,56 @@ async function oppdaterAoMeldingBadge() {
   }
 }
 
+const EXPIRED_MAP_ALERT_DISMISS_KEY = 'kryss_expired_map_alert_dismissed';
+
+async function oppdaterUtloptKartVarsel({ runCleanup = false } = {}) {
+  const wrap = document.getElementById('offline-expired-alert');
+  const link = document.getElementById('offline-expired-link');
+  const badge = document.getElementById('offline-expired-badge');
+  const dismissBtn = document.getElementById('offline-expired-dismiss');
+  if (!wrap || !link || !badge) return;
+
+  if (dismissBtn && !dismissBtn.dataset.bound) {
+    dismissBtn.dataset.bound = '1';
+    dismissBtn.addEventListener('click', () => {
+      try { sessionStorage.setItem(EXPIRED_MAP_ALERT_DISMISS_KEY, '1'); } catch (_) {}
+      wrap.hidden = true;
+    });
+  }
+
+  const isOnline = !isOfflineMode() && (typeof navigator === 'undefined' || navigator.onLine !== false);
+  if (!isOnline) {
+    wrap.hidden = true;
+    return;
+  }
+
+  let dismissed = false;
+  try {
+    dismissed = sessionStorage.getItem(EXPIRED_MAP_ALERT_DISMISS_KEY) === '1';
+  } catch (_) {}
+
+  try {
+    if (runCleanup) {
+      await cleanupExpiredAreaTilesIfOnline({ isOnline: true });
+    }
+    const expired = await getExpiredOfflineAreas();
+    if (!expired.length || dismissed) {
+      wrap.hidden = true;
+      return;
+    }
+    const count = expired.length;
+    badge.textContent = count > 9 ? '9+' : String(count);
+    const label = count === 1
+      ? t('header.expired_maps_one_aria')
+      : t('header.expired_maps_aria', { n: count });
+    link.setAttribute('aria-label', label);
+    link.title = label;
+    wrap.hidden = false;
+  } catch (_) {
+    wrap.hidden = true;
+  }
+}
+
 function updateModeUI() {
   const isAfter = erEtterregistreringsmodus();
   document.body?.classList.toggle('felt-after-mode', isAfter);
@@ -920,8 +972,12 @@ function setupEventListeners() {
     dom.offlineToggleBtn.addEventListener('click', () => {
       cycleNetworkMode();
       updateNetworkModeUI();
+      oppdaterUtloptKartVarsel({ runCleanup: true });
     });
   }
+  window.addEventListener('online', () => {
+    oppdaterUtloptKartVarsel({ runCleanup: true });
+  });
 
   const aoNavBtn = document.getElementById('artsobservasjoner-nav-btn');
   if (aoNavBtn) {
@@ -1177,6 +1233,7 @@ function setupEventListeners() {
     updateSectionStates(appState, dom);
     oppdaterAoStatus();
     updateNetworkModeUI();
+    oppdaterUtloptKartVarsel();
   });
 
   document.addEventListener('i18n:language-changed', () => {
@@ -1464,6 +1521,7 @@ async function init() {
 
   oppdaterAoStatus();
   oppdaterAoMeldingBadge();
+  oppdaterUtloptKartVarsel({ runCleanup: true });
   updateModeUI();
   updateNetworkModeUI();
   updateSubtaxaCheckboxState();

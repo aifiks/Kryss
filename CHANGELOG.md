@@ -1,5 +1,23 @@
 # Endringslogg – Kryss
 
+## [0.43.0] - 2026-12-25
+### Lagt til
+- **Mellombels felt-cache med 180-dagars nedteljing og oppfrisking:** Lagra offline-kartområde viser kor mange dagar som er att før utløp, har eigen oppfriskingsknapp når du er på nett og eit diskret varsel i topplinja når eitt eller fleire kartområde har utløpte kartfliser.
+- **Avbryt-knapp og harde flisgrenser:** Nedlasting av offline-kart kan avbrytast undervegs, har eit hardt tak på 800 fliser per område (og maks 10 område / 4 000 fliser totalt) og sjekkar ledig lagringskvote før nedlastinga startar.
+- **Kartlisensar og kreditering:** Eiga seksjon for Kartverket (CC BY 4.0 og Geovekst/felt-cache) og OpenStreetMap (ODbL) i både Vilkår og Om-sida, lenkje til kartverket.no på stadnamnkreditering og OpenStreetMap-kreditering i opprett-lokasjon-modalen.
+### Endra
+- **Skånsam kartnedlasting og separat passiv cache:** Senka samtidige fliskall til maks 4 med 150 ms pause mellom puljene, handtering av HTTP 429/403/503 med Retry-After og circuit-breaker, eigen passiv panorerings-cache (maks 400 fliser LRU) skild frå nedlasta feltområde, og overlappssikker sletting av kartfliser (utløpte kartfliser blir berre rydda når du er på nett, aldri offline i felt).
+### Retta
+- **Feilmeldingar, dobbelskriving og kartkreditering:** Fjerna misvisande OpenStreetMap IP-ban-tekst frå nedlastingsfeil, fjerna dobbel cache-skriving mellom kartnedlastaren og Service Worker, og sikra at offline-fallback ikkje blandar Kartverket og OpenStreetMap med feil kreditering.
+
+## [0.42.4] - 2026-12-24
+### Retta
+- **Fullskjermkart (områdeval):** Plasserte «Last ned område»-knappen nedst til venstre på linje med «Skjul namn» (speglvendt til høgre i venstremodus), ovanfor målestokken.
+
+## [0.42.3] - 2026-12-24
+### Retta
+- **Fullskjermkart (områdeval):** Flytta den grøne «Last ned område»-knappen midtstilt ovanfor dei nedste kartknappane, medan verktøystabel og målestokk blir ståande i botnen.
+
 ## [0.42.2] - 2026-12-24
 ### Retta
 - **Fullskjermkart (områdeval):** Lyfta knappar og målestokk opp over «Last ned område»-knappen så dei ikkje overlappar.

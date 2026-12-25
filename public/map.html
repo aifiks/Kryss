@@ -879,19 +879,18 @@
       background: #d97706;
     }
 
-    /* Midtstilt GUI-knapp nedst i fullskjermkartet for nedlasting av valt offline-område */
+    /* GUI-knapp nedst til venstre (ovanfor målestokken, på linje med «Skjul namn») for nedlasting av valt offline-område */
     .offline-download-action-btn {
       display: none;
       position: fixed;
-      bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-      left: 50%;
-      transform: translateX(-50%);
+      bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+      left: 10px;
       z-index: 1010;
       align-items: center;
       justify-content: center;
       gap: 8px;
       min-height: 44px;
-      max-width: calc(100vw - 24px);
+      max-width: calc(100vw - 172px);
       padding: 10px 18px;
       background: #16a34a;
       color: #ffffff;
@@ -911,7 +910,7 @@
       box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
     }
     .offline-download-action-btn:active {
-      transform: translateX(-50%) scale(0.97);
+      transform: scale(0.97);
     }
     .offline-download-action-btn:disabled {
       opacity: 0.9;
@@ -926,7 +925,7 @@
       cursor: not-allowed;
     }
     .offline-download-action-btn.is-offline-blocked:active {
-      transform: translateX(-50%);
+      transform: none;
     }
     .offline-download-action-btn svg {
       flex-shrink: 0;
@@ -940,17 +939,6 @@
         padding: 8px 12px;
         font-size: 14px;
         gap: 6px;
-      }
-    }
-
-    /* Lyft verktøystabel og målestokk opp over «Last ned område»-knappen når områdeval er ope */
-    body.offline-select-active .map-thumb-tools,
-    body.offline-select-active .map-top-left-bar {
-      bottom: calc(72px + env(safe-area-inset-bottom, 0px));
-    }
-    @media (max-width: 480px) {
-      body.offline-select-active .map-top-left-bar {
-        bottom: calc(126px + env(safe-area-inset-bottom, 0px));
       }
     }
 
@@ -1117,6 +1105,10 @@
       left: auto;
       right: 10px;
       align-items: flex-end;
+    }
+    body[data-hand="left"] .offline-download-action-btn {
+      left: auto;
+      right: 10px;
     }
     body[data-hand="left"] .obs-map-summary {
       right: auto;
@@ -1401,9 +1393,10 @@
   <!-- Topp-framdriftsindikator under nedlasting -->
   <div class="map-top-progress" id="map-top-progress" role="status" aria-live="polite" style="display:none;">
     <div class="map-top-progress-bar" id="map-top-progress-bar"></div>
-    <div class="map-top-progress-badge">
+    <div class="map-top-progress-badge" style="pointer-events:auto;">
       <span class="tile-download-spinner" aria-hidden="true"></span>
       <span id="map-top-progress-text" data-i18n="map.html_downloading">Laster ned...</span>
+      <button type="button" id="map-top-progress-abort-btn" data-i18n="map.offline.abort_btn" style="display:none;margin-left:8px;padding:4px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;font-size:12px;font-weight:700;cursor:pointer;min-height:28px;">Avbryt</button>
     </div>
   </div>
 
@@ -1411,6 +1404,13 @@
   <div class="map-top-left-banners" id="map-top-left-banners">
     <div class="missing-location-banner" id="missing-location-banner" role="status" aria-live="polite" data-i18n="map.html_pos_unavailable">Din posisjon er ikke tilgjengelig</div>
     <button type="button" class="map-species-group-banner" id="map-species-group-banner" aria-haspopup="dialog"></button>
+    <div id="map-expired-alert" hidden style="display:none;align-items:center;gap:6px;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:8px;padding:4px 8px;font-size:12px;font-weight:600;box-shadow:0 2px 6px rgba(15,23,42,0.16);pointer-events:auto;max-width:260px;">
+      <button type="button" id="map-expired-alert-open" style="background:none;border:none;color:inherit;font:inherit;padding:2px 0;cursor:pointer;text-align:left;display:flex;align-items:center;gap:5px;">
+        <span aria-hidden="true">⏱</span>
+        <span id="map-expired-alert-text"></span>
+      </button>
+      <button type="button" id="map-expired-alert-dismiss" aria-label="Skjul varsel om utløpte kart for denne økta" data-i18n-attr="aria-label:header.expired_maps_dismiss,title:header.expired_maps_dismiss" style="background:none;border:none;color:#92400e;font-size:15px;line-height:1;padding:2px 4px;cursor:pointer;font-weight:700;">×</button>
+    </div>
   </div>
   <div class="map-top-left-bar">
     <div id="map-slot-scale" class="map-scale-slot"></div>
@@ -1458,7 +1458,7 @@
     </div>
   </div>
 
-  <!-- Midtstilt GUI-knapp nedst i fullskjermkartet for nedlasting av valt offline-område -->
+  <!-- GUI-knapp nedst til venstre (ovanfor målestokken, på linje med «Skjul namn») for nedlasting av valt offline-område -->
   <button
     type="button"
     class="offline-download-action-btn"

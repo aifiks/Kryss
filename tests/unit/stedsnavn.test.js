@@ -148,6 +148,9 @@ describe('initStedsnavnForslag (UI)', () => {
     const knapp = container.querySelector('button.stedsnavn-forslag');
     expect(knapp.textContent).toBe('Kvitanosi · topp · 1,2 km NØ');
     expect(container.textContent).toContain('Stadnamn © Kartverket');
+    const kildeLenkje = container.querySelector('.stedsnavn-kilde a');
+    expect(kildeLenkje).not.toBeNull();
+    expect(kildeLenkje.getAttribute('href')).toBe('https://www.kartverket.no/');
 
     knapp.click();
     expect(input.value).toBe('Kvitanosi');

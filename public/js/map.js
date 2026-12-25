@@ -29,8 +29,13 @@ import {
   KARTVERKET_TOPO_URL_TEMPLATE,
   MAP_TILE_CACHE_NAME,
   MAX_TILE_BATCH_SIZE,
+  MAX_OFFLINE_TILES_PER_AREA,
+  MAX_OFFLINE_AREAS,
+  MAX_OFFLINE_TOTAL_TILES,
   OFFLINE_ZOOM_LEVELS,
   calculateTilesForBounds,
+  countTilesForBounds,
+  checkOfflineAreaLimits,
   boundsAreaKm2,
   MAX_OFFLINE_AREA_KM2,
   KB_PER_FLIS,
@@ -52,12 +57,19 @@ import {
   fetchLocationsWithNetworkMode,
   isOfflineMode,
   isHybridMode,
+  formatAreaId,
   saveOfflineAreaLocations,
   saveOpportunisticOfflineLocations,
   getAllOfflineLocations,
   getOfflineLocationsInBounds,
   getOfflineStorageStats,
   getOfflineAreas,
+  ensureOfflineAreaTileTimestamps,
+  getAreaTileExpiryStatus,
+  cleanupExpiredAreaTilesIfOnline,
+  updateOfflineAreaTileTimestamps,
+  checkStorageQuotaForTiles,
+  formatOfflineMB,
   deleteOfflineArea,
   syncOfflineAreas,
   clearAllOfflineData,
@@ -1313,15 +1325,39 @@ const downloadModalBackdropEl = document.getElementById('offline-download-modal-
 const downloadModalTextEl = document.getElementById('offline-download-modal-text');
 const downloadModalOkBtnEl = document.getElementById('offline-download-modal-ok-btn');
 
-function openDownloadModal(publicCount, privateCount, alreadyDownloaded = false, totalTiles = 0, failedTiles = 0) {
-  let message = alreadyDownloaded
-    ? t('map.offline.saved_already', { public: publicCount, private: privateCount, tiles: totalTiles })
-    : t('map.offline.downloaded_now', { public: publicCount, private: privateCount, tiles: totalTiles });
-  
-  if (failedTiles > 0) {
-    message += `\n\nOBS: ${failedTiles} av ${totalTiles} kartfliser kunne ikke lastes ned. Dette skjer oftest hvis OpenStreetMap har gitt deg en midlertidig sperre (IP-ban) for å beskytte serverne sine.\n\nTIPS: Åpne kartmenyen (nede til venstre), bytt til "Kartverket Topo" og prøv å laste ned på nytt!`;
+function openDownloadModal(
+  publicCount,
+  privateCount,
+  alreadyDownloaded = false,
+  totalTiles = 0,
+  failedTiles = 0,
+  tileResult = null,
+) {
+  let message;
+  const cachedTiles = tileResult && typeof tileResult.cached === 'number'
+    ? tileResult.cached
+    : Math.max(0, totalTiles - failedTiles);
+
+  if (tileResult && tileResult.aborted) {
+    message = t('map.offline.aborted_msg', { cached: cachedTiles, total: totalTiles });
+  } else {
+    message = alreadyDownloaded
+      ? t('map.offline.saved_already', { public: publicCount, private: privateCount, tiles: totalTiles })
+      : t('map.offline.downloaded_now', { public: publicCount, private: privateCount, tiles: totalTiles });
+
+    if (tileResult && tileResult.quotaExceeded) {
+      message += `\n\n${t('map.offline.error_quota', { cached: cachedTiles, total: totalTiles })}`;
+    } else if (tileResult && (tileResult.rateLimited || tileResult.stopReason === 'rate_limit' || tileResult.stopReason === 'forbidden')) {
+      message += `\n\n${t('map.offline.error_rate_limit', {
+        status: tileResult.failedStatus || '429',
+        cached: cachedTiles,
+        total: totalTiles,
+      })}`;
+    } else if (failedTiles > 0) {
+      message += `\n\n${t('map.offline.error_network', { failed: failedTiles, total: totalTiles })}`;
+    }
   }
-  
+
   if (downloadModalTextEl) downloadModalTextEl.innerText = message; // Bruker innerText for å respektere linjeskift
   if (downloadModalBackdropEl) downloadModalBackdropEl.style.display = 'flex';
   if (downloadModalOkBtnEl) downloadModalOkBtnEl.focus();
@@ -2317,30 +2353,40 @@ function updateOfflineUI(clamped = false) {
   }
 
   const { widthM, heightM } = getBoundsDimensionsMeters(currentOfflineBounds);
-  // Arealet er det som koster, så det vises sammen med målene — og et anslag
-  // på nedlastingen, siden 250 km² er rundt 34 MB. Det skal man ikke oppdage
-  // etterpå, på mobildata i felt.
+  // Arealet og flistalet styrer nedlastinga — vis begge saman med anslag i MB
+  // så brukaren ser tydeleg dersom 800-flistaket eller 250 km²-grensa avgrensar området.
   const arealKm2 = boundsAreaKm2(currentOfflineBounds);
-  const antallFliser = calculateTilesForBounds(currentOfflineBounds, OFFLINE_ZOOM_LEVELS).length;
+  const antallFliser = countTilesForBounds(currentOfflineBounds, OFFLINE_ZOOM_LEVELS);
   const anslagMb = (antallFliser * KB_PER_FLIS) / 1024;
   const anslag = anslagMb >= 1
     ? `~${anslagMb.toFixed(anslagMb >= 10 ? 0 : 1).replace('.', ',')} MB`
     : `~${Math.round(antallFliser * KB_PER_FLIS)} KB`;
   if (offlineDimsEl) {
     offlineDimsEl.textContent =
-      `${formatKm(widthM)} × ${formatKm(heightM)} km · ${Math.round(arealKm2)} km² · ${anslag}`;
+      `${formatKm(widthM)} × ${formatKm(heightM)} km · ${Math.round(arealKm2)} km² · ${antallFliser} fliser (${anslag})`;
   }
+  const tileCapReached = lastOfflineClampReason === 'tiles' || antallFliser >= MAX_OFFLINE_TILES_PER_AREA;
   if (offlineLimitMsgEl) {
-    if (clamped) {
-      offlineLimitMsgEl.textContent = `Maksimalt areal nådd (${MAX_OFFLINE_AREA_KM2} km²).`;
+    if (clamped && tileCapReached) {
+      offlineLimitMsgEl.textContent = t('map.offline.limit_tiles_reached', { max: MAX_OFFLINE_TILES_PER_AREA });
+      offlineLimitMsgEl.classList.add('limit-reached');
+    } else if (clamped) {
+      offlineLimitMsgEl.textContent = t('map.offline.limit_area_reached', { max: MAX_OFFLINE_AREA_KM2 });
+      offlineLimitMsgEl.classList.add('limit-reached');
+    } else if (antallFliser >= MAX_OFFLINE_TILES_PER_AREA) {
+      offlineLimitMsgEl.textContent = t('map.offline.limit_tiles_reached', { max: MAX_OFFLINE_TILES_PER_AREA });
       offlineLimitMsgEl.classList.add('limit-reached');
     } else {
-      offlineLimitMsgEl.textContent =
-        `Dra midtpunktet (✥) for å flytte, eller hjørnene for å endre størrelse (maks ${MAX_OFFLINE_AREA_KM2} km² — formen er fri).`;
+      offlineLimitMsgEl.textContent = t('map.offline.limit_hint', {
+        maxKm2: MAX_OFFLINE_AREA_KM2,
+        maxTiles: MAX_OFFLINE_TILES_PER_AREA,
+      });
       offlineLimitMsgEl.classList.remove('limit-reached');
     }
   }
 }
+
+let lastOfflineClampReason = null;
 
 function attachDirectHandleDrag(marker, onLatLngMove, onDragFinish) {
   const el = marker.getElement();
@@ -2376,13 +2422,15 @@ function createCornerHandleMarker(cornerKey, initialLatLng) {
 
   const applyPos = (pos) => {
     if (!currentOfflineBounds) return;
-    const { bounds, clamped } = resizeBoundsFromCorner(currentOfflineBounds, cornerKey, { lat: pos.lat, lon: pos.lng });
-    currentOfflineBounds = bounds; updateOfflineUI(clamped);
+    const { bounds, clamped, clampedReason } = resizeBoundsFromCorner(currentOfflineBounds, cornerKey, { lat: pos.lat, lon: pos.lng });
+    lastOfflineClampReason = clamped ? clampedReason : null;
+    currentOfflineBounds = bounds;
+    updateOfflineUI(clamped);
   };
 
   marker.on('drag', () => applyPos(marker.getLatLng()));
-  marker.on('dragend', () => { if (currentOfflineBounds) updateOfflineUI(false); });
-  attachDirectHandleDrag(marker, applyPos, () => updateOfflineUI(false));
+  marker.on('dragend', () => { lastOfflineClampReason = null; if (currentOfflineBounds) updateOfflineUI(false); });
+  attachDirectHandleDrag(marker, applyPos, () => { lastOfflineClampReason = null; updateOfflineUI(false); });
   return marker;
 }
 
@@ -2448,10 +2496,11 @@ async function updateOfflineDarkOverlay() {
       [90, 180],
       [90, -180],
     ];
-    // Overlappende områder må slås sammen, ellers blir overlappen mørk (se unionRectangles)
+    // Overlappende områder må slås sammen, ellers blir overlappen mørk (se unionRectangles).
+    // Utløpte og rydda område har ikkje lenger aktive kartfliser i cachen.
     const holes = unionRectangles(
       (Array.isArray(areas) ? areas : [])
-        .filter((a) => a && a.bounds && typeof a.bounds.south === 'number')
+        .filter((a) => a && a.bounds && typeof a.bounds.south === 'number' && !a.tilesExpiredCleanedAt)
         .map((a) => a.bounds),
     )
       .map((b) => [
@@ -2481,7 +2530,6 @@ async function updateOfflineDarkOverlay() {
 function enterOfflineSelectMode() {
   if (pinDropMode) exitPinDropMode();
   offlineSelectMode = true;
-  document.body.classList.add('offline-select-active');
 
   // Brukeren har åpnet offline-valg: deaktiver oppstartssikringa
   userHasMovedMap = true;
@@ -2535,7 +2583,6 @@ function enterOfflineSelectMode() {
 
 function exitOfflineSelectMode() {
   stopMapBoxDrag(); offlineSelectMode = false;
-  document.body.classList.remove('offline-select-active');
   if (toggleOfflineBtn) toggleOfflineBtn.textContent = t('map.offline_open_btn');
   if (offlineAreasListBtn) offlineAreasListBtn.style.display = 'none';
   if (offlinePanel) offlinePanel.style.display = 'none';
@@ -2555,8 +2602,23 @@ if (cancelOfflineBtn) cancelOfflineBtn.addEventListener('click', exitOfflineSele
 
 const tileDownloadProgressEl = document.getElementById('tile-download-progress');
 const tileDownloadProgressTextEl = document.getElementById('tile-download-progress-text');
+const mapTopProgressAbortBtnEl = document.getElementById('map-top-progress-abort-btn');
+let activeDownloadAbortController = null;
 
-function setTileDownloadProgressVisible(visible, text = t('map.offline.downloading_tiles'), percent = null) {
+if (mapTopProgressAbortBtnEl) {
+  mapTopProgressAbortBtnEl.addEventListener('click', () => {
+    if (activeDownloadAbortController) {
+      activeDownloadAbortController.abort();
+    }
+  });
+}
+
+function setTileDownloadProgressVisible(
+  visible,
+  text = t('map.offline.downloading_tiles'),
+  percent = null,
+  { abortable = false } = {},
+) {
   if (mapTopProgressEl) {
     if (visible) {
       if (mapTopProgressTextEl) mapTopProgressTextEl.textContent = text;
@@ -2567,10 +2629,14 @@ function setTileDownloadProgressVisible(visible, text = t('map.offline.downloadi
           mapTopProgressBarEl.style.width = '30%';
         }
       }
+      if (mapTopProgressAbortBtnEl) {
+        mapTopProgressAbortBtnEl.style.display = abortable ? 'inline-flex' : 'none';
+      }
       mapTopProgressEl.style.display = 'flex';
     } else {
       mapTopProgressEl.style.display = 'none';
       if (mapTopProgressBarEl) mapTopProgressBarEl.style.width = '0%';
+      if (mapTopProgressAbortBtnEl) mapTopProgressAbortBtnEl.style.display = 'none';
     }
   }
 
@@ -2598,11 +2664,16 @@ updateDownloadButtonOfflineState();
 window.addEventListener('network_mode_changed', () => {
   updateDownloadButtonOfflineState();
   applyNetworkModeToMap({ force: true });
+  refreshMapExpiredAlert({ runCleanup: true });
+});
+window.addEventListener('online', () => {
+  refreshMapExpiredAlert({ runCleanup: true });
 });
 window.addEventListener('storage', (e) => {
   updateDownloadButtonOfflineState();
   if (!e || !e.key || e.key === 'network_mode_v1' || e.key === 'offline_mode_v1') {
     applyNetworkModeToMap();
+    refreshMapExpiredAlert({ runCleanup: true });
   }
 });
 
@@ -2615,12 +2686,67 @@ async function startOfflineAreaDownload() {
   if (!currentOfflineBounds) return;
   const targetBounds = { ...currentOfflineBounds };
 
+  const activeTemplate = KARTVERKET_TOPO_URL_TEMPLATE;
+  const allTiles = calculateTilesForBounds(targetBounds, OFFLINE_ZOOM_LEVELS, activeTemplate);
+  const totalTilesCount = allTiles.length;
+  const targetAreaId = formatAreaId(targetBounds);
+
+  // 1. Sjekk hardt flistak (800) og totalgrenser (maks 10 område / 4 000 fliser) før nedlasting
+  const existingAreas = await ensureOfflineAreaTileTimestamps().catch(() => []);
+  const limits = checkOfflineAreaLimits(existingAreas, totalTilesCount, {
+    replaceAreaId: targetAreaId,
+  });
+  if (!limits.allowed) {
+    if (limits.reason === 'tile_cap') {
+      openMessageModal(t('map.offline.limit_tiles_reached', { max: limits.maxTilesPerArea }));
+    } else if (limits.reason === 'max_areas') {
+      openMessageModal(t('map.offline.max_areas_reached', { max: limits.maxAreas }));
+    } else {
+      openMessageModal(t('map.offline.max_total_tiles_reached', {
+        projected: limits.projectedTileCount,
+        max: limits.maxTotalTiles,
+      }));
+    }
+    return;
+  }
+
+  let cache = null;
+  if (typeof caches !== 'undefined') {
+    try { cache = await caches.open(MAP_TILE_CACHE_NAME); } catch (_) {}
+  }
+
+  const tilesToDownload = [];
+  if (cache) {
+    for (const tileItem of allTiles) {
+      const tileUrl = typeof tileItem === 'string' ? tileItem : tileItem.url;
+      if (tileUrl) {
+        const inCache = await cache.match(tileUrl);
+        if (!inCache) tilesToDownload.push(tileItem);
+      } else { tilesToDownload.push(tileItem); }
+    }
+  } else {
+    tilesToDownload.push(...allTiles);
+  }
+
+  // 2. Sjekk ledig lagringskvote før nedlasting startar
+  if (tilesToDownload.length > 0) {
+    const quota = await checkStorageQuotaForTiles(tilesToDownload.length);
+    if (!quota.ok) {
+      openMessageModal(t('map.offline.quota_low', {
+        needMb: formatOfflineMB(quota.requiredBytes),
+        availMb: formatOfflineMB(quota.availableBytes || 0),
+      }));
+      return;
+    }
+  }
+
   isDownloadingArea = true;
+  activeDownloadAbortController = typeof AbortController === 'function' ? new AbortController() : null;
   if (downloadOfflineBtn) {
     downloadOfflineBtn.disabled = true;
     setDownloadOfflineBtnText(t('map.offline.downloading_locations'));
   }
-  setTileDownloadProgressVisible(true, t('map.offline.downloading_locations'), 10);
+  setTileDownloadProgressVisible(true, t('map.offline.downloading_locations'), 10, { abortable: true });
 
   try {
     const existingOfflineSites = await getOfflineLocationsInBounds(targetBounds).catch(() => []);
@@ -2650,64 +2776,49 @@ async function startOfflineAreaDownload() {
       savedInfo = await saveOfflineAreaLocations(targetBounds, sitesInArea, {
         showOthersPrivate,
         allSites: currentRenderedSites,
+        tileCount: totalTilesCount,
       });
-    }
-
-    const activeTemplate = KARTVERKET_TOPO_URL_TEMPLATE;
-    const allTiles = calculateTilesForBounds(targetBounds, OFFLINE_ZOOM_LEVELS, activeTemplate);
-    const totalTilesCount = allTiles.length;
-    let cache = null;
-    if (typeof caches !== 'undefined') {
-      try { cache = await caches.open(MAP_TILE_CACHE_NAME); } catch (_) {}
-    }
-
-    const tilesToDownload = [];
-    if (cache) {
-      for (const t of allTiles) {
-        const tileUrl = typeof t === 'string' ? t : t.url;
-        if (tileUrl) {
-          const inCache = await cache.match(tileUrl);
-          if (!inCache) tilesToDownload.push(t);
-        } else { tilesToDownload.push(t); }
-      }
-    } else {
-      tilesToDownload.push(...allTiles);
     }
 
     const tilesAlreadyDownloaded = tilesToDownload.length === 0;
     let failedCount = 0;
+    let tileResult = null;
 
     if (tilesAlreadyDownloaded) {
       if (downloadOfflineBtn) setDownloadOfflineBtnText(t('map.offline.tiles_already_saved'));
     } else {
-      setTileDownloadProgressVisible(true, `${t('map.offline.downloading_tiles')} (0/${tilesToDownload.length})`, 25);
-      const result = await downloadTilesInBatches(tilesToDownload, {
+      setTileDownloadProgressVisible(true, `${t('map.offline.downloading_tiles')} (0/${tilesToDownload.length})`, 25, { abortable: true });
+      tileResult = await downloadTilesInBatches(tilesToDownload, {
         batchSize: MAX_TILE_BATCH_SIZE,
         cacheName: MAP_TILE_CACHE_NAME,
+        signal: activeDownloadAbortController?.signal,
         onProgress: ({ completed, total }) => {
           const pct = total > 0 ? 25 + (completed / total) * 70 : 50;
           const progressText = `${t('map.offline.downloading_tiles_short')} (${completed}/${total}) …`;
-          setTileDownloadProgressVisible(true, progressText, pct);
+          setTileDownloadProgressVisible(true, progressText, pct, { abortable: true });
           if (downloadOfflineBtn) setDownloadOfflineBtnText(progressText);
         },
       });
-      failedCount = result.failed || 0;
+      failedCount = tileResult.failed || 0;
     }
 
     clearFallbackTileMemo();
     renderSites(sitesInArea, { fitToBounds: false });
     await refreshMapOfflineStorageStats();
     await updateOfflineDarkOverlay();
+    await refreshMapExpiredAlert({ runCleanup: false });
     openDownloadModal(
       savedInfo.publicCount,
       savedInfo.privateCount,
       sitesAlreadyDownloaded && tilesAlreadyDownloaded,
       totalTilesCount,
       failedCount,
+      tileResult,
     );
   } catch (e) {
-    openDownloadModal(0, 0, false, 0, 0);
+    openMessageModal(t('map.offline.error_network', { failed: totalTilesCount, total: totalTilesCount }));
   } finally {
+    activeDownloadAbortController = null;
     setTileDownloadProgressVisible(false);
     isDownloadingArea = false;
     if (downloadOfflineBtn) {
@@ -2731,27 +2842,125 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+async function refreshSingleOfflineAreaTiles(area) {
+  if (!area || !area.bounds || isDownloadingArea) return;
+  if (isOfflineMode() || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+    openMessageModal(t('map.offline.download_blocked'));
+    return;
+  }
+
+  const areaName = area.name || t('map.offline_downloaded_area');
+  const allTiles = calculateTilesForBounds(area.bounds, OFFLINE_ZOOM_LEVELS, KARTVERKET_TOPO_URL_TEMPLATE);
+  const existingAreas = await ensureOfflineAreaTileTimestamps().catch(() => []);
+  const limits = checkOfflineAreaLimits(existingAreas, allTiles.length, {
+    replaceAreaId: area.areaId,
+  });
+  if (!limits.allowed && limits.reason === 'max_total_tiles') {
+    openMessageModal(t('map.offline.max_total_tiles_reached', {
+      projected: limits.projectedTileCount,
+      max: limits.maxTotalTiles,
+    }));
+    return;
+  }
+
+  const quota = await checkStorageQuotaForTiles(allTiles.length);
+  if (!quota.ok) {
+    openMessageModal(t('map.offline.quota_low', {
+      needMb: formatOfflineMB(quota.requiredBytes),
+      availMb: formatOfflineMB(quota.availableBytes || 0),
+    }));
+    return;
+  }
+
+  isDownloadingArea = true;
+  activeDownloadAbortController = typeof AbortController === 'function' ? new AbortController() : null;
+  setTileDownloadProgressVisible(true, `${t('map.areas_refreshing')} (0/${allTiles.length})`, 15, { abortable: true });
+
+  try {
+    const result = await downloadTilesInBatches(allTiles, {
+      batchSize: MAX_TILE_BATCH_SIZE,
+      cacheName: MAP_TILE_CACHE_NAME,
+      forceRefresh: true,
+      signal: activeDownloadAbortController?.signal,
+      onProgress: ({ completed, total }) => {
+        const pct = total > 0 ? 15 + (completed / total) * 80 : 50;
+        setTileDownloadProgressVisible(true, `${t('map.areas_refreshing')} (${completed}/${total})`, pct, { abortable: true });
+      },
+    });
+
+    const succeededWithoutHardStop = !result.aborted && !result.quotaExceeded && !result.rateLimited && result.cached > 0;
+    if (succeededWithoutHardStop) {
+      await updateOfflineAreaTileTimestamps(area.areaId, { tileCount: allTiles.length });
+    }
+
+    clearFallbackTileMemo();
+    await renderDownloadedAreasList();
+    await updateOfflineDarkOverlay();
+    await refreshMapOfflineStorageStats();
+    await refreshMapExpiredAlert({ runCleanup: false });
+
+    if (result.aborted) {
+      openMessageModal(t('map.offline.aborted_msg', { cached: result.cached, total: result.total }));
+    } else if (result.quotaExceeded) {
+      openMessageModal(t('map.offline.error_quota', { cached: result.cached, total: result.total }));
+    } else if (result.rateLimited || result.stopReason === 'rate_limit' || result.stopReason === 'forbidden') {
+      openMessageModal(t('map.offline.error_rate_limit', {
+        status: result.failedStatus || '429',
+        cached: result.cached,
+        total: result.total,
+      }));
+    } else if (result.failed > 0) {
+      openMessageModal(
+        `${t('map.areas_refresh_done', { name: areaName, cached: result.cached, total: result.total })}\n\n${t('map.offline.error_network', { failed: result.failed, total: result.total })}`,
+      );
+    } else {
+      openMessageModal(t('map.areas_refresh_done', { name: areaName, cached: result.cached, total: result.total }));
+    }
+  } finally {
+    activeDownloadAbortController = null;
+    setTileDownloadProgressVisible(false);
+    isDownloadingArea = false;
+  }
+}
+
 async function renderDownloadedAreasList() {
   if (!downloadedAreasListEl) return;
   downloadedAreasListEl.innerHTML = `<div style="padding:14px;text-align:center;color:#64748b;font-size:14px;">${t('map.areas_loading')}</div>`;
 
   try {
-    const areas = await getOfflineAreas();
+    const areas = await ensureOfflineAreaTileTimestamps();
     if (!areas || areas.length === 0) {
       downloadedAreasListEl.innerHTML = `<div style="padding:24px 12px;text-align:center;color:#64748b;font-size:14px;">${t('map.areas_empty')}</div>`;
       return;
     }
 
+    const canRefreshOnline = !isOfflineMode() && (typeof navigator === 'undefined' || navigator.onLine !== false);
     downloadedAreasListEl.innerHTML = '';
     areas.forEach((area) => {
       const itemEl = document.createElement('div');
       itemEl.className = 'downloaded-area-item';
-      itemEl.style.cssText = 'display:flex;align-items:center;justify-content:space-between;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;gap:10px;';
+      itemEl.style.cssText = 'display:flex;align-items:center;justify-content:space-between;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;gap:8px;';
 
       const { widthM, heightM } = getBoundsDimensionsMeters(area.bounds || {});
       const dimStr = `${formatKm(widthM)} × ${formatKm(heightM)} km`;
       const count = area.totalCount != null ? area.totalCount : ((area.publicCount || 0) + (area.privateCount || 0));
       const areaName = area.name || t('map.offline_downloaded_area');
+      const expiry = getAreaTileExpiryStatus(area);
+
+      let expiryText;
+      let expiryStyle;
+      if (expiry.expired) {
+        expiryText = t('map.areas_expired');
+        expiryStyle = 'display:inline-block;margin-top:4px;padding:2px 7px;border-radius:5px;font-size:11px;font-weight:700;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;';
+      } else if (expiry.expiringSoon) {
+        expiryText = expiry.daysLeft === 1
+          ? t('map.areas_day_left_one')
+          : t('map.areas_days_left', { days: expiry.daysLeft });
+        expiryStyle = 'display:inline-block;margin-top:4px;padding:2px 7px;border-radius:5px;font-size:11px;font-weight:700;background:#fffbeb;color:#b45309;border:1px solid #fde68a;';
+      } else {
+        expiryText = t('map.areas_days_left', { days: expiry.daysLeft });
+        expiryStyle = 'display:inline-block;margin-top:4px;padding:2px 7px;border-radius:5px;font-size:11px;font-weight:600;background:#f1f5f9;color:#475569;border:1px solid #e2e8f0;';
+      }
 
       const infoWrap = document.createElement('div');
       infoWrap.style.cssText = 'flex:1;cursor:pointer;min-width:0;';
@@ -2761,6 +2970,7 @@ async function renderDownloadedAreasList() {
       infoWrap.innerHTML = `
         <div style="font-weight:700;font-size:15px;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(areaName)}</div>
         <div style="font-size:12px;color:#64748b;margin-top:2px;">${t('map.areas_sites_count', { count, dim: dimStr })}</div>
+        <div class="downloaded-area-expiry" style="${expiryStyle}">${escapeHtml(expiryText)}</div>
       `;
 
       // Eit trykk på eit område sentrerer og justerer zoom for dette området
@@ -2772,12 +2982,36 @@ async function renderDownloadedAreasList() {
         }
       });
 
+      const actionsWrap = document.createElement('div');
+      actionsWrap.style.cssText = 'display:flex;align-items:center;gap:6px;flex-shrink:0;';
+
+      // Oppfriskingsknapp: lastar ned kartflisene på nytt og nullstiller 180-dagars TTL (berre aktiv online)
+      const refreshBtn = document.createElement('button');
+      refreshBtn.type = 'button';
+      refreshBtn.className = 'downloaded-area-refresh-btn';
+      refreshBtn.disabled = !canRefreshOnline;
+      refreshBtn.setAttribute('aria-label', t('map.areas_refresh_aria', { name: areaName }));
+      refreshBtn.setAttribute(
+        'title',
+        canRefreshOnline ? t('map.areas_refresh_aria', { name: areaName }) : t('map.areas_refresh_offline_title'),
+      );
+      refreshBtn.style.cssText = canRefreshOnline
+        ? 'width:40px;height:40px;display:flex;align-items:center;justify-content:center;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:6px;cursor:pointer;font-size:16px;flex-shrink:0;'
+        : 'width:40px;height:40px;display:flex;align-items:center;justify-content:center;background:#f1f5f9;color:#94a3b8;border:1px solid #e2e8f0;border-radius:6px;cursor:not-allowed;font-size:16px;flex-shrink:0;opacity:0.65;';
+      refreshBtn.textContent = '🔄';
+      refreshBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (!canRefreshOnline || isDownloadingArea) return;
+        refreshBtn.disabled = true;
+        await refreshSingleOfflineAreaTiles(area);
+      });
+
       // Eit trykk på søppelbøtteikon til høgre for området slettar området frå lokal cache/offline område
       const deleteBtn = document.createElement('button');
       deleteBtn.type = 'button';
       deleteBtn.setAttribute('aria-label', t('map.areas_delete_aria', { name: areaName }));
       deleteBtn.setAttribute('title', t('map.areas_delete_aria', { name: areaName }));
-      deleteBtn.style.cssText = 'width:38px;height:38px;display:flex;align-items:center;justify-content:center;background:#fee2e2;color:#dc2626;border:1px solid #fecaca;border-radius:6px;cursor:pointer;font-size:16px;flex-shrink:0;';
+      deleteBtn.style.cssText = 'width:40px;height:40px;display:flex;align-items:center;justify-content:center;background:#fee2e2;color:#dc2626;border:1px solid #fecaca;border-radius:6px;cursor:pointer;font-size:16px;flex-shrink:0;';
       deleteBtn.innerHTML = '🗑️';
 
       deleteBtn.addEventListener('click', async (e) => {
@@ -2788,6 +3022,7 @@ async function renderDownloadedAreasList() {
           await renderDownloadedAreasList();
           await updateOfflineDarkOverlay();
           await refreshMapOfflineStorageStats();
+          await refreshMapExpiredAlert({ runCleanup: false });
           const remaining = await getAllOfflineLocations().catch(() => []);
           renderSites(remaining, { fitToBounds: false });
         } catch (err) {
@@ -2796,8 +3031,10 @@ async function renderDownloadedAreasList() {
         }
       });
 
+      actionsWrap.appendChild(refreshBtn);
+      actionsWrap.appendChild(deleteBtn);
       itemEl.appendChild(infoWrap);
-      itemEl.appendChild(deleteBtn);
+      itemEl.appendChild(actionsWrap);
       downloadedAreasListEl.appendChild(itemEl);
     });
   } catch (err) {
@@ -2831,6 +3068,71 @@ document.addEventListener('keydown', (e) => {
     closeDownloadedAreasModal();
   }
 });
+
+const EXPIRED_ALERT_DISMISS_KEY = 'kryss_expired_map_alert_dismissed';
+const mapExpiredAlertEl = document.getElementById('map-expired-alert');
+const mapExpiredAlertOpenBtn = document.getElementById('map-expired-alert-open');
+const mapExpiredAlertTextEl = document.getElementById('map-expired-alert-text');
+const mapExpiredAlertDismissBtn = document.getElementById('map-expired-alert-dismiss');
+
+if (mapExpiredAlertOpenBtn) {
+  mapExpiredAlertOpenBtn.addEventListener('click', openDownloadedAreasModal);
+}
+if (mapExpiredAlertDismissBtn) {
+  mapExpiredAlertDismissBtn.addEventListener('click', () => {
+    try { sessionStorage.setItem(EXPIRED_ALERT_DISMISS_KEY, '1'); } catch { /* ignorer */ }
+    if (mapExpiredAlertEl) {
+      mapExpiredAlertEl.hidden = true;
+      mapExpiredAlertEl.style.display = 'none';
+    }
+  });
+}
+
+async function refreshMapExpiredAlert({ runCleanup = false } = {}) {
+  try {
+    const onlineNow = !isOfflineMode() && (typeof navigator === 'undefined' || navigator.onLine !== false);
+    if (!onlineNow) {
+      if (mapExpiredAlertEl) {
+        mapExpiredAlertEl.hidden = true;
+        mapExpiredAlertEl.style.display = 'none';
+      }
+      return;
+    }
+
+    let expiredCount = 0;
+    if (runCleanup) {
+      const res = await cleanupExpiredAreaTilesIfOnline();
+      expiredCount = res.expiredAreaCount || 0;
+      if (res.deletedTiles > 0) {
+        await refreshMapOfflineStorageStats();
+        await updateOfflineDarkOverlay();
+      }
+    } else {
+      const areas = await ensureOfflineAreaTileTimestamps();
+      expiredCount = areas.filter((a) => a && getAreaTileExpiryStatus(a).expired).length;
+    }
+
+    let dismissed = false;
+    try { dismissed = sessionStorage.getItem(EXPIRED_ALERT_DISMISS_KEY) === '1'; } catch { dismissed = false; }
+
+    if (mapExpiredAlertEl) {
+      if (expiredCount > 0 && !dismissed) {
+        if (mapExpiredAlertTextEl) {
+          mapExpiredAlertTextEl.textContent = expiredCount === 1
+            ? t('map.expired_banner_text', { n: expiredCount })
+            : t('map.expired_banner_plural', { n: expiredCount });
+        }
+        mapExpiredAlertEl.hidden = false;
+        mapExpiredAlertEl.style.display = 'flex';
+      } else {
+        mapExpiredAlertEl.hidden = true;
+        mapExpiredAlertEl.style.display = 'none';
+      }
+    }
+  } catch {
+    // Aldri blokker kartet ved varselsjekk
+  }
+}
 
 const mapStorageStatsEl = document.getElementById('map-offline-storage-stats');
 const mapSyncOfflineBtn = document.getElementById('map-sync-offline-btn');
@@ -2881,6 +3183,7 @@ if (mapSyncOfflineBtn) {
 
       clearFallbackTileMemo();
       await refreshMapOfflineStorageStats();
+      await refreshMapExpiredAlert({ runCleanup: false });
 
       if (summary.syncedAreas === 0) {
         showMapOfflineStorageStatus(t('map.storage_sync_none'), false);
@@ -2909,6 +3212,7 @@ if (mapClearConfirmBtn) {
       await clearAllOfflineData();
       if (mapClearConfirmModal) mapClearConfirmModal.style.display = 'none';
       await refreshMapOfflineStorageStats();
+      await refreshMapExpiredAlert({ runCleanup: false });
       showMapOfflineStorageStatus(t('map.storage_cleared'), false);
     } catch (err) {
       if (mapClearConfirmModal) mapClearConfirmModal.style.display = 'none';
@@ -2918,6 +3222,16 @@ if (mapClearConfirmBtn) {
 }
 
 refreshMapOfflineStorageStats();
+refreshMapExpiredAlert({ runCleanup: true });
+
+try {
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get('openAreas') === '1') {
+    openDownloadedAreasModal();
+  }
+} catch {
+  // Ignorer ugyldig URL-parameter
+}
 }
 
 startMapUI();

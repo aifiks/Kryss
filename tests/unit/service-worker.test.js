@@ -26,7 +26,9 @@ beforeEach(() => {
       const store = stores.get(name);
       return {
         put: async (key, value) => store.set(key.url || key, value.clone()),
-        match: async key => store.get(key.url || key)?.clone(),
+        match: async (key) => store.get(key.url || key)?.clone(),
+        keys: async () => [...store.keys()].map((u) => new Request(u)),
+        delete: async (key) => store.delete(key.url || key),
       };
     },
     keys: async () => [...stores.keys()],
@@ -522,4 +524,75 @@ it('fell tilbake til cacha /map.html i hybrid-modus når nettverket feilar', asy
   const resp = await context.handleAppShellFetch(navReq);
   expect(resp.status).toBe(200);
   expect(await resp.text()).toContain('Kart offline');
+});
+
+it('lagrar passive panoreringsfliser i eigen cache og skriv ikkje inn i nedlasta feltcache', async () => {
+  await syncNetworkModeToServiceWorker('hybrid');
+  const tileUrl = 'https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/15/9512/16856.png';
+  const fetchMock = vi.fn(async () => new Response('kartflis', { status: 200 }));
+  const { context } = workerWithTimers(fetchMock);
+
+  const resp = await context.handleMapTileFetch(new Request(tileUrl));
+  expect(resp.status).toBe(200);
+
+  const passiveCache = await cachesMock.open(vm.runInContext('PASSIVE_TILE_CACHE_NAME', context));
+  const areaCache = await cachesMock.open(vm.runInContext('MAP_TILE_CACHE_NAME', context));
+  expect(await passiveCache.match(tileUrl)).toBeDefined();
+  expect(await areaCache.match(tileUrl)).toBeUndefined();
+});
+
+it('hoppar over passiv cache-skriving ved cache: no-store (ingen dobbel cache.put ved områdenedlasting)', async () => {
+  await syncNetworkModeToServiceWorker('online');
+  const tileUrl = 'https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/15/9512/16857.png';
+  const fetchMock = vi.fn(async () => new Response('nedlasta-flis', { status: 200 }));
+  const { context } = workerWithTimers(fetchMock);
+
+  const req = { url: tileUrl, method: 'GET', cache: 'no-store' };
+  const resp = await context.handleMapTileFetch(req);
+  expect(resp.status).toBe(200);
+
+  const passiveCache = await cachesMock.open(vm.runInContext('PASSIVE_TILE_CACHE_NAME', context));
+  expect(await passiveCache.match(tileUrl)).toBeUndefined();
+});
+
+it('avgrensar passiv kartcache med LRU-grense utan å røra nedlasta feltområde', async () => {
+  const { context } = workerWithTimers(vi.fn());
+  const passiveName = vm.runInContext('PASSIVE_TILE_CACHE_NAME', context);
+  const areaName = vm.runInContext('MAP_TILE_CACHE_NAME', context);
+  const passiveCache = await cachesMock.open(passiveName);
+  const areaCache = await cachesMock.open(areaName);
+
+  await areaCache.put('https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/12/1/1.png', new Response('felt'));
+  for (let i = 0; i < 6; i++) {
+    await passiveCache.put(`https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/15/1/${i}.png`, new Response(`t${i}`));
+  }
+
+  await context.trimPassiveTileCache(passiveCache, 3);
+  const remaining = (await passiveCache.keys()).map((r) => r.url);
+  expect(remaining).toHaveLength(3);
+  expect(remaining[0]).toContain('/3.png');
+  expect(remaining[2]).toContain('/5.png');
+  expect(await areaCache.match('https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/12/1/1.png')).toBeDefined();
+});
+
+it('handterer QuotaExceededError i passiv kartcache reint utan å bryta kartvisinga', async () => {
+  await syncNetworkModeToServiceWorker('hybrid');
+  const tileUrl = 'https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/15/9512/16859.png';
+  const origOpen = cachesMock.open;
+  cachesMock.open = async (name) => {
+    const store = await origOpen(name);
+    if (name === 'kryss-passive-tiles-v1') {
+      return {
+        ...store,
+        put: async () => { throw new DOMException('Quota exceeded', 'QuotaExceededError'); },
+      };
+    }
+    return store;
+  };
+  const fetchMock = vi.fn(async () => new Response('ok-flis', { status: 200 }));
+  const { context } = workerWithTimers(fetchMock);
+
+  const resp = await context.handleMapTileFetch(new Request(tileUrl));
+  expect(resp.status).toBe(200);
+  expect(await resp.text()).toBe('ok-flis');
 });

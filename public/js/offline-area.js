@@ -23,6 +23,16 @@ export const MAX_OFFLINE_AREA_KM2 = 250;
 export const MAX_OFFLINE_AREA_SIDE_M = 50000;
 export const MIN_OFFLINE_AREA_SIDE_M = 250;
 
+// Hardt flistak per nedlasting (i tillegg til 250 km²-grensa). På høge breiddegrader
+// i Nord-Noreg og på Svalbard utløyser Web Mercator langt fleire fliser per km²,
+// så flistaket hindrar tusenvis av kall mot Kartverket frå eitt einskild område.
+export const MAX_OFFLINE_TILES_PER_AREA = 800;
+
+// Rimelege totalgrenser på lagra offline-område og samla flistal per eining,
+// slik at lokal lagring held seg avgrensa og ryddig som mellombels felt-cache.
+export const MAX_OFFLINE_AREAS = 10;
+export const MAX_OFFLINE_TOTAL_TILES = 4000;
+
 // Målt mot Kartverket Topo 2026-11-06. Brukes til å anslå nedlastingen FØR
 // den starter — 250 km² er ~750 fliser, altså rundt 34 MB, og det skal man
 // ikke oppdage etterpå på mobildata i felt.
@@ -55,8 +65,10 @@ export const MAX_DYNAMIC_FETCH_BOX_SIDE_M = 10000;
 export const MIN_TILE_ZOOM = 10;
 export const MAX_TILE_ZOOM = 16;
 export const OFFLINE_ZOOM_LEVELS = [12, 15]; // Kun disse zoom-nivåene lastes ned for offline bruk
-export const MAX_TILE_BATCH_SIZE = 10;
+export const MAX_TILE_BATCH_SIZE = 4;
+export const TILE_BATCH_DELAY_MS = 150;
 export const MAP_TILE_CACHE_NAME = 'kryss-kartverket-tiles-v1';
+export const PASSIVE_TILE_CACHE_NAME = 'kryss-passive-tiles-v1';
 export const KARTVERKET_TOPO_URL_TEMPLATE =
   'https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/{z}/{y}/{x}.png';
 
@@ -161,28 +173,242 @@ export function calculateTilesForBounds(
 }
 
 /**
- * Last ned kartfliser i sekvensielle puljer (batches) på maks 10 samtidige kall,
- * og lagre vellykkede svar i nettleserens Cache API (Service Worker-cache).
- * Venter til hele puljen er ferdig før neste pulje startes.
+ * Rask O(1)-teljing av kor mange kartfliser ein bounding box utløyser på dei gjevne
+ * zoom-nivåa, utan å allokera flisobjekt. Brukast ved live skalering på kartet.
+ */
+export function countTilesForBounds(bounds, zoomLevels = OFFLINE_ZOOM_LEVELS) {
+  if (!bounds || typeof bounds !== 'object') return 0;
+  const north = Number(bounds.north);
+  const south = Number(bounds.south);
+  const east = Number(bounds.east);
+  const west = Number(bounds.west);
+  if ([north, south, east, west].some((v) => Number.isNaN(v))) return 0;
+  const zooms = Array.isArray(zoomLevels) ? zoomLevels : OFFLINE_ZOOM_LEVELS;
+
+  let count = 0;
+  for (const z of zooms) {
+    const nw = latLonToTileXY(north, west, z);
+    const se = latLonToTileXY(south, east, z);
+    const cols = Math.abs(se.x - nw.x) + 1;
+    const rows = Math.abs(se.y - nw.y) + 1;
+    count += cols * rows;
+  }
+  return count;
+}
+
+/**
+ * Kontroller om eit nytt eller fornya offline-område held seg innanfor flistaket
+ * per område (800), totalt tal område (10) og totalt tal fliser (4 000).
+ *
+ * @param {Array<Object>} existingAreas
+ * @param {number} newTileCount
+ * @param {Object} [options={}]
+ * @param {string|null} [options.replaceAreaId=null] - Område-ID som vert oppdatert/erstatta
+ * @param {number} [options.maxTilesPerArea=MAX_OFFLINE_TILES_PER_AREA]
+ * @param {number} [options.maxAreas=MAX_OFFLINE_AREAS]
+ * @param {number} [options.maxTotalTiles=MAX_OFFLINE_TOTAL_TILES]
+ * @returns {{
+ *   allowed: boolean,
+ *   reason: 'tile_cap'|'max_areas'|'max_total_tiles'|null,
+ *   areaCount: number,
+ *   maxAreas: number,
+ *   existingTileCount: number,
+ *   projectedTileCount: number,
+ *   maxTotalTiles: number,
+ *   maxTilesPerArea: number,
+ * }}
+ */
+export function checkOfflineAreaLimits(existingAreas, newTileCount, options = {}) {
+  const maxTilesPerArea = Number(options.maxTilesPerArea) || MAX_OFFLINE_TILES_PER_AREA;
+  const maxAreas = Number(options.maxAreas) || MAX_OFFLINE_AREAS;
+  const maxTotalTiles = Number(options.maxTotalTiles) || MAX_OFFLINE_TOTAL_TILES;
+  const replaceAreaId = options.replaceAreaId ? String(options.replaceAreaId) : null;
+  const safeNewTiles = Math.max(0, Math.floor(Number(newTileCount) || 0));
+
+  const otherAreas = (Array.isArray(existingAreas) ? existingAreas : []).filter(
+    (area) => area && (!replaceAreaId || String(area.areaId) !== replaceAreaId),
+  );
+
+  const areaCount = otherAreas.length;
+  let existingTileCount = 0;
+  for (const area of otherAreas) {
+    // Utløpte og rydda område har ikkje lenger fliser i cachen
+    if (area.tilesExpiredCleanedAt) continue;
+    if (typeof area.tileCount === 'number' && Number.isFinite(area.tileCount) && area.tileCount >= 0) {
+      existingTileCount += area.tileCount;
+    } else if (area.bounds) {
+      existingTileCount += countTilesForBounds(area.bounds, OFFLINE_ZOOM_LEVELS);
+    }
+  }
+
+  const projectedTileCount = existingTileCount + safeNewTiles;
+
+  let reason = null;
+  if (safeNewTiles > maxTilesPerArea) {
+    reason = 'tile_cap';
+  } else if (areaCount >= maxAreas) {
+    reason = 'max_areas';
+  } else if (projectedTileCount > maxTotalTiles) {
+    reason = 'max_total_tiles';
+  }
+
+  return {
+    allowed: reason === null,
+    reason,
+    areaCount,
+    maxAreas,
+    existingTileCount,
+    projectedTileCount,
+    maxTotalTiles,
+    maxTilesPerArea,
+  };
+}
+
+/**
+ * Tolk HTTP Retry-After-header (sekund eller HTTP-dato) til millisekund.
+ * Returnerer null dersom verdien manglar eller er ugyldig.
+ */
+export function parseRetryAfterMs(headerValue, nowMs = Date.now(), maxMs = 15000) {
+  if (headerValue == null) return null;
+  const trimmed = String(headerValue).trim();
+  if (!trimmed) return null;
+
+  if (/^\d+$/.test(trimmed)) {
+    const secs = parseInt(trimmed, 10);
+    if (!Number.isFinite(secs) || secs < 0) return null;
+    return Math.min(maxMs, Math.max(0, secs * 1000));
+  }
+
+  const parsedDate = Date.parse(trimmed);
+  if (!Number.isNaN(parsedDate)) {
+    const diff = parsedDate - nowMs;
+    return Math.min(maxMs, Math.max(0, diff));
+  }
+
+  return null;
+}
+
+/**
+ * Avgjer om ein feil skuldast full nettlesarkvote (QuotaExceededError).
+ */
+export function isQuotaExceededError(err) {
+  if (!err) return false;
+  if (err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED') return true;
+  if (err.code === 22 || err.code === 1014) return true;
+  const msg = typeof err.message === 'string' ? err.message : '';
+  return /quota/i.test(msg);
+}
+
+function defaultAbortableSleep(ms, signal) {
+  if (!ms || ms <= 0) return Promise.resolve();
+  if (signal && signal.aborted) {
+    const err = new Error('Avbrote');
+    err.name = 'AbortError';
+    return Promise.reject(err);
+  }
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      const err = new Error('Avbrote');
+      err.name = 'AbortError';
+      reject(err);
+    };
+    const timer = setTimeout(() => {
+      if (signal && typeof signal.removeEventListener === 'function') {
+        signal.removeEventListener('abort', onAbort);
+      }
+      resolve();
+    }, ms);
+    if (signal && typeof signal.addEventListener === 'function') {
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
+  });
+}
+
+function isAbortError(err, signal) {
+  if (signal && signal.aborted) return true;
+  if (!err) return false;
+  return err.name === 'AbortError';
+}
+
+/**
+ * Last ned kartfliser i sekvensielle puljer (batches) på maks 4 samtidige kall
+ * med 150 ms pause mellom puljene, og lagre vellukka svar i nettlesaren sin Cache API.
+ *
+ * Brukar `cache: 'no-store'` på fetch slik at Service Worker ikkje skriv same flis
+ * ein gong til i passiv cache (ingen dobbel cache.put()). Handterer HTTP 429, 403
+ * og 503 med Retry-After/eksponentiell backoff og circuit-breaker ved gjentekne
+ * rate-limit-/avvisingsfeil eller QuotaExceededError.
  *
  * @param {Array<{ x?: number, y?: number, z?: number, url?: string }|string>} tiles
  * @param {Object} [options={}]
- * @param {number} [options.batchSize=MAX_TILE_BATCH_SIZE] - Maks samtidige nedlastinger (begrenses til <= 10)
- * @param {string} [options.cacheName=MAP_TILE_CACHE_NAME] - Navn på Cache API-lager
- * @param {CacheStorage|null} [options.cacheStorage] - overstyrbar window.caches (for tester)
- * @param {Function|null} [options.fetchFn] - overstyrbar fetch-funksjon (for tester)
- * @param {Function|null} [options.onProgress] - callback ({ completed, total, cached, failed })
- * @returns {Promise<{ total: number, cached: number, failed: number }>}
+ * @returns {Promise<{
+ *   total: number,
+ *   cached: number,
+ *   failed: number,
+ *   aborted: boolean,
+ *   stopReason: 'aborted'|'rate_limit'|'forbidden'|'quota'|null,
+ *   rateLimited: boolean,
+ *   quotaExceeded: boolean,
+ *   failedStatus: number|null,
+ * }>}
  */
 export async function downloadTilesInBatches(tiles, options = {}) {
   const list = Array.isArray(tiles) ? tiles : [];
   const total = list.length;
+  const signal = options.signal || null;
+
   if (total === 0) {
-    return { total: 0, cached: 0, failed: 0 };
+    return {
+      total: 0,
+      cached: 0,
+      failed: 0,
+      aborted: false,
+      stopReason: null,
+      rateLimited: false,
+      quotaExceeded: false,
+      failedStatus: null,
+    };
+  }
+
+  if (signal && signal.aborted) {
+    return {
+      total,
+      cached: 0,
+      failed: 0,
+      aborted: true,
+      stopReason: 'aborted',
+      rateLimited: false,
+      quotaExceeded: false,
+      failedStatus: null,
+    };
   }
 
   const requestedBatchSize = Number(options.batchSize) || MAX_TILE_BATCH_SIZE;
   const safeBatchSize = Math.max(1, Math.min(MAX_TILE_BATCH_SIZE, Math.floor(requestedBatchSize)));
+  const batchDelayMs =
+    typeof options.batchDelayMs === 'number' && options.batchDelayMs >= 0
+      ? options.batchDelayMs
+      : TILE_BATCH_DELAY_MS;
+  const maxRetries =
+    typeof options.maxRetries === 'number' && options.maxRetries >= 0
+      ? Math.floor(options.maxRetries)
+      : 2;
+  const baseBackoffMs =
+    typeof options.baseBackoffMs === 'number' && options.baseBackoffMs >= 0
+      ? options.baseBackoffMs
+      : 500;
+  const maxBackoffMs =
+    typeof options.maxBackoffMs === 'number' && options.maxBackoffMs >= 0
+      ? options.maxBackoffMs
+      : 10000;
+  const circuitBreakerThreshold =
+    typeof options.circuitBreakerThreshold === 'number' && options.circuitBreakerThreshold >= 1
+      ? Math.floor(options.circuitBreakerThreshold)
+      : 2;
+  const forceRefresh = Boolean(options.forceRefresh);
+  const sleepFn = typeof options.sleepFn === 'function' ? options.sleepFn : defaultAbortableSleep;
+
   const cacheName = options.cacheName || MAP_TILE_CACHE_NAME;
   const cacheStorage =
     options.cacheStorage !== undefined
@@ -210,54 +436,224 @@ export async function downloadTilesInBatches(tiles, options = {}) {
   let completed = 0;
   let cached = 0;
   let failed = 0;
+  let aborted = false;
+  let stopReason = null;
+  let rateLimited = false;
+  let quotaExceeded = false;
+  let failedStatus = null;
+  let rateLimitHits = 0;
+  let forbiddenHits = 0;
+
+  const shouldStop = () => Boolean(stopReason || (signal && signal.aborted));
 
   for (let i = 0; i < total; i += safeBatchSize) {
+    if (shouldStop()) {
+      if (signal && signal.aborted && !stopReason) {
+        aborted = true;
+        stopReason = 'aborted';
+      }
+      break;
+    }
+
     const batch = list.slice(i, i + safeBatchSize);
+    let batchDidNetwork = false;
 
     await Promise.all(
       batch.map(async (tileItem) => {
+        if (shouldStop()) {
+          if (signal && signal.aborted && !stopReason) {
+            aborted = true;
+            stopReason = 'aborted';
+          }
+          return;
+        }
+
         const url =
           typeof tileItem === 'string'
             ? tileItem
             : tileItem?.url || formatKartverketTileUrl(tileItem);
 
+        let counted = false;
         try {
-          if (cache && typeof cache.match === 'function') {
+          if (!forceRefresh && cache && typeof cache.match === 'function') {
             const existing = await cache.match(url);
             if (existing) {
               cached += 1;
+              counted = true;
               return;
             }
           }
 
           if (!fetchFn) {
             failed += 1;
+            counted = true;
             return;
           }
 
-          const response = await fetchFn(url, { mode: 'cors', credentials: 'omit' });
-          if (response && (response.ok || response.type === 'opaque')) {
-            if (cache && typeof cache.put === 'function') {
-              const toStore = typeof response.clone === 'function' ? response.clone() : response;
-              await cache.put(url, toStore);
+          batchDidNetwork = true;
+          const fetchOptions = {
+            mode: 'cors',
+            credentials: 'omit',
+            cache: 'no-store',
+          };
+          if (signal) fetchOptions.signal = signal;
+
+          for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+            if (shouldStop()) {
+              if (signal && signal.aborted && !stopReason) {
+                aborted = true;
+                stopReason = 'aborted';
+              }
+              return;
             }
-            cached += 1;
-          } else {
+
+            let response;
+            try {
+              response = await fetchFn(url, fetchOptions);
+            } catch (fetchErr) {
+              if (isAbortError(fetchErr, signal)) {
+                aborted = true;
+                if (!stopReason) stopReason = 'aborted';
+                return;
+              }
+              if (attempt < maxRetries && !shouldStop()) {
+                const backoff = Math.min(maxBackoffMs, baseBackoffMs * Math.pow(2, attempt));
+                try {
+                  await sleepFn(backoff, signal);
+                } catch {
+                  aborted = true;
+                  if (!stopReason) stopReason = 'aborted';
+                  return;
+                }
+                continue;
+              }
+              failed += 1;
+              counted = true;
+              return;
+            }
+
+            if (response && (response.ok || response.type === 'opaque')) {
+              if (cache && typeof cache.put === 'function') {
+                try {
+                  const toStore = typeof response.clone === 'function' ? response.clone() : response;
+                  await cache.put(url, toStore);
+                } catch (putErr) {
+                  if (isQuotaExceededError(putErr)) {
+                    quotaExceeded = true;
+                    stopReason = 'quota';
+                  }
+                  failed += 1;
+                  counted = true;
+                  return;
+                }
+              }
+              cached += 1;
+              counted = true;
+              return;
+            }
+
+            const status = typeof response?.status === 'number' ? response.status : 0;
+            if (status) failedStatus = status;
+
+            if (status === 403) {
+              forbiddenHits += 1;
+              if (forbiddenHits >= circuitBreakerThreshold) {
+                rateLimited = true;
+                stopReason = 'forbidden';
+              }
+              failed += 1;
+              counted = true;
+              return;
+            }
+
+            if (status === 429 || status === 503) {
+              if (status === 429) {
+                rateLimitHits += 1;
+                if (rateLimitHits >= circuitBreakerThreshold) {
+                  rateLimited = true;
+                  stopReason = 'rate_limit';
+                  failed += 1;
+                  counted = true;
+                  return;
+                }
+              }
+              if (attempt < maxRetries && !shouldStop()) {
+                const retryHeader =
+                  response?.headers && typeof response.headers.get === 'function'
+                    ? response.headers.get('Retry-After')
+                    : null;
+                const retryAfter = parseRetryAfterMs(retryHeader, Date.now(), maxBackoffMs);
+                const delayMs =
+                  retryAfter != null
+                    ? retryAfter
+                    : Math.min(maxBackoffMs, baseBackoffMs * Math.pow(2, attempt));
+                try {
+                  await sleepFn(delayMs, signal);
+                } catch {
+                  aborted = true;
+                  if (!stopReason) stopReason = 'aborted';
+                  return;
+                }
+                continue;
+              }
+              if (status === 429) {
+                rateLimited = true;
+                stopReason = 'rate_limit';
+              }
+              failed += 1;
+              counted = true;
+              return;
+            }
+
             failed += 1;
+            counted = true;
+            return;
           }
-        } catch {
+        } catch (err) {
+          if (isAbortError(err, signal)) {
+            aborted = true;
+            if (!stopReason) stopReason = 'aborted';
+            return;
+          }
+          if (isQuotaExceededError(err)) {
+            quotaExceeded = true;
+            stopReason = 'quota';
+          }
           failed += 1;
+          counted = true;
         } finally {
-          completed += 1;
-          if (onProgress) {
-            onProgress({ completed, total, cached, failed });
+          if (counted) {
+            completed += 1;
+            if (onProgress) {
+              onProgress({ completed, total, cached, failed, aborted, stopReason });
+            }
           }
         }
       }),
     );
+
+    // Pause mellom nettverkspuljer for å skåna Kartverket sin teneste
+    if (batchDidNetwork && i + safeBatchSize < total && !shouldStop() && batchDelayMs > 0) {
+      try {
+        await sleepFn(batchDelayMs, signal);
+      } catch {
+        aborted = true;
+        if (!stopReason) stopReason = 'aborted';
+        break;
+      }
+    }
   }
 
-  return { total, cached, failed };
+  return {
+    total,
+    cached,
+    failed,
+    aborted,
+    stopReason,
+    rateLimited,
+    quotaExceeded,
+    failedStatus,
+  };
 }
 
 /**
@@ -315,18 +711,33 @@ export function createCenteredBounds(
   const sideW = Math.min(MAX_OFFLINE_AREA_SIDE_M, Math.max(MIN_OFFLINE_AREA_SIDE_M, widthM));
   const sideH = Math.min(MAX_OFFLINE_AREA_SIDE_M, Math.max(MIN_OFFLINE_AREA_SIDE_M, heightM));
   const skalert = clampTilAreal(sideW, sideH);
-  const clampedW = Math.max(MIN_OFFLINE_AREA_SIDE_M, skalert.widthM);
-  const clampedH = Math.max(MIN_OFFLINE_AREA_SIDE_M, skalert.heightM);
+  let clampedW = Math.max(MIN_OFFLINE_AREA_SIDE_M, skalert.widthM);
+  let clampedH = Math.max(MIN_OFFLINE_AREA_SIDE_M, skalert.heightM);
 
-  const halfLat = metersToLatDegrees(clampedH / 2);
-  const halfLon = metersToLonDegrees(clampedW / 2, centerLat);
-
-  return {
-    north: centerLat + halfLat,
-    south: centerLat - halfLat,
-    east: centerLon + halfLon,
-    west: centerLon - halfLon,
+  let bounds = {
+    north: centerLat + metersToLatDegrees(clampedH / 2),
+    south: centerLat - metersToLatDegrees(clampedH / 2),
+    east: centerLon + metersToLonDegrees(clampedW / 2, centerLat),
+    west: centerLon - metersToLonDegrees(clampedW / 2, centerLat),
   };
+
+  // Handhev også flistaket (maks 800 fliser), som kan slå inn før 250 km² i Nord-Noreg og på Svalbard.
+  for (let runde = 0; runde < 10; runde += 1) {
+    const fliser = countTilesForBounds(bounds, OFFLINE_ZOOM_LEVELS);
+    if (fliser <= MAX_OFFLINE_TILES_PER_AREA) break;
+    const faktor = Math.min(0.95, Math.sqrt(MAX_OFFLINE_TILES_PER_AREA / fliser) * 0.96);
+    clampedW = Math.max(MIN_OFFLINE_AREA_SIDE_M, clampedW * faktor);
+    clampedH = Math.max(MIN_OFFLINE_AREA_SIDE_M, clampedH * faktor);
+    bounds = {
+      north: centerLat + metersToLatDegrees(clampedH / 2),
+      south: centerLat - metersToLatDegrees(clampedH / 2),
+      east: centerLon + metersToLonDegrees(clampedW / 2, centerLat),
+      west: centerLon - metersToLonDegrees(clampedW / 2, centerLat),
+    };
+    if (clampedW <= MIN_OFFLINE_AREA_SIDE_M && clampedH <= MIN_OFFLINE_AREA_SIDE_M) break;
+  }
+
+  return bounds;
 }
 
 /**
@@ -385,6 +796,7 @@ export function resizeBoundsFromCorner(currentBounds, corner, targetLatLng) {
   const maxDeltaLat = metersToLatDegrees(MAX_OFFLINE_AREA_SIDE_M);
 
   let clamped = false;
+  let clampedReason = null;
 
   // Beregn ny breddegrad (nord eller sør) relativt til ankeret
   let newLat = targetLatLng.lat;
@@ -394,6 +806,7 @@ export function resizeBoundsFromCorner(currentBounds, corner, targetLatLng) {
   } else if (rawDeltaLat > maxDeltaLat) {
     rawDeltaLat = maxDeltaLat;
     clamped = true;
+    clampedReason = 'side';
   }
   newLat = movesNorth ? anchorLat + rawDeltaLat : anchorLat - rawDeltaLat;
 
@@ -412,6 +825,7 @@ export function resizeBoundsFromCorner(currentBounds, corner, targetLatLng) {
   } else if (rawDeltaLon > maxDeltaLon) {
     rawDeltaLon = maxDeltaLon;
     clamped = true;
+    clampedReason = 'side';
   }
   newLon = movesEast ? anchorLon + rawDeltaLon : anchorLon - rawDeltaLon;
 
@@ -423,15 +837,12 @@ export function resizeBoundsFromCorner(currentBounds, corner, targetLatLng) {
 
   // Arealtaket håndheves til slutt, etter at begge sidene er kjent. Begge
   // skaleres ned proporsjonalt fra ANKERET (hjørnet som står stille), så
-  // formen brukeren drar opp beholdes og bare blir mindre. Clampet vi sidene
-  // hver for seg, ville et langt område blitt kvadratisk i stedet.
-  // Skaleringen itereres. Krymper vi boksen, flytter midtbreddegraden seg, og
-  // meter per lengdegrad avhenger av den — så én runde bommer med en halv
-  // prosent på store områder. To-tre runder konvergerer.
+  // formen brukeren drar opp beholdes og bare blir mindre.
   for (let runde = 0; runde < 4; runde += 1) {
     const skalert = clampTilAreal(widthM, heightM);
     if (!skalert.clamped) break;
     clamped = true;
+    clampedReason = 'area';
     rawDeltaLat *= heightM > 0 ? skalert.heightM / heightM : 1;
     rawDeltaLon *= widthM > 0 ? skalert.widthM / widthM : 1;
 
@@ -448,9 +859,37 @@ export function resizeBoundsFromCorner(currentBounds, corner, targetLatLng) {
     ({ widthM, heightM } = getBoundsDimensionsMeters(bounds));
   }
 
+  // Hardt flistak (maks 800 fliser) på høge breiddegrader (Nord-Noreg / Svalbard)
+  let tileCount = countTilesForBounds(bounds, OFFLINE_ZOOM_LEVELS);
+  for (let runde = 0; runde < 12 && tileCount > MAX_OFFLINE_TILES_PER_AREA; runde += 1) {
+    clamped = true;
+    clampedReason = 'tiles';
+    const faktor = Math.min(0.95, Math.sqrt(MAX_OFFLINE_TILES_PER_AREA / tileCount) * 0.96);
+    rawDeltaLat = Math.max(minDeltaLat, rawDeltaLat * faktor);
+    const nextMidLat = movesNorth ? anchorLat + rawDeltaLat / 2 : anchorLat - rawDeltaLat / 2;
+    const nextMinLon = metersToLonDegrees(MIN_OFFLINE_AREA_SIDE_M, nextMidLat);
+    rawDeltaLon = Math.max(nextMinLon, rawDeltaLon * faktor);
+
+    const nyLat = movesNorth ? anchorLat + rawDeltaLat : anchorLat - rawDeltaLat;
+    const nyLon = movesEast ? anchorLon + rawDeltaLon : anchorLon - rawDeltaLon;
+    east = movesEast ? nyLon : anchorLon;
+    west = movesEast ? anchorLon : nyLon;
+    bounds = {
+      north: movesNorth ? nyLat : anchorLat,
+      south: movesNorth ? anchorLat : nyLat,
+      east,
+      west,
+    };
+    ({ widthM, heightM } = getBoundsDimensionsMeters(bounds));
+    tileCount = countTilesForBounds(bounds, OFFLINE_ZOOM_LEVELS);
+    if (rawDeltaLat <= minDeltaLat && rawDeltaLon <= nextMinLon) break;
+  }
+
   return {
     bounds,
     clamped,
+    clampedReason,
+    tileCount,
     widthM,
     heightM,
   };

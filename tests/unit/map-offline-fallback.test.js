@@ -35,4 +35,30 @@ describe('Map & Service Worker offline resilience for Leaflet', () => {
     expect(mapJs).toContain('function startMapUI()');
     expect(mapJs).toContain('Kunne ikke laste kartet');
   });
+
+  it('5. map-tiles.js blandar ikkje Kartverket og OpenStreetMap stille ved fallback', () => {
+    const mapTilesJs = fs.readFileSync(path.resolve(__dirname, '../../public/js/map-tiles.js'), 'utf-8');
+    expect(mapTilesJs).toContain('getProviderForTemplate');
+    expect(mapTilesJs).toContain('addAttribution');
+    expect(mapTilesJs).toContain('removeAttribution');
+    expect(mapTilesJs).toContain('PASSIVE_TILE_CACHE_NAME');
+  });
+
+  it('6. vilkar.html, om.html, index.html og arter.html har påkravd kartlisens og kreditering', () => {
+    const vilkarHtml = fs.readFileSync(path.resolve(__dirname, '../../public/vilkar.html'), 'utf-8');
+    const omHtml = fs.readFileSync(path.resolve(__dirname, '../../public/om.html'), 'utf-8');
+    const indexHtml = fs.readFileSync(path.resolve(__dirname, '../../public/index.html'), 'utf-8');
+    const arterHtml = fs.readFileSync(path.resolve(__dirname, '../../public/arter.html'), 'utf-8');
+
+    for (const doc of [vilkarHtml, omHtml]) {
+      expect(doc).toContain('https://www.kartverket.no/');
+      expect(doc).toContain('https://creativecommons.org/licenses/by/4.0/');
+      expect(doc).toContain('Geovekst');
+      expect(doc).toContain('https://opendatacommons.org/licenses/odbl/');
+    }
+    expect(indexHtml).toContain('id="create-site-map-attr"');
+    expect(arterHtml).toContain('id="create-site-map-attr"');
+    expect(indexHtml).toContain('id="offline-expired-alert"');
+    expect(arterHtml).toContain('id="offline-expired-alert"');
+  });
 });
