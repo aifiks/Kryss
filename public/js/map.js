@@ -2608,6 +2608,7 @@ let activeDownloadAbortController = null;
 if (mapTopProgressAbortBtnEl) {
   mapTopProgressAbortBtnEl.addEventListener('click', () => {
     if (activeDownloadAbortController) {
+      mapTopProgressAbortBtnEl.disabled = true;
       activeDownloadAbortController.abort();
     }
   });
@@ -2631,12 +2632,16 @@ function setTileDownloadProgressVisible(
       }
       if (mapTopProgressAbortBtnEl) {
         mapTopProgressAbortBtnEl.style.display = abortable ? 'inline-flex' : 'none';
+        if (!abortable) mapTopProgressAbortBtnEl.disabled = false;
       }
       mapTopProgressEl.style.display = 'flex';
     } else {
       mapTopProgressEl.style.display = 'none';
       if (mapTopProgressBarEl) mapTopProgressBarEl.style.width = '0%';
-      if (mapTopProgressAbortBtnEl) mapTopProgressAbortBtnEl.style.display = 'none';
+      if (mapTopProgressAbortBtnEl) {
+        mapTopProgressAbortBtnEl.style.display = 'none';
+        mapTopProgressAbortBtnEl.disabled = false;
+      }
     }
   }
 
@@ -2844,6 +2849,10 @@ function escapeHtml(str) {
 
 async function refreshSingleOfflineAreaTiles(area) {
   if (!area || !area.bounds || isDownloadingArea) return;
+  // Lukk «Nedlasta område» med ein gong slik at verken topp-framdriftsvisaren
+  // (med Avbryt-knapp) eller resultatmodalen hamnar bak bakgrunnssløringa.
+  closeDownloadedAreasModal();
+
   if (isOfflineMode() || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
     openMessageModal(t('map.offline.download_blocked'));
     return;
@@ -2874,8 +2883,10 @@ async function refreshSingleOfflineAreaTiles(area) {
 
   isDownloadingArea = true;
   activeDownloadAbortController = typeof AbortController === 'function' ? new AbortController() : null;
+  if (mapTopProgressAbortBtnEl) mapTopProgressAbortBtnEl.disabled = false;
   setTileDownloadProgressVisible(true, `${t('map.areas_refreshing')} (0/${allTiles.length})`, 15, { abortable: true });
 
+  let resultMessage = null;
   try {
     const result = await downloadTilesInBatches(allTiles, {
       batchSize: MAX_TILE_BATCH_SIZE,
@@ -2894,32 +2905,39 @@ async function refreshSingleOfflineAreaTiles(area) {
     }
 
     clearFallbackTileMemo();
-    await renderDownloadedAreasList();
     await updateOfflineDarkOverlay();
     await refreshMapOfflineStorageStats();
     await refreshMapExpiredAlert({ runCleanup: false });
+    if (downloadedAreasModalBackdrop && downloadedAreasModalBackdrop.style.display === 'flex') {
+      await renderDownloadedAreasList();
+    }
 
     if (result.aborted) {
-      openMessageModal(t('map.offline.aborted_msg', { cached: result.cached, total: result.total }));
+      resultMessage = t('map.offline.aborted_msg', { cached: result.cached, total: result.total });
     } else if (result.quotaExceeded) {
-      openMessageModal(t('map.offline.error_quota', { cached: result.cached, total: result.total }));
+      resultMessage = t('map.offline.error_quota', { cached: result.cached, total: result.total });
     } else if (result.rateLimited || result.stopReason === 'rate_limit' || result.stopReason === 'forbidden') {
-      openMessageModal(t('map.offline.error_rate_limit', {
+      resultMessage = t('map.offline.error_rate_limit', {
         status: result.failedStatus || '429',
         cached: result.cached,
         total: result.total,
-      }));
+      });
     } else if (result.failed > 0) {
-      openMessageModal(
-        `${t('map.areas_refresh_done', { name: areaName, cached: result.cached, total: result.total })}\n\n${t('map.offline.error_network', { failed: result.failed, total: result.total })}`,
-      );
+      resultMessage = `${t('map.areas_refresh_done', { name: areaName, cached: result.cached, total: result.total })}\n\n${t('map.offline.error_network', { failed: result.failed, total: result.total })}`;
     } else {
-      openMessageModal(t('map.areas_refresh_done', { name: areaName, cached: result.cached, total: result.total }));
+      resultMessage = t('map.areas_refresh_done', { name: areaName, cached: result.cached, total: result.total });
     }
+  } catch (err) {
+    console.error('Feil ved oppdatering av kartfliser:', err);
+    resultMessage = t('map.offline.error_network', { failed: allTiles.length, total: allTiles.length });
   } finally {
     activeDownloadAbortController = null;
     setTileDownloadProgressVisible(false);
     isDownloadingArea = false;
+  }
+
+  if (resultMessage) {
+    openMessageModal(resultMessage);
   }
 }
 

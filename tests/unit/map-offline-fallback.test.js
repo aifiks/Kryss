@@ -61,4 +61,8 @@ describe('Map & Service Worker offline resilience for Leaflet', () => {
     expect(indexHtml).toContain('id="offline-expired-alert"');
     expect(arterHtml).toContain('id="offline-expired-alert"');
   });
+
+  it('7. refreshSingleOfflineAreaTiles lukkar «Nedlasta område»-vindauget med ein gong så toppvisaren og Avbryt-knappen blir skarpe', () => {
+    expect(mapJs).toMatch(/async function refreshSingleOfflineAreaTiles\(area\)\s*\{[\s\S]*?closeDownloadedAreasModal\(\);[\s\S]*?setTileDownloadProgressVisible\(true/);
+  });
 });
