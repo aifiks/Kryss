@@ -10,12 +10,14 @@ vi.stubGlobal('localStorage', {
 const {
   OSM_URL_TEMPLATE,
   KARTVERKET_TOPO_URL_TEMPLATE,
+  KARTVERKET_GRAYSCALE_URL_TEMPLATE,
   BLANK_TILE_DATA_URL,
   MAP_TILE_CACHE_NAME,
   createCachedTileLayer,
   resolveInitialBaseLayerName,
   savePreferredBaseLayerName,
   loadPreferredBaseLayerName,
+  getBaseLayerAttributionHtml,
   buildTileUrl,
   cancelAllPendingTileLoads,
 } = await import('../../public/js/map-tiles.js');
@@ -67,15 +69,20 @@ describe('map-tiles.js (delt kartgrunnlag og offline flis-cache)', () => {
     expect(resolveInitialBaseLayerName({ offline: true })).toBe('Kartverket Topo');
   });
 
-  it('henter nedlastet Kartverket Topo-flis fra Cache API i offline-modus også når valgt lag er OSM', async () => {
+  it('returnerer aldri cacha Kartverket-fliser når aktivt lag er OpenStreetMap i offline-modus', async () => {
     localStorage.setItem('network_mode_v1', 'offline');
 
     const coords = { z: 15, x: 16856, y: 9512 };
     const topoUrl = buildTileUrl(KARTVERKET_TOPO_URL_TEMPLATE, coords);
+    const osmUrl = buildTileUrl(OSM_URL_TEMPLATE, coords);
     const fakeBlob = new Blob(['png-bytes'], { type: 'image/png' });
+    let cacheOsm = false;
     const fakeCache = {
       match: vi.fn(async (url) => {
         if (url === topoUrl) {
+          return { type: 'cors', blob: async () => fakeBlob };
+        }
+        if (cacheOsm && url === osmUrl) {
           return { type: 'cors', blob: async () => fakeBlob };
         }
         return undefined;
@@ -86,19 +93,25 @@ describe('map-tiles.js (delt kartgrunnlag og offline flis-cache)', () => {
     const origCreateObjectURL = URL.createObjectURL;
     const origRevokeObjectURL = URL.revokeObjectURL;
     window.caches = { open: vi.fn(async () => fakeCache) };
-    URL.createObjectURL = vi.fn(() => 'blob:offline-topo-tile');
+    URL.createObjectURL = vi.fn(() => 'blob:offline-osm-tile');
     URL.revokeObjectURL = vi.fn();
 
     try {
       const fakeL = createFakeLeafletWithExtend();
       const osmLayer = createCachedTileLayer(fakeL, OSM_URL_TEMPLATE, { crossOrigin: 'anonymous' });
-      const tile = osmLayer.createTile(coords, vi.fn());
 
-      // Vent på asynkront cache-oppslag
+      // Berre Kartverket Topo i cache -> OSM må gi tom flis (aldri Kartverket-flis)
+      const tileWithoutOsm = osmLayer.createTile(coords, vi.fn());
       await new Promise((r) => setTimeout(r, 20));
-
       expect(window.caches.open).toHaveBeenCalledWith(MAP_TILE_CACHE_NAME);
-      expect(tile.src).toBe('blob:offline-topo-tile');
+      expect(tileWithoutOsm.src).toBe(BLANK_TILE_DATA_URL);
+      expect(fakeCache.match).not.toHaveBeenCalledWith(topoUrl);
+
+      // Med cacha OSM-flis -> OSM returnerer si eiga flis
+      cacheOsm = true;
+      const tileWithOsm = osmLayer.createTile(coords, vi.fn());
+      await new Promise((r) => setTimeout(r, 20));
+      expect(tileWithOsm.src).toBe('blob:offline-osm-tile');
     } finally {
       window.caches = origCaches;
       URL.createObjectURL = origCreateObjectURL;
@@ -213,7 +226,7 @@ describe('map-tiles.js (delt kartgrunnlag og offline flis-cache)', () => {
     }
   });
 
-  it('i hybrid-modus med OSM ventar flisa på nettverk/timeout før cache-fallback slår inn', async () => {
+  it('i hybrid-modus med OSM ventar flisa på nettverk/timeout og fell aldri tilbake til Kartverket-flis', async () => {
     localStorage.setItem('network_mode_v1', 'hybrid');
     const coords = { z: 15, x: 16856, y: 9512 };
     const osmUrl = buildTileUrl(OSM_URL_TEMPLATE, coords);
@@ -227,7 +240,7 @@ describe('map-tiles.js (delt kartgrunnlag og offline flis-cache)', () => {
     const origCreateObjectURL = URL.createObjectURL;
     const origRevokeObjectURL = URL.revokeObjectURL;
     window.caches = { open: vi.fn(async () => fakeCache) };
-    URL.createObjectURL = vi.fn(() => 'blob:hybrid-osm-fallback');
+    URL.createObjectURL = vi.fn(() => 'blob:should-not-use-topo');
     URL.revokeObjectURL = vi.fn();
 
     try {
@@ -242,13 +255,14 @@ describe('map-tiles.js (delt kartgrunnlag og offline flis-cache)', () => {
 
       const tile = osmLayer.createTile(coords, vi.fn());
       await new Promise((r) => setTimeout(r, 15));
-      // Skal framleis prøva OSM frå nettverk før timeout (ikkje blanda Topo direkte)
+      // Prøver OSM frå nettverk før timeout
       expect(tile.src).toBe(osmUrl);
 
-      // Ved timeout fell ho tilbake til cacha Kartverket Topo utan blankflis-teljing
+      // Ved timeout må ho gi tom flis (aldri falla tilbake til Kartverket Topo)
       await new Promise((r) => setTimeout(r, 55));
-      expect(tile.src).toBe('blob:hybrid-osm-fallback');
-      expect(onTileResult).not.toHaveBeenCalledWith(false);
+      expect(tile.src).toBe(BLANK_TILE_DATA_URL);
+      expect(fakeCache.match).not.toHaveBeenCalledWith(topoUrl);
+      expect(onTileResult).toHaveBeenCalledWith(false);
     } finally {
       window.caches = origCaches;
       URL.createObjectURL = origCreateObjectURL;
@@ -290,37 +304,61 @@ describe('map-tiles.js (delt kartgrunnlag og offline flis-cache)', () => {
     }
   });
 
-  it('let onFallbackSource fyra på nytt etter _clearFallbackAttributions() (t.d. modusbyte på minikartet)', () => {
-    const fakeL = createFakeLeafletWithExtend();
-    const onFallbackSource = vi.fn();
-    const addAttribution = vi.fn();
-    const removeAttribution = vi.fn();
-    const fakeMap = { attributionControl: { addAttribution, removeAttribution } };
+  it('let Kartverket Gråtone falla tilbake til Kartverket Topo i offline-modus, men aldri til OSM', async () => {
+    localStorage.setItem('network_mode_v1', 'offline');
+    const coords = { z: 15, x: 16856, y: 9512 };
+    const topoUrl = buildTileUrl(KARTVERKET_TOPO_URL_TEMPLATE, coords);
+    const osmUrl = buildTileUrl(OSM_URL_TEMPLATE, coords);
+    const fakeBlob = new Blob(['png'], { type: 'image/png' });
+    let onlyOsmCached = false;
+    const fakeCache = {
+      match: vi.fn(async (url) => {
+        if (!onlyOsmCached && url === topoUrl) {
+          return { type: 'cors', blob: async () => fakeBlob };
+        }
+        if (onlyOsmCached && url === osmUrl) {
+          return { type: 'cors', blob: async () => fakeBlob };
+        }
+        return undefined;
+      }),
+    };
 
-    const osmLayer = createCachedTileLayer(
-      fakeL,
-      OSM_URL_TEMPLATE,
-      { crossOrigin: 'anonymous' },
-      { onFallbackSource },
-    );
-    osmLayer._map = fakeMap;
+    const origCaches = window.caches;
+    const origCreateObjectURL = URL.createObjectURL;
+    const origRevokeObjectURL = URL.revokeObjectURL;
+    window.caches = { open: vi.fn(async () => fakeCache) };
+    URL.createObjectURL = vi.fn(() => 'blob:same-provider-kartverket');
+    URL.revokeObjectURL = vi.fn();
 
-    // Første fallback frå OSM til Kartverket Topo
-    osmLayer._syncFallbackAttribution(KARTVERKET_TOPO_URL_TEMPLATE);
-    expect(onFallbackSource).toHaveBeenCalledTimes(1);
-    expect(addAttribution).toHaveBeenCalledTimes(1);
+    try {
+      const fakeL = createFakeLeafletWithExtend();
+      const grayLayer = createCachedTileLayer(
+        fakeL,
+        KARTVERKET_GRAYSCALE_URL_TEMPLATE,
+        { crossOrigin: 'anonymous' },
+      );
 
-    // Duplikat før nullstilling blir deduplisert
-    osmLayer._syncFallbackAttribution(KARTVERKET_TOPO_URL_TEMPLATE);
-    expect(onFallbackSource).toHaveBeenCalledTimes(1);
+      // Same leverandør (Kartverket Gråtone -> Kartverket Topo) fungerer framleis
+      const tileFromTopo = grayLayer.createTile(coords, vi.fn());
+      await new Promise((r) => setTimeout(r, 20));
+      expect(tileFromTopo.src).toBe('blob:same-provider-kartverket');
 
-    // Modusbyte / forceRedraw nullstiller fallback-krediteringa
-    osmLayer._clearFallbackAttributions(fakeMap);
-    expect(removeAttribution).toHaveBeenCalledTimes(1);
+      // Kryssleverandør (Kartverket Gråtone -> OSM) er forbode
+      onlyOsmCached = true;
+      fakeCache.match.mockClear();
+      const tileWithOnlyOsm = grayLayer.createTile(coords, vi.fn());
+      await new Promise((r) => setTimeout(r, 20));
+      expect(tileWithOnlyOsm.src).toBe(BLANK_TILE_DATA_URL);
+      expect(fakeCache.match).not.toHaveBeenCalledWith(osmUrl);
 
-    // Neste fallback til Kartverket må fyra onFallbackSource på nytt så minikartet får © Kartverket att
-    osmLayer._syncFallbackAttribution(KARTVERKET_TOPO_URL_TEMPLATE);
-    expect(onFallbackSource).toHaveBeenCalledTimes(2);
-    expect(addAttribution).toHaveBeenCalledTimes(2);
+      // Kreditering per aktivt lag
+      expect(getBaseLayerAttributionHtml('OpenStreetMap')).toContain('© OpenStreetMap');
+      expect(getBaseLayerAttributionHtml('Kartverket Topo')).toContain('© Kartverket');
+      expect(getBaseLayerAttributionHtml('Kartverket Gråtone')).toContain('© Kartverket');
+    } finally {
+      window.caches = origCaches;
+      URL.createObjectURL = origCreateObjectURL;
+      URL.revokeObjectURL = origRevokeObjectURL;
+    }
   });
 });

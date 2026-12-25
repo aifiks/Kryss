@@ -180,13 +180,6 @@ export function getProviderForTemplate(template) {
   return 'kartverket';
 }
 
-export function getAttributionForTemplate(template) {
-  if (template === OSM_URL_TEMPLATE) {
-    return '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> bidragsytarar';
-  }
-  return 'Kart: © <a href="https://www.kartverket.no/" target="_blank" rel="noopener">Kartverket</a>';
-}
-
 /**
  * Opne eit samanslått lese-objekt som sjekkar nedlasta feltområde (MAP_TILE_CACHE_NAME)
  * først og passiv panorerings-cache (PASSIVE_TILE_CACHE_NAME) deretter.
@@ -464,8 +457,6 @@ export function cancelAllPendingTileLoads() {
  */
 export function createCachedTileLayer(L, urlTemplate, options = {}, hooks = {}) {
   const onTileResult = typeof hooks.onTileResult === 'function' ? hooks.onTileResult : null;
-  const onFallbackSource = typeof hooks.onFallbackSource === 'function' ? hooks.onFallbackSource : null;
-  const sameProviderOnly = Boolean(hooks.sameProviderOnly);
   const primaryProvider = getProviderForTemplate(urlTemplate);
   const networkTimeoutMs =
     typeof hooks.networkTimeoutMs === 'number' && hooks.networkTimeoutMs >= 0
@@ -477,46 +468,6 @@ export function createCachedTileLayer(L, urlTemplate, options = {}, hooks = {}) 
   }
 
   const CachedTileLayer = L.TileLayer.extend({
-    _syncFallbackAttribution(resolvedTemplate) {
-      if (!resolvedTemplate) return;
-      const resolvedProvider = getProviderForTemplate(resolvedTemplate);
-      if (resolvedProvider === primaryProvider) return;
-      const attribHtml = getAttributionForTemplate(resolvedTemplate);
-      if (!this._kryssFallbackAttribs) this._kryssFallbackAttribs = new Set();
-      if (!this._kryssFallbackAttribs.has(attribHtml)) {
-        this._kryssFallbackAttribs.add(attribHtml);
-        if (this._map && this._map.attributionControl && typeof this._map.attributionControl.addAttribution === 'function') {
-          this._map.attributionControl.addAttribution(attribHtml);
-        }
-        if (onFallbackSource) {
-          onFallbackSource({
-            requestedTemplate: urlTemplate,
-            resolvedTemplate,
-            provider: resolvedProvider,
-            attributionHtml: attribHtml,
-          });
-        }
-      }
-    },
-
-    _clearFallbackAttributions(map) {
-      const targetMap = map || this._map;
-      if (!this._kryssFallbackAttribs || this._kryssFallbackAttribs.size === 0) return;
-      if (targetMap && targetMap.attributionControl && typeof targetMap.attributionControl.removeAttribution === 'function') {
-        for (const attrib of this._kryssFallbackAttribs) {
-          targetMap.attributionControl.removeAttribution(attrib);
-        }
-      }
-      this._kryssFallbackAttribs.clear();
-    },
-
-    onRemove(map) {
-      this._clearFallbackAttributions(map);
-      if (L.TileLayer.prototype && typeof L.TileLayer.prototype.onRemove === 'function') {
-        return L.TileLayer.prototype.onRemove.call(this, map);
-      }
-      return this;
-    },
 
     _handleKryssTileUnload(e) {
       const t = e && e.tile;
@@ -654,18 +605,15 @@ export function createCachedTileLayer(L, urlTemplate, options = {}, hooks = {}) 
         const hasCaches = typeof window !== 'undefined' && 'caches' in window && window.caches;
         const isKartverketTopo = urlTemplate === KARTVERKET_TOPO_URL_TEMPLATE;
 
-        // Lisens- og leverandørtrygg fallback:
-        // - Kartverket-lag (Topo / Gråtone) fell berre tilbake innan same leverandør
-        //   (Topo <-> Gråtone), aldri stille over til OpenStreetMap.
-        // - OpenStreetMap kan ved offline/timeout falla tilbake til nedlasta Kartverket-fliser
-        //   (med mindre sameProviderOnly er sett), men då vert synleg kreditering oppdatert
-        //   dynamisk med «© Kartverket» slik at krediteringa alltid stemmer med viste fliser.
+        // Strengt leverandørskille ved cache-fallback:
+        // - Kartverket-lag (Topo / Gråtone) kan falla tilbake på kvarandre innan same
+        //   leverandør, aldri til OpenStreetMap.
+        // - OpenStreetMap brukar berre cacha OpenStreetMap-fliser, aldri Kartverket-fliser,
+        //   slik at synleg kreditering alltid stemmer med viste kartfliser.
         const defaultTemplates = (
           primaryProvider === 'kartverket'
             ? [urlTemplate, KARTVERKET_TOPO_URL_TEMPLATE, KARTVERKET_GRAYSCALE_URL_TEMPLATE]
-            : sameProviderOnly
-              ? [OSM_URL_TEMPLATE]
-              : [OSM_URL_TEMPLATE, KARTVERKET_TOPO_URL_TEMPLATE, KARTVERKET_GRAYSCALE_URL_TEMPLATE]
+            : [urlTemplate]
         ).filter((tpl, idx, arr) => arr.indexOf(tpl) === idx);
 
         const resolveFromCache = async (cache, { skipUrl = null, templates = defaultTemplates } = {}) => {
@@ -688,7 +636,6 @@ export function createCachedTileLayer(L, urlTemplate, options = {}, hooks = {}) 
                 }
                 if (objectUrl) {
                   attachTileBlobRevoke(tile, objectUrl);
-                  layer._syncFallbackAttribution(tpl);
                   return objectUrl;
                 }
               }
@@ -707,7 +654,6 @@ export function createCachedTileLayer(L, urlTemplate, options = {}, hooks = {}) 
               }
               if (fallback && fallback.url) {
                 if (fallback.owned) attachTileBlobRevoke(tile, fallback.url);
-                layer._syncFallbackAttribution(tpl);
                 return fallback.url;
               }
             } catch (e) {

@@ -539,15 +539,6 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     miniMapActiveBaseName = resolvedName;
 
     const nextLayer = miniMap && miniMapBaseLayers ? miniMapBaseLayers[resolvedName] : null;
-    if (
-      nextLayer &&
-      nextLayer === miniMapActiveBaseLayer &&
-      forceRedraw &&
-      typeof miniMapActiveBaseLayer._clearFallbackAttributions === 'function'
-    ) {
-      miniMapActiveBaseLayer._clearFallbackAttributions(miniMap);
-    }
-
     updateMiniMapBaseLayerUi(resolvedName);
 
     if (!miniMap || !nextLayer) return;
@@ -2003,13 +1994,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
             }
           }
         }
-        miniMapBaseLayers = createBaseMapLayers(L, {
-          onFallbackSource: ({ provider }) => {
-            if (provider === 'kartverket' && miniMapAttr && !miniMapAttr.textContent.includes('Kartverket')) {
-              miniMapAttr.innerHTML = `${getBaseLayerAttributionHtml(miniMapActiveBaseName)} · ${getBaseLayerAttributionHtml('Kartverket Topo')}`;
-            }
-          },
-        });
+        miniMapBaseLayers = createBaseMapLayers(L);
         setMiniMapBaseLayer(resolveInitialBaseLayerName(), { persist: false });
         if (typeof miniMap.createPane === 'function') {
           const rPane = miniMap.createPane('miniMapRadiusPane');

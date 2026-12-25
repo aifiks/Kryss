@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.43.4] - 2026-12-25
+### Retta
+- **Offline-kart og kreditering (OSM vs. Kartverket):** Fjerna kryssleverandør-fallback i kartfliscachen slik at OpenStreetMap berre viser cacha OpenStreetMap-fliser og aldri fell tilbake til Kartverket-fliser med feil kreditering. Kartverket Topo og Kartverket Gråtone fell framleis tilbake på kvarandre.
+
 ## [0.43.3] - 2026-12-25
 ### Retta
 - **AO-lokalitetssøk utanfor dekningsområdet:** Klampa kartutsnitt til Artsobservasjoner.no sine gyldige koordinatgrenser (-13..35° aust, 53..85° nord) og handterte HTTP 400 frå ByBoundingBox reint, slik at panorering utanfor Noreg ikkje lenger utløyser 400-feil.

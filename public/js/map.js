@@ -694,9 +694,7 @@ function applyNetworkModeToMap({ force = false } = {}) {
     else activeTileUrlTemplate = OSM_URL_TEMPLATE;
     updateMapAttribution(activeBaseLayerName);
   } else if (activeBaseLayer && typeof activeBaseLayer.redraw === 'function') {
-    if (typeof activeBaseLayer._clearFallbackAttributions === 'function') {
-      activeBaseLayer._clearFallbackAttributions(map);
-    }
+    updateMapAttribution(activeBaseLayerName);
     activeBaseLayer.redraw();
   }
 

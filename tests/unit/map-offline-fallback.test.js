@@ -36,12 +36,13 @@ describe('Map & Service Worker offline resilience for Leaflet', () => {
     expect(mapJs).toContain('Kunne ikke laste kartet');
   });
 
-  it('5. map-tiles.js blandar ikkje Kartverket og OpenStreetMap stille ved fallback', () => {
+  it('5. map-tiles.js har strengt leverandørskille utan kryssleverandør-fallback mellom Kartverket og OSM', () => {
     const mapTilesJs = fs.readFileSync(path.resolve(__dirname, '../../public/js/map-tiles.js'), 'utf-8');
     expect(mapTilesJs).toContain('getProviderForTemplate');
-    expect(mapTilesJs).toContain('addAttribution');
-    expect(mapTilesJs).toContain('removeAttribution');
     expect(mapTilesJs).toContain('PASSIVE_TILE_CACHE_NAME');
+    expect(mapTilesJs).not.toContain('_syncFallbackAttribution');
+    expect(mapTilesJs).not.toContain('_clearFallbackAttributions');
+    expect(mapTilesJs).not.toContain('onFallbackSource');
   });
 
   it('6. vilkar.html, om.html, index.html og arter.html har påkravd kartlisens og kreditering', () => {
@@ -78,10 +79,13 @@ describe('Map & Service Worker offline resilience for Leaflet', () => {
     expect(mapJs).toContain('if (!downloadedAreasModalBackdrop || isDownloadingArea) return;');
   });
 
-  it('9. felt-layout.js og map.js kallar _clearFallbackAttributions ved forceRedraw / redraw så kreditering ikkje går tapt eller heng att', () => {
+  it('9. felt-layout.js og map.js oppdaterer synleg kreditering for aktivt lag ved modusbyte utan kryssleverandør-hooks', () => {
     const feltLayoutJs = fs.readFileSync(path.resolve(__dirname, '../../public/js/felt-layout.js'), 'utf-8');
-    expect(feltLayoutJs).toMatch(/_clearFallbackAttributions\(miniMap\)[\s\S]*?updateMiniMapBaseLayerUi\(resolvedName\)/);
-    expect(mapJs).toMatch(/_clearFallbackAttributions\(map\)[\s\S]*?activeBaseLayer\.redraw\(\)/);
+    expect(feltLayoutJs).toContain('updateMiniMapBaseLayerUi(resolvedName)');
+    expect(feltLayoutJs).not.toContain('onFallbackSource');
+    expect(feltLayoutJs).not.toContain('_clearFallbackAttributions');
+    expect(mapJs).toMatch(/updateMapAttribution\(activeBaseLayerName\);\s*activeBaseLayer\.redraw\(\)/);
+    expect(mapJs).not.toContain('_clearFallbackAttributions');
   });
 
   it('10. startOfflineAreaDownload() sjekkar abort før lagring og refreshSingleOfflineAreaTiles() blokkerer tile_cap og krev >= 95 % cacha før TTL-nullstilling', () => {
