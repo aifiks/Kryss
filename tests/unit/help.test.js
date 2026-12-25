@@ -331,4 +331,78 @@ describe('Fellestur-minimering i hjelp og stilsett', () => {
   });
 });
 
+describe('Snarvegar til hjelpeemne i help.html', () => {
+  it('brukar replaceState i staden for historikksteg ved klikk på snarvegar (både bokmål og nynorsk)', () => {
+    const scriptMatch = helpHtml.match(/<script>\s*(if \(typeof window\.__isNynorsk[\s\S]*?)<\/script>/);
+    const bodyMatch = helpHtml.match(/<body>([\s\S]*?)<script>\s*if \(typeof window\.__isNynorsk/);
+    expect(scriptMatch).toBeTruthy();
+    expect(bodyMatch).toBeTruthy();
+
+    const origReplace = window.history.replaceState;
+    const origPush = window.history.pushState;
+
+    try {
+      for (const isNn of [false, true]) {
+        const replaced = [];
+        const pushed = [];
+        window.history.replaceState = (_state, _title, url) => {
+          replaced.push(url);
+        };
+        window.history.pushState = (_state, _title, url) => {
+          pushed.push(url);
+        };
+
+        window.__isNynorsk = () => isNn;
+        document.body.innerHTML = bodyMatch[1];
+
+        const runInline = new Function(scriptMatch[1]);
+        runInline();
+
+        const tocLink = document.querySelector('.toc-list a[href="#kart"]');
+        const kartHeading = document.getElementById('kart');
+        const inlineLink = document.querySelector('.card a[href="#offline-omrade"]');
+        const offlineHeading = document.getElementById('offline-omrade');
+        const backLink = document.querySelector('a.back-link');
+
+        expect(tocLink).toBeTruthy();
+        expect(kartHeading).toBeTruthy();
+        expect(inlineLink).toBeTruthy();
+        expect(offlineHeading).toBeTruthy();
+        expect(backLink).toBeTruthy();
+
+        let kartScrolled = 0;
+        let offlineScrolled = 0;
+        kartHeading.scrollIntoView = () => {
+          kartScrolled += 1;
+        };
+        offlineHeading.scrollIntoView = () => {
+          offlineScrolled += 1;
+        };
+
+        const ev1 = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+        tocLink.dispatchEvent(ev1);
+        expect(ev1.defaultPrevented).toBe(true);
+        expect(kartScrolled).toBe(1);
+
+        const ev2 = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+        inlineLink.dispatchEvent(ev2);
+        expect(ev2.defaultPrevented).toBe(true);
+        expect(offlineScrolled).toBe(1);
+
+        expect(replaced).toEqual(['#kart', '#offline-omrade']);
+        expect(pushed).toEqual([]);
+
+        const evBack = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+        backLink.dispatchEvent(evBack);
+        expect(evBack.defaultPrevented).toBe(false);
+      }
+    } finally {
+      window.history.replaceState = origReplace;
+      window.history.pushState = origPush;
+      delete window.__isNynorsk;
+    }
+  });
+});
+
+
 

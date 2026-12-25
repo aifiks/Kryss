@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.43.1] - 2026-12-25
+### Retta
+- **Hjelpesida:** Snarvegar til hjelpeemne legg ikkje lenger nye steg i nettlesarhistorikken, slik at eitt trykk på «Attende» går rett attende til rapporteringsskjermen.
+
 ## [0.43.0] - 2026-12-25
 ### Lagt til
 - **Mellombels felt-cache med 180-dagars nedteljing og oppfrisking:** Lagra offline-kartområde viser kor mange dagar som er att før utløp, har eigen oppfriskingsknapp når du er på nett og eit diskret varsel i topplinja når eitt eller fleire kartområde har utløpte kartfliser.

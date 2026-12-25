@@ -112,6 +112,7 @@
         margin: 16px 0 8px;
         color: var(--muted);
         font-weight: 500;
+        scroll-margin-top: 68px;
       }
 
       p {
@@ -1906,9 +1907,49 @@
         });
       });
 
-      // Leseframdrift, aktiv seksjonsindikator og «Til toppen» / «Til botnen».
+      // Leseframdrift, aktiv seksjonsindikator, interne snarvegar og «Til toppen» / «Til botnen».
       (function initHelpNavigation() {
         var erNn = typeof window.__isNynorsk === 'function' && window.__isNynorsk();
+        var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var scrollBehavior = reduceMotion ? 'auto' : 'smooth';
+        var planlegg = null;
+
+        // Snarvegar til hjelpeemne (#anker) skal ikkje leggja nye steg i
+        // nettlesarhistorikken, slik at eitt trykk på «Attende» går rett ut att.
+        var helpCard = document.querySelector('.card');
+        if (helpCard) {
+          helpCard.addEventListener('click', function (ev) {
+            if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) {
+              return;
+            }
+            var lenkje = ev.target && ev.target.closest ? ev.target.closest('a[href^="#"]') : null;
+            if (!lenkje) return;
+            var href = lenkje.getAttribute('href') || '';
+            var rawId = href.slice(1);
+            if (!rawId) return;
+            var id = rawId;
+            try {
+              id = decodeURIComponent(rawId);
+            } catch (_err) {
+              id = rawId;
+            }
+            var mal = document.getElementById(id);
+            if (!mal) return;
+            ev.preventDefault();
+            if (typeof mal.scrollIntoView === 'function') {
+              mal.scrollIntoView({ behavior: scrollBehavior, block: 'start' });
+            }
+            if (window.history && typeof window.history.replaceState === 'function') {
+              try {
+                window.history.replaceState(window.history.state, '', '#' + rawId);
+              } catch (_err) {}
+            }
+            if (typeof planlegg === 'function') {
+              planlegg();
+            }
+          });
+        }
+
         var progressFill = document.getElementById('help-progress-fill');
         var navBtn = document.getElementById('help-nav-indicator');
         var navStep = document.getElementById('help-nav-step');
@@ -1930,8 +1971,6 @@
         navBtn.setAttribute('aria-label', erNn ? 'Hopp til innhaldslista' : 'Hopp til innholdslisten');
 
         var headings = Array.prototype.slice.call(document.querySelectorAll('.card h2[id]'));
-        var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        var scrollBehavior = reduceMotion ? 'auto' : 'smooth';
 
         function oppdater() {
           var scrollY = window.scrollY || window.pageYOffset || 0;
@@ -1990,6 +2029,7 @@
             oppdater();
           });
         }
+        planlegg = planleggOppdatering;
         window.addEventListener('scroll', planleggOppdatering, { passive: true });
         window.addEventListener('resize', planleggOppdatering, { passive: true });
         oppdater();
