@@ -186,6 +186,30 @@
 
         <div class="version">
           <div class="version-header">
+            <span class="version-number">0.43.3</span>
+            <span class="version-date">2026-12-25</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li><strong>AO-lokalitetssøk utanfor dekningsområdet:</strong> Klampa kartutsnitt til Artsobservasjoner.no sine gyldige koordinatgrenser (-13..35° aust, 53..85° nord) og handterte HTTP 400 frå ByBoundingBox reint, slik at panorering utanfor Noreg ikkje lenger utløyser 400-feil.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
+            <span class="version-number">0.43.2</span>
+            <span class="version-date">2026-12-25</span>
+          </div>
+          <div class="section-title">Retta</div>
+          <ul class="changes">
+            <li><strong>Offline-kart og synkronisering:</strong> Synkronisering respekterer no flisgrenser, lagringskvote og avbryting, stoppar umiddelbart ved 429/403/503/504-feil og kvoteoverskriding, og fornyar ikkje 180-dagars TTL utan at kartflisene faktisk blir oppdaterte utan feil.</li>
+            <li><strong>Flistak-visning og kartkreditering:</strong> Vist dimensjonar, areal, flistal, MB-anslag og tydeleg varsel når 800-flistaket eller 250 km²-grensa slår inn under områdeval, og sikra at minikartet og hovudkartet alltid oppdaterer kartkrediteringa rett ved modusbyte.</li>
+            <li><strong>Passiv kartcache, avbrot og felt-tryggleik:</strong> Stramma opp passiv panorerings-cache i Service Worker (unngår duplikat mot feltområde, trygg FIFO-trimming med lås), hindra lagring av avbrotne område, verna overlappande kartfliser ved sletting i offline-modus og sikra skarp framdriftslinje over område-vindauget.</li>
+          </ul>
+        </div>
+
+        <div class="version">
+          <div class="version-header">
             <span class="version-number">0.43.1</span>
             <span class="version-date">2026-12-25</span>
           </div>

@@ -1616,6 +1616,8 @@ export default {
   'map.offline.quota_low': 'Det er for lite ledig lagringsplass i nettleseren til å lagre dette kartområdet (trenger ca. {needMb} MB, ledig ca. {availMb} MB). Slett et eldre område eller frigjør lagringsplass.',
   'map.offline.error_quota': 'Lagringskvoten i nettleseren ble full under nedlasting ({cached} av {total} kartfliser lagret). Slett eldre områder for å frigjøre plass.',
   'map.offline.error_rate_limit': 'Kartverket begrenset eller avviste forespørslene (HTTP {status}). Nedlastingen ble stoppet for å skåne tjenesten ({cached} av {total} kartfliser lagret). Vent litt og prøv igjen senere.',
+  'map.offline.error_service_unavailable': 'Kartverket svarer midlertidig med tjenestefeil eller tidsavbrudd (HTTP {status}). Nedlastingen ble stoppet for å skåne tjenesten ({cached} av {total} kartfliser lagret). Prøv igjen senere.',
+  'map.offline.refresh_over_tile_cap': 'Dette området inneholder flere enn {max} kartfliser og kan ikke oppdateres som ett område. Slett området og opprett et mindre utsnitt.',
   'map.offline.error_network': '{failed} av {total} kartfliser kunne ikke lastes ned på grunn av nettverksfeil. Sjekk dekningen og prøv å oppdatere området senere.',
   'map.expired_banner_text': '{n} utløpt offline-kart',
   'map.expired_banner_plural': '{n} utløpte offline-kart',

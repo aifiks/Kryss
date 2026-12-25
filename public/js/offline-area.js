@@ -347,8 +347,9 @@ function isAbortError(err, signal) {
  *   cached: number,
  *   failed: number,
  *   aborted: boolean,
- *   stopReason: 'aborted'|'rate_limit'|'forbidden'|'quota'|null,
+ *   stopReason: 'aborted'|'rate_limit'|'forbidden'|'service_unavailable'|'quota'|null,
  *   rateLimited: boolean,
+ *   serviceUnavailable: boolean,
  *   quotaExceeded: boolean,
  *   failedStatus: number|null,
  * }>}
@@ -366,6 +367,7 @@ export async function downloadTilesInBatches(tiles, options = {}) {
       aborted: false,
       stopReason: null,
       rateLimited: false,
+      serviceUnavailable: false,
       quotaExceeded: false,
       failedStatus: null,
     };
@@ -379,6 +381,7 @@ export async function downloadTilesInBatches(tiles, options = {}) {
       aborted: true,
       stopReason: 'aborted',
       rateLimited: false,
+      serviceUnavailable: false,
       quotaExceeded: false,
       failedStatus: null,
     };
@@ -406,6 +409,10 @@ export async function downloadTilesInBatches(tiles, options = {}) {
     typeof options.circuitBreakerThreshold === 'number' && options.circuitBreakerThreshold >= 1
       ? Math.floor(options.circuitBreakerThreshold)
       : 2;
+  const serviceErrorBreakerThreshold =
+    typeof options.serviceErrorBreakerThreshold === 'number' && options.serviceErrorBreakerThreshold >= 1
+      ? Math.floor(options.serviceErrorBreakerThreshold)
+      : 5;
   const forceRefresh = Boolean(options.forceRefresh);
   const sleepFn = typeof options.sleepFn === 'function' ? options.sleepFn : defaultAbortableSleep;
 
@@ -439,10 +446,12 @@ export async function downloadTilesInBatches(tiles, options = {}) {
   let aborted = false;
   let stopReason = null;
   let rateLimited = false;
+  let serviceUnavailable = false;
   let quotaExceeded = false;
   let failedStatus = null;
   let rateLimitHits = 0;
   let forbiddenHits = 0;
+  let serviceErrorHits = 0;
 
   const shouldStop = () => Boolean(stopReason || (signal && signal.aborted));
 
@@ -566,12 +575,22 @@ export async function downloadTilesInBatches(tiles, options = {}) {
               return;
             }
 
-            if (status === 429 || status === 503) {
+            if (status === 429 || status === 503 || status === 504) {
               if (status === 429) {
                 rateLimitHits += 1;
                 if (rateLimitHits >= circuitBreakerThreshold) {
                   rateLimited = true;
                   stopReason = 'rate_limit';
+                  failed += 1;
+                  counted = true;
+                  return;
+                }
+              } else {
+                // Circuit-breaker for gjentekne mellombels tenestefeil / tidsavbrot (503/504)
+                serviceErrorHits += 1;
+                if (serviceErrorHits >= serviceErrorBreakerThreshold) {
+                  serviceUnavailable = true;
+                  stopReason = 'service_unavailable';
                   failed += 1;
                   counted = true;
                   return;
@@ -651,6 +670,7 @@ export async function downloadTilesInBatches(tiles, options = {}) {
     aborted,
     stopReason,
     rateLimited,
+    serviceUnavailable,
     quotaExceeded,
     failedStatus,
   };

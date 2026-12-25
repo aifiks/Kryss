@@ -21,6 +21,7 @@ import { logPageView, loadActivities, fetchAoSites, ensureAoPrivateSites, getCac
 // main.js, hver gang storage.js får en ny eksport main.js begynner å bruke.
 import { loadObservations, saveObservations, loadAoSearchRadius, saveAoSearchRadius, loadLocationSortMode, saveLocationSortMode, loadAoDirectAutoClear, saveAoDirectAutoClear, saveLastKnownPosition, loadLastKnownPosition, saveCurrentPlace, loadCurrentPlace, clearCurrentPlace, isCurrentPlaceCleared, activityDisplayName, speciesDisplayName, isNynorsk, lesArbeidslisteForOverforing, loadAllowUnknownCount, leggTilMedobservatorer, loadActivityPills, saveActivityPills } from './storage.js';
 import { setStatus, setLocationStatus, showToast, showOfflineNotAvailableDialog, showNoticeDialog, showConfirmDialog, showChoiceDialog, initAndroidExitConfirm, haversine, MODE_SPLASH_DURATION_MS } from './ui.js';
+import { tilpassHeader } from './header-plass.js';
 import { t, applyTranslations } from './i18n.js';
 import { DEFAULT_MAP_CENTER, setAoSiteSuggestions, initLocation, openMap, openMapPage, updateCreateSiteBtnVisibility, initCreateSite } from './location.js';
 // Versjonert import: observations.js sitt eget innhold (ikke bare hvilke
@@ -587,6 +588,11 @@ async function oppdaterAoMeldingBadge() {
 
 const EXPIRED_MAP_ALERT_DISMISS_KEY = 'kryss_expired_map_alert_dismissed';
 
+function oppdaterHeaderPlass() {
+  const appHeader = document.querySelector('.app-header');
+  if (appHeader) tilpassHeader(appHeader);
+}
+
 /**
  * Sjekkar om nokon nedlasta offline-kart har passert 180-dagars TTL når me er
  * på nett. Ryddar berre utløpte kartfliser når eininga er online (aldri i felt
@@ -599,17 +605,23 @@ async function oppdaterUtloptKartVarsel({ runCleanup = false } = {}) {
   const dismissBtn = document.getElementById('offline-expired-dismiss');
   if (!wrap || !link || !badge) return;
 
+  const setHidden = (nextHidden) => {
+    const changed = wrap.hidden !== nextHidden;
+    wrap.hidden = nextHidden;
+    if (changed) oppdaterHeaderPlass();
+  };
+
   if (dismissBtn && !dismissBtn.dataset.bound) {
     dismissBtn.dataset.bound = '1';
     dismissBtn.addEventListener('click', () => {
       try { sessionStorage.setItem(EXPIRED_MAP_ALERT_DISMISS_KEY, '1'); } catch (_) {}
-      wrap.hidden = true;
+      setHidden(true);
     });
   }
 
   const isOnline = !isOfflineMode() && (typeof navigator === 'undefined' || navigator.onLine !== false);
   if (!isOnline) {
-    wrap.hidden = true;
+    setHidden(true);
     return;
   }
 
@@ -624,7 +636,7 @@ async function oppdaterUtloptKartVarsel({ runCleanup = false } = {}) {
     }
     const expired = await getExpiredOfflineAreas();
     if (!expired.length || dismissed) {
-      wrap.hidden = true;
+      setHidden(true);
       return;
     }
     const count = expired.length;
@@ -634,9 +646,9 @@ async function oppdaterUtloptKartVarsel({ runCleanup = false } = {}) {
       : t('header.expired_maps_aria', { n: count });
     link.setAttribute('aria-label', label);
     link.title = label;
-    wrap.hidden = false;
+    setHidden(false);
   } catch (_) {
-    wrap.hidden = true;
+    setHidden(true);
   }
 }
 
@@ -2782,6 +2794,7 @@ window.addEventListener('pageshow', (e) => {
     }
   }
   updateFellesturBanner();
+  oppdaterUtloptKartVarsel();
   feltApi?.syncAll?.();
   syncNetworkModeToServiceWorker(getNetworkMode()).catch(() => {});
 });
@@ -2790,6 +2803,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
     renderAoDirectVisibility();
     updateFellesturBanner();
+    oppdaterUtloptKartVarsel();
     feltApi?.syncAll?.();
   }
 });

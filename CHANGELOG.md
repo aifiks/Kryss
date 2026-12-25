@@ -1,5 +1,15 @@
 # Endringslogg – Kryss
 
+## [0.43.3] - 2026-12-25
+### Retta
+- **AO-lokalitetssøk utanfor dekningsområdet:** Klampa kartutsnitt til Artsobservasjoner.no sine gyldige koordinatgrenser (-13..35° aust, 53..85° nord) og handterte HTTP 400 frå ByBoundingBox reint, slik at panorering utanfor Noreg ikkje lenger utløyser 400-feil.
+
+## [0.43.2] - 2026-12-25
+### Retta
+- **Offline-kart og synkronisering:** Synkronisering respekterer no flisgrenser, lagringskvote og avbryting, stoppar umiddelbart ved 429/403/503/504-feil og kvoteoverskriding, og fornyar ikkje 180-dagars TTL utan at kartflisene faktisk blir oppdaterte utan feil.
+- **Flistak-visning og kartkreditering:** Vist dimensjonar, areal, flistal, MB-anslag og tydeleg varsel når 800-flistaket eller 250 km²-grensa slår inn under områdeval, og sikra at minikartet og hovudkartet alltid oppdaterer kartkrediteringa rett ved modusbyte.
+- **Passiv kartcache, avbrot og felt-tryggleik:** Stramma opp passiv panorerings-cache i Service Worker (unngår duplikat mot feltområde, trygg FIFO-trimming med lås), hindra lagring av avbrotne område, verna overlappande kartfliser ved sletting i offline-modus og sikra skarp framdriftslinje over område-vindauget.
+
 ## [0.43.1] - 2026-12-25
 ### Retta
 - **Hjelpesida:** Snarvegar til hjelpeemne legg ikkje lenger nye steg i nettlesarhistorikken, slik at eitt trykk på «Attende» går rett attende til rapporteringsskjermen.

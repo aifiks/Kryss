@@ -65,4 +65,39 @@ describe('Map & Service Worker offline resilience for Leaflet', () => {
   it('7. refreshSingleOfflineAreaTiles lukkar «Nedlasta område»-vindauget med ein gong så toppvisaren og Avbryt-knappen blir skarpe', () => {
     expect(mapJs).toMatch(/async function refreshSingleOfflineAreaTiles\(area\)\s*\{[\s\S]*?closeDownloadedAreasModal\(\);[\s\S]*?setTileDownloadProgressVisible\(true/);
   });
+
+  it('8. map.html viser #offline-area-panel med flistal/flistak-varsel, legg #map-top-progress over modal-backdrop og har rydda daud kode', () => {
+    expect(mapHtml).toContain('id="offline-area-panel"');
+    expect(mapHtml).toContain('id="offline-area-dims"');
+    expect(mapHtml).toContain('id="offline-area-limit-msg"');
+    expect(mapHtml).toMatch(/\.map-top-progress\s*\{[^}]*z-index:\s*3600;/s);
+    expect(mapHtml).not.toContain('id="map-clear-offline-confirm-modal"');
+    expect(mapHtml).not.toContain('.tile-download-progress {');
+    expect(mapJs).not.toContain("getElementById('tile-download-progress')");
+    expect(mapJs).not.toContain("getElementById('map-sync-offline-btn')");
+    expect(mapJs).toContain('if (!downloadedAreasModalBackdrop || isDownloadingArea) return;');
+  });
+
+  it('9. felt-layout.js og map.js kallar _clearFallbackAttributions ved forceRedraw / redraw så kreditering ikkje går tapt eller heng att', () => {
+    const feltLayoutJs = fs.readFileSync(path.resolve(__dirname, '../../public/js/felt-layout.js'), 'utf-8');
+    expect(feltLayoutJs).toMatch(/_clearFallbackAttributions\(miniMap\)[\s\S]*?updateMiniMapBaseLayerUi\(resolvedName\)/);
+    expect(mapJs).toMatch(/_clearFallbackAttributions\(map\)[\s\S]*?activeBaseLayer\.redraw\(\)/);
+  });
+
+  it('10. startOfflineAreaDownload() sjekkar abort før lagring og refreshSingleOfflineAreaTiles() blokkerer tile_cap og krev >= 95 % cacha før TTL-nullstilling', () => {
+    expect(mapJs).toContain('fetchAoSitesByBounds(targetBounds, false, signal ? { signal } : {})');
+    expect(mapJs).toMatch(/if \(signal\?\.aborted \|\| tileResult\?\.aborted\)[\s\S]*?return;[\s\S]*?saveOfflineAreaLocations\(/);
+    expect(mapJs).toContain("if (limits.reason === 'tile_cap')");
+    expect(mapJs).toContain("t('map.offline.refresh_over_tile_cap'");
+    expect(mapJs).toContain('Math.ceil(result.total * 0.95)');
+  });
+
+  it('11. main.js oppdaterer #offline-expired-alert på pageshow og visibilitychange og kallar tilpassHeader ved asynkron synlegheitsendring', () => {
+    const mainJs = fs.readFileSync(path.resolve(__dirname, '../../public/js/main.js'), 'utf-8');
+    expect(mainJs).toContain("import { tilpassHeader } from './header-plass.js';");
+    expect(mainJs).toContain('oppdaterHeaderPlass();');
+    expect(mainJs).toMatch(/window\.addEventListener\('pageshow'[\s\S]*?oppdaterUtloptKartVarsel\(\)/);
+    expect(mainJs).toMatch(/document\.addEventListener\('visibilitychange'[\s\S]*?oppdaterUtloptKartVarsel\(\)/);
+  });
 });
+

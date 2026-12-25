@@ -2,7 +2,7 @@
  * Service Worker for Kryss (PWA app-shell og kartflis-cache).
  */
 
-const CACHE_NAME = 'kryss-v539';
+const CACHE_NAME = 'kryss-v540';
 const MAP_TILE_CACHE_NAME = 'kryss-kartverket-tiles-v1';
 const PASSIVE_TILE_CACHE_NAME = 'kryss-passive-tiles-v1';
 const PASSIVE_TILE_CACHE_MAX_ENTRIES = 400;
@@ -451,37 +451,53 @@ if (err.code === 22 || err.code === 1014) return true;
 return /quota/i.test(String(err.message || ''));
 }
 
+let passiveTrimPromise = null;
+let passiveTrimReschedule = false;
+
 /**
- * Hald passiv kartflis-cache innanfor LRU-grensa (maks 400 fliser) ved å sletta
- * dei eldste oppføringane først. Rører aldri nedlasta feltområde i MAP_TILE_CACHE_NAME.
+ * Hald passiv kartflis-cache innanfor maksgrensa (400 fliser, FIFO) ved å sletta
+ * dei eldste oppføringane først. Serialisert med ein enkel in-flight-lås slik at
+ * parallelle kartfliskall ikkje køyrer mange samtidige keys()/delete()-løp mot same cache.
+ * Rører aldri nedlasta feltområde i MAP_TILE_CACHE_NAME.
  */
 async function trimPassiveTileCache(passiveCache, maxEntries = PASSIVE_TILE_CACHE_MAX_ENTRIES) {
 if (!passiveCache || typeof passiveCache.keys !== 'function' || typeof passiveCache.delete !== 'function') {
 return 0;
 }
+if (passiveTrimPromise) {
+passiveTrimReschedule = true;
+return passiveTrimPromise;
+}
+passiveTrimPromise = (async () => {
+let totalDeleted = 0;
 try {
+do {
+passiveTrimReschedule = false;
 const keys = await passiveCache.keys();
-if (!Array.isArray(keys) || keys.length <= maxEntries) return 0;
+if (!Array.isArray(keys) || keys.length <= maxEntries) continue;
 const excess = keys.slice(0, keys.length - maxEntries);
 await Promise.all(excess.map((req) => passiveCache.delete(req).catch(() => false)));
-return excess.length;
+totalDeleted += excess.length;
+} while (passiveTrimReschedule);
+return totalDeleted;
 } catch {
-return 0;
+return totalDeleted;
+} finally {
+passiveTrimPromise = null;
+passiveTrimReschedule = false;
 }
+})();
+return passiveTrimPromise;
 }
 
 /**
- * Lagre ei passivt cacha panoreringsflis i PASSIVE_TILE_CACHE_NAME med LRU-grense
+ * Lagre ei passivt cacha panoreringsflis i PASSIVE_TILE_CACHE_NAME med FIFO-grense
  * og rein handtering av QuotaExceededError (ryddar eldste halvpart og prøver éin gong til).
  */
 async function storeInPassiveTileCache(passiveCache, url, response) {
 if (!passiveCache || typeof passiveCache.put !== 'function' || !response) return false;
 const clone = () => (typeof response.clone === 'function' ? response.clone() : response);
 try {
-// Slett eventuell eksisterande oppføring først slik at ny put hamnar sist i LRU-rekkjefølgja
-if (typeof passiveCache.delete === 'function') {
-await passiveCache.delete(url).catch(() => {});
-}
 await passiveCache.put(url, clone());
 await trimPassiveTileCache(passiveCache, PASSIVE_TILE_CACHE_MAX_ENTRIES);
 return true;
@@ -505,7 +521,8 @@ return false;
 
 /**
  * Slå opp kartflis i aktivt nedlasta feltområde først, deretter i passiv panorerings-cache.
- * Ved treff i passiv cache blir oppføringa flytta bakarst i LRU-køa.
+ * Passiv cache trimmar reint etter innsetjingsrekkjefølgje (FIFO) utan delete+put på lesetreff,
+ * slik at ei flis aldri kan gå tapt dersom Service Worker stoppar midt i eit oppslag.
  */
 async function matchTileCaches(fieldCache, passiveCache, url) {
 if (fieldCache && typeof fieldCache.match === 'function') {
@@ -520,10 +537,6 @@ if (passiveCache && typeof passiveCache.match === 'function') {
 try {
 const passiveHit = await passiveCache.match(url);
 if (passiveHit) {
-if (typeof passiveCache.delete === 'function' && typeof passiveCache.put === 'function' && typeof passiveHit.clone === 'function') {
-const refreshed = passiveHit.clone();
-passiveCache.delete(url).then(() => passiveCache.put(url, refreshed)).catch(() => {});
-}
 return passiveHit;
 }
 } catch {
@@ -592,11 +605,22 @@ statusText: 'Tile Network Timeout',
 }
 
 // 3. Online-modus (Network-First): Hent ferskaste flis frå nettverket først,
-// og lagre passivt i eigen LRU-avgrensa cache (maks 400 fliser).
+// og lagre passivt i eigen avgrensa cache (maks 400 fliser) — men ikkje dupliser
+// fliser som allereie ligg i nedlasta feltområde (kryss-kartverket-tiles-v1).
 try {
 const netResponse = await fetchWithTimeout(request, undefined, TILE_FETCH_TIMEOUT_MS);
 if (netResponse && (netResponse.ok || netResponse.type === 'opaque')) {
+let alreadyInFieldCache = false;
+if (fieldCache && typeof fieldCache.match === 'function') {
+try {
+alreadyInFieldCache = Boolean(await fieldCache.match(request.url));
+} catch {
+alreadyInFieldCache = false;
+}
+}
+if (!alreadyInFieldCache) {
 await storeInPassiveTileCache(passiveCache, request.url, netResponse);
+}
 }
 return netResponse;
 } catch (err) {

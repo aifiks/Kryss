@@ -1399,7 +1399,9 @@
       }
 
       if (syncOfflineBtn) {
+        let syncAbortController = null;
         syncOfflineBtn.addEventListener('click', async () => {
+          syncAbortController = typeof AbortController === 'function' ? new AbortController() : null;
           syncOfflineBtn.disabled = true;
           if (clearOfflineBtn) clearOfflineBtn.disabled = true;
           if (storageStatusEl) storageStatusEl.style.display = 'none';
@@ -1415,6 +1417,7 @@
               ensureTokens: ensureAoTokens,
               getShowOthersPrivate: shouldShowOthersPrivateSites,
               getPrivateSitesCache: getCachedPrivateSites,
+              signal: syncAbortController?.signal,
               onProgress: ({ areaIndex, totalAreas, phase, completedTiles, totalTiles }) => {
                 if (!syncProgressEl) return;
                 if (phase === 'locations') {
@@ -1427,7 +1430,30 @@
 
             await refreshOfflineStorageStats();
 
-            if (summary.syncedAreas === 0) {
+            if (summary.quotaExceeded) {
+              showOfflineStorageStatus(
+                t('map.offline.error_quota', { cached: summary.totalTilesCached, total: summary.totalTilesCached }),
+                true,
+              );
+            } else if (summary.rateLimited) {
+              showOfflineStorageStatus(
+                t('map.offline.error_rate_limit', {
+                  status: summary.failedStatus || '429',
+                  cached: summary.totalTilesCached,
+                  total: summary.totalTilesCached,
+                }),
+                true,
+              );
+            } else if (summary.serviceUnavailable) {
+              showOfflineStorageStatus(
+                t('map.offline.error_service_unavailable', {
+                  status: summary.failedStatus || '503',
+                  cached: summary.totalTilesCached,
+                  total: summary.totalTilesCached,
+                }),
+                true,
+              );
+            } else if (summary.syncedAreas === 0) {
               showOfflineStorageStatus(t('settings.storage.sync_none'), false);
             } else {
               const ord = summary.syncedAreas === 1 ? t('settings.storage.area_word_singular') : t('settings.storage.area_word_plural');
@@ -1439,6 +1465,7 @@
           } catch (err) {
             showOfflineStorageStatus(t('settings.storage.sync_error', { msg: err.message || t('location.create_unknown_error') }), true);
           } finally {
+            syncAbortController = null;
             if (syncProgressEl) syncProgressEl.style.display = 'none';
             syncOfflineBtn.disabled = false;
             if (clearOfflineBtn) clearOfflineBtn.disabled = false;

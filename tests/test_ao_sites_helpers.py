@@ -598,3 +598,86 @@ def test_fetch_private_site_ids_network_error_triggers_cooldown(monkeypatch):
     finally:
         api_handlers._reset_get_sites_geojson_cooldown()
 
+
+# --- _clamp_ao_bbox og _fetch_public_sites HTTP 400 ---
+
+def test_clamp_ao_bbox_skips_outside_and_clamps_partial():
+    """Utsnitt utanfor AO3 sine grenser (-13..35, 53..85) returnerer None; overlapp blir klampa."""
+    from src.api_handlers import _clamp_ao_bbox
+
+    # Heilt aust for 35°E (Russland/Barentshavet — gav tidlegare 400 Bad Request)
+    assert _clamp_ao_bbox({'min_x': 35.162189, 'max_x': 35.326092, 'min_y': 70.774417, 'max_y': 70.828316}) is None
+    assert _clamp_ao_bbox({'min_x': 45.197784, 'max_x': 45.329560, 'min_y': 65.829807, 'max_y': 65.883706}) is None
+    # Sør for 53°N
+    assert _clamp_ao_bbox({'min_x': 10.0, 'max_x': 11.0, 'min_y': 50.0, 'max_y': 52.5}) is None
+
+    # Delvis overlapp over austgrensa (35°E) blir klampa til 35.0
+    clamped = _clamp_ao_bbox({'min_x': 34.8, 'max_x': 35.3, 'min_y': 70.0, 'max_y': 70.2})
+    assert clamped == {'min_x': 34.8, 'max_x': 35.0, 'min_y': 70.0, 'max_y': 70.2}
+
+
+def test_fetch_public_sites_outside_ao_bounds_makes_no_http_call(monkeypatch, caplog):
+    """Utsnitt utanfor AO3 sitt dekningsområde gir tom liste utan HTTP-kall eller ERROR-logg."""
+    import logging
+    from src import api_handlers
+
+    calls = []
+    monkeypatch.setattr(
+        api_handlers,
+        '_fetch_public_sites_once',
+        lambda bbox, base_url: calls.append(bbox) or [],
+    )
+
+    with caplog.at_level(logging.ERROR, logger='kryss'):
+        sites, _, _, _ = api_handlers.handle_ao_sites_search(
+            north='70.828316', south='70.774417', east='35.326092', west='35.162189',
+        )
+
+    assert sites == []
+    assert calls == []
+    assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
+
+
+def test_fetch_public_sites_splits_on_400_too_large_and_returns_empty_on_other_400(monkeypatch, caplog):
+    """HTTP 400 for stort utsnitt deler i 4; annan 400 gir tom liste utan ERROR-logg."""
+    import logging
+    import httpx
+    from src import api_handlers
+
+    req = httpx.Request('GET', 'https://mobil.artsobservasjoner.no/core/Sites/ByBoundingBox')
+    seen_too_large = []
+
+    def fake_once_too_large(bbox, base_url):
+        seen_too_large.append(bbox)
+        if len(seen_too_large) == 1:
+            resp = httpx.Response(400, text='Bounding box is too large', request=req)
+            raise httpx.HTTPStatusError('400', request=req, response=resp)
+        return [{'id': len(seen_too_large), 'name': f'Stad {len(seen_too_large)}'}]
+
+    monkeypatch.setattr(api_handlers, '_fetch_public_sites_once', fake_once_too_large)
+    res = api_handlers._fetch_public_sites(
+        {'min_x': 5.0, 'max_x': 6.0, 'min_y': 60.0, 'max_y': 61.0},
+        'https://mobil.artsobservasjoner.no',
+    )
+    assert len(seen_too_large) == 5  # 1 feila + 4 kvadrantar
+    assert len(res) == 4
+
+    # Annan valideringsfeil (400 utan "too large") skal ikkje dela og ikkje logga ERROR
+    seen_other = []
+
+    def fake_once_validation_400(bbox, base_url):
+        seen_other.append(bbox)
+        resp = httpx.Response(400, text='{"errors":{"MinX":["invalid"]}}', request=req)
+        raise httpx.HTTPStatusError('400', request=req, response=resp)
+
+    monkeypatch.setattr(api_handlers, '_fetch_public_sites_once', fake_once_validation_400)
+    with caplog.at_level(logging.ERROR, logger='kryss'):
+        res_other = api_handlers._fetch_public_sites(
+            {'min_x': 5.0, 'max_x': 5.1, 'min_y': 60.0, 'max_y': 60.1},
+            'https://mobil.artsobservasjoner.no',
+        )
+    assert len(seen_other) == 1
+    assert res_other == []
+    assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
+
+

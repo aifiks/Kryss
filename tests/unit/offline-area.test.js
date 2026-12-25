@@ -608,5 +608,108 @@ describe('dynamic viewport location fetching (20x20 km rule & 10x10 km cap)', ()
   });
 });
 
+describe('downloadTilesInBatches circuit-breaker for HTTP 503 og 504', () => {
+  it('stoppar med serviceUnavailable etter 5 HTTP 503-svar utan å hamra resten av flisene', async () => {
+    const mockCache = { match: vi.fn(async () => undefined), put: vi.fn(async () => {}) };
+    const mockCacheStorage = { open: vi.fn(async () => mockCache) };
+    const tiles = Array.from({ length: 20 }, (_, idx) => ({
+      x: 100 + idx,
+      y: 200,
+      z: 15,
+      url: `https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/15/200/${100 + idx}.png`,
+    }));
+
+    const mockFetch = vi.fn(async () => ({
+      ok: false,
+      status: 503,
+      headers: { get: () => null },
+    }));
+
+    const summary = await downloadTilesInBatches(tiles, {
+      batchDelayMs: 0,
+      maxRetries: 1,
+      baseBackoffMs: 1,
+      serviceErrorBreakerThreshold: 5,
+      cacheStorage: mockCacheStorage,
+      fetchFn: mockFetch,
+    });
+
+    expect(summary.serviceUnavailable).toBe(true);
+    expect(summary.stopReason).toBe('service_unavailable');
+    expect(summary.failedStatus).toBe(503);
+    expect(summary.cached).toBe(0);
+    expect(mockFetch.mock.calls.length).toBeLessThan(20);
+  });
+
+  it('stoppar med serviceUnavailable etter 5 HTTP 504-svar (gateway timeout)', async () => {
+    const mockCache = { match: vi.fn(async () => undefined), put: vi.fn(async () => {}) };
+    const mockCacheStorage = { open: vi.fn(async () => mockCache) };
+    const tiles = Array.from({ length: 20 }, (_, idx) => ({
+      x: 200 + idx,
+      y: 300,
+      z: 15,
+      url: `https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/15/300/${200 + idx}.png`,
+    }));
+
+    const mockFetch = vi.fn(async () => ({
+      ok: false,
+      status: 504,
+      headers: { get: () => null },
+    }));
+
+    const summary = await downloadTilesInBatches(tiles, {
+      batchDelayMs: 0,
+      maxRetries: 1,
+      baseBackoffMs: 1,
+      serviceErrorBreakerThreshold: 5,
+      cacheStorage: mockCacheStorage,
+      fetchFn: mockFetch,
+    });
+
+    expect(summary.serviceUnavailable).toBe(true);
+    expect(summary.stopReason).toBe('service_unavailable');
+    expect(summary.failedStatus).toBe(504);
+    expect(summary.cached).toBe(0);
+    expect(mockFetch.mock.calls.length).toBeLessThan(20);
+  });
+
+  it('prøver på nytt ved einskildståande HTTP 503 og fullfører når tenesta svarar att', async () => {
+    const mockCache = { match: vi.fn(async () => undefined), put: vi.fn(async () => {}) };
+    const mockCacheStorage = { open: vi.fn(async () => mockCache) };
+    const tiles = [
+      {
+        x: 526,
+        y: 298,
+        z: 10,
+        url: 'https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/10/298/526.png',
+      },
+    ];
+
+    let attempt = 0;
+    const mockFetch = vi.fn(async (url) => {
+      attempt += 1;
+      if (attempt === 1) {
+        return { ok: false, status: 503, headers: { get: () => null } };
+      }
+      return { ok: true, status: 200, url, clone() { return { ...this }; } };
+    });
+
+    const summary = await downloadTilesInBatches(tiles, {
+      batchDelayMs: 0,
+      maxRetries: 2,
+      baseBackoffMs: 1,
+      serviceErrorBreakerThreshold: 5,
+      cacheStorage: mockCacheStorage,
+      fetchFn: mockFetch,
+    });
+
+    expect(summary.serviceUnavailable).toBe(false);
+    expect(summary.stopReason).toBeNull();
+    expect(summary.cached).toBe(1);
+    expect(summary.failed).toBe(0);
+  });
+});
+
+
 
 

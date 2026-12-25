@@ -596,3 +596,68 @@ it('handterer QuotaExceededError i passiv kartcache reint utan å bryta kartvisi
   expect(resp.status).toBe(200);
   expect(await resp.text()).toBe('ok-flis');
 });
+
+it('dupliserer ikkje feltfliser frå kryss-kartverket-tiles-v1 inn i passiv cache i online-modus', async () => {
+  await syncNetworkModeToServiceWorker('online');
+  const tileUrl = 'https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/15/9512/16860.png';
+  const { context } = workerWithTimers(vi.fn(async () => new Response('fersk-flis', { status: 200 })));
+
+  const areaCache = await cachesMock.open(vm.runInContext('MAP_TILE_CACHE_NAME', context));
+  const passiveCache = await cachesMock.open(vm.runInContext('PASSIVE_TILE_CACHE_NAME', context));
+  await areaCache.put(tileUrl, new Response('nedlasta-feltflis', { status: 200 }));
+
+  const resp = await context.handleMapTileFetch(new Request(tileUrl));
+  expect(resp.status).toBe(200);
+  expect(await passiveCache.match(tileUrl)).toBeUndefined();
+});
+
+it('matchTileCaches slettar eller overskriv aldri ei passivt cacha flis ved lesetreff (trygg FIFO)', async () => {
+  const { context } = workerWithTimers(vi.fn());
+  const tileUrl = 'https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/15/9512/16861.png';
+  const deleteSpy = vi.fn();
+  const putSpy = vi.fn();
+  const fakePassiveCache = {
+    match: vi.fn(async () => new Response('passiv-ok', { status: 200 })),
+    delete: deleteSpy,
+    put: putSpy,
+  };
+
+  const hit = await context.matchTileCaches(null, fakePassiveCache, tileUrl);
+  expect(hit).toBeTruthy();
+  expect(await hit.text()).toBe('passiv-ok');
+  expect(deleteSpy).not.toHaveBeenCalled();
+  expect(putSpy).not.toHaveBeenCalled();
+});
+
+it('serialiserer parallelle kall til trimPassiveTileCache() så keys()/delete() ikkje køyrer i munnen på kvarandre', async () => {
+  const { context } = workerWithTimers(vi.fn());
+  let concurrentKeysCalls = 0;
+  let maxConcurrentKeysCalls = 0;
+  const entries = Array.from({ length: 10 }, (_, i) => ({ url: `https://cache.kartverket.no/t/${i}.png` }));
+
+  const fakePassiveCache = {
+    keys: vi.fn(async () => {
+      concurrentKeysCalls += 1;
+      maxConcurrentKeysCalls = Math.max(maxConcurrentKeysCalls, concurrentKeysCalls);
+      await new Promise((r) => setTimeout(r, 10));
+      concurrentKeysCalls -= 1;
+      return [...entries];
+    }),
+    delete: vi.fn(async (req) => {
+      const idx = entries.findIndex((e) => e.url === req.url);
+      if (idx >= 0) entries.splice(idx, 1);
+      return true;
+    }),
+  };
+
+  await Promise.all([
+    context.trimPassiveTileCache(fakePassiveCache, 4),
+    context.trimPassiveTileCache(fakePassiveCache, 4),
+    context.trimPassiveTileCache(fakePassiveCache, 4),
+    context.trimPassiveTileCache(fakePassiveCache, 4),
+  ]);
+
+  expect(maxConcurrentKeysCalls).toBe(1);
+  expect(entries).toHaveLength(4);
+});
+

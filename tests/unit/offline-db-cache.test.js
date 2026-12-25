@@ -15,6 +15,7 @@ import {
   cleanupExpiredAreaTilesIfOnline,
   getExpiredOfflineAreas,
   checkStorageQuotaForTiles,
+  syncOfflineAreas,
   MAP_TILE_CACHE_NAME,
 } from '../../public/js/offline-db.js';
 import { calculateTilesForBounds } from '../../public/js/offline-area.js';
@@ -348,5 +349,169 @@ describe('offline-db minne-cache for getAllOfflineLocations', () => {
       estimateFn: async () => ({ quota: 500 * 1024 * 1024, usage: 20 * 1024 * 1024 }),
     });
     expect(plentyQuota.ok).toBe(true);
+  });
+
+  it('saveOfflineAreaLocations bevarer eksisterande TTL-tidsstempel ved oppdatering av eksisterande område', async () => {
+    const bounds = { north: 60.02, south: 60.0, east: 10.74, west: 10.7 };
+    const t0 = Date.UTC(2026, 0, 1);
+    const tLater = Date.UTC(2026, 3, 1);
+
+    const { areaId } = await saveOfflineAreaLocations(bounds, [
+      { id: 1, name: 'Gamle', lat: 60.01, lon: 10.71, isPrivate: false },
+    ], { now: t0 });
+
+    const before = (await getOfflineAreas()).find((a) => a.areaId === areaId);
+    expect(before.tilesDownloadedAt).toBe(new Date(t0).toISOString());
+    expect(before.tilesExpiresAt).toBe(new Date(t0 + TILE_TTL_MS).toISOString());
+
+    // Oppdatering av lokalitetar seinare skal IKKJE nullstilla 180-dagars TTL
+    await saveOfflineAreaLocations(bounds, [
+      { id: 1, name: 'Gamle', lat: 60.01, lon: 10.71, isPrivate: false },
+      { id: 2, name: 'Ny', lat: 60.015, lon: 10.72, isPrivate: false },
+    ], { now: tLater });
+
+    const after = (await getOfflineAreas()).find((a) => a.areaId === areaId);
+    expect(after.tilesDownloadedAt).toBe(before.tilesDownloadedAt);
+    expect(after.tilesExpiresAt).toBe(before.tilesExpiresAt);
+    expect(after.totalCount).toBe(2);
+
+    // Eksplisitt resetTileTimestamps: true nullstiller derimot TTL
+    await saveOfflineAreaLocations(bounds, [
+      { id: 1, name: 'Gamle', lat: 60.01, lon: 10.71, isPrivate: false },
+    ], { now: tLater, resetTileTimestamps: true });
+
+    const afterReset = (await getOfflineAreas()).find((a) => a.areaId === areaId);
+    expect(afterReset.tilesDownloadedAt).toBe(new Date(tLater).toISOString());
+    expect(afterReset.tilesExpiresAt).toBe(new Date(tLater + TILE_TTL_MS).toISOString());
+  });
+
+  it('syncOfflineAreas hoppar over utløpte kart, nullstiller ikkje TTL og stoppar ved kvote/abort/rate-limit', async () => {
+    const boundsActive = { north: 60.02, south: 60.0, east: 10.73, west: 10.7 };
+    const boundsExpired = { north: 60.08, south: 60.06, east: 10.73, west: 10.7 };
+    const t0 = Date.UTC(2026, 0, 1);
+    const now = Date.UTC(2026, 4, 1);
+
+    const { areaId: activeId } = await saveOfflineAreaLocations(boundsActive, [], { now: t0 });
+    const { areaId: expiredId } = await saveOfflineAreaLocations(boundsExpired, [], { now: t0 });
+
+    // Gjer det andre området utløpt
+    const expRec = mock.stores.areas.get(expiredId);
+    expRec.tilesDownloadedAt = new Date(now - TILE_TTL_MS - 5000).toISOString();
+    expRec.tilesExpiresAt = new Date(now - 5000).toISOString();
+    expRec.tilesExpiredCleanedAt = new Date(now - 1000).toISOString();
+    mock.stores.areas.set(expiredId, expRec);
+
+    const cachedUrls = new Set();
+    const mockCaches = {
+      open: async () => ({
+        match: async (u) => (cachedUrls.has(u) ? { ok: true } : undefined),
+        put: async (u) => { cachedUrls.add(u); },
+      }),
+    };
+
+    // 1. Utløpt område får ikkje kartflisene lasta ned automatisk, og aktivt område beheld gammal TTL
+    const fetchedUrls = [];
+    const res1 = await syncOfflineAreas({
+      now,
+      cacheStorage: mockCaches,
+      estimateFn: async () => ({ quota: 500 * 1024 * 1024, usage: 0 }),
+      batchDelayMs: 0,
+      sleepFn: async () => {},
+      fetchSitesByBounds: async () => [],
+      fetchTileFn: async (u) => {
+        fetchedUrls.push(u);
+        return { ok: true, status: 200, clone() { return this; } };
+      },
+    });
+    expect(res1.skippedExpiredAreas).toBe(1);
+    expect(res1.syncedAreas).toBe(2);
+    const activeAfter = mock.stores.areas.get(activeId);
+    expect(activeAfter.tilesExpiresAt).toBe(new Date(t0 + TILE_TTL_MS).toISOString());
+    const expiredAfter = mock.stores.areas.get(expiredId);
+    expect(expiredAfter.tilesExpiresAt).toBe(expRec.tilesExpiresAt);
+    expect(expiredAfter.tilesExpiredCleanedAt).toBe(expRec.tilesExpiredCleanedAt);
+
+    // 2. For låg lagringskvote stoppar syncOfflineAreas med ein gong utan å henta fliser
+    cachedUrls.clear();
+    const fetchOnLowQuota = vi.fn();
+    const resQuota = await syncOfflineAreas({
+      now,
+      cacheStorage: mockCaches,
+      estimateFn: async () => ({ quota: 1024, usage: 1000 }),
+      batchDelayMs: 0,
+      fetchSitesByBounds: async () => [],
+      fetchTileFn: fetchOnLowQuota,
+    });
+    expect(resQuota.quotaExceeded).toBe(true);
+    expect(resQuota.stopReason).toBe('quota');
+    expect(fetchOnLowQuota).not.toHaveBeenCalled();
+
+    // 3. AbortController avbryt syncOfflineAreas reint
+    const ac = new AbortController();
+    ac.abort();
+    const resAborted = await syncOfflineAreas({
+      now,
+      signal: ac.signal,
+      cacheStorage: mockCaches,
+      fetchSitesByBounds: vi.fn(),
+      fetchTileFn: vi.fn(),
+    });
+    expect(resAborted.aborted).toBe(true);
+    expect(resAborted.stopReason).toBe('aborted');
+    expect(resAborted.syncedAreas).toBe(0);
+
+    // 4. HTTP 429 stoppar løkka umiddelbart og går ikkje vidare til neste område
+    const boundsSecondActive = { north: 60.15, south: 60.13, east: 10.73, west: 10.7 };
+    await saveOfflineAreaLocations(boundsSecondActive, [], { now: t0 });
+    const siteFetchSpy = vi.fn(async () => []);
+    const resRateLimit = await syncOfflineAreas({
+      now,
+      cacheStorage: mockCaches,
+      estimateFn: async () => ({ quota: 500 * 1024 * 1024, usage: 0 }),
+      batchDelayMs: 0,
+      baseBackoffMs: 0,
+      sleepFn: async () => {},
+      fetchSitesByBounds: siteFetchSpy,
+      fetchTileFn: async () => ({ ok: false, status: 429, headers: { get: () => null } }),
+    });
+    expect(resRateLimit.rateLimited).toBe(true);
+    expect(resRateLimit.stopReason).toBe('rate_limit');
+    // Skal ha stoppa etter første aktive område (ikkje halde fram til det tredje)
+    expect(siteFetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('deleteOfflineArea vernar overlappande fliser frå utløpte men ikkje-rydda område når brukaren er offline', async () => {
+    const boundsA = { north: 60.02, south: 60.0, east: 10.74, west: 10.7 };
+    const boundsB = { north: 60.02, south: 60.0, east: 10.78, west: 10.72 };
+    const tilesA = calculateTilesForBounds(boundsA);
+    const tilesB = calculateTilesForBounds(boundsB);
+    const setB = new Set(tilesB.map((t) => t.url));
+    const sharedUrl = tilesA.find((t) => setB.has(t.url))?.url;
+    const onlyAUrl = tilesA.find((t) => !setB.has(t.url))?.url;
+
+    const tileStore = new Map();
+    for (const t of [...tilesA, ...tilesB]) tileStore.set(t.url, 'png');
+    const mockCaches = {
+      open: vi.fn(async () => ({
+        delete: vi.fn(async (url) => tileStore.delete(url)),
+      })),
+    };
+
+    const now = Date.UTC(2026, 11, 1);
+    const { areaId: idA } = await saveOfflineAreaLocations(boundsA, [], { now });
+    const { areaId: idB } = await saveOfflineAreaLocations(boundsB, [], { now });
+
+    // Gjer område B utløpt, men IKKJE rydda enno (tilesExpiredCleanedAt === null)
+    const recB = mock.stores.areas.get(idB);
+    recB.tilesDownloadedAt = new Date(now - TILE_TTL_MS - 10_000).toISOString();
+    recB.tilesExpiresAt = new Date(now - 10_000).toISOString();
+    recB.tilesExpiredCleanedAt = null;
+    mock.stores.areas.set(idB, recB);
+
+    // Offline i felt: sletting av A skal ta vare på overlappande fliser som B framleis har i cachen
+    const offlineDel = await deleteOfflineArea(idA, { now, isOffline: true, cacheStorage: mockCaches });
+    expect(offlineDel.deleted).toBe(true);
+    expect(tileStore.has(onlyAUrl)).toBe(false);
+    expect(tileStore.has(sharedUrl)).toBe(true);
   });
 });

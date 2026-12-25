@@ -289,5 +289,38 @@ describe('map-tiles.js (delt kartgrunnlag og offline flis-cache)', () => {
       window.caches = origCaches;
     }
   });
-});
 
+  it('let onFallbackSource fyra på nytt etter _clearFallbackAttributions() (t.d. modusbyte på minikartet)', () => {
+    const fakeL = createFakeLeafletWithExtend();
+    const onFallbackSource = vi.fn();
+    const addAttribution = vi.fn();
+    const removeAttribution = vi.fn();
+    const fakeMap = { attributionControl: { addAttribution, removeAttribution } };
+
+    const osmLayer = createCachedTileLayer(
+      fakeL,
+      OSM_URL_TEMPLATE,
+      { crossOrigin: 'anonymous' },
+      { onFallbackSource },
+    );
+    osmLayer._map = fakeMap;
+
+    // Første fallback frå OSM til Kartverket Topo
+    osmLayer._syncFallbackAttribution(KARTVERKET_TOPO_URL_TEMPLATE);
+    expect(onFallbackSource).toHaveBeenCalledTimes(1);
+    expect(addAttribution).toHaveBeenCalledTimes(1);
+
+    // Duplikat før nullstilling blir deduplisert
+    osmLayer._syncFallbackAttribution(KARTVERKET_TOPO_URL_TEMPLATE);
+    expect(onFallbackSource).toHaveBeenCalledTimes(1);
+
+    // Modusbyte / forceRedraw nullstiller fallback-krediteringa
+    osmLayer._clearFallbackAttributions(fakeMap);
+    expect(removeAttribution).toHaveBeenCalledTimes(1);
+
+    // Neste fallback til Kartverket må fyra onFallbackSource på nytt så minikartet får © Kartverket att
+    osmLayer._syncFallbackAttribution(KARTVERKET_TOPO_URL_TEMPLATE);
+    expect(onFallbackSource).toHaveBeenCalledTimes(2);
+    expect(addAttribution).toHaveBeenCalledTimes(2);
+  });
+});

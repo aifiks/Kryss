@@ -13,6 +13,7 @@ import {
   createCenteredBounds,
   calculateTilesForBounds,
   countTilesForBounds,
+  checkOfflineAreaLimits,
   downloadTilesInBatches,
   filterSitesForOfflineDownload,
   dropOthersPrivateSites,
@@ -38,7 +39,7 @@ export const DEFAULT_NETWORK_MODE = 'hybrid';
 // En avvikende URL får nettleseren til å bytte ut workeren ved sidebytte, og da mister
 // den modusen sin fra minnet. Versjonert URL omgår Cloudflares edge-cache av /sw.js,
 // og versjonen oppdateres sammen med de andre treffene ved release.
-export const SERVICE_WORKER_URL = '/sw.js?v=0.43.1';
+export const SERVICE_WORKER_URL = '/sw.js?v=0.43.3';
 
 // Trykk på et push-varsel mens appen er åpen: service workeren ber vinduet bytte
 // side når WindowClient.navigate() ikke virker (appvinduet på iPhone). Bare egne sider.
@@ -445,18 +446,37 @@ export async function saveOfflineAreaLocations(bounds, sites, options = {}) {
       : determineAreaName(validSites, options.allSites || []);
 
   const nowMs = typeof options.now === 'number' && Number.isFinite(options.now) ? options.now : Date.now();
+  // Når eit eksisterande område blir oppdatert (t.d. nye lokalitetar via syncOfflineAreas),
+  // skal eksisterande TTL-tidsstempel behaldast uendra med mindre kallaren eksplisitt ber
+  // om resetTileTimestamps eller oppgir nye tidsstempel.
+  const existingAreas = await getOfflineAreas().catch(() => []);
+  const existingArea = existingAreas.find((a) => a && String(a.areaId) === areaId) || null;
+  const resetTimestamps = Boolean(options.resetTileTimestamps);
+
   const tilesDownloadedAt =
     typeof options.tilesDownloadedAt === 'string' && options.tilesDownloadedAt
       ? options.tilesDownloadedAt
-      : new Date(nowMs).toISOString();
+      : !resetTimestamps && existingArea && typeof existingArea.tilesDownloadedAt === 'string' && existingArea.tilesDownloadedAt
+        ? existingArea.tilesDownloadedAt
+        : new Date(nowMs).toISOString();
   const tilesExpiresAt =
     typeof options.tilesExpiresAt === 'string' && options.tilesExpiresAt
       ? options.tilesExpiresAt
-      : new Date(nowMs + TILE_TTL_MS).toISOString();
+      : !resetTimestamps && existingArea && typeof existingArea.tilesExpiresAt === 'string' && existingArea.tilesExpiresAt
+        ? existingArea.tilesExpiresAt
+        : new Date(nowMs + TILE_TTL_MS).toISOString();
+  const tilesExpiredCleanedAt =
+    options.tilesExpiredCleanedAt !== undefined
+      ? options.tilesExpiredCleanedAt
+      : !resetTimestamps && existingArea && existingArea.tilesExpiredCleanedAt !== undefined
+        ? existingArea.tilesExpiredCleanedAt
+        : null;
   const tileCount =
     typeof options.tileCount === 'number' && Number.isFinite(options.tileCount) && options.tileCount >= 0
       ? options.tileCount
-      : countTilesForBounds(normalizedBounds, OFFLINE_ZOOM_LEVELS);
+      : !resetTimestamps && existingArea && typeof existingArea.tileCount === 'number' && Number.isFinite(existingArea.tileCount)
+        ? existingArea.tileCount
+        : countTilesForBounds(normalizedBounds, OFFLINE_ZOOM_LEVELS);
 
   const areaRecord = {
     areaId,
@@ -469,7 +489,7 @@ export async function saveOfflineAreaLocations(bounds, sites, options = {}) {
     tileCount,
     tilesDownloadedAt,
     tilesExpiresAt,
-    tilesExpiredCleanedAt: null,
+    tilesExpiredCleanedAt,
   };
 
   const db = await openOfflineDb().catch(() => null);
@@ -1281,12 +1301,20 @@ export async function deleteOfflineArea(areaId, options = {}) {
   const strId = String(areaId);
   const now = typeof options.now === 'number' && Number.isFinite(options.now) ? options.now : Date.now();
 
-  // Les eksisterande område før sletting for å kunna finna overlapp med andre aktive område
+  // Les eksisterande område før sletting for å kunna finna overlapp med andre aktive område.
+  // I offline-modus vernar me òg fliser for andre utløpte område som ikkje er rydda enno,
+  // slik at brukaren aldri mister kartfliser i felt.
+  const isOffline =
+    typeof options.isOffline === 'boolean'
+      ? options.isOffline
+      : isOfflineMode() || (typeof navigator !== 'undefined' && navigator.onLine === false);
   const existingAreas = await getOfflineAreas().catch(() => []);
   const targetArea = existingAreas.find((a) => a && String(a.areaId) === strId) || null;
-  const remainingActiveAreas = existingAreas.filter(
-    (a) => a && String(a.areaId) !== strId && !getAreaTileExpiryStatus(a, now).expired,
-  );
+  const remainingActiveAreas = existingAreas.filter((a) => {
+    if (!a || String(a.areaId) === strId) return false;
+    if (!getAreaTileExpiryStatus(a, now).expired) return true;
+    return isOffline && !a.tilesExpiredCleanedAt;
+  });
 
   // Fjern fra memory fallback
   invalidateOfflineLocationsCache();
@@ -1547,12 +1575,42 @@ export async function getOfflineStorageStats(options = {}) {
  * @returns {Promise<{ syncedAreas: number, totalLocations: number, totalTilesCached: number }>}
  */
 export async function syncOfflineAreas(deps = {}) {
-  const areas = await getOfflineAreas().catch(() => []);
+  const now = typeof deps.now === 'number' && Number.isFinite(deps.now) ? deps.now : Date.now();
+  const signal = deps.signal || null;
+  const areas = await ensureOfflineAreaTileTimestamps({ now }).catch(() => getOfflineAreas().catch(() => []));
   const validAreas = Array.isArray(areas) ? areas.filter((a) => a && a.bounds) : [];
   const totalAreas = validAreas.length;
 
   if (totalAreas === 0) {
-    return { syncedAreas: 0, totalLocations: 0, totalTilesCached: 0 };
+    return {
+      syncedAreas: 0,
+      totalLocations: 0,
+      totalTilesCached: 0,
+      skippedExpiredAreas: 0,
+      skippedOverLimitAreas: 0,
+      aborted: false,
+      stopReason: null,
+      rateLimited: false,
+      serviceUnavailable: false,
+      quotaExceeded: false,
+      failedStatus: null,
+    };
+  }
+
+  if (signal && signal.aborted) {
+    return {
+      syncedAreas: 0,
+      totalLocations: 0,
+      totalTilesCached: 0,
+      skippedExpiredAreas: 0,
+      skippedOverLimitAreas: 0,
+      aborted: true,
+      stopReason: 'aborted',
+      rateLimited: false,
+      serviceUnavailable: false,
+      quotaExceeded: false,
+      failedStatus: null,
+    };
   }
 
   let isLoggedIn = typeof deps.checkLoggedIn === 'function' ? Boolean(deps.checkLoggedIn()) : false;
@@ -1563,7 +1621,7 @@ export async function syncOfflineAreas(deps = {}) {
         isLoggedIn = tokenOk;
       }
     } catch {
-      // Fortsett med eksisterende status
+      // Hald fram med eksisterande status
     }
   }
 
@@ -1574,12 +1632,42 @@ export async function syncOfflineAreas(deps = {}) {
       ? deps.getPrivateSitesCache()
       : [];
   const onProgress = typeof deps.onProgress === 'function' ? deps.onProgress : null;
+  const forceRefreshExpired = Boolean(deps.forceRefreshExpired);
+
+  const cacheStorage =
+    deps.cacheStorage !== undefined
+      ? deps.cacheStorage
+      : typeof caches !== 'undefined'
+        ? caches
+        : null;
+  let tileCache = null;
+  if (cacheStorage && typeof cacheStorage.open === 'function') {
+    try {
+      tileCache = await cacheStorage.open(MAP_TILE_CACHE_NAME);
+    } catch {
+      tileCache = null;
+    }
+  }
 
   let syncedAreas = 0;
   let totalLocations = 0;
   let totalTilesCached = 0;
+  let skippedExpiredAreas = 0;
+  let skippedOverLimitAreas = 0;
+  let aborted = false;
+  let stopReason = null;
+  let rateLimited = false;
+  let serviceUnavailable = false;
+  let quotaExceeded = false;
+  let failedStatus = null;
 
   for (let i = 0; i < totalAreas; i += 1) {
+    if (signal && signal.aborted) {
+      aborted = true;
+      stopReason = stopReason || 'aborted';
+      break;
+    }
+
     const area = validAreas[i];
     const bounds = area.bounds;
     const areaIndex = i + 1;
@@ -1595,14 +1683,25 @@ export async function syncOfflineAreas(deps = {}) {
       });
     }
 
-    // 1. Hent oppdaterte lokaliteter fra AO API og oppdater IndexedDB
+    // 1. Hent oppdaterte lokalitetar frå AO API og oppdater IndexedDB (utan å nullstilla flis-TTL)
     let fetchedSites = [];
     if (typeof deps.fetchSitesByBounds === 'function') {
       try {
-        fetchedSites = await deps.fetchSitesByBounds(bounds);
-      } catch {
+        fetchedSites = await deps.fetchSitesByBounds(bounds, false, signal ? { signal } : {});
+      } catch (err) {
+        if (signal && signal.aborted) {
+          aborted = true;
+          stopReason = 'aborted';
+          break;
+        }
         fetchedSites = [];
       }
+    }
+
+    if (signal && signal.aborted) {
+      aborted = true;
+      stopReason = 'aborted';
+      break;
     }
 
     const existingInArea = await getOfflineLocationsInBounds(bounds).catch(() => []);
@@ -1615,14 +1714,70 @@ export async function syncOfflineAreas(deps = {}) {
     });
     const sitesInArea = filterSitesInBounds(filteredSites, bounds);
 
-    const savedInfo = await saveOfflineAreaLocations(bounds, sitesInArea, { showOthersPrivate });
+    const savedInfo = await saveOfflineAreaLocations(bounds, sitesInArea, {
+      showOthersPrivate,
+      now,
+    });
     totalLocations += savedInfo.savedCount;
 
-    // 2. Beregn og last ned eventuelle manglende kartfliser for området (kun offline-zoom levels)
-    // Alltid Kartverket Topo (samme som «Last ned område» i kartet). Den gamle OSM-malen
-    // inneholdt en ikke-erstattet {s}, så alle flisene feilet stille ved synkronisering.
+    // 2. Utløpte område skal ikkje få kartflisene lasta ned på nytt automatisk ved synkronisering
+    // utan at brukaren eksplisitt ber om oppfrisking.
+    const expiry = getAreaTileExpiryStatus(area, now);
+    if (expiry.expired && !forceRefreshExpired) {
+      skippedExpiredAreas += 1;
+      syncedAreas += 1;
+      continue;
+    }
+
+    // 3. Rekn ut fliser og handhev flistak (800) og totalgrenser (10 område / 4 000 fliser) før nedlasting
     const template = deps.tileUrlTemplate || KARTVERKET_TOPO_URL_TEMPLATE;
     const tiles = calculateTilesForBounds(bounds, OFFLINE_ZOOM_LEVELS, template);
+    const limits = checkOfflineAreaLimits(validAreas, tiles.length, {
+      replaceAreaId: area.areaId,
+      now,
+    });
+    if (!limits.allowed) {
+      skippedOverLimitAreas += 1;
+      syncedAreas += 1;
+      if (limits.reason === 'max_areas' || limits.reason === 'max_total_tiles') {
+        stopReason = limits.reason;
+        break;
+      }
+      continue;
+    }
+
+    // 4. Tell manglande fliser og sjekk lagringskvote før nedlasting startar
+    let missingTileCount = tiles.length;
+    if (!forceRefreshExpired && tileCache && typeof tileCache.match === 'function') {
+      let missing = 0;
+      for (const tileItem of tiles) {
+        const tileUrl = typeof tileItem === 'string' ? tileItem : tileItem?.url;
+        if (!tileUrl) {
+          missing += 1;
+          continue;
+        }
+        try {
+          const hit = await tileCache.match(tileUrl);
+          if (!hit) missing += 1;
+        } catch {
+          missing += 1;
+        }
+      }
+      missingTileCount = missing;
+    }
+
+    if (missingTileCount > 0) {
+      const quota = await checkStorageQuotaForTiles(missingTileCount, {
+        estimateFn: deps.estimateFn,
+      });
+      if (!quota.ok) {
+        quotaExceeded = true;
+        stopReason = 'quota';
+        syncedAreas += 1;
+        break;
+      }
+    }
+
     if (onProgress) {
       onProgress({
         areaIndex,
@@ -1634,11 +1789,20 @@ export async function syncOfflineAreas(deps = {}) {
       });
     }
 
+    const shouldForceRefresh = expiry.expired && forceRefreshExpired;
     const tileSummary = await downloadTilesInBatches(tiles, {
       batchSize: MAX_TILE_BATCH_SIZE,
       cacheName: MAP_TILE_CACHE_NAME,
       cacheStorage: deps.cacheStorage,
       fetchFn: deps.fetchTileFn,
+      forceRefresh: shouldForceRefresh,
+      signal,
+      batchDelayMs: deps.batchDelayMs,
+      maxRetries: deps.maxRetries,
+      baseBackoffMs: deps.baseBackoffMs,
+      circuitBreakerThreshold: deps.circuitBreakerThreshold,
+      serviceErrorBreakerThreshold: deps.serviceErrorBreakerThreshold,
+      sleepFn: deps.sleepFn,
       onProgress: ({ completed, total }) => {
         if (onProgress) {
           onProgress({
@@ -1655,12 +1819,61 @@ export async function syncOfflineAreas(deps = {}) {
 
     totalTilesCached += tileSummary.cached;
     syncedAreas += 1;
+
+    // Nullstill 180-dagars TTL berre dersom flisene faktisk vart oppfriska med forceRefresh utan feil
+    if (
+      shouldForceRefresh &&
+      !tileSummary.aborted &&
+      !tileSummary.quotaExceeded &&
+      !tileSummary.rateLimited &&
+      !tileSummary.serviceUnavailable &&
+      tileSummary.failed === 0 &&
+      tileSummary.cached > 0
+    ) {
+      await updateOfflineAreaTileTimestamps(area.areaId, { now, tileCount: tiles.length }).catch(() => {});
+    }
+
+    // Stopp løkka med ein gong ved avbrot, kvote-, rate-limit-, 403- eller 503/504-feil
+    if (tileSummary.aborted || (signal && signal.aborted)) {
+      aborted = true;
+      stopReason = 'aborted';
+      break;
+    }
+    if (tileSummary.quotaExceeded || tileSummary.stopReason === 'quota') {
+      quotaExceeded = true;
+      stopReason = 'quota';
+      break;
+    }
+    if (
+      tileSummary.rateLimited ||
+      tileSummary.stopReason === 'rate_limit' ||
+      tileSummary.stopReason === 'forbidden'
+    ) {
+      rateLimited = true;
+      stopReason = tileSummary.stopReason || 'rate_limit';
+      failedStatus = tileSummary.failedStatus;
+      break;
+    }
+    if (tileSummary.serviceUnavailable || tileSummary.stopReason === 'service_unavailable') {
+      serviceUnavailable = true;
+      stopReason = 'service_unavailable';
+      failedStatus = tileSummary.failedStatus;
+      break;
+    }
   }
 
   return {
     syncedAreas,
     totalLocations,
     totalTilesCached,
+    skippedExpiredAreas,
+    skippedOverLimitAreas,
+    aborted,
+    stopReason,
+    rateLimited,
+    serviceUnavailable,
+    quotaExceeded,
+    failedStatus,
   };
 }
 

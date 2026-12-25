@@ -1393,6 +1393,32 @@ def _fetch_private_site_ids(lat, lon, size_m, ao_login, ao_auth, ao_user_id, ref
 
 _PUBLIC_SITES_MAX = 1000          # AOs tak per ByBoundingBox-kall
 _PUBLIC_SITES_MAX_SPLIT_DEPTH = 3  # opptil 4^3 = 64 delkall i verste fall
+# Faste valideringsgrenser i AO3 /core/Sites/ByBoundingBox (returnerer HTTP 400 utanfor):
+# MinX >= -13, MaxX <= 35, MinY >= 53, MaxY <= 85.
+_AO_BBOX_MIN_X = -13.0
+_AO_BBOX_MAX_X = 35.0
+_AO_BBOX_MIN_Y = 53.0
+_AO_BBOX_MAX_Y = 85.0
+
+
+def _clamp_ao_bbox(bbox):
+    """Klamp bounding box til AO3 sitt gyldige dekningsområde, eller None utan overlapp."""
+    min_x = max(float(bbox['min_x']), _AO_BBOX_MIN_X)
+    max_x = min(float(bbox['max_x']), _AO_BBOX_MAX_X)
+    min_y = max(float(bbox['min_y']), _AO_BBOX_MIN_Y)
+    max_y = min(float(bbox['max_y']), _AO_BBOX_MAX_Y)
+    if min_x >= max_x or min_y >= max_y:
+        return None
+    return {'min_x': min_x, 'max_x': max_x, 'min_y': min_y, 'max_y': max_y}
+
+
+def _is_ao_bbox_too_large_error(exc):
+    """Sjekk om ein HTTP 400 frå AO3 ByBoundingBox skuldast for stort utsnitt."""
+    resp = getattr(exc, 'response', None)
+    if resp is None or getattr(resp, 'status_code', None) != 400:
+        return False
+    body = (getattr(resp, 'text', None) or '').lower()
+    return 'boundingbox' in body.replace(' ', '') and 'large' in body
 
 
 def _site_raw_id(item):
@@ -1405,14 +1431,41 @@ def _fetch_public_sites(bbox, ao_mobile_base_url, _depth=0):
     """Hent offentlige lokasjoner via ByBoundingBox API.
 
     AO returnerer maks 1000 lokasjoner per kall og kutter resten stille. Når taket nås
-    deles boksen i fire og hver del hentes for seg (dedupliseres på id), slik at tette
-    områder ikke mister lokaliteter — viktig ved nedlasting av hele offline-rektangler.
+    (eller AO3 svarer 400 fordi utsnittet er for stort) deles boksen i fire og hver del
+    hentes for seg (dedupliseres på id), slik at tette områder ikke mister lokaliteter —
+    viktig ved nedlasting av hele offline-rektangler.
+
+    Utsnitt utanfor AO3 sine faste grenser (lon -13..35, lat 53..85) blir klampa eller
+    hoppa over direkte utan unødvendige 400-kall mot AO3.
 
     Returns:
         list: Rå site-dicts fra API-et
     """
-    raw = _fetch_public_sites_once(bbox, ao_mobile_base_url)
-    if len(raw) < _PUBLIC_SITES_MAX or _depth >= _PUBLIC_SITES_MAX_SPLIT_DEPTH:
+    clamped = _clamp_ao_bbox(bbox)
+    if clamped is None:
+        logger.debug(
+            'AO-sites: utsnitt utanfor AO3 sitt dekningsområde (lon %.3f..%.3f, lat %.3f..%.3f), hoppar over kall',
+            float(bbox['min_x']), float(bbox['max_x']), float(bbox['min_y']), float(bbox['max_y']),
+        )
+        return []
+    bbox = clamped
+
+    raw = []
+    should_split = False
+    try:
+        raw = _fetch_public_sites_once(bbox, ao_mobile_base_url)
+        should_split = len(raw) >= _PUBLIC_SITES_MAX
+    except httpx.HTTPStatusError as e:
+        if e.response is not None and e.response.status_code == 400:
+            if _is_ao_bbox_too_large_error(e) and _depth < _PUBLIC_SITES_MAX_SPLIT_DEPTH:
+                should_split = True
+            else:
+                logger.debug(f'AO-sites: AO3 avviste utsnittet med HTTP 400 (returnerer tom liste): {e}')
+                return []
+        else:
+            raise
+
+    if not should_split or _depth >= _PUBLIC_SITES_MAX_SPLIT_DEPTH:
         return raw
 
     mid_x = (bbox['min_x'] + bbox['max_x']) / 2.0

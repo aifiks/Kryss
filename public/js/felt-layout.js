@@ -537,11 +537,20 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       savePreferredBaseLayerName(resolvedName);
     }
     miniMapActiveBaseName = resolvedName;
+
+    const nextLayer = miniMap && miniMapBaseLayers ? miniMapBaseLayers[resolvedName] : null;
+    if (
+      nextLayer &&
+      nextLayer === miniMapActiveBaseLayer &&
+      forceRedraw &&
+      typeof miniMapActiveBaseLayer._clearFallbackAttributions === 'function'
+    ) {
+      miniMapActiveBaseLayer._clearFallbackAttributions(miniMap);
+    }
+
     updateMiniMapBaseLayerUi(resolvedName);
 
-    if (!miniMap || !miniMapBaseLayers) return;
-    const nextLayer = miniMapBaseLayers[resolvedName];
-    if (!nextLayer) return;
+    if (!miniMap || !nextLayer) return;
 
     if (nextLayer !== miniMapActiveBaseLayer) {
       if (miniMapActiveBaseLayer && typeof miniMap.removeLayer === 'function') {

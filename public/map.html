@@ -963,13 +963,13 @@
       white-space: nowrap;
     }
 
-    /* Topp-framdriftsindikator under nedlasting */
+    /* Topp-framdriftsindikator under nedlasting — alltid skarpt over modal-bakgrunnar (z-index 3000) */
     .map-top-progress {
-      position: absolute;
+      position: fixed;
       top: 0;
       left: 0;
       right: 0;
-      z-index: 2000;
+      z-index: 3600;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -999,47 +999,35 @@
       pointer-events: auto;
     }
 
+    /* Kompakt infokort for valt offline-område (dimensjonar, areal, flistal, MB og flistak-varsel) */
     .offline-area-panel {
       display: none;
-      position: absolute;
-      bottom: 44px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 1000;
-      background: #ffffff;
+      position: static;
+      box-sizing: border-box;
+      background: rgba(255, 255, 255, 0.95);
       color: #0f172a;
-      border: 2px solid rgba(0, 0, 0, 0.15);
-      border-radius: 12px;
-      padding: 12px 16px;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
-      width: calc(100% - 24px);
-      max-width: 420px;
+      border: 1.5px solid rgba(37, 99, 235, 0.35);
+      border-radius: 10px;
+      padding: 7px 12px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.22);
+      max-width: min(380px, calc(100vw - 24px));
+      text-align: center;
+      pointer-events: none;
     }
-
-    .offline-area-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 6px;
-      font-size: 14px;
-    }
-
-    .offline-area-title-group {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
+    .offline-area-panel.is-clamped {
+      background: #fffbeb;
+      border-color: #f59e0b;
     }
 
     .offline-area-dims {
+      font-size: 12.5px;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       color: #1d4ed8;
-      background: #eff6ff;
-      border: 1px solid #bfdbfe;
-      border-radius: 6px;
-      padding: 2px 8px;
+      line-height: 1.3;
+    }
+    .offline-area-panel.is-clamped .offline-area-dims {
+      color: #b45309;
     }
 
     .close-offline-panel-btn {
@@ -1126,49 +1114,14 @@
     }
 
     .offline-area-limit-msg {
-      font-size: 12px;
+      font-size: 11.5px;
       color: #475569;
-      margin-bottom: 10px;
+      margin-top: 3px;
+      line-height: 1.3;
     }
     .offline-area-limit-msg.limit-reached {
-      color: #d97706;
-      font-weight: 600;
-    }
-
-    .offline-area-actions {
-      display: flex;
-      gap: 8px;
-    }
-
-    .download-offline-btn {
-      flex: 1;
-      background: #2563eb;
-      color: #ffffff;
-      border: none;
-      border-radius: 8px;
-      padding: 10px 14px;
-      font-size: 15px;
-      font-weight: 600;
-      cursor: pointer;
-      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
-      transition: background 0.15s, transform 0.15s;
-    }
-    .download-offline-btn:hover {
-      background: #1d4ed8;
-    }
-    .download-offline-btn:active {
-      transform: translateY(1px);
-    }
-    /* Offline-modus: knappen ser deaktivert ut, men kan fortsatt trykkes (viser forklaring) */
-    .download-offline-btn.is-offline-blocked,
-    .download-offline-btn.is-offline-blocked:hover {
-      background: #9ca3af;
-      color: #f3f4f6;
-      box-shadow: none;
-      cursor: not-allowed;
-    }
-    .download-offline-btn.is-offline-blocked:active {
-      transform: none;
+      color: #b45309;
+      font-weight: 700;
     }
 
     /* Banner ved manglande GPS-posisjon — plassert like under kartkrediteringa (OSM/Kartverket) */
@@ -1307,21 +1260,6 @@
       background: #1d4ed8;
     }
 
-    /* Fremdriftsindikator ved nedlasting av kartfliser */
-    .tile-download-progress {
-      display: none;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 10px;
-      padding: 8px 12px;
-      border-radius: 8px;
-      background: #eff6ff;
-      border: 1px solid #bfdbfe;
-      color: #1e3a8a;
-      font-size: 13px;
-      font-weight: 600;
-    }
-
     .map-sites-status:not(:empty)::before {
       content: '';
     }
@@ -1411,6 +1349,10 @@
       </button>
       <button type="button" id="map-expired-alert-dismiss" aria-label="Skjul varsel om utløpte kart for denne økta" data-i18n-attr="aria-label:header.expired_maps_dismiss,title:header.expired_maps_dismiss" style="background:none;border:none;color:#92400e;font-size:15px;line-height:1;padding:2px 4px;cursor:pointer;font-weight:700;">×</button>
     </div>
+    <div class="offline-area-panel" id="offline-area-panel" role="status" aria-live="polite">
+      <div class="offline-area-dims" id="offline-area-dims"></div>
+      <div class="offline-area-limit-msg" id="offline-area-limit-msg"></div>
+    </div>
   </div>
   <div class="map-top-left-bar">
     <div id="map-slot-scale" class="map-scale-slot"></div>
@@ -1492,29 +1434,6 @@
       </div>
       <div id="downloaded-areas-list" style="overflow-y:auto;display:flex;flex-direction:column;gap:8px;max-height:60vh;padding-right:2px;">
         <!-- Fylles dynamisk -->
-      </div>
-    </div>
-  </div>
-
-  <!-- Bekreftelsesmodal for sletting av offline-data på kartsiden -->
-  <div id="map-clear-offline-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="map-clear-offline-confirm-title"
-    style="display:none;position:fixed;inset:0;z-index:3500;background:rgba(2,6,23,0.75);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;">
-    <div style="background:#ffffff;color:#0f172a;border:2px solid #ef4444;border-radius:14px;max-width:400px;width:100%;padding:20px;box-shadow:0 20px 40px rgba(0,0,0,0.45);">
-      <h3 id="map-clear-offline-confirm-title" data-i18n="map.html_clear_title" style="margin:0 0 10px 0;font-size:17px;color:#dc2626;">
-        ⚠️ Slett offline-data?
-      </h3>
-      <p data-i18n="map.html_clear_body" style="margin:0 0 16px 0;font-size:14px;line-height:1.45;color:#1e293b;">
-        Er du sikker på at du vil slette alle nedlastede lokaliteter og kartlag? Dette kan ikke angres.
-      </p>
-      <div style="display:flex;gap:10px;justify-content:flex-end;">
-        <button type="button" id="map-clear-offline-cancel-btn" data-i18n="common.cancel"
-          style="padding:9px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:14px;font-weight:500;cursor:pointer;">
-          Avbryt
-        </button>
-        <button type="button" id="map-clear-offline-confirm-btn" data-i18n="settings.storage.clear_confirm_btn"
-          style="padding:9px 14px;border-radius:8px;border:none;background:#dc2626;color:#ffffff;font-weight:600;font-size:14px;cursor:pointer;">
-          Ja, slett offline-data
-        </button>
       </div>
     </div>
   </div>
