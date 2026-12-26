@@ -1608,6 +1608,10 @@ body.theme-light #search:disabled::placeholder {
         -webkit-touch-callout: none;
       }
       body.flytter-funn, body.flytter-funn * { cursor: grabbing !important; }
+      body.flytter-funn .felt-sheet-body {
+        touch-action: none;
+        overscroll-behavior: none;
+      }
       .obs-table tr.flytt-kilde { opacity: 0.25; }
       .obs-table tr.flytt-maal td {
         background: var(--felt-warm-soft, rgba(59, 130, 246, 0.22)) !important;

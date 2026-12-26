@@ -26,8 +26,8 @@ import { createVisitId, getObservationPlaceKey, getObservationVisitKey, getPlace
 const HOLDETID_MS = 350;
 const SLINGRING_PX = 8;
 const MUS_START_PX = 6;
-const KANT_PX = 60;
-const MAKS_RULL_PX = 10;
+const KANT_PX = 84;
+const MAKS_RULL_PX = 14;
 const OVER_FINGEREN_PX = 14;
 const NY_GRUPPE = '__aktiv_plass__';
 
@@ -166,8 +166,7 @@ export function initFlyttFunn({ listeEl, observations, hentAktivPlass, lagre, te
   function rullVedKant() {
     if (!drag || !drag.aktiv) return;
     const sheetBody = listeEl.closest('.felt-sheet-body');
-    const brukSheet = sheetBody && sheetBody.scrollHeight > sheetBody.clientHeight;
-    const boks = brukSheet ? sheetBody.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+    const boks = sheetBody ? sheetBody.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
     let fart = 0;
     if (drag.y < boks.top + KANT_PX && drag.y < drag.y0 - SLINGRING_PX) {
       fart = -(boks.top + KANT_PX - drag.y) / KANT_PX;
@@ -176,9 +175,19 @@ export function initFlyttFunn({ listeEl, observations, hentAktivPlass, lagre, te
     }
     if (fart && drag.maal !== NY_GRUPPE) {
       const delta = Math.max(-1, Math.min(1, fart)) * MAKS_RULL_PX;
-      if (brukSheet) sheetBody.scrollBy(0, delta);
-      else window.scrollBy(0, delta);
-      oppdater();
+      if (sheetBody) {
+        if (sheetBody.scrollHeight > sheetBody.clientHeight) {
+          const foer = sheetBody.scrollTop;
+          sheetBody.scrollTop = Math.max(
+            0,
+            Math.min(sheetBody.scrollHeight - sheetBody.clientHeight, foer + delta),
+          );
+          if (sheetBody.scrollTop !== foer) oppdater();
+        }
+      } else {
+        window.scrollBy(0, delta);
+        oppdater();
+      }
     }
     drag.ramme = requestAnimationFrame(rullVedKant);
   }
@@ -201,6 +210,8 @@ export function initFlyttFunn({ listeEl, observations, hentAktivPlass, lagre, te
     drag.aktiv = true;
     drag.nyPlass = nyPlass;
     document.body.classList.add('flytter-funn');
+    // Varsla botnarket i felt-layout så «dra ned for å lukka» blir avbrote straks.
+    document.dispatchEvent(new CustomEvent('flytt-funn:start'));
 
     // På <body>: .card og .felt-sheet kan ha backdrop-filter/transform, og då ville
     // position: fixed vorte rekna frå kortet og ikkje frå skjermen.
@@ -224,6 +235,7 @@ export function initFlyttFunn({ listeEl, observations, hentAktivPlass, lagre, te
 
   function avslutt() {
     if (!drag) return;
+    const varAktiv = Boolean(drag.aktiv);
     clearTimeout(drag.timer);
     cancelAnimationFrame(drag.ramme);
     drag.brikke?.remove();
@@ -232,6 +244,9 @@ export function initFlyttFunn({ listeEl, observations, hentAktivPlass, lagre, te
     listeEl.querySelectorAll('.flytt-maal').forEach((el) => el.classList.remove('flytt-maal'));
     document.body.classList.remove('flytter-funn');
     drag = null;
+    if (varAktiv) {
+      document.dispatchEvent(new CustomEvent('flytt-funn:end'));
+    }
   }
 
   function slipp() {
@@ -305,9 +320,17 @@ export function initFlyttFunn({ listeEl, observations, hentAktivPlass, lagre, te
   };
 
   // Må vera ikkje-passiv og registrert før berøringa startar, elles rullar
-  // iOS sida og avbryt draget med pointercancel.
+  // iOS sida og avbryt draget med pointercancel. stopPropagation() hindrar òg
+  // at botnarket i felt-layout tek over touchmove og lukkar arket.
   const onTouchMove = (e) => {
-    if (drag && drag.aktiv && e.cancelable) e.preventDefault();
+    if (!drag || !drag.aktiv) return;
+    if (e.cancelable) e.preventDefault();
+    e.stopPropagation();
+    if (e.touches && e.touches.length === 1) {
+      drag.x = e.touches[0].clientX;
+      drag.y = e.touches[0].clientY;
+      oppdater();
+    }
   };
 
   // Langt trykk på Android opnar elles kontekstmenyen midt i draget

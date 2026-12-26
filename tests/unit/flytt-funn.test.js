@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { aktivPlassSomMaal, flyttFunn } from '../../public/js/flytt-funn.js';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { aktivPlassSomMaal, flyttFunn, initFlyttFunn } from '../../public/js/flytt-funn.js';
 import { getObservationVisitKey } from '../../public/js/visits.js';
 
 const A = 'visit:id:1:1:a';
@@ -62,5 +62,108 @@ describe('aktivPlassSomMaal', () => {
     expect(aktivPlassSomMaal([lagObs()], { navn: 'Plass B', id: 2 })).toEqual({ navn: 'Plass B', id: 2 });
     expect(aktivPlassSomMaal([lagObs(), iB()], { navn: 'Plass B', id: 2 })).toBeNull();
     expect(aktivPlassSomMaal([lagObs()], { navn: ' ', id: null })).toBeNull();
+  });
+});
+
+describe('initFlyttFunn i botnark (.felt-sheet-body)', () => {
+  let cleanup;
+  let rafQueue;
+  let origElementFromPoint;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    rafQueue = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    });
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+    origElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = vi.fn(() => null);
+  });
+
+  afterEach(() => {
+    cleanup?.();
+    document.body.innerHTML = '';
+    document.body.className = '';
+    document.elementFromPoint = origElementFromPoint;
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it('sendar flytt-funn:start/end, stoppar touchmove mot botnarket og rullar lista nedover', () => {
+    const observations = [lagObs(), iB()];
+    document.body.innerHTML = `
+      <div class="felt-sheet">
+        <div class="felt-sheet-body">
+          <div id="obs-list">
+            <table class="obs-table"><tbody>
+              <tr data-obs-index="0" data-visit-key="${A}"><td class="obs-cell-primary">Heilo</td></tr>
+              <tr data-obs-index="1" data-visit-key="${B}"><td class="obs-cell-primary">Heilo B</td></tr>
+            </tbody></table>
+          </div>
+        </div>
+      </div>
+    `;
+    const sheetEl = document.querySelector('.felt-sheet');
+    const sheetBody = document.querySelector('.felt-sheet-body');
+    const listeEl = document.getElementById('obs-list');
+    const cell = listeEl.querySelector('td.obs-cell-primary');
+
+    Object.defineProperty(sheetBody, 'scrollHeight', { value: 1200, configurable: true });
+    Object.defineProperty(sheetBody, 'clientHeight', { value: 500, configurable: true });
+    sheetBody.scrollTop = 0;
+    sheetBody.getBoundingClientRect = () => ({ top: 100, bottom: 600, left: 0, right: 390, width: 390, height: 500 });
+
+    const onStart = vi.fn();
+    const onEnd = vi.fn();
+    const parentTouchMove = vi.fn();
+    document.addEventListener('flytt-funn:start', onStart);
+    document.addEventListener('flytt-funn:end', onEnd);
+    sheetEl.addEventListener('touchmove', parentTouchMove);
+
+    cleanup = initFlyttFunn({
+      listeEl,
+      observations,
+      hentAktivPlass: () => ({ navn: 'Plass A', id: 1 }),
+      lagre: () => true,
+      tegn: () => {},
+      varsle: () => {},
+      sendingPagar: () => false,
+    });
+
+    const pDown = new Event('pointerdown', { bubbles: true });
+    Object.assign(pDown, { isPrimary: true, button: 0, pointerId: 1, pointerType: 'touch', clientX: 100, clientY: 200 });
+    cell.dispatchEvent(pDown);
+
+    // Hald i 350 ms for å starta dra-og-slepp
+    vi.advanceTimersByTime(360);
+    expect(document.body.classList.contains('flytter-funn')).toBe(true);
+    expect(onStart).toHaveBeenCalledTimes(1);
+
+    // Dra ned mot nedre kant av botnarket med touchmove
+    const tMove = new Event('touchmove', { bubbles: true, cancelable: true });
+    Object.defineProperty(tMove, 'touches', { value: [{ clientX: 100, clientY: 590 }] });
+    cell.dispatchEvent(tMove);
+
+    // Botnarket skal ikkje få touchmove (så det aldri vert drege ned og lukka)
+    expect(tMove.defaultPrevented).toBe(true);
+    expect(parentTouchMove).not.toHaveBeenCalled();
+
+    // Køyr ei rulle-ramme: lista inne i .felt-sheet-body skal rulla nedover
+    const nextFrame = rafQueue.shift();
+    expect(typeof nextFrame).toBe('function');
+    nextFrame();
+    expect(sheetBody.scrollTop).toBeGreaterThan(0);
+
+    // Slepp fingeren
+    const pUp = new Event('pointerup', { bubbles: true });
+    Object.assign(pUp, { pointerId: 1 });
+    document.dispatchEvent(pUp);
+    expect(document.body.classList.contains('flytter-funn')).toBe(false);
+    expect(onEnd).toHaveBeenCalledTimes(1);
+
+    document.removeEventListener('flytt-funn:start', onStart);
+    document.removeEventListener('flytt-funn:end', onEnd);
   });
 });

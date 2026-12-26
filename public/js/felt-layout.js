@@ -7060,20 +7060,28 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   sheetClose.addEventListener('click', closeSheet);
   let sheetBackdropDownOutside = false;
   let sheetDrag = null;
+  let lastFlyttFunnEndTs = 0;
 
-  function canDragSheetFrom(target) {
-    if (!target) return false;
+  function erFlyttFunnAktiv() {
+    return document.body.classList.contains('flytter-funn');
+  }
+
+  function canDragSheetFrom(target, source = null) {
+    if (!target || erFlyttFunnAktiv()) return false;
     if ((sheetHandle && sheetHandle.contains(target)) || (sheetHeader && sheetHeader.contains(target))) {
       return !target.closest('button, a, input, select, textarea');
     }
     if (target.closest && target.closest('input, textarea, select, [contenteditable="true"]')) {
       return false;
     }
+    if (source === 'pointer' && target.closest && target.closest('tr[data-obs-index] td.obs-cell-primary')) {
+      return false;
+    }
     return sheetBody.scrollTop <= 0;
   }
 
   function startSheetDrag(source, clientX, clientY, target, pointerId = null) {
-    if (sheetBackdrop.hidden || !canDragSheetFrom(target)) return false;
+    if (sheetBackdrop.hidden || !canDragSheetFrom(target, source)) return false;
     const fromTopHandle = Boolean(
       (sheetHandle && sheetHandle.contains(target)) || (sheetHeader && sheetHeader.contains(target))
     );
@@ -7092,6 +7100,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
   function moveSheetDrag(clientX, clientY, ev) {
     if (!sheetDrag) return;
+    if (erFlyttFunnAktiv()) {
+      endSheetDrag(true);
+      return;
+    }
     const dx = clientX - sheetDrag.startX;
     const dy = clientY - sheetDrag.startY;
     if (!sheetDrag.active) {
@@ -7130,6 +7142,17 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       sheetEl.style.transform = '';
     }
   }
+
+  // Når eit observasjonsdrag tek til, avbryt eventuelt væpna botnark-drag straks
+  // så arket blir ståande i ro medan brukaren dreg funnet nedover i lista.
+  document.addEventListener('flytt-funn:start', () => {
+    endSheetDrag(true);
+    sheetBackdropDownOutside = false;
+  });
+  document.addEventListener('flytt-funn:end', () => {
+    lastFlyttFunnEndTs = Date.now();
+    sheetBackdropDownOutside = false;
+  });
 
   sheetEl.addEventListener('touchstart', (e) => {
     if (!e.touches || e.touches.length !== 1) return;
@@ -7170,9 +7193,17 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   });
 
   sheetBackdrop.addEventListener('pointerdown', (e) => {
+    if (erFlyttFunnAktiv()) {
+      sheetBackdropDownOutside = false;
+      return;
+    }
     sheetBackdropDownOutside = !sheetEl.contains(e.target);
   });
   sheetBackdrop.addEventListener('click', (e) => {
+    if (erFlyttFunnAktiv() || Date.now() - lastFlyttFunnEndTs < 400) {
+      sheetBackdropDownOutside = false;
+      return;
+    }
     const clickedOutside = !sheetEl.contains(e.target) || sheetBackdropDownOutside;
     sheetBackdropDownOutside = false;
     if (clickedOutside) closeSheet();
@@ -7180,6 +7211,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (isPillReordering) exitPillReorderMode();
+      else if (erFlyttFunnAktiv()) return;
       else if (!sheetBackdrop.hidden) closeSheet();
       else if (thumbKbOpen) closeKeyboard();
     }

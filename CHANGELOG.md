@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.46.1] - 2026-12-26
+### Retta
+- **Dra funn i botnarket:** Låste observasjonslista frå å bli dregen ned og lukka medan du dreg ein observasjon til ein annan lokalitet, og forbetra automatisk rulling nedover og oppover inne i lista.
+
 ## [0.46.0] - 2026-12-26
 ### Lagt til
 - **Sjå kva andre har sett same stad:** Offentlege funn frå dei siste ti dagane i «Tidlegare sendt» har no lenkje til Dagens funn for same lokalitet (skjult for eigne private stader).
