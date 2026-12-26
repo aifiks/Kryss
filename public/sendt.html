@@ -222,6 +222,12 @@
       .sted-tall { color: var(--felt-ink-muted, #939085); font-size: 0.76rem; text-align: right;
                    font-variant-numeric: tabular-nums; }
       .sted-uten-bilde { display: block; }
+      .sett-her { display: flex; align-items: center; gap: 10px; padding: 12px 10px; min-height: 44px;
+                  border-top: 1px solid var(--felt-border, #2d2d28);
+                  color: var(--felt-accent, #2563eb); font-size: 0.9rem; font-weight: 600; text-decoration: none; }
+      .sett-her[hidden] { display: none; }
+      .sett-her img { border-radius: 8px; flex: none; }
+      .sett-her small { display: block; color: var(--felt-ink-muted, #939085); font-size: 0.76rem; font-weight: 400; }
       .sted-varsel { color: var(--color-warning, #eab308); font-weight: 600; }
       .lokal-logg { margin-top: 22px; border-top: 1px solid var(--felt-border, #2d2d28); }
       .lokal-overskrift { display: flex; gap: 8px; align-items: center; min-height: 50px;
@@ -820,7 +826,7 @@
     </div>
 
     <script type="module">
-      import { loadSentBatches, loadObservations, saveObservations, SENT_MAX_DAYS, activityDisplayName, activityBokmalName, ageDisplayName, genderDisplayName, genderBokmalName, unitDisplayName, discoveryMethodDisplayName, speciesDisplayName } from '/js/storage.js';
+      import { loadSentBatches, loadObservations, saveObservations, SENT_MAX_DAYS, activityDisplayName, activityBokmalName, ageDisplayName, genderDisplayName, genderBokmalName, unitDisplayName, discoveryMethodDisplayName, speciesDisplayName, ventPaaArtsnavn } from '/js/storage.js';
       import { openShareDialog } from '/js/share.js';
       import { isValidPairCount, syncPairGenderOption } from '/js/form-state.js';
       import { initAoStatus } from '/js/ao-status.js';
@@ -828,7 +834,7 @@
       // Alias tr (ikke t): denne filen har allerede en lokal `const t = hentTokens();`
       // inne i lastAoFunn() - et import med samme navn ville vært forvirrende å lese,
       // selv om selve skoperingen er trygg.
-      import { t as tr, applyTranslations, isNynorsk } from '/js/i18n.js';
+      import { t as tr, applyTranslations, isNynorsk, getLanguage } from '/js/i18n.js';
 
       applyTranslations();
       document.title = tr('sendt.title');
@@ -849,7 +855,8 @@
       // «Versjonering» i CLAUDE.md (v1.53.15).
       import { initPhotoPicker } from '/js/photo-picker.js';
       import { lagBildeEditor } from '/js/bilde-editor.js';
-      import { aoAuthBody, aoAuthHeaders, hasActiveAoLogin, loggInnMedLagretLegitimasjon, loadActivities, oppdaterAoTokensFraRespons } from '/js/api.js';
+      import { aoAuthBody, aoAuthHeaders, ensureAoPrivateSites, getCachedPrivateSites, hasActiveAoLogin, hasFreshPrivateSitesCache, loggInnMedLagretLegitimasjon, loadActivities, oppdaterAoTokensFraRespons } from '/js/api.js';
+      import { settHerUrl } from '/js/sett-her.js';
       import { sokArter } from '/js/species-search.js';
       import { initSendtHandlinger, visSentArtNavn, berikFunnMedArtsnavn } from '/js/sendt-handlinger.js';
       import { initCoObserverPicker } from '/js/coobserver-picker.js';
@@ -873,6 +880,8 @@
         formaterZoomFaktor,
       } from '/js/sendt-visning.js';
 
+      const MND_EN = ['January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'];
       const MND = ['januar', 'februar', 'mars', 'april', 'mai', 'juni',
         'juli', 'august', 'september', 'oktober', 'november', 'desember'];
 
@@ -892,6 +901,10 @@
         const klokke = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
         const idag = new Date();
         const sammeDag = d.toDateString() === idag.toDateString();
+        if (getLanguage() === 'en') {
+          if (sammeDag) return `${tr('sendt.today')} ${klokke}`;
+          return `${d.getDate()} ${MND_EN[d.getMonth()]} ${klokke}`;
+        }
         if (sammeDag) return `${tr('sendt.today')} kl. ${klokke}`;
         return `${d.getDate()}. ${MND[d.getMonth()]} kl. ${klokke}`;
       }
@@ -1086,7 +1099,9 @@
       function formatDato(iso) {
         const [aar, mnd, dag] = String(iso || '').split('-');
         if (!dag) return iso || '';
-        return `${Number(dag)}. ${MND[Number(mnd) - 1]}`;
+        return getLanguage() === 'en'
+          ? `${Number(dag)} ${MND_EN[Number(mnd) - 1]}`
+          : `${Number(dag)}. ${MND[Number(mnd) - 1]}`;
       }
 
       // Delt mellom renderFunn() og oppdaterFunnEtterEndring() — begge skriver til
@@ -1459,13 +1474,14 @@
           return;
         }
 
-        await berikFunnMedArtsnavn(funnCache);
+        await Promise.all([berikFunnMedArtsnavn(funnCache), ventPaaArtsnavn()]);
         if (minSeq !== hentSeq) return;
 
         avkortetMelding = data.truncated
           ? `<p class="seksjon-info">${tekst(tr('sendt.truncated_notice', { shown: funnCache.length, total: data.total }))}</p>`
           : '';
         tegnListe();
+        ensureAoPrivateSites().then(visSettHer).catch(() => {});
         lastDagsbilder(funnCache, byggGalleriKontekst({ valgtDato, dager: dagerEl.value }));
       }
 
@@ -1535,6 +1551,9 @@
                 <span class="sted-tall">${stedTall(liste)}</span>
               </summary>
               ${liste.map(renderFunn).join('')}
+              <a class="sett-her" data-sett-her="${attr(JSON.stringify({ siteId: liste[0].siteId, date: dato }))}" target="_blank" rel="noopener" hidden>
+                <img src="/img/dagens-funn-ikon.png" alt="" width="36" height="36">
+                <span>${tekst(tr('sendt.sett_her'))} ↗<small>${tekst(tr('sendt.sett_her_hint'))}</small></span></a>
             </details>${Number(liste[0].siteId) > 0 ? `<button class="ikonknapp sted-handlinger" data-sted-handlinger="${attr(noekkel)}"
                 aria-label="${attr(tr('sendt.site_actions_aria', { site: liste[0].siteName }))}" title="${attr(tr('sendt.site_actions_title'))}">⋯</button>` : ''}</div>`;
           }).join('');
@@ -1549,7 +1568,20 @@
         }
 
         aoListeEl.innerHTML = sammendrag + foldKnapper + avkortetMelding + deler.join('');
+        visSettHer();
         lastManglandeAntallFraAapneSteder();
+      }
+
+      // Lenkjene er skjulte til me veit kva lokalitetar som er brukaren sine eigne private.
+      function visSettHer() {
+        const egne = hasFreshPrivateSitesCache()
+          ? new Set(getCachedPrivateSites().map((s) => String(s.id)))
+          : null;
+        for (const lenke of aoListeEl.querySelectorAll('.sett-her')) {
+          const url = settHerUrl(JSON.parse(lenke.dataset.settHer), egne);
+          if (url) lenke.href = url;
+          lenke.hidden = !url;
+        }
       }
 
       function stedTall(liste) {

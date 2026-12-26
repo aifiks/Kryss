@@ -73,6 +73,7 @@ import {
   syncNetworkModeToServiceWorker,
 } from './offline-db.js';
 import { initStedsnavnForslag } from './stedsnavn.js';
+import { initAutocomplete } from './autocomplete.js';
 import {
   OSM_URL_TEMPLATE,
   KARTVERKET_GRAYSCALE_URL_TEMPLATE,
@@ -1852,6 +1853,72 @@ function abortActiveMapFetches() {
 
 map.on('moveend', handleMapMoveEnd);
 
+// ── Gå til ein vald lokalitet ───────────────────────────────────────────────
+// Vert brukt av søkefeltet øvst på kartet og når kartet opnar med ein lokalitet
+// vald i hovudskjemaet. Kartet panorerer dit, og panorer-og-oppdater hentar
+// lokalitetane rundt.
+let valgtStedMarkor = null;
+const SEARCH_ZOOM_LEVEL = 15;
+
+// Ringen markerer staden; namnet står allereie på lokalitetsmarkøren.
+function gaTilSted(lat, lon) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+  userHasMovedMap = true;
+  startViewGuardUntil = 0;
+  startViewCenter = [lat, lon];
+
+  if (valgtStedMarkor) map.removeLayer(valgtStedMarkor);
+  valgtStedMarkor = L.circleMarker([lat, lon], {
+    radius: 22, color: '#f59e0b', weight: 4, fill: false, interactive: false,
+  }).addTo(map);
+  map.setView([lat, lon], Math.max(map.getZoom(), SEARCH_ZOOM_LEVEL), { animate: false });
+}
+
+if (!isObservationsOverviewMode && !urlInitialView && data.fokus) {
+  gaTilSted(Number(data.fokus.lat), Number(data.fokus.lon));
+  // Berre éin gong: ei omlasting av kartet skal ikkje hoppa tilbake hit.
+  try {
+    const lagret = JSON.parse(localStorage.getItem('mapData') || '{}');
+    delete lagret.fokus;
+    localStorage.setItem('mapData', JSON.stringify(lagret));
+  } catch (_) {}
+}
+
+const kartSok = document.getElementById('kart-sok');
+const kartSokInput = document.getElementById('kart-sok-input');
+function lukkKartSok() {
+  if (!kartSok || !kartSokInput) return;
+  kartSokInput.value = '';
+  kartSok.classList.remove('apen');
+}
+
+if (kartSok && kartSokInput && !isObservationsOverviewMode) {
+  kartSok.style.display = '';
+  // Lukka er søket berre ein 🔍-knapp, så det ikkje tek plass frå kartet.
+  document.getElementById('kart-sok-knapp')?.addEventListener('click', () => {
+    kartSok.classList.add('apen');
+    kartSokInput.focus();
+  });
+  kartSokInput.addEventListener('keydown', (e) => { if (e.key === 'Escape') lukkKartSok(); });
+  kartSokInput.addEventListener('blur', () => { if (!kartSokInput.value.trim()) lukkKartSok(); });
+  initAutocomplete(
+    kartSokInput,
+    (navn, _id, _isMine, posisjon) => {
+      kartSokInput.blur();
+      lukkKartSok();
+      if (posisjon) {
+        gaTilSted(posisjon.lat, posisjon.lon);
+      } else {
+        lokalitetsstatus?.replaceChildren(t('map.search.no_position', { name: navn }));
+        setTimeout(() => lokalitetsstatus?.replaceChildren(), 4000);
+      }
+    },
+    () => { const c = map.getCenter(); return { lat: c.lat, lon: c.lng }; },
+    () => activeSpeciesGroup,
+    { hideOthersPrivate: hideOthersPrivateInMap },
+  );
+}
+
 async function hentFormerForSynligeEgneLokaliteter(liste, seq) {
   if (isOfflineMode() || map.getZoom() < 12) return false;
   const bounds = map.getBounds();
@@ -2146,6 +2213,7 @@ function enterPinDropMode() {
     container.style.cursor = 'crosshair';
   }
   fab.style.display = 'none'; hint.style.display = 'block'; cancelPinBtn.style.display = 'block';
+  if (kartSok) { lukkKartSok(); kartSok.classList.add('skjult'); }
 
   mapClickHandler = (e) => {
     if (dropMarker) map.removeLayer(dropMarker);
@@ -2177,6 +2245,7 @@ function exitPinDropMode() {
   if (dropMarker) { map.removeLayer(dropMarker); dropMarker = null; }
   removeAccuracyCircle();
   stedsnavnForslag.tom();
+  if (kartSok) kartSok.classList.remove('skjult');
   if (hasAoCredentials() && fab) fab.style.display = '';
 }
 
@@ -2537,6 +2606,7 @@ async function updateOfflineDarkOverlay() {
 function enterOfflineSelectMode() {
   if (pinDropMode) exitPinDropMode();
   offlineSelectMode = true;
+  if (kartSok) { lukkKartSok(); kartSok.classList.add('skjult'); }
 
   // Brukeren har åpnet offline-valg: deaktiver oppstartssikringa
   userHasMovedMap = true;
@@ -2590,6 +2660,7 @@ function enterOfflineSelectMode() {
 
 function exitOfflineSelectMode() {
   stopMapBoxDrag(); offlineSelectMode = false; lastOfflineClampReason = null;
+  if (kartSok) kartSok.classList.remove('skjult');
   if (toggleOfflineBtn) toggleOfflineBtn.textContent = t('map.offline_open_btn');
   if (offlineAreasListBtn) offlineAreasListBtn.style.display = 'none';
   if (offlinePanel) offlinePanel.style.display = 'none';

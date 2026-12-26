@@ -47,6 +47,8 @@ import {
   lagrePrivatArbeidsliste,
 } from './storage.js';
 import { renderObservations } from './observations.js';
+import { initFlyttFunn } from './flytt-funn.js';
+import { aoSendingPagar } from './export-operations.js';
 import {
   hentAktivFellestur,
   erObsMedITur,
@@ -68,7 +70,7 @@ import {
 import { getAllOfflineLocations, isOfflineMode, fetchLocationsWithNetworkMode } from './offline-db.js';
 import { initRullehint, oppdaterRullehint } from './pill-rullehint.js';
 import { setupPillsDragToScroll } from './observation-commit.js';
-import { showOfflineNotAvailableDialog } from './ui.js';
+import { showOfflineNotAvailableDialog, showToast } from './ui.js';
 import { utlosFlytteVibrasjon, FLYTT_VIBRASJON_MS } from './haptics.js';
 import { GPS_SETTLE_MS, hentStabilGpsPosisjon } from './utils.js';
 
@@ -3451,7 +3453,13 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     return { toolbar, mapBtn };
   }
 
+  let sheetFlyttFunnCleanup = null;
+
   function renderListSheetContent() {
+    if (typeof sheetFlyttFunnCleanup === 'function') {
+      sheetFlyttFunnCleanup();
+      sheetFlyttFunnCleanup = null;
+    }
     const aktivTur = hentAktivFellestur();
     updateListSheetChrome();
     sheetBody.innerHTML = '';
@@ -3495,17 +3503,18 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       const ftListEl = document.createElement('div');
       ftListEl.className = 'obs-list';
       ftListEl.id = 'felt-fellestur-obs-list';
+      const saveFtState = () => {
+        const ok = typeof callbacks.saveState === 'function' ? callbacks.saveState() : true;
+        mapBtn.hidden = (appState.observations || []).length === 0;
+        updateListSheetChrome();
+        syncAll();
+        return ok;
+      };
       renderObservations(
         appState.observations || [],
         ftListEl,
         {},
-        () => {
-          const ok = typeof callbacks.saveState === 'function' ? callbacks.saveState() : true;
-          mapBtn.hidden = (appState.observations || []).length === 0;
-          updateListSheetChrome();
-          syncAll();
-          return ok;
-        },
+        saveFtState,
         {
           showIncludeCheckbox: true,
           isIncluded: (o) => erObsMedITur(aktivTur.kode, o?.obsId),
@@ -3513,6 +3522,15 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           emptyMessage: t('felt.sheet.fellestur_empty_list'),
         },
       );
+      sheetFlyttFunnCleanup = initFlyttFunn({
+        listeEl: ftListEl,
+        observations: appState.observations || [],
+        hentAktivPlass: () => ({ navn: appState.currentPlaceName, id: appState.currentPlaceId }),
+        lagre: saveFtState,
+        tegn: () => renderListSheetContent(),
+        varsle: showToast,
+        sendingPagar: aoSendingPagar,
+      });
       pane.appendChild(ftListEl);
 
       const footerLink = document.createElement('a');
@@ -3556,17 +3574,27 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       const privListEl = document.createElement('div');
       privListEl.className = 'obs-list';
       privListEl.id = 'felt-privat-obs-list';
+      const savePrivState = () => {
+        const ok = lagrePrivatArbeidsliste(privatObs);
+        mapBtn.hidden = privatObs.length === 0;
+        updateListSheetChrome();
+        return ok;
+      };
       renderObservations(
         privatObs,
         privListEl,
         {},
-        () => {
-          const ok = lagrePrivatArbeidsliste(privatObs);
-          mapBtn.hidden = privatObs.length === 0;
-          updateListSheetChrome();
-          return ok;
-        },
+        savePrivState,
       );
+      sheetFlyttFunnCleanup = initFlyttFunn({
+        listeEl: privListEl,
+        observations: privatObs,
+        hentAktivPlass: () => ({ navn: appState.currentPlaceName, id: appState.currentPlaceId }),
+        lagre: savePrivState,
+        tegn: () => renderListSheetContent(),
+        varsle: showToast,
+        sendingPagar: aoSendingPagar,
+      });
       privPane.appendChild(privListEl);
       sheetBody.appendChild(privPane);
     } else {

@@ -681,3 +681,53 @@ def test_fetch_public_sites_splits_on_400_too_large_and_returns_empty_on_other_4
     assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
 
 
+def test_autocomplete_gir_treff_posisjon_fra_lokal_db(monkeypatch, tmp_path):
+    """Kartsøket treng posisjon. AOs treff har ikkje det, så ho blir henta frå
+    den lokale lokalitetsbasen; treff som ikkje finst der blir ståande utan."""
+    from src import api_handlers
+    from src.location_db import LocationDB
+
+    db = LocationDB(str(tmp_path / 'fugl.db'))
+    db.upsert_locations([{'id': 1, 'name': 'Hylkjebotn', 'lat': 60.5, 'lon': 5.3}])
+    monkeypatch.setattr(
+        api_handlers,
+        '_ensure_auth',
+        lambda auth, user_id, login_token, username=None, client_ip=None: (auth, None, None),
+    )
+
+    class FakeResponse:
+        status_code = 200
+        headers = {'content-type': 'application/json'}
+        url = 'https://www.artsobservasjoner.no/Map/FindSitesByNameForAutocomplete'
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return [{'id': 1, 'value': 'Hylkjebotn'}, {'id': 2, 'value': 'Hylkje ny'}]
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            pass
+
+        def get(self, url, **kwargs):
+            return FakeResponse()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+    monkeypatch.setattr('httpx.Client', FakeClient)
+
+    data = api_handlers.fetch_ao_autocomplete('Hylkje', login_token='1:a', auth_cookie='c', user_id='1', location_db=db)
+    per_id = {r['id']: r for r in data['results']}
+    assert (per_id[1]['lat'], per_id[1]['lon']) == (60.5, 5.3)
+    assert 'lat' not in per_id[2]
+
+    uinnlogget = api_handlers.fetch_ao_autocomplete('Hylkje', location_db=db)
+    assert (uinnlogget['results'][0]['lat'], uinnlogget['results'][0]['lon']) == (60.5, 5.3)
+
+
+

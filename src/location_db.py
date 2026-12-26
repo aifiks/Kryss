@@ -444,6 +444,25 @@ class LocationDB:
         with self._connect() as conn:
             return self._raw_for_conn(conn, ids)
 
+    def koordinater_for(self, ids):
+        """{ao_id: (lat, lon)} for ID-ane som finst i basen med koordinatar.
+        Vert brukt til å gi autocomplete-treff frå AO ein posisjon kartet kan gå til."""
+        ider = []
+        for i in ids:
+            try:
+                ider.append(int(i))
+            except (TypeError, ValueError):
+                continue
+        funnet = {}
+        with self._connect() as conn:
+            for start in range(0, len(ider), 500):
+                chunk = ider[start:start + 500]
+                for ao_id, lat, lon in conn.execute(
+                        f'SELECT ao_id, lat, lon FROM locations WHERE lat IS NOT NULL AND lon IS NOT NULL '
+                        f'AND ao_id IN ({",".join("?" * len(chunk))})', chunk):
+                    funnet[ao_id] = (lat, lon)
+        return funnet
+
     def known_ids(self, ids):
         """De av ID-ene som finnes i basen. Basen er fuglebasen fra lokalitetsuttrekket."""
         ids = [int(i) for i in ids]

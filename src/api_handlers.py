@@ -43,6 +43,35 @@ def _normaliser_artsgruppe(verdi) -> str:
     return normaliser_artsgruppe(verdi)
 
 
+def _legg_til_koordinater(resultater, location_db):
+    """Gi AO-treff utan posisjon lat/lon frå den lokale lokalitetsbasen.
+
+    AOs autocomplete svarer med namn og ID, ikkje posisjon. Kartsøket og
+    «opna kartet på vald lokalitet» treng posisjonen; finst ikkje ID-en i
+    basen (ny eller privat lokalitet), blir treffet ståande utan.
+    """
+    if not location_db or not isinstance(resultater, list):
+        return
+    mangler = [r.get('id') for r in resultater
+               if isinstance(r, dict) and r.get('id') is not None and r.get('lat') is None]
+    if not mangler:
+        return
+    try:
+        koordinater = location_db.koordinater_for(mangler)
+    except Exception as e:
+        logger.warning(f'[AO-AUTOCOMPLETE] Koordinatoppslag feila: {e}')
+        return
+    for r in resultater:
+        if not isinstance(r, dict) or r.get('lat') is not None:
+            continue
+        try:
+            posisjon = koordinater.get(int(r.get('id')))
+        except (TypeError, ValueError):
+            continue
+        if posisjon:
+            r['lat'], r['lon'] = posisjon
+
+
 def fetch_ao_autocomplete(term: str, login_token: str = None, auth_cookie: str = None, user_id: str = None, location_db=None, lat: float = None, lon: float = None, username: str = None, client_ip: str = None, species_group_id: str = '8', ao3_cookies: str = None) -> dict:
     """
     Hent autocomplete-forslag for lokaliteter.
@@ -85,6 +114,9 @@ def fetch_ao_autocomplete(term: str, login_token: str = None, auth_cookie: str =
                     'isSuper': site.get('isSuper', False),
                     'isPrivate': site.get('isPrivate', False),
                 }
+                if site.get('lat') is not None and site.get('lon') is not None:
+                    entry['lat'] = site['lat']
+                    entry['lon'] = site['lon']
                 if '_distance' in site:
                     entry['_distance'] = site['_distance']
                 local_results.append(entry)
@@ -107,7 +139,7 @@ def fetch_ao_autocomplete(term: str, login_token: str = None, auth_cookie: str =
                     navn = (s.get('name') or '').strip()
                     if not navn or term_cf not in navn.casefold():
                         continue
-                    ao3_treff.append({
+                    entry = {
                         'id': s['id'],
                         'value': navn,
                         'presentationvalue': navn,
@@ -115,7 +147,11 @@ def fetch_ao_autocomplete(term: str, login_token: str = None, auth_cookie: str =
                         'isMine': True,
                         'isPrivate': True,
                         '_source': 'ao3',
-                    })
+                    }
+                    if s.get('lat') is not None and s.get('lon') is not None:
+                        entry['lat'] = s['lat']
+                        entry['lon'] = s['lon']
+                    ao3_treff.append(entry)
                 ao3_ids = {r['id'] for r in ao3_treff}
                 merged = ao3_treff + [r for r in local_results if r.get('id') not in ao3_ids]
                 return {'results': merged, 'refreshed_auth_cookie': None, 'refreshed_login_token': None}
@@ -179,6 +215,7 @@ def fetch_ao_autocomplete(term: str, login_token: str = None, auth_cookie: str =
 
             # Merge: AO-resultater først, deretter lokale som ikke finnes i AO
             ao_ids = {r.get('id') for r in ao_results if r.get('id') is not None}
+            _legg_til_koordinater(ao_results, location_db)
             merged = ao_results + [r for r in local_results if r['id'] not in ao_ids]
 
             return {'results': merged, 'refreshed_auth_cookie': refreshed_auth_cookie, 'refreshed_login_token': refreshed_login_token}

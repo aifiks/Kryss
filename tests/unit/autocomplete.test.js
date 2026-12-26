@@ -1,5 +1,5 @@
 import { describe, beforeEach, afterEach, it, expect, vi } from 'vitest';
-import { initAutocomplete, sortLocationAutocompleteResults } from '../../public/js/autocomplete.js';
+import { initAutocomplete, posisjonForTreff, sortLocationAutocompleteResults } from '../../public/js/autocomplete.js';
 import { clearOfflineDatabase, saveOpportunisticOfflineLocations } from '../../public/js/offline-db.js';
 
 let input;
@@ -52,7 +52,7 @@ it('åpner ikke listen igjen når et lokalt treff velges før nettverket svarer'
   vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(resolve => { complete = resolve; }));
   await type('Teststed');
   document.querySelector('.autocomplete-item').click();
-  expect(onSelect).toHaveBeenCalledWith(cached.name, cached.id, false);
+  expect(onSelect).toHaveBeenCalledWith(cached.name, cached.id, false, { lat: 60, lon: 5 });
   complete(response([result(2, 'Nytt treff')]));
   await vi.advanceTimersByTimeAsync(1);
   expect(document.querySelector('.autocomplete-dropdown').style.display).toBe('none');
@@ -94,7 +94,7 @@ it('viser og velger kun egne private lokaliteter når artsgruppe ikke er fugl', 
   expect(items()).toEqual(['⭐ Skogen min private★ Min', '⭐ Skogen AO min gule★ Min']);
 
   document.querySelector('.autocomplete-item').click();
-  expect(onSelect).toHaveBeenCalledWith('Skogen min private', 12, true);
+  expect(onSelect).toHaveBeenCalledWith('Skogen min private', 12, true, { lat: 60, lon: 5 });
 });
 
 describe('sortLocationAutocompleteResults', () => {
@@ -121,5 +121,22 @@ describe('sortLocationAutocompleteResults', () => {
     ]);
 
     expect(results.map(r => r.value)).toEqual(['Nært', 'Langt borte']);
+  });
+});
+
+describe('posisjonForTreff', () => {
+  it('brukar treffet sin eigen posisjon', () => {
+    expect(posisjonForTreff({ id: 1, lat: '60.5', lon: 5 })).toEqual({ lat: 60.5, lon: 5 });
+  });
+
+  it('slår opp eigne private lokalitetar når AO-treffet manglar posisjon', () => {
+    localStorage.setItem('ao_tokens', JSON.stringify({ loginToken: 'lt', authCookie: 'ac' }));
+    localStorage.setItem('ao_private_sites', JSON.stringify({ sites: [{ id: 77, name: 'Min', lat: 61, lon: 6 }], ts: Date.now() }));
+    expect(posisjonForTreff({ id: 77 })).toEqual({ lat: 61, lon: 6 });
+  });
+
+  it('gir null når posisjonen er ukjend', () => {
+    expect(posisjonForTreff({ id: 999 })).toBeNull();
+    expect(posisjonForTreff({ value: 'Utan id' })).toBeNull();
   });
 });

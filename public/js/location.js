@@ -744,10 +744,20 @@ export function openMapPage(userPosition, sites, sizeMeters, speciesGroup = '8',
       }
     : null;
 
+  // Vald lokalitet med kjend posisjon: kartet opnar seg der, ikkje på GPS.
+  const rawFokus = options && options.fokus;
+  const fokus = (
+    rawFokus
+    && Number.isFinite(Number(rawFokus.lat))
+    && Number.isFinite(Number(rawFokus.lon))
+  )
+    ? { lat: Number(rawFokus.lat), lon: Number(rawFokus.lon) }
+    : null;
+
   // Hvis sites er en hel offline-dump (tusenvis av lokaliteter med geometri),
   // filtrer til nærområdet rundt kartets startposisjon slik at localStorage (5 MB)
   // ikke kaster QuotaExceededError og blokkerer navigasjonen til /map.html.
-  const filterCenter = initialView || effectivePosition;
+  const filterCenter = initialView || fokus || effectivePosition;
   if (sitesToStore.length > 250 && filterCenter && typeof filterCenter.lat === 'number' && typeof filterCenter.lon === 'number') {
     const maxRadiusMeters = Math.max(effectiveSizeMeters * 3, 15000);
     sitesToStore = sitesToStore.filter((s) => {
@@ -765,6 +775,7 @@ export function openMapPage(userPosition, sites, sizeMeters, speciesGroup = '8',
     speciesGroup: effectiveSpeciesGroup,
     returnTo: safeReturnTo,
     ...(initialView ? { initialView } : {}),
+    ...(fokus ? { fokus } : {}),
     ...(hideOthersPrivate ? { hideOthersPrivate: true } : {}),
   };
 
@@ -780,6 +791,7 @@ export function openMapPage(userPosition, sites, sizeMeters, speciesGroup = '8',
         speciesGroup: effectiveSpeciesGroup,
         returnTo: safeReturnTo,
         ...(initialView ? { initialView } : {}),
+        ...(fokus ? { fokus } : {}),
         ...(hideOthersPrivate ? { hideOthersPrivate: true } : {}),
       }));
     } catch (_) {

@@ -1598,6 +1598,52 @@ body.theme-light #search:disabled::placeholder {
          innhold og klumper seg mot høyre. Ingen dødrom, ingen faste prosenter,
          og art-linja wrapper (aldri overflow) når plassen blir for liten. */
       .obs-table td.obs-cell-primary { width: 100%; }
+
+      /* Dra eit funn til eit anna besøk (flytt-funn.js). Utan user-select: none
+         startar iOS tekstmerking på langt trykk i staden for draget. */
+      .obs-table tr[data-obs-index] td.obs-cell-primary {
+        cursor: grab;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+      }
+      body.flytter-funn, body.flytter-funn * { cursor: grabbing !important; }
+      .obs-table tr.flytt-kilde { opacity: 0.25; }
+      .obs-table tr.flytt-maal td {
+        background: var(--felt-warm-soft, rgba(59, 130, 246, 0.22)) !important;
+      }
+      .flytt-brikke {
+        border: 2px solid var(--felt-accent, var(--primary, #3b82f6));
+        border-radius: 10px;
+        overflow: hidden;
+        background: var(--felt-surface, var(--card-bg, #1e293b));
+        color: var(--felt-ink, var(--text, #f8fafc));
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+        box-sizing: border-box;
+      }
+      .flytt-brikke .obs-table td { border-bottom: 0; }
+      .flytt-ny-gruppe {
+        position: fixed;
+        z-index: 10001;
+        top: calc(env(safe-area-inset-top, 0px) + 8px);
+        left: 12px;
+        right: 12px;
+        max-width: 600px;
+        margin: 0 auto;
+        padding: 20px 14px;
+        border: 2px dashed var(--felt-accent, var(--primary, #3b82f6));
+        border-radius: 12px;
+        background: var(--felt-surface, var(--card-bg, #0f172a));
+        color: var(--felt-ink, var(--text, #ffffff));
+        font-weight: 700;
+        text-align: center;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      }
+      .flytt-ny-gruppe.flytt-maal {
+        background: var(--felt-action-bg, var(--primary, #2563eb));
+        color: var(--felt-action-ink, #ffffff);
+        border-style: solid;
+      }
       .obs-table td.obs-cell-count,
       .obs-table td.action-td { width: 1%; white-space: nowrap; }
 

@@ -1,5 +1,12 @@
 # Endringslogg – Kryss
 
+## [0.46.0] - 2026-12-26
+### Lagt til
+- **Sjå kva andre har sett same stad:** Offentlege funn frå dei siste ti dagane i «Tidlegare sendt» har no lenkje til Dagens funn for same lokalitet (skjult for eigne private stader).
+- **Dra funn til rett lokalitet:** Hald inne på arten i observasjonslista og dra observasjonen til rett lokalitet i lista, eller slepp på feltet for vald lokalitet. Klokkeslettet blir teke vare på, og flyttinga kan angrast.
+- **Engelsk språkval:** Vel English under ⚙️ Innstillingar for engelsk grensesnitt og engelske fuglenamn (IOC) til vising og søk, medan kanoniske bokmålsnamn framleis blir sende til Artsobservasjoner.
+- **Søk på kartet:** Trykk 🔍 på kartsida og søk etter ein lokalitet for å panorera kartet rett dit. Kartet opnar òg på vald lokalitet når posisjonen er kjend.
+
 ## [0.45.1] - 2026-12-26
 ### Lagt til
 - **Dokumentasjon av tryggingskopi i hjelpesida:** Skildra tryggingskopi av appinnstillingar (kva som er teke med og ikkje teke med, og korleis ein lastar ned og gjenopprettar) på både nynorsk og bokmål i hjelpesida.

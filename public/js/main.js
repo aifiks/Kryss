@@ -37,6 +37,7 @@ import { renderObservations } from './observations.js';
 import { samleFunnPerLokalitet, samleKjenteLokaliteterForFunnKart, byggReturTilListeUrl } from './funn-kart.js';
 import { getVisitTimeSpan, isVisitLocked, visitExists, findOpenVisitId } from './visits.js';
 import { apneGruppeRedigering, lagreVentendeKartvalg, hentOgFjernVentendeKartvalg } from './gruppe-redigering.js';
+import { initFlyttFunn } from './flytt-funn.js';
 import { openEditModal, hentOgFjernVentendeEditKartvalg } from './edit-modal.js';
 
 // Nye moduler
@@ -304,6 +305,25 @@ function handleOpenMapImmediately(options = {}) {
 
   savePendingSpeciesDraft(appState, dom);
   openMapPage(userPos, appState.currentAoSites || [], appState.currentAoSizeMeters || 1000, appState.selectedSpeciesGroup, '/', mergedOptions);
+}
+
+/**
+ * Lokaliteten som er vald i hovudskjemaet, når posisjonen er kjend (t.d. frå
+ * søkelista). Kartet opnar då på denne i staden for på GPS.
+ */
+function valgtLokalitetMedPosisjon() {
+  if (!appState.currentPlaceName) return null;
+  const trimmed = appState.currentPlaceName.trim();
+  const c = appState.currentPlaceCoords;
+  if (c && Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lon))) {
+    return { lat: Number(c.lat), lon: Number(c.lon) };
+  }
+  const lagret = loadCurrentPlace();
+  if (lagret && lagret.placeName === trimmed && lagret.coords
+      && Number.isFinite(Number(lagret.coords.lat)) && Number.isFinite(Number(lagret.coords.lon))) {
+    return { lat: Number(lagret.coords.lat), lon: Number(lagret.coords.lon) };
+  }
+  return null;
 }
 
 /**
@@ -1927,7 +1947,8 @@ function setupEventListeners() {
   const apneKartForAktivPlass = () => {
     hentOgFjernVentendeKartvalg();
     hentOgFjernVentendeEditKartvalg();
-    handleOpenMapImmediately();
+    // Kartet opnar på lokaliteten vald i hovudskjemaet når posisjonen er kjend.
+    handleOpenMapImmediately({ fokus: valgtLokalitetMedPosisjon() });
   };
 
   if (dom.locMapBtn) {
@@ -2248,6 +2269,18 @@ async function init() {
   );
 
   doRenderObservations();
+  initFlyttFunn({
+    listeEl: dom.obsListEl,
+    observations: appState.observations,
+    hentAktivPlass: () => ({ navn: appState.currentPlaceName, id: appState.currentPlaceId }),
+    lagre: saveState,
+    tegn: doRenderObservations,
+    varsle: showToast,
+    sendingPagar: aoSendingPagar,
+  });
+  document.addEventListener('artsnavn:lastet', () => {
+    if (appState.observations.length) doRenderObservations();
+  });
 
   if (gruppeKartvalg) {
     apneGruppeRedigeringForBesok(gruppeKartvalg.visitKey, gruppeKartvalg);

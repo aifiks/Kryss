@@ -4,7 +4,7 @@
 
 import { defaultCoObservers, loadMedobs, speciesDisplayName, activityBokmalName, ageBokmalName, genderBokmalName, unitBokmalName, discoveryMethodBokmalName, isNynorsk } from './storage.js';
 import { showToast } from './ui.js';
-import { t } from './i18n.js';
+import { t, getLanguage } from './i18n.js';
 import { toLocalISOString } from './utils.js';
 import { getObservationVisitKey, setVisitLocked } from './visits.js';
 import { openEditModal } from './edit-modal.js';
@@ -44,7 +44,7 @@ export function renderObservations(observations, obsListEl, buttons, saveState, 
       idx = groups.length;
       indexByKey.set(visitKey, idx);
       groups.push({
-        key: (obs.placeName && obs.placeName.trim()) || 'Uten stedsnavn',
+        key: (obs.placeName && obs.placeName.trim()) || t('observations.group_edit.no_place'),
         visitKey,
         items: [],
       });
@@ -54,7 +54,7 @@ export function renderObservations(observations, obsListEl, buttons, saveState, 
   });
   
   // Sorter obs alfabetisk på aktivt visingsnamn innanfor kvar gruppe
-  const sortLocale = isNynorsk() ? 'nn' : 'nb';
+  const sortLocale = getLanguage();
   groups.forEach(group => {
     group.items.sort((a, b) => {
       const an = (speciesDisplayName(a.species) || (a.species && a.species.taxonName) || '').toLowerCase();
@@ -113,6 +113,7 @@ export function renderObservations(observations, obsListEl, buttons, saveState, 
 
     const groupRow = document.createElement('tr');
     groupRow.className = 'obs-group-row';
+    groupRow.dataset.visitKey = group.visitKey;
     const groupCell = document.createElement('td');
     groupCell.colSpan = 3;
     groupCell.className = 'obs-group-title';
@@ -247,7 +248,7 @@ export function renderObservations(observations, obsListEl, buttons, saveState, 
           if (globalIndex === -1) return;
           const deletedObs = observations[globalIndex];
           const deletedIndex = globalIndex;
-          const speciesName = (deletedObs.species && speciesDisplayName(deletedObs.species)) || 'Observasjon';
+          const speciesName = (deletedObs.species && speciesDisplayName(deletedObs.species)) || t('observations.observasjon');
 
           observations.splice(globalIndex, 1);
           renderObservations(observations, obsListEl, buttons, saveState, options);
@@ -264,6 +265,10 @@ export function renderObservations(observations, obsListEl, buttons, saveState, 
           });
         },
       });
+      if (globalIndex !== -1) {
+        tr.dataset.obsIndex = String(globalIndex);
+      }
+      tr.dataset.visitKey = group.visitKey;
       tbody.appendChild(tr);
     });
   });

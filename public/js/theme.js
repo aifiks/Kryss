@@ -693,23 +693,26 @@
   // bevisst smal, read-only unntaks-global for nettopp dette: pre-paint-bruk
   // i et klassisk <script> som ikke kan importere i18n.js. Modulkode skal
   // importere isNynorsk()/getLanguage() fra i18n.js direkte, ikke denne.
-  function checkIsNynorsk() {
+  function getEarlyLanguage() {
     try {
       var lang = localStorage.getItem('app_language_v1');
-      if (lang === 'nn') return true;
-      if (lang === 'nb') return false;
+      if (lang === 'nn' || lang === 'nb' || lang === 'en') return lang;
       var ny = localStorage.getItem('nynorsk_artsnavn_v1');
-      if (ny === '0' || ny === 'false') return false;
-      if (ny === '1' || ny === 'true') return true;
-      return true;
+      if (ny === '0' || ny === 'false') return 'nb';
+      if (ny === '1' || ny === 'true') return 'nn';
+      return 'nn';
     } catch (e) {
-      return true;
+      return 'nn';
     }
+  }
+
+  function checkIsNynorsk() {
+    return getEarlyLanguage() === 'nn';
   }
 
   window.__isNynorsk = checkIsNynorsk;
   if (document.documentElement) {
-    document.documentElement.lang = checkIsNynorsk() ? 'nn' : 'nb';
+    document.documentElement.lang = getEarlyLanguage();
   }
 
   // Sjekk om me har ei trygg førre side på same opphav å gå attende til.

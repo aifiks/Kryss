@@ -1,5 +1,5 @@
 import { isOfflineMode } from './offline-db.js';
-import { t, getLanguage, getDictionary } from './i18n.js';
+import { t, getLanguage, getLocale, getDictionary } from './i18n.js';
 import { showConfirmDialog, showNoticeDialog } from './ui.js';
 import { hentAktivFellestur } from './fellestur-client.js';
 import {
@@ -17,8 +17,7 @@ import {
 } from './arbeidsliste-sesjon.js';
 
 function tidspunkt(ts) {
-  const locale = getLanguage() === 'nn' ? 'nn-NO' : 'nb-NO';
-  return new Date(ts * 1000).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
+  return new Date(ts * 1000).toLocaleString(getLocale(), { dateStyle: 'short', timeStyle: 'short' });
 }
 
 function omsetTenarfeil(data) {

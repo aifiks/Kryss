@@ -20,7 +20,7 @@ import { speciesDisplayName, loadNynorskArtsnavn, isNynorsk } from './storage.js
 import { sjeldenhetsgruppe } from './species-matcher.js';
 import { getCachedRarity, normalizeRarityMessages, resolveRarityDate } from './rarity.js';
 import { getNetworkMode, isOfflineMode as isAppOfflineMode } from './offline-db.js';
-import { t } from './i18n.js';
+import { t, getLanguage } from './i18n.js';
 import { getActiveSearchGroupIds } from './species-group-prefs.js';
 import {
   loadHordalandRules,
@@ -919,7 +919,7 @@ export async function sokArter(term, options = {}) {
     options.forceOffline !== undefined
       ? Boolean(options.forceOffline)
       : localStorage.getItem('forceOfflineSpecies') === '1';
-  const userLanguage = options.userLanguage || (loadNynorskArtsnavn() ? 'nn' : 'nb');
+  const userLanguage = options.userLanguage || getLanguage();
   const offlineFilter = typeof options.offlineFilter === 'function' ? options.offlineFilter : null;
 
   const filterOffline = (rawList) => {
