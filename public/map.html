@@ -225,15 +225,24 @@
       font-size: 16px; /* under 16px zoomar iOS inn */
       border: 2px solid rgba(0, 0, 0, 0.2);
       border-radius: 8px;
-      background: white;
-      color: #0f172a;
+      background: var(--card-bg);
+      color: var(--text);
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
     }
+    .kart-sok input::placeholder {
+      color: var(--muted);
+    }
+    body:not(.theme-light) .kart-sok input {
+      border-color: rgba(255, 255, 255, 0.22);
+    }
     .kart-sok .autocomplete-dropdown {
-      background: #ffffff !important;
-      color: #0f172a !important;
+      background: var(--card-bg) !important;
+      color: var(--text) !important;
       border-color: #cbd5e1 !important;
       z-index: 1011 !important;
+    }
+    body:not(.theme-light) .kart-sok .autocomplete-dropdown {
+      border-color: rgba(255, 255, 255, 0.22) !important;
     }
 
     .info-box {

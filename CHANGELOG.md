@@ -1,5 +1,17 @@
 # Endringslogg – Kryss
 
+## [0.46.4] - 2026-12-26
+### Endra
+- **Eige funn-knapp i fellestur-banneret:** Gjorde knappen mindre (12 px) og plasserte han inline til høgre for teksten «delte loggen» slik at banneret tek mindre høgd.
+
+## [0.46.3] - 2026-12-26
+### Retta
+- **Minimer-knapp i fellestur-banneret:** Flytta «+ Eige funn til Lista di» til eiga rad og opna for linjebryting i knapperekka slik at «Minimer»/«Minimise» alltid er heilt synleg på mobil i alle språk.
+
+## [0.46.2] - 2026-12-26
+### Retta
+- **Kartsøk i mørk modus:** Søkefeltet og forslagslista på kartet brukar no temafargar i staden for hardkoda kvit bakgrunn, slik at treffa er tydelege å lesa i mørk modus.
+
 ## [0.46.1] - 2026-12-26
 ### Retta
 - **Dra funn i botnarket:** Låste observasjonslista frå å bli dregen ned og lukka medan du dreg ein observasjon til ein annan lokalitet, og forbetra automatisk rulling nedover og oppover inne i lista.

@@ -296,15 +296,18 @@ body.layout-tommel.page-report .ao-nede-banner {
 }
 .fellestur-banner-actions {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 1 260px;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
-  white-space: nowrap;
+  gap: 6px 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 .fellestur-banner-link {
   color: var(--accent);
   text-decoration: none;
   font-weight: 600;
+  white-space: nowrap;
 }
 .fellestur-banner-leave {
   background: none;
@@ -315,9 +318,12 @@ body.layout-tommel.page-report .ao-nede-banner {
   font-size: 1em;
   padding: 4px 0;
   min-height: 36px;
+  white-space: nowrap;
 }
 .fellestur-banner-min {
   margin-left: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -5267,17 +5273,28 @@ tr.is-excluded .obs-species {
   color: var(--felt-ink-muted);
 }
 
+.fellestur-banner-text {
+  line-height: 1.5;
+}
+
 /* Ein-gongs eige-funn-knapp i fellestur-banneret + aktiv linje med Avbryt */
 .fellestur-banner-solo {
-  min-height: 34px;
-  padding: 4px 10px;
-  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  max-width: 100%;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 7px;
   border: 1px solid var(--felt-warm-border);
   background: var(--felt-warm-soft);
   color: var(--felt-warm);
   font-family: var(--felt-sans);
-  font-size: 12px;
+  font-size: 12px !important;
   font-weight: 700;
+  line-height: 1.2;
+  vertical-align: middle;
+  text-align: left;
   cursor: pointer;
   touch-action: manipulation;
 }
