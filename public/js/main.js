@@ -34,7 +34,7 @@ import { DEFAULT_MAP_CENTER, setAoSiteSuggestions, initLocation, openMap, openMa
 // allerede - bare med gammel logikk). Se species-search.js/
 // observation-commit.js under for samme fiks, og docs/CLAUDE.md.
 import { renderObservations } from './observations.js';
-import { samleFunnPerLokalitet, samleKjenteLokaliteterForFunnKart } from './funn-kart.js';
+import { samleFunnPerLokalitet, samleKjenteLokaliteterForFunnKart, byggReturTilListeUrl } from './funn-kart.js';
 import { getVisitTimeSpan, isVisitLocked, visitExists, findOpenVisitId } from './visits.js';
 import { apneGruppeRedigering, lagreVentendeKartvalg, hentOgFjernVentendeKartvalg } from './gruppe-redigering.js';
 import { openEditModal, hentOgFjernVentendeEditKartvalg } from './edit-modal.js';
@@ -344,6 +344,10 @@ async function handleShowAllOnMap(customObservations = null, options = {}) {
     !appState.currentPosition.isFallback
   );
 
+  const returnTo = (options && typeof options.returnTo === 'string' && options.returnTo.startsWith('/') && !options.returnTo.startsWith('//'))
+    ? options.returnTo
+    : byggReturTilListeUrl();
+
   const mapData = {
     mode: 'observations',
     observationPoints: punkter,
@@ -351,10 +355,8 @@ async function handleShowAllOnMap(customObservations = null, options = {}) {
     missingLocationNames: manglerKoordinater.map((m) => m.placeName),
     totalObservations: totalObservasjoner,
     userPosition: hasCurrentPos ? appState.currentPosition : null,
+    returnTo,
   };
-  if (options && typeof options.returnTo === 'string' && options.returnTo.startsWith('/')) {
-    mapData.returnTo = options.returnTo;
-  }
 
   const serializedMapData = JSON.stringify(mapData);
   try {
@@ -369,7 +371,7 @@ async function handleShowAllOnMap(customObservations = null, options = {}) {
     }
   }
 
-  window.location.href = '/map.html?mode=funn';
+  window.location.href = `/map.html?mode=funn&returnTo=${encodeURIComponent(returnTo)}`;
 }
 
 function apneGruppeRedigeringForBesok(visitKey, utkast = null) {

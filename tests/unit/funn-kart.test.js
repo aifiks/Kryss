@@ -5,6 +5,7 @@ import {
   formaterFunnDato,
   lagFunnSirkelStorrelse,
   byggFunnPopupDom,
+  byggReturTilListeUrl,
 } from '../../public/js/funn-kart.js';
 import { getCachedBboxSites } from '../../public/js/api.js';
 
@@ -256,6 +257,20 @@ describe('funn-kart', () => {
       expect(res.punkter).toHaveLength(4);
       expect(res.manglerKoordinater).toHaveLength(0);
       expect(res.totalObservasjoner).toBe(4);
+    });
+  });
+
+  describe('byggReturTilListeUrl', () => {
+    it('byggjer trygg retur-URL som opnar lista på hovudsida og arter.html', () => {
+      expect(byggReturTilListeUrl({ pathname: '/', search: '' })).toBe('/?open=list');
+      expect(byggReturTilListeUrl({ pathname: '/arter.html', search: '?gruppe=11' })).toBe('/arter.html?gruppe=11&open=list');
+      expect(byggReturTilListeUrl({ pathname: '/', search: '?open=list&tab=fellestur', tab: 'privat' })).toBe('/?open=list&tab=privat');
+      expect(byggReturTilListeUrl({ pathname: '/', search: '?tab=fellestur', tab: null })).toBe('/?open=list');
+    });
+
+    it('avviser eksterne/protokoll-relative stiar og fell tilbake til /?open=list', () => {
+      expect(byggReturTilListeUrl({ pathname: '//evil.example', search: '' })).toBe('/?open=list');
+      expect(byggReturTilListeUrl({ pathname: 'https://evil.example', search: '' })).toBe('/?open=list');
     });
   });
 });

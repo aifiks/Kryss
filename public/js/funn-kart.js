@@ -376,3 +376,39 @@ export function byggFunnPopupDom(punkt) {
 
   return wrap;
 }
+
+/**
+ * Byggjer ein trygg relativ retur-URL som opnar observasjonslista (Liste / Send)
+ * att når brukaren minimerer fullskjermkartet etter «Vis alle på kart».
+ *
+ * @param {{ pathname?: string, search?: string, tab?: string | null }} [opts]
+ * @returns {string}
+ */
+export function byggReturTilListeUrl(opts = {}) {
+  const rawPath = typeof opts?.pathname === 'string'
+    ? opts.pathname
+    : (typeof window !== 'undefined' && window.location?.pathname ? window.location.pathname : '/');
+  const safePath = (rawPath.startsWith('/') && !rawPath.startsWith('//')) ? rawPath : '/';
+
+  const rawSearch = typeof opts?.search === 'string'
+    ? opts.search
+    : (typeof window !== 'undefined' && window.location?.search ? window.location.search : '');
+  const tab = opts?.tab;
+
+  try {
+    const params = new URLSearchParams(rawSearch);
+    params.set('open', 'list');
+    if (tab === 'privat' || tab === 'fellestur') {
+      params.set('tab', tab);
+    } else {
+      params.delete('tab');
+    }
+    const qs = params.toString();
+    return `${safePath}${qs ? `?${qs}` : ''}`;
+  } catch {
+    return (tab === 'privat' || tab === 'fellestur')
+      ? `${safePath}?open=list&tab=${tab}`
+      : `${safePath}?open=list`;
+  }
+}
+

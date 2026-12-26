@@ -56,7 +56,7 @@ import {
   initCreateSite,
 } from './location.js';
 import { renderObservations } from './observations.js';
-import { samleFunnPerLokalitet, samleKjenteLokaliteterForFunnKart } from './funn-kart.js';
+import { samleFunnPerLokalitet, samleKjenteLokaliteterForFunnKart, byggReturTilListeUrl } from './funn-kart.js';
 import { getVisitTimeSpan, isVisitLocked, visitExists, findOpenVisitId } from './visits.js';
 import { apneGruppeRedigering, lagreVentendeKartvalg, hentOgFjernVentendeKartvalg } from './gruppe-redigering.js';
 import { openEditModal, hentOgFjernVentendeEditKartvalg } from './edit-modal.js';
@@ -608,8 +608,8 @@ async function handleShowAllOnMap(customObservations = null, options = {}) {
     !appState.currentPosition.isFallback
   );
 
-  const fallbackReturnTo = `${window.location.pathname}${window.location.search}`;
-  const returnTo = (options && typeof options.returnTo === 'string' && options.returnTo.startsWith('/'))
+  const fallbackReturnTo = byggReturTilListeUrl();
+  const returnTo = (options && typeof options.returnTo === 'string' && options.returnTo.startsWith('/') && !options.returnTo.startsWith('//'))
     ? options.returnTo
     : fallbackReturnTo;
   const mapData = {
@@ -635,7 +635,7 @@ async function handleShowAllOnMap(customObservations = null, options = {}) {
     }
   }
 
-  window.location.href = '/map.html?mode=funn';
+  window.location.href = `/map.html?mode=funn&returnTo=${encodeURIComponent(returnTo)}`;
 }
 
 function doRenderObservations() {

@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.45.1] - 2026-12-26
+### Lagt til
+- **Dokumentasjon av tryggingskopi i hjelpesida:** Skildra tryggingskopi av appinnstillingar (kva som er teke med og ikkje teke med, og korleis ein lastar ned og gjenopprettar) på både nynorsk og bokmål i hjelpesida.
+### Retta
+- **Tilbake til lista frå «Vis alle på kart»:** Når du opnar fullskjermkartet via «Vis alle på kart» frå observasjonslista og deretter minimerer kartet, kjem du no rett attende til observasjonslista i staden for rapporteringsskjermen.
+
 ## [0.45.0] - 2026-12-26
 ### Lagt til
 - **Tryggingskopi av appinnstillingar:** Lagt til eksport og gjenoppretting av personlege appinnstillingar (utsjånad, tema og fargar, språk, tekststorleik, tommelgrep og tommeltastatur, artsgrupper, snøggknappar med rad-deling og forkortingar, felt- og kartinnstillingar, tale-tekstpar og medobservatørar) under «Offline-data og sikkerheitskopi» i Innstillingar.

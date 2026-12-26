@@ -164,10 +164,12 @@ const initialMapCenter = initialView || userPosition;
 
 const sizeMeters = (typeof data.sizeMeters === 'number' && data.sizeMeters > 0) ? data.sizeMeters : 1000;
 const isObservationsOverviewMode = data.mode === 'observations' || mapUrlParams.get('mode') === 'funn';
-const rawReturnTo = mapUrlParams.get('returnTo') || data.returnTo || '/';
+const rawReturnTo = mapUrlParams.get('returnTo')
+  || data.returnTo
+  || (isObservationsOverviewMode ? '/?open=list' : '/');
 const returnToUrl = (typeof rawReturnTo === 'string' && rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//'))
   ? rawReturnTo
-  : '/';
+  : (isObservationsOverviewMode ? '/?open=list' : '/');
 const backLinkEl = document.getElementById('map-back-btn') || document.querySelector('.map-thumb-tools a.back-btn');
 if (backLinkEl && returnToUrl !== '/') {
   backLinkEl.href = returnToUrl;
