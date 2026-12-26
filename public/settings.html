@@ -351,6 +351,70 @@
           font-size: 0.86rem;
           color: var(--felt-ink, var(--text, #e5e7eb));
         }
+        .settings-backup-details {
+          margin-top: 10px;
+          border: 1px solid var(--felt-border, rgba(148, 163, 184, 0.22));
+          border-radius: 10px;
+          background: var(--felt-subtle, rgba(148, 163, 184, 0.08));
+        }
+        .settings-backup-details > summary {
+          list-style: none;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          min-height: 44px;
+          padding: 8px 12px;
+          font-size: 0.88rem;
+          font-weight: 600;
+          color: var(--felt-ink-secondary, var(--text, #e5e7eb));
+          cursor: pointer;
+          user-select: none;
+        }
+        .settings-backup-details > summary::-webkit-details-marker {
+          display: none;
+        }
+        .settings-backup-details[open] > summary .settings-chevron {
+          transform: rotate(90deg);
+        }
+        .settings-backup-details-body {
+          padding: 0 12px 12px 12px;
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+          border-top: 1px solid var(--felt-border, rgba(148, 163, 184, 0.16));
+          padding-top: 10px;
+        }
+        .settings-backup-details-heading {
+          margin: 0 0 2px 0;
+          font-size: 0.84rem;
+          font-weight: 700;
+          color: var(--felt-ink, var(--text, #e5e7eb));
+        }
+        .settings-backup-confirm {
+          margin-top: 12px;
+          padding: 12px;
+          border-radius: 10px;
+          border: 1px solid var(--felt-warm-border, var(--felt-border-strong));
+          background: var(--felt-warm-soft, var(--felt-subtle));
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+        .settings-backup-confirm[hidden] {
+          display: none !important;
+        }
+        .settings-backup-confirm-title {
+          margin: 0;
+          font-size: 0.94rem;
+          font-weight: 700;
+          color: var(--felt-ink, var(--text, #e5e7eb));
+        }
+        .settings-backup-confirm-meta {
+          margin: 0;
+          font-size: 0.82rem;
+          color: var(--felt-ink-muted, var(--muted, #94a3b8));
+        }
 
         /* Samanleggbare detaljar (Whisper & sjølvlærande talegjenkjenning) */
         .settings-disclosure {
@@ -1125,7 +1189,7 @@
           </div>
 
           <div class="settings-item settings-block">
-            <h3 class="settings-block-title" data-i18n="settings.backup.heading">Sikkerheitskopi</h3>
+            <h3 class="settings-block-title" data-i18n="settings.backup.heading">Tryggingskopi av observasjonar</h3>
             <p class="settings-desc" data-i18n-html="settings.backup.desc">
               Observasjonane dine blir berre lagra i denne nettlesaren. Last ned ein sikkerheitskopi (JSON-fil)
               før du tømmer nettlesardata eller byter eining – og gjenopprett han ved behov.
@@ -1146,6 +1210,50 @@
               <input type="file" id="backup-file" accept="application/json,.json" style="display:none;" />
             </div>
             <div id="backup-status" class="settings-inline-status"></div>
+          </div>
+
+          <div id="settings-backup-section" class="settings-item settings-block">
+            <h3 class="settings-block-title" data-i18n="settings.settings_backup.heading">Tryggingskopi av appinnstillingar</h3>
+            <p class="settings-desc" data-i18n-html="settings.settings_backup.desc">
+              Last ned dine personlege innstillingar som ei JSON-fil for å ta dei med til ei ny eining eller før du tømmer nettlesardata. Gjenoppretting <strong>erstattar</strong> innstillingane på denne eininga, men rører ikkje observasjonar eller innlogging.
+            </p>
+            <details class="settings-backup-details" id="settings-backup-details">
+              <summary>
+                <span data-i18n="settings.settings_backup.details_toggle">Kva blir teke med og ikkje teke med?</span>
+                <svg class="settings-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+              </summary>
+              <div class="settings-backup-details-body">
+                <div>
+                  <h4 class="settings-backup-details-heading" data-i18n="settings.settings_backup.included_title">Teke med i tryggingskopien</h4>
+                  <p class="settings-desc" data-i18n="settings.settings_backup.included_body"></p>
+                </div>
+                <div>
+                  <h4 class="settings-backup-details-heading" data-i18n="settings.settings_backup.excluded_title">Ikkje teke med</h4>
+                  <p class="settings-desc" data-i18n="settings.settings_backup.excluded_body"></p>
+                </div>
+              </div>
+            </details>
+            <div class="settings-actions">
+              <button type="button" id="settings-backup-download" class="settings-btn-primary ui-inline-ico">
+                <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span data-i18n="settings.settings_backup.download_btn">Last ned innstillingar</span>
+              </button>
+              <button type="button" id="settings-backup-restore" class="settings-btn-secondary ui-inline-ico">
+                <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span data-i18n="settings.settings_backup.restore_btn">Gjenopprett frå fil</span>
+              </button>
+              <input type="file" id="settings-backup-file" accept="application/json,.json" style="display:none;" />
+            </div>
+            <div id="settings-backup-confirm" class="settings-backup-confirm" hidden>
+              <p class="settings-backup-confirm-title" data-i18n="settings.settings_backup.confirm_title">Klar til å gjenoppretta appinnstillingar</p>
+              <p id="settings-backup-confirm-meta" class="settings-backup-confirm-meta" hidden></p>
+              <p id="settings-backup-confirm-text" class="settings-desc"></p>
+              <div class="settings-actions" style="margin-top:4px;">
+                <button type="button" id="settings-backup-confirm-yes" class="settings-btn-primary" data-i18n="settings.settings_backup.confirm_yes">Ja, gjenopprett innstillingar</button>
+                <button type="button" id="settings-backup-confirm-cancel" class="settings-btn-secondary" data-i18n="settings.settings_backup.confirm_cancel">Avbryt</button>
+              </div>
+            </div>
+            <div id="settings-backup-status" class="settings-inline-status" role="status" aria-live="polite"></div>
           </div>
         </div>
       </section>
@@ -1246,7 +1354,9 @@
         if (!id) return;
         const target = document.getElementById(id);
         if (!target) return;
-        const details = target.tagName === 'DETAILS' ? target : target.querySelector('details') || target.closest('details');
+        const details = target.tagName === 'DETAILS'
+          ? target
+          : (target.classList.contains('settings-section') ? null : target.querySelector('details.settings-disclosure')) || target.closest('details');
         if (details && details.tagName === 'DETAILS') {
           details.open = true;
         }
@@ -1338,6 +1448,7 @@
       window.addEventListener('storage', (e) => {
         if (!e || e.key === TEXT_SIZE_KEY || e.key === null) renderTextSize(readTextSize());
       });
+      window.addEventListener('settings-backup:restored', () => renderTextSize(readTextSize()));
 
       // --- Lagring / Offline-data ---
       const storageStatsEl = document.getElementById('offline-storage-stats');
@@ -1534,10 +1645,16 @@
       // <script> uten egen import. Nøyaktig det som manglet her og ga «ReferenceError»
       // på sikkerhetskopi-knappene (rapportert 14.11.2026, v1.60.19). AO-innlogging
       // flyttet til egen profilside i v1.60.21.
-      import { t } from './js/i18n.js';
+      import { t, getLanguage } from './js/i18n.js';
       import { apneInnhentetListe, lagreInnhentetKopi, lesInnhentetListe, lukkInnhentetListe } from './js/arbeidsliste-lokal.js';
       import { loadAllowUnknownCount, saveAllowUnknownCount, loadRoundTime5, saveRoundTime5 } from './js/storage.js';
       import { kobleAo2HjelpeKnapper } from './js/ao2-fields.js';
+      import {
+        SETTINGS_BACKUP_TYPE,
+        exportSettingsBackupJson,
+        parseAndValidateSettingsBackup,
+        applySettingsBackup,
+      } from './js/settings-backup.js';
       kobleAo2HjelpeKnapper();
 
       // Tema-avhengig statusfarge. Brukt av statusboksene i denne modulen («Hent nyeste
@@ -1707,6 +1824,10 @@
             const parsed = JSON.parse(reader.result);
             // Godta både vårt backup-format og rått payload-format
             let payload = null;
+            if (parsed && parsed.type === SETTINGS_BACKUP_TYPE) {
+              showBackupStatus(t('settings.backup.wrong_type_settings'), 'error');
+              return;
+            }
             if (parsed && parsed.type === 'observations-backup' && parsed.data) payload = parsed.data;
             else if (parsed && Array.isArray(parsed.observations)) payload = parsed;
             if (!payload || !Array.isArray(payload.observations)) {
@@ -1747,6 +1868,172 @@
         };
         reader.readAsText(file);
       });
+
+      // --- Tryggingskopi av appinnstillingar ---
+      const settingsBackupDownloadBtn = document.getElementById('settings-backup-download');
+      const settingsBackupRestoreBtn = document.getElementById('settings-backup-restore');
+      const settingsBackupFileInput = document.getElementById('settings-backup-file');
+      const settingsBackupConfirmBox = document.getElementById('settings-backup-confirm');
+      const settingsBackupConfirmMeta = document.getElementById('settings-backup-confirm-meta');
+      const settingsBackupConfirmText = document.getElementById('settings-backup-confirm-text');
+      const settingsBackupConfirmYes = document.getElementById('settings-backup-confirm-yes');
+      const settingsBackupConfirmCancel = document.getElementById('settings-backup-confirm-cancel');
+      const settingsBackupStatus = document.getElementById('settings-backup-status');
+
+      let pendingSettingsRestore = null;
+
+      function syncSettingsControlsFromStorage() {
+        applyHandSetting(currentHand());
+        if (thumbKbCb) thumbKbCb.checked = localStorage.getItem('ao_thumb_kb_v2') !== 'off';
+        if (cb) cb.checked = localStorage.getItem(key) === '1';
+        if (taleCb) taleCb.checked = localStorage.getItem('taleKommandoer_v1') !== '0';
+        if (roundTime5Cb) roundTime5Cb.checked = loadRoundTime5();
+        if (allowUnknownCountCb) allowUnknownCountCb.checked = loadAllowUnknownCount();
+        if (privateSitesCb) privateSitesCb.checked = localStorage.getItem(privateSitesKey) === '1';
+      }
+
+      function showSettingsBackupStatus(msg, type) {
+        if (!settingsBackupStatus) return;
+        const bg = { info: 'var(--felt-warm-soft, rgba(249,115,22,0.12))', success: 'rgba(34,197,94,0.1)', error: 'rgba(239,68,68,0.1)' }[type];
+        const bd = { info: 'var(--felt-warm-border, rgba(249,115,22,0.36))', success: 'rgba(34,197,94,0.3)', error: 'rgba(239,68,68,0.3)' }[type];
+        settingsBackupStatus.style.cssText = `display:block;margin-top:8px;padding:10px;border-radius:8px;font-size:0.85em;background:${bg};border:1px solid ${bd};color:${_sc(type)};`;
+        settingsBackupStatus.textContent = msg;
+      }
+
+      function hideSettingsBackupConfirm() {
+        pendingSettingsRestore = null;
+        if (settingsBackupConfirmBox) settingsBackupConfirmBox.hidden = true;
+      }
+
+      function formatSettingsBackupSummary(summary) {
+        const parts = [];
+        const catCount = Array.isArray(summary?.categories) ? summary.categories.length : 0;
+        if (catCount > 0) {
+          parts.push(t('settings.settings_backup.summary_categories', { count: catCount }));
+        }
+        if (summary?.speechPairsCount > 0) {
+          parts.push(t('settings.settings_backup.summary_speech_pairs', { count: summary.speechPairsCount }));
+        }
+        if (summary?.coObserversCount === 1) {
+          parts.push(t('settings.settings_backup.summary_coobserver_one'));
+        } else if (summary?.coObserversCount > 1) {
+          parts.push(t('settings.settings_backup.summary_coobservers', { count: summary.coObserversCount }));
+        }
+        return parts.join(', ');
+      }
+
+      function mapSettingsBackupError(errorCode) {
+        switch (errorCode) {
+          case 'empty_file': return t('settings.settings_backup.error_empty');
+          case 'file_too_large': return t('settings.settings_backup.error_too_large');
+          case 'invalid_json': return t('settings.settings_backup.error_invalid_json');
+          case 'observations_backup_file': return t('settings.settings_backup.error_observations_file');
+          case 'invalid_format':
+          case 'empty_settings':
+            return t('settings.settings_backup.error_invalid_format');
+          default: return t('settings.settings_backup.error_generic');
+        }
+      }
+
+      if (settingsBackupDownloadBtn) {
+        settingsBackupDownloadBtn.addEventListener('click', () => {
+          try {
+            hideSettingsBackupConfirm();
+            const jsonText = exportSettingsBackupJson();
+            const blob = new Blob([jsonText], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const d = new Date();
+            const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `kryss-innstillingar-${stamp}.json`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+            showSettingsBackupStatus(t('settings.settings_backup.downloaded'), 'success');
+          } catch {
+            showSettingsBackupStatus(t('settings.settings_backup.error_generic'), 'error');
+          }
+        });
+      }
+
+      if (settingsBackupRestoreBtn && settingsBackupFileInput) {
+        settingsBackupRestoreBtn.addEventListener('click', () => {
+          hideSettingsBackupConfirm();
+          settingsBackupFileInput.click();
+        });
+
+        settingsBackupFileInput.addEventListener('change', () => {
+          const file = settingsBackupFileInput.files && settingsBackupFileInput.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const res = parseAndValidateSettingsBackup(String(reader.result || ''));
+              if (!res.ok) {
+                hideSettingsBackupConfirm();
+                showSettingsBackupStatus(mapSettingsBackupError(res.errorCode), 'error');
+                return;
+              }
+              pendingSettingsRestore = res;
+              if (settingsBackupStatus) settingsBackupStatus.style.display = 'none';
+              if (settingsBackupConfirmMeta) {
+                if (res.summary.exportedAt) {
+                  const locale = getLanguage() === 'nn' ? 'nn-NO' : 'nb-NO';
+                  const formatted = new Date(res.summary.exportedAt).toLocaleString(locale, {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  });
+                  settingsBackupConfirmMeta.textContent = t('settings.settings_backup.confirm_exported_at', { date: formatted });
+                  settingsBackupConfirmMeta.hidden = false;
+                } else {
+                  settingsBackupConfirmMeta.hidden = true;
+                }
+              }
+              if (settingsBackupConfirmText) {
+                settingsBackupConfirmText.textContent = t('settings.settings_backup.confirm_body', {
+                  details: formatSettingsBackupSummary(res.summary),
+                });
+              }
+              if (settingsBackupConfirmBox) {
+                settingsBackupConfirmBox.hidden = false;
+              }
+              if (settingsBackupConfirmYes) settingsBackupConfirmYes.focus();
+            } catch {
+              hideSettingsBackupConfirm();
+              showSettingsBackupStatus(t('settings.settings_backup.error_invalid_json'), 'error');
+            } finally {
+              settingsBackupFileInput.value = '';
+            }
+          };
+          reader.readAsText(file);
+        });
+      }
+
+      if (settingsBackupConfirmCancel) {
+        settingsBackupConfirmCancel.addEventListener('click', () => {
+          hideSettingsBackupConfirm();
+        });
+      }
+
+      if (settingsBackupConfirmYes) {
+        settingsBackupConfirmYes.addEventListener('click', () => {
+          if (!pendingSettingsRestore) return;
+          const pending = pendingSettingsRestore;
+          hideSettingsBackupConfirm();
+          try {
+            applySettingsBackup(pending.normalized);
+            syncSettingsControlsFromStorage();
+            showSettingsBackupStatus(
+              t('settings.settings_backup.restored', { details: formatSettingsBackupSummary(pending.summary) }),
+              'success',
+            );
+          } catch {
+            showSettingsBackupStatus(t('settings.settings_backup.error_generic'), 'error');
+          }
+        });
+      }
     </script>
   </body>
 </html>

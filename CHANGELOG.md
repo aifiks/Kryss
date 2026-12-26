@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.45.0] - 2026-12-26
+### Lagt til
+- **Tryggingskopi av appinnstillingar:** Lagt til eksport og gjenoppretting av personlege appinnstillingar (utsjånad, tema og fargar, språk, tekststorleik, tommelgrep og tommeltastatur, artsgrupper, snøggknappar med rad-deling og forkortingar, felt- og kartinnstillingar, tale-tekstpar og medobservatørar) under «Offline-data og sikkerheitskopi» i Innstillingar.
+
 ## [0.44.5] - 2026-12-26
 ### Endra
 - **Botnlinje på Fellestur-sida:** Endra knappen «Registrer» til «Til registrering».
