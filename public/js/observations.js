@@ -2,18 +2,13 @@
  * Observations-modul for håndtering av observasjoner og CSV-eksport
  */
 
-import { defaultCoObservers, loadMedobs, speciesDisplayName, activityDisplayName, activityBokmalName, ageDisplayName, ageBokmalName, genderDisplayName, genderBokmalName, unitDisplayName, unitBokmalName, discoveryMethodDisplayName, discoveryMethodBokmalName, loadAllowUnknownCount, isNynorsk } from './storage.js';
+import { defaultCoObservers, loadMedobs, speciesDisplayName, activityBokmalName, ageBokmalName, genderBokmalName, unitBokmalName, discoveryMethodBokmalName, isNynorsk } from './storage.js';
 import { showToast } from './ui.js';
 import { t } from './i18n.js';
 import { toLocalISOString } from './utils.js';
 import { getObservationVisitKey, setVisitLocked } from './visits.js';
 import { openEditModal } from './edit-modal.js';
-import { isValidPairCount } from './form-state.js';
-import { isSkjermingOnlyMessage } from './rarity.js';
-
-function erParObservasjon(obs) {
-  return !!(obs && genderBokmalName(obs.gender || '') === 'I par');
-}
+import { buildObservationRow } from './obs-rad.js';
 
 /**
  * Render observasjoner i tabellvisning
@@ -230,480 +225,45 @@ export function renderObservations(observations, obsListEl, buttons, saveState, 
     tbody.appendChild(groupRow);
 
     group.items.forEach((obs, obsIndex) => {
-      const tr = document.createElement('tr');
-      
-      // Alternerende bakgrunn (settes på td-er for full bredde)
-      const altBg = obsIndex % 2 === 1 ? 'rgba(100,116,139,0.08)' : null;
-
-      // Primærcelle: art (fet) – aktivitet (dempet) på én bred linje.
-      // Bedre bruk av bredden enn egne smale kolonner for aktivitet/detaljer.
-      const primaryTd = document.createElement('td');
-      primaryTd.className = 'obs-cell-primary';
-
-      const inkluder = options.showIncludeCheckbox
-        ? (typeof options.isIncluded === 'function' ? options.isIncluded(obs) : true)
-        : true;
-      if (options.showIncludeCheckbox && !inkluder) {
-        tr.classList.add('is-excluded');
-      }
-      const erUtanRapportor = !options.showIncludeCheckbox && Boolean(obs.excludeReporter);
-      if (erUtanRapportor) {
-        tr.classList.add('is-reporter-excluded');
-        tr.title = t('obs.exclude_reporter_tooltip');
-      }
-
-      const primaryWrap = document.createElement('div');
-      primaryWrap.className = options.showIncludeCheckbox ? 'obs-primary-with-check' : 'obs-primary-content';
-
-      if (options.showIncludeCheckbox) {
-        const checkLabel = document.createElement('label');
-        checkLabel.className = 'obs-include-wrap';
-        const checkbox = document.createElement('input');
-        checkbox.type = 'checkbox';
-        checkbox.className = 'obs-include-checkbox';
-        checkbox.checked = !!inkluder;
-        const artForAria = (obs.species && speciesDisplayName(obs.species)) || '';
-        checkbox.setAttribute('aria-label', t('felt.sheet.fellestur_include_aria', { art: artForAria }));
-        checkbox.title = checkbox.getAttribute('aria-label');
-        checkbox.addEventListener('click', (e) => e.stopPropagation());
-        checkbox.addEventListener('change', () => {
-          const med = checkbox.checked;
-          tr.classList.toggle('is-excluded', !med);
-          if (typeof options.onToggleInclude === 'function') {
-            options.onToggleInclude(obs, med);
-          }
-        });
-        checkLabel.appendChild(checkbox);
-        primaryWrap.appendChild(checkLabel);
-      }
-
-      const primaryTextWrap = document.createElement('div');
-      primaryTextWrap.className = 'obs-primary-text';
-
-      const primaryLine = document.createElement('div');
-      primaryLine.className = 'obs-primary';
-
-      const speciesSpan = document.createElement('span');
-      speciesSpan.className = 'obs-species';
-      speciesSpan.textContent = obs.species ? speciesDisplayName(obs.species) : '';
-      primaryLine.appendChild(speciesSpan);
-
-      if (obs.activity) {
-        // «– førsteord» bindes sammen (nowrap) så en tankestrek aldri blir
-        // stående alene sist på linja; resten av lange aktiviteter kan brytes.
-        primaryLine.appendChild(document.createTextNode(' '));
-        const words = activityDisplayName(obs.activity).split(' ');
-        const dashUnit = document.createElement('span');
-        dashUnit.className = 'obs-activity-inline';
-        dashUnit.style.whiteSpace = 'nowrap';
-        dashUnit.textContent = `– ${words[0]}`;
-        primaryLine.appendChild(dashUnit);
-        if (words.length > 1) {
-          const rest = document.createElement('span');
-          rest.className = 'obs-activity-inline';
-          rest.textContent = ' ' + words.slice(1).join(' ');
-          primaryLine.appendChild(rest);
-        }
-      }
-      // Sjeldenhetsvarsel fanget ved registrering — ellers er AOs advarsel
-      // usynlig igjen så snart man har gått videre til neste art.
-      if (obs.rarityWarning
-          && (obs.rarityWarning.header || obs.rarityWarning.body)
-          && !isSkjermingOnlyMessage(obs.rarityWarning.header, obs.rarityWarning.body)) {
-        const rarityMerke = document.createElement('span');
-        rarityMerke.className = 'obs-rarity-badge';
-        rarityMerke.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
-        const titleParts = [];
-        if (obs.rarityWarning.header) titleParts.push(obs.rarityWarning.header);
-        if (obs.rarityWarning.body) titleParts.push(obs.rarityWarning.body);
-        rarityMerke.title = titleParts.join('\n');
-        rarityMerke.setAttribute('aria-label', `Sjeldenhetsvarsel: ${obs.rarityWarning.header || obs.rarityWarning.body}`);
-        primaryLine.appendChild(rarityMerke);
-      }
-      // Skjul-merke (øye med strek) rett etter arten/aktiviteten på hovedlinja,
-      // ikke på egen linje – merket alene under ser forlatt ut.
-      // Øye-med-strek = ingen andre kan se funnet. (Hengelås er reservert for
-      // den kommende tids-lås-funksjonen.)
-      if (obs.hideUntil) {
-        const parts = obs.hideUntil.split('-'); // YYYY-MM-DD
-        const full = parts.length === 3 ? `${parts[2]}.${parts[1]}.${parts[0]}` : obs.hideUntil;
-        const badge = document.createElement('span');
-        badge.className = 'obs-hide-badge';
-        badge.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
-        badge.title = t('obs.hidden_until_tooltip', { date: full });
-        primaryLine.appendChild(badge);
-      }
-      // Allerede publisert til AO. Lista tømmes ikke automatisk etter sending, så
-      // uten dette merket er det umulig å se hvilke som ville blitt sendt på nytt.
-      if (obs.sentTs) {
-        const sendtMerke = document.createElement('span');
-        sendtMerke.className = 'obs-sent-badge';
-        sendtMerke.textContent = '✓';
-        sendtMerke.title = t('obs.already_sent');
-        sendtMerke.setAttribute('aria-label', t('obs.already_sent'));
-        primaryLine.appendChild(sendtMerke);
-      } else if (obs.ao3PendingConfirm) {
-        const ventarMerke = document.createElement('span');
-        ventarMerke.className = 'obs-ao3-pending-badge';
-        ventarMerke.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>';
-        ventarMerke.title = 'Sendt til AO3 – ventar på stadfesting';
-        ventarMerke.setAttribute('aria-label', 'Sendt til AO3 – ventar på stadfesting');
-        primaryLine.appendChild(ventarMerke);
-      }
-      // Viser at det er lagt inn en kommentar (offentlig og/eller privat) —
-      // ellers er det usynlig i lista at noen har skrevet noe via blyant-ikonet.
-      if (obs.comment || obs.privateComment) {
-        const kommentarMerke = document.createElement('span');
-        kommentarMerke.className = 'obs-comment-badge';
-        kommentarMerke.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
-        const titleParts = [];
-        if (obs.comment) titleParts.push(`Kommentar: ${obs.comment}`);
-        if (obs.privateComment) titleParts.push(`Privat kommentar: ${obs.privateComment}`);
-        kommentarMerke.title = titleParts.join('\n');
-        kommentarMerke.setAttribute('aria-label', 'Kommentar lagt inn');
-        primaryLine.appendChild(kommentarMerke);
-      }
-      // AO-prosjekt (project-picker.js). Prosjektet huskes til neste funn, så uten
-      // merket ville det være lett å glemme at en hel rekke funn havner i et prosjekt.
-      if (obs.project && obs.project.name) {
-        const prosjektMerke = document.createElement('span');
-        prosjektMerke.className = 'obs-project-badge';
-        prosjektMerke.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
-        prosjektMerke.title = `Prosjekt: ${obs.project.name}`;
-        prosjektMerke.setAttribute('aria-label', `Prosjekt: ${obs.project.name}`);
-        primaryLine.appendChild(prosjektMerke);
-      }
-      primaryTextWrap.appendChild(primaryLine);
-
-      // Underlinje: eventuell markering for funn utan rapportør, og eining, alder, kjønn og metode.
-      const subParts = [];
-      if (obs.unit) subParts.push(unitDisplayName(obs.unit));
-      if (obs.age) subParts.push(ageDisplayName(obs.age));
-      if (obs.gender) subParts.push(genderDisplayName(obs.gender));
-      if (obs.discoveryMethod) subParts.push(discoveryMethodDisplayName(obs.discoveryMethod));
-      if (subParts.length || erUtanRapportor) {
-        const subline = document.createElement('div');
-        subline.className = 'obs-subline';
-        if (erUtanRapportor) {
-          const medobsNamn = Array.isArray(obs.coObservers)
-            ? obs.coObservers
-                .map((c) => (c && typeof c === 'object' ? (c.name || c.alias || '') : String(c || '')).trim())
-                .filter(Boolean)
-            : [];
-          const merke = document.createElement('span');
-          merke.className = medobsNamn.length
-            ? 'obs-subline-meta obs-subline-reporter-excluded'
-            : 'obs-subline-meta obs-subline-reporter-excluded is-missing-coobs';
-          merke.textContent = medobsNamn.length
-            ? t('obs.exclude_reporter_subline', { names: medobsNamn.join(', ') })
-            : t('obs.exclude_reporter_no_coobs');
-          merke.title = t('obs.exclude_reporter_tooltip');
-          subline.appendChild(merke);
-        }
-        if (subParts.length) {
-          const meta = document.createElement('span');
-          meta.className = 'obs-subline-meta';
-          meta.textContent = subParts.join(', ');
-          subline.appendChild(meta);
-        }
-        primaryTextWrap.appendChild(subline);
-      }
-      primaryWrap.appendChild(primaryTextWrap);
-      primaryTd.appendChild(primaryWrap);
-      tr.appendChild(primaryTd);
-
-      const countTd = document.createElement('td');
-      countTd.className = 'obs-cell-count';
-
-      // Render count cell med pluss/minus knapper
-      function renderCountCell() {
-        countTd.innerHTML = '';
-        // Wrapper-div brukes i stedet for direkte flex på td —
-        // display:flex på <td> overstyrer table-layout:fixed sine bredder
-        const countWrap = document.createElement('div');
-        countWrap.style.display = 'flex';
-        countWrap.style.alignItems = 'center';
-
-        // Detekter om vi har presis peker (mus/trackpad) vs touch og faktisk beholderbredde
-        const hasFineMouse = window.matchMedia('(pointer: fine) and (hover: hover)').matches;
-        const hostWidth = obsListEl.closest?.('.felt-sheet, .shell-main')?.clientWidth || 0;
-        const effectiveWidth = hostWidth > 0 ? hostWidth : window.innerWidth;
-        const isLargeScreen = (hasFineMouse && effectiveWidth >= 600) || (effectiveWidth >= 768 && window.innerHeight >= 500);
-        const isNarrow = !hasFineMouse && effectiveWidth <= 420;
-
-        // Kompakte, rektangulære knapper gir bedre tabellrytme enn store sirkler.
-        const btnWidth = hasFineMouse ? '28px' : isNarrow ? '34px' : '40px';
-        const btnHeight = hasFineMouse ? '28px' : isNarrow ? '32px' : '36px';
-        const btnFontSize = hasFineMouse ? '1em' : '1.25em';
-        countWrap.style.gap = hasFineMouse ? '3px' : isNarrow ? '3px' : '5px';
-        // Klyng antall-knappene mot høyre, nær handlingsknappene (mindre dødrom)
-        countWrap.style.justifyContent = 'flex-end';
-
-        const btnStyle = {
-          width: btnWidth,
-          height: btnHeight,
-          minWidth: btnWidth,
-          minHeight: btnHeight,
-          maxWidth: btnWidth,
-          maxHeight: btnHeight,
-          flexShrink: '0',
-          fontSize: btnFontSize,
-          fontWeight: '700',
-          borderRadius: '8px',
-          border: '1px solid rgba(148,163,184,0.34)',
-          background: 'rgba(100,116,139,0.10)',
-          color: 'var(--text, #e5e7eb)',
-          alignItems: 'center',
-          justifyContent: 'center',
-          cursor: 'pointer',
-          userSelect: 'none',
-          WebkitTapHighlightColor: 'transparent',
-          touchAction: 'manipulation',
-          boxSizing: 'border-box',
-        };
-
-        const btnStyleWithDisplay = { ...btnStyle, display: 'flex' };
-
-        // Minus 10-knapp (kun på stor skjerm)
-        let minus10Btn = null;
-        if (isLargeScreen) {
-          minus10Btn = document.createElement('button');
-          minus10Btn.type = 'button';
-          minus10Btn.textContent = '«';
-          minus10Btn.title = '−10';
-          minus10Btn.className = 'count-btn';
-          Object.assign(minus10Btn.style, btnStyleWithDisplay);
-          minus10Btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (obs.count == null) return; // ukjent antall - «-» er no-op
-            const nextCount = obs.count > 10 ? obs.count - 10 : 1;
-            if (erParObservasjon(obs) && !isValidPairCount(nextCount)) {
-              showToast(t('observations.pair_requires_even'));
-              return;
-            }
-            obs.count = nextCount;
-            obs.tilKlokkeslett = toLocalISOString(new Date());
-            span.textContent = String(obs.count);
-            saveState();
-          });
-        }
-
-        // Minus-knapp
-        const minusBtn = document.createElement('button');
-        minusBtn.type = 'button';
-        minusBtn.textContent = '−';
-        minusBtn.title = '−1';
-        minusBtn.className = 'count-btn';
-        Object.assign(minusBtn.style, btnStyleWithDisplay);
-        minusBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          if (obs.count == null) return; // ukjent antall - «-» er no-op
-          if (obs.count > 1) {
-            const nextCount = obs.count - 1;
-            if (erParObservasjon(obs) && !isValidPairCount(nextCount)) {
-              showToast(t('observations.pair_requires_even'));
-              return;
-            }
-            obs.count = nextCount;
-            obs.tilKlokkeslett = toLocalISOString(new Date());
-            span.textContent = String(obs.count);
-            saveState();
-          }
-        });
-
-        // Tallet
-        const span = document.createElement('span');
-        span.textContent = obs.count != null ? String(obs.count) : '–';
-        Object.assign(span.style, {
-          cursor: 'pointer',
-          minWidth: isNarrow ? '22px' : '36px',
-          textAlign: 'center',
-          fontSize: isNarrow ? '1.22em' : '1.28em',
-          fontWeight: '700',
-          lineHeight: '1',
-          padding: isNarrow ? '4px 3px' : '4px 6px',
-        });
-        span.title = t('observations.count_click_title');
-        span.addEventListener('click', () => {
-          showInput();
-        });
-
-        // Pluss-knapp
-        const plusBtn = document.createElement('button');
-        plusBtn.type = 'button';
-        plusBtn.textContent = '+';
-        plusBtn.title = '+1';
-        plusBtn.className = 'count-btn';
-        Object.assign(plusBtn.style, btnStyleWithDisplay);
-        plusBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const nextCount = (obs.count == null ? 0 : obs.count) + 1; // ukjent antall - «+» setter 1
-          if (erParObservasjon(obs) && !isValidPairCount(nextCount)) {
-            showToast(t('observations.pair_requires_even'));
-            return;
-          }
-          obs.count = nextCount;
-          obs.tilKlokkeslett = toLocalISOString(new Date());
-          span.textContent = String(obs.count);
-          saveState();
-        });
-
-        // Pluss 10-knapp (kun på stor skjerm)
-        let plus10Btn = null;
-        if (isLargeScreen) {
-          plus10Btn = document.createElement('button');
-          plus10Btn.type = 'button';
-          plus10Btn.textContent = '»';
-          plus10Btn.title = '+10';
-          plus10Btn.className = 'count-btn';
-          Object.assign(plus10Btn.style, btnStyleWithDisplay);
-          plus10Btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const nextCount = (obs.count == null ? 0 : obs.count) + 10;
-            if (erParObservasjon(obs) && !isValidPairCount(nextCount)) {
-              showToast(t('observations.pair_requires_even'));
-              return;
-            }
-            obs.count = nextCount;
-            obs.tilKlokkeslett = toLocalISOString(new Date());
-            span.textContent = String(obs.count);
-            saveState();
-          });
-        }
-
-        if (minus10Btn) countWrap.appendChild(minus10Btn);
-        countWrap.appendChild(minusBtn);
-        countWrap.appendChild(span);
-        countWrap.appendChild(plusBtn);
-        if (plus10Btn) countWrap.appendChild(plus10Btn);
-        countTd.appendChild(countWrap);
-      }
-      
-      function showInput() {
-        countTd.innerHTML = '';
-        const input = document.createElement('input');
-        input.type = 'number';
-        input.min = '1';
-        input.value = obs.count != null ? String(obs.count) : '';
-        Object.assign(input.style, {
-          width: '48px',
-          fontSize: '0.98em',
-          padding: '2px 4px',
-          margin: '0',
-          textAlign: 'center',
-        });
-        
-        function save() {
-          const val = input.value.trim();
-          if (!val) {
-            if (!loadAllowUnknownCount()) {
-              showToast(t('observations.validation.count'));
-              renderCountCell();
-              return;
-            }
-            if (erParObservasjon(obs)) {
-              showToast(t('observations.pair_requires_even'));
-              renderCountCell();
-              return;
-            }
-            obs.count = null;
-            obs.tilKlokkeslett = toLocalISOString(new Date());
-            saveState();
-            renderObservations(observations, obsListEl, buttons, saveState, options);
-            return;
-          }
-          const num = parseInt(val, 10);
-          if (isNaN(num) || num <= 0) {
-            renderCountCell();
-            return;
-          }
-          if (erParObservasjon(obs) && !isValidPairCount(num)) {
-            showToast(t('observations.pair_requires_even'));
-            renderCountCell();
-            return;
-          }
-          obs.count = num;
-          obs.tilKlokkeslett = toLocalISOString(new Date());
-          saveState();
-          renderObservations(observations, obsListEl, buttons, saveState, options);
-        }
-        
-        input.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter') {
-            save();
-          } else if (e.key === 'Escape') {
-            renderCountCell();
-          }
-        });
-        input.addEventListener('blur', save);
-        countTd.appendChild(input);
-        input.focus();
-        input.select();
-      }
-      
-      renderCountCell();
-      tr.appendChild(countTd);
-
-      const actionTd = document.createElement('td');
-      actionTd.className = 'action-td';
-      actionTd.style.textAlign = 'center';
-
-      // Edit-knapp
       const globalIndex = observations.indexOf(obs);
-      const editBtn = document.createElement('button');
-      editBtn.type = 'button';
-      editBtn.className = 'edit-obs-btn';
-      editBtn.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>';
-      editBtn.title = t('obs.edit_aria');
-      editBtn.setAttribute('aria-label', t('obs.edit_aria'));
-      editBtn.addEventListener('click', () => {
-        if (globalIndex === -1) return;
-        openEditModal(observations, globalIndex, () => {
-          renderObservations(observations, obsListEl, buttons, saveState, options);
+      const tr = buildObservationRow(obs, {
+        hostEl: obsListEl,
+        altBg: obsIndex % 2 === 1,
+        showIncludeCheckbox: Boolean(options.showIncludeCheckbox),
+        isIncluded: options.isIncluded,
+        onToggleInclude: options.onToggleInclude,
+        onCountChange: () => {
+          obs.tilKlokkeslett = toLocalISOString(new Date());
           saveState();
-        });
-      });
-      actionTd.appendChild(editBtn);
-
-      // Delete-knapp
-      const deleteBtn = document.createElement('button');
-      deleteBtn.type = 'button';
-      deleteBtn.className = 'delete-obs-btn';
-      deleteBtn.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
-      deleteBtn.title = t('obs.delete_aria');
-      deleteBtn.setAttribute('aria-label', t('obs.delete_aria'));
-      deleteBtn.style.marginLeft = '4px';
-      deleteBtn.addEventListener('click', () => {
-        if (globalIndex === -1) return;
-
-        // Lagre slettet observasjon og posisjon for undo
-        const deletedObs = observations[globalIndex];
-        const deletedIndex = globalIndex;
-        const speciesName = (deletedObs.species && speciesDisplayName(deletedObs.species)) || 'Observasjon';
-
-        // Fjern fra array
-        observations.splice(globalIndex, 1);
-        renderObservations(observations, obsListEl, buttons, saveState, options);
-        saveState();
-
-        // Vis toast med undo-mulighet
-        showToast(t('observations.deleted_toast', { art: speciesName }), {
-          duration: 5000,
-          onUndo: () => {
-            // Sett tilbake observasjonen på samme posisjon
-            observations.splice(deletedIndex, 0, deletedObs);
+        },
+        onEdit: () => {
+          if (globalIndex === -1) return;
+          openEditModal(observations, globalIndex, () => {
             renderObservations(observations, obsListEl, buttons, saveState, options);
             saveState();
-            showToast(t('observations.restored_toast', { art: speciesName }));
-          }
-        });
-      });
-      actionTd.appendChild(deleteBtn);
-      tr.appendChild(actionTd);
+          });
+        },
+        onDelete: () => {
+          if (globalIndex === -1) return;
+          const deletedObs = observations[globalIndex];
+          const deletedIndex = globalIndex;
+          const speciesName = (deletedObs.species && speciesDisplayName(deletedObs.species)) || 'Observasjon';
 
-      if (altBg) {
-        tr.querySelectorAll('td').forEach(td => td.style.background = altBg);
-      }
+          observations.splice(globalIndex, 1);
+          renderObservations(observations, obsListEl, buttons, saveState, options);
+          saveState();
+
+          showToast(t('observations.deleted_toast', { art: speciesName }), {
+            duration: 5000,
+            onUndo: () => {
+              observations.splice(deletedIndex, 0, deletedObs);
+              renderObservations(observations, obsListEl, buttons, saveState, options);
+              saveState();
+              showToast(t('observations.restored_toast', { art: speciesName }));
+            },
+          });
+        },
+      });
       tbody.appendChild(tr);
     });
   });

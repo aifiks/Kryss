@@ -1,10 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
   samleFunnPerLokalitet,
+  samleKjenteLokaliteterForFunnKart,
   formaterFunnDato,
   lagFunnSirkelStorrelse,
   byggFunnPopupDom,
 } from '../../public/js/funn-kart.js';
+import { getCachedBboxSites } from '../../public/js/api.js';
 
 describe('funn-kart', () => {
   beforeEach(() => {
@@ -213,6 +215,47 @@ describe('funn-kart', () => {
         'kråke × 1',
         'stillits',
       ]);
+    });
+  });
+
+  describe('samleKjenteLokaliteterForFunnKart', () => {
+    it('finn koordinatar frå både bbox-cache, lastBboxSites, unfilteredAoSites og gjeldande stad', () => {
+      localStorage.setItem('ao_bbox_cache_v1', JSON.stringify([
+        {
+          lat: 59.79,
+          lon: 5.20,
+          radius: 1000,
+          ts: Date.now(),
+          sites: [{ id: 501, name: 'Busthårnsåta', lat: 59.791, lon: 5.202 }],
+        },
+      ]));
+
+      const kjente = samleKjenteLokaliteterForFunnKart({
+        currentAoSites: [],
+        lastBboxSites: [{ id: 502, name: 'Svortland', lat: 59.796, lon: 5.199 }],
+        unfilteredAoSites: [{ id: 503, name: 'Rekkje', lat: 59.751, lon: 5.183 }],
+        cachedBboxSites: getCachedBboxSites(),
+        currentPlaceName: 'Søre Ingebriktsbakkjen',
+        currentPlaceId: 504,
+        currentPlaceCoords: { lat: 59.78, lon: 5.19 },
+        savedCurrentPlace: {
+          placeName: 'Mosterhamn',
+          placeId: 505,
+          coords: { lat: 59.701, lon: 5.389 },
+        },
+      });
+
+      const obs = [
+        { placeName: 'Busthårnsåta', placeId: 501, species: { taxonName: 'Kråke' }, count: 2, timestamp: '2026-12-25T10:00:00' },
+        { placeName: 'Svortland', placeId: 502, species: { taxonName: 'Blåmeis' }, count: 1, timestamp: '2026-12-25T10:05:00' },
+        { placeName: 'Søre Ingebriktsbakkjen', placeId: 504, species: { taxonName: 'Svarttrost' }, count: 1, timestamp: '2026-12-25T10:10:00' },
+        { placeName: 'Mosterhamn', placeId: 505, species: { taxonName: 'Ærfugl' }, count: 3, timestamp: '2026-12-25T10:15:00' },
+      ];
+
+      const res = samleFunnPerLokalitet(obs, kjente);
+      expect(res.punkter).toHaveLength(4);
+      expect(res.manglerKoordinater).toHaveLength(0);
+      expect(res.totalObservasjoner).toBe(4);
     });
   });
 });

@@ -622,13 +622,20 @@
   if (!b.classList.contains('page-report') && !b.classList.contains('page-map')) {
     b.classList.add('felt-side');
   }
-  try {
-    var hand = localStorage.getItem('ao_hand_v1');
-    if (hand !== 'left' && hand !== 'right') hand = 'right';
-    b.dataset.hand = hand;
-    // Rydd bort det gamle layoutvalet
-    localStorage.removeItem('ao_layout_v1');
-  } catch (e) {}
+  var HAND_KEY = 'ao_hand_v1';
+  function syncHandFromStorage() {
+    try {
+      var hand = localStorage.getItem(HAND_KEY);
+      if (hand !== 'left' && hand !== 'right') hand = 'right';
+      b.dataset.hand = hand;
+      if (document.documentElement) {
+        document.documentElement.dataset.hand = hand;
+      }
+      // Rydd bort det gamle layoutvalet
+      localStorage.removeItem('ao_layout_v1');
+    } catch (e) {}
+  }
+  syncHandFromStorage();
 
   // Tekststorleik (-2 til +6 px offset, standard 0 = uendra frå i dag).
   // Setjast synkront her for å unngå FOUC på tekstsider, Liste/Send og
@@ -662,10 +669,12 @@
   syncTextSizeFromStorage();
   window.__applyTextSize = applyTextSize;
   window.addEventListener('pageshow', function() {
+    syncHandFromStorage();
     syncTextSizeFromStorage();
     syncThemeColor();
   });
   window.addEventListener('storage', function(e) {
+    if (!e || e.key === HAND_KEY || e.key === null) syncHandFromStorage();
     if (!e || e.key === TEXT_SIZE_KEY || e.key === null) syncTextSizeFromStorage();
     if (!e || e.key === PALETTE_KEY || e.key === 'ao_theme' || e.key === null) {
       var nextTheme = localStorage.getItem('ao_theme');
@@ -731,7 +740,7 @@
   // Undersider: fast Attende-knapp nedst, innanfor tommelrekkjevidde
   // (same plassering som botnlinja på rapporteringssida, spegla for venstre hand).
   function leggTilFeltSideNav() {
-    if (!b.classList.contains('felt-side') || document.querySelector('.felt-side-nav')) return;
+    if (!b.classList.contains('felt-side') || b.dataset.noSideNav === 'true' || document.querySelector('.felt-side-nav')) return;
     var kjelde = document.querySelector('a.back-link, a.fb-back, a[data-i18n$="back_link"]');
     var forre = finnForreSide();
     var mal = forre || (kjelde && kjelde.getAttribute('href')) || '/';

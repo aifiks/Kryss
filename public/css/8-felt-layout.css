@@ -5173,6 +5173,10 @@ tr.is-excluded .obs-species {
   gap: 8px;
 }
 
+.felt-fellestur-toolbar .obs-map-all-btn[hidden] {
+  display: none;
+}
+
 .felt-fellestur-solo-btn {
   min-height: 44px;
   padding: 8px 12px;
@@ -5302,3 +5306,57 @@ tr.is-excluded .obs-species {
   display: none;
 }
 
+/* Venstre tommelmodus (data-hand="left") i Liste/Send-arket — gjeld både
+   Fellestur-fana (#felt-fellestur-obs-list) og Lista di (#felt-privat-obs-list). */
+body.layout-tommel.page-report[data-hand="left"] .felt-sheet.is-list table.obs-table tr:not(.obs-group-row) {
+  flex-direction: row-reverse;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-sheet.is-list table.obs-table td.action-td {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  text-align: left;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-sheet.is-list table.obs-table td.obs-cell-count {
+  justify-content: flex-start;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-sheet.is-list table.obs-table td.obs-cell-primary {
+  text-align: left;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-sheet.is-list .obs-primary-with-check {
+  flex-direction: row-reverse;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-sheet.is-list .obs-include-wrap {
+  margin-left: 0;
+  margin-right: -4px;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-sheet.is-list .obs-group-header {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-sheet.is-list .obs-group-actions {
+  order: -1;
+  justify-content: flex-start;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-sheet.is-list .felt-fellestur-toolbar,
+body.layout-tommel.page-report[data-hand="left"] .felt-sheet.is-list .felt-fellestur-solo-active,
+body.layout-tommel.page-report[data-hand="left"] .fellestur-solo-bar {
+  flex-direction: row-reverse;
+}
+
+body.layout-tommel.page-report[data-hand="left"] .felt-sheet.is-list .obs-list-toolbar {
+  justify-content: flex-start;
+}
+
+body.layout-tommel.page-report[data-hand="left"][data-text-size="3"] .felt-sheet.is-list table.obs-table tr:not(.obs-group-row),
+body.layout-tommel.page-report[data-hand="left"][data-text-size="4"] .felt-sheet.is-list table.obs-table tr:not(.obs-group-row),
+body.layout-tommel.page-report[data-hand="left"][data-text-size="5"] .felt-sheet.is-list table.obs-table tr:not(.obs-group-row),
+body.layout-tommel.page-report[data-hand="left"][data-text-size="6"] .felt-sheet.is-list table.obs-table tr:not(.obs-group-row) {
+  justify-content: flex-start;
+}

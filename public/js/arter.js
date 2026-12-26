@@ -11,6 +11,7 @@ import {
   logPageView,
   ensureAoPrivateSites,
   getCachedPrivateSites,
+  getCachedBboxSites,
   fetchAoSitesCached,
   loadSpeciesGroupsIndex,
   loadSpeciesGroupLists,
@@ -26,6 +27,7 @@ import {
   loadLastKnownPosition,
   clearLastKnownPosition,
   saveCurrentPlace,
+  loadCurrentPlace,
   clearCurrentPlace,
   resolveCurrentPlaceForSpeciesGroup,
   lesArbeidslisteForOverforing,
@@ -54,7 +56,7 @@ import {
   initCreateSite,
 } from './location.js';
 import { renderObservations } from './observations.js';
-import { samleFunnPerLokalitet } from './funn-kart.js';
+import { samleFunnPerLokalitet, samleKjenteLokaliteterForFunnKart } from './funn-kart.js';
 import { getVisitTimeSpan, isVisitLocked, visitExists, findOpenVisitId } from './visits.js';
 import { apneGruppeRedigering, lagreVentendeKartvalg, hentOgFjernVentendeKartvalg } from './gruppe-redigering.js';
 import { openEditModal, hentOgFjernVentendeEditKartvalg } from './edit-modal.js';
@@ -571,18 +573,26 @@ function getListButtons() {
   };
 }
 
-async function handleShowAllOnMap() {
-  if (!appState.observations.length) return;
+async function handleShowAllOnMap(customObservations = null, options = {}) {
+  const observasjoner = Array.isArray(customObservations) ? customObservations : appState.observations;
+  if (!observasjoner || !observasjoner.length) return;
 
   const offlineSites = await getAllOfflineLocations().catch(() => []);
-  const kjenteLokaliteter = [
-    ...(appState.currentAoSites || []),
-    ...(getCachedPrivateSites() || []),
-    ...(Array.isArray(offlineSites) ? offlineSites : []),
-  ];
+  const kjenteLokaliteter = samleKjenteLokaliteterForFunnKart({
+    currentAoSites: appState.currentAoSites,
+    lastBboxSites: appState.lastBboxSites,
+    unfilteredAoSites: appState.unfilteredAoSites,
+    privateSites: getCachedPrivateSites(),
+    cachedBboxSites: getCachedBboxSites(),
+    offlineSites,
+    currentPlaceName: appState.currentPlaceName,
+    currentPlaceId: appState.currentPlaceId,
+    currentPlaceCoords: appState.currentPlaceCoords,
+    savedCurrentPlace: loadCurrentPlace(),
+  });
 
   const { punkter, manglerKoordinater, totalObservasjoner } = samleFunnPerLokalitet(
-    appState.observations,
+    observasjoner,
     kjenteLokaliteter,
   );
 
@@ -598,7 +608,10 @@ async function handleShowAllOnMap() {
     !appState.currentPosition.isFallback
   );
 
-  const returnTo = `${window.location.pathname}${window.location.search}`;
+  const fallbackReturnTo = `${window.location.pathname}${window.location.search}`;
+  const returnTo = (options && typeof options.returnTo === 'string' && options.returnTo.startsWith('/'))
+    ? options.returnTo
+    : fallbackReturnTo;
   const mapData = {
     mode: 'observations',
     observationPoints: punkter,
@@ -609,10 +622,17 @@ async function handleShowAllOnMap() {
     returnTo,
   };
 
+  const serializedMapData = JSON.stringify(mapData);
   try {
-    localStorage.setItem('mapData', JSON.stringify(mapData));
+    localStorage.setItem('mapData', serializedMapData);
   } catch (e) {
-    console.warn('Kunne ikke lagre mapData for funnoversikt:', e);
+    console.warn('Kunne ikke lagre mapData for funnoversikt, prøver etter å rydde bbox-cache:', e);
+    try {
+      localStorage.removeItem('ao_bbox_cache_v1');
+      localStorage.setItem('mapData', serializedMapData);
+    } catch (retryErr) {
+      console.warn('Kunne ikke lagre mapData for funnoversikt etter opprydding:', retryErr);
+    }
   }
 
   window.location.href = '/map.html?mode=funn';
@@ -716,6 +736,7 @@ function getCallbacks() {
     expandLocation: () => expandLocation(),
     selectLocation: (name, siteId, isMine, siteObj) => settValgtPrivatLokalitet(name, siteId, isMine !== false, siteObj),
     doCommit: () => commitFromActivity(),
+    showObservationsOnMap: (obsList, options) => handleShowAllOnMap(obsList, options),
   };
 }
 
@@ -1575,7 +1596,18 @@ async function init() {
   oppdaterPrivatLokalitetsDropdown();
 
   // Aktiver tommelmodus (einaste layout)
-  initFeltLayout(appState, dom, getCallbacks(), { autoOpenSearch });
+  const urlParams = new URLSearchParams(window.location.search);
+  const shouldOpenList = urlParams.get('open') === 'list';
+  const feltApi = initFeltLayout(appState, dom, getCallbacks(), { autoOpenSearch: !shouldOpenList && autoOpenSearch });
+  if (shouldOpenList) {
+    const requestedTab = urlParams.get('tab');
+    urlParams.delete('open');
+    urlParams.delete('tab');
+    const nextSearch = urlParams.toString();
+    const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+    try { window.history.replaceState(null, '', nextUrl); } catch (_) {}
+    feltApi?.openListSheet?.({ forceOpen: true, tab: requestedTab });
+  }
   // Spør før avslutting ved tilbakeknapp på Android på rapporteringsbiletet.
   initAndroidExitConfirm();
   // Sjekk alltid på nytt om det ligg usende funn hjå AO kvar gong «Liste / Send» blir opna.

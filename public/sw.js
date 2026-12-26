@@ -2,7 +2,7 @@
  * Service Worker for Kryss (PWA app-shell og kartflis-cache).
  */
 
-const CACHE_NAME = 'kryss-v541';
+const CACHE_NAME = 'kryss-v547';
 const MAP_TILE_CACHE_NAME = 'kryss-kartverket-tiles-v1';
 const PASSIVE_TILE_CACHE_NAME = 'kryss-passive-tiles-v1';
 const PASSIVE_TILE_CACHE_MAX_ENTRIES = 400;
@@ -82,6 +82,7 @@ const STATIC_ASSETS = [
 '/js/location.js',
 '/js/stedsnavn.js',
 '/js/observations.js',
+'/js/obs-rad.js',
 '/js/gruppe-redigering.js',
 '/js/form-state.js',
 '/js/species-search.js',

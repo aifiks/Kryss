@@ -1,40 +1,60 @@
 /**
- * Fellestur — delt kladdebok for en gruppe fuglefolk på samme feltøkt.
+ * Fellestur — administrasjonsside for felles feltøkt.
  *
- * Selve registreringen skjer på hovedsiden (index.html) med det helt
- * vanlige fullverdige skjemaet (artsøk, stedssøk+GPS, aktivitetspills) —
- * storage.js sin loadObservations()/saveObservations()-bryter ruter
- * lagringen til den delte loggen i stedet for den lokale arbeidslista så
- * lenge en fellestur er aktiv (se fellestur-client.js/fellestur-sync.js).
- * Denne siden er «kontrollrommet»: opprette/bli med, medobservatører,
- * se/rette den delte loggen, og til slutt hente alt inn i arbeidslista.
- *
- * Ingen kontoer: tilgang styres av en kort kode i URL-en (?kode=XXXXXX).
- * Alle med koden kan se, rette tall på og slette oppføringer.
- * Se docs/deling-av-observasjoner-plan.md for søsterfunksjonen "deling"
- * (read-only, én skriver) — fellestur er det motsatte: flere skrivere.
+ * Rollefordeling:
+ *  - Liste/Send → Fellestur-fana på hovudsida er kvardagslista i felt for å
+ *    sjå, telja opp/ned og redigera funn medan ein går.
+ *  - Denne sida (/fellestur.html) er administrasjonssida for turen: turkode,
+ *    deling, medobservatørar, avslutting/innhenting, og ein samanslått
+ *    detaljlogg på botnen som brukar same felles observasjonsrad (obs-rad.js)
+ *    og same aktivitetsomsetjing som Fellestur-fana.
  */
-import { loadObservations, saveObservations, loadAllowUnknownCount, speciesDisplayName, leggTilMedobservatorer } from './storage.js';
+import {
+  loadObservations,
+  saveObservations,
+  loadAllowUnknownCount,
+  speciesDisplayName,
+  leggTilMedobservatorer,
+  ACTIVITY_NYNORSK_MAP,
+  activityDisplayName,
+  activityBokmalName,
+  ageDisplayName,
+  ageBokmalName,
+  genderDisplayName,
+  genderBokmalName,
+} from './storage.js';
 import { berikArterMedNynorsk } from './species_offline.js';
 import { resolveVisitIdForNewObservation } from './visits.js';
-import { hentAktivFellestur, settAktivFellestur, forlatFellestur, hentMittNavn, settMittNavn, erObsMedITur, rensEkskluderteForTur } from './fellestur-client.js';
+import {
+  hentAktivFellestur,
+  settAktivFellestur,
+  forlatFellestur,
+  hentMittNavn,
+  settMittNavn,
+  erObsMedITur,
+  rensEkskluderteForTur,
+} from './fellestur-client.js';
+import { oppdaterSpeilFraServer } from './fellestur-sync.js';
+import { buildObservationRow } from './obs-rad.js';
 import { showToast, showConfirmDialog } from './ui.js';
 import { attachAoObserverAutocomplete } from './ao-observer-autocomplete.js';
 import { t, applyTranslations } from './i18n.js';
 
-applyTranslations(); // oversetter statisk data-i18n-markup i fellestur.html (back-link, ingress)
+applyTranslations();
 document.addEventListener('i18n:language-changed', () => {
-  if (state.tur) renderObsListe();
+  if (state.tur) {
+    renderAktivTur();
+  } else {
+    renderBottomBar(false);
+  }
 });
 
 const POLL_MS = 12000;
 
-const app = document.getElementById('app');
-const loggOmrade = document.getElementById('logg-omrade');
+const AGE_OPTIONS = ['', '1K', '1K+', '2K', '2K+', '3K', '3K+', '4K', '4K+', 'Adult', 'Juvenil', 'Pullus', 'Subadult'];
+const GENDER_OPTIONS = ['', 'Hann', 'Hunn', 'I par', 'Ukjent'];
 
-function tomLogg() {
-  if (loggOmrade) loggOmrade.innerHTML = '';
-}
+const app = document.getElementById('app');
 
 const state = {
   kode: null,
@@ -43,6 +63,9 @@ const state = {
   kjenteIder: new Set(),
   nyeSidenSist: 0,
   oppslag: 0,
+  loggApen: false,
+  sistOppdatert: '',
+  visibilityBound: false,
 };
 
 function hentKodeFraUrl() {
@@ -73,19 +96,16 @@ function attr(v) {
 }
 
 /**
- * Samme sjekk som resten av appen bruker (main.js/location.js/map.js) for
- * «kan denne enheten publisere til AO uten å måtte logge inn på nytt».
- * Brukes her til å la «Ditt navn» reflektere den ekte AO-identiteten når den
- * finnes, og til å kreve innlogging før «Hent inn og forlat» — den som
- * ender opp med ansvaret for å sende til AO, skal faktisk kunne gjøre det.
+ * Same sjekk som resten av appen brukar (main.js/location.js/map.js) for
+ * «kan denne eininga publisera til AO utan å logga inn på nytt».
  */
 function erInnloggetMotAo() {
   try {
-    const t = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
+    const tokens = JSON.parse(localStorage.getItem('ao_tokens') || '{}');
     return !!(
-      localStorage.getItem('ao_username') && t && (
-        (t.loginToken && t.authCookie)
-        || (t.ao3Cookies && t.ao3UserId)
+      localStorage.getItem('ao_username') && tokens && (
+        (tokens.loginToken && tokens.authCookie)
+        || (tokens.ao3Cookies && tokens.ao3UserId)
       )
     );
   } catch {
@@ -97,6 +117,106 @@ function formatKlokkeslett(createdTs) {
   if (!createdTs) return '';
   const d = new Date(createdTs * 1000);
   return d.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' });
+}
+
+function formatNaKlokkeslett() {
+  return new Date().toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' });
+}
+
+function formatAntallFunnTekst(n) {
+  return n === 1
+    ? t('fellestur.topbar_findings_one')
+    : t('fellestur.topbar_findings_many', { n });
+}
+
+function oppdaterTopbarStatus() {
+  const el = document.getElementById('ft-topbar-status');
+  if (!el) return;
+  if (!state.tur) {
+    el.textContent = '';
+    return;
+  }
+  const n = (state.tur.observasjoner || []).length;
+  const delar = [formatAntallFunnTekst(n)];
+  if (state.sistOppdatert) {
+    delar.push(state.sistOppdatert);
+  }
+  el.textContent = delar.join(' · ');
+}
+
+function oppdaterLoggHeader() {
+  const headingEl = document.getElementById('ft-logg-heading');
+  if (headingEl && state.tur) {
+    headingEl.textContent = t('fellestur.log_heading', { n: (state.tur.observasjoner || []).length });
+  }
+  const statusEl = document.getElementById('poll-status');
+  if (statusEl && state.tur) {
+    const delar = [];
+    if (state.sistOppdatert) {
+      delar.push(t('fellestur.last_updated', { time: state.sistOppdatert }));
+    }
+    if (state.nyeSidenSist > 0) {
+      delar.push(t('fellestur.new_badge', { n: state.nyeSidenSist }));
+    }
+    statusEl.textContent = delar.join(' · ');
+  }
+  oppdaterTopbarStatus();
+}
+
+function finnForreSide() {
+  if (!document.referrer || !window.history || window.history.length <= 1) return null;
+  try {
+    const ref = new URL(document.referrer);
+    if (ref.origin !== window.location.origin) return null;
+    const curPath = window.location.pathname + window.location.search;
+    const refPath = ref.pathname + ref.search;
+    if (refPath === curPath) return null;
+    return refPath;
+  } catch {
+    return null;
+  }
+}
+
+function renderBottomBar(erAktivTur) {
+  const bar = document.getElementById('ft-bottom-bar');
+  if (!bar) return;
+  const inner = document.createElement('div');
+  inner.className = 'ft-bottom-bar-inner';
+
+  if (erAktivTur) {
+    const listLink = document.createElement('a');
+    listLink.href = '/?open=list';
+    listLink.className = 'ft-nav-secondary';
+    listLink.id = 'ft-nav-list';
+    listLink.textContent = t('fellestur.bottom_list');
+    inner.appendChild(listLink);
+
+    const regLink = document.createElement('a');
+    regLink.href = '/';
+    regLink.className = 'ft-nav-primary';
+    regLink.id = 'ft-nav-register';
+    regLink.textContent = t('fellestur.bottom_register');
+    inner.appendChild(regLink);
+  } else {
+    const forre = finnForreSide();
+    const backLink = document.createElement('a');
+    backLink.href = forre || '/';
+    backLink.className = 'ft-nav-back';
+    backLink.id = 'ft-nav-back';
+    backLink.textContent = t('fellestur.page.back_link');
+    if (forre) {
+      backLink.addEventListener('click', (ev) => {
+        if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) {
+          return;
+        }
+        ev.preventDefault();
+        window.history.back();
+      });
+    }
+    inner.appendChild(backLink);
+  }
+
+  bar.replaceChildren(inner);
 }
 
 async function apiPost(path, body) {
@@ -118,15 +238,30 @@ async function hentTur(kode) {
   return data;
 }
 
-// ---------- Oppstartsvalg (start ny / bli med) ----------
+function synkLokaltSpeilHvisAktiv(turData) {
+  if (!turData || !state.kode) return;
+  if (hentAktivFellestur()?.kode !== state.kode) return;
+  try {
+    oppdaterSpeilFraServer(turData);
+  } catch {
+    // Speiloppdatering er best-effort; hovudsida pollar sjølv ved neste høve.
+  }
+}
+
+// ---------- Oppstartsval (start ny / bli med) ----------
 
 function renderValg() {
-  tomLogg();
+  state.tur = null;
+  state.loggApen = false;
+  state.sistOppdatert = '';
+  oppdaterTopbarStatus();
+  renderBottomBar(false);
   app.innerHTML = `
+    <p class="ft-ingress">${tekst(t('fellestur.page.ingress'))}</p>
     <div class="kort">
       <div class="valg">
-        <button class="valg-btn" id="btn-start"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-bottom:6px;"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><br>${t('fellestur.start_new_btn')}</button>
-        <button class="valg-btn" id="btn-bli-med"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-bottom:6px;"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg><br>${t('fellestur.join_btn')}</button>
+        <button class="valg-btn" id="btn-start"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>${tekst(t('fellestur.start_new_btn'))}</span></button>
+        <button class="valg-btn" id="btn-bli-med"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg><span>${tekst(t('fellestur.join_btn'))}</span></button>
       </div>
       <div id="skjema-omrade"></div>
     </div>`;
@@ -139,19 +274,20 @@ function renderStartSkjema() {
   const omrade = document.getElementById('skjema-omrade');
   const iDag = new Date().toLocaleDateString('nb-NO', { day: 'numeric', month: 'long' });
   omrade.innerHTML = `
-    <label for="tur-navn">${t('fellestur.trip_name_label')}</label>
+    <label for="tur-navn">${tekst(t('fellestur.trip_name_label'))}</label>
     <input type="text" id="tur-navn" placeholder="${attr(t('fellestur.trip_name_placeholder', { date: iDag }))}" maxlength="100">
     <div class="rad-btn">
-      <button class="btn primar" id="btn-opprett">${t('fellestur.start_trip_btn')}</button>
+      <button class="btn primar full" id="btn-opprett">${tekst(t('fellestur.start_trip_btn'))}</button>
     </div>
     <div class="feilmelding" id="feil" style="display:none;"></div>`;
 
   document.getElementById('btn-opprett').addEventListener('click', async (e) => {
-    e.target.disabled = true;
+    const btn = e.currentTarget;
+    btn.disabled = true;
     const navn = document.getElementById('tur-navn').value.trim();
     const { ok, data } = await apiPost('/api/fellestur', { navn, medobservatorer: [] });
     if (!ok || !data.kode) {
-      e.target.disabled = false;
+      btn.disabled = false;
       const feil = document.getElementById('feil');
       feil.textContent = t('fellestur.err_start_failed');
       feil.style.display = 'block';
@@ -166,11 +302,11 @@ function renderStartSkjema() {
 function renderBliMedSkjema() {
   const omrade = document.getElementById('skjema-omrade');
   omrade.innerHTML = `
-    <label for="tur-kode">${t('fellestur.code_label')}</label>
-    <input type="text" id="tur-kode" placeholder="${t('fellestur.code_placeholder')}" maxlength="5" inputmode="numeric"
-           style="letter-spacing:0.1em;">
+    <label for="tur-kode">${tekst(t('fellestur.code_label'))}</label>
+    <input type="text" id="tur-kode" placeholder="${attr(t('fellestur.code_placeholder'))}" maxlength="5" inputmode="numeric"
+           style="letter-spacing:0.12em;">
     <div class="rad-btn">
-      <button class="btn primar" id="btn-bli-med-send">${t('fellestur.check_and_join_btn')}</button>
+      <button class="btn primar full" id="btn-bli-med-send">${tekst(t('fellestur.check_and_join_btn'))}</button>
     </div>
     <div class="feilmelding" id="feil" style="display:none;"></div>`;
 
@@ -190,8 +326,9 @@ function renderBliMedSkjema() {
     }
     settKodeIUrl(kode);
     state.kode = kode;
-    document.getElementById('btn-bli-med-send').disabled = true;
-    document.getElementById('btn-bli-med-send').textContent = t('fellestur.checking_code');
+    const btn = document.getElementById('btn-bli-med-send');
+    btn.disabled = true;
+    btn.textContent = t('fellestur.checking_code');
     await lastOgVisAktivTur();
   });
 }
@@ -228,10 +365,13 @@ async function lastOgVisAktivTur() {
 function visAktivTur(tur) {
   state.kode = tur.kode;
   state.tur = tur;
-  state.kjenteIder = new Set(tur.observasjoner.map((o) => o.id));
-  // Å åpne/opprette en fellestur gjør den aktiv for registrering på
-  // hovedsiden — se storage.js sin loadObservations()/saveObservations()-bryter.
+  state.kjenteIder = new Set((tur.observasjoner || []).map((o) => o.id));
+  state.sistOppdatert = formatNaKlokkeslett();
+  state.nyeSidenSist = 0;
+  // Å opna/oppretta ein fellestur gjer han aktiv for registrering på
+  // hovudsida — sjå storage.js sin loadObservations()/saveObservations()-brytar.
   settAktivFellestur({ kode: state.kode, navn: tur.navn });
+  synkLokaltSpeilHvisAktiv(tur);
   renderAktivTur();
   startPolling();
 }
@@ -243,6 +383,7 @@ function erUbekreftet(tur) {
 function tilbakeTilKodevalg() {
   stopPolling();
   state.kode = null;
+  state.tur = null;
   state.oppslag += 1;
   const url = new URL(location.href);
   url.searchParams.delete('kode');
@@ -252,12 +393,14 @@ function tilbakeTilKodevalg() {
 }
 
 function visOppstartsfeil(melding, kanProveIgjen = false) {
-  tomLogg();
+  state.tur = null;
+  oppdaterTopbarStatus();
+  renderBottomBar(false);
   app.innerHTML = `<div class="kort">
     <p class="feilmelding" role="alert">${tekst(melding)}</p>
     <div class="rad-btn">
-      ${kanProveIgjen ? `<button class="btn primar" id="btn-prov-igjen">${t('fellestur.retry_btn')}</button>` : ''}
-      <button class="btn" id="btn-tilbake">${t('fellestur.change_code_btn')}</button>
+      ${kanProveIgjen ? `<button class="btn primar" id="btn-prov-igjen">${tekst(t('fellestur.retry_btn'))}</button>` : ''}
+      <button class="btn" id="btn-tilbake">${tekst(t('fellestur.change_code_btn'))}</button>
     </div></div>`;
   document.getElementById('btn-tilbake').addEventListener('click', tilbakeTilKodevalg);
   document.getElementById('btn-prov-igjen')?.addEventListener('click', lastOgVisAktivTur);
@@ -276,7 +419,9 @@ function turStatusHtml(tur) {
 }
 
 function renderIkkeFunnet() {
-  tomLogg();
+  state.tur = null;
+  oppdaterTopbarStatus();
+  renderBottomBar(false);
   app.innerHTML = `
     <div class="kort">
       <div class="tur-advarsel" role="alert">
@@ -286,8 +431,8 @@ function renderIkkeFunnet() {
         <p>${t('fellestur.not_found_p3')}</p>
       </div>
       <div class="rad-btn">
-        <button class="btn primar" id="btn-bli-med-likevel">${t('fellestur.join_anyway_btn')}</button>
-        <button class="btn" id="btn-tilbake">${t('fellestur.change_code_btn')}</button>
+        <button class="btn primar" id="btn-bli-med-likevel">${tekst(t('fellestur.join_anyway_btn'))}</button>
+        <button class="btn" id="btn-tilbake">${tekst(t('fellestur.change_code_btn'))}</button>
       </div>
       <p class="feilmelding" id="feil" role="alert" hidden></p>
     </div>`;
@@ -318,73 +463,86 @@ function renderIkkeFunnet() {
 function renderAktivTur() {
   const tur = state.tur;
   const innlogget = erInnloggetMotAo();
-  // Innlogget: navnet er den ekte AO-identiteten, ikke noe man kan skrive fritt
-  // — det er DENNE som vises til de andre og brukes i avsluttet-varselet, så
-  // det skal faktisk stemme med hvem som er ansvarlig for AO-innsendingen.
   const aoBrukernavn = innlogget ? (localStorage.getItem('ao_username') || '') : '';
   if (innlogget && aoBrukernavn) settMittNavn(aoBrukernavn);
   const mittNavn = hentMittNavn();
 
   const mittNavnHtml = innlogget
-    ? `<p class="obs-meta">${t('fellestur.logged_in_as', { navn: `<strong>${tekst(aoBrukernavn)}</strong>` })}</p>`
-    : `<label for="mitt-navn">${t('fellestur.name_label')}</label>
-       <input type="text" id="mitt-navn" value="${tekst(mittNavn)}" maxlength="40" placeholder="${t('fellestur.name_placeholder')}">
-       <p class="obs-meta">${t('fellestur.not_logged_in_hint')}</p>`;
+    ? `<p class="ft-ao-linje">${t('fellestur.logged_in_as', { navn: `<strong>${tekst(aoBrukernavn)}</strong>` })}</p>`
+    : `<div class="ft-navn-felt">
+         <label for="mitt-navn">${tekst(t('fellestur.name_label'))}</label>
+         <input type="text" id="mitt-navn" value="${attr(mittNavn)}" maxlength="40" placeholder="${attr(t('fellestur.name_placeholder'))}">
+         <p class="obs-meta">${tekst(t('fellestur.not_logged_in_hint'))}</p>
+       </div>`;
   const kopierTekst = t('fellestur.copy_link_button');
 
-  const loggHtml = `
-    <div class="liste-header">
-      <h2>${t('fellestur.log_heading', { n: tur.observasjoner.length })}</h2>
-      <div>
-        <button class="nye-badge" id="btn-nye" style="display:none;"></button>
-        <button class="btn liten" id="btn-oppdater-na">${t('fellestur.update_now_button')}</button>
-      </div>
-    </div>
-    <div id="obs-liste"></div>
-    <p class="oppdater-status" id="poll-status"></p>
-  `;
-
-  if (loggOmrade) loggOmrade.innerHTML = loggHtml;
+  renderBottomBar(true);
 
   app.innerHTML = `
-    ${loggOmrade ? '' : loggHtml}
-    <div class="kort">
-      <div class="kode-visning">${tekst(state.kode)}</div>
+    <div id="avsluttet-varsel"></div>
+
+    <section class="kort ft-tur-kort" aria-label="${attr(t('fellestur.code_caption'))}">
+      ${tur.navn ? `<p class="ft-tur-navn">${tekst(tur.navn)}</p>` : ''}
+      <div class="ft-kode-boks">
+        <span class="ft-kode-label">${tekst(t('fellestur.code_caption'))}</span>
+        <div class="kode-visning">${tekst(state.kode)}</div>
+      </div>
       <div id="tur-kilde-status" aria-live="polite">${turStatusHtml(tur)}</div>
-      <div id="avsluttet-varsel"></div>
-      <div class="rad-btn">
-        <button class="btn liten" id="btn-kopier">${kopierTekst}</button>
-      </div>
-      ${tur.navn ? `<p><strong>${tekst(tur.navn)}</strong></p>` : ''}
+      ${mittNavnHtml}
+      <button class="btn ft-kopier-btn" id="btn-kopier" type="button">
+        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span id="btn-kopier-label">${tekst(kopierTekst)}</span>
+      </button>
+    </section>
 
-      <div class="rad-btn">
-        <a class="btn primar" href="/" style="text-decoration:none;text-align:center;flex:1;">${t('fellestur.register_on_main')}</a>
+    <section class="kort ft-medobs-kort" aria-labelledby="ft-medobs-heading">
+      <div class="ft-section-head">
+        <h2 class="ft-section-title" id="ft-medobs-heading">${tekst(t('fellestur.coobservers_label'))}</h2>
+        <p class="ft-section-sub">${tekst(t('fellestur.coobservers_sub'))}</p>
       </div>
-      <p class="obs-meta">${t('fellestur.register_on_main.desc')}</p>
-
-      <label>${t('fellestur.coobservers_label')}</label>
       <div class="medobs-liste" id="medobs-liste"></div>
       <div class="medobs-legg-til">
-        <input type="text" id="medobs-nytt-navn" placeholder="${t('fellestur.coobservers_add_placeholder')}" maxlength="40">
-        <button class="btn liten" id="btn-medobs-legg-til">${t('fellestur.add_coobserver_btn')}</button>
+        <input type="text" id="medobs-nytt-navn" placeholder="${attr(t('fellestur.coobservers_add_placeholder'))}" maxlength="40">
+        <button class="btn liten" id="btn-medobs-legg-til" type="button">${tekst(t('fellestur.add_coobserver_btn'))}</button>
       </div>
+    </section>
 
-      ${mittNavnHtml}
+    <section class="kort ft-avslutt-kort" aria-labelledby="ft-avslutt-heading">
+      <div class="ft-section-head">
+        <h2 class="ft-section-title" id="ft-avslutt-heading">${tekst(t('fellestur.finish_heading'))}</h2>
+        <p class="ft-section-sub">${t('fellestur.finished_hint')}</p>
+      </div>
+      <button class="btn primar ft-avslutt-primar" id="btn-send-ao" type="button">${tekst(t('fellestur.send_and_finish_button'))}</button>
+      <div class="ft-avslutt-skille">
+        <button class="btn destruktiv" id="btn-forlat" type="button">${tekst(t('fellestur.leave_button'))}</button>
+      </div>
+    </section>
 
-      <p class="obs-meta" style="margin-top:14px;">${t('fellestur.finished_hint')}</p>
-      <div class="rad-btn">
-        <button class="btn primar" id="btn-send-ao" style="flex:1;">${t('fellestur.send_and_finish_button')}</button>
+    <section class="kort ft-logg-kort" aria-labelledby="ft-logg-heading">
+      <button type="button" class="ft-logg-toggle" id="btn-logg-toggle"
+              aria-expanded="${state.loggApen ? 'true' : 'false'}"
+              aria-controls="ft-logg-panel">
+        <span class="ft-logg-toggle-main">
+          <span class="ft-logg-toggle-title" id="ft-logg-heading">${tekst(t('fellestur.log_heading', { n: (tur.observasjoner || []).length }))}</span>
+          <span class="ft-logg-toggle-meta" id="poll-status"></span>
+        </span>
+        <svg class="ft-logg-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <div class="ft-logg-panel" id="ft-logg-panel"${state.loggApen ? '' : ' hidden'}>
+        <div class="ft-logg-actions">
+          <button class="nye-badge" id="btn-nye" type="button" style="display:none;"></button>
+          <button class="btn liten" id="btn-oppdater-na" type="button">${tekst(t('fellestur.update_now_button'))}</button>
+        </div>
+        <div id="obs-liste"></div>
       </div>
-      <div class="rad-btn">
-        <button class="btn liten" id="btn-forlat">${t('fellestur.leave_button')}</button>
-      </div>
-    </div>
+    </section>
   `;
 
   renderMedobsListe();
   renderObsListe();
   koblOppMedobs();
   oppdaterAvsluttetVarsel();
+  oppdaterLoggHeader();
 
   const mittNavnInput = document.getElementById('mitt-navn');
   if (mittNavnInput) {
@@ -395,12 +553,31 @@ function renderAktivTur() {
 
   document.getElementById('btn-kopier').addEventListener('click', async () => {
     const url = `${location.origin}/fellestur.html?kode=${state.kode}`;
+    const labelEl = document.getElementById('btn-kopier-label');
     try {
       await navigator.clipboard.writeText(url);
-      document.getElementById('btn-kopier').textContent = t('fellestur.copied_btn');
-      setTimeout(() => { document.getElementById('btn-kopier').textContent = kopierTekst; }, 1500);
+      if (labelEl) labelEl.textContent = t('fellestur.copied_btn');
+      setTimeout(() => {
+        const cur = document.getElementById('btn-kopier-label');
+        if (cur) cur.textContent = kopierTekst;
+      }, 1500);
     } catch (_) {
-      prompt(t('fellestur.copy_link_prompt'), url);
+      showToast(`${t('fellestur.copy_link_prompt')} ${url}`, { raw: true, duration: 5000 });
+    }
+  });
+
+  document.getElementById('btn-logg-toggle').addEventListener('click', () => {
+    state.loggApen = !state.loggApen;
+    const toggle = document.getElementById('btn-logg-toggle');
+    const panel = document.getElementById('ft-logg-panel');
+    if (toggle) toggle.setAttribute('aria-expanded', state.loggApen ? 'true' : 'false');
+    if (panel) panel.hidden = !state.loggApen;
+    if (state.loggApen && state.nyeSidenSist > 0) {
+      state.nyeSidenSist = 0;
+      const badge = document.getElementById('btn-nye');
+      if (badge) badge.style.display = 'none';
+      renderObsListe();
+      oppdaterLoggHeader();
     }
   });
 
@@ -426,13 +603,14 @@ function renderAktivTur() {
 
 function renderMedobsListe() {
   const wrap = document.getElementById('medobs-liste');
+  if (!wrap || !state.tur) return;
   const navn = state.tur.medobservatorer || [];
   if (!navn.length) {
-    wrap.innerHTML = `<span class="obs-meta">${t('fellestur.no_coobservers')}</span>`;
+    wrap.innerHTML = `<span class="obs-meta">${tekst(t('fellestur.no_coobservers'))}</span>`;
     return;
   }
   wrap.innerHTML = navn.map((n, i) =>
-    `<span class="medobs-chip">${tekst(n && typeof n === 'object' ? n.name : n)} <button data-fjern="${i}" title="${tekst(t('fellestur.remove_title'))}">✕</button></span>`
+    `<span class="medobs-chip">${tekst(n && typeof n === 'object' ? n.name : n)} <button type="button" data-fjern="${i}" title="${attr(t('fellestur.remove_title'))}" aria-label="${attr(t('fellestur.remove_title'))}">✕</button></span>`
   ).join('');
   wrap.querySelectorAll('[data-fjern]').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -440,19 +618,27 @@ function renderMedobsListe() {
       const ny = state.tur.medobservatorer.filter((_, i) => i !== idx);
       state.tur.medobservatorer = ny;
       renderMedobsListe();
-      await apiPost('/api/fellestur-oppdater', { kode: state.kode, medobservatorer: ny });
+      try {
+        const { ok, data } = await apiPost('/api/fellestur-oppdater', { kode: state.kode, medobservatorer: ny });
+        if (!ok || !data.ok) {
+          varsleRedigeringFeilet();
+        } else {
+          synkLokaltSpeilHvisAktiv(state.tur);
+        }
+      } catch (_) {
+        varsleRedigeringFeilet();
+      }
     });
   });
 }
 
 function koblOppMedobs() {
   const input = document.getElementById('medobs-nytt-navn');
+  if (!input) return;
 
   async function leggTilMedobs(navnOverride, alias, ao3Id) {
     const navn = (navnOverride != null ? navnOverride : input.value).trim();
     if (!navn) return;
-    // Alias (AOs unike UserAlias) og eventuell ao3Id følger med fra autocomplete-valget — se
-    // ao-observer-autocomplete.js. Uten dei sendast berre namnet, som før.
     const idNum = Number(ao3Id) > 0 ? Number(ao3Id) : 0;
     let lagt = navn;
     if (alias || idNum) {
@@ -466,24 +652,23 @@ function koblOppMedobs() {
     renderMedobsListe();
     try {
       const { ok, data } = await apiPost('/api/fellestur-oppdater', { kode: state.kode, medobservatorer: ny });
-      if (!ok || !data.ok) varsleRedigeringFeilet();
+      if (!ok || !data.ok) {
+        varsleRedigeringFeilet();
+      } else {
+        synkLokaltSpeilHvisAktiv(state.tur);
+      }
     } catch (_) {
       varsleRedigeringFeilet();
     }
   }
 
   document.getElementById('btn-medobs-legg-til').addEventListener('click', () => leggTilMedobs());
-  // Autocomplete mot AO sitt observatørregister (samme som ✎ Flere felt/
-  // redigeringsmodalen bruker) — nyttig når personen ikke er lagt til fra før.
   attachAoObserverAutocomplete(input, leggTilMedobs);
 }
 
 /**
- * Varsler resten av gruppa når noen har hentet loggen inn i sin egen lokale
- * liste og sendt (eller er i ferd med å sende) til AO — se avsluttetAv-feltet
- * satt av sendTilArbeidsliste(). Rent informasjonsvarsel: turen forblir åpen
- * og skrivbar, dette hindrer bare at flere uavhengig av hverandre tror de er
- * «den ansvarlige» og sender de samme observasjonene på nytt.
+ * Varslar resten av gruppa når nokon har henta loggen inn i si eiga lokale
+ * liste og sender (eller har sendt) til AO.
  */
 function oppdaterAvsluttetVarsel() {
   const el = document.getElementById('avsluttet-varsel');
@@ -496,23 +681,268 @@ function oppdaterAvsluttetVarsel() {
   const tid = state.tur.avsluttetTs ? formatKlokkeslett(state.tur.avsluttetTs) : '';
   const timePart = tid ? t('fellestur.finished_time', { time: tekst(tid) }) : '';
   el.innerHTML = `
-    <div style="background:rgba(239,68,68,0.15);border:2px solid #ef4444;border-radius:10px;
-                padding:12px 14px;margin:10px 0;">
-      <p style="margin:0 0 4px;font-size:1.05em;font-weight:700;color:#ef4444;">${t('fellestur.finished_title')}</p>
-      <p style="margin:0;font-size:0.9em;">
-        ${t('fellestur.finished_body', { name: tekst(navn), timePart })}
-      </p>
+    <div class="ft-avsluttet-varsel" role="status">
+      <p class="ft-avsluttet-varsel-tittel">${t('fellestur.finished_title')}</p>
+      <p>${t('fellestur.finished_body', { name: tekst(navn), timePart })}</p>
     </div>`;
 }
 
-// ---------- Selve loggen ----------
+// ---------- Detaljlogg (samanslått som standard, brukar obs-rad.js) ----------
+
+async function lagreOppdatertObs(rad, endringar) {
+  const obs = { ...obsUtenMeta(rad), ...endringar };
+  try {
+    const { ok, data } = await apiPost('/api/fellestur-sync', {
+      kode: state.kode,
+      upserts: [{ id: rad.id, obs }],
+    });
+    if (ok && data.ok) {
+      oppdaterFraSyncSvar(data);
+      return true;
+    }
+    varsleRedigeringFeilet();
+    renderObsListe();
+    return false;
+  } catch (_) {
+    varsleRedigeringFeilet();
+    renderObsListe();
+    return false;
+  }
+}
+
+async function slettObsMedBekrefting(rad) {
+  const ok = await showConfirmDialog({
+    id: 'fellestur-delete-dialog',
+    title: t('fellestur.delete_dialog_title'),
+    message: t('fellestur.confirm_delete'),
+    cancelText: t('common.cancel'),
+    confirmText: t('fellestur.delete_confirm_btn'),
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    const { ok: apiOk, data } = await apiPost('/api/fellestur-sync', {
+      kode: state.kode,
+      deletes: [rad.id],
+    });
+    if (apiOk && data.ok) {
+      oppdaterFraSyncSvar(data);
+    } else {
+      varsleRedigeringFeilet();
+    }
+  } catch (_) {
+    varsleRedigeringFeilet();
+  }
+}
+
+function openFellesturEditModal(rad) {
+  const eksisterande = document.getElementById('ft-edit-modal');
+  if (eksisterande) eksisterande.remove();
+
+  const backdrop = document.createElement('div');
+  backdrop.id = 'ft-edit-modal';
+  backdrop.className = 'ft-modal-backdrop';
+  backdrop.setAttribute('role', 'dialog');
+  backdrop.setAttribute('aria-modal', 'true');
+  backdrop.setAttribute('aria-labelledby', 'ft-edit-modal-title');
+
+  const card = document.createElement('div');
+  card.className = 'ft-modal-card';
+
+  const header = document.createElement('div');
+  header.className = 'ft-modal-header';
+  const title = document.createElement('h2');
+  title.id = 'ft-edit-modal-title';
+  title.className = 'ft-modal-title';
+  title.textContent = t('fellestur.edit_modal_title');
+  const spName = document.createElement('span');
+  spName.className = 'ft-modal-species';
+  spName.textContent = speciesDisplayName(rad.species) || (rad.species && rad.species.taxonName) || '';
+  header.append(title, spName);
+  card.appendChild(header);
+
+  const form = document.createElement('form');
+
+  // Antal
+  const countLabel = document.createElement('label');
+  countLabel.htmlFor = 'ft-edit-count';
+  countLabel.textContent = t('fellestur.edit_count_label');
+  const countInput = document.createElement('input');
+  countInput.id = 'ft-edit-count';
+  countInput.type = 'number';
+  countInput.min = loadAllowUnknownCount() ? '0' : '1';
+  countInput.inputMode = 'numeric';
+  countInput.value = rad.count != null ? String(rad.count) : '';
+  form.append(countLabel, countInput);
+
+  // Aktivitet (kanonisk bokmål-verdi mot AO, omsett visningstekst)
+  const actLabel = document.createElement('label');
+  actLabel.htmlFor = 'ft-edit-activity';
+  actLabel.textContent = t('fellestur.edit_activity_label');
+  const actSelect = document.createElement('select');
+  actSelect.id = 'ft-edit-activity';
+  const canonicalCurrentAct = activityBokmalName(rad.activity || '');
+  const activityChoices = ['', ...Object.keys(ACTIVITY_NYNORSK_MAP)];
+  if (canonicalCurrentAct && !activityChoices.includes(canonicalCurrentAct)) {
+    activityChoices.push(canonicalCurrentAct);
+  }
+  activityChoices.forEach((actVal) => {
+    const opt = document.createElement('option');
+    opt.value = actVal;
+    opt.textContent = actVal ? activityDisplayName(actVal) : t('fellestur.edit_activity_none');
+    if (actVal === canonicalCurrentAct) opt.selected = true;
+    actSelect.appendChild(opt);
+  });
+  form.append(actLabel, actSelect);
+
+  // Lokalitet
+  const placeLabel = document.createElement('label');
+  placeLabel.htmlFor = 'ft-edit-place';
+  placeLabel.textContent = t('fellestur.edit_place_label');
+  const placeInput = document.createElement('input');
+  placeInput.id = 'ft-edit-place';
+  placeInput.type = 'text';
+  placeInput.maxLength = 120;
+  placeInput.value = rad.placeName || '';
+  form.append(placeLabel, placeInput);
+
+  // Alder + Kjønn side om side
+  const grid = document.createElement('div');
+  grid.className = 'ft-modal-grid';
+
+  const ageWrap = document.createElement('div');
+  const ageLabel = document.createElement('label');
+  ageLabel.htmlFor = 'ft-edit-age';
+  ageLabel.textContent = t('fellestur.edit_age_label');
+  const ageSelect = document.createElement('select');
+  ageSelect.id = 'ft-edit-age';
+  const curAge = ageBokmalName(rad.age || '');
+  const ageVals = AGE_OPTIONS.includes(curAge) ? AGE_OPTIONS : [...AGE_OPTIONS, curAge];
+  ageVals.forEach((val) => {
+    const opt = document.createElement('option');
+    opt.value = val;
+    opt.textContent = val ? ageDisplayName(val) : '–';
+    if (val === curAge) opt.selected = true;
+    ageSelect.appendChild(opt);
+  });
+  ageWrap.append(ageLabel, ageSelect);
+
+  const genderWrap = document.createElement('div');
+  const genderLabel = document.createElement('label');
+  genderLabel.htmlFor = 'ft-edit-gender';
+  genderLabel.textContent = t('fellestur.edit_gender_label');
+  const genderSelect = document.createElement('select');
+  genderSelect.id = 'ft-edit-gender';
+  const curGender = genderBokmalName(rad.gender || '');
+  const genderVals = GENDER_OPTIONS.includes(curGender) ? GENDER_OPTIONS : [...GENDER_OPTIONS, curGender];
+  genderVals.forEach((val) => {
+    const opt = document.createElement('option');
+    opt.value = val;
+    opt.textContent = val ? genderDisplayName(val) : '–';
+    if (val === curGender) opt.selected = true;
+    genderSelect.appendChild(opt);
+  });
+  genderWrap.append(genderLabel, genderSelect);
+
+  grid.append(ageWrap, genderWrap);
+  form.appendChild(grid);
+
+  // Kommentar
+  const commentLabel = document.createElement('label');
+  commentLabel.htmlFor = 'ft-edit-comment';
+  commentLabel.textContent = t('fellestur.edit_comment_label');
+  const commentInput = document.createElement('textarea');
+  commentInput.id = 'ft-edit-comment';
+  commentInput.rows = 2;
+  commentInput.maxLength = 500;
+  commentInput.value = rad.comment || '';
+  form.append(commentLabel, commentInput);
+
+  // Handlingsknappar (spegla i data-hand="left")
+  const actions = document.createElement('div');
+  actions.className = 'ft-edit-actions';
+  const cancelBtn = document.createElement('button');
+  cancelBtn.type = 'button';
+  cancelBtn.className = 'btn';
+  cancelBtn.textContent = t('common.cancel');
+  const saveBtn = document.createElement('button');
+  saveBtn.type = 'submit';
+  saveBtn.className = 'btn primar';
+  saveBtn.textContent = t('fellestur.edit_save_btn');
+  actions.append(cancelBtn, saveBtn);
+  form.appendChild(actions);
+
+  const closeModal = () => {
+    document.removeEventListener('keydown', onKeyDown);
+    backdrop.remove();
+  };
+  const onKeyDown = (ev) => {
+    if (ev.key === 'Escape') closeModal();
+  };
+  document.addEventListener('keydown', onKeyDown);
+  cancelBtn.addEventListener('click', closeModal);
+  backdrop.addEventListener('click', (ev) => {
+    if (ev.target === backdrop) closeModal();
+  });
+
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const rawCount = countInput.value.trim();
+    const allowUnknown = loadAllowUnknownCount();
+    let count;
+    if (!rawCount) {
+      if (!allowUnknown) {
+        showToast(t('observations.validation.count'));
+        countInput.focus();
+        return;
+      }
+      count = null;
+    } else {
+      const parsed = parseInt(rawCount, 10);
+      if (isNaN(parsed) || parsed < 0 || (!allowUnknown && parsed < 1)) {
+        showToast(t('observations.validation.count'));
+        countInput.focus();
+        return;
+      }
+      count = parsed;
+    }
+
+    const nextGender = genderSelect.value;
+    if (nextGender === 'I par' && (count == null || count < 2 || count % 2 !== 0)) {
+      showToast(t('observations.pair_requires_even'));
+      countInput.focus();
+      return;
+    }
+
+    saveBtn.disabled = true;
+    const saved = await lagreOppdatertObs(rad, {
+      count,
+      activity: actSelect.value,
+      placeName: placeInput.value.trim(),
+      age: ageSelect.value,
+      gender: nextGender,
+      comment: commentInput.value.trim(),
+    });
+    if (saved) {
+      closeModal();
+    } else {
+      saveBtn.disabled = false;
+    }
+  });
+
+  card.appendChild(form);
+  backdrop.appendChild(card);
+  document.body.appendChild(backdrop);
+  countInput.focus();
+}
 
 function renderObsListe() {
   const listeEl = document.getElementById('obs-liste');
-  const obs = [...state.tur.observasjoner].sort((a, b) => b.created_ts - a.created_ts);
+  if (!listeEl || !state.tur) return;
+  const obs = [...(state.tur.observasjoner || [])].sort((a, b) => (b.created_ts || 0) - (a.created_ts || 0));
 
   if (!obs.length) {
-    listeEl.innerHTML = `<div class="tom">${t('fellestur.empty_log')}</div>`;
+    listeEl.innerHTML = `<div class="tom">${tekst(t('fellestur.empty_log'))}</div>`;
     return;
   }
 
@@ -525,100 +955,49 @@ function renderObsListe() {
       .catch(() => {});
   }
 
-  listeEl.innerHTML = obs.map((o) => {
-    const artNavn = speciesDisplayName(o.species) || (o.species && o.species.taxonName) || '';
-    return `
-    <div class="obs-rad" data-id="${attr(o.id)}">
-      <div class="obs-art">
-        <div class="obs-art-navn">${tekst(artNavn)}</div>
-        <div class="obs-meta">${tekst(o.placeName || '')}${o.placeName && o.activity ? ' · ' : ''}${tekst(o.activity || '')}
-          · ${formatKlokkeslett(o.created_ts)}${o.registrert_av ? ' · ' + tekst(o.registrert_av) : ''}</div>
-      </div>
-      <input type="number" class="obs-antall" min="0" value="${attr(o.count != null ? o.count : '')}"
-             data-antall-id="${attr(o.id)}">
-      <button class="obs-slett" data-slett-id="${attr(o.id)}" title="${attr(t('fellestur.delete_title'))}" aria-label="${attr(t('fellestur.delete_title'))}"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button>
-    </div>`;
-  }).join('');
+  const table = document.createElement('table');
+  table.className = 'obs-table ft-logg-table';
+  const tbody = document.createElement('tbody');
 
-  listeEl.querySelectorAll('[data-antall-id]').forEach((input) => {
-    input.addEventListener('change', async () => {
-      const id = input.dataset.antallId;
-      const raw = input.value.trim();
-      let antall;
-      if (!raw) {
-        if (!loadAllowUnknownCount()) {
-          showToast(t('observations.validation.count'));
-          renderObsListe(); // gjenoppretter den gamle verdien i inputfeltet
-          return;
-        }
-        antall = null;
-      } else {
-        antall = parseInt(raw, 10);
-        if (isNaN(antall)) return;
-      }
-      const rad = state.tur.observasjoner.find((o) => o.id === id);
-      if (!rad) return;
-      const obs = { ...obsUtenMeta(rad), count: antall };
-      try {
-        const { ok, data } = await apiPost('/api/fellestur-sync', { kode: state.kode, upserts: [{ id, obs }] });
-        if (ok && data.ok) {
-          oppdaterFraSyncSvar(data);
-        } else {
-          varsleRedigeringFeilet();
-        }
-      } catch (_) {
-        varsleRedigeringFeilet();
-      }
+  obs.forEach((o) => {
+    const tr = buildObservationRow(o, {
+      hostEl: listeEl,
+      showDetailMeta: true,
+      onCountChange: async (_obs, newCount) => {
+        await lagreOppdatertObs(o, { count: newCount });
+      },
+      onEdit: () => {
+        openFellesturEditModal(o);
+      },
+      onDelete: () => {
+        slettObsMedBekrefting(o);
+      },
     });
+    tbody.appendChild(tr);
   });
 
-  listeEl.querySelectorAll('[data-slett-id]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const id = btn.dataset.slettId;
-      const ok = await showConfirmDialog({
-        id: 'fellestur-delete-dialog',
-        title: t('fellestur.delete_dialog_title'),
-        message: t('fellestur.confirm_delete'),
-        cancelText: t('common.cancel'),
-        confirmText: t('fellestur.delete_confirm_btn'),
-        danger: true,
-      });
-      if (!ok) return;
-      try {
-        const { ok, data } = await apiPost('/api/fellestur-sync', { kode: state.kode, deletes: [id] });
-        if (ok && data.ok) {
-          oppdaterFraSyncSvar(data);
-          document.querySelector('.liste-header h2').textContent = t('fellestur.log_heading', { n: state.tur.observasjoner.length });
-        } else {
-          varsleRedigeringFeilet();
-        }
-      } catch (_) {
-        varsleRedigeringFeilet();
-      }
-    });
-  });
+  table.appendChild(tbody);
+  listeEl.replaceChildren(table);
 }
 
-/**
- * Antall-endring og sletting i kontrollrommet feilet stille før dette —
- * dårlig dekning i felt kunne gi inntrykk av at rettingen var lagret når
- * den ikke var det. Vis den samme røde toasten synken bruker på hovedsiden.
- */
 function varsleRedigeringFeilet() {
   showToast(t('fellestur.err_save_edit'), { raw: true, borderColor: '#f87171', duration: 3000 });
 }
 
-/** Radens obs-felt uten server-metadata — grunnlaget for en ny upsert. */
+/** Radens obs-felt utan server-metadata — grunnlaget for ein ny upsert. */
 function obsUtenMeta(rad) {
   const { id, registrert_av, created_ts, updated_ts, ...obs } = rad;
   return obs;
 }
 
-/** Svaret fra /api/fellestur-sync er hele turens ferske liste — bruk den direkte. */
+/** Svaret frå /api/fellestur-sync er heile turens ferske liste — bruk henne direkte. */
 function oppdaterFraSyncSvar(data) {
   state.tur.observasjoner = Array.isArray(data.observasjoner) ? data.observasjoner : [];
   state.kjenteIder = new Set(state.tur.observasjoner.map((o) => o.id));
+  state.sistOppdatert = formatNaKlokkeslett();
+  synkLokaltSpeilHvisAktiv(state.tur);
   renderObsListe();
+  oppdaterLoggHeader();
 }
 
 // ---------- Polling ----------
@@ -629,9 +1008,12 @@ function startPolling() {
     if (document.hidden) return;
     oppdaterFraServer(false);
   }, POLL_MS);
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) oppdaterFraServer(false);
-  });
+  if (!state.visibilityBound) {
+    state.visibilityBound = true;
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && state.tur) oppdaterFraServer(false);
+    });
+  }
 }
 
 function stopPolling() {
@@ -652,44 +1034,41 @@ async function oppdaterFraServer(manuell) {
     return;
   }
   if (state.kode !== kode || document.getElementById('poll-status') !== statusEl) return;
-  if (!tur) return; // utløpt midt i økta — ikke forstyrr brukeren, prøv igjen neste runde
+  if (!tur) return;
 
-  const nyeIder = tur.observasjoner.map((o) => o.id).filter((id) => !state.kjenteIder.has(id));
+  const nyeIder = (tur.observasjoner || []).map((o) => o.id).filter((id) => !state.kjenteIder.has(id));
 
   state.tur = tur;
-  document.getElementById('tur-kilde-status').innerHTML = turStatusHtml(tur);
-  state.kjenteIder = new Set(tur.observasjoner.map((o) => o.id));
-  // Varselet om noen har avsluttet er viktig sikkerhetsinformasjon — vis det
-  // med en gang, uavhengig av om resten av lista oppdateres stille i bakgrunnen.
+  const kildeEl = document.getElementById('tur-kilde-status');
+  if (kildeEl) kildeEl.innerHTML = turStatusHtml(tur);
+  state.kjenteIder = new Set((tur.observasjoner || []).map((o) => o.id));
+  state.sistOppdatert = formatNaKlokkeslett();
+  synkLokaltSpeilHvisAktiv(tur);
   oppdaterAvsluttetVarsel();
 
-  if (manuell || nyeIder.length === 0) {
+  if (manuell || nyeIder.length === 0 || !state.loggApen) {
     renderMedobsListe();
     renderObsListe();
-    document.querySelector('.liste-header h2').textContent = t('fellestur.log_heading', { n: tur.observasjoner.length });
     const badge = document.getElementById('btn-nye');
-    badge.style.display = 'none';
+    if (badge) badge.style.display = 'none';
     state.nyeSidenSist = 0;
   } else {
-    // Ikke overskriv det brukeren ser midt i polling uanmodet — vis heller en
-    // badge de kan trykke for å hente inn de nye.
     const badge = document.getElementById('btn-nye');
     state.nyeSidenSist += nyeIder.length;
-    badge.textContent = t('fellestur.new_badge', { n: state.nyeSidenSist });
-    badge.style.display = 'inline-block';
-    badge.onclick = () => {
-      renderMedobsListe();
-      renderObsListe();
-      document.querySelector('.liste-header h2').textContent = t('fellestur.log_heading', { n: tur.observasjoner.length });
-      badge.style.display = 'none';
-      state.nyeSidenSist = 0;
-    };
+    if (badge) {
+      badge.textContent = t('fellestur.new_badge', { n: state.nyeSidenSist });
+      badge.style.display = 'inline-block';
+      badge.onclick = () => {
+        renderMedobsListe();
+        renderObsListe();
+        badge.style.display = 'none';
+        state.nyeSidenSist = 0;
+        oppdaterLoggHeader();
+      };
+    }
   }
 
-  if (statusEl) {
-    const na = new Date().toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' });
-    statusEl.textContent = t('fellestur.last_updated', { time: na });
-  }
+  oppdaterLoggHeader();
 }
 
 // ---------- Hent inn i lokal arbeidsliste og forlat ----------
@@ -697,14 +1076,11 @@ async function oppdaterFraServer(manuell) {
 async function sendTilArbeidsliste() {
   const tur = state.tur;
   if (!tur.observasjoner.length) {
-    alert(t('fellestur.err_empty_fetch'));
+    showToast(t('fellestur.err_empty_fetch'), { raw: true, borderColor: '#f59e0b', duration: 4000 });
     return;
   }
-  // Denne handlingen er starten på AO-innsending (arbeidslista blir sendt
-  // videre derfra) — den som gjør dette må faktisk kunne fullføre det, ikke
-  // bare parkere loggen lokalt hos noen som uansett ikke kan sende den.
   if (!erInnloggetMotAo()) {
-    alert(t('fellestur.err_login_required'));
+    showToast(t('fellestur.err_login_required'), { raw: true, borderColor: '#f59e0b', duration: 4500 });
     return;
   }
   const okFetch = await showConfirmDialog({
@@ -718,18 +1094,11 @@ async function sendTilArbeidsliste() {
     return;
   }
 
-  // Varsle resten av gruppa FØR vi forlater — best effort: venter til den er
-  // sendt (unngår at navigasjonen videre kutter forespørselen), men blokkerer
-  // aldri selve innhentingen om varselet skulle feile pga. dårlig dekning.
-  // Se oppdaterAvsluttetVarsel() for hvordan dette vises hos de andre.
-  await apiPost('/api/fellestur-oppdater', { kode: state.kode, avsluttetAv: hentMittNavn() || t('fellestur.someone_fallback') }).catch(() => {});
+  await apiPost('/api/fellestur-oppdater', {
+    kode: state.kode,
+    avsluttetAv: hentMittNavn() || t('fellestur.someone_fallback'),
+  }).catch(() => {});
 
-  // Forlat FØRST: loadObservations()/saveObservations() ruter til det delte
-  // speilet så lenge en fellestur er aktiv (samme bryter som hovedsiden
-  // bruker) — uten dette ville "den lokale lista" vi bygger her faktisk
-  // vært speilet, og aldri havne i den private arbeidslista.
-  // Alle funn frå fellesturen blir henta inn — også dei brukaren tok bort haka
-  // frå (merka med excludeReporter: true så berre medobservatørane blir sende).
   const turKode = state.kode;
   const sortert = [...tur.observasjoner]
     .sort((a, b) => a.created_ts - b.created_ts)
@@ -740,12 +1109,7 @@ async function sendTilArbeidsliste() {
 
   const eksisterende = loadObservations();
 
-  // Sorter kronologisk så besøks-grupperingen (resolveVisitIdForNewObservation)
-  // bygges i riktig rekkefølge, akkurat som når man registrerer fortløpende.
-
   for (const { obs: o, erMed } of sortert) {
-    // Bruker det lagrede tidspunktet fra registreringen (f.eks. hvis den ble
-    // gjort i etterregistreringsmodus), med server-tidspunktet som fallback.
     const now = o.timestamp ? new Date(o.timestamp) : new Date(o.created_ts * 1000);
     const visitId = resolveVisitIdForNewObservation(eksisterende, o.placeName || '', o.placeId || null, now);
     const nyObs = {
@@ -783,7 +1147,7 @@ async function sendTilArbeidsliste() {
 
   const lagretOk = saveObservations(eksisterende);
   if (!lagretOk) {
-    alert(t('fellestur.err_quota'));
+    showToast(t('fellestur.err_quota'), { raw: true, borderColor: '#f87171', duration: 5000 });
     return;
   }
 
@@ -804,8 +1168,6 @@ async function sendTilArbeidsliste() {
 (async function init() {
   const kode = hentKodeFraUrl();
   if (!kode) {
-    // Ingen kode i URL-en, men enheten kan likevel ha en aktiv fellestur fra
-    // før (satt via denne siden tidligere) — vis den i stedet for valgskjermen.
     const aktiv = hentAktivFellestur();
     if (aktiv) {
       settKodeIUrl(aktiv.kode);

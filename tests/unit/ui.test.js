@@ -58,6 +58,15 @@ describe('toast med angre', () => {
     expect(toast.style.transform).toContain('translate(-50%, -100%)');
     document.body.className = '';
   });
+
+  it('sentrerer lange toast-meldingar på undersider utan søkefelt så dei ikkje blir klipte øvst', () => {
+    document.body.className = 'layout-tommel felt-side page-fellestur';
+    showToast('Du må vera innlogga på Artsobservasjoner for å henta inn og senda denne loggen.', { raw: true, borderColor: '#f59e0b' });
+    const toast = document.getElementById('registered-toast');
+    expect(toast.style.transform).toContain('translate(-50%, -50%)');
+    expect(toast.style.top).toBe('50%');
+    document.body.className = '';
+  });
 });
 
 describe('splash / toast varighet ved modusendring', () => {

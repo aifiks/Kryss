@@ -10,7 +10,7 @@
 // og en manglende navngitt eksport gir SyntaxError som stopper HELE main.js,
 // ikke bare den ene funksjonen. Bump ved hver nye eksport vi blir avhengige
 // av. Samme fallgruve som storage.js-importen under og map.js sin api.js-import.
-import { logPageView, loadActivities, fetchAoSites, ensureAoPrivateSites, getCachedPrivateSites, preloadSpeciesGroupLists } from './api.js';
+import { logPageView, loadActivities, fetchAoSites, ensureAoPrivateSites, getCachedPrivateSites, getCachedBboxSites, preloadSpeciesGroupLists } from './api.js';
 // Versjonert import: denne linjen har en HARD avhengighet til to navngitte
 // eksporter (loadAoDirectAutoClear/saveAoDirectAutoClear) som ikke fantes i
 // tiderligere versjoner av storage.js. Uten ?v= her kan Cloudflare servere en
@@ -34,7 +34,7 @@ import { DEFAULT_MAP_CENTER, setAoSiteSuggestions, initLocation, openMap, openMa
 // allerede - bare med gammel logikk). Se species-search.js/
 // observation-commit.js under for samme fiks, og docs/CLAUDE.md.
 import { renderObservations } from './observations.js';
-import { samleFunnPerLokalitet } from './funn-kart.js';
+import { samleFunnPerLokalitet, samleKjenteLokaliteterForFunnKart } from './funn-kart.js';
 import { getVisitTimeSpan, isVisitLocked, visitExists, findOpenVisitId } from './visits.js';
 import { apneGruppeRedigering, lagreVentendeKartvalg, hentOgFjernVentendeKartvalg } from './gruppe-redigering.js';
 import { openEditModal, hentOgFjernVentendeEditKartvalg } from './edit-modal.js';
@@ -244,6 +244,7 @@ const callbacks = {
   expandLocation: () => expandLocation(),
   selectLocation: (...args) => makeSetCurrentPlaceAndUpdate()(...args),
   doCommit: () => commitFromActivity(),
+  showObservationsOnMap: (obsList, options) => handleShowAllOnMap(obsList, options),
 };
 appState._callbacks = callbacks;
 
@@ -308,18 +309,26 @@ function handleOpenMapImmediately(options = {}) {
 /**
  * Åpner kartet i oversiktsmodus med en tallsirkel per lokalitet som har funn.
  */
-async function handleShowAllOnMap() {
-  if (!appState.observations.length) return;
+async function handleShowAllOnMap(customObservations = null, options = {}) {
+  const observasjoner = Array.isArray(customObservations) ? customObservations : appState.observations;
+  if (!observasjoner || !observasjoner.length) return;
 
   const offlineSites = await getAllOfflineLocations().catch(() => []);
-  const kjenteLokaliteter = [
-    ...(appState.currentAoSites || []),
-    ...(getCachedPrivateSites() || []),
-    ...(Array.isArray(offlineSites) ? offlineSites : []),
-  ];
+  const kjenteLokaliteter = samleKjenteLokaliteterForFunnKart({
+    currentAoSites: appState.currentAoSites,
+    lastBboxSites: appState.lastBboxSites,
+    unfilteredAoSites: appState.unfilteredAoSites,
+    privateSites: getCachedPrivateSites(),
+    cachedBboxSites: getCachedBboxSites(),
+    offlineSites,
+    currentPlaceName: appState.currentPlaceName,
+    currentPlaceId: appState.currentPlaceId,
+    currentPlaceCoords: appState.currentPlaceCoords,
+    savedCurrentPlace: loadCurrentPlace(),
+  });
 
   const { punkter, manglerKoordinater, totalObservasjoner } = samleFunnPerLokalitet(
-    appState.observations,
+    observasjoner,
     kjenteLokaliteter,
   );
 
@@ -343,11 +352,21 @@ async function handleShowAllOnMap() {
     totalObservations: totalObservasjoner,
     userPosition: hasCurrentPos ? appState.currentPosition : null,
   };
+  if (options && typeof options.returnTo === 'string' && options.returnTo.startsWith('/')) {
+    mapData.returnTo = options.returnTo;
+  }
 
+  const serializedMapData = JSON.stringify(mapData);
   try {
-    localStorage.setItem('mapData', JSON.stringify(mapData));
+    localStorage.setItem('mapData', serializedMapData);
   } catch (e) {
-    console.warn('Kunne ikke lagre mapData for funnoversikt:', e);
+    console.warn('Kunne ikke lagre mapData for funnoversikt, prøver etter å rydde bbox-cache:', e);
+    try {
+      localStorage.removeItem('ao_bbox_cache_v1');
+      localStorage.setItem('mapData', serializedMapData);
+    } catch (retryErr) {
+      console.warn('Kunne ikke lagre mapData for funnoversikt etter opprydding:', retryErr);
+    }
   }
 
   window.location.href = '/map.html?mode=funn';
@@ -2862,11 +2881,13 @@ window.addEventListener('DOMContentLoaded', () => {
     feltApi = initFeltLayout(appState, dom, callbacks, { autoOpenSearch });
     updateFellesturBanner();
     if (shouldOpenList) {
+      const requestedTab = urlParams.get('tab');
       urlParams.delete('open');
+      urlParams.delete('tab');
       const nextSearch = urlParams.toString();
       const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
       try { window.history.replaceState(null, '', nextUrl); } catch (_) {}
-      feltApi?.openListSheet?.({ forceOpen: true });
+      feltApi?.openListSheet?.({ forceOpen: true, tab: requestedTab });
     }
     // Sjekk alltid på nytt om det ligg usende funn hjå AO kvar gong «Liste / Send» blir opna.
     document.addEventListener('felt:sheet-opened', (e) => {

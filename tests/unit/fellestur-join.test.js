@@ -1,6 +1,14 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../public/js/storage.js', () => ({ loadObservations: vi.fn(), saveObservations: vi.fn(), speciesDisplayName: vi.fn((s) => s?.norwegianName || s || '') }));
+vi.mock('../../public/js/storage.js', async () => {
+  const actual = await vi.importActual('../../public/js/storage.js');
+  return {
+    ...actual,
+    loadObservations: vi.fn(),
+    saveObservations: vi.fn(),
+    speciesDisplayName: vi.fn((s) => s?.nameNno || s?.nynorsk || s?.norwegianName || s?.taxonName || s || ''),
+  };
+});
 vi.mock('../../public/js/visits.js', () => ({ resolveVisitIdForNewObservation: vi.fn() }));
 const showConfirmDialogMock = vi.fn().mockResolvedValue(false);
 vi.mock('../../public/js/ui.js', () => ({ showToast: vi.fn(), showConfirmDialog: showConfirmDialogMock }));
@@ -184,21 +192,25 @@ describe('Fellestur – bli med via kode', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  it('viser nynorsk tekst i aktiv fellestur når nynorsk er valgt språk', async () => {
+  it('viser nynorsk tekst og ryddig administrasjonsside i aktiv fellestur når nynorsk er valgt språk', async () => {
     localStorage.setItem('app_language_v1', 'nn');
     localStorage.setItem('ao_username', 'bruker@example.org');
     localStorage.setItem('ao_tokens', JSON.stringify({ loginToken: '1:tok', authCookie: 'cook' }));
+    document.body.innerHTML = '<header class="ft-topbar"><h1>Fellestur</h1><div id="ft-topbar-status"></div></header><div id="app"></div><nav id="ft-bottom-bar"></nav>';
     fetch.mockResolvedValue(svar(tur()));
     await start('00123');
     expect(document.getElementById('tur-kilde-status').textContent).toContain('Fann turen i Kryss.');
-    expect(document.getElementById('btn-kopier').textContent).toBe('Kopier delbar lenkje');
-    expect(document.body.textContent).toContain('Registrer på hovudsida');
-    expect(document.body.textContent).toContain('Medobservatørar (blir krediterte når turen blir sendt til AO)');
+    expect(document.getElementById('btn-kopier').textContent).toContain('Kopier delbar lenkje');
+    expect(document.body.textContent).toContain('Medobservatørar');
+    expect(document.body.textContent).toContain('Blir krediterte når turen blir send til AO');
     expect(document.getElementById('medobs-liste').textContent).toContain('Ingen lagt til enno');
-    expect(document.body.textContent).toContain('Innlogga på AO som bruker@example.org – dette namnet blir brukt på det du registrerer.');
-    expect(document.body.textContent).toContain('Hent funna over i di eiga liste og avslutt fellesturen for alle deltakarar. Du kan sjå over og senda observasjonane til Artsobservasjoner frå hovudsida etterpå.');
+    expect(document.body.textContent).toContain('Innlogga på AO som bruker@example.org');
+    expect(document.body.textContent).toContain('Hent funna inn i di eiga liste før sending til AO.');
     expect(document.getElementById('btn-send-ao').textContent).toBe('Hent funn og avslutt for alle');
     expect(document.getElementById('btn-forlat').textContent).toBe('Forlat utan å henta funn');
+    expect(document.getElementById('ft-nav-list').textContent).toBe('Fellestur-lista');
+    expect(document.getElementById('ft-nav-register').textContent).toBe('Til registrering');
+    expect(document.getElementById('ft-topbar-status').textContent).toContain('0 funn');
   });
 
   it('viser stadfestingsrute som forklarar at turen blir avslutta for alle deltakarar', async () => {
@@ -221,19 +233,77 @@ describe('Fellestur – bli med via kode', () => {
     expect(localStorage.getItem('aktivFellestur_v1')).not.toBeNull();
   });
 
-  it('legg loggen i #logg-omrade rett under overskrifta og tømer han når ein forlèt turen', async () => {
-    document.body.innerHTML = '<div class="shell"><header><h1>Fellestur</h1></header><div id="logg-omrade"></div><p class="ingress">Ingress</p><div id="app"></div></div>';
-    showConfirmDialogMock.mockResolvedValueOnce(true);
-    fetch.mockResolvedValue(svar(tur()));
+  it('legg detaljloggen samanslått på botnen, brukar felles obs-rad og set om aktivitet til nynorsk', async () => {
+    localStorage.setItem('app_language_v1', 'nn');
+    document.body.innerHTML = '<header class="ft-topbar"><h1>Fellestur</h1><div id="ft-topbar-status"></div></header><div id="app"></div><nav id="ft-bottom-bar"></nav>';
+    const obsListe = [
+      {
+        id: 'obs-1',
+        species: { taxonName: 'Spettmeis', nameNno: 'spettmeis' },
+        count: 1,
+        activity: 'Lokkelyd, øvrige lyder',
+        placeName: 'Søre Ingebriktsbakkjen',
+        registrert_av: 'Espen@ifix.no',
+        created_ts: 1700000000,
+      },
+    ];
+    fetch.mockResolvedValueOnce(svar(tur({ observasjoner: obsListe })))
+      .mockResolvedValueOnce(svar({
+        ok: true,
+        observasjoner: [{ ...obsListe[0], count: 2 }],
+      }));
     await start('00123');
 
-    const loggOmrade = document.getElementById('logg-omrade');
-    expect(loggOmrade.querySelector('.liste-header')).not.toBeNull();
-    expect(loggOmrade.querySelector('#obs-liste')).not.toBeNull();
-    expect(loggOmrade.querySelector('#poll-status')).not.toBeNull();
-    expect(document.getElementById('app').querySelector('#obs-liste')).toBeNull();
+    // Avsluttingskortet ligg før detaljloggen, og loggen er samanslått som standard.
+    const seksjonar = Array.from(document.querySelectorAll('#app > section.kort'));
+    expect(seksjonar[seksjonar.length - 2].classList.contains('ft-avslutt-kort')).toBe(true);
+    expect(seksjonar[seksjonar.length - 1].classList.contains('ft-logg-kort')).toBe(true);
 
+    const toggle = document.getElementById('btn-logg-toggle');
+    const panel = document.getElementById('ft-logg-panel');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(panel.hidden).toBe(true);
+
+    // Opna detaljloggen
+    toggle.click();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(panel.hidden).toBe(false);
+
+    // Same nynorsk aktivitetsomsetjing og felles stepper/rediger/slett-rad som Fellestur-fana
+    const rad = document.querySelector('#obs-liste tr.obs-row');
+    expect(rad).not.toBeNull();
+    expect(rad.textContent).toContain('spettmeis');
+    expect(rad.textContent).toContain('Lokkelyd, andre lydar');
+    expect(rad.textContent).not.toContain('øvrige lyder');
+    expect(rad.textContent).toContain('Søre Ingebriktsbakkjen');
+    expect(rad.textContent).toContain('Espen@ifix.no');
+    expect(rad.querySelector('.obs-step-minus')).not.toBeNull();
+    expect(rad.querySelector('.obs-step-plus')).not.toBeNull();
+    expect(rad.querySelector('.edit-obs-btn')).not.toBeNull();
+    expect(rad.querySelector('.delete-obs-btn')).not.toBeNull();
+
+    // Trykk + for å auka antal via /api/fellestur-sync
+    rad.querySelector('.obs-step-plus').click();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    const [url, req] = fetch.mock.calls[1];
+    expect(url).toBe('/api/fellestur-sync');
+    expect(JSON.parse(req.body).upserts[0].obs.count).toBe(2);
+
+    // Opna redigeringsmodalen frå blyantknappen
+    document.querySelector('#obs-liste .edit-obs-btn').click();
+    const modal = document.getElementById('ft-edit-modal');
+    expect(modal).not.toBeNull();
+    expect(document.getElementById('ft-edit-activity').value).toBe('Lokkelyd, øvrige lyder');
+    modal.remove();
+
+    // Forlat turen tømer toppstatus og syner tydeleg «← Attende» i botnlinja
+    showConfirmDialogMock.mockResolvedValueOnce(true);
     document.getElementById('btn-forlat').click();
-    await vi.waitFor(() => expect(loggOmrade.innerHTML).toBe(''));
+    await vi.waitFor(() => expect(document.getElementById('btn-logg-toggle')).toBeNull());
+    expect(document.getElementById('ft-topbar-status').textContent).toBe('');
+    expect(document.getElementById('ft-nav-list')).toBeNull();
+    expect(document.getElementById('ft-nav-register')).toBeNull();
+    expect(document.getElementById('ft-nav-back')).not.toBeNull();
+    expect(document.getElementById('ft-nav-back').textContent).toBe('← Attende');
   });
 });

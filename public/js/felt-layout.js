@@ -3390,6 +3390,67 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     dom.input?.focus?.();
   }
 
+  function byggReturTilListeUrl(tab) {
+    try {
+      const path = window.location?.pathname || '/';
+      const params = new URLSearchParams(window.location?.search || '');
+      params.set('open', 'list');
+      if (tab === 'privat' || tab === 'fellestur') {
+        params.set('tab', tab);
+      } else {
+        params.delete('tab');
+      }
+      const qs = params.toString();
+      return `${path}${qs ? `?${qs}` : ''}`;
+    } catch {
+      return tab ? `/?open=list&tab=${tab}` : '/?open=list';
+    }
+  }
+
+  function byggListeHandlingsrad({ soloBtnId, mapBtnId, hasObservations, onShowMap }) {
+    const toolbar = document.createElement('div');
+    toolbar.className = 'felt-fellestur-toolbar';
+
+    if (hentEnkeltPrivatModus()) {
+      const soloWrap = document.createElement('div');
+      soloWrap.className = 'felt-fellestur-solo-active';
+      const soloMsg = document.createElement('span');
+      soloMsg.textContent = t('felt.sheet.fellestur_solo_banner');
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'felt-fellestur-solo-cancel';
+      cancelBtn.textContent = t('felt.sheet.fellestur_solo_cancel');
+      cancelBtn.addEventListener('click', () => {
+        settEnkeltPrivatModus(false);
+        renderListSheetContent();
+      });
+      soloWrap.appendChild(soloMsg);
+      soloWrap.appendChild(cancelBtn);
+      toolbar.appendChild(soloWrap);
+    } else {
+      const soloBtn = document.createElement('button');
+      soloBtn.type = 'button';
+      soloBtn.className = 'felt-fellestur-solo-btn';
+      soloBtn.id = soloBtnId;
+      soloBtn.textContent = t('felt.sheet.fellestur_solo_btn');
+      soloBtn.addEventListener('click', startSoloObservationFromSheet);
+      toolbar.appendChild(soloBtn);
+    }
+
+    const mapBtn = document.createElement('button');
+    mapBtn.type = 'button';
+    mapBtn.className = 'obs-map-all-btn';
+    mapBtn.id = mapBtnId;
+    mapBtn.title = t('observations.show_all_on_map_title');
+    mapBtn.hidden = !hasObservations;
+    mapBtn.innerHTML = '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg><span></span>';
+    mapBtn.querySelector('span').textContent = t('observations.show_all_on_map');
+    mapBtn.addEventListener('click', onShowMap);
+    toolbar.appendChild(mapBtn);
+
+    return { toolbar, mapBtn };
+  }
+
   function renderListSheetContent() {
     const aktivTur = hentAktivFellestur();
     updateListSheetChrome();
@@ -3417,48 +3478,18 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         return;
       }
 
-      const actions = document.createElement('div');
-      actions.className = 'felt-fellestur-toolbar';
-
-      const soloActive = hentEnkeltPrivatModus();
-      if (soloActive) {
-        const soloWrap = document.createElement('div');
-        soloWrap.className = 'felt-fellestur-solo-active';
-        const soloMsg = document.createElement('span');
-        soloMsg.textContent = t('felt.sheet.fellestur_solo_banner');
-        const cancelBtn = document.createElement('button');
-        cancelBtn.type = 'button';
-        cancelBtn.className = 'felt-fellestur-solo-cancel';
-        cancelBtn.textContent = t('felt.sheet.fellestur_solo_cancel');
-        cancelBtn.addEventListener('click', () => {
-          settEnkeltPrivatModus(false);
-          renderListSheetContent();
-        });
-        soloWrap.appendChild(soloMsg);
-        soloWrap.appendChild(cancelBtn);
-        actions.appendChild(soloWrap);
-      } else {
-        const soloBtn = document.createElement('button');
-        soloBtn.type = 'button';
-        soloBtn.className = 'felt-fellestur-solo-btn';
-        soloBtn.id = 'felt-sheet-solo-btn';
-        soloBtn.textContent = t('felt.sheet.fellestur_solo_btn');
-        soloBtn.addEventListener('click', startSoloObservationFromSheet);
-        actions.appendChild(soloBtn);
-      }
-
-      if ((appState.observations || []).length > 0) {
-        const mapBtn = document.createElement('button');
-        mapBtn.type = 'button';
-        mapBtn.className = 'obs-map-all-btn';
-        mapBtn.innerHTML = '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg><span></span>';
-        mapBtn.querySelector('span').textContent = t('observations.show_all_on_map');
-        mapBtn.addEventListener('click', () => {
-          window.location.href = '/map.html?mode=funn';
-        });
-        actions.appendChild(mapBtn);
-      }
-
+      const { toolbar: actions, mapBtn } = byggListeHandlingsrad({
+        soloBtnId: 'felt-sheet-solo-btn',
+        mapBtnId: 'felt-fellestur-show-map-btn',
+        hasObservations: (appState.observations || []).length > 0,
+        onShowMap: () => {
+          if (typeof callbacks?.showObservationsOnMap === 'function') {
+            callbacks.showObservationsOnMap(appState.observations || [], {
+              returnTo: byggReturTilListeUrl('fellestur'),
+            });
+          }
+        },
+      });
       pane.appendChild(actions);
 
       const ftListEl = document.createElement('div');
@@ -3470,6 +3501,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         {},
         () => {
           const ok = typeof callbacks.saveState === 'function' ? callbacks.saveState() : true;
+          mapBtn.hidden = (appState.observations || []).length === 0;
           updateListSheetChrome();
           syncAll();
           return ok;
@@ -3499,19 +3531,28 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       privPane.className = 'felt-privat-pane';
       privPane.id = 'felt-privat-pane';
 
+      const privatObs = lesPrivatListeTrygt();
+      const { toolbar: actions, mapBtn } = byggListeHandlingsrad({
+        soloBtnId: 'felt-privat-solo-btn',
+        mapBtnId: 'felt-privat-show-map-btn',
+        hasObservations: privatObs.length > 0,
+        onShowMap: () => {
+          if (typeof callbacks?.showObservationsOnMap === 'function') {
+            const ferskePrivatObs = lesPrivatListeTrygt();
+            callbacks.showObservationsOnMap(
+              ferskePrivatObs.length ? ferskePrivatObs : privatObs,
+              { returnTo: byggReturTilListeUrl('privat') },
+            );
+          }
+        },
+      });
+      privPane.appendChild(actions);
+
       const note = document.createElement('p');
       note.className = 'felt-privat-note';
       note.textContent = t('felt.sheet.fellestur_private_note');
       privPane.appendChild(note);
 
-      const soloBtn = document.createElement('button');
-      soloBtn.type = 'button';
-      soloBtn.className = 'felt-fellestur-solo-btn';
-      soloBtn.textContent = t('felt.sheet.fellestur_solo_btn');
-      soloBtn.addEventListener('click', startSoloObservationFromSheet);
-      privPane.appendChild(soloBtn);
-
-      const privatObs = lesPrivatListeTrygt();
       const privListEl = document.createElement('div');
       privListEl.className = 'obs-list';
       privListEl.id = 'felt-privat-obs-list';
@@ -3521,6 +3562,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         {},
         () => {
           const ok = lagrePrivatArbeidsliste(privatObs);
+          mapBtn.hidden = privatObs.length === 0;
           updateListSheetChrome();
           return ok;
         },
@@ -4567,7 +4609,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     sheetBody.scrollTop = 0;
   }
 
-  function openListSheet({ forceOpen = false } = {}) {
+  function openListSheet({ forceOpen = false, tab = null } = {}) {
     if (activeSheetKind === 'list' && !sheetBackdrop.hidden) {
       if (forceOpen) return;
       closeSheet();
@@ -4576,8 +4618,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     closeKeyboard();
     restoreMountedSections();
     activeSheetKind = 'list';
-    // Under aktiv fellestur skal Fellesturlista alltid opnast som standard kvar gong
-    activeListTab = hentAktivFellestur() ? 'fellestur' : 'privat';
+    if (tab === 'privat' || tab === 'fellestur') {
+      activeListTab = tab;
+    } else {
+      // Under aktiv fellestur skal Fellesturlista alltid opnast som standard kvar gong
+      activeListTab = hentAktivFellestur() ? 'fellestur' : 'privat';
+    }
     setActiveTab('list');
     sheetEl.classList.add('is-tall', 'is-list');
     if (listTabsBar) listTabsBar.hidden = false;

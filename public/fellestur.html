@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="nb">
+<html lang="nn">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="robots" content="noindex" />
     <title>Fellestur – Kryss</title>
     <link rel="icon" href="/favicon.png" type="image/png" />
@@ -10,120 +10,895 @@
     <link rel="manifest" href="/manifest.json">
     <link rel="stylesheet" href="/style.css" />
     <style>
-      body { font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-             background: var(--bg, #0f172a); color: var(--text, #e5e7eb); padding: 16px; margin: 0; }
-      .shell { max-width: 640px; margin: 0 auto; padding-bottom: 60px; }
-      header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
-      h1 { font-size: 1.25rem; margin: 0; }
-      .back-link { color: var(--accent, #3b82f6); text-decoration: none; font-size: 0.9rem; }
-      .ingress { color: var(--muted, #9ca3af); font-size: 0.85rem; line-height: 1.4; margin: 0 0 18px; }
-
-      .kort { background: rgba(255,255,255,0.04); border: 1px solid rgba(148,163,184,0.15);
-              border-radius: 12px; padding: 16px; margin-bottom: 16px; }
-      .valg { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-      @media (max-width: 480px) { .valg { grid-template-columns: 1fr; } }
-      .valg-btn { padding: 20px 14px; border-radius: 12px; border: 1px solid rgba(148,163,184,0.25);
-                  background: transparent; color: var(--text, #e5e7eb); font-size: 1rem; cursor: pointer;
-                  text-align: center; }
-      .valg-btn:hover { border-color: var(--accent, #3b82f6); }
-
-      label { display: block; font-size: 0.8rem; color: var(--muted, #9ca3af); margin: 10px 0 4px; }
-      input[type=text], input[type=number] {
-        width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 8px;
-        border: 1px solid rgba(148,163,184,0.25); background: rgba(255,255,255,0.03);
-        color: var(--text, #e5e7eb); font-size: 1rem;
+      body.page-fellestur {
+        padding: 12px 14px calc(var(--felt-nav-h, 58px) + 28px + env(safe-area-inset-bottom, 0px)) !important;
+        margin: 0;
       }
-      .btn { padding: 10px 16px; border-radius: 8px; font-size: 0.95rem; cursor: pointer;
-             border: 1px solid rgba(148,163,184,0.25); background: transparent; color: var(--text, #e5e7eb); }
-      .btn.primar { background: var(--accent, #3b82f6); border-color: transparent; color: #fff; }
-      .btn.liten { padding: 6px 10px; font-size: 0.8rem; }
-      .btn:disabled { opacity: 0.5; cursor: default; }
-      .rad-btn { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
 
-      .kode-visning { font-size: 1.8rem; font-weight: 700; letter-spacing: 0.15em; text-align: center;
-                      padding: 14px; background: rgba(59,130,246,0.12); border-radius: 10px; margin: 10px 0; }
+      .page-fellestur .shell {
+        max-width: 460px;
+        margin: 0 auto;
+      }
 
-      .medobs-liste { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
-      .medobs-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
-                     border-radius: 999px; background: rgba(148,163,184,0.15); font-size: 0.85rem; }
-      .medobs-chip button { border: none; background: none; color: inherit; cursor: pointer; font-size: 0.85rem;
-                             padding: 0; line-height: 1; opacity: 0.7; }
-      .medobs-legg-til { display: flex; gap: 6px; margin-top: 6px; }
-      .medobs-legg-til input { flex: 1; }
-      /* attachAoObserverAutocomplete() (ao-observer-autocomplete.js) pakker inputen
-         i denne wrapperen — uten flex:1 her ville input miste sin plass i raden. */
-      .medobs-legg-til .medobs-ac-wrap { position: relative; flex: 1; }
+      /* Rein toppbar: tittel + kompakt status utan boksar/piller og utan ← Attende */
+      .ft-topbar {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 4px 2px 12px;
+        margin-bottom: 6px;
+        border-bottom: 1px solid var(--felt-border);
+      }
+
+      .ft-topbar h1 {
+        margin: 0;
+        flex-shrink: 0;
+      }
+
+      .ft-topbar-status {
+        font-size: 0.84rem;
+        color: var(--felt-ink-muted);
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .ft-topbar-status:empty {
+        display: none;
+      }
+
+      .ft-ingress {
+        color: var(--felt-ink-muted);
+        font-size: 0.88rem;
+        line-height: 1.45;
+        margin: 4px 2px 14px;
+      }
+
+      /* Kort og seksjonar */
+      .page-fellestur .kort {
+        padding: 16px;
+        margin-bottom: 12px;
+      }
+
+      .ft-section-head {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        margin-bottom: 10px;
+      }
+
+      .ft-section-title {
+        font-size: 0.95rem;
+        font-weight: 700;
+        color: var(--felt-ink);
+        margin: 0;
+      }
+
+      .ft-section-sub {
+        font-size: 0.8rem;
+        color: var(--felt-ink-muted);
+        margin: 0;
+        line-height: 1.35;
+      }
+
+      /* Oppstartsval (start ny / bli med) */
+      .valg {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+
+      @media (max-width: 380px) {
+        .valg {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .valg-btn {
+        padding: 18px 12px;
+        font-size: 0.95rem;
+        cursor: pointer;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+
+      .valg-btn:hover {
+        border-color: var(--felt-warm-border) !important;
+      }
+
+      .page-fellestur label {
+        display: block;
+        font-size: 0.82rem;
+        color: var(--felt-ink-muted);
+        margin: 10px 0 5px;
+      }
+
+      .page-fellestur input[type=text],
+      .page-fellestur input[type=number],
+      .page-fellestur select,
+      .page-fellestur textarea {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 10px 12px;
+        min-height: 44px;
+      }
+
+      .rad-btn {
+        display: flex;
+        gap: 8px;
+        margin-top: 12px;
+        flex-wrap: wrap;
+      }
+
+      .page-fellestur .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 10px 16px;
+        font-size: 0.94rem;
+        cursor: pointer;
+        touch-action: manipulation;
+        box-sizing: border-box;
+      }
+
+      .page-fellestur .btn.liten {
+        padding: 8px 12px;
+        font-size: 0.86rem;
+      }
+
+      .page-fellestur .btn.full {
+        width: 100%;
+      }
+
+      .page-fellestur .btn:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+
+      /* Passiv lesesone øvst: kompakt turkort med stor kode + AO-konto + kopier-lenkje */
+      .ft-tur-navn {
+        font-size: 1rem;
+        font-weight: 700;
+        color: var(--felt-ink);
+        margin: 0 0 10px;
+      }
+
+      .ft-kode-boks {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        padding: 14px 12px;
+        border-radius: 10px;
+        background: var(--felt-subtle);
+        border: 1px solid var(--felt-border);
+        margin-bottom: 10px;
+      }
+
+      .ft-kode-label {
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--felt-ink-muted);
+      }
+
+      .kode-visning {
+        font-size: 2.05rem;
+        font-weight: 800;
+        letter-spacing: 0.18em;
+        padding-left: 0.18em;
+        line-height: 1.1;
+        font-variant-numeric: tabular-nums;
+        color: var(--felt-ink);
+        user-select: all;
+      }
+
+      .tur-kilde {
+        color: var(--felt-ink-muted);
+        font-size: 0.82rem;
+        line-height: 1.4;
+        margin: 0 0 6px;
+      }
+
+      .ft-ao-linje {
+        color: var(--felt-ink-secondary);
+        font-size: 0.84rem;
+        line-height: 1.4;
+        margin: 0 0 12px;
+      }
+
+      .ft-ao-linje strong {
+        color: var(--felt-ink);
+        font-weight: 600;
+      }
+
+      .ft-navn-felt {
+        margin: 0 0 12px;
+      }
+
+      .ft-navn-felt .obs-meta {
+        margin: 6px 0 0;
+      }
+
+      .ft-kopier-btn {
+        width: 100%;
+        min-height: 46px !important;
+      }
+
+      /* Medobservatørar */
+      .medobs-liste {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 0 0 10px;
+      }
+
+      .medobs-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 6px 4px 12px;
+        min-height: 36px;
+        border-radius: 10px;
+        background: var(--felt-subtle);
+        border: 1px solid var(--felt-border);
+        color: var(--felt-ink);
+        font-size: 0.88rem;
+        font-weight: 500;
+        box-sizing: border-box;
+      }
+
+      .medobs-chip button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 30px;
+        min-height: 30px;
+        border: none;
+        border-radius: 7px;
+        background: transparent;
+        color: var(--felt-ink-muted);
+        cursor: pointer;
+        font-size: 0.9rem;
+        padding: 0;
+        line-height: 1;
+      }
+
+      .medobs-chip button:hover,
+      .medobs-chip button:active {
+        background: var(--felt-border);
+        color: var(--felt-ink);
+      }
+
+      .medobs-legg-til {
+        display: flex;
+        align-items: stretch;
+        gap: 8px;
+      }
+
+      .medobs-legg-til input {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .medobs-legg-til .btn {
+        flex-shrink: 0;
+      }
+
+      /* attachAoObserverAutocomplete() (ao-observer-autocomplete.js) pakkar inputen
+         i denne wrapperen — utan flex:1 her ville input mista plassen sin i rada. */
+      .medobs-legg-til .medobs-ac-wrap {
+        position: relative;
+        flex: 1;
+        min-width: 0;
+      }
+
       .medobs-ac-list {
-        position: absolute; top: 100%; left: 0; right: 0; z-index: 1100;
-        background: rgba(30,41,59,0.98); border: 1px solid rgba(148,163,184,0.25);
-        border-radius: 8px; max-height: 180px; overflow-y: auto;
-        box-shadow: 0 4px 16px rgba(0,0,0,0.4); display: none;
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0;
+        right: 0;
+        z-index: 1100;
+        background: var(--felt-surface);
+        border: 1px solid var(--felt-border-strong);
+        border-radius: 10px;
+        max-height: 200px;
+        overflow-y: auto;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        display: none;
       }
-      .medobs-ac-list.show { display: block; }
-      .medobs-ac-item { padding: 8px 10px; cursor: pointer; font-size: 0.95em;
-                         border-bottom: 1px solid rgba(148,163,184,0.08); }
-      .medobs-ac-item:last-child { border-bottom: none; }
-      .medobs-ac-item:hover, .medobs-ac-item.active { background: rgba(59,130,246,0.2); }
-      .medobs-ac-item .ac-city { font-size: 0.8em; color: var(--muted, #9ca3af); margin-left: 6px; }
-      .medobs-ac-item .ac-fav { color: #f59e0b; margin-right: 4px; font-size: 0.85em; }
-      .medobs-ac-spinner { padding: 8px 10px; font-size: 0.85em; color: var(--muted); }
-      body.theme-light .medobs-ac-list { background: #fff !important; border-color: #d1d5db !important; color: #1a1a1a !important; }
 
-      .liste-header { display: flex; justify-content: space-between; align-items: center; margin: 12px 0 8px; }
-      .liste-header h2 { font-size: 1rem; margin: 0; }
-      .oppdater-status { font-size: 0.8rem; color: var(--muted, #9ca3af); margin: 6px 0 14px; }
+      .medobs-ac-list.show {
+        display: block;
+      }
 
-      .obs-rad { display: flex; align-items: center; gap: 8px; padding: 10px 4px;
-                 border-bottom: 1px solid rgba(148,163,184,0.12); }
-      .obs-rad:last-child { border-bottom: none; }
-      .obs-art { flex: 1; min-width: 0; }
-      .obs-art-navn { font-weight: 600; }
-      .obs-meta { font-size: 0.78rem; color: var(--muted, #9ca3af); }
-      input.obs-antall { width: 56px; flex-shrink: 0; text-align: center; padding: 6px 4px; }
-      .obs-slett { border: none; background: none; color: var(--muted, #9ca3af); cursor: pointer; font-size: 1rem; }
+      .medobs-ac-item {
+        padding: 10px 12px;
+        min-height: 44px;
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        cursor: pointer;
+        font-size: 0.94rem;
+        border-bottom: 1px solid var(--felt-border);
+      }
 
-      .tom { text-align: center; color: var(--muted, #9ca3af); padding: 30px 16px; line-height: 1.5; }
-      .nye-badge { background: rgba(34,197,94,0.15); color: #4ade80; border-radius: 999px;
-                   padding: 2px 10px; font-size: 0.8rem; cursor: pointer; border: none; }
-      .feilmelding { color: #f87171; font-size: 0.9rem; margin-top: 8px; }
-      .tur-advarsel { background: var(--color-warning-soft); border: 1px solid var(--color-warning);
-                       border-radius: var(--radius-md); padding: var(--space-md); line-height: 1.5; }
-      .tur-advarsel strong { color: var(--color-warning); }
-      .tur-advarsel p:last-child { margin-bottom: 0; }
-      .tur-kilde { color: var(--muted); font-size: 0.9rem; line-height: 1.5; }
-      #btn-bli-med-send, #btn-bli-med-likevel, #btn-tilbake, #btn-prov-igjen { min-height: 44px; }
+      .medobs-ac-item:last-child {
+        border-bottom: none;
+      }
 
-      body.theme-light { background: #ffffff !important; color: #1a1a1a !important; }
-      body.theme-light .kort { background: #f8fafc !important; border-color: #e2e8f0 !important; }
-      body.theme-light input[type=text], body.theme-light input[type=number] {
-        background: #fff !important; border-color: #d1d5db !important; color: #1a1a1a !important; }
-      body.theme-light .ac-liste { background: #fff !important; border-color: #d1d5db !important; color: #1a1a1a !important; }
-      body.theme-light .kode-visning { background: #dbeafe !important; }
+      .medobs-ac-item:hover,
+      .medobs-ac-item.active {
+        background: var(--felt-warm-soft);
+      }
+
+      .medobs-ac-item .ac-city {
+        font-size: 0.82rem;
+        color: var(--felt-ink-muted);
+        margin-left: 6px;
+      }
+
+      .medobs-ac-item .ac-fav {
+        color: #f59e0b;
+        margin-right: 4px;
+        font-size: 0.85em;
+      }
+
+      .medobs-ac-spinner {
+        padding: 10px 12px;
+        font-size: 0.85rem;
+        color: var(--felt-ink-muted);
+      }
+
+      /* Avslutting av tur: visuelt skilt kort i rulleområdet (IKKJE i fast botnlinje) */
+      body.felt-side.page-fellestur .kort.ft-avslutt-kort {
+        background: var(--felt-subtle) !important;
+        border-color: var(--felt-border-strong) !important;
+      }
+
+      .ft-avslutt-primar {
+        width: 100%;
+        min-height: 48px !important;
+        margin-top: 12px;
+      }
+
+      .ft-avslutt-skille {
+        margin-top: 16px;
+        padding-top: 14px;
+        border-top: 1px solid var(--felt-border);
+      }
+
+      body.felt-side.page-fellestur .btn.destruktiv {
+        width: 100%;
+        min-height: 44px;
+        background: transparent !important;
+        border: 1px solid rgba(248, 113, 113, 0.42) !important;
+        color: var(--felt-danger) !important;
+        font-weight: 600;
+      }
+
+      body.felt-side.page-fellestur.theme-light .btn.destruktiv {
+        border-color: rgba(185, 28, 28, 0.36) !important;
+      }
+
+      body.felt-side.page-fellestur .btn.destruktiv:active {
+        background: rgba(248, 113, 113, 0.12) !important;
+      }
+
+      /* Samanslått detaljlogg aller nedst */
+      .kort.ft-logg-kort {
+        padding: 0 !important;
+        overflow: hidden;
+      }
+
+      .ft-logg-toggle {
+        width: 100%;
+        min-height: 54px;
+        padding: 12px 16px;
+        border: none;
+        background: transparent;
+        color: var(--felt-ink);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        cursor: pointer;
+        text-align: left;
+        touch-action: manipulation;
+        box-sizing: border-box;
+      }
+
+      .ft-logg-toggle:active {
+        background: var(--felt-subtle);
+      }
+
+      .ft-logg-toggle-main {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+        flex: 1;
+      }
+
+      .ft-logg-toggle-title {
+        font-size: 0.96rem;
+        font-weight: 700;
+        color: var(--felt-ink);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .ft-logg-toggle-meta {
+        font-size: 0.78rem;
+        color: var(--felt-ink-muted);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .ft-logg-chevron {
+        width: 20px;
+        height: 20px;
+        flex-shrink: 0;
+        color: var(--felt-ink-muted);
+        transition: transform 0.18s ease;
+      }
+
+      .ft-logg-toggle[aria-expanded="true"] .ft-logg-chevron {
+        transform: rotate(180deg);
+      }
+
+      .ft-logg-panel {
+        border-top: 1px solid var(--felt-border);
+        padding: 10px 12px 12px;
+      }
+
+      .ft-logg-panel[hidden] {
+        display: none;
+      }
+
+      .ft-logg-actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+
+      .nye-badge {
+        min-height: 36px;
+        padding: 6px 12px;
+        border-radius: 9px;
+        border: 1px solid var(--felt-warm-border);
+        background: var(--felt-warm-soft);
+        color: var(--felt-warm);
+        font-size: 0.82rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      /* Felles observasjonsrad (obs-rad.js) inni detaljloggen — overstyrer
+         width:100%/1% frå 7-page-specific.css og kort-bakgrunn frå 3-layout.css */
+      .ft-logg-panel {
+        overflow-x: hidden;
+      }
+
+      .ft-logg-table,
+      .ft-logg-table > tbody {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        border-collapse: collapse;
+        margin: 0;
+        box-sizing: border-box;
+      }
+
+      .ft-logg-table tr.obs-row,
+      .ft-logg-table tr:not(.obs-group-row) {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 6px;
+        width: 100%;
+        max-width: 100%;
+        margin: 0 !important;
+        padding: 10px 0 !important;
+        background: transparent !important;
+        border: none !important;
+        border-bottom: 1px solid var(--felt-border) !important;
+        border-radius: 0 !important;
+        box-sizing: border-box;
+      }
+
+      .ft-logg-table tr.obs-row:hover {
+        background: transparent !important;
+      }
+
+      .ft-logg-table tr:last-child {
+        border-bottom: none !important;
+      }
+
+      .ft-logg-table td {
+        padding: 0 !important;
+        border: none !important;
+        width: auto !important;
+        box-sizing: border-box;
+      }
+
+      .ft-logg-table td.obs-cell-primary {
+        flex: 1 1 0%;
+        width: auto !important;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      .ft-logg-table .obs-species {
+        font-weight: 700;
+        font-size: 0.94rem;
+        color: var(--felt-ink);
+        line-height: 1.25;
+      }
+
+      .ft-logg-table .obs-activity-inline {
+        font-size: 0.86rem;
+        color: var(--felt-ink-secondary);
+        white-space: normal !important;
+      }
+
+      .ft-logg-table .obs-subline {
+        font-size: 0.78rem;
+        color: var(--felt-ink-muted);
+        margin-top: 2px;
+      }
+
+      .ft-logg-table .obs-detail-meta {
+        font-size: 0.78rem;
+        color: var(--felt-ink-muted);
+        line-height: 1.35;
+        margin-top: 2px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .ft-logg-table td.obs-cell-count {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        flex: 0 0 auto;
+        width: auto !important;
+      }
+
+      .ft-logg-table .obs-count-wrap {
+        gap: 3px !important;
+      }
+
+      .ft-logg-table .count-btn {
+        width: 32px !important;
+        min-width: 32px !important;
+        max-width: 32px !important;
+        height: 34px !important;
+        min-height: 34px !important;
+        max-height: 34px !important;
+        font-size: 1.05rem !important;
+        border-color: var(--felt-border-strong) !important;
+        background: var(--felt-subtle) !important;
+        color: var(--felt-ink) !important;
+      }
+
+      .ft-logg-table .obs-count-val {
+        min-width: 24px !important;
+        padding: 4px 2px !important;
+        font-size: 1.02rem !important;
+      }
+
+      .ft-logg-table td.action-td {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 0;
+        flex: 0 0 auto;
+        width: auto !important;
+      }
+
+      .ft-logg-table td.action-td .delete-obs-btn {
+        margin-left: 0 !important;
+      }
+
+      .ft-logg-table .edit-obs-btn,
+      .ft-logg-table .delete-obs-btn {
+        min-width: 32px;
+        min-height: 36px;
+        padding: 0;
+        border-radius: 8px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--felt-ink-muted);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+
+      .ft-logg-table .edit-obs-btn:active,
+      .ft-logg-table .delete-obs-btn:active {
+        background: var(--felt-subtle);
+        color: var(--felt-ink);
+      }
+
+      .ft-logg-table .delete-obs-btn:hover {
+        color: var(--felt-danger);
+      }
+
+      .obs-meta {
+        font-size: 0.8rem;
+        color: var(--felt-ink-muted);
+        line-height: 1.4;
+      }
+
+      .tom {
+        text-align: center;
+        color: var(--felt-ink-muted);
+        padding: 20px 12px;
+        font-size: 0.88rem;
+        line-height: 1.45;
+      }
+
+      .feilmelding {
+        color: var(--felt-danger);
+        font-size: 0.88rem;
+        margin-top: 8px;
+      }
+
+      .tur-advarsel {
+        background: var(--color-warning-soft, rgba(245, 158, 11, 0.12));
+        border: 1px solid var(--color-warning, #f59e0b);
+        border-radius: 10px;
+        padding: 12px;
+        line-height: 1.45;
+        font-size: 0.88rem;
+        margin-bottom: 10px;
+      }
+
+      .tur-advarsel strong {
+        color: var(--color-warning, #f59e0b);
+      }
+
+      .tur-advarsel p {
+        margin: 6px 0 0;
+      }
+
+      .ft-avsluttet-varsel {
+        background: rgba(239, 68, 68, 0.12);
+        border: 1.5px solid var(--felt-danger);
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin-bottom: 12px;
+      }
+
+      .ft-avsluttet-varsel-tittel {
+        margin: 0 0 4px;
+        font-size: 0.96rem;
+        font-weight: 700;
+        color: var(--felt-danger);
+      }
+
+      .ft-avsluttet-varsel p:last-child {
+        margin: 0;
+        font-size: 0.86rem;
+        line-height: 1.4;
+      }
+
+      #btn-bli-med-send,
+      #btn-bli-med-likevel,
+      #btn-tilbake,
+      #btn-prov-igjen {
+        min-height: 44px;
+      }
+
+      /* Trygg fast botnlinje: kun kvardagsnavigasjon (Registrer / Fellestur-lista),
+         speglast med data-hand="left" så primærknappen ligg under aktiv tommel. */
+      .ft-bottom-bar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 900;
+        background: var(--felt-surface);
+        border-top: 1px solid var(--felt-border-strong);
+        padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px));
+        box-sizing: border-box;
+      }
+
+      .ft-bottom-bar-inner {
+        max-width: 460px;
+        margin: 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+      }
+
+      .ft-bottom-bar a {
+        flex: 1;
+        min-height: 46px;
+        border-radius: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        font-size: 0.94rem;
+        font-weight: 700;
+        text-decoration: none !important;
+        box-sizing: border-box;
+        touch-action: manipulation;
+      }
+
+      .ft-bottom-bar a.ft-nav-secondary {
+        background: var(--felt-subtle);
+        border: 1px solid var(--felt-border-strong);
+        color: var(--felt-ink) !important;
+      }
+
+      .ft-bottom-bar a.ft-nav-primary {
+        background: var(--felt-cta);
+        border: 1px solid var(--felt-cta);
+        color: var(--felt-cta-ink) !important;
+      }
+
+      .ft-bottom-bar a.ft-nav-back {
+        flex: 0 1 auto;
+        min-width: 156px;
+        padding: 0 22px;
+        background: var(--felt-cta);
+        border: 1px solid var(--felt-cta);
+        color: var(--felt-cta-ink) !important;
+      }
+
+      /* Redigeringsmodal for observasjon i detaljloggen */
+      .ft-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 1400;
+        background: rgba(0, 0, 0, 0.62);
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        padding: 12px;
+        box-sizing: border-box;
+      }
+
+      .ft-modal-card {
+        width: 100%;
+        max-width: 440px;
+        max-height: 88dvh;
+        overflow-y: auto;
+        background: var(--felt-surface);
+        border: 1px solid var(--felt-border-strong);
+        border-radius: 14px;
+        padding: 16px;
+        box-sizing: border-box;
+        color: var(--felt-ink);
+      }
+
+      .ft-modal-header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 8px;
+      }
+
+      .ft-modal-title {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 700;
+        color: var(--felt-ink);
+      }
+
+      .ft-modal-species {
+        font-size: 0.85rem;
+        color: var(--felt-ink-muted);
+      }
+
+      .ft-modal-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .ft-edit-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 16px;
+      }
+
+      .ft-edit-actions .btn {
+        flex: 1;
+      }
+
+      /* Venstre tommelmodus (data-hand="left"): speglar kontrollar og primærknappar
+         slik at handlingane sit under venstre tommel. */
+      body.page-fellestur[data-hand="left"] .medobs-legg-til,
+      body.page-fellestur[data-hand="left"] .ft-logg-toggle,
+      body.page-fellestur[data-hand="left"] .ft-logg-actions,
+      body.page-fellestur[data-hand="left"] .ft-bottom-bar-inner,
+      body.page-fellestur[data-hand="left"] .ft-edit-actions {
+        flex-direction: row-reverse;
+      }
+
+      body.page-fellestur[data-hand="left"] .ft-logg-actions {
+        justify-content: flex-end;
+      }
+
+      body.page-fellestur[data-hand="left"] .ft-logg-toggle {
+        text-align: right;
+      }
+
+      body.page-fellestur[data-hand="left"] .ft-logg-table tr:not(.obs-group-row) {
+        flex-direction: row-reverse;
+      }
+
+      body.page-fellestur[data-hand="left"] .ft-logg-table td.action-td {
+        flex-direction: row-reverse;
+        justify-content: flex-end;
+      }
+
+      body.page-fellestur[data-hand="left"] .ft-logg-table td.obs-cell-count {
+        justify-content: flex-start;
+      }
+
+      body.page-fellestur[data-hand="left"] .ft-logg-table td.obs-cell-primary {
+        text-align: left;
+      }
+
+      /* Stor tekst (+3 til +6 px): bryt detaljlogg-rad pent over to linjer */
+      body.page-fellestur[data-text-size="3"] .ft-logg-table tr:not(.obs-group-row),
+      body.page-fellestur[data-text-size="4"] .ft-logg-table tr:not(.obs-group-row),
+      body.page-fellestur[data-text-size="5"] .ft-logg-table tr:not(.obs-group-row),
+      body.page-fellestur[data-text-size="6"] .ft-logg-table tr:not(.obs-group-row) {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+
+      body.page-fellestur[data-hand="left"][data-text-size="3"] .ft-logg-table tr:not(.obs-group-row),
+      body.page-fellestur[data-hand="left"][data-text-size="4"] .ft-logg-table tr:not(.obs-group-row),
+      body.page-fellestur[data-hand="left"][data-text-size="5"] .ft-logg-table tr:not(.obs-group-row),
+      body.page-fellestur[data-hand="left"][data-text-size="6"] .ft-logg-table tr:not(.obs-group-row) {
+        justify-content: flex-start;
+      }
+
+      body.page-fellestur[data-text-size="3"] .ft-logg-table td.obs-cell-primary,
+      body.page-fellestur[data-text-size="4"] .ft-logg-table td.obs-cell-primary,
+      body.page-fellestur[data-text-size="5"] .ft-logg-table td.obs-cell-primary,
+      body.page-fellestur[data-text-size="6"] .ft-logg-table td.obs-cell-primary {
+        flex: 1 1 100%;
+      }
     </style>
   </head>
-  <body>
+  <body class="page-fellestur" data-no-side-nav="true">
     <script src="/js/theme.js"></script>
     <div class="shell">
-      <header>
+      <header class="ft-topbar">
         <h1 class="ui-inline-ico"><svg class="ui-ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg><span>Fellestur</span></h1>
-        <a href="/" class="back-link" data-i18n="fellestur.page.back_link">← Tilbake</a>
+        <div id="ft-topbar-status" class="ft-topbar-status" aria-live="polite"></div>
       </header>
-      <div id="logg-omrade"></div>
-      <p class="ingress" data-i18n="fellestur.page.ingress">
-        En delt kladdebok for turen. Start eller bli med her med en kort kode —
-        selve registreringen skjer på den vanlige hovedsiden, med samme skjema
-        som ellers. Her kan alle rette tall og slette feilregistreringer, og
-        når turen er over henter én av dere hele lista inn i arbeidslista og
-        sender til AO.
-      </p>
 
       <div id="app"></div>
     </div>
 
-    <!-- Versjonert URL: uten denne kan Cloudflare (max-age=14400 på JS) og nettleserens
-         egen HTTP-cache holde fast på en utdatert fellestur.js i opptil 4 timer etter
-         deploy, selv om siden lastes på nytt. Samme mønster som main.js i index.html
-         og map.js i map.html (se v1.53.7). -->
+    <nav class="ft-bottom-bar" id="ft-bottom-bar" aria-label="Navigasjon"></nav>
+
     <script type="module" src="/js/fellestur.js"></script>
   </body>
 </html>

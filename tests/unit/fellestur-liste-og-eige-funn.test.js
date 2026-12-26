@@ -458,4 +458,69 @@ describe('Liste/Send-arket: to faner og standardopning til Fellestur', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('brukar same nynorsk aktivitetsomsetjing i Fellestur-fana og Fellestur-sida, og speglar båe ved data-hand="left"', async () => {
+    localStorage.setItem('app_language_v1', 'nn');
+    const { buildObservationRow } = await import('../../public/js/obs-rad.js');
+
+    const obs = {
+      id: 'obs-lyd',
+      species: { taxonName: 'Spettmeis', nameNno: 'spettmeis', norwegianName: 'spettmeis' },
+      count: 1,
+      activity: 'Lokkelyd, øvrige lyder',
+      placeName: 'Søre Ingebriktsbakkjen',
+      timestamp: '2026-12-23T00:56:00.000Z',
+    };
+
+    const faneWrap = document.createElement('div');
+    renderObservations([obs], faneWrap, {}, vi.fn());
+    const detaljRad = buildObservationRow(obs, {
+      showDetailMeta: true,
+      detailPlaceName: obs.placeName,
+      detailTimeText: '00:56',
+      detailReporter: 'Espen@ifix.no',
+      onEdit: vi.fn(),
+      onDelete: vi.fn(),
+    });
+
+    expect(faneWrap.textContent).toContain('Lokkelyd, andre lydar');
+    expect(faneWrap.textContent).not.toContain('øvrige lyder');
+    expect(detaljRad.textContent).toContain('Lokkelyd, andre lydar');
+    expect(detaljRad.textContent).not.toContain('øvrige lyder');
+
+    // Kontroller at H/V-speglinga gjeld både Liste/Send (.felt-sheet.is-list) og Fellestur-sida,
+    // og at Fellestur-sida ikkje har ← Attende i toppbar eller flytande botnpille.
+    const root = process.cwd();
+    const feltCss = fs.readFileSync(path.join(root, 'public/css/8-felt-layout.css'), 'utf-8');
+    const fellesturHtml = fs.readFileSync(path.join(root, 'public/fellestur.html'), 'utf-8');
+    const themeJs = fs.readFileSync(path.join(root, 'public/js/theme.js'), 'utf-8');
+
+    expect(feltCss).toContain('body.layout-tommel.page-report[data-hand="left"] .felt-sheet.is-list table.obs-table tr:not(.obs-group-row)');
+    expect(feltCss).toContain('body.layout-tommel.page-report[data-hand="left"] .felt-sheet.is-list .felt-fellestur-toolbar');
+    expect(fellesturHtml).toContain('data-no-side-nav="true"');
+    expect(fellesturHtml).not.toContain('class="back-link"');
+    expect(fellesturHtml).toContain('body.page-fellestur[data-hand="left"] .ft-bottom-bar-inner');
+    expect(fellesturHtml).toContain('body.page-fellestur[data-hand="left"] .ft-logg-table tr:not(.obs-group-row)');
+    expect(fellesturHtml).toContain('width: auto !important;');
+    expect(themeJs).toContain("b.dataset.noSideNav === 'true'");
+    expect(themeJs).toContain('syncHandFromStorage');
+
+    // Både Fellestur-fana og Lista di under aktiv fellestur skal gå via callbacks.showObservationsOnMap
+    // (aldri hoppa direkte til /map.html?mode=funn utan å lagra mapData.observationPoints).
+    const feltLayoutJs = fs.readFileSync(path.join(root, 'public/js/felt-layout.js'), 'utf-8');
+    const mainJs = fs.readFileSync(path.join(root, 'public/js/main.js'), 'utf-8');
+    const arterJs = fs.readFileSync(path.join(root, 'public/js/arter.js'), 'utf-8');
+    expect(feltLayoutJs).toContain('felt-fellestur-show-map-btn');
+    expect(feltLayoutJs).toContain('felt-privat-show-map-btn');
+    expect(feltLayoutJs).toContain('byggListeHandlingsrad');
+    expect(feltLayoutJs).not.toContain('felt-privat-toolbar');
+    expect(feltCss).toContain('.felt-fellestur-toolbar .obs-map-all-btn[hidden]');
+    expect(feltLayoutJs).not.toContain("window.location.href = '/map.html?mode=funn'");
+    expect(feltLayoutJs).toContain("byggReturTilListeUrl('fellestur')");
+    expect(feltLayoutJs).toContain("byggReturTilListeUrl('privat')");
+    expect(mainJs).toContain('showObservationsOnMap: (obsList, options) => handleShowAllOnMap(obsList, options)');
+    expect(arterJs).toContain('showObservationsOnMap: (obsList, options) => handleShowAllOnMap(obsList, options)');
+    expect(mainJs).toContain('samleKjenteLokaliteterForFunnKart');
+    expect(arterJs).toContain('samleKjenteLokaliteterForFunnKart');
+  });
 });

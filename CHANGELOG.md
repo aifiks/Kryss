@@ -1,5 +1,37 @@
 # Endringslogg – Kryss
 
+## [0.44.5] - 2026-12-26
+### Endra
+- **Botnlinje på Fellestur-sida:** Endra knappen «Registrer» til «Til registrering».
+
+## [0.44.4] - 2026-12-26
+### Endra
+- **Fellestur-overskrift:** Endra «Loggen» til «Logg» i detaljloggen på Fellestur-sida.
+
+## [0.44.3] - 2026-12-26
+### Endra
+- **Knappeplassering i Lista di:** Under aktiv fellestur ligg no «+ Eige funn til Lista di» og «Vis alle på kart» på same linje øvst under fanene i både Lista di og Fellestur, med forklaringsteksten rett under.
+
+## [0.44.2] - 2026-12-26
+### Retta
+- **Vis alle på kart under fellestur:** Retta «Vis alle på kart»-knappane i både Fellestur-fana og Lista di slik at dei alltid samlar og lagrar funnpunkt frå alle lokale lokalitetskjelder før kartet opnar, og returnerer til rett fane når du går attende.
+
+## [0.44.1] - 2026-12-26
+### Lagt til
+- **Vis Lista di på kart under fellestur:** La til «Vis alle på kart»-knappen i «Lista di»-fana under Liste/Send sjølv når ein fellestur er aktiv.
+### Endra
+- **Tilbake frå Fellestur utan aktiv tur:** Botnlinja viser no ein tydeleg «← Attende»-knapp (spegla med H/V) når du ikkje er inne i ein tur.
+### Retta
+- **Fellestur-detaljlogg på mobil:** Retta overstyring frå global tabell-CSS slik at «− 1 +», rediger og slett alltid ligg reint på rad innanfor kortet utan overlapp eller avklipping.
+- **Varsel-toast på undersider:** Sentrerte og skalerte lange toast-meldingar (t.d. når ein ikkje er innlogga på AO) så dei ikkje blir klipte øvst på skjermen.
+
+## [0.44.0] - 2026-12-26
+### Endra
+- **Fellestur-sida og einhands-ergonomi:** Rydda opp i Fellestur som rein administrasjonsside med kompakt toppstatus (utan «Attende»-knappar), turkort med kode og deling, eige kort for medobservatørar, visuelt skilt avsluttingskort og samanslått detaljlogg på botnen med felles observasjonsrad (− 1 +, redigering og trygg sletting) og fast trygg botnnavigasjon.
+- **Høgre/venstre tommel (H/V):** Spegla både Fellestur-sida og Fellestur-fana under Liste/Send automatisk etter eksisterande H/V-innstilling, og synkroniserte valet på tvers av sider.
+### Retta
+- **Aktivitetsnamn i Fellestur:** Brukar no same omsetjingslogikk på Fellestur-sida og i Fellestur-fana slik at aktivitetar som «Lokkelyd, andre lydar» alltid blir viste på valt språk.
+
 ## [0.43.4] - 2026-12-25
 ### Retta
 - **Offline-kart og kreditering (OSM vs. Kartverket):** Fjerna kryssleverandør-fallback i kartfliscachen slik at OpenStreetMap berre viser cacha OpenStreetMap-fliser og aldri fell tilbake til Kartverket-fliser med feil kreditering. Kartverket Topo og Kartverket Gråtone fell framleis tilbake på kvarandre.

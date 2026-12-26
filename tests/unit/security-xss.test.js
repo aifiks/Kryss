@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { openShareDialog } from '../../public/js/share.js';
+import { buildObservationRow } from '../../public/js/obs-rad.js';
 
 describe('Frontend XSS-vern og sikkerheit', () => {
   beforeEach(() => {
@@ -48,11 +49,35 @@ describe('Frontend XSS-vern og sikkerheit', () => {
     expect(img.getAttribute('src')).toBe(safeImg);
   });
 
-  it('brukar trygg escaping i fellestur, artsobservasjoner og sendt', () => {
+  it('brukar DOM-trygg escaping i obs-rad, fellestur, artsobservasjoner og sendt', () => {
     const root = resolve(__dirname, '../..');
     const fellestur = readFileSync(resolve(root, 'public/js/fellestur.js'), 'utf8');
-    expect(fellestur).toContain('data-id="${attr(o.id)}"');
-    expect(fellestur).toContain('data-slett-id="${attr(o.id)}"');
+    expect(fellestur).toContain("import { buildObservationRow } from './obs-rad.js';");
+
+    const row = buildObservationRow(
+      {
+        id: 'id" onclick="alert(1)',
+        species: { taxonName: '<img src=x onerror=alert(2)>' },
+        count: 1,
+        activity: '<script>alert(3)</script>',
+        placeName: '<img src=y onerror=alert(4)>',
+        registrert_av: '<b>brukar</b>',
+      },
+      {
+        showDetailMeta: true,
+        detailPlaceName: '<img src=y onerror=alert(4)>',
+        detailTimeText: '10:00',
+        detailReporter: '<b>brukar</b>',
+        onEdit: () => {},
+        onDelete: () => {},
+      },
+    );
+    expect(row.querySelector('img')).toBeNull();
+    expect(row.querySelector('script')).toBeNull();
+    expect(row.querySelector('b')).toBeNull();
+    expect(row.textContent).toContain('<img src=x onerror=alert(2)>');
+    expect(row.textContent).toContain('<script>alert(3)</script>');
+    expect(row.dataset.id).toBe('id" onclick="alert(1)');
 
     const aoPage = readFileSync(resolve(root, 'public/artsobservasjoner.html'), 'utf8');
     expect(aoPage).toContain('_safeHttpsUrl(rad.href)');

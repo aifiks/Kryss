@@ -108,6 +108,69 @@ export function formaterFunnDato(datoer) {
  *   totalObservasjoner: number
  * }}
  */
+/**
+ * Samlar alle kjende lokale lokalitetskjelder (aktive AO-lokalitetar, bbox- og
+ * ufiltrerte treff, private lokalitetar, lokal bbox-cache, offline-lager og
+ * gjeldande valt stad) slik at «Vis alle på kart» finn koordinatar både med og
+ * utan aktiv fellestur og utan ekstra nettverkskall.
+ *
+ * @param {Object} [kjelder={}]
+ * @returns {Array}
+ */
+export function samleKjenteLokaliteterForFunnKart({
+  currentAoSites = [],
+  lastBboxSites = [],
+  unfilteredAoSites = [],
+  privateSites = [],
+  cachedBboxSites = [],
+  offlineSites = [],
+  currentPlaceName = '',
+  currentPlaceId = null,
+  currentPlaceCoords = null,
+  savedCurrentPlace = null,
+} = {}) {
+  const resultat = [];
+  const leggTilListe = (liste) => {
+    if (!Array.isArray(liste)) return;
+    for (const s of liste) {
+      if (s) resultat.push(s);
+    }
+  };
+
+  leggTilListe(currentAoSites);
+  leggTilListe(lastBboxSites);
+  leggTilListe(unfilteredAoSites);
+  leggTilListe(privateSites);
+  leggTilListe(cachedBboxSites);
+  leggTilListe(offlineSites);
+
+  if (currentPlaceCoords && erGyldigeKoordinater(currentPlaceCoords.lat, currentPlaceCoords.lon)) {
+    const navn = String(currentPlaceName || '').trim();
+    if (navn || (currentPlaceId !== null && currentPlaceId !== undefined && String(currentPlaceId).trim() !== '')) {
+      resultat.push({
+        id: currentPlaceId ?? null,
+        name: navn,
+        lat: currentPlaceCoords.lat,
+        lon: currentPlaceCoords.lon,
+      });
+    }
+  }
+
+  if (savedCurrentPlace?.coords && erGyldigeKoordinater(savedCurrentPlace.coords.lat, savedCurrentPlace.coords.lon)) {
+    const navn = String(savedCurrentPlace.placeName || '').trim();
+    if (navn || (savedCurrentPlace.placeId !== null && savedCurrentPlace.placeId !== undefined && String(savedCurrentPlace.placeId).trim() !== '')) {
+      resultat.push({
+        id: savedCurrentPlace.placeId ?? null,
+        name: navn,
+        lat: savedCurrentPlace.coords.lat,
+        lon: savedCurrentPlace.coords.lon,
+      });
+    }
+  }
+
+  return resultat;
+}
+
 export function samleFunnPerLokalitet(observations, knownSites = []) {
   const siteById = new Map();
   const siteByName = new Map();

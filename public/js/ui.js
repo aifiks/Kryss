@@ -76,11 +76,18 @@ export function showToast(msg, options = {}) {
   clearTimeout(timers.border);
   const generation = ++timers.generation;
 
+  const isLongMsg = typeof msg === 'string' && msg.length > 42;
   toast.style.background = lysttema ? 'rgba(255,255,255,0.97)' : 'rgba(34,34,34,0.97)';
   toast.style.color = lysttema ? '#1a1a1a' : '#fff';
   toast.style.boxSizing = 'border-box';
-  toast.style.width = onUndo ? 'max-content' : '';
+  toast.style.fontSize = isLongMsg ? '0.94rem' : '1.05rem';
+  toast.style.lineHeight = '1.42';
+  toast.style.padding = isLongMsg ? '12px 16px' : '12px 22px';
+  toast.style.width = onUndo ? 'max-content' : (isLongMsg ? 'min(calc(100vw - 32px), 380px)' : '');
   toast.style.maxWidth = 'calc(100vw - 24px)';
+  toast.style.maxHeight = 'calc(100dvh - 48px)';
+  toast.style.overflowY = 'auto';
+  toast.style.overflowWrap = 'break-word';
   toast.setAttribute('role', 'status');
   toast.style.visibility = 'visible';
   toast.style.zIndex = onUndo ? '10001' : '9999';
@@ -108,7 +115,17 @@ export function showToast(msg, options = {}) {
   toast.appendChild(textSpan);
 
   const isTommel = Boolean(document.body && document.body.classList.contains('layout-tommel'));
-  const baseTranslate = isTommel ? 'translate(-50%, -100%)' : 'translate(-50%, -50%)';
+  const searchRow = isTommel
+    ? (document.getElementById('art-antall-row')
+      || document.getElementById('search')
+      || document.querySelector('.felt-search-field'))
+    : null;
+  const searchRect =
+    searchRow && typeof searchRow.getBoundingClientRect === 'function'
+      ? searchRow.getBoundingClientRect()
+      : null;
+  const anchorOverSearch = Boolean(isTommel && searchRect && searchRect.top > 0);
+  const baseTranslate = anchorOverSearch ? 'translate(-50%, -100%)' : 'translate(-50%, -50%)';
 
   // Legg til undo-knapp hvis onUndo er gitt
   let undoBtn = null;
@@ -155,31 +172,16 @@ export function showToast(msg, options = {}) {
     toast.appendChild(undoBtn);
   }
 
-  // I tommelmodus: plasser toast med Angre rett over søkefeltet.
-  // Ellers: plasser toasten midt i synlig viewport (over skjermtastatur).
-  if (isTommel) {
-    const searchRow =
-      document.getElementById('art-antall-row') ||
-      document.getElementById('search') ||
-      document.querySelector('.felt-search-field');
-    const searchRect =
-      searchRow && typeof searchRow.getBoundingClientRect === 'function'
-        ? searchRow.getBoundingClientRect()
-        : null;
-    if (searchRect && searchRect.top > 0) {
-      toast.style.top = `${Math.max(12, Math.round(searchRect.top - 8))}px`;
-    } else if (window.visualViewport) {
-      const vv = window.visualViewport;
-      toast.style.top = `${Math.round(vv.offsetTop + vv.height * 0.45)}px`;
-    } else {
-      toast.style.top = '45%';
-    }
+  // I tommelmodus på rapporteringssida: plasser toasten rett over søkefeltet.
+  // På undersider utan søkefelt (t.d. Fellestur): sentrer trygt i synleg viewport
+  // så lange meldingar aldri blir klipte i toppkanten.
+  if (anchorOverSearch) {
+    toast.style.top = `${Math.max(12, Math.round(searchRect.top - 8))}px`;
   } else if (window.visualViewport) {
     const vv = window.visualViewport;
-    const topPx = vv.offsetTop + vv.height / 2;
-    toast.style.top = topPx + 'px';
+    toast.style.top = `${Math.round(vv.offsetTop + vv.height / 2)}px`;
   } else {
-    toast.style.top = '30%';
+    toast.style.top = '50%';
   }
 
   // Reset

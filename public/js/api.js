@@ -807,6 +807,24 @@ function saveBboxCacheEntries(entries) {
 }
 
 /**
+ * Returnerer alle lokalitetar frå den lokale bbox-cachen (`ao_bbox_cache_v1`)
+ * slik at funnoversikta på kart kan slå opp koordinatar utan ekstra API-kall.
+ * @returns {Array}
+ */
+export function getCachedBboxSites() {
+  const entries = getBboxCacheEntries();
+  const sites = [];
+  for (const entry of entries) {
+    if (entry && Array.isArray(entry.sites)) {
+      for (const site of entry.sites) {
+        if (site) sites.push(site);
+      }
+    }
+  }
+  return sites;
+}
+
+/**
  * Som fetchAoSites(), men med en lokal 7-dagers cache for å spare gjentatte
  * kall til samme kartområde over tid (se BBOX_CACHE_TTL over). Cacher den RÅ
  * AO-responsen (kun offentlige/bbox-lokaliteter) — brukerens egne private
