@@ -4,11 +4,20 @@
 import { hentAktivFellestur } from './fellestur-client.js';
 import { lastSpeil, lagreSpeilOgSynk, hentTurMedobservatorer } from './fellestur-sync.js';
 import { translateDedicatedSubspeciesToNynorsk } from './species-matcher.js';
+import { engelskArtsnavn, lastEngelskeArtsnavn } from './engelske-artsnavn.js';
 import { aktivInnhentetListe, lagreEndringerIInnhentetListe, lesInnhentetListe } from './arbeidsliste-lokal.js';
 import { t, getLanguage, setLanguage, isNynorsk, getDictionary } from './i18n.js';
 import { isOfflineMode } from './offline-db.js';
 
 export { isNynorsk };
+
+// Start hentinga tidleg, så engelske artsnamn er klare når listene vert teikna.
+if (getLanguage() === 'en') lastEngelskeArtsnavn();
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('i18n:language-changed', (e) => {
+    if (e?.detail?.language === 'en') lastEngelskeArtsnavn();
+  });
+}
 
 const STORAGE_KEY = 'fugleobservasjoner_v1';
 const MEDOBS_KEY = 'medobs_list_v1';
@@ -714,17 +723,17 @@ export function loadNynorskArtsnavn() {
  */
 export function speciesDisplayName(species, userLanguage = undefined) {
   if (!species) return '';
-  let useNynorsk;
-  if (userLanguage !== undefined && userLanguage !== null && userLanguage !== '') {
-    if (typeof userLanguage === 'boolean') {
-      useNynorsk = userLanguage;
-    } else {
-      const norm = String(userLanguage).trim().toLowerCase();
-      useNynorsk = norm === 'nn' || norm === 'nno' || norm === 'nynorsk';
-    }
-  } else {
-    useNynorsk = loadNynorskArtsnavn();
+  const activeLang = userLanguage !== undefined && userLanguage !== null && userLanguage !== ''
+    ? (typeof userLanguage === 'boolean' ? (userLanguage ? 'nn' : 'nb') : String(userLanguage).trim().toLowerCase())
+    : getLanguage();
+
+  if (activeLang === 'en') {
+    const engelsk = species.nameEng
+      || engelskArtsnavn(species.taxonName || species.nameNob || species.norwegian);
+    if (engelsk) return engelsk;
   }
+
+  const useNynorsk = activeLang === 'nn' || activeLang === 'nno' || activeLang === 'nynorsk';
 
   if (useNynorsk) {
     const nno = species.nameNno || species.nynorsk;
@@ -738,6 +747,25 @@ export function speciesDisplayName(species, userLanguage = undefined) {
     }
   }
   return species.taxonName || species.nameNob || species.norwegian || '';
+}
+
+/**
+ * Visingsnamn når me berre har namnestrengen frå AO. Bokmål og nynorsk visest
+ * uendra; på engelsk blir namnet slått opp i IOC-lista.
+ * @param {string} taxonName
+ * @returns {string}
+ */
+export function artsnavnFraAo(taxonName) {
+  return getLanguage() === 'en' ? speciesDisplayName({ taxonName }) : (taxonName || '');
+}
+
+/**
+ * Vent på engelske artsnamn før ei liste vert teikna. Gjer ingenting på norsk,
+ * og ventar høgst tre sekund så dårleg dekning aldri held att sida.
+ */
+export function ventPaaArtsnavn() {
+  if (getLanguage() !== 'en') return Promise.resolve();
+  return Promise.race([lastEngelskeArtsnavn(), new Promise((r) => setTimeout(r, 3000))]);
 }
 
 /**
@@ -760,41 +788,47 @@ const ACTIVITY_BOKMAL_OVERRIDES = {
   'Trekkjande mot SØ': 'Trekkende mot SØ',
 };
 
+function buildActivityMaps() {
+  const nb = getDictionary('nb');
+  const nn = getDictionary('nn');
+  const en = getDictionary('en');
+  const toNn = {};
+  const toEn = {};
+  const toNb = {};
+
+  const register = (key, aliasNb = null) => {
+    const labelNb = aliasNb || nb[key];
+    if (!labelNb) return;
+    if (nn && nn[key] !== undefined) {
+      toNn[labelNb] = nn[key];
+      if (!toNb[nn[key]]) toNb[nn[key]] = nb[key] || labelNb;
+    }
+    if (en && en[key] !== undefined) {
+      toEn[labelNb] = en[key];
+      if (!toNb[en[key]]) toNb[en[key]] = nb[key] || labelNb;
+    }
+  };
+
+  register('index.common.not_specified');
+  for (const key of Object.keys(nb)) {
+    if (key.startsWith('activity.')) register(key);
+  }
+  for (const [aliasNb, targetKey] of Object.entries(ACTIVITY_ALIASES)) {
+    register(targetKey, aliasNb);
+  }
+  Object.assign(toNb, ACTIVITY_BOKMAL_OVERRIDES);
+  return { toNn, toEn, toNb };
+}
+
 /**
  * Nynorsk-oversettelse av AO-aktivitetskodene fra i18n-ordbøkene (nb.js / nn.js).
  * Nøkkel er det kanoniske bokmål-navnet AO selv bruker, verdi er
  * nynorsk-visningsnavnet - samme retning som speciesDisplayName() over.
  */
-export const ACTIVITY_NYNORSK_MAP = (() => {
-  const nb = getDictionary('nb');
-  const nn = getDictionary('nn');
-  const map = {};
-  // «Ikke oppgitt» deler nøkkel (index.common.not_specified) i i18n, men trengs
-  // også her for at hurtigpillen og visningshjelperne skal slå den opp direkte.
-  if (nb['index.common.not_specified'] && nn['index.common.not_specified'] !== undefined) {
-    map[nb['index.common.not_specified']] = nn['index.common.not_specified'];
-  }
-  for (const key of Object.keys(nb)) {
-    if (key.startsWith('activity.') && nn[key] !== undefined) {
-      map[nb[key]] = nn[key];
-    }
-  }
-  for (const [aliasNb, targetKey] of Object.entries(ACTIVITY_ALIASES)) {
-    if (nn[targetKey] !== undefined) {
-      map[aliasNb] = nn[targetKey];
-    }
-  }
-  return map;
-})();
-
-const ACTIVITY_BOKMAL_MAP = (() => {
-  const rev = {};
-  for (const [nb, nn] of Object.entries(ACTIVITY_NYNORSK_MAP)) {
-    if (!rev[nn]) rev[nn] = nb;
-  }
-  Object.assign(rev, ACTIVITY_BOKMAL_OVERRIDES);
-  return rev;
-})();
+const ACTIVITY_MAPS = buildActivityMaps();
+export const ACTIVITY_NYNORSK_MAP = ACTIVITY_MAPS.toNn;
+const ACTIVITY_ENGLISH_MAP = ACTIVITY_MAPS.toEn;
+const ACTIVITY_BOKMAL_MAP = ACTIVITY_MAPS.toNb;
 
 /**
  * Visningsnavn for en AO-aktivitetskode, etter aktivt språk (eller
@@ -806,15 +840,19 @@ const ACTIVITY_BOKMAL_MAP = (() => {
 export function activityDisplayName(label, userLanguage) {
   if (!label) return '';
   const lang = userLanguage !== undefined ? userLanguage : getLanguage();
+  const trimmed = label.trim();
+  const canonical = activityBokmalName(label);
   if (lang === 'nn') {
-    const trimmed = label.trim();
-    return ACTIVITY_NYNORSK_MAP[label] || ACTIVITY_NYNORSK_MAP[trimmed] || label;
+    return ACTIVITY_NYNORSK_MAP[label] || ACTIVITY_NYNORSK_MAP[trimmed] || ACTIVITY_NYNORSK_MAP[canonical] || label;
   }
-  return activityBokmalName(label);
+  if (lang === 'en') {
+    return ACTIVITY_ENGLISH_MAP[canonical] || ACTIVITY_ENGLISH_MAP[label] || ACTIVITY_ENGLISH_MAP[trimmed] || canonical;
+  }
+  return canonical;
 }
 
 /**
- * Konverterer et eventuelt nynorsk aktivitetsnavn tilbake til det kanoniske
+ * Konverterer et eventuelt nynorsk eller engelsk aktivitetsnavn tilbake til det kanoniske
  * bokmål-navnet AO forventer. Brukes når en <option> sin viste tekst er
  * oversatt, men verdien som lagres/sendes må være AO-formen - se
  * activityDisplayName() over for motsatt retning.
@@ -837,32 +875,49 @@ const GENDER_I18N_KEYS = [
   'index.common.gender_arbeider',
 ];
 
-function buildTranslationMaps(keys) {
+function buildTranslationMaps(keys, protectedCanonicals = []) {
   const nb = getDictionary('nb');
   const nn = getDictionary('nn');
+  const en = getDictionary('en');
   const toNn = {};
+  const toEn = {};
   const toNb = {};
+  const canonicals = new Set(protectedCanonicals);
+  for (const key of keys) {
+    if (nb[key]) canonicals.add(nb[key]);
+  }
   for (const key of keys) {
     const labelNb = nb[key];
-    const labelNn = nn[key];
-    if (!labelNb || labelNn === undefined) continue;
-    toNn[labelNb] = labelNn;
-    if (!toNb[labelNn]) toNb[labelNn] = labelNb;
+    if (!labelNb) continue;
+    const labelNn = nn && nn[key];
+    const labelEn = en && en[key];
+    if (labelNn !== undefined) {
+      toNn[labelNb] = labelNn;
+      if (!toNb[labelNn] && !canonicals.has(labelNn)) toNb[labelNn] = labelNb;
+    }
+    if (labelEn !== undefined) {
+      toEn[labelNb] = labelEn;
+      if (!toNb[labelEn] && !canonicals.has(labelEn)) toNb[labelEn] = labelNb;
+    }
   }
-  return { toNn, toNb };
+  return { toNn, toEn, toNb };
 }
 
-function buildPrefixedTranslationMaps(prefix) {
+function buildPrefixedTranslationMaps(prefix, protectedCanonicals = []) {
   const nb = getDictionary('nb');
   const keys = ['index.common.not_specified'];
   for (const key of Object.keys(nb)) {
     if (key.startsWith(prefix)) keys.push(key);
   }
-  return buildTranslationMaps(keys);
+  return buildTranslationMaps(keys, protectedCanonicals);
 }
 
-const { toNn: GENDER_NYNORSK_MAP, toNb: GENDER_BOKMAL_MAP } = buildTranslationMaps(GENDER_I18N_KEYS);
-const { toNn: AGE_NYNORSK_MAP, toNb: AGE_BOKMAL_MAP } = buildPrefixedTranslationMaps('index.common.stage_');
+// Kanoniske fuglekodar hjå AO som er identiske på engelsk/norsk og ikkje må
+// mappast om til pattedyr-/plantekodar (t.d. 'Adult' ≠ 'Voksen').
+const PROTECTED_STAGE_CANONICALS = ['Adult', 'Egg', 'Pulli'];
+
+const { toNn: GENDER_NYNORSK_MAP, toEn: GENDER_ENGLISH_MAP, toNb: GENDER_BOKMAL_MAP } = buildTranslationMaps(GENDER_I18N_KEYS);
+const { toNn: AGE_NYNORSK_MAP, toEn: AGE_ENGLISH_MAP, toNb: AGE_BOKMAL_MAP } = buildPrefixedTranslationMaps('index.common.stage_', PROTECTED_STAGE_CANONICALS);
 
 /**
  * Visningsnavn for AO-kjønnskode ('Hann', 'Hunn', 'Hunnfarget', 'I par').
@@ -875,14 +930,18 @@ export function genderDisplayName(label, userLanguage) {
   if (!label) return '';
   const lang = userLanguage !== undefined ? userLanguage : getLanguage();
   const trimmed = String(label).trim();
+  const canonical = genderBokmalName(label);
   if (lang === 'nn') {
-    return GENDER_NYNORSK_MAP[label] || GENDER_NYNORSK_MAP[trimmed] || label;
+    return GENDER_NYNORSK_MAP[label] || GENDER_NYNORSK_MAP[trimmed] || GENDER_NYNORSK_MAP[canonical] || label;
   }
-  return genderBokmalName(label);
+  if (lang === 'en') {
+    return GENDER_ENGLISH_MAP[canonical] || GENDER_ENGLISH_MAP[label] || GENDER_ENGLISH_MAP[trimmed] || canonical;
+  }
+  return canonical;
 }
 
 /**
- * Konverterer et eventuelt nynorsk kjønnsnavn tilbake til kanonisk bokmål.
+ * Konverterer et eventuelt nynorsk eller engelsk kjønnsnavn tilbake til kanonisk bokmål.
  * @param {string} label
  * @returns {string}
  */
@@ -904,14 +963,18 @@ export function ageDisplayName(label, userLanguage) {
   if (!label) return '';
   const lang = userLanguage !== undefined ? userLanguage : getLanguage();
   const trimmed = String(label).trim();
+  const canonical = ageBokmalName(label);
   if (lang === 'nn') {
-    return AGE_NYNORSK_MAP[label] || AGE_NYNORSK_MAP[trimmed] || label;
+    return AGE_NYNORSK_MAP[label] || AGE_NYNORSK_MAP[trimmed] || AGE_NYNORSK_MAP[canonical] || label;
   }
-  return ageBokmalName(label);
+  if (lang === 'en') {
+    return AGE_ENGLISH_MAP[canonical] || AGE_ENGLISH_MAP[label] || AGE_ENGLISH_MAP[trimmed] || canonical;
+  }
+  return canonical;
 }
 
 /**
- * Konverterer et eventuelt nynorsk alders-/stadiumsnavn tilbake til kanonisk bokmål.
+ * Konverterer et eventuelt nynorsk eller engelsk alders-/stadiumsnavn tilbake til kanonisk bokmål.
  * @param {string} label
  * @returns {string}
  */
@@ -921,8 +984,8 @@ export function ageBokmalName(label) {
   return AGE_BOKMAL_MAP[label] || AGE_BOKMAL_MAP[trimmed] || label;
 }
 
-const { toNn: UNIT_NYNORSK_MAP, toNb: UNIT_BOKMAL_MAP } = buildPrefixedTranslationMaps('unit.');
-const { toNn: DISCOVERY_METHOD_NYNORSK_MAP, toNb: DISCOVERY_METHOD_BOKMAL_MAP } = buildPrefixedTranslationMaps('discovery_method.');
+const { toNn: UNIT_NYNORSK_MAP, toEn: UNIT_ENGLISH_MAP, toNb: UNIT_BOKMAL_MAP } = buildPrefixedTranslationMaps('unit.');
+const { toNn: DISCOVERY_METHOD_NYNORSK_MAP, toEn: DISCOVERY_METHOD_ENGLISH_MAP, toNb: DISCOVERY_METHOD_BOKMAL_MAP } = buildPrefixedTranslationMaps('discovery_method.');
 
 /**
  * Visningsnavn for AO-enhet (pattedyr, f.eks. 'Individer' -> 'Individ').
@@ -935,14 +998,18 @@ export function unitDisplayName(label, userLanguage) {
   if (!label) return '';
   const lang = userLanguage !== undefined ? userLanguage : getLanguage();
   const trimmed = String(label).trim();
+  const canonical = unitBokmalName(label);
   if (lang === 'nn') {
-    return UNIT_NYNORSK_MAP[label] || UNIT_NYNORSK_MAP[trimmed] || label;
+    return UNIT_NYNORSK_MAP[label] || UNIT_NYNORSK_MAP[trimmed] || UNIT_NYNORSK_MAP[canonical] || label;
   }
-  return unitBokmalName(label);
+  if (lang === 'en') {
+    return UNIT_ENGLISH_MAP[canonical] || UNIT_ENGLISH_MAP[label] || UNIT_ENGLISH_MAP[trimmed] || canonical;
+  }
+  return canonical;
 }
 
 /**
- * Konverterer et eventuelt nynorsk enhetsnavn tilbake til kanonisk bokmål.
+ * Konverterer et eventuelt nynorsk eller engelsk enhetsnavn tilbake til kanonisk bokmål.
  * @param {string} label
  * @returns {string}
  */
@@ -963,14 +1030,18 @@ export function discoveryMethodDisplayName(label, userLanguage) {
   if (!label) return '';
   const lang = userLanguage !== undefined ? userLanguage : getLanguage();
   const trimmed = String(label).trim();
+  const canonical = discoveryMethodBokmalName(label);
   if (lang === 'nn') {
-    return DISCOVERY_METHOD_NYNORSK_MAP[label] || DISCOVERY_METHOD_NYNORSK_MAP[trimmed] || label;
+    return DISCOVERY_METHOD_NYNORSK_MAP[label] || DISCOVERY_METHOD_NYNORSK_MAP[trimmed] || DISCOVERY_METHOD_NYNORSK_MAP[canonical] || label;
   }
-  return discoveryMethodBokmalName(label);
+  if (lang === 'en') {
+    return DISCOVERY_METHOD_ENGLISH_MAP[canonical] || DISCOVERY_METHOD_ENGLISH_MAP[label] || DISCOVERY_METHOD_ENGLISH_MAP[trimmed] || canonical;
+  }
+  return canonical;
 }
 
 /**
- * Konverterer et eventuelt nynorsk metodenavn tilbake til kanonisk bokmål.
+ * Konverterer et eventuelt nynorsk eller engelsk metodenavn tilbake til kanonisk bokmål.
  * @param {string} label
  * @returns {string}
  */

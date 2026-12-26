@@ -11,9 +11,10 @@
  */
 import nb from './i18n/nb.js';
 import nn from './i18n/nn.js';
+import en from './i18n/en.js';
 
 // Namnet er vidareført frå Espens opphavlege nynorsk-arbeid (same nøkkel
-// vert brukt av den tidlege, ikkje-modul-baserte sjekken i theme.js før denne
+// vert brukt av den tidlege, ikke-modul-baserte sjekken i theme.js før denne
 // modulen er lasta - sjå der for kvifor).
 const LANGUAGE_KEY = 'app_language_v1';
 // Bakoverkompatibel med den endå eldre, berre art-spesifikke
@@ -22,7 +23,7 @@ const LANGUAGE_KEY = 'app_language_v1';
 // vart innført etter at valet vart lagra.
 const LEGACY_NYNORSK_KEY = 'nynorsk_artsnavn_v1';
 
-const DICTIONARIES = { nb, nn };
+const DICTIONARIES = { nb, nn, en };
 export const DEFAULT_LANGUAGE = 'nn';
 export const SUPPORTED_LANGUAGES = Object.keys(DICTIONARIES);
 
@@ -57,7 +58,7 @@ function readStoredLanguage() {
 
 /**
 - Aktivt språk. Leser localStorage på kvart kall, utan mellomlagring i minnet
-- - same "ingen cache" som resten av storage.js sine load*()-funksjonar.
+- - same "ingen cache" som resten av storage.js sine load*()-funksjoner.
  *
 - Medvite val, ikkje ei gløymd optimalisering: denne modulen vert importert
 - under fleire ulike `?v=`-suffiks frå forskjellige filer (sjå
@@ -67,10 +68,15 @@ function readStoredLanguage() {
 - oppdaga i tests/unit/coobserver-picker.test.js, der setLanguage() frå éin
 - instans ikkje nådde t() sin cache i ein annan. Direkte localStorage-lesing
 - deler alltid same kjelde uansett kor mange modulinstansar som finst.
-- @returns {string} språkkode, t.d. 'nb' eller 'nn'
+- @returns {string} språkkode, t.d. 'nb', 'nn' eller 'en'
  */
 export function getLanguage() {
   return readStoredLanguage() || DEFAULT_LANGUAGE;
+}
+
+/** Lokale for dato, klokkeslett og tal på aktivt språk. */
+export function getLocale() {
+  return { nn: 'nn-NO', en: 'en-GB' }[getLanguage()] || 'nb-NO';
 }
 
 /**
@@ -118,7 +124,7 @@ export function setLanguage(code) {
 
 /**
 - Set om ein nøkkel til eit EKSPLISITT språk, utan å lesa getLanguage(). For
-- reine funksjonar som sjølv tek språk som parameter (t.d. kart-visning.js
+- reine funksjoner som sjølv tek språk som parameter (t.d. kart-visning.js
 - sin knappetekst()/knappetittel()) - slik blir dei testbare utan
 - localStorage/DOM, i staden for at kvar av dei skriv sin eigen lokale
 - erNynorsk(lang)-variant. t() under er bekvemmelegheitsvarianten som les
@@ -176,6 +182,7 @@ export function t(key, vars) {
 export function applyTranslations(root) {
   const scope = root || (typeof document !== 'undefined' ? document : null);
   if (!scope || typeof scope.querySelectorAll !== 'function') return;
+  if (scope.documentElement) scope.documentElement.lang = getLanguage();
 
   scope.querySelectorAll('[data-i18n]').forEach((el) => {
     el.textContent = t(el.getAttribute('data-i18n'));

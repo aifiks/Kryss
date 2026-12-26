@@ -59,6 +59,7 @@ import { renderObservations } from './observations.js';
 import { samleFunnPerLokalitet, samleKjenteLokaliteterForFunnKart, byggReturTilListeUrl } from './funn-kart.js';
 import { getVisitTimeSpan, isVisitLocked, visitExists, findOpenVisitId } from './visits.js';
 import { apneGruppeRedigering, lagreVentendeKartvalg, hentOgFjernVentendeKartvalg } from './gruppe-redigering.js';
+import { initFlyttFunn } from './flytt-funn.js';
 import { openEditModal, hentOgFjernVentendeEditKartvalg } from './edit-modal.js';
 import {
   updateSectionStates,
@@ -1589,6 +1590,15 @@ async function init() {
   updateCreateSiteBtnVisibility(dom.createSiteBtn, appState.currentPosition);
 
   doRenderObservations();
+  initFlyttFunn({
+    listeEl: dom.obsListEl,
+    observations: appState.observations,
+    hentAktivPlass: () => ({ navn: appState.currentPlaceName, id: appState.currentPlaceId }),
+    lagre: saveState,
+    tegn: doRenderObservations,
+    varsle: showToast,
+    sendingPagar: aoSendingPagar,
+  });
   updateSectionStates(appState, dom);
   oppdaterAoKoHint(dom);
 

@@ -185,6 +185,57 @@
       font-family: inherit;
     }
 
+    /* Lokalitetssøk på kartet: 🔍-knapp øvst til høgre som faldar seg ut til eit
+       søkefelt øvst over skjermtastaturet. Dropdownen vert lagd inn av autocomplete.js. */
+    .kart-sok {
+      position: fixed;
+      top: calc(10px + env(safe-area-inset-top, 0px));
+      right: 10px;
+      z-index: 1010;
+    }
+    .kart-sok.skjult { display: none !important; }
+    .kart-sok-knapp {
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      font-size: 20px;
+      background: white;
+      border: 2px solid rgba(0, 0, 0, 0.2);
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .kart-sok-felt { display: none; }
+    .kart-sok.apen {
+      left: 10px;
+      right: 10px;
+      max-width: 440px;
+      margin-left: auto;
+    }
+    .kart-sok.apen .kart-sok-knapp { display: none; }
+    .kart-sok.apen .kart-sok-felt { display: block; }
+    .kart-sok input {
+      width: 100%;
+      box-sizing: border-box;
+      height: 44px;
+      padding: 8px 12px;
+      font-size: 16px; /* under 16px zoomar iOS inn */
+      border: 2px solid rgba(0, 0, 0, 0.2);
+      border-radius: 8px;
+      background: white;
+      color: #0f172a;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    }
+    .kart-sok .autocomplete-dropdown {
+      background: #ffffff !important;
+      color: #0f172a !important;
+      border-color: #cbd5e1 !important;
+      z-index: 1011 !important;
+    }
+
     .info-box {
       position: absolute;
       bottom: 34px;
@@ -1338,6 +1389,18 @@
     </div>
   </div>
 
+  <!-- Lokalitetssøk på kartet: 🔍-knapp øvst til høgre -->
+  <div class="kart-sok" id="kart-sok" style="display:none;">
+    <button type="button" class="kart-sok-knapp" id="kart-sok-knapp" title="Søk etter lokalitet"
+      aria-label="Søk etter lokalitet" data-i18n-attr="title:map.search.placeholder,aria-label:map.search.placeholder">🔍</button>
+    <!-- Eige element: autocomplete.js gjer forelderen til feltet position:relative -->
+    <div class="kart-sok-felt">
+      <input type="search" id="kart-sok-input" autocomplete="off" enterkeyhint="search"
+        placeholder="🔍 Søk etter lokalitet" aria-label="Søk etter lokalitet"
+        data-i18n-attr="placeholder:map.search.placeholder,aria-label:map.search.placeholder">
+    </div>
+  </div>
+
   <!-- Meldingar like under kartkrediteringa (OSM/Kartverket) oppe til venstre -->
   <div class="map-top-left-banners" id="map-top-left-banners">
     <div class="missing-location-banner" id="missing-location-banner" role="status" aria-live="polite" data-i18n="map.html_pos_unavailable">Din posisjon er ikke tilgjengelig</div>
@@ -1498,16 +1561,22 @@
       var okBtn = document.getElementById('species-group-help-ok-btn');
       var closeHelp = function() { backdrop.style.display = 'none'; };
       banner.addEventListener('click', function() {
-        var nn = typeof window.__isNynorsk === 'function' ? window.__isNynorsk() : false;
+        var lang = (document.documentElement && document.documentElement.lang) || '';
+        var erEn = lang === 'en';
+        var nn = !erEn && (typeof window.__isNynorsk === 'function' ? window.__isNynorsk() : false);
         if (titleEl) {
-          titleEl.textContent = nn
-            ? 'Kvifor vert berre eigne private lokalitetar viste?'
-            : 'Hvorfor vises bare egne private lokaliteter?';
+          titleEl.textContent = erEn
+            ? 'Why are only your own private sites shown?'
+            : (nn
+              ? 'Kvifor vert berre eigne private lokalitetar viste?'
+              : 'Hvorfor vises bare egne private lokaliteter?');
         }
         if (bodyEl) {
-          bodyEl.textContent = nn
-            ? 'Hjå Artsobservasjoner kan berre fuglar rapporterast på felles, offentlege lokalitetar. Alle andre artsgrupper (inkludert pattedyr) må rapporterast på dine eigne private lokalitetar.\n\nHar du ikkje ein privat lokalitet der du er no, kan du trykkja på den blå +-knappen like over kartlagsknappen for å oppretta ein ny.'
-            : 'Hos Artsobservasjoner kan bare fugler rapporteres på felles, offentlige lokaliteter. Alle andre artsgrupper (inkludert pattedyr) må rapporteres på dine egne private lokaliteter.\n\nHar du ikke en privat lokalitet der du er nå, kan du trykke på den blå +-knappen like over kartlagsknappen for å opprette en ny.';
+          bodyEl.textContent = erEn
+            ? 'On Artsobservasjoner, only birds can be reported on shared public sites. All other species groups (including mammals) must be reported on your own private sites.\n\nIf you do not have a private site where you are now, tap the blue + button just above the map layers button to create one.'
+            : (nn
+              ? 'Hjå Artsobservasjoner kan berre fuglar rapporterast på felles, offentlege lokalitetar. Alle andre artsgrupper (inkludert pattedyr) må rapporterast på dine eigne private lokalitetar.\n\nHar du ikkje ein privat lokalitet der du er no, kan du trykkja på den blå +-knappen like over kartlagsknappen for å oppretta ein ny.'
+              : 'Hos Artsobservasjoner kan bare fugler rapporteres på felles, offentlige lokaliteter. Alle andre artsgrupper (inkludert pattedyr) må rapporteres på dine egne private lokaliteter.\n\nHar du ikke en privat lokalitet der du er nå, kan du trykke på den blå +-knappen like over kartlagsknappen for å opprette en ny.');
         }
         backdrop.style.display = 'flex';
         if (okBtn) okBtn.focus();

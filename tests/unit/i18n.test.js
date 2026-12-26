@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import nb from '../../public/js/i18n/nb.js';
 import nn from '../../public/js/i18n/nn.js';
+import en from '../../public/js/i18n/en.js';
 
 const store = {};
 const localStorageMock = {
@@ -30,10 +31,20 @@ describe('getLanguage/setLanguage', () => {
     expect(store['app_language_v1']).toBe('nn');
   });
 
+  it('setLanguage støttar engelsk og getLocale() følgjer språket', () => {
+    expect(i18n.setLanguage('en')).toBe(true);
+    expect(i18n.getLanguage()).toBe('en');
+    expect(i18n.isNynorsk()).toBe(false);
+    expect(i18n.getLocale()).toBe('en-GB');
+    expect(i18n.t('settings.language.label')).toBe('Language');
+  });
+
   it('isNynorsk() følger aktivt språk', () => {
     i18n.setLanguage('nn');
     expect(i18n.isNynorsk()).toBe(true);
     i18n.setLanguage('nb');
+    expect(i18n.isNynorsk()).toBe(false);
+    i18n.setLanguage('en');
     expect(i18n.isNynorsk()).toBe(false);
   });
 
@@ -47,6 +58,8 @@ describe('getLanguage/setLanguage', () => {
     i18n.setLanguage('nn');
     expect(store['nynorsk_artsnavn_v1']).toBe('1');
     i18n.setLanguage('nb');
+    expect(store['nynorsk_artsnavn_v1']).toBe('0');
+    i18n.setLanguage('en');
     expect(store['nynorsk_artsnavn_v1']).toBe('0');
   });
 });
@@ -128,13 +141,11 @@ describe('applyTranslations()', () => {
   });
 });
 
-describe('nb.js og nn.js har samme nøkler', () => {
+describe('nb.js, nn.js og en.js har same nøklar', () => {
   // Bokmål er master (se nb.js' egen kommentar), men t() faller stille tilbake
-  // til bokmål og logger bare en advarsel i konsollen når nynorsk mangler en
+  // til bokmål og logger bare en advarsel i konsollen når nynorsk eller engelsk mangler en
   // nøkkel — ingen ser den advarselen med mindre de aktivt bytter språk og
-  // leser konsollen. Uten denne testen oppdages ikke et glemt nynorsk-strengpar
-  // før en bruker melder inn hver enkelt manuelt (skjedde ved
-  // «Tidligere sendt»-redesignet, 13 nøkler manglet i nn.js, 19.11.2026).
+  // leser konsollen. Uten denne testen oppdages ikke et glemt strengpar.
   it('nn.js mangler ingen nøkkel som finnes i nb.js', () => {
     const manglerINn = Object.keys(nb).filter((key) => !(key in nn));
     expect(manglerINn).toEqual([]);
@@ -144,17 +155,28 @@ describe('nb.js og nn.js har samme nøkler', () => {
     const manglerINb = Object.keys(nn).filter((key) => !(key in nb));
     expect(manglerINb).toEqual([]);
   });
+
+  it('en.js manglar ingen nøkkel som finst i nb.js', () => {
+    const manglarIEn = Object.keys(nb).filter((key) => !(key in en));
+    expect(manglarIEn).toEqual([]);
+  });
+
+  it('nb.js manglar ingen nøkkel som finst i en.js', () => {
+    const manglarINb = Object.keys(en).filter((key) => !(key in nb));
+    expect(manglarINb).toEqual([]);
+  });
 });
 
 import fs from 'fs';
 import path from 'path';
 
 describe('getAvailableLanguages()', () => {
-  it('lister nb og nn med lesbare navn', () => {
+  it('lister nb, nn og en med lesbare navn', () => {
     const langs = i18n.getAvailableLanguages();
     expect(langs).toEqual([
       { code: 'nb', label: 'Bokmål' },
       { code: 'nn', label: 'Nynorsk' },
+      { code: 'en', label: 'English' },
     ]);
   });
 });
@@ -216,7 +238,7 @@ describe('nynorsk rettskriving og grensesnitt', () => {
     }
   });
 
-  it('alle data-i18n-attributt og statiske t()-kall i public/ finst i både nb.js og nn.js', () => {
+  it('alle data-i18n-attributt og statiske t()-kall i public/ finst i både nb.js, nn.js og en.js', () => {
     const publicDir = path.resolve(__dirname, '../../public');
     const jsDir = path.join(publicDir, 'js');
     const filer = [
@@ -235,21 +257,21 @@ describe('nynorsk rettskriving og grensesnitt', () => {
 
       for (const m of tekst.matchAll(/data-i18n(?:-html)?="([^"]+)"/g)) {
         const nokkel = m[1];
-        if (!(nokkel in nb) || !(nokkel in nn)) {
+        if (!(nokkel in nb) || !(nokkel in nn) || !(nokkel in en)) {
           manglande.push(`${rel} [data-i18n]: ${nokkel}`);
         }
       }
       for (const m of tekst.matchAll(/data-i18n-attr="([^"]+)"/g)) {
         for (const par of m[1].split(',')) {
           const [, nokkel] = par.split(':').map((s) => s.trim());
-          if (nokkel && (!(nokkel in nb) || !(nokkel in nn))) {
+          if (nokkel && (!(nokkel in nb) || !(nokkel in nn) || !(nokkel in en))) {
             manglande.push(`${rel} [data-i18n-attr]: ${nokkel}`);
           }
         }
       }
       for (const m of tekst.matchAll(/\b(?:t|tr)\(\s*['"]([a-z0-9_.-]+)['"]/g)) {
         const nokkel = m[1];
-        if (nokkel.includes('.') && (!(nokkel in nb) || !(nokkel in nn))) {
+        if (nokkel.includes('.') && (!(nokkel in nb) || !(nokkel in nn) || !(nokkel in en))) {
           manglande.push(`${rel} [t()]: ${nokkel}`);
         }
       }

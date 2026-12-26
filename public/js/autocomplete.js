@@ -60,10 +60,26 @@ async function searchOfflineAutocomplete(term, pos = null, inkluderOffline = tru
         isMine: Boolean(site.isMine),
         isPrivate: Boolean(site.isPrivate || (site.raw && site.raw.isPrivate)),
         isSuper: Boolean(site.isSuper),
+        ...(!isNaN(lat) && !isNaN(lon) ? { lat, lon } : {}),
         _distance: dist,
       };
     });
   return sortLocationAutocompleteResults(matches).slice(0, 30);
+}
+
+/**
+ * Posisjonen til eit autocomplete-treff, eller null. Treff frå AO har ofte ikkje
+ * posisjon sjølve; då blir ID-en slått opp blant brukaren sine eigne lokalitetar.
+ */
+export function posisjonForTreff(treff) {
+  const lat = parseFloat(treff?.lat ?? treff?.latitude);
+  const lon = parseFloat(treff?.lon ?? treff?.lng ?? treff?.longitude);
+  if (Number.isFinite(lat) && Number.isFinite(lon)) return { lat, lon };
+  if (treff?.id == null) return null;
+  const egen = getCachedPrivateSites().find(s => s && String(s.id) === String(treff.id));
+  const eLat = parseFloat(egen?.lat);
+  const eLon = parseFloat(egen?.lon);
+  return Number.isFinite(eLat) && Number.isFinite(eLon) ? { lat: eLat, lon: eLon } : null;
 }
 
 /**
@@ -400,13 +416,12 @@ export function initAutocomplete(placeInput, onSelect, getPosition = null, getSp
     const mineIds = new Set(getCachedPrivateSites().map(site => String(site.id)));
     const isMine = isMineResult(selected) || (id != null && mineIds.has(String(id)));
 
+    const posisjon = posisjonForTreff(selected);
     invalidateResults();
     placeInput.value = name;
-    const latNum = parseFloat(selected.lat ?? selected.latitude);
-    const lonNum = parseFloat(selected.lon ?? selected.lng ?? selected.longitude);
-    if (Number.isFinite(latNum) && Number.isFinite(lonNum)) {
-      placeInput.dataset.selectedLat = String(latNum);
-      placeInput.dataset.selectedLon = String(lonNum);
+    if (posisjon) {
+      placeInput.dataset.selectedLat = String(posisjon.lat);
+      placeInput.dataset.selectedLon = String(posisjon.lon);
     } else {
       delete placeInput.dataset.selectedLat;
       delete placeInput.dataset.selectedLon;
@@ -418,9 +433,9 @@ export function initAutocomplete(placeInput, onSelect, getPosition = null, getSp
     if (rawSuper === true || rawSuper === 'true') placeInput.dataset.selectedIsSuper = '1';
     else delete placeInput.dataset.selectedIsSuper;
 
-    // Callback til parent-komponent
+    // Callback til parent-komponent (4. argument er posisjon {lat, lon} eller null)
     if (onSelect) {
-      onSelect(name, id, isMine);
+      onSelect(name, id, isMine, posisjon);
     }
   }
 

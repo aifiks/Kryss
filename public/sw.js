@@ -2,7 +2,7 @@
  * Service Worker for Kryss (PWA app-shell og kartflis-cache).
  */
 
-const CACHE_NAME = 'kryss-v549';
+const CACHE_NAME = 'kryss-v550';
 const MAP_TILE_CACHE_NAME = 'kryss-kartverket-tiles-v1';
 const PASSIVE_TILE_CACHE_NAME = 'kryss-passive-tiles-v1';
 const PASSIVE_TILE_CACHE_MAX_ENTRIES = 400;
@@ -73,10 +73,13 @@ const STATIC_ASSETS = [
 '/img/ao-favicon.png',
 '/img/vipe-logo.png',
 '/img/kryss-vipe-farge.png',
+'/img/dagens-funn-ikon.png',
 '/js/api.js',
 '/js/i18n.js',
 '/js/i18n/nb.js',
 '/js/i18n/nn.js',
+'/js/i18n/en.js',
+'/js/engelske-artsnavn.js',
 '/js/ui.js',
 '/js/storage.js',
 '/js/settings-backup.js',
@@ -84,6 +87,7 @@ const STATIC_ASSETS = [
 '/js/stedsnavn.js',
 '/js/observations.js',
 '/js/obs-rad.js',
+'/js/flytt-funn.js',
 '/js/gruppe-redigering.js',
 '/js/form-state.js',
 '/js/species-search.js',
@@ -107,6 +111,7 @@ const STATIC_ASSETS = [
 '/js/bilde-editor.js',
 '/js/sendt-handlinger.js',
 '/js/sendt-visning.js',
+'/js/sett-her.js',
 '/js/bilde-rediger-modal.js',
 '/js/coobserver-picker.js',
 '/js/project-picker.js',

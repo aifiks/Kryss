@@ -1980,7 +1980,8 @@
               if (settingsBackupStatus) settingsBackupStatus.style.display = 'none';
               if (settingsBackupConfirmMeta) {
                 if (res.summary.exportedAt) {
-                  const locale = getLanguage() === 'nn' ? 'nn-NO' : 'nb-NO';
+                  const lang = getLanguage();
+                  const locale = lang === 'nn' ? 'nn-NO' : (lang === 'en' ? 'en-GB' : 'nb-NO');
                   const formatted = new Date(res.summary.exportedAt).toLocaleString(locale, {
                     dateStyle: 'medium',
                     timeStyle: 'short',
