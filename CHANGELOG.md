@@ -1,5 +1,13 @@
 # Endringslogg – Kryss
 
+## [0.47.0] - 2026-12-28
+### Lagt til
+- **Engelsk hjelpeside:** Lagt til fullstendig engelsk versjon av hjelpesida (`/help.html`) når engelsk språk er valt.
+### Endra
+- **Justert skriftstorleik:** Gjord teksten på «Detaljar»-knappen mindre dominerande (frå 20 px til 16 px, og 14 px når «Ukjent antal» visest) og auka skriftstorleiken ørlite på botnrada (frå 10,5 px til 11,5 px).
+- **iPhone-installasjon i hjelp:** Vist den blå **«Legg til»**-knappen frå Safari i installasjonsrettleiinga på bokmål og nynorsk (**«Add»** på engelsk, med berre engelske termar).
+- **Hjelp – Installer app først:** Flytta «Installer app» til punkt 1 i hjelpesida, la til steget «Vis mer» for nyare versjonar av Safari på iPhone/iPad og retta til «Legg til på Hjem-skjerm» på nynorsk.
+
 ## [0.46.6] - 2026-12-28
 ### Retta
 - **Dra-og-slepp ved stor skrift:** Retta feil der feltet til venstre for minus-knappen på nedre linje i tolinjers observasjonsrader ikkje starta dra-og-slepp.

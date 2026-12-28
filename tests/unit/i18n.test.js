@@ -187,7 +187,7 @@ describe('nynorsk rettskriving og grensesnitt', () => {
     expect(nnHits).toEqual([]);
 
     const helpHtml = fs.readFileSync(path.resolve(__dirname, '../../public/help.html'), 'utf-8');
-    const nnTemplate = helpHtml.split('<template id="help-card-nn">')[1] || '';
+    const nnTemplate = (helpHtml.split('<template id="help-card-nn">')[1] || '').split('</template>')[0];
     expect(/\bhos\b/i.test(nnTemplate)).toBe(false);
     expect(helpHtml).not.toContain('Tema &amp; språk');
   });

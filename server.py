@@ -12,6 +12,7 @@ except ImportError:
     pass
 
 import gzip
+import hashlib
 import ipaddress
 import json
 import logging
@@ -310,11 +311,43 @@ def _bygg_i18n_importmap_tag(public_dir=None):
     return tag
 
 
-def _versjoner_html_ressurser(html_tekst, versjon):
-    """Legg ?v=<versjon> på uversjonerte lokale <script src> og <link href>."""
+def _style_css_mtime_hash(public_dir=None):
+    """Kort hash basert på mtime for style.css og lokale @import-modular."""
+    rot = os.path.realpath(public_dir or PUBLIC_DIR)
+    style_sti = os.path.join(rot, 'style.css')
+    if not os.path.isfile(style_sti):
+        return ''
+    try:
+        with open(style_sti, encoding='utf-8') as f:
+            hovud = f.read()
+    except OSError:
+        return ''
+    delar = [f'style.css:{_fil_mtime_ns(style_sti)}']
+    for rel in _CSS_IMPORT_FULL_RE.findall(hovud):
+        kandidat = os.path.realpath(os.path.join(rot, rel))
+        if kandidat.startswith(rot + os.sep) and os.path.isfile(kandidat):
+            delar.append(f'{rel}:{_fil_mtime_ns(kandidat)}')
+    return hashlib.sha1('|'.join(delar).encode('utf-8')).hexdigest()[:8]
+
+
+def _versjoner_html_ressurser(html_tekst, versjon, public_dir=None):
+    """Legg ?v=<versjon> på uversjonerte lokale <script src> og <link href>.
+
+    For style.css legg me òg på &amp;h=<mtime-hash> når fila finst på disk,
+    slik at nettlesaren aldri vert sitjande fast på gammal immutable CSS når
+    ein CSS-fil blir endra utan å auka appversjonen.
+    """
     if not versjon:
         return html_tekst
-    return _HTML_LOCAL_ASSET_RE.sub(rf'\1\2?v={versjon}\3', html_tekst)
+    css_hash = _style_css_mtime_hash(public_dir)
+
+    def _erstatt(match):
+        prefix, sti, quote = match.group(1), match.group(2), match.group(3)
+        if css_hash and (sti.endswith('/style.css') or sti == 'style.css' or sti == './style.css'):
+            return f'{prefix}{sti}?v={versjon}&amp;h={css_hash}{quote}'
+        return f'{prefix}{sti}?v={versjon}{quote}'
+
+    return _HTML_LOCAL_ASSET_RE.sub(_erstatt, html_tekst)
 
 
 def _versjoner_style_css(css_tekst, versjon):
@@ -412,7 +445,7 @@ def _injiser_i18n_importmap(html_tekst, public_dir=None):
     """Set inn importmap i <head> og versjoner lokale script/link-ressursar."""
     versjon = _les_app_versjon(public_dir)
     if versjon:
-        html_tekst = _versjoner_html_ressurser(html_tekst, versjon)
+        html_tekst = _versjoner_html_ressurser(html_tekst, versjon, public_dir)
     if _IMPORTMAP_SCRIPT_RE.search(html_tekst):
         return html_tekst
     tag = _bygg_i18n_importmap_tag(public_dir)

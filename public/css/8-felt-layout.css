@@ -2703,7 +2703,7 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 700;
   line-height: 1.05;
   letter-spacing: 0.01em;
@@ -2745,7 +2745,7 @@ body.layout-tommel.page-report[data-hand="left"] .felt-thumb-col {
 }
 
 .felt-side-rail:has(#felt-btn-unknown:not([hidden])) .felt-extra-title {
-  font-size: 16px;
+  font-size: 14px;
 }
 
 .felt-side-rail:has(#felt-btn-unknown:not([hidden])) .felt-extra-sub {
@@ -4184,7 +4184,7 @@ body.layout-tommel.page-report[data-hand="left"] .felt-bottom-nav > :nth-child(4
   cursor: pointer;
   /* !important slår den globale regelen for button (16px !important)
      i 7-page-specific.css, så alle fire faner får lik storleik. */
-  font-size: 10.5px !important;
+  font-size: 11.5px !important;
   font-weight: 500;
   padding: 0 2px;
   position: relative;

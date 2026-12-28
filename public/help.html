@@ -499,9 +499,33 @@
         vertical-align: -6px;
         margin: 0 1px;
       }
+      .glyph-round {
+        border-radius: 50%;
+      }
       .glyph svg {
         width: 15px;
         height: 15px;
+      }
+      .glyph-ios-add {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2px 10px;
+        border-radius: 999px;
+        background: #3b82f6;
+        color: #ffffff;
+        font-size: 0.8em;
+        font-weight: 600;
+        line-height: 1.3;
+        letter-spacing: -0.01em;
+        vertical-align: 0;
+        margin: 0 2px;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 1px 2px rgba(0, 0, 0, 0.28);
+        white-space: nowrap;
+      }
+      body.theme-light .glyph-ios-add {
+        background: #2563eb;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 1px 2px rgba(37, 99, 235, 0.25);
       }
       body.theme-light .install-card {
         background: #f8fafc;
@@ -885,22 +909,66 @@
             <span class="toc-hint">Trykk for å hoppe til emne</span>
           </div>
           <ol class="toc-list">
-            <li><a href="#kom-i-gang"><span class="toc-num" aria-hidden="true">1.</span><span class="toc-ic" aria-hidden="true">🚀</span><span class="toc-label">Kom i gang</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
-            <li><a href="#ikoner"><span class="toc-num" aria-hidden="true">2.</span><span class="toc-ic" aria-hidden="true">🔎</span><span class="toc-label">Ikonene</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
-            <li><a href="#kart"><span class="toc-num" aria-hidden="true">3.</span><span class="toc-ic" aria-hidden="true">🗺️</span><span class="toc-label">Kart &amp; lokasjoner</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
-            <li><a href="#registrere"><span class="toc-num" aria-hidden="true">4.</span><span class="toc-ic" aria-hidden="true">✓</span><span class="toc-label">Registrere</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
-            <li><a href="#sende"><span class="toc-num" aria-hidden="true">5.</span><span class="toc-ic" aria-hidden="true">📤</span><span class="toc-label">Sende til AO</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
-            <li><a href="#tidligere-sendt"><span class="toc-num" aria-hidden="true">6.</span><span class="toc-ic" aria-hidden="true">✏️</span><span class="toc-label">Tidligere sendt</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
-            <li><a href="#dele"><span class="toc-num" aria-hidden="true">7.</span><span class="toc-ic" aria-hidden="true">🔗</span><span class="toc-label">Del med venner</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
-            <li><a href="#arbeidsliste-overforing"><span class="toc-num" aria-hidden="true">8.</span><span class="toc-ic" aria-hidden="true">📲</span><span class="toc-label">Annen enhet</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
-            <li><a href="#fellestur"><span class="toc-num" aria-hidden="true">9.</span><span class="toc-ic" aria-hidden="true"><svg class="ic-inline" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg></span><span class="toc-label">Fellestur</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
-            <li><a href="#profil"><span class="toc-num" aria-hidden="true">10.</span><span class="toc-ic" aria-hidden="true"><svg class="ic-inline" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg></span><span class="toc-label">AO-konto</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
-            <li><a href="#artsobservasjoner"><span class="toc-num" aria-hidden="true">11.</span><span class="toc-ic" aria-hidden="true">📨</span><span class="toc-label">Artsobservasjoner</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
-            <li><a href="#innstillinger"><span class="toc-num" aria-hidden="true">12.</span><span class="toc-ic" aria-hidden="true"><svg class="ic-inline" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span><span class="toc-label">Innstillinger</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
-            <li><a href="#installer"><span class="toc-num" aria-hidden="true">13.</span><span class="toc-ic" aria-hidden="true">📱</span><span class="toc-label">Installer app</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#installer"><span class="toc-num" aria-hidden="true">1.</span><span class="toc-ic" aria-hidden="true">📱</span><span class="toc-label">Installer app</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#kom-i-gang"><span class="toc-num" aria-hidden="true">2.</span><span class="toc-ic" aria-hidden="true">🚀</span><span class="toc-label">Kom i gang</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#ikoner"><span class="toc-num" aria-hidden="true">3.</span><span class="toc-ic" aria-hidden="true">🔎</span><span class="toc-label">Ikonene</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#kart"><span class="toc-num" aria-hidden="true">4.</span><span class="toc-ic" aria-hidden="true">🗺️</span><span class="toc-label">Kart &amp; lokasjoner</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#registrere"><span class="toc-num" aria-hidden="true">5.</span><span class="toc-ic" aria-hidden="true">✓</span><span class="toc-label">Registrere</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#sende"><span class="toc-num" aria-hidden="true">6.</span><span class="toc-ic" aria-hidden="true">📤</span><span class="toc-label">Sende til AO</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#tidligere-sendt"><span class="toc-num" aria-hidden="true">7.</span><span class="toc-ic" aria-hidden="true">✏️</span><span class="toc-label">Tidligere sendt</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#dele"><span class="toc-num" aria-hidden="true">8.</span><span class="toc-ic" aria-hidden="true">🔗</span><span class="toc-label">Del med venner</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#arbeidsliste-overforing"><span class="toc-num" aria-hidden="true">9.</span><span class="toc-ic" aria-hidden="true">📲</span><span class="toc-label">Annen enhet</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#fellestur"><span class="toc-num" aria-hidden="true">10.</span><span class="toc-ic" aria-hidden="true"><svg class="ic-inline" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg></span><span class="toc-label">Fellestur</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#profil"><span class="toc-num" aria-hidden="true">11.</span><span class="toc-ic" aria-hidden="true"><svg class="ic-inline" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg></span><span class="toc-label">AO-konto</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#artsobservasjoner"><span class="toc-num" aria-hidden="true">12.</span><span class="toc-ic" aria-hidden="true">📨</span><span class="toc-label">Artsobservasjoner</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#innstillinger"><span class="toc-num" aria-hidden="true">13.</span><span class="toc-ic" aria-hidden="true"><svg class="ic-inline" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span><span class="toc-label">Innstillinger</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
             <li><a href="#feilsoking"><span class="toc-num" aria-hidden="true">14.</span><span class="toc-ic" aria-hidden="true">🩹</span><span class="toc-label">Feilsøking</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
           </ol>
         </nav>
+
+        <h2 id="installer">📱 Installer appen på mobilen</h2>
+        <p><strong>De aller fleste bør «installere» appen.</strong> Det tar ti sekunder og gir en langt bedre opplevelse i felt:</p>
+        <ul>
+          <li><strong>Fullskjerm</strong> uten nettleserlinje – mer plass til observasjonslista.</li>
+          <li><strong>Fungerer offline</strong> – også der du ikke har dekning.</li>
+          <li><strong>Raskere oppstart</strong> og et eget ikon på hjem-skjermen, akkurat som en vanlig app.</li>
+        </ul>
+        <p style="color:var(--muted);font-size:0.85rem;">Det installeres ikke noe fra App Store / Google Play – appen legges bare som en snarvei på hjem-skjermen.</p>
+
+        <div class="install-card">
+          <div class="install-head">🍎 iPhone og iPad (Safari)</div>
+          <ol>
+            <li>Trykk på <strong>Del</strong>-knappen
+              <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg></span>
+              (firkant med pil opp, nederst eller øverst i Safari).</li>
+            <li>I nyere versjoner av Safari: trykk på <strong>«Vis mer»</strong>
+              <span class="glyph glyph-round" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
+              (rund knapp med pil ned).</li>
+            <li>Bla ned og velg <strong>«Legg til på Hjem-skjerm»</strong>.</li>
+            <li>Trykk <span class="glyph-ios-add">Legg til</span> øverst til høyre.</li>
+          </ol>
+        </div>
+
+        <div class="install-card">
+          <div class="install-head">🤖 Android (Chrome)</div>
+          <ol>
+            <li>Trykk på <strong>menyen</strong>
+              <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></span>
+              (tre prikker øverst eller neders til høyre).</li>
+            <li>Velg <strong>«Legg til på startskjermen»</strong> eller <strong>«Installer app»</strong>.</li>
+            <li>Bekreft med <strong>«Legg til»</strong>.</li>
+          </ol>
+        </div>
+
+        <h3>Offline-støtte</h3>
+        <p>Appen fungerer uten nettforbindelse. Du kan laste ned kartfliser og lokaliteter på forhånd via <a href="#offline-omrade" style="color:var(--accent);text-decoration:none;">Offline-område</a> på fullskjermkartet. Observasjoner lagres lokalt uansett.</p>
+
+        <h3>Lagring av data</h3>
+        <ul>
+          <li>Observasjonene lagres i <strong>nettleseren din</strong> og forsvinner ikke ved refresh.</li>
+          <li>De synkroniseres <strong>ikke</strong> mellom enheter eller nettlesere.</li>
+          <li>Hvis du sletter nettleserdata eller bruker privat modus, mistes observasjoner og innstillinger. Ta sikkerhetskopi for trygghet under <a href="#innstillinger" style="color:var(--accent);text-decoration:none;">Innstillinger → Offline-data og sikkerhetskopi</a> – både <strong>Last ned sikkerhetskopi</strong> (for observasjonene) og <strong>Last ned innstillinger</strong> (for oppsettet ditt).</li>
+        </ul>
 
         <h2 id="kom-i-gang">🚀 Kom i gang på et halvt minutt</h2>
         <p>Fire steg fra tom skjerm til en publisert observasjon:</p>
@@ -1279,47 +1347,6 @@
         <h3>Nyhetsmeldinger</h3>
         <p>Når du åpner appen, vises korte meldinger om nye funksjoner. Har du vært borte en stund, ser du alle de nye samlet. Hver melding vises bare én gang, og aldri for helt nye brukere.</p>
 
-        <h2 id="installer">📱 Installer appen på mobilen</h2>
-        <p><strong>De aller fleste bør «installere» appen.</strong> Det tar ti sekunder og gir en langt bedre opplevelse i felt:</p>
-        <ul>
-          <li><strong>Fullskjerm</strong> uten nettleserlinje – mer plass til observasjonslista.</li>
-          <li><strong>Fungerer offline</strong> – også der du ikke har dekning.</li>
-          <li><strong>Raskere oppstart</strong> og et eget ikon på hjem-skjermen, akkurat som en vanlig app.</li>
-        </ul>
-        <p style="color:var(--muted);font-size:0.85rem;">Det installeres ikke noe fra App Store / Google Play – appen legges bare som en snarvei på hjem-skjermen.</p>
-
-        <div class="install-card">
-          <div class="install-head">🍎 iPhone og iPad (Safari)</div>
-          <ol>
-            <li>Trykk på <strong>Del</strong>-knappen
-              <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg></span>
-              (firkant med pil opp, nederst eller øverst i Safari).</li>
-            <li>Bla ned og velg <strong>«Legg til på Hjem-skjerm»</strong>.</li>
-            <li>Trykk <strong>«Legg til»</strong> øverst til høyre.</li>
-          </ol>
-        </div>
-
-        <div class="install-card">
-          <div class="install-head">🤖 Android (Chrome)</div>
-          <ol>
-            <li>Trykk på <strong>menyen</strong>
-              <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></span>
-              (tre prikker øverst til høyre).</li>
-            <li>Velg <strong>«Legg til på startskjermen»</strong> eller <strong>«Installer app»</strong>.</li>
-            <li>Bekreft med <strong>«Legg til»</strong>.</li>
-          </ol>
-        </div>
-
-        <h3>Offline-støtte</h3>
-        <p>Appen fungerer uten nettforbindelse. Du kan laste ned kartfliser og lokaliteter på forhånd via <a href="#offline-omrade" style="color:var(--accent);text-decoration:none;">Offline-område</a> på fullskjermkartet. Observasjoner lagres lokalt uansett.</p>
-
-        <h3>Lagring av data</h3>
-        <ul>
-          <li>Observasjonene lagres i <strong>nettleseren din</strong> og forsvinner ikke ved refresh.</li>
-          <li>De synkroniseres <strong>ikke</strong> mellom enheter eller nettlesere.</li>
-          <li>Hvis du sletter nettleserdata eller bruker privat modus, mistes observasjoner og innstillinger. Ta sikkerhetskopi for trygghet under <a href="#innstillinger" style="color:var(--accent);text-decoration:none;">Innstillinger → Offline-data og sikkerhetskopi</a> – både <strong>Last ned sikkerhetskopi</strong> (for observasjonene) og <strong>Last ned innstillinger</strong> (for oppsettet ditt).</li>
-        </ul>
-
         <h2 id="feilsoking">🩹 Feilsøking</h2>
 
         <h3>Posisjon ikke tilgjengelig</h3>
@@ -1377,22 +1404,66 @@
             <span class="toc-hint">Trykk for å hoppa til emne</span>
           </div>
           <ol class="toc-list">
-            <li><a href="#kom-i-gang"><span class="toc-num" aria-hidden="true">1.</span><span class="toc-ic" aria-hidden="true">🚀</span><span class="toc-label">Kom i gang</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
-            <li><a href="#ikoner"><span class="toc-num" aria-hidden="true">2.</span><span class="toc-ic" aria-hidden="true">🔎</span><span class="toc-label">Ikona</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
-            <li><a href="#kart"><span class="toc-num" aria-hidden="true">3.</span><span class="toc-ic" aria-hidden="true">🗺️</span><span class="toc-label">Kart &amp; lokalitetar</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
-            <li><a href="#registrere"><span class="toc-num" aria-hidden="true">4.</span><span class="toc-ic" aria-hidden="true">✓</span><span class="toc-label">Registrering</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
-            <li><a href="#sende"><span class="toc-num" aria-hidden="true">5.</span><span class="toc-ic" aria-hidden="true">📤</span><span class="toc-label">Senda til AO</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
-            <li><a href="#tidligere-sendt"><span class="toc-num" aria-hidden="true">6.</span><span class="toc-ic" aria-hidden="true">✏️</span><span class="toc-label">Tidlegare sende</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
-            <li><a href="#dele"><span class="toc-num" aria-hidden="true">7.</span><span class="toc-ic" aria-hidden="true">🔗</span><span class="toc-label">Del med vener</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
-            <li><a href="#arbeidsliste-overforing"><span class="toc-num" aria-hidden="true">8.</span><span class="toc-ic" aria-hidden="true">📲</span><span class="toc-label">Anna eining</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
-            <li><a href="#fellestur"><span class="toc-num" aria-hidden="true">9.</span><span class="toc-ic" aria-hidden="true"><svg class="ic-inline" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg></span><span class="toc-label">Fellestur</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
-            <li><a href="#profil"><span class="toc-num" aria-hidden="true">10.</span><span class="toc-ic" aria-hidden="true"><svg class="ic-inline" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg></span><span class="toc-label">AO-konto</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
-            <li><a href="#artsobservasjoner"><span class="toc-num" aria-hidden="true">11.</span><span class="toc-ic" aria-hidden="true">📨</span><span class="toc-label">Artsobservasjoner</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
-            <li><a href="#innstillinger"><span class="toc-num" aria-hidden="true">12.</span><span class="toc-ic" aria-hidden="true"><svg class="ic-inline" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span><span class="toc-label">Innstillingar</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
-            <li><a href="#installer"><span class="toc-num" aria-hidden="true">13.</span><span class="toc-ic" aria-hidden="true">📱</span><span class="toc-label">Installer app</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#installer"><span class="toc-num" aria-hidden="true">1.</span><span class="toc-ic" aria-hidden="true">📱</span><span class="toc-label">Installer app</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#kom-i-gang"><span class="toc-num" aria-hidden="true">2.</span><span class="toc-ic" aria-hidden="true">🚀</span><span class="toc-label">Kom i gang</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#ikoner"><span class="toc-num" aria-hidden="true">3.</span><span class="toc-ic" aria-hidden="true">🔎</span><span class="toc-label">Ikona</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#kart"><span class="toc-num" aria-hidden="true">4.</span><span class="toc-ic" aria-hidden="true">🗺️</span><span class="toc-label">Kart &amp; lokalitetar</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#registrere"><span class="toc-num" aria-hidden="true">5.</span><span class="toc-ic" aria-hidden="true">✓</span><span class="toc-label">Registrering</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#sende"><span class="toc-num" aria-hidden="true">6.</span><span class="toc-ic" aria-hidden="true">📤</span><span class="toc-label">Senda til AO</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#tidligere-sendt"><span class="toc-num" aria-hidden="true">7.</span><span class="toc-ic" aria-hidden="true">✏️</span><span class="toc-label">Tidlegare sende</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#dele"><span class="toc-num" aria-hidden="true">8.</span><span class="toc-ic" aria-hidden="true">🔗</span><span class="toc-label">Del med vener</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#arbeidsliste-overforing"><span class="toc-num" aria-hidden="true">9.</span><span class="toc-ic" aria-hidden="true">📲</span><span class="toc-label">Anna eining</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#fellestur"><span class="toc-num" aria-hidden="true">10.</span><span class="toc-ic" aria-hidden="true"><svg class="ic-inline" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg></span><span class="toc-label">Fellestur</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#profil"><span class="toc-num" aria-hidden="true">11.</span><span class="toc-ic" aria-hidden="true"><svg class="ic-inline" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg></span><span class="toc-label">AO-konto</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#artsobservasjoner"><span class="toc-num" aria-hidden="true">12.</span><span class="toc-ic" aria-hidden="true">📨</span><span class="toc-label">Artsobservasjoner</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#innstillinger"><span class="toc-num" aria-hidden="true">13.</span><span class="toc-ic" aria-hidden="true"><svg class="ic-inline" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span><span class="toc-label">Innstillingar</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
             <li><a href="#feilsoking"><span class="toc-num" aria-hidden="true">14.</span><span class="toc-ic" aria-hidden="true">🩹</span><span class="toc-label">Feilsøking</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
           </ol>
         </nav>
+
+        <h2 id="installer">📱 Installer appen på mobilen</h2>
+        <p><strong>Dei aller fleste bør «installera» appen.</strong> Det tek ti sekund og gjev ei langt betre oppleving i felt:</p>
+        <ul>
+          <li><strong>Fullskjerm</strong> utan nettlesarlinje – meir plass til observasjonslista.</li>
+          <li><strong>Verkar offline</strong> – òg der du ikkje har dekning.</li>
+          <li><strong>Raskare oppstart</strong> og eit eige ikon på heimskjermen, akkurat som ein vanleg app.</li>
+        </ul>
+        <p style="color:var(--muted);font-size:0.85rem;">Det vert ikkje installert noko frå App Store / Google Play – appen vert berre lagd som ein snarveg på heimskjermen.</p>
+
+        <div class="install-card">
+          <div class="install-head">🍎 iPhone og iPad (Safari)</div>
+          <ol>
+            <li>Trykk på <strong>Del</strong>-knappen
+              <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg></span>
+              (firkant med pil opp, nedst eller øvst i Safari).</li>
+            <li>I nyare versjonar av Safari: trykk på <strong>«Vis mer»</strong>
+              <span class="glyph glyph-round" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
+              (rund knapp med pil ned).</li>
+            <li>Bla ned og vel <strong>«Legg til på Hjem-skjerm»</strong>.</li>
+            <li>Trykk <span class="glyph-ios-add">Legg til</span> øvst til høgre.</li>
+          </ol>
+        </div>
+
+        <div class="install-card">
+          <div class="install-head">🤖 Android (Chrome)</div>
+          <ol>
+            <li>Trykk på <strong>menyen</strong>
+              <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></span>
+              (tre prikkar øvst eller nedst til høgre).</li>
+            <li>Vel <strong>«Legg til på startskjermen»</strong> eller <strong>«Installer app»</strong>.</li>
+            <li>Stadfest med <strong>«Legg til»</strong>.</li>
+          </ol>
+        </div>
+
+        <h3>Offline-støtte</h3>
+        <p>Appen verkar utan nettsamband. Du kan lasta ned kartfliser og lokalitetar på førehand via <a href="#offline-omrade" style="color:var(--accent);text-decoration:none;">Offline-område</a> på fullskjermkartet. Observasjonar vert lagra lokalt uansett.</p>
+
+        <h3>Lagring av data</h3>
+        <ul>
+          <li>Observasjonane vert lagra i <strong>nettlesaren din</strong> og forsvinn ikkje ved oppfrisking.</li>
+          <li>Dei vert <strong>ikkje</strong> synkroniserte mellom einingar eller nettlesarar.</li>
+          <li>Om du slettar nettlesardata eller brukar privat modus, vert observasjonar og innstillingar tapte. Ta tryggingskopi for tryggleik under <a href="#innstillinger" style="color:var(--accent);text-decoration:none;">Innstillingar → Offline-data og sikkerheitskopi</a> – både <strong>Last ned tryggingskopi</strong> (for observasjonane) og <strong>Last ned innstillingar</strong> (for oppsettet ditt).</li>
+        </ul>
 
         <h2 id="kom-i-gang">🚀 Kom i gang på eit halvt minutt</h2>
         <p>Fire steg frå tom skjerm til ein publisert observasjon:</p>
@@ -1771,47 +1842,6 @@
         <h3>Nyheitsmeldingar</h3>
         <p>Når du opnar appen, vert det vist korte meldingar om nye funksjonar. Har du vore borte ei stund, ser du alle dei nye samla. Kvar melding vert berre vist éin gong, og aldri for heilt nye brukarar.</p>
 
-        <h2 id="installer">📱 Installer appen på mobilen</h2>
-        <p><strong>Dei aller fleste bør «installera» appen.</strong> Det tek ti sekund og gjev ei langt betre oppleving i felt:</p>
-        <ul>
-          <li><strong>Fullskjerm</strong> utan nettlesarlinje – meir plass til observasjonslista.</li>
-          <li><strong>Verkar offline</strong> – òg der du ikkje har dekning.</li>
-          <li><strong>Raskare oppstart</strong> og eit eige ikon på heimskjermen, akkurat som ein vanleg app.</li>
-        </ul>
-        <p style="color:var(--muted);font-size:0.85rem;">Det vert ikkje installert noko frå App Store / Google Play – appen vert berre lagd som ein snarveg på heimskjermen.</p>
-
-        <div class="install-card">
-          <div class="install-head">🍎 iPhone og iPad (Safari)</div>
-          <ol>
-            <li>Trykk på <strong>Del</strong>-knappen
-              <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg></span>
-              (firkant med pil opp, nedst eller øvst i Safari).</li>
-            <li>Bla ned og vel <strong>«Legg til på Heim-skjerm»</strong>.</li>
-            <li>Trykk <strong>«Legg til»</strong> øvst til høgre.</li>
-          </ol>
-        </div>
-
-        <div class="install-card">
-          <div class="install-head">🤖 Android (Chrome)</div>
-          <ol>
-            <li>Trykk på <strong>menyen</strong>
-              <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></span>
-              (tre prikkar øvst til høgre).</li>
-            <li>Vel <strong>«Legg til på startskjermen»</strong> eller <strong>«Installer app»</strong>.</li>
-            <li>Stadfest med <strong>«Legg til»</strong>.</li>
-          </ol>
-        </div>
-
-        <h3>Offline-støtte</h3>
-        <p>Appen verkar utan nettsamband. Du kan lasta ned kartfliser og lokalitetar på førehand via <a href="#offline-omrade" style="color:var(--accent);text-decoration:none;">Offline-område</a> på fullskjermkartet. Observasjonar vert lagra lokalt uansett.</p>
-
-        <h3>Lagring av data</h3>
-        <ul>
-          <li>Observasjonane vert lagra i <strong>nettlesaren din</strong> og forsvinn ikkje ved oppfrisking.</li>
-          <li>Dei vert <strong>ikkje</strong> synkroniserte mellom einingar eller nettlesarar.</li>
-          <li>Om du slettar nettlesardata eller brukar privat modus, vert observasjonar og innstillingar tapte. Ta tryggingskopi for tryggleik under <a href="#innstillinger" style="color:var(--accent);text-decoration:none;">Innstillingar → Offline-data og sikkerheitskopi</a> – både <strong>Last ned tryggingskopi</strong> (for observasjonane) og <strong>Last ned innstillingar</strong> (for oppsettet ditt).</li>
-        </ul>
-
         <h2 id="feilsoking">🩹 Feilsøking</h2>
 
         <h3>Posisjon ikkje tilgjengeleg</h3>
@@ -1828,16 +1858,524 @@
         <p style="font-size: 0.88rem; margin-top: 12px;">Kontakt: <span data-contact-mail="1" data-mail-style="color: var(--accent); text-decoration: none;">e-post (krev JavaScript)</span></p>
         <p class="vipps-line"><span>Støtt Kryss: Spander ein kaffi via Vipps <strong>99439149</strong></span><button type="button" class="vipps-copy-btn" data-vipps-copy="99439149">Kopier Vipps-nr.</button><span class="vipps-copy-status" role="status" aria-live="polite"></span></p>
     </template>
+    <template id="help-card-en">
+        <header>
+          <div class="title">
+            <span>📖</span>
+            <span>Help</span>
+          </div>
+          <a href="/" class="back-link">
+            <span>&#8592;</span>
+            <span>Back</span>
+          </a>
+        </header>
+
+        <div class="help-logo-wrap">
+          <img src="/img/kryss-vipe-farge.png" alt="Kryss – Lapwing" class="help-logo">
+        </div>
+
+        <p style="font-size:1.05em; margin-bottom:16px;">
+          A fast, one-handed field notebook for all species groups reportable on Artsobservasjoner. Record <strong>species, count, sex, age and activity</strong> in seconds using thumb mode, a built-in Norwegian keyboard and offline maps and voice search, and submit your observations straight to artsobservasjoner.no.
+        </p>
+
+        <div class="note">
+          <strong>Privacy:</strong> All observations are stored only in your browser. Nothing is sent to a server until you choose to publish.
+        </div>
+
+        <div class="tip">
+          <strong>🔔 Want to know when something new arrives?</strong> Turn on
+          <a href="/varsler.html">notifications</a> (under <svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Menu → Notifications) to receive an alert on your phone for major app updates.
+          On iPhone, the app must first be added to your Home Screen (see <a href="#installer">Install app</a>).
+        </div>
+
+        <!-- Jump-to navigation -->
+        <nav class="toc" aria-labelledby="toc-heading-en">
+          <div class="toc-head">
+            <span class="toc-title" id="toc-heading-en">Contents</span>
+            <span class="toc-hint">Tap to jump to a topic</span>
+          </div>
+          <ol class="toc-list">
+            <li><a href="#installer"><span class="toc-num" aria-hidden="true">1.</span><span class="toc-ic" aria-hidden="true">📱</span><span class="toc-label">Install app</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#kom-i-gang"><span class="toc-num" aria-hidden="true">2.</span><span class="toc-ic" aria-hidden="true">🚀</span><span class="toc-label">Get started</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#ikoner"><span class="toc-num" aria-hidden="true">3.</span><span class="toc-ic" aria-hidden="true">🔎</span><span class="toc-label">Icons &amp; menu</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#kart"><span class="toc-num" aria-hidden="true">4.</span><span class="toc-ic" aria-hidden="true">🗺️</span><span class="toc-label">Map &amp; sites</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#registrere"><span class="toc-num" aria-hidden="true">5.</span><span class="toc-ic" aria-hidden="true">✓</span><span class="toc-label">Recording</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#sende"><span class="toc-num" aria-hidden="true">6.</span><span class="toc-ic" aria-hidden="true">📤</span><span class="toc-label">Submit to AO</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#tidligere-sendt"><span class="toc-num" aria-hidden="true">7.</span><span class="toc-ic" aria-hidden="true">✏️</span><span class="toc-label">Submitted observations</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#dele"><span class="toc-num" aria-hidden="true">8.</span><span class="toc-ic" aria-hidden="true">🔗</span><span class="toc-label">Share with friends</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#arbeidsliste-overforing"><span class="toc-num" aria-hidden="true">9.</span><span class="toc-ic" aria-hidden="true">📲</span><span class="toc-label">Another device</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#fellestur"><span class="toc-num" aria-hidden="true">10.</span><span class="toc-ic" aria-hidden="true"><svg class="ic-inline" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg></span><span class="toc-label">Shared trip</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#profil"><span class="toc-num" aria-hidden="true">11.</span><span class="toc-ic" aria-hidden="true"><svg class="ic-inline" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg></span><span class="toc-label">AO account</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#artsobservasjoner"><span class="toc-num" aria-hidden="true">12.</span><span class="toc-ic" aria-hidden="true">📨</span><span class="toc-label">Artsobservasjoner</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#innstillinger"><span class="toc-num" aria-hidden="true">13.</span><span class="toc-ic" aria-hidden="true"><svg class="ic-inline" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span><span class="toc-label">Settings</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+            <li><a href="#feilsoking"><span class="toc-num" aria-hidden="true">14.</span><span class="toc-ic" aria-hidden="true">🩹</span><span class="toc-label">Troubleshooting</span><span class="toc-arrow" aria-hidden="true">↓</span></a></li>
+          </ol>
+        </nav>
+
+        <h2 id="installer">📱 Install the app on your phone</h2>
+        <p><strong>Most users should “install” the app.</strong> It takes ten seconds and gives you a much better experience in the field:</p>
+        <ul>
+          <li><strong>Full screen</strong> without browser bars – more room for your observation list.</li>
+          <li><strong>Works offline</strong> – even where you have no mobile signal.</li>
+          <li><strong>Faster launch</strong> and its own icon on your Home Screen, just like a regular app.</li>
+        </ul>
+        <p style="color:var(--muted);font-size:0.85rem;">Nothing is installed from the App Store or Google Play – the app is simply added as a shortcut on your Home Screen.</p>
+
+        <div class="install-card">
+          <div class="install-head">🍎 iPhone and iPad (Safari)</div>
+          <ol>
+            <li>Tap the <strong>Share</strong> button
+              <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg></span>
+              (square with an arrow pointing up, at the bottom or top of Safari).</li>
+            <li>In newer versions of Safari: tap <strong>“Show more”</strong>
+              <span class="glyph glyph-round" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
+              (round button with a downward arrow).</li>
+            <li>Scroll down and choose <strong>“Add to Home Screen”</strong>.</li>
+            <li>Tap <span class="glyph-ios-add">Add</span> in the top right corner.</li>
+          </ol>
+        </div>
+
+        <div class="install-card">
+          <div class="install-head">🤖 Android (Chrome)</div>
+          <ol>
+            <li>Tap the <strong>menu</strong>
+              <span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></span>
+              (three dots in the top or bottom right corner).</li>
+            <li>Choose <strong>“Add to Home screen”</strong> or <strong>“Install app”</strong>.</li>
+            <li>Confirm with <strong>“Add”</strong>.</li>
+          </ol>
+        </div>
+
+        <h3>Offline support</h3>
+        <p>The app works without an internet connection. You can download map tiles and sites in advance via <a href="#offline-omrade" style="color:var(--accent);text-decoration:none;">Offline area</a> on the full-screen map. Observations are always saved locally.</p>
+
+        <h3>Data storage</h3>
+        <ul>
+          <li>Your observations are stored in <strong>your browser</strong> and will not disappear when you refresh the page.</li>
+          <li>They are <strong>not</strong> synced automatically between devices or browsers.</li>
+          <li>If you clear browser data or use private browsing, observations and settings will be lost. Back up regularly under <a href="#innstillinger" style="color:var(--accent);text-decoration:none;">Settings → Offline data and backup</a> – both <strong>Download backup</strong> (for observations) and <strong>Download settings</strong> (for your setup).</li>
+        </ul>
+
+        <h2 id="kom-i-gang">🚀 Get started in half a minute</h2>
+        <p>Four steps from a blank screen to a published observation:</p>
+        <div class="quickstart">
+          <div class="qs-step">
+            <div class="qs-num">1</div>
+            <div><strong>Choose a site on the mini-map</strong><span>The mini-map at the top shows nearby sites directly – tap a point or area to select it, or tap the site name centred at the top of the map to search and adjust the radius. You can also pick the species first and the site afterwards.</span></div>
+          </div>
+          <div class="qs-step">
+            <div class="qs-num">2</div>
+            <div><strong>Search species with the thumb keyboard or microphone</strong><span>Tap the species field to open the built-in Norwegian thumb keyboard (searches from the first letter with the most common species at the bottom, with <code>ua.</code> for subspecies, adjustable width/height and a toggle for the system keyboard), or tap <strong><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></strong> for voice search (works offline).</span></div>
+          </div>
+          <div class="qs-step">
+            <div class="qs-num">3</div>
+            <div><strong>Count, sex, age and activity</strong><span>Tap a quick count button, <code>−1</code>, <code>+1</code> or <code>123</code> for any number. Tapping <code>ca.</code> adds the comment “Estimert antal” (estimated count) to the sighting. Optionally set age and sex, <strong>Details</strong> or <strong>Co-obs</strong>, then tap an activity button (or pick another from <strong>More activities</strong>) to add the observation straight to your list.</span></div>
+          </div>
+          <div class="qs-step">
+            <div class="qs-num">4</div>
+            <div><strong>Review the list and submit</strong><span>Tap <strong>List / Send</strong> in the bottom bar to review, edit or view your sightings on the map, and publish directly to Artsobservasjoner or copy CSV.</span></div>
+          </div>
+        </div>
+        <div class="tip">
+          <strong>New user?</strong> You do <em>not</em> need to sign in to record observations or use the map. Signing in with your AO account is only needed for one-tap publishing or creating your own sites. No AO account yet? <a href="https://login.artsobservasjoner.no/account/register" target="_blank" rel="noopener">Create a free account ↗</a>
+        </div>
+        <div class="note">
+          <strong>📱 Tip:</strong> On mobile, you should <a href="#installer" style="color:var(--accent);text-decoration:none;">install the app on your Home Screen</a> – it gives you full screen, offline use and faster launch. Recommended for most users.
+        </div>
+
+        <h2 id="ikoner">🔎 Icons and menu in the app</h2>
+        <p>The key controls in the bottom bar, top bar and recording area:</p>
+        <div class="icons">
+          <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg></span><div><strong>Shared trip</strong><span>Bottom bar: shared log for a group outing</span></div></div>
+          <div class="icon-item"><span class="ic ic-list-send" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></span><div><strong>List / Send</strong><span>Bottom bar: view your observation list (with sighting badge), “Show all on map” and Submit</span></div></div>
+          <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4M8 21h8"/></svg></span><div><strong>Speak</strong><span>Bottom bar: thumb shortcut for voice search – start and stop dictating a species straight from the bottom bar</span></div></div>
+          <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span><div><strong>Menu</strong><span>Bottom bar: About, Help, Tour, Notifications, AO account, Artsobservasjoner, list transfer and Settings</span></div></div>
+          <div class="icon-item"><span class="ic">H / V</span><div><strong>Thumb grip</strong><span>Top bar: quick switch between right- and left-handed mode</span></div></div>
+          <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></span><div><strong>Theme</strong><span>Top bar: moon/sun button to quickly toggle dark and light themes (customise colours under <strong>Settings → Theme picker</strong>)</span></div></div>
+          <div class="icon-item"><span class="ic">🔕</span><div><strong>Notifications</strong><span>Top bar: shows whether notifications are off (🔕) or on (🔔), and opens the notifications page</span></div></div>
+          <div class="icon-item"><span class="ic">✉️</span><div><strong>Messages from AO</strong><span>Top bar: shortcut to your AO message inbox and service notices (with unread badge)</span></div></div>
+          <div class="icon-item"><span class="ic ic-login-demo"><span class="ic-login-pill">Log in</span><span class="ic-login-circle">ES</span></span><div><strong>AO status</strong><span>Top bar: link to sign in, or a small green circle showing the signed-in user’s initials</span></div></div>
+          <div class="icon-item"><span class="ic">🦉</span><div><strong>Species group</strong><span>Top right: switch between species groups, reorder by drag and drop, or choose <strong>Customise…</strong></span></div></div>
+          <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></span><div><strong>Voice search</strong><span>In the species and place-name fields: dictate a species or site (local speech recognition, works offline)</span></div></div>
+          <div class="icon-item"><span class="ic"><span class="ic-key">ua.</span></span><div><strong>Subspecies</strong><span>In the search field: include subspecies in species search results</span></div></div>
+          <div class="icon-item"><span class="ic ic-detaljer-grid" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="2" y1="2" x2="22" y2="22"/></svg><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8.5 12.5 2.5 2.5 4.5-5.5"/></svg></span><div><strong>Details</strong><span>Left box: photo, comment, hide until date, project and extra fields (shows a count badge when filled in)</span></div></div>
+          <div class="icon-item"><span class="ic"><span class="ic-key">Medobs</span></span><div><strong>Co-obs</strong><span>Button in the main panel and 👥 in List/Edit: choose or add co-observers</span></div></div>
+          <div class="icon-item"><span class="ic"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="14" height="10.5" rx="2.5"/><path d="M7.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5"/></svg></span><div><strong>Lock &amp; ↩</strong><span>In List: close a visit (lock) or add more species to an earlier visit (↩)</span></div></div>
+        </div>
+
+        <h2 id="kart">🗺️ Map &amp; sites</h2>
+        <p>The mini-map at the top shows nearby sites directly – and the full-screen button gives you a wider view. The colour of each marker or area shows what type of site it is:</p>
+        <div class="legend">
+          <div class="legend-row"><span class="dot dot-darkgreen"></span><span><strong>Dark green</strong> <span class="lbl">– super-sites grouping several sub-sites</span></span></div>
+          <div class="legend-row"><span class="dot dot-green"></span><span><strong>Green</strong> <span class="lbl">– public sites from Artsobservasjoner</span></span></div>
+          <div class="legend-row"><span class="dot dot-yellow"></span><span><strong>Yellow</strong> <span class="lbl">– private sites</span></span></div>
+          <div class="legend-row"><span class="dot dot-red"></span><span><strong>Red dot</strong> <span class="lbl">– new site being created (turns yellow once saved)</span></span></div>
+        </div>
+        <p><strong>Polygons, circles and clusters:</strong> Coloured outlines are area sites (e.g. lakes), dashed circles show the site’s radius/accuracy, and numbered circles cluster nearby sites when you zoom out. Tap a point or area to select the site. Your own GPS position appears as a blue dot.</p>
+
+        <p><strong>Map layers and controls:</strong> On the right side of the mini-map (mirrored in left-handed mode) you can switch between OpenStreetMap, Kartverket Topo and Kartverket Greyscale, open the full-screen map, jump between your GPS position (“My location”) and the selected site, and zoom (+/−).</p>
+
+        <p><strong>Pan to browse elsewhere:</strong> Drag the map wherever you want and sites for the new area load automatically – using the search radius you already chose.</p>
+
+        <h3>Site list and search</h3>
+        <p>Tap the site name centred at the top of the mini-map to open the <strong>Site</strong> panel. At the top you see GPS status (accuracy and timestamp), and from here you can:</p>
+        <ul>
+          <li>Tap <strong>Load sites</strong> to refresh the list at your position, or <strong>Map</strong> to open the full-screen map.</li>
+          <li>Adjust <strong>Radius</strong> (slider in km) and switch <strong>Sorting</strong> between <strong>Grouped</strong> and <strong>Distance</strong> (metres from your position).</li>
+          <li>Search in the <strong>Place name</strong> field – optionally using the microphone icon on the right for voice search.</li>
+          <li>Select a site from the list (shows distance and municipality) and finish with <strong>Done</strong>.</li>
+        </ul>
+
+        <h3>Full-screen map and display options</h3>
+        <p>Open the full-screen map using the full-screen button on the mini-map or <strong>Map</strong> in the site panel. On the right side (mirrored in left-handed mode) you have the blue <strong>+</strong> (create new site), map layers, close full-screen map (inward-arrow button), GPS centring (turns red when the map is moved away from your location) and zoom (+/−). At the bottom right are the display button and <strong>📦 Offline area</strong>. The display button cycles in this order:</p>
+        <ul>
+          <li><strong>🏷️ Hide names</strong> (default) – shows points, polygons, dashed lines and names. Tap to hide names (changes to <strong>➖ Hide lines</strong>).</li>
+          <li><strong>➖ Hide lines</strong> – shows sites without names. Tap to hide dashed lines between super- and sub-sites (changes to <strong>🙈 Hide all</strong>).</li>
+          <li><strong>🙈 Hide all</strong> – hides all site layers so only the base map is visible (changes to <strong>👁️ Show all</strong>). Note that completely hidden mode is not remembered next time you open the map.</li>
+          <li><strong>👁️ Show all</strong> – shows all sites, lines and names again (changes to <strong>🏷️ Hide names</strong>).</li>
+        </ul>
+
+        <div class="tip">
+          <strong>Why private sites?</strong> Private sites are your own sites that you own and control in Artsobservasjoner. If you report species from groups other than 🦉Birds, those observations <strong>must</strong> be placed on a private site. Private sites are also useful in areas with few public sites. Your own private sites always appear on the map, while other people’s private sites are hidden by default (can be enabled under <strong>Settings</strong>).
+        </div>
+
+        <h3>Create a new site</h3>
+        <p>Missing a site? When you are signed in to AO (<strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Menu → AO account</strong>), create a new private site from the <strong>full-screen map</strong>:</p>
+        <ol>
+          <li>Tap the blue <strong>+</strong> button on the right (mirrored in left-handed mode).</li>
+          <li>Tap the map where the site should be placed to drop a red marker (<strong>Cancel</strong> closes without saving).</li>
+          <li>Enter a <strong>Name</strong> – or pick one of the suggestions under <strong>Nearby place names</strong> (from Kartverket) – and choose <strong>Accuracy</strong> (<code>25–500 m</code> or <strong>Point observation</strong>, default <code>50 m</code>).</li>
+          <li>Tap <strong>Create</strong>. The site immediately appears as a yellow dot in the app (labelled <em>Private</em>), and the app confirms that it is created in AO on your first submission.</li>
+        </ol>
+
+        <h3 id="offline-omrade">📦 Offline area</h3>
+        <p>Heading somewhere with poor coverage? Download both map tiles and sites in advance from the full-screen map (max <strong>250 km²</strong> per area, max side <strong>50 km</strong>):</p>
+        <ol>
+          <li>Tap <strong>📦 Offline area</strong> in the bottom right corner of the full-screen map.</li>
+          <li>Move and resize the blue frame by dragging its centre or corners.</li>
+          <li>Tap <strong>Download area</strong>. The app downloads Kartverket Topo at zoom levels <strong>12 and 15</strong> together with the sites inside the area, shows progress along the way (downloaded items) and displays a summary of saved public sites, private sites and map tiles.</li>
+          <li>Tap the <strong>list button</strong> next to <strong>Close area selection</strong> to open <strong>Downloaded areas</strong>, where you can view saved areas (approximate site count and size in km) and delete them with the bin icon.</li>
+        </ol>
+
+        <h2 id="registrere">✓ Recording observations</h2>
+
+        <h3>Field mode, backfill mode and network</h3>
+        <p>Switch recording mode or network mode in the split capsule at the top:</p>
+        <div class="help-mode-demo" aria-label="Example mode and network capsule: Field / Hybrid">
+          <span class="help-mode-capsule"><span class="help-mode-pill">Field <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5h14"/><path d="M13.5 4.5 17.5 8.5 13.5 12.5"/><path d="M21 15.5H7"/><path d="M10.5 11.5 6.5 15.5 10.5 19.5"/></svg></span><span class="help-net-pill">Hybrid</span></span>
+        </div>
+        <ul>
+          <li><strong class="mode-felt-txt">Field (green)</strong> – for live recording in the field. The time is set automatically to “now”.</li>
+          <li><strong class="mode-etter-txt">Backfill (yellow/orange)</strong> – for entering observations from earlier times. The section below species search switches so you can choose a date and optional start/end times.</li>
+          <li><strong>Hybrid / Offline / Online</strong> – tap to cycle between modes (starts in <strong>Hybrid</strong>):
+            <ul>
+              <li><strong>Online</strong> – always fetches fresh data from the web (e.g. sites and map tiles).</li>
+              <li><strong>Hybrid</strong> (default) – only fetches what is missing from the web, otherwise uses local data.</li>
+              <li><strong>Offline</strong> – prevents the app from using the internet (mobile data and Wi-Fi).</li>
+            </ul>
+          </li>
+        </ul>
+        <p>In backfill mode you can search for place names with autocomplete directly from AO.</p>
+
+        <h3>Species groups in the top bar</h3>
+        <p>Tap the species-group icon at the top right (e.g. <strong>🦉</strong>) to choose among all species groups reportable on Artsobservasjoner.</p>
+        <ul>
+          <li><strong>Reorder:</strong> Press and hold a species group in the menu, then drag and drop to sort them as you like.</li>
+          <li><strong>Customise…</strong> (bottom of the menu): Enable <strong>Multi-select in search</strong> (shows checkboxes in the menu so you can search across several groups at once – picking a species from another group automatically switches the active group, form and map view) and choose which groups are shown in the menu. At least one species group must always remain visible.</li>
+        </ul>
+
+        <h3>Thumb keyboard and voice search</h3>
+        <p>When you tap the species field, the built-in Norwegian thumb keyboard opens at the bottom (including Æ, Ø, Å). In the toolbar along the top of the keyboard you can drag the handle at top left to adjust shape and size, use <strong>B −/+</strong> (width) and <strong>H −/+</strong> (height), or switch to your regular system keyboard with the keyboard button. Tap <strong>Close</strong>, <strong>Next/Close</strong> (or <strong>⌄</strong> next to the search field) to close it. The thumb keyboard can also be disabled in settings.</p>
+        <p>Species search matches from the <strong>first letter</strong>, showing results just above the search field with the most common species (most reports on AO) at the bottom closest to your thumb, and rarer species further up.</p>
+        <p>Tap <strong><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></strong> in the search field (or <strong>Speak</strong> in the bottom bar) to dictate a species name – recognition runs locally on your device and works even without mobile coverage.</p>
+
+        <h3>Count</h3>
+        <p>The default count is <code>1</code>. In the <strong>Count</strong> box you can tap <code>2</code>, <code>3</code>, <code>4</code> or <code>5</code> directly, adjust with <code>−1</code> and <code>+1</code>, or mark as approximate with <code>ca.</code>. For larger numbers tap <code>123</code> (or the number in the top right corner of the box) to open <strong>Choose count</strong>, where you can enter an exact number, tap <strong>Mark as estimated (ca)</strong> and confirm with <strong>OK</strong>.</p>
+
+        <h3>Age and sex</h3>
+        <p>Pick age from a horizontally scrollable row and sex from quick buttons right next to it. Both are optional and included when exporting.</p>
+        <p>When age or sex is set, it appears as a small subtitle below the species name in the observation list (e.g. “Adult, Male”). Rows without these values stay compact.</p>
+
+        <h3>⚠️ Rarity warning</h3>
+        <p>As soon as you have chosen both a species and a site, the app automatically checks whether the species is unusual at that location – directly from Artsobservasjoner’s own assessment. If it is, a box appears with AO’s explanation.</p>
+        <p>Useful in several ways:</p>
+        <ul>
+          <li>You quickly catch if you tapped the wrong species before accidentally submitting something unusual</li>
+          <li>You find out immediately when you really have made a rare find</li>
+          <li>When travelling to another region, you quickly see whether a species you take for granted at home is unusual where you are now</li>
+        </ul>
+        <p>The warning is saved with the observation and shown as a small ⚠️ badge (rare) or blue <code>i</code> badge (scarce) in the observation list (tap it to read the full explanation). The check uses AO when you are online and signed in, and locally cached rules when offline.</p>
+        <p>When you log a rare find, the app celebrates with a burst of fireworks and confetti – it happens rarely enough to deserve a moment.</p>
+
+        <h3>Co-observers</h3>
+        <p>Tap <strong>Co-obs</strong> in the recording panel (or 👥 in <strong>List</strong> / <strong>Edit</strong>) to open the co-observer panel. Here you can:</p>
+        <ul>
+          <li>Add up to 10 co-observers via <strong>+ Add person</strong> with autocomplete search against AO</li>
+          <li>Tick <strong>Active</strong> – active co-observers are automatically added to new observations</li>
+          <li>Tap <strong>+ Add to all obs</strong> to add active co-observers to all existing observations at once</li>
+        </ul>
+
+        <h3>Quick buttons (activity and life stage)</h3>
+        <p>The activity quick buttons (with <strong>More activities</strong> for additional options) record the observation in one tap, show a confirmation with <strong>Undo</strong>, and automatically reopen the thumb keyboard so you are ready for the next species. Tap <strong>+</strong> at the far right of the row to open the customisation page for <strong>Activity and life-stage quick buttons</strong> (also available from <strong>Settings</strong>). Buttons are arranged in <strong>Row 1</strong> and <strong>Row 2</strong> (max 20 total / 10 per row). Drag the <code>⠿</code> handle to reorder or move buttons between rows, use <strong>Suggest abbreviations</strong> and choose <strong>Max length</strong> (1–5 characters, e.g. <code>N</code> for foraging or <code>SSI</code> for singing/display, non-breeding). Changes are saved automatically.</p>
+        <p>For <strong>vascular plants</strong>, equivalent quick buttons exist for <strong>life stage</strong> across two configurable rows. Tap a stage to toggle it on the observation before recording, tap <strong>+</strong> at the far right of the row to customise, or use the <strong>More life stages</strong> button just left of <strong>Unit</strong> to browse all life stages in a clear menu.</p>
+
+        <h3>Observation list</h3>
+        <p>Tap <strong>List / Send</strong> in the bottom bar to open the observation list and Submit view:</p>
+        <ul>
+          <li>Observations are automatically grouped by visit and site</li>
+          <li>Tap <strong>🗺️ Show all on map</strong> at the top of the list to view all sighting locations on a map</li>
+          <li>Use <strong>+/–</strong> to adjust counts directly in the list, or tap the number to type a new count</li>
+          <li>Delete with a 5-second undo window</li>
+          <li>Time range (from–to) is shown beside each site name. Tap <strong>✏️</strong> next to the site to set from/to times for all observations there at once.</li>
+          <li>Tap <strong>↩</strong> next to a site name to return to that visit and add more species there – see below.</li>
+        </ul>
+
+        <h3>Visits – one group per stop</h3>
+        <p>Each group in the observation list is a <strong>visit</strong>: one session at one site. Walking from Tovo to Kvitingen creates two groups. If you return to Tovo later the same day, it can be a third visit – controlled by the lock icon:</p>
+        <ul>
+          <li><strong><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;"><rect x="4" y="10.5" width="14" height="10.5" rx="2.5"/><path d="M14.5 10.5V7a3.5 3.5 0 0 1 7 0v2"/></svg> Open visit</strong> – new observations at this site are added here. The shackle swings out to the right and the button is green.</li>
+          <li><strong><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;"><rect x="4" y="10.5" width="14" height="10.5" rx="2.5"/><path d="M7.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5"/></svg> Closed visit</strong> – tap the lock to close it. Recording at the same site later starts a <strong>new visit</strong> instead of merging into the old one. Tap again to reopen the visit.</li>
+        </ul>
+        <div class="tip">
+          <strong>Handy when:</strong> you repeat a walk on the same day (e.g. morning and evening at the same site) and want to keep the counts from each visit separate.
+        </div>
+
+        <h3>↩ Back to an earlier visit</h3>
+        <p>Remembered a species you forgot at an earlier stop in the list? Tap <strong>↩</strong> next to the site name. You jump straight back into <em>that exact visit</em>: no need to search for the site again, and new species go directly into that group.</p>
+        <p>The species inherits the <strong>visit’s time span</strong> – not the time you happen to type it in. You saw the bird during that visit, even if you rarely remember the exact minute.</p>
+        <div class="tip">
+          <strong>How it works:</strong> The Tovo group shows 17:09–17:18. It is now 19:40 and you remember seeing a Turnstone there. Tap ↩ on TOVO, search Turnstone and record it. It lands in the Tovo group with the time 17:09–17:18 – not 19:40 – and the group still reads 17:09–17:18.
+        </div>
+        <p>While adding to an earlier visit, the site bar centred at the top of the map shows the time being applied, e.g. “↩ 17:09–17:18”. Times are never altered silently. To adjust the times for the whole visit afterwards, use <strong>✏️</strong> beside the site in the list as usual.</p>
+        <div class="tip">
+          <strong>Closed visit (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;"><rect x="4" y="10.5" width="14" height="10.5" rx="2.5"/><path d="M7.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5"/></svg>):</strong> ↩ works there too. The lock only prevents new species from merging there <em>automatically</em> – tapping ↩ is a deliberate choice. You get a notice that the clock is set back in time, and the observation inherits the lock so the visit stays closed.
+        </div>
+        <div class="tip">
+          <strong>Back to “now”:</strong> tap the site name centred at the top of the map and choose a site again. That exits the earlier visit, and new observations use the current time again.
+        </div>
+
+        <h3>Photo</h3>
+        <p>Tap the ✏️ icon on an observation to open “Edit” – there you can attach one photo per sighting and open <strong>✂️ Crop and adjust</strong> before sending. You can also attach a photo <em>before</em> recording via <strong>Details</strong> (see below):</p>
+        <ul>
+          <li><strong>Choose file</strong>, or <strong>paste</strong> (Ctrl/Cmd+V, or the “📋 Paste” button on mobile) – both work with screenshots and copied image files</li>
+          <li>The photo is automatically resized before saving</li>
+          <li>The photo is uploaded automatically when you submit the list to Artsobservasjoner</li>
+        </ul>
+        <p style="font-size:0.9em;color:var(--muted);">Technical note: when reporting via AO2, the app places a small invisible marker in the <strong>private</strong> comment field (visible only to you on AO) to link the photo to the right sighting. It is not removed afterwards, but is harmless – nobody else can see it. If you also wrote a private comment (see below), the marker shares that same field.</p>
+
+        <h3>Details (photo, note, hide, project, etc.)</h3>
+        <p>Tap the <strong>Details</strong> box left of the count to open “More details” <em>before</em> you record. When one or more fields are filled in, the matching icons light up and a badge shows how many details apply to the next observation. Available fields:</p>
+        <ul>
+          <li><strong>Comment (visible to everyone)</strong></li>
+          <li><strong>Checkboxes:</strong> <strong>Uncertain identification</strong>, <strong>Not spontaneous</strong> (<code>AO2</code>), <strong>Interesting comment</strong> (<code>AO2</code>), <strong>Not refound</strong>, <strong>Not found</strong> and <strong>Second-hand information (not observed by you)</strong> (<code>AO2</code>)</li>
+          <li><strong>Hide sighting until date</strong> (date picker, <code>dd.mm.yyyy</code>)</li>
+          <li><strong>Private comment (visible only to you)</strong> (<code>AO2</code> only when using both public and private comments at the same time)</li>
+          <li><strong>Project</strong> (<strong>Search AO project</strong>) – unlike the other fields, <strong>the selected project is remembered for the next sighting</strong></li>
+          <li><strong>Photo:</strong> <strong>📷 Choose photo</strong> or <strong>📋 Paste</strong></li>
+        </ul>
+        <p>Most fields apply only to the next observation and reset automatically afterwards (except <strong>Project</strong>). To update details on an observation you have already recorded, open “Edit” (the ✏️ icon in the observation list).</p>
+        <div class="note">
+          <strong>Marked with <code>AO2</code>:</strong> Direct submission in Kryss uses <strong>AO3</strong> by default. Options marked <code>AO2</code> (with a <strong>?</strong> icon explaining why) are not supported by direct AO3 submission – if you enable or fill in one of these fields, the app automatically routes the submission through <strong>AO2</strong> when available. AO2 is being phased out, so these options may eventually disappear.
+        </div>
+
+        <h2 id="sende">📤 Submitting to Artsobservasjoner</h2>
+
+        <h3>Direct publishing (easiest)</h3>
+        <p>Sign in with your AO account under <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Menu → AO account</strong> to publish observations with a single button – no manual CSV copy-paste. The app handles login and verification automatically. Below the submit button you can tick <strong>Clear list automatically after successful submission</strong>, or clear manually with <strong>Clear list</strong>. If you already have observations waiting for review on AO, you will be notified that those are not published from here.</p>
+
+        <h3>Manual CSV import</h3>
+        <p>If you prefer not to publish directly, you can copy the CSV and paste it into AO:</p>
+        <ol>
+          <li>Tap <strong>Copy &amp; open AO3 import</strong> (opens import on <strong>mobil.artsobservasjoner.no</strong>) or <strong>Copy &amp; open AO import</strong> (opens classic import on <strong>www.artsobservasjoner.no</strong>)</li>
+          <li>Paste the entire text including the header row onto the import page that opens</li>
+        </ol>
+        <p>Many sites share the <strong>same name</strong> (e.g. “Byparken”). AO may pick the wrong one.</p>
+        <div class="tip">
+          <strong>Tip:</strong> Mark your regular sites as <strong>favourites</strong> in AO. AO will then suggest “your” site automatically more often.
+        </div>
+
+        <h2 id="tidligere-sendt">✏️ Submitted observations – edit, delete and add photos</h2>
+        <p><strong>“Submitted observations”</strong> has two parts. At the top is <strong>“My sightings on Artsobservasjoner”</strong>, fetched directly from AO. It therefore looks the same on all your devices: record on your phone in the field, and see the same sightings on your computer at home. It also includes sightings submitted outside the app, and survives changing phones.</p>
+        <p>The list shows <strong>everything you are credited on</strong> in compact rows with the <strong>count to the left of the species name</strong> – labelled <strong>Own</strong> for your own sightings and <strong>Co-obs</strong> where others added you as an observer. Below the site name you see who reported it if it wasn’t you, and each row has compact action icons and an <strong>AO ↗</strong> link straight to the sighting on Artsobservasjoner.</p>
+        <p>Loading, editing, deleting, batch actions and photo uploads in “Submitted observations” work directly with standard <strong>AO3 login</strong> (default in Kryss) and fall back to <strong>AO2</strong> if needed.</p>
+        <p>At the bottom is <strong>“Submitted from this device”</strong> – your local receipt for what you published over the past 7 days. It works offline and without signing in, and lets you share sightings or copy them back to your working list.</p>
+        <div class="tip">
+          <strong>Filters, date and gallery:</strong> The default range is 2 days. At the top you can switch between <strong>Last 2/7/14/30/60 days</strong>, use the date picker <strong>Choose date</strong> (with <code>✕</code> to clear), toggle <strong>Without photos only</strong>, or show/hide the thumbnail gallery with <strong>Show gallery</strong> (on by default). When sightings in the chosen period have photos, a thumbnail strip appears at the top – tap a photo to open the full-screen viewer, where you can browse with <strong>Previous photo</strong> / <strong>Next photo</strong> or swipe, and zoom and pan with pinch, double-tap, zoom buttons or scroll wheel.
+        </div>
+
+        <h3>📷 Adding photos later</h3>
+        <p>Sightings that already have a photo show a small camera badge (<strong>Has photo</strong>), and <strong>all sightings</strong> have a camera-plus button to add photos. This lets you record quickly with your phone in the field and upload your best camera shots when you get home.</p>
+        <p>The button opens a dialog where you can add a photo in three ways:</p>
+        <ul>
+          <li><strong>Choose photo</strong> – on mobile you can pick from your photo library, take a new photo, or pick a file.</li>
+          <li><strong>Paste</strong> – or simply press ⌘V / Ctrl+V.</li>
+          <li><strong>Drag and drop</strong> – drag the photo straight from your file manager (e.g. Finder or Explorer). Often fastest right after exporting from your camera.</li>
+        </ul>
+        <p>You can then <strong>crop</strong> (drag the corners or inside the frame to reposition), adjust <strong>Exposure</strong> and lift only dark areas with <strong>Shadows</strong> without blowing out the sky. Once cropped, <strong>⤢ View full photo</strong> appears to toggle zoom. <strong>↺ Reset</strong> clears crops and adjustments, and <strong>Change photo</strong> lets you pick another image.</p>
+        <p>The photo is automatically resized to 1600 pixels before uploading – the same limit Artsobservasjoner uses – so you can safely select the original file from your camera.</p>
+        <p>Artsobservasjoner allows up to 10 photos per sighting, and you can add photos to <strong>any sighting you are credited on</strong> – including ones reported by others. After uploading, the dialog stays open with <strong>Add one more</strong> so you don’t have to start over for the second photo.</p>
+
+        <h3><svg class="ic-inline" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg> Edit, delete and remove yourself</h3>
+        <p>On your own sightings you’ll find the pencil button <svg class="ic-inline" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg> (<strong>Edit</strong>) and the bin icon <svg class="ic-inline" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg> (<strong>Delete</strong>, with confirmation – cannot be undone). On sightings reported by others (<strong>Co-obs</strong>), the bin icon acts as <strong>Remove me as an observer</strong>, keeping the sighting and its other observers intact.</p>
+        <p>In <strong>Edit</strong> you can update:</p>
+        <ul>
+          <li><strong>Species</strong> – tap <strong>Change species</strong> and search for the right one (shows the previous species in brackets).</li>
+          <li><strong>Date and time</strong> – choose a new observation date and from/to times.</li>
+          <li><strong>Site</strong> – tap <strong>Change site</strong> to pick a recent site or search Artsobservasjoner (shows the previous site in brackets).</li>
+          <li><strong>Count</strong> – enter a new count.</li>
+          <li><strong>Activity</strong> – list loaded from Artsobservasjoner.</li>
+          <li><strong>Age and sex</strong> – pick from the dropdown lists.</li>
+          <li><strong>Public comment (visible to others)</strong> – add or edit the public comment.</li>
+          <li><strong>Co-observers</strong> – search observers on AO by name or alias to add or remove them.</li>
+        </ul>
+
+        <h4>Safe one-step saving</h4>
+        <p>When you open <strong>Edit</strong>, the sighting stays <strong>published and visible to others</strong> while you make changes. Opening, saving and republishing happen together in a single server operation only when you tap <strong>Save and publish</strong>. Tapping <strong>Cancel</strong> (or ✕) closes the dialog without touching Artsobservasjoner.</p>
+        <p>After saving, the app fetches the sighting back from Artsobservasjoner to confirm what is actually stored. If you change species, date or site, the rarity check runs on the <strong>new</strong> values before saving.</p>
+
+        <h4>“You have unpublished observations”</h4>
+        <p>If anything is left unpublished – for instance if you began editing on Artsobservasjoner’s own website or a save was interrupted – a red banner appears at the top of “Submitted observations” with a link to publish it on Artsobservasjoner.</p>
+
+        <h3>Actions for a site (multiple sightings at once)</h3>
+        <p>Each date-and-site group has an action button for batch updates on your sightings there:</p>
+        <ul>
+          <li><strong>Change activity on my sightings</strong></li>
+          <li><strong>Set time range on my sightings</strong> (<strong>From</strong> / <strong>To</strong>)</li>
+          <li><strong>Change co-observers on my sightings</strong> (add, remove or replace)</li>
+          <li><strong>Remove me as an observer</strong> (for sightings reported by others)</li>
+          <li><strong>Delete my sightings</strong> (with confirmation)</li>
+        </ul>
+
+        <h3>⚠️ Notes and rarity badges</h3>
+        <p>If a sighting carries a rarity or scarcity badge (yellow warning triangle or blue <code>i</code>), tap the badge to open the explanation. If AO has a note or query about a sighting, it appears with a direct link to the sighting on AO.</p>
+
+        <h2 id="dele">🔗 Share with friends</h2>
+        <p>Tap <strong>“🔗 Share sightings”</strong> under Submit to generate a clean, shareable link of what you’ve seen – without sending people to Artsobservasjoner. You choose which observations to include in the preview. The link is secret (unguessable) but not private – anyone who has it can open it. It expires after 14 days.</p>
+        <p><strong>Coordinates are never shared</strong> – only site names. Observations marked “hide until date” are never included.</p>
+
+        <h3>Photos</h3>
+        <p>If an observation has a photo (added under <a href="#registrere" style="color:var(--accent);text-decoration:none;">Edit</a>), you can include it in the share – a small checkbox (“Share photo”) appears on each observation with a photo, ticked by default. Photos are automatically compressed to about 50 KB – enough to showcase the sighting, not meant for identification.</p>
+
+        <h3>My shared lists</h3>
+        <p>The link <strong>“🔗 My shared lists”</strong> next to “Submitted observations” lists every share you created on this device along with its status (active/expired).</p>
+        <ul>
+          <li><strong>🔄 Update</strong> – overwrites the content of an existing share without changing its link. Handy on long field sessions where you add more sightings through the day and want friends with the link to see fresh finds on refresh.</li>
+          <li><strong>🗑️ Revoke</strong> – disables the link immediately.</li>
+        </ul>
+        <div class="tip">
+          <strong>Tip:</strong> Shares are stored only locally on your device, just like the rest of your working list. A share created on your phone will not appear under “My shared lists” on your computer.
+        </div>
+
+        <h2 id="arbeidsliste-overforing">📲 Continue on another device</h2>
+        <p>Open <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Menu</strong> in the bottom bar on your phone and choose “Continue on another device”. If you are not signed in to AO yet, tap <strong>Sign in</strong> to jump straight to the AO login page. Then tap <strong>Verify AO account</strong>, enter your AO password and choose <strong>Save private copy</strong>. On your other device (e.g. PC/Mac), open “Import list from another device” in the same menu and verify the same AO account.</p>
+        <p>You can preview the copy with photos and sites (works for all species groups and both AO3 and AO2). If the working list on the receiving device is empty, you can import the copy to edit and publish. Use “Backup” in Settings to safeguard any list already stored there.</p>
+        <p>The server copy expires after seven days. The original remains on your phone. Check earlier submissions in Artsobservasjoner and publish from one device only.</p>
+
+        <h2 id="fellestur"><svg class="ic-inline" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg> Shared trip</h2>
+        <p>Out birding or botanising with a group? Share the recording work instead of everyone keeping separate lists.</p>
+        <ol>
+          <li>Tap <strong><svg class="ic-inline" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5.8 20v-1.2A4.2 4.2 0 0 1 10 14.6h4a4.2 4.2 0 0 1 4.2 4.2V20"/><circle cx="4.2" cy="9.8" r="2.1"/><path d="M1.4 19.4v-1a3.4 3.4 0 0 1 2.5-3.3"/><circle cx="19.8" cy="9.8" r="2.1"/><path d="M22.6 19.4v-1a3.4 3.4 0 0 0-2.5-3.3"/></svg> Shared trip</strong> in the bottom bar and choose <strong>“🆕 Start new group trip”</strong> – or <strong>“🔑 Join (have a code)”</strong> if someone else already started one. Do this <em>before</em> you start recording: sightings entered beforehand stay on your personal list and are not added to the shared log.</li>
+          <li>Share the 5-digit code (or the “🔗 Copy shareable link” button) with the rest of the group.</li>
+          <li>While the group trip is active, everyone records on the <strong>main page just as usual</strong> – species, site, count, activity. A banner above the map shows you are on a group trip, and the <strong>Shared trip</strong> button in the bottom bar lights up and pulses with a badge showing the number of unique species on the trip (turns red if someone ends the trip). Direct submission in <strong>List / Send</strong> is paused – the trip is submitted once at the end by one person (see below), not individually as you go.</li>
+          <li><strong>Group trip list and personal sightings:</strong> During an active trip, <strong>List / Send</strong> opens straight on the <strong>Group trip</strong> tab (next to <strong>Your list</strong>). Each observation has a checkbox so you can untick sightings you weren’t part of (saved only on your device). Tap <strong>“+ Own sighting to Your list”</strong> in the banner or the Group trip tab to record a single sighting just to your local list (without adding it to the shared trip or its co-observers); you can cancel with <strong>Cancel</strong>, and the button must be tapped again for each solo sighting.</li>
+          <li>Everything recorded goes into a <strong>shared log</strong>: all participants see each other’s sightings appear within seconds and can edit counts or delete mistakes.</li>
+        </ol>
+        <p>No account is needed to join – the code is secret rather than private, just like a share link. Anyone with the code can view and edit the log. If you are signed in to AO on the device, your real AO username is used as “your name” in the log; otherwise you can type any name and still contribute sightings.</p>
+        <p hidden><strong>Trip from Feltlogg:</strong> Enter the same 5-digit code via “Join (have a code)”.
+          You will see whether the trip is known in Kryss or through updates received from Feltlogg.
+          No list of other groups’ trips is shown. If the code is unknown, you get a yellow warning:
+          the trip may have been created in Feltlogg without any sightings yet, or the code may be wrong, expired or inactive.
+          You can choose “Join anyway”, but check the code with the organiser.
+          The trip stays marked as unconfirmed until an event arrives from a connected app.</p>
+
+        <h3>Ending the trip</h3>
+        <p>Each participant leaves on their own device. When recording is finished, <strong>only one person</strong> in the group should handle the actual submission:</p>
+        <ul>
+          <li><strong>“📤 Import sightings and end for all”</strong> (prominent button on the shared trip page) – the normal way to finish. Requires being signed in to AO (<strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Menu → AO account</strong>), as this starts the submission flow. Imports the entire shared log into your private working list, ready to submit to AO from the main page, and leaves the trip on this device. Everyone else sees a clear red alert so nobody submits the same list twice.</li>
+          <li><strong>“Leave without importing sightings”</strong> (on the shared trip page) / <strong>“Leave”</strong> (banner on the main page) – leaves only on this device without taking responsibility for submitting. Asks whether you want to copy the list locally first.</li>
+        </ul>
+        <p>Leaving affects only your own device – the shared log remains accessible with the code for the others until someone submits it (or until it expires). A shared trip automatically expires after <strong>48 hours</strong>.</p>
+
+        <h2 id="profil"><svg class="ic-inline" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg> AO account (Profile)</h2>
+        <p>Open the login page via <strong>Log in</strong> (or the initials circle) at the top, or under <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Menu → AO account</strong> in the bottom bar.</p>
+        <p>Preferably use the <strong>email address</strong> of your AO account to publish directly via AO3 by default (AO2 is used automatically if needed). <strong>Your password is never stored</strong> – neither on the server nor in the browser. Only your username and login session (tokens) remain locally on your device. Tap <strong>🚪 Remove login from this device</strong> to clear the stored username and active session (shown only when signed in).</p>
+
+        <h2 id="artsobservasjoner">📨 Artsobservasjoner – messages, sites and species lists</h2>
+        <p>Open <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Menu → Artsobservasjoner</strong> (or tap <strong>✉️</strong> at the top) for shortcuts to things you would otherwise open AO to check:</p>
+        <ul>
+          <li><strong>Messages from Artsobservasjoner</strong> – view unread inbox messages and service notices (note that opening service notices marks them as read on AO).</li>
+          <li><strong>Your sites</strong> – browse your own sites as a list or on a map, search by name, zoom in full-screen map, tap <strong>Show sightings at this site</strong>, or use <strong>Delete empty site</strong> (requires AO2+AO3) to clean up unused private sites.</li>
+          <li><strong>My bird species</strong> – your personal species overview (<strong>All time</strong> and <strong>This year</strong>) with search, sorting (newest, rarest, alphabetical) and rarity explanations.</li>
+        </ul>
+
+        <h2 id="innstillinger"><svg class="ic-inline" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg> Settings</h2>
+        <p>Open settings via <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Menu → Settings</strong> in the bottom corner. The moon/sun button at the top toggles quickly between light and dark themes, while colour themes and custom colours are managed in the dedicated theme picker page. Inside settings you will find:</p>
+        <ul>
+          <li><strong>Voice search and offline speech recognition</strong> – toggle the microphone in species and site fields, download and manage the local NB-Whisper model (<strong>GPU · WebGPU (fp32/q4)</strong>, approx. 200 MB recommended, or <strong>CPU · WASM (q8)</strong>, approx. 174 MB), choose <strong>Microphone for voice search</strong> (<strong>Auto built-in (recommended in car)</strong>, <strong>Default (system choice)</strong> or a specific microphone via <strong>Find microphones</strong> – with a live level meter while recording), and configure <strong>Self-learning speech recognition</strong>: optionally enable <strong>Sync voice text pairs across devices</strong> (off by default, uses your AO login, with <strong>Sync now</strong>, <strong>Sign in</strong> and <strong>Delete from server</strong> buttons), download or import your own list as JSON (<strong>Download list</strong> / <strong>Import list</strong>), and view, delete individual pairs or reset all local pairs.</li>
+          <li><strong>Language</strong> – switch between <strong>Bokmål</strong>, <strong>Nynorsk</strong> and <strong>English</strong>.</li>
+          <li><strong>Text size</strong> – adjust the font size (−2 to +6) on text pages, List/Send and selected fields on the reporting page (default is 0).</li>
+          <li><strong>Colour theme and colours</strong> – tap <strong>Open theme picker →</strong> to choose from preset colour themes (Kryss default, Warm orange, Forest green, Amber / Ochre, Slate / Ocean, Heather / Plum, Deep teal and Monochrome) or customise colours for each UI element separately for light and dark themes, with live preview, contrast check and colour-code copy. The top header buttons and the green login circle always keep their fixed colours.</li>
+          <li><strong>Thumb grip</strong> – <strong>Left hand</strong> or <strong>Right hand</strong> (mirrors bottom bar, keyboard and map controls).</li>
+          <li><strong>Thumb keyboard</strong> – enable/disable the built-in Norwegian keyboard.</li>
+          <li><strong>Show other people’s private sites</strong> – off by default.</li>
+          <li><strong>Notifications</strong> – link to the notifications page (same as the bell button at the top), including optional beta monitoring for new AO messages.</li>
+          <li><strong>Storage / Offline data</strong> – see how much storage is used in MB (split between map tiles and sites), tap <strong>Sync offline areas</strong> or <strong>Delete offline data</strong>.</li>
+          <li><strong>Activity and life-stage quick buttons</strong> – links to customise the buttons (<strong>Open activity quick buttons →</strong> and <strong>Life stage (vascular plants) →</strong>).</li>
+          <li><strong>Force offline species search</strong> – always use the local species list.</li>
+          <li><strong>Round the time to the nearest 5 minutes</strong> – applies to Field mode only (off by default).</li>
+          <li><strong>Allow unknown counts</strong> (<code>AO2</code>) – lets the count field stay empty (off by default).</li>
+          <li><strong>Observations backup</strong> – download observations as a JSON file (<strong>Download backup</strong>), optionally <strong>Download the imported list</strong> when available, and restore using <strong>Restore from file</strong>.</li>
+          <li><strong>App settings backup</strong> – under <em>Offline data and backup</em> you can download your personal settings as a JSON file (<strong>Download settings</strong>) to move them to a new device or restore with preview via <strong>Restore from file</strong>. Includes language, light/dark theme, colour theme and custom colours, text size, thumb grip (left/right), thumb keyboard (on/off and size), species-group customisations (visibility, order, multi-select and checked groups), activity and life-stage quick buttons (row layout and abbreviations), Field recording and map settings, voice text pairs and co-observers (names and aliases, always inactive after restore). Intentionally <em>excludes</em> offline areas (large map tiles that expire after 180 days), notifications (device-specific browser permission), AO login and observations.</li>
+          <li><strong>Feedback</strong> – <strong>Send feedback</strong> opens a form for bug reports and feature requests.</li>
+        </ul>
+
+        <h3>What’s new messages</h3>
+        <p>When you open the app, short notices highlight new features. If you’ve been away for a while, you’ll see all new notices together. Each notice is shown only once, and never to brand-new users.</p>
+
+        <h2 id="feilsoking">🩹 Troubleshooting</h2>
+
+        <h3>Location unavailable</h3>
+        <p>Check that the browser has permission to access your location (lock icon in the address bar). On desktop computers, location is often inaccurate (IP-based) – the app is designed for phones in the field.</p>
+
+        <h3>Species list is empty</h3>
+        <p>Search normally works from the first letter. If the list is still empty, there may be a temporary issue with the Artsobservasjoner API (or check that you have selected the right species group).</p>
+
+        <h3>No place-name suggestions appear</h3>
+        <p>Suggestions come from Artsobservasjoner. If none show up, there may be no registered sites nearby. You can create a new site by opening the full-screen map and tapping the blue <strong>+</strong> button.</p>
+
+        <h2>About the app</h2>
+        <p>Kryss is maintained by <strong>Espen Bore Hollund</strong>. The app builds on open-source code by <a href="https://github.com/kjetil-salo/enkel-ao" rel="noopener" style="color: var(--accent); text-decoration: none;">Kjetil Salomonsen</a> (<a href="https://ao.efugl.no/" rel="noopener" style="color: var(--accent); text-decoration: none;">ao.efugl.no</a>, <a href="mailto:k@vikebo.com" style="color: var(--accent); text-decoration: none;">k@vikebo.com</a>).</p>
+        <p style="font-size: 0.88rem; margin-top: 12px;">Contact: <span data-contact-mail="1" data-mail-style="color: var(--accent); text-decoration: none;">email (requires JavaScript)</span></p>
+        <p class="vipps-line"><span>Support Kryss: Buy a coffee via Vipps <strong>99439149</strong></span><button type="button" class="vipps-copy-btn" data-vipps-copy="99439149">Copy Vipps no.</button><span class="vipps-copy-status" role="status" aria-live="polite"></span></p>
+    </template>
     <script>
-      if (typeof window.__isNynorsk === 'function' && window.__isNynorsk()) {
-        var tpl = document.getElementById('help-card-nn');
-        var card = document.querySelector('.card');
-        if (tpl && card) {
-          card.innerHTML = tpl.innerHTML;
-          if (location.hash) {
-            var target = document.getElementById(location.hash.slice(1));
-            if (target && typeof target.scrollIntoView === 'function') {
-              target.scrollIntoView();
+      if (typeof window.__isNynorsk === 'function' || (document.documentElement && document.documentElement.lang === 'en')) {
+        var erEnInit = document.documentElement && document.documentElement.lang === 'en';
+        var erNnInit = !erEnInit && typeof window.__isNynorsk === 'function' && window.__isNynorsk();
+        var tplId = erEnInit ? 'help-card-en' : (erNnInit ? 'help-card-nn' : '');
+        if (tplId) {
+          var tpl = document.getElementById(tplId);
+          var card = document.querySelector('.card');
+          if (tpl && card) {
+            card.innerHTML = tpl.innerHTML;
+            if (location.hash) {
+              var target = document.getElementById(location.hash.slice(1));
+              if (target && typeof target.scrollIntoView === 'function') {
+                target.scrollIntoView();
+              }
+            }
+          }
+        }
+        if (erEnInit) {
+          document.title = 'Help – Kryss';
+          var footer = document.querySelector('footer');
+          if (footer) {
+            var verEl = document.getElementById('version');
+            var verText = verEl ? verEl.textContent : '';
+            footer.innerHTML = 'Version <span id="version"></span> · <a href="/changelog.html" style="color:var(--accent);text-decoration:none;">Changelog</a> · <a href="/vilkar.html" style="color:var(--accent);text-decoration:none;">Terms &amp; Privacy</a> · © 2026 Espen Bore Hollund';
+            if (verText) {
+              var newVerEl = document.getElementById('version');
+              if (newVerEl) newVerEl.textContent = verText;
             }
           }
         }
@@ -1895,12 +2433,13 @@
         kopierVippsTekst(nummer).then(function (ok) {
           var status = knapp.parentElement ? knapp.parentElement.querySelector('.vipps-copy-status') : null;
           if (knapp._vippsTimer) clearTimeout(knapp._vippsTimer);
+          var erEnCopy = document.documentElement && document.documentElement.lang === 'en';
           if (ok) {
             knapp.classList.add('is-copied');
-            if (status) status.textContent = 'Kopiert!';
+            if (status) status.textContent = erEnCopy ? 'Copied!' : 'Kopiert!';
           } else if (status) {
-            var erNn = typeof window.__isNynorsk === 'function' && window.__isNynorsk();
-            status.textContent = erNn ? 'Klarte ikkje kopiera' : 'Kunne ikke kopiere';
+            var erNn = !erEnCopy && typeof window.__isNynorsk === 'function' && window.__isNynorsk();
+            status.textContent = erEnCopy ? 'Could not copy' : (erNn ? 'Klarte ikkje kopiera' : 'Kunne ikke kopiere');
           }
           knapp._vippsTimer = setTimeout(function () {
             knapp.classList.remove('is-copied');
@@ -1911,7 +2450,8 @@
 
       // Leseframdrift, aktiv seksjonsindikator, interne snarvegar og «Til toppen» / «Til botnen».
       (function initHelpNavigation() {
-        var erNn = typeof window.__isNynorsk === 'function' && window.__isNynorsk();
+        var erEn = document.documentElement && document.documentElement.lang === 'en';
+        var erNn = !erEn && typeof window.__isNynorsk === 'function' && window.__isNynorsk();
         var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         var scrollBehavior = reduceMotion ? 'auto' : 'smooth';
         var planlegg = null;
@@ -1962,15 +2502,17 @@
         var controls = document.getElementById('help-scroll-controls');
         if (!toTopBtn || !toBottomBtn || !navBtn || !progressFill) return;
 
-        var topText = erNn ? 'Til toppen' : 'Til toppen';
-        var bottomText = erNn ? 'Til botnen' : 'Til bunnen';
+        var topText = erEn ? 'Back to top' : 'Til toppen';
+        var bottomText = erEn ? 'Jump to bottom' : (erNn ? 'Til botnen' : 'Til bunnen');
+        var toTopLabel = document.getElementById('help-to-top-label');
         toTopBtn.setAttribute('aria-label', topText);
         toTopBtn.setAttribute('title', topText);
+        if (toTopLabel) toTopLabel.textContent = erEn ? 'Top' : 'Topp';
         toBottomBtn.setAttribute('aria-label', bottomText);
         toBottomBtn.setAttribute('title', bottomText);
-        if (toBottomLabel) toBottomLabel.textContent = erNn ? 'Botn' : 'Bunn';
-        if (controls) controls.setAttribute('aria-label', erNn ? 'Sidehopp' : 'Sidehopp');
-        navBtn.setAttribute('aria-label', erNn ? 'Hopp til innhaldslista' : 'Hopp til innholdslisten');
+        if (toBottomLabel) toBottomLabel.textContent = erEn ? 'Bottom' : (erNn ? 'Botn' : 'Bunn');
+        if (controls) controls.setAttribute('aria-label', erEn ? 'Page navigation' : 'Sidehopp');
+        navBtn.setAttribute('aria-label', erEn ? 'Jump to table of contents' : (erNn ? 'Hopp til innhaldslista' : 'Hopp til innholdslisten'));
 
         var headings = Array.prototype.slice.call(document.querySelectorAll('.card h2[id]'));
 
