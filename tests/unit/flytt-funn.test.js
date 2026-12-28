@@ -98,18 +98,29 @@ describe('finnDraRadForFunn', () => {
       left, top, right: left + width, bottom: top + height, width, height,
     });
 
-    if (wrappa) {
+    if (wrappa && venstreHand) {
+      rad.getBoundingClientRect = () => r(10, 10, 340, 74);
       primaryTd.getBoundingClientRect = () => r(10, 10, 340, 30);
-      countTd.getBoundingClientRect = () => r(150, 44, 120, 36);
+      actionTd.getBoundingClientRect = () => r(10, 44, 70, 36);
+      countTd.getBoundingClientRect = () => r(86, 44, 114, 36);
+      minusBtn.getBoundingClientRect = () => r(90, 46, 34, 32);
+      plusBtn.getBoundingClientRect = () => r(160, 46, 34, 32);
+    } else if (wrappa) {
+      rad.getBoundingClientRect = () => r(10, 10, 340, 74);
+      primaryTd.getBoundingClientRect = () => r(10, 10, 340, 30);
+      countTd.getBoundingClientRect = () => r(150, 44, 114, 36);
       minusBtn.getBoundingClientRect = () => r(156, 46, 34, 32);
       plusBtn.getBoundingClientRect = () => r(226, 46, 34, 32);
+      actionTd.getBoundingClientRect = () => r(270, 44, 80, 36);
     } else if (venstreHand) {
+      rad.getBoundingClientRect = () => r(10, 10, 340, 50);
       actionTd.getBoundingClientRect = () => r(10, 10, 70, 50);
       countTd.getBoundingClientRect = () => r(80, 10, 110, 50);
       minusBtn.getBoundingClientRect = () => r(84, 18, 34, 32);
       plusBtn.getBoundingClientRect = () => r(150, 18, 34, 32);
       primaryTd.getBoundingClientRect = () => r(190, 10, 160, 50);
     } else {
+      rad.getBoundingClientRect = () => r(10, 10, 348, 50);
       primaryTd.getBoundingClientRect = () => r(18, 18, 160, 34);
       countTd.getBoundingClientRect = () => r(178, 10, 110, 50);
       minusBtn.getBoundingClientRect = () => r(186, 18, 34, 32);
@@ -146,10 +157,25 @@ describe('finnDraRadForFunn', () => {
     expect(finnDraRadForFunn(rad, 120, 12)).toBeNull();
   });
 
-  it('treffer heile øvre linje ved stor tekststorleik (wrappa rad)', () => {
-    const { rad } = lagRadMedMaal({ wrappa: true });
+  it('treffer både øvre linje og feltet til venstre for minus-knappen ved stor tekststorleik (wrappa rad)', () => {
+    const { rad, countTd, minusBtn, actionTd } = lagRadMedMaal({ wrappa: true });
+    // Øvre linje
     expect(finnDraRadForFunn(rad, 20, 20)).toBe(rad);
-    expect(finnDraRadForFunn(rad, 20, 60)).toBeNull();
+    // Nedre linje, tomt felt til venstre for minus-knappen (som på mobil med stor skrift)
+    expect(finnDraRadForFunn(rad, 60, 60)).toBe(rad);
+    expect(finnDraRadForFunn(countTd, 152, 60)).toBe(rad);
+    // Ikkje frå knappar eller mellomrom mellom antals- og handlingsknappar
+    expect(finnDraRadForFunn(minusBtn, 170, 60)).toBeNull();
+    expect(finnDraRadForFunn(rad, 267, 60)).toBeNull();
+    expect(finnDraRadForFunn(actionTd, 300, 60)).toBeNull();
+  });
+
+  it('treffer òg ope felt til høgre for knappane på wrappa rad i venstrehandsmodus', () => {
+    const { rad, plusBtn, actionTd } = lagRadMedMaal({ wrappa: true, venstreHand: true });
+    expect(finnDraRadForFunn(rad, 280, 60)).toBe(rad);
+    expect(finnDraRadForFunn(plusBtn, 170, 60)).toBeNull();
+    expect(finnDraRadForFunn(actionTd, 40, 60)).toBeNull();
+    expect(finnDraRadForFunn(rad, 83, 60)).toBeNull();
   });
 });
 

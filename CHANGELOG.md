@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.46.6] - 2026-12-28
+### Retta
+- **Dra-og-slepp ved stor skrift:** Retta feil der feltet til venstre for minus-knappen på nedre linje i tolinjers observasjonsrader ikkje starta dra-og-slepp.
+
 ## [0.46.5] - 2026-12-28
 ### Retta
 - **Dra-og-slepp mellom lokalitetar:** Det går no an å ta tak i heile området til venstre for minus-knappen (òg i lufta over, under og til venstre for artsnamnet), og primærcella fyller heile radhøgda i botnarket.

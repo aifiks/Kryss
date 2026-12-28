@@ -50,14 +50,15 @@ export function aktivPlassSomMaal(observations, plass) {
  * Knappar, innskriving, avkryssing, talet sjølv og handlingsknappane er haldne utanfor.
  */
 export function finnDraRadForFunn(target, clientX, clientY) {
-  if (!target || typeof target.closest !== 'function') return null;
-  if (target.closest('input, button, label.obs-include-wrap, .obs-count-val, a, select, textarea')) {
+  const el = target && target.nodeType === 3 ? target.parentElement : target;
+  if (!el || typeof el.closest !== 'function') return null;
+  if (el.closest('input, button, label.obs-include-wrap, .obs-count-val, a, select, textarea')) {
     return null;
   }
-  const rad = target.closest('tr[data-obs-index]');
+  const rad = el.closest('tr[data-obs-index]');
   if (!rad) return null;
-  if (target.closest('.obs-cell-primary')) return rad;
-  if (target.closest('.action-td')) return null;
+  if (el.closest('.obs-cell-primary')) return rad;
+  if (el.closest('.action-td')) return null;
 
   const countTd = rad.querySelector('td.obs-cell-count');
   if (!countTd) return rad;
@@ -67,23 +68,34 @@ export function finnDraRadForFunn(target, clientX, clientY) {
   const countRect = countTd.getBoundingClientRect();
   if (countRect.width === 0 && countRect.height === 0) return null;
 
-  // Ved stor tekststorleik (+3 til +6 px) ligg primærcella på eiga linje over knappane.
+  const countButtons = countTd.querySelectorAll('button');
+  const firstCountEl = countButtons[0] || countTd.querySelector('.obs-count-val') || countTd;
+  const lastCountEl = countButtons[countButtons.length - 1] || countTd.querySelector('.obs-count-val') || countTd;
+  const venstreKant = firstCountEl.getBoundingClientRect().left;
+  const hogreKant = lastCountEl.getBoundingClientRect().right;
+
+  // Ved stor tekststorleik (+3 til +6 px) ligg primærcella på eiga linje over knappane:
+  // både heile øvre linje og det opne området fram til minus-knappen (eller etter knappegruppa) kan dragast.
   if (primaryRect && primaryRect.height > 0 && primaryRect.bottom <= countRect.top + 1) {
-    return clientY < countRect.top ? rad : null;
+    if (clientY < countRect.top) return rad;
+    const actionTd = rad.querySelector('td.action-td');
+    const actionRect = actionTd ? actionTd.getBoundingClientRect() : null;
+    const harAction = Boolean(actionRect && (actionRect.width > 0 || actionRect.height > 0));
+    const knappVenstre = harAction ? Math.min(venstreKant, actionRect.left) : venstreKant;
+    const knappHogre = harAction ? Math.max(hogreKant, actionRect.right) : hogreKant;
+    const radRect = rad.getBoundingClientRect();
+    if (clientX < knappVenstre) return rad;
+    if (clientX > knappHogre && radRect.right - knappHogre > 16) return rad;
+    return null;
   }
 
-  const countButtons = countTd.querySelectorAll('button');
   const erVenstreHand = Boolean(
     primaryRect && primaryRect.width > 0 && primaryRect.left >= countRect.right - 1,
   );
   if (erVenstreHand) {
-    const hogreKant = (countButtons[countButtons.length - 1] || countTd.querySelector('.obs-count-val') || countTd)
-      .getBoundingClientRect().right;
     return clientX > hogreKant ? rad : null;
   }
 
-  const venstreKant = (countButtons[0] || countTd.querySelector('.obs-count-val') || countTd)
-    .getBoundingClientRect().left;
   return clientX < venstreKant ? rad : null;
 }
 
