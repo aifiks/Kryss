@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.46.5] - 2026-12-28
+### Retta
+- **Dra-og-slepp mellom lokalitetar:** Det går no an å ta tak i heile området til venstre for minus-knappen (òg i lufta over, under og til venstre for artsnamnet), og primærcella fyller heile radhøgda i botnarket.
+
 ## [0.46.4] - 2026-12-26
 ### Endra
 - **Eige funn-knapp i fellestur-banneret:** Gjorde knappen mindre (12 px) og plasserte han inline til høgre for teksten «delte loggen» slik at banneret tek mindre høgd.

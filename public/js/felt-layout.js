@@ -47,7 +47,7 @@ import {
   lagrePrivatArbeidsliste,
 } from './storage.js';
 import { renderObservations } from './observations.js';
-import { initFlyttFunn } from './flytt-funn.js';
+import { finnDraRadForFunn, initFlyttFunn } from './flytt-funn.js';
 import { aoSendingPagar } from './export-operations.js';
 import {
   hentAktivFellestur,
@@ -7066,7 +7066,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     return document.body.classList.contains('flytter-funn');
   }
 
-  function canDragSheetFrom(target, source = null) {
+  function canDragSheetFrom(target, source = null, clientX = 0, clientY = 0) {
     if (!target || erFlyttFunnAktiv()) return false;
     if ((sheetHandle && sheetHandle.contains(target)) || (sheetHeader && sheetHeader.contains(target))) {
       return !target.closest('button, a, input, select, textarea');
@@ -7074,14 +7074,14 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (target.closest && target.closest('input, textarea, select, [contenteditable="true"]')) {
       return false;
     }
-    if (source === 'pointer' && target.closest && target.closest('tr[data-obs-index] td.obs-cell-primary')) {
+    if (source === 'pointer' && finnDraRadForFunn(target, clientX, clientY)) {
       return false;
     }
     return sheetBody.scrollTop <= 0;
   }
 
   function startSheetDrag(source, clientX, clientY, target, pointerId = null) {
-    if (sheetBackdrop.hidden || !canDragSheetFrom(target, source)) return false;
+    if (sheetBackdrop.hidden || !canDragSheetFrom(target, source, clientX, clientY)) return false;
     const fromTopHandle = Boolean(
       (sheetHandle && sheetHandle.contains(target)) || (sheetHeader && sheetHeader.contains(target))
     );

@@ -1601,11 +1601,17 @@ body.theme-light #search:disabled::placeholder {
 
       /* Dra eit funn til eit anna besøk (flytt-funn.js). Utan user-select: none
          startar iOS tekstmerking på langt trykk i staden for draget. */
-      .obs-table tr[data-obs-index] td.obs-cell-primary {
+      .obs-table tr[data-obs-index],
+      .obs-table tr[data-obs-index] td.obs-cell-primary,
+      .obs-table tr[data-obs-index] td.obs-cell-count {
         cursor: grab;
         user-select: none;
         -webkit-user-select: none;
         -webkit-touch-callout: none;
+      }
+      .obs-table tr[data-obs-index] .obs-count-wrap,
+      .obs-table tr[data-obs-index] td.action-td {
+        cursor: default;
       }
       body.flytter-funn, body.flytter-funn * { cursor: grabbing !important; }
       body.flytter-funn .felt-sheet-body {

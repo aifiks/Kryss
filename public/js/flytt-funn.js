@@ -44,6 +44,50 @@ export function aktivPlassSomMaal(observations, plass) {
 }
 
 /**
+ * Finn observasjonsrada (`tr[data-obs-index]`) når peikaren treffer
+ * dra-området til funnet — heile området på sida av primærcella fram til
+ * minus-knappen (eller høgre side av antalsknappane i venstrehandsmodus).
+ * Knappar, innskriving, avkryssing, talet sjølv og handlingsknappane er haldne utanfor.
+ */
+export function finnDraRadForFunn(target, clientX, clientY) {
+  if (!target || typeof target.closest !== 'function') return null;
+  if (target.closest('input, button, label.obs-include-wrap, .obs-count-val, a, select, textarea')) {
+    return null;
+  }
+  const rad = target.closest('tr[data-obs-index]');
+  if (!rad) return null;
+  if (target.closest('.obs-cell-primary')) return rad;
+  if (target.closest('.action-td')) return null;
+
+  const countTd = rad.querySelector('td.obs-cell-count');
+  if (!countTd) return rad;
+
+  const primaryTd = rad.querySelector('td.obs-cell-primary');
+  const primaryRect = primaryTd ? primaryTd.getBoundingClientRect() : null;
+  const countRect = countTd.getBoundingClientRect();
+  if (countRect.width === 0 && countRect.height === 0) return null;
+
+  // Ved stor tekststorleik (+3 til +6 px) ligg primærcella på eiga linje over knappane.
+  if (primaryRect && primaryRect.height > 0 && primaryRect.bottom <= countRect.top + 1) {
+    return clientY < countRect.top ? rad : null;
+  }
+
+  const countButtons = countTd.querySelectorAll('button');
+  const erVenstreHand = Boolean(
+    primaryRect && primaryRect.width > 0 && primaryRect.left >= countRect.right - 1,
+  );
+  if (erVenstreHand) {
+    const hogreKant = (countButtons[countButtons.length - 1] || countTd.querySelector('.obs-count-val') || countTd)
+      .getBoundingClientRect().right;
+    return clientX > hogreKant ? rad : null;
+  }
+
+  const venstreKant = (countButtons[0] || countTd.querySelector('.obs-count-val') || countTd)
+    .getBoundingClientRect().left;
+  return clientX < venstreKant ? rad : null;
+}
+
+/**
  * Flytt `obs` til besøket `maalKey`, eller til eit nytt besøk på `nyPlass`.
  * Klokkeslett (`timestamp` og `tilKlokkeslett`) vert alltid behaldne uendra.
  * @returns {{sted: string, angre: Function}|null} null = ingenting å flytta
@@ -280,9 +324,7 @@ export function initFlyttFunn({ listeEl, observations, hentAktivPlass, lagre, te
   const onPointerDown = (e) => {
     if (drag) { if (e.pointerId !== drag.pointerId) avslutt(); return; }
     if (!e.isPrimary || e.button !== 0) return;
-    // Ikkje start drag når brukaren trykkjer på avkryssingsboks i Fellestur
-    if (e.target.closest('input, button, label.obs-include-wrap')) return;
-    const rad = e.target.closest('.obs-cell-primary')?.closest('tr[data-obs-index]');
+    const rad = finnDraRadForFunn(e.target, e.clientX, e.clientY);
     const obs = rad && observations[Number(rad.dataset.obsIndex)];
     if (!obs) return;
     drag = {

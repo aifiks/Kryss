@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { aktivPlassSomMaal, flyttFunn, initFlyttFunn } from '../../public/js/flytt-funn.js';
+import { aktivPlassSomMaal, finnDraRadForFunn, flyttFunn, initFlyttFunn } from '../../public/js/flytt-funn.js';
 import { getObservationVisitKey } from '../../public/js/visits.js';
 
 const A = 'visit:id:1:1:a';
@@ -62,6 +62,94 @@ describe('aktivPlassSomMaal', () => {
     expect(aktivPlassSomMaal([lagObs()], { navn: 'Plass B', id: 2 })).toEqual({ navn: 'Plass B', id: 2 });
     expect(aktivPlassSomMaal([lagObs(), iB()], { navn: 'Plass B', id: 2 })).toBeNull();
     expect(aktivPlassSomMaal([lagObs()], { navn: ' ', id: null })).toBeNull();
+  });
+});
+
+describe('finnDraRadForFunn', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  function lagRadMedMaal({ venstreHand = false, wrappa = false } = {}) {
+    document.body.innerHTML = `
+      <table class="obs-table"><tbody>
+        <tr data-obs-index="0" data-visit-key="${A}">
+          <td class="obs-cell-primary"><div class="obs-primary">toppand – Overflygande</div></td>
+          <td class="obs-cell-count">
+            <div class="obs-count-wrap">
+              <button type="button" class="count-btn obs-step-minus">−</button>
+              <span class="obs-count-val">1</span>
+              <button type="button" class="count-btn obs-step-plus">+</button>
+            </div>
+          </td>
+          <td class="action-td"><button type="button" class="edit-obs-btn">Rediger</button></td>
+        </tr>
+      </tbody></table>
+    `;
+    const rad = document.querySelector('tr');
+    const primaryTd = rad.querySelector('td.obs-cell-primary');
+    const countTd = rad.querySelector('td.obs-cell-count');
+    const minusBtn = rad.querySelector('.obs-step-minus');
+    const countVal = rad.querySelector('.obs-count-val');
+    const plusBtn = rad.querySelector('.obs-step-plus');
+    const actionTd = rad.querySelector('td.action-td');
+
+    const r = (left, top, width, height) => ({
+      left, top, right: left + width, bottom: top + height, width, height,
+    });
+
+    if (wrappa) {
+      primaryTd.getBoundingClientRect = () => r(10, 10, 340, 30);
+      countTd.getBoundingClientRect = () => r(150, 44, 120, 36);
+      minusBtn.getBoundingClientRect = () => r(156, 46, 34, 32);
+      plusBtn.getBoundingClientRect = () => r(226, 46, 34, 32);
+    } else if (venstreHand) {
+      actionTd.getBoundingClientRect = () => r(10, 10, 70, 50);
+      countTd.getBoundingClientRect = () => r(80, 10, 110, 50);
+      minusBtn.getBoundingClientRect = () => r(84, 18, 34, 32);
+      plusBtn.getBoundingClientRect = () => r(150, 18, 34, 32);
+      primaryTd.getBoundingClientRect = () => r(190, 10, 160, 50);
+    } else {
+      primaryTd.getBoundingClientRect = () => r(18, 18, 160, 34);
+      countTd.getBoundingClientRect = () => r(178, 10, 110, 50);
+      minusBtn.getBoundingClientRect = () => r(186, 18, 34, 32);
+      plusBtn.getBoundingClientRect = () => r(252, 18, 34, 32);
+      actionTd.getBoundingClientRect = () => r(288, 10, 70, 50);
+    }
+
+    return { rad, primaryTd, countTd, minusBtn, countVal, plusBtn, actionTd };
+  }
+
+  it('treffer heile området til venstre for minus-knappen i normalmodus', () => {
+    const { rad, primaryTd, countTd, minusBtn, countVal, actionTd } = lagRadMedMaal();
+    // Padding på tr over, under og til venstre for primærcella
+    expect(finnDraRadForFunn(rad, 12, 12)).toBe(rad);
+    expect(finnDraRadForFunn(rad, 100, 12)).toBe(rad);
+    expect(finnDraRadForFunn(rad, 100, 58)).toBe(rad);
+    // Primærcella sjølv
+    expect(finnDraRadForFunn(primaryTd.firstElementChild, 80, 35)).toBe(rad);
+    // Venstre padding i antalscella fram til minus-knappen
+    expect(finnDraRadForFunn(countTd, 182, 35)).toBe(rad);
+    // Ikkje frå minus-knapp, tal, handlingsområde eller høgre for minus-knappen
+    expect(finnDraRadForFunn(minusBtn, 200, 35)).toBeNull();
+    expect(finnDraRadForFunn(countVal, 230, 35)).toBeNull();
+    expect(finnDraRadForFunn(actionTd, 320, 35)).toBeNull();
+    expect(finnDraRadForFunn(rad, 200, 12)).toBeNull();
+  });
+
+  it('treffer området på høgre side av antalsknappane i venstrehandsmodus', () => {
+    const { rad, countTd, plusBtn, actionTd } = lagRadMedMaal({ venstreHand: true });
+    expect(finnDraRadForFunn(rad, 340, 12)).toBe(rad);
+    expect(finnDraRadForFunn(countTd, 188, 35)).toBe(rad);
+    expect(finnDraRadForFunn(plusBtn, 165, 35)).toBeNull();
+    expect(finnDraRadForFunn(actionTd, 40, 35)).toBeNull();
+    expect(finnDraRadForFunn(rad, 120, 12)).toBeNull();
+  });
+
+  it('treffer heile øvre linje ved stor tekststorleik (wrappa rad)', () => {
+    const { rad } = lagRadMedMaal({ wrappa: true });
+    expect(finnDraRadForFunn(rad, 20, 20)).toBe(rad);
+    expect(finnDraRadForFunn(rad, 20, 60)).toBeNull();
   });
 });
 

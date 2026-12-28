@@ -4786,13 +4786,16 @@ body.layout-tommel.page-report .felt-sheet.is-list .obs-group-actions {
 body.layout-tommel.page-report .felt-sheet.is-list table.obs-table tr:not(.obs-group-row) {
   display: flex;
   flex-wrap: nowrap;
-  align-items: center;
+  align-items: stretch;
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
 }
 
 body.layout-tommel.page-report .felt-sheet.is-list table.obs-table td.obs-cell-primary {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   flex: 1 1 0%;
   width: auto;
   min-width: 0;
