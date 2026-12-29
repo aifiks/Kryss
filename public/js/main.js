@@ -2334,6 +2334,7 @@ async function init() {
     state: appState,
     dom,
     getSpeciesGroup: () => appState.selectedSpeciesGroup || '8',
+    getSpeciesGroups: () => getActiveSearchGroupIds(appState.selectedSpeciesGroup || '8', appState.enabledSpeciesGroups),
     speciesGroupMeta: () => appState.groupMeta || null,
     visResultater: () => renderResults(appState, dom),
     oppdaterSkjema: () => updateSectionStates(appState, dom),

@@ -16,6 +16,7 @@ import { sokArter } from './species-search.js';
 import { t } from './i18n.js';
 import { createAudioRecorder, AudioRecorderError } from './audio-recorder.js';
 import {
+  CURATED_BIRD_SEED_NAMES,
   isWhisperModelReady,
   terminateWhisperWorker,
   transcribeAudioWithWhisper,
@@ -23,7 +24,9 @@ import {
   writeLastRecordingDiagnostics,
 } from './whisper-manager.js';
 import {
+  AUTO_SELECT_THRESHOLD,
   buildAllSpeciesTargets,
+  buildSeasonalSpeciesSeedNames,
   cleanTranscriptText,
   matchSpeciesTranscript,
   matchLocalityTranscript,
@@ -42,6 +45,8 @@ import {
   recordLearnedSpeciesPair,
   initSpeechLearningSync,
 } from './speech-learning.js';
+import { getActiveSearchGroupIds } from './species-group-prefs.js';
+import { getCachedSpeciesGroupsIndex } from './api.js';
 
 const MAKS_SEK = 10;
 const HOLD_THRESHOLD_MS = 350;
@@ -135,6 +140,188 @@ export function genererTaleSoketermer(tekst) {
 function normaliserArtsgruppeId(raw) {
   const s = String(raw || '8').trim();
   return /^\d+$/.test(s) ? s : '8';
+}
+
+function normaliserArtsgruppeListe(rawGroups, fallbackGroup = '8') {
+  const fallback = normaliserArtsgruppeId(fallbackGroup);
+  if (!Array.isArray(rawGroups) || rawGroups.length === 0) {
+    return [fallback];
+  }
+  const seen = new Set();
+  const out = [];
+  for (const raw of rawGroups) {
+    const s = String(raw ?? '').trim();
+    if (!/^\d+$/.test(s) || seen.has(s)) continue;
+    seen.add(s);
+    out.push(s);
+  }
+  return out.length > 0 ? out : [fallback];
+}
+
+function finnArtsgruppeMetaFraKjelder(gid, { groupMetaMap = null, enabledSpeciesGroups = null, fallbackMeta = null } = {}) {
+  const id = normaliserArtsgruppeId(gid);
+  if (groupMetaMap instanceof Map && groupMetaMap.has(id)) {
+    return groupMetaMap.get(id) || null;
+  }
+  if (fallbackMeta && String(fallbackMeta.id) === id) {
+    return fallbackMeta;
+  }
+  if (Array.isArray(enabledSpeciesGroups)) {
+    const hit = enabledSpeciesGroups.find((g) => g && String(g.id) === id);
+    if (hit) return hit;
+  }
+  const cachedIndex = getCachedSpeciesGroupsIndex();
+  if (Array.isArray(cachedIndex?.groups)) {
+    const hit = cachedIndex.groups.find((g) => g && String(g.id) === id);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function tagMultiGroupItem(item, gid, meta, lang) {
+  if (!item || typeof item !== 'object') return item;
+  const id = normaliserArtsgruppeId(gid);
+  const groupName = (lang === 'nn' ? (meta?.nameNn || meta?.nameNb) : (meta?.nameNb || meta?.nameNn)) || '';
+  return {
+    ...item,
+    speciesGroupId: id,
+    _groupIcon: item._groupIcon || meta?.icon || '',
+    _groupName: item._groupName || groupName,
+    _showGroupIcon: true,
+  };
+}
+
+function erEksaktOffisieltTreff(transcript, cand) {
+  const q = normaliserTekst(transcript);
+  if (!q || !cand?.item) return false;
+  return itemMatchTekster(cand.item).some((tx) => tx === q);
+}
+
+/**
+ * Slår saman og rangerer kandidatar frå fleire avhuka artsgrupper slik at eksakte
+ * treff, innlærde alias og høgast skår vinn uavhengig av kva gruppe som var aktiv først.
+ *
+ * @param {string} transcript
+ * @param {Array<{ groupId: string, match: object | null, meta?: object | null }>} perGroupEntries
+ * @param {{ maxCandidates?: number, preferredGroup?: string }} [options]
+ */
+function kombinerFlergruppeMatcher(transcript, perGroupEntries, options = {}) {
+  const maxCandidates = Math.max(1, Number(options.maxCandidates) || 12);
+  const preferredGroup = normaliserArtsgruppeId(options.preferredGroup || '8');
+  const cleanTranscript = cleanTranscriptText(transcript);
+  const normalizedTranscript = normaliserTekst(transcript);
+
+  const byKey = new Map();
+  for (const entry of perGroupEntries) {
+    const gid = normaliserArtsgruppeId(entry?.groupId);
+    const cands = Array.isArray(entry?.match?.candidates) ? entry.match.candidates : [];
+    for (const cand of cands) {
+      if (!cand?.item) continue;
+      const tid = cand.item.taxonId ?? cand.item.id;
+      const key = tid != null
+        ? `${gid}:id:${tid}`
+        : `${gid}:name:${normaliserTekst(cand.item.taxonName || cand.item.nameNob || cand.label || '')}`;
+      const enriched = {
+        ...cand,
+        speciesGroupId: gid,
+        _exactOfficial: erEksaktOffisieltTreff(transcript, cand),
+      };
+      const prev = byKey.get(key);
+      if (!prev || (enriched.score ?? 0) > (prev.score ?? 0)) {
+        byKey.set(key, enriched);
+      }
+    }
+  }
+
+  const allCands = Array.from(byKey.values());
+  allCands.sort((a, b) => {
+    const scoreA = a.score ?? 0;
+    const scoreB = b.score ?? 0;
+    if (Math.abs(scoreB - scoreA) > 0.015) {
+      return scoreB - scoreA;
+    }
+    if (a._exactOfficial !== b._exactOfficial) {
+      return a._exactOfficial ? -1 : 1;
+    }
+    if (Boolean(a.learnedAlias) !== Boolean(b.learnedAlias)) {
+      return a.learnedAlias ? -1 : 1;
+    }
+    const textA = a.textScore ?? scoreA;
+    const textB = b.textScore ?? scoreB;
+    if (Math.abs(textB - textA) >= 0.02) {
+      return textB - textA;
+    }
+    if (Boolean(a.isSubspecies) !== Boolean(b.isSubspecies)) {
+      return a.isSubspecies ? 1 : -1;
+    }
+    const funnA = Number(a.item?.antallFunn ?? a.target?.antallFunn ?? 0) || 0;
+    const funnB = Number(b.item?.antallFunn ?? b.target?.antallFunn ?? 0) || 0;
+    if (funnB !== funnA) {
+      return funnB - funnA;
+    }
+    const prefA = a.speciesGroupId === preferredGroup ? 1 : 0;
+    const prefB = b.speciesGroupId === preferredGroup ? 1 : 0;
+    return prefB - prefA;
+  });
+
+  const selected = allCands.slice(0, maxCandidates);
+  // Sikra representasjon for andre valde grupper som har eit sterkt treff (>= 0.55)
+  if (selected.length >= maxCandidates && allCands.length > maxCandidates) {
+    const representedGroups = new Set(selected.map((c) => c.speciesGroupId));
+    for (const extra of allCands.slice(maxCandidates)) {
+      if ((extra.score ?? 0) < 0.55) break;
+      if (representedGroups.has(extra.speciesGroupId)) continue;
+      // Erstatt siste innslag dersom den gruppa allereie har fleire innslag i lista
+      for (let i = selected.length - 1; i >= 1; i -= 1) {
+        const gidAtI = selected[i].speciesGroupId;
+        const countForGid = selected.filter((c) => c.speciesGroupId === gidAtI).length;
+        if (countForGid > 1) {
+          selected[i] = extra;
+          representedGroups.add(extra.speciesGroupId);
+          break;
+        }
+      }
+    }
+  }
+
+  const cleanedCandidates = selected.map(({ _exactOfficial, ...rest }) => rest);
+  const topMatch = cleanedCandidates[0] || null;
+  const secondMatch = cleanedCandidates[1] || null;
+  const confidence = topMatch
+    ? (Number.isFinite(topMatch.confidence) ? Math.round(topMatch.confidence) : Math.round((topMatch.score ?? 0) * 100))
+    : 0;
+
+  let requiresConfirmation = false;
+  let autoSelect = false;
+  if (topMatch) {
+    const topScore = topMatch.score ?? 0;
+    const isHighConf = topScore >= AUTO_SELECT_THRESHOLD;
+    const closeCrossGroupRival = Boolean(
+      secondMatch &&
+      secondMatch.speciesGroupId !== topMatch.speciesGroupId &&
+      (secondMatch.score ?? 0) >= 0.72 &&
+      (topScore - (secondMatch.score ?? 0)) < 0.06
+    );
+    const seasonalConfirm = Boolean(
+      (topMatch.seasonStatus === 'out_of_season' || topMatch.seasonStatus === 'rare') &&
+      !topMatch.locallyConfirmed &&
+      !topMatch.learnedAlias
+    );
+    requiresConfirmation = seasonalConfirm || !isHighConf || closeCrossGroupRival;
+    autoSelect = isHighConf && !requiresConfirmation;
+  }
+
+  const month = perGroupEntries.find((e) => e?.match?.month != null)?.match?.month ?? null;
+  return {
+    transcript: cleanTranscript,
+    normalizedTranscript,
+    topMatch,
+    candidates: cleanedCandidates,
+    autoSelect,
+    requiresConfirmation,
+    confidence,
+    month,
+  };
 }
 
 function stemmerMedArtsgruppe(item, speciesGroup) {
@@ -379,16 +566,44 @@ export function hentObservasjonsMaaned() {
 }
 
 /**
- * Matcher en transkripsjon mot lokal artsbase for fugl ('8'), eller mot aktiv
- * artsgruppes egne AO-treff når `speciesGroup !== '8'`.
+ * Matcher en transkripsjon mot lokal artsbase for fugl ('8'), mot aktiv
+ * artsgruppes egne treff når `speciesGroup !== '8'`, eller på tvers av alle
+ * avhuka artsgrupper når `options.speciesGroups` inneheld fleire grupper.
  *
  * @param {string} transcript
  * @param {'nb' | 'nn'} [userLanguage]
- * @param {{ includeSubtaxa?: boolean, month?: number | null | false, seasonalContext?: object, speciesGroup?: string, searchFn?: Function }} [options]
+ * @param {{ includeSubtaxa?: boolean, month?: number | null | false, seasonalContext?: object, speciesGroup?: string, speciesGroups?: string[], searchFn?: Function, speciesFile?: string, groupMetaMap?: Map<string, object>, enabledSpeciesGroups?: Array<object>, fallbackMeta?: object | null }} [options]
  */
 export async function finnBesteArtMedFuzzy(transcript, userLanguage = undefined, options = {}) {
   const lang = userLanguage || hentBrukerSprak();
   const includeSubtaxa = options.includeSubtaxa ?? erUnderartAktivert();
+  if (Array.isArray(options.speciesGroups) && options.speciesGroups.length > 0) {
+    const groups = normaliserArtsgruppeListe(options.speciesGroups, options.speciesGroup || '8');
+    if (groups.length > 1) {
+      const res = await sokArterForGrupper([transcript], groups, lang, {
+        includeSubtaxa,
+        month: options.month,
+        seasonalContext: options.seasonalContext,
+        searchFn: options.searchFn,
+        preferredGroup: options.speciesGroup || groups[0],
+        groupMetaMap: options.groupMetaMap,
+        enabledSpeciesGroups: options.enabledSpeciesGroups,
+        fallbackMeta: options.fallbackMeta,
+      });
+      return res.match || {
+        transcript: cleanTranscriptText(transcript),
+        normalizedTranscript: normaliserTekst(transcript),
+        topMatch: null,
+        candidates: [],
+        autoSelect: false,
+        requiresConfirmation: false,
+        confidence: 0,
+        month: null,
+      };
+    }
+    options = { ...options, speciesGroup: groups[0] };
+  }
+
   const speciesGroup = normaliserArtsgruppeId(options.speciesGroup || '8');
   if (speciesGroup !== '8') {
     const res = await sokArtForGruppe([transcript], speciesGroup, lang, {
@@ -667,16 +882,263 @@ export async function sokArtForGruppe(alternativer, speciesGroup, userLanguage =
 }
 
 /**
+ * Søkjer på tvers av alle avhuka artsgrupper i talesøk (t.d. pattedyr + karplantar + fuglar).
+ * Kvar gruppe blir matcha mot si eiga lokale artsliste med gruppespesifikk dialektnormalisering
+ * og talelæring før kandidatane blir slått saman, rangerte og merkte med gruppeikon.
+ *
+ * @param {string|string[]} alternativer
+ * @param {string[]} speciesGroups
+ * @param {'nb'|'nn'} [userLanguage]
+ * @param {{ includeSubtaxa?: boolean, month?: number | null | false, seasonalContext?: object, searchFn?: Function, preferredGroup?: string, speciesGroup?: string, groupMetaMap?: Map<string, object>, enabledSpeciesGroups?: Array<object>, fallbackMeta?: object | null }} [options]
+ */
+export async function sokArterForGrupper(alternativer, speciesGroups, userLanguage = undefined, options = {}) {
+  const groups = normaliserArtsgruppeListe(speciesGroups, options.preferredGroup || options.speciesGroup || '8');
+  if (groups.length === 1) {
+    const singleGroup = groups[0];
+    const singleMeta = finnArtsgruppeMetaFraKjelder(singleGroup, options);
+    const singleRes = await sokArtForGruppe(alternativer, singleGroup, userLanguage, {
+      ...options,
+      speciesFile: options.speciesFile || singleMeta?.speciesFile,
+    });
+    return { ...singleRes, multiGroup: false };
+  }
+
+  const raaListe = (Array.isArray(alternativer) ? alternativer : [alternativer])
+    .map((s) => normaliserTekst(s))
+    .filter(Boolean);
+  if (!raaListe.length) {
+    return { query: '', treff: [], vistTekst: '', source: 'short', hasOfflineList: false, match: null, multiGroup: true };
+  }
+
+  const lang = userLanguage || hentBrukerSprak();
+  const includeSubtaxa = options.includeSubtaxa ?? erUnderartAktivert();
+  const preferredGroup = normaliserArtsgruppeId(options.preferredGroup || options.speciesGroup || groups[0]);
+  const hasCustomSearchFn = typeof options.searchFn === 'function';
+  const monthForBirds = options.month !== undefined ? options.month : hentObservasjonsMaaned();
+  const seasonalContextForBirds = options.seasonalContext ?? (monthForBirds ? readLocalSeasonalContext({ month: monthForBirds }) : {});
+
+  // Pass 1: Match kvar avhuka gruppe lokalt/offline parallelt (ingen nettverkskall så lenge offline-lister finst)
+  const pass1Results = await Promise.all(groups.map(async (gid) => {
+    const meta = finnArtsgruppeMetaFraKjelder(gid, options);
+
+    if (gid === '8') {
+      const birdTargets = await hentAlleArtTargets(lang);
+      if (birdTargets.length > 0) {
+        let bestMatch = null;
+        let bestAlt = raaListe[0];
+        for (const alt of raaListe.slice(0, 3)) {
+          const rawCand = matchSpeciesTranscript(alt, birdTargets, {
+            lang,
+            includeSubtaxa,
+            month: monthForBirds,
+            seasonalContext: seasonalContextForBirds,
+            speciesGroup: '8',
+            alwaysPickBest: false,
+            minScore: 0.45,
+          });
+          const candMatch = applyLearnedAliasMatches(alt, rawCand, birdTargets, { taxonGroup: '8', lang });
+          if (!bestMatch || (candMatch.topMatch?.score ?? -1) > (bestMatch.topMatch?.score ?? -1)) {
+            bestMatch = candMatch;
+            bestAlt = alt;
+          }
+          if (candMatch.autoSelect) break;
+        }
+        return {
+          groupId: '8',
+          meta,
+          match: bestMatch,
+          bestAlt,
+          hasOfflineList: true,
+          source: 'offline',
+          needsRemoteFallback: false,
+        };
+      }
+
+      // Fallback når loadOfflineSpecies er tom (t.d. enkle Web Speech-testar med berre searchOfflineSpecies)
+      const localRes = await sokArtOgUnderartLokalt(raaListe, lang, { includeSubtaxa, speciesGroup: '8' });
+      const items = localRes.treff || [];
+      const fallbackMatch = items.length > 0
+        ? applyLearnedAliasMatches(
+            localRes.vistTekst || raaListe[0],
+            matchSpeciesTranscript(localRes.vistTekst || raaListe[0], items, {
+              lang,
+              includeSubtaxa,
+              month: false,
+              seasonalContext: {},
+              speciesGroup: '8',
+              alwaysPickBest: true,
+              minScore: 0,
+              maxCandidates: Math.max(8, items.length),
+            }),
+            items,
+            { taxonGroup: '8', lang }
+          )
+        : null;
+      return {
+        groupId: '8',
+        meta,
+        match: fallbackMatch,
+        bestAlt: localRes.query || raaListe[0],
+        hasOfflineList: true,
+        source: 'offline',
+        needsRemoteFallback: false,
+      };
+    }
+
+    if (!hasCustomSearchFn && typeof speciesOffline.loadOfflineGroupSpecies === 'function') {
+      const groupTargets = await hentAlleArtTargetsForGruppe(gid, lang, meta?.speciesFile);
+      if (groupTargets.length > 0) {
+        let bestMatch = null;
+        let bestAlt = raaListe[0];
+        for (const alt of raaListe.slice(0, 3)) {
+          const rawCand = matchSpeciesTranscript(alt, groupTargets, {
+            lang,
+            includeSubtaxa,
+            month: false,
+            seasonalContext: {},
+            speciesGroup: gid,
+            alwaysPickBest: false,
+            minScore: 0.45,
+          });
+          const candMatch = applyLearnedAliasMatches(alt, rawCand, groupTargets, { taxonGroup: gid, lang });
+          if (!bestMatch || (candMatch.topMatch?.score ?? -1) > (bestMatch.topMatch?.score ?? -1)) {
+            bestMatch = candMatch;
+            bestAlt = alt;
+          }
+          if (candMatch.autoSelect) break;
+        }
+        return {
+          groupId: gid,
+          meta,
+          match: bestMatch,
+          bestAlt,
+          hasOfflineList: true,
+          source: 'offline',
+          needsRemoteFallback: false,
+        };
+      }
+    }
+
+    return {
+      groupId: gid,
+      meta,
+      match: null,
+      bestAlt: raaListe[0],
+      hasOfflineList: false,
+      source: 'offline_empty',
+      needsRemoteFallback: true,
+    };
+  }));
+
+  const anyPass1Hit = pass1Results.some((r) => (r.match?.candidates?.length || 0) > 0);
+  const isOffline = erAppOffline();
+
+  // Pass 2: Berre spør eksternt/custom searchFn for ikkje-fugl-grupper når searchFn er injisert,
+  // lokal liste manglar, eller ingen valde grupper gav lokalt treff medan me er på nett.
+  const finalResults = await Promise.all(pass1Results.map(async (entry) => {
+    if (entry.groupId === '8') return entry;
+    const shouldRunRemote = hasCustomSearchFn ||
+      (entry.needsRemoteFallback && !isOffline) ||
+      (!anyPass1Hit && !isOffline);
+    if (!shouldRunRemote) return entry;
+
+    const remoteRes = await sokArtForGruppe(raaListe, entry.groupId, lang, {
+      includeSubtaxa,
+      searchFn: options.searchFn,
+      speciesFile: entry.meta?.speciesFile,
+    });
+    return {
+      ...entry,
+      match: remoteRes.match,
+      bestAlt: remoteRes.query || entry.bestAlt,
+      hasOfflineList: Boolean(remoteRes.hasOfflineList) || entry.hasOfflineList,
+      source: remoteRes.source || entry.source,
+    };
+  }));
+
+  // Merk alle kandidatar med artsgruppe-ID og gruppeikon slik at resultatlista viser rett ikon
+  // og val av art frå ei anna gruppe automatisk byter aktiv artsgruppe i skjemaet.
+  const taggedEntries = finalResults.map((entry) => {
+    const rawCands = Array.isArray(entry.match?.candidates) ? entry.match.candidates : [];
+    const taggedCands = rawCands
+      .filter((c) => c?.item)
+      .map((c) => ({
+        ...c,
+        speciesGroupId: entry.groupId,
+        item: tagMultiGroupItem(c.item, entry.groupId, entry.meta, lang),
+      }));
+    return {
+      groupId: entry.groupId,
+      meta: entry.meta,
+      source: entry.source,
+      hasOfflineList: entry.hasOfflineList,
+      bestAlt: entry.bestAlt,
+      match: entry.match
+        ? {
+            ...entry.match,
+            candidates: taggedCands,
+            topMatch: taggedCands[0] || null,
+          }
+        : null,
+    };
+  });
+
+  const bestGroupEntry = taggedEntries.reduce((best, cur) => {
+    const curScore = cur.match?.topMatch?.score ?? -1;
+    const bestScore = best?.match?.topMatch?.score ?? -1;
+    return curScore > bestScore ? cur : best;
+  }, null);
+  const queryUsed = bestGroupEntry?.bestAlt || raaListe[0];
+
+  const combined = kombinerFlergruppeMatcher(raaListe[0], taggedEntries, {
+    maxCandidates: 12,
+    preferredGroup,
+  });
+  const treff = combined.candidates.map((c) => c.item).filter(Boolean);
+  const anyHasOfflineList = taggedEntries.some((e) => e.hasOfflineList);
+  const anyRemoteHit = taggedEntries.some((e) => (e.match?.candidates?.length || 0) > 0 && e.source === 'ao');
+
+  let source = 'offline';
+  if (treff.length > 0) {
+    source = anyRemoteHit ? 'ao' : 'offline';
+  } else if (isOffline || anyHasOfflineList) {
+    source = 'offline_empty';
+  } else {
+    source = taggedEntries.find((e) => e.source && e.source !== 'offline')?.source || 'ao';
+  }
+
+  return {
+    query: queryUsed,
+    treff,
+    vistTekst: raaListe[0],
+    source,
+    hasOfflineList: anyHasOfflineList,
+    match: combined,
+    multiGroup: true,
+  };
+}
+
+/**
  * Søker lokalt i offline-artslista (arter og eventuelt underarter, aldri grupper)
  * basert på ett eller flere gjenkjente talealternativer.
+ * Hvis `options.speciesGroups` inneheld fleire grupper, søkjer me på tvers av desse.
  * Hvis `options.speciesGroup` er satt til noe annet enn '8' (fugl), delegeres søket til sokArtForGruppe().
  *
  * @param {string|string[]} alternativer
  * @param {string} [userLanguage]
- * @param {{ includeSubtaxa?: boolean, speciesGroup?: string, searchFn?: Function }} [options]
+ * @param {{ includeSubtaxa?: boolean, speciesGroup?: string, speciesGroups?: string[], searchFn?: Function }} [options]
  * @returns {Promise<{query: string, treff: Array<object>, vistTekst: string}>}
  */
 export async function sokArtOgUnderartLokalt(alternativer, userLanguage = undefined, options = {}) {
+  if (Array.isArray(options.speciesGroups) && options.speciesGroups.length > 0) {
+    const groups = normaliserArtsgruppeListe(options.speciesGroups, options.speciesGroup || '8');
+    if (groups.length > 1) {
+      const res = await sokArterForGrupper(alternativer, groups, userLanguage, options);
+      return { query: res.query, treff: res.treff, vistTekst: res.vistTekst };
+    }
+    options = { ...options, speciesGroup: groups[0] };
+  }
+
   const speciesGroup = normaliserArtsgruppeId(options.speciesGroup || '8');
   if (speciesGroup !== '8') {
     const res = await sokArtForGruppe(alternativer, speciesGroup, userLanguage, options);
@@ -790,6 +1252,7 @@ function feilmeldingForOpptak(err) {
  * @param {(item: object)=>void} [ctx.velgArt]   velg art direkte ved høy treffsikkerhet / hurtigvalg
  * @param {(site: object)=>void} [ctx.velgLokalitet] velg lokalitet direkte
  * @param {()=>string} [ctx.getSpeciesGroup] returnerer aktiv artsgruppe-ID ('8', '11', ...)
+ * @param {()=>string[]} [ctx.getSpeciesGroups] returnerer alle avhuka artsgruppe-ID-ar ved fleirval
  * @param {()=>object|null} [ctx.speciesGroupMeta] returnerer aktiv artsgruppes metadata fra index.json
  * @param {(term: string, opts?: object)=>Promise<object>} [ctx.sokGruppeArter] valgfri artssøk-funksjon for ikke-fugl
  * @param {()=>Promise<Array<object>>|Array<object>} [ctx.hentLokaliteter] aktive/lagrede lokaliteter for Modus B
@@ -867,12 +1330,13 @@ export function initTale(ctx) {
     }
     const ctxSnapshot = lastVoiceSpeciesContext;
     lastVoiceSpeciesContext = null;
+    const targetGroup = normaliserArtsgruppeId(species?.speciesGroupId || ctxSnapshot.speciesGroup);
     recordLearnedSpeciesPair({
       rawText: ctxSnapshot.rawSpeciesQuery,
       species,
-      taxonGroup: ctxSnapshot.speciesGroup,
+      taxonGroup: targetGroup,
       model: ctxSnapshot.model,
-      speciesList: hentArtslisteForGruppe(ctxSnapshot.speciesGroup),
+      speciesList: hentArtslisteForGruppe(targetGroup),
       displayName: speciesDisplayName(species),
     });
   };
@@ -1450,6 +1914,18 @@ export function initTale(ctx) {
     return normaliserArtsgruppeId(ctx?.state?.selectedSpeciesGroup || ctx?.state?.speciesGroupId || '8');
   }
 
+  function aktivArtsgrupper() {
+    const current = aktivArtsgruppe();
+    if (typeof ctx?.getSpeciesGroups === 'function') {
+      const raw = ctx.getSpeciesGroups();
+      if (Array.isArray(raw) && raw.length > 0) {
+        return normaliserArtsgruppeListe(raw, current);
+      }
+    }
+    const allGroups = ctx?.state?.enabledSpeciesGroups || getCachedSpeciesGroupsIndex()?.groups || null;
+    return normaliserArtsgruppeListe(getActiveSearchGroupIds(current, allGroups), current);
+  }
+
   function aktivArtsgruppeMeta() {
     if (typeof ctx?.speciesGroupMeta === 'function') {
       return ctx.speciesGroupMeta() || null;
@@ -1457,10 +1933,23 @@ export function initTale(ctx) {
     return ctx?.state?.groupMeta || null;
   }
 
+  function byggArtsgruppeMetaKart(groups) {
+    const map = new Map();
+    const fallbackMeta = aktivArtsgruppeMeta();
+    for (const gid of groups) {
+      const meta = finnArtsgruppeMetaFraKjelder(gid, {
+        enabledSpeciesGroups: ctx?.state?.enabledSpeciesGroups,
+        fallbackMeta,
+      });
+      if (meta) map.set(gid, meta);
+    }
+    return map;
+  }
+
   function finnMatchendeObservasjoner(item, cmd = {}) {
     const { state, dom } = ctx || {};
     const list = Array.isArray(state?.observations) ? state.observations : [];
-    const activeGroup = aktivArtsgruppe();
+    const targetGroup = normaliserArtsgruppeId(item?.speciesGroupId || aktivArtsgruppe());
     const targetId = item?.taxonId ?? item?.id ?? null;
     const targetLatin = String(item?.scientificName || item?.latin || '').trim().toLowerCase();
     const targetNames = new Set(
@@ -1472,7 +1961,7 @@ export function initTale(ctx) {
     const sameSpecies = (obs) => {
       if (!obs || obs.sentTs || !obs.species) return false;
       const obsGroup = normaliserArtsgruppeId(obs.speciesGroupId ?? obs.species?.speciesGroupId ?? '8');
-      if (obsGroup !== activeGroup) return false;
+      if (obsGroup !== targetGroup) return false;
       const sp = obs.species;
       const spId = sp.taxonId ?? sp.id ?? null;
       if (targetId != null && spId != null && String(targetId) === String(spId) && /^\d+$/.test(String(targetId))) {
@@ -1793,11 +2282,49 @@ export function initTale(ctx) {
     const { state, dom } = ctx || {};
     const cmd = parseVoiceCommand(transcript, { activities: hentAktuelleAktivitetValg() });
     const speciesQuery = cmd.speciesQuery || transcript;
-    const speciesGroup = aktivArtsgruppe();
-    const erFugl = speciesGroup === '8';
+    const activeGroup = aktivArtsgruppe();
+    const speciesGroups = aktivArtsgrupper();
+    const erFlergruppe = speciesGroups.length > 1;
+    const primaryGroup = speciesGroups[0] || activeGroup;
+    const erFugl = !erFlergruppe && primaryGroup === '8';
 
     let match;
-    if (erFugl) {
+    if (erFlergruppe) {
+      const inkludererFugl = speciesGroups.includes('8');
+      const month = inkludererFugl ? hentObservasjonsMaaned() : false;
+      const seasonalContext = inkludererFugl
+        ? readLocalSeasonalContext({
+            month,
+            siteId: state?.currentPlaceId,
+            placeName: dom?.placeInput?.value?.trim() || state?.currentPlaceName || '',
+            areas: state?.currentPlaceAreas,
+            observations: state?.observations,
+          })
+        : {};
+      const res = await sokArterForGrupper([speciesQuery], speciesGroups, lang, {
+        includeSubtaxa: erUnderartAktivert(),
+        searchFn: ctx?.sokGruppeArter,
+        preferredGroup: activeGroup,
+        month,
+        seasonalContext,
+        groupMetaMap: byggArtsgruppeMetaKart(speciesGroups),
+        enabledSpeciesGroups: state?.enabledSpeciesGroups,
+        fallbackMeta: aktivArtsgruppeMeta(),
+      });
+      match = res.match;
+      if (!match?.topMatch && (res.source === 'offline_empty' || res.source === 'non_bird_error')) {
+        if (res.source === 'offline_empty' && res.hasOfflineList && match?.transcript) {
+          visBoble(t('tale.species_not_found', { art: match.transcript }), true);
+          return;
+        }
+        const offlineKey = res.hasOfflineList ? 'species.no_offline_hits' : 'species.offline_birds_only';
+        visBoble(
+          t(res.source === 'offline_empty' ? offlineKey : 'species.non_bird_offline_err'),
+          true
+        );
+        return;
+      }
+    } else if (erFugl) {
       const month = hentObservasjonsMaaned();
       const seasonalContext = readLocalSeasonalContext({
         month,
@@ -1808,11 +2335,13 @@ export function initTale(ctx) {
       });
       match = await finnBesteArtMedFuzzy(speciesQuery, lang, { month, seasonalContext, speciesGroup: '8' });
     } else {
-      const meta = aktivArtsgruppeMeta();
-      const res = await sokArtForGruppe([speciesQuery], speciesGroup, lang, {
+      const groupMeta = primaryGroup === activeGroup
+        ? aktivArtsgruppeMeta()
+        : finnArtsgruppeMetaFraKjelder(primaryGroup, { enabledSpeciesGroups: state?.enabledSpeciesGroups });
+      const res = await sokArtForGruppe([speciesQuery], primaryGroup, lang, {
         includeSubtaxa: erUnderartAktivert(),
         searchFn: ctx?.sokGruppeArter,
-        speciesFile: meta?.speciesFile,
+        speciesFile: groupMeta?.speciesFile,
       });
       match = res.match;
       if (!match?.topMatch && (res.source === 'offline_empty' || res.source === 'non_bird_error')) {
@@ -1856,7 +2385,7 @@ export function initTale(ctx) {
       visTaleArtTreff(match, {
         command: cmd,
         rawSpeciesQuery: speciesQuery,
-        speciesGroup,
+        speciesGroup: normaliserArtsgruppeId(match.topMatch?.item?.speciesGroupId || primaryGroup),
         model: meta.model || 'nb-whisper-base',
       });
       return;
@@ -1996,10 +2525,14 @@ export function initTale(ctx) {
       const mode = felt === 'lokasjon' ? 'locality' : 'species';
       const localities = mode === 'locality' ? await hentLokalitetListe() : [];
       const { state, dom } = ctx || {};
-      const speciesGroup = aktivArtsgruppe();
-      const erFugl = speciesGroup === '8';
+      const activeGroup = aktivArtsgruppe();
+      const speciesGroups = aktivArtsgrupper();
+      const erFlergruppe = speciesGroups.length > 1;
+      const speciesGroup = speciesGroups[0] || activeGroup;
+      const inkludererFugl = speciesGroups.includes('8');
+      const erFugl = !erFlergruppe && speciesGroup === '8';
       const month = hentObservasjonsMaaned();
-      const seasonalCtx = mode === 'species' && erFugl
+      const seasonalCtx = mode === 'species' && inkludererFugl
         ? readLocalSeasonalContext({
             month,
             siteId: state?.currentPlaceId,
@@ -2010,10 +2543,77 @@ export function initTale(ctx) {
         : null;
 
       let groupName = '';
+      let groupNames = [];
       let speciesSeedNames = [];
       let localSpeciesNames = seasonalCtx?.localPromptNames || [];
-      if (mode === 'species' && !erFugl) {
-        const meta = aktivArtsgruppeMeta();
+      if (mode === 'species' && erFlergruppe) {
+        const lang = hentBrukerSprak();
+        const groupMetaMap = byggArtsgruppeMetaKart(speciesGroups);
+        groupNames = speciesGroups
+          .map((gid) => {
+            const m = groupMetaMap.get(gid);
+            return String((lang === 'nn' ? (m?.nameNn || m?.nameNb) : (m?.nameNb || m?.nameNn)) || '').trim();
+          })
+          .filter(Boolean);
+
+        // Hent frønamn per avhuka artsgruppe og flett dei jamt (round-robin) opp til 50 namn
+        const pools = await Promise.all(speciesGroups.map(async (gid) => {
+          if (gid === '8') {
+            const seasonalBirds = buildSeasonalSpeciesSeedNames({
+              month,
+              extraNames: [],
+              localSpeciesNames: [],
+              maxNames: 50,
+            });
+            return seasonalBirds.length > 0 ? seasonalBirds : CURATED_BIRD_SEED_NAMES;
+          }
+          const m = groupMetaMap.get(gid);
+          const metaSeeds = Array.isArray(m?.voiceSeedNames) ? m.voiceSeedNames : [];
+          const offlineSeeds = await hentOfflineGruppeSeedNavn(gid, lang, m?.speciesFile, 50);
+          return [...metaSeeds, ...offlineSeeds];
+        }));
+
+        const settSeed = new Set();
+        speciesSeedNames = [];
+        const maxPoolLen = Math.max(0, ...pools.map((p) => p.length));
+        for (let idx = 0; idx < maxPoolLen && speciesSeedNames.length < 50; idx += 1) {
+          for (const pool of pools) {
+            if (idx >= pool.length) continue;
+            const ren = String(pool[idx] || '').trim();
+            if (!ren) continue;
+            const key = ren.toLowerCase();
+            if (settSeed.has(key)) continue;
+            settSeed.add(key);
+            speciesSeedNames.push(ren);
+            if (speciesSeedNames.length >= 50) break;
+          }
+        }
+
+        const activeGroupSet = new Set(speciesGroups);
+        const settObs = new Set();
+        const fraObs = [];
+        for (const n of Array.isArray(seasonalCtx?.localPromptNames) ? seasonalCtx.localPromptNames : []) {
+          const ren = String(n || '').trim();
+          if (!ren || settObs.has(ren.toLowerCase())) continue;
+          settObs.add(ren.toLowerCase());
+          fraObs.push(ren);
+          if (fraObs.length >= 15) break;
+        }
+        for (const obs of Array.isArray(state?.observations) ? state.observations : []) {
+          if (!obs || !obs.species) continue;
+          const obsGroup = normaliserArtsgruppeId(obs.speciesGroupId ?? obs.species?.speciesGroupId ?? '8');
+          if (!activeGroupSet.has(obsGroup)) continue;
+          const n = String(speciesDisplayName(obs.species) || obs.species.taxonName || '').trim();
+          if (!n || settObs.has(n.toLowerCase())) continue;
+          settObs.add(n.toLowerCase());
+          fraObs.push(n);
+          if (fraObs.length >= 15) break;
+        }
+        localSpeciesNames = fraObs;
+      } else if (mode === 'species' && !erFugl) {
+        const meta = speciesGroup === activeGroup
+          ? aktivArtsgruppeMeta()
+          : finnArtsgruppeMetaFraKjelder(speciesGroup, { enabledSpeciesGroups: state?.enabledSpeciesGroups });
         const lang = hentBrukerSprak();
         groupName = (lang === 'nn' ? meta?.nameNn : meta?.nameNb) || meta?.nameNb || '';
         const metaSeeds = Array.isArray(meta?.voiceSeedNames) ? meta.voiceSeedNames : [];
@@ -2051,7 +2651,9 @@ export function initTale(ctx) {
           localities,
           month,
           speciesGroup,
+          speciesGroups: erFlergruppe ? speciesGroups : undefined,
           groupName,
+          groupNames: erFlergruppe ? groupNames : undefined,
           speciesSeedNames,
           localSpeciesNames,
         });
@@ -2198,11 +2800,60 @@ export function initTale(ctx) {
     }
 
     const { state, dom } = ctx || {};
-    const speciesGroup = aktivArtsgruppe();
-    const erFugl = speciesGroup === '8';
+    const activeGroup = aktivArtsgruppe();
+    const speciesGroups = aktivArtsgrupper();
+    const erFlergruppe = speciesGroups.length > 1;
+    const speciesGroup = speciesGroups[0] || activeGroup;
+    const erFugl = !erFlergruppe && speciesGroup === '8';
 
     let res;
-    if (erFugl) {
+    if (erFlergruppe) {
+      const lang = hentBrukerSprak();
+      const inkludererFugl = speciesGroups.includes('8');
+      const month = inkludererFugl ? hentObservasjonsMaaned() : false;
+      const seasonalContext = inkludererFugl
+        ? readLocalSeasonalContext({
+            month,
+            siteId: state?.currentPlaceId,
+            placeName: dom?.placeInput?.value?.trim() || state?.currentPlaceName || '',
+            areas: state?.currentPlaceAreas,
+            observations: state?.observations,
+          })
+        : {};
+      res = await sokArterForGrupper(alternativer, speciesGroups, lang, {
+        includeSubtaxa: erUnderartAktivert(),
+        searchFn: ctx?.sokGruppeArter,
+        preferredGroup: activeGroup,
+        month,
+        seasonalContext,
+        groupMetaMap: byggArtsgruppeMetaKart(speciesGroups),
+        enabledSpeciesGroups: state?.enabledSpeciesGroups,
+        fallbackMeta: aktivArtsgruppeMeta(),
+      });
+      if (!res.vistTekst) {
+        visBoble(t('tale.heard_nothing'), true);
+        return;
+      }
+      if (res.treff.length === 0 && !res.hasOfflineList && (res.source === 'offline_empty' || res.source === 'non_bird_error')) {
+        if (state) {
+          state.selectedSpecies = null;
+          state.currentResults = [];
+          state.activeIndex = -1;
+        }
+        if (dom?.input) {
+          dom.input.value = res.vistTekst;
+          dom.input.dataset.pendingClear = 'false';
+          dom.input.classList.remove('species-selected', 'is-marked', 'field-highlight');
+        }
+        if (typeof ctx?.visResultater === 'function') ctx.visResultater();
+        if (typeof ctx?.oppdaterSkjema === 'function') ctx.oppdaterSkjema();
+        visBoble(
+          t(res.source === 'offline_empty' ? 'species.offline_birds_only' : 'species.non_bird_offline_err'),
+          true
+        );
+        return;
+      }
+    } else if (erFugl) {
       res = await sokArtOgUnderartLokalt(alternativer, undefined, { speciesGroup: '8' });
       if (!res.vistTekst) {
         visBoble(t('tale.heard_nothing'), true);
@@ -2218,7 +2869,9 @@ export function initTale(ctx) {
         }
       }
     } else {
-      const meta = aktivArtsgruppeMeta();
+      const meta = speciesGroup === activeGroup
+        ? aktivArtsgruppeMeta()
+        : finnArtsgruppeMetaFraKjelder(speciesGroup, { enabledSpeciesGroups: state?.enabledSpeciesGroups });
       res = await sokArtForGruppe(alternativer, speciesGroup, hentBrukerSprak(), {
         includeSubtaxa: erUnderartAktivert(),
         searchFn: ctx?.sokGruppeArter,
@@ -2270,7 +2923,7 @@ export function initTale(ctx) {
           vistTekst: res.vistTekst,
           query: res.query,
           rawSpeciesQuery: firstRaw || res.vistTekst,
-          speciesGroup,
+          speciesGroup: normaliserArtsgruppeId(scored.topMatch?.item?.speciesGroupId || speciesGroup),
           model: 'web-speech',
         });
       } else {
@@ -2290,7 +2943,7 @@ export function initTale(ctx) {
           vistTekst: res.vistTekst,
           query: res.query,
           rawSpeciesQuery: firstRaw || res.vistTekst,
-          speciesGroup,
+          speciesGroup: normaliserArtsgruppeId(res.treff[0]?.speciesGroupId || speciesGroup),
           model: 'web-speech',
         });
       }

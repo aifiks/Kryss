@@ -1,16 +1,18 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 const searchOfflineSpeciesMock = vi.fn();
+const searchOfflineGroupSpeciesMock = vi.fn(async () => []);
 const loadOfflineSpeciesMock = vi.fn(async () => []);
 const loadOfflineGroupSpeciesMock = vi.fn(async () => []);
 
 vi.mock('../../public/js/species_offline.js', () => ({
   searchOfflineSpecies: searchOfflineSpeciesMock,
+  searchOfflineGroupSpecies: searchOfflineGroupSpeciesMock,
   loadOfflineSpecies: loadOfflineSpeciesMock,
   loadOfflineGroupSpecies: loadOfflineGroupSpeciesMock,
 }));
 
-const { genererTaleSoketermer, sokArtOgUnderartLokalt, sokArtForGruppe, initTale } = await import('../../public/js/tale.js');
+const { genererTaleSoketermer, sokArtOgUnderartLokalt, sokArtForGruppe, sokArterForGrupper, initTale } = await import('../../public/js/tale.js');
 const { buildSpeciesResultItem, renderResults, chooseItem, fetchResults } = await import('../../public/js/species-search.js');
 const { getLocalLearnedPairs } = await import('../../public/js/speech-learning.js');
 const {
@@ -1370,4 +1372,368 @@ describe('initTale — aktiv stadfesting i resultatlista før talelæring', () =
     handle.destroy();
   });
 });
+
+describe('Fleirgruppe-talesøk på tvers av avhuka artsgrupper (pattedyr, karplantar og fuglar)', () => {
+  const store = {};
+
+  const FUGL_LISTE = [
+    { id: 101, taxonId: 101, taxonName: 'blåmeis', norwegian: 'blåmeis', nynorsk: 'blåmeis', scientificName: 'Cyanistes caeruleus', speciesGroupId: '8', antallFunn: 450000 },
+    { id: 102, taxonId: 102, taxonName: 'kjøttmeis', norwegian: 'kjøttmeis', nynorsk: 'kjøttmeis', scientificName: 'Parus major', speciesGroupId: '8', antallFunn: 520000 },
+  ];
+  const PATTEDYR_LISTE = [
+    { id: 201, taxonId: 201, taxonName: 'rødrev', norwegian: 'rødrev', nynorsk: 'raudrev', scientificName: 'Vulpes vulpes', speciesGroupId: '11', antallFunn: 85000 },
+    { id: 202, taxonId: 202, taxonName: 'elg', norwegian: 'elg', nynorsk: 'elg', scientificName: 'Alces alces', speciesGroupId: '11', antallFunn: 120000 },
+  ];
+  const KARPLANTER_LISTE = [
+    { id: 301, taxonId: 301, taxonName: 'blåbær', norwegian: 'blåbær', nynorsk: 'blåbær', scientificName: 'Vaccinium myrtillus', speciesGroupId: '1', antallFunn: 95000 },
+    { id: 302, taxonId: 302, taxonName: 'bjørk', norwegian: 'bjørk', nynorsk: 'bjørk', scientificName: 'Betula pubescens', speciesGroupId: '1', antallFunn: 110000 },
+  ];
+  const AMFIBIE_LISTE = [
+    { id: 401, taxonId: 401, taxonName: 'nordfirfisle', norwegian: 'nordfirfisle', nynorsk: 'nordfirfisle', scientificName: 'Zootoca vivipara', speciesGroupId: '9', antallFunn: 42000 },
+  ];
+
+  const ENABLED_GROUPS = [
+    { id: '8', nameNb: 'Fugler', nameNn: 'Fuglar', icon: '🦉', speciesFile: null },
+    { id: '11', nameNb: 'Pattedyr', nameNn: 'Pattedyr', icon: '🦌', speciesFile: 'arter_11.json', voiceSeedNames: ['rødrev', 'elg'] },
+    { id: '1', nameNb: 'Karplanter', nameNn: 'Karplantar', icon: '🌿', speciesFile: 'arter_1.json', voiceSeedNames: ['blåbær', 'bjørk'] },
+    { id: '9', nameNb: 'Amfibier og reptiler', nameNn: 'Amfibium og reptil', icon: '🐸', speciesFile: 'arter_9.json', voiceSeedNames: ['nordfirfisle'] },
+  ];
+
+  function setupOfflineDataMocks() {
+    loadOfflineSpeciesMock.mockReset();
+    loadOfflineSpeciesMock.mockResolvedValue(FUGL_LISTE);
+    loadOfflineGroupSpeciesMock.mockReset();
+    loadOfflineGroupSpeciesMock.mockImplementation(async (gid) => {
+      if (String(gid) === '11') return PATTEDYR_LISTE;
+      if (String(gid) === '1') return KARPLANTER_LISTE;
+      if (String(gid) === '9') return AMFIBIE_LISTE;
+      return [];
+    });
+    searchOfflineSpeciesMock.mockReset();
+    searchOfflineSpeciesMock.mockResolvedValue([]);
+  }
+
+  beforeEach(() => {
+    for (const k of Object.keys(store)) delete store[k];
+    store.app_language_v1 = 'nn';
+    setupOfflineDataMocks();
+    vi.stubGlobal('localStorage', {
+      getItem: vi.fn((key) => store[key] ?? null),
+      setItem: vi.fn((key, value) => { store[key] = String(value); }),
+      removeItem: vi.fn((key) => { delete store[key]; }),
+    });
+  });
+
+  afterEach(async () => {
+    await terminateWhisperWorker();
+    _setWhisperWorkerFactoryForTests(null);
+    delete window.SpeechRecognition;
+    delete window.webkitSpeechRecognition;
+    loadOfflineSpeciesMock.mockReset();
+    loadOfflineSpeciesMock.mockResolvedValue([]);
+    loadOfflineGroupSpeciesMock.mockReset();
+    loadOfflineGroupSpeciesMock.mockResolvedValue([]);
+    vi.unstubAllGlobals();
+  });
+
+  it('sokArterForGrupper finn artar i alle avhuka grupper, utelukkar ikkje-valde grupper og merkjer med gruppeikon utan nettverkskall', async () => {
+    const fetchSpy = vi.fn(async () => { throw new Error('Skal ikkje kalla nettverk'); });
+    vi.stubGlobal('fetch', fetchSpy);
+    store.network_mode_v1 = 'offline';
+
+    const valdeGrupper = ['11', '1', '8'];
+    const opts = { enabledSpeciesGroups: ENABLED_GROUPS, preferredGroup: '8', month: 6 };
+
+    const revRes = await sokArterForGrupper(['raudrev'], valdeGrupper, 'nn', opts);
+    expect(revRes.treff[0]?.taxonName).toBe('rødrev');
+    expect(revRes.treff[0]?.speciesGroupId).toBe('11');
+    expect(revRes.treff[0]?._showGroupIcon).toBe(true);
+    expect(revRes.treff[0]?._groupIcon).toBe('🦌');
+
+    const planteRes = await sokArterForGrupper(['blåbær'], valdeGrupper, 'nn', opts);
+    expect(planteRes.treff[0]?.taxonName).toBe('blåbær');
+    expect(planteRes.treff[0]?.speciesGroupId).toBe('1');
+    expect(planteRes.treff[0]?._showGroupIcon).toBe(true);
+    expect(planteRes.treff[0]?._groupIcon).toBe('🌿');
+
+    const fuglRes = await sokArterForGrupper(['blåmeis'], valdeGrupper, 'nn', opts);
+    expect(fuglRes.treff[0]?.taxonName).toBe('blåmeis');
+    expect(fuglRes.treff[0]?.speciesGroupId).toBe('8');
+    expect(fuglRes.treff[0]?._showGroupIcon).toBe(true);
+    expect(fuglRes.treff[0]?._groupIcon).toBe('🦉');
+
+    // Gruppe '9' (amfibium og reptil) er IKKE avhuka og skal ikkje gje treff
+    const amfibieRes = await sokArterForGrupper(['nordfirfisle'], valdeGrupper, 'nn', opts);
+    expect(amfibieRes.treff).toEqual([]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('Web Speech talesøk søkjer i pattedyr, karplantar og fuglar, byter artsgruppe ved val og lagrar talelæring på rett gruppe', async () => {
+    store.network_mode_v1 = 'offline';
+    document.body.innerHTML = `
+      <div id="tale-boble" class="tale-boble" hidden></div>
+      <div class="input-wrap"><input type="text" id="place" value="Hiskjo" /></div>
+      <div class="input-wrap tale-felt-wrap">
+        <input type="text" id="search" />
+        <button type="button" class="tale-knapp" data-tale-felt="art"></button>
+      </div>
+      <input type="number" id="count" value="1" />
+      <input type="checkbox" id="count-unknown" />
+      <select id="age"><option value="">Ukjend</option></select>
+      <select id="gender"><option value="">Ukjend</option></select>
+      <select id="activity"><option value="23" data-canonical-label="Stasjonær">Stasjonær</option></select>
+      <div id="result-count"></div>
+      <div id="empty-msg" style="display:none;"></div>
+      <div id="results" class="results"></div>
+    `;
+
+    let recInstance = null;
+    window.SpeechRecognition = class MockSpeechRecognition {
+      constructor() { recInstance = this; }
+      start() { this.onstart?.(); }
+      stop() {}
+    };
+
+    const dom = {
+      input: document.getElementById('search'),
+      placeInput: document.getElementById('place'),
+      resultsEl: document.getElementById('results'),
+      resultCount: document.getElementById('result-count'),
+      emptyMsgEl: document.getElementById('empty-msg'),
+      countInput: document.getElementById('count'),
+      countUnknownCheckbox: document.getElementById('count-unknown'),
+      ageSelect: document.getElementById('age'),
+      genderSelect: document.getElementById('gender'),
+      activitySelect: document.getElementById('activity'),
+    };
+    const onSpeciesGroupSwitch = vi.fn((gid) => { state.selectedSpeciesGroup = gid; });
+    const callbacks = {
+      updateSectionStates: vi.fn(),
+      updateStatus: vi.fn(),
+      onSpeciesGroupSwitch,
+      getSpeciesGroup: () => state.selectedSpeciesGroup,
+      getSpeciesGroups: () => ['11', '1', '8'],
+    };
+    const state = {
+      selectedSpeciesGroup: '8',
+      enabledSpeciesGroups: ENABLED_GROUPS,
+      groupMeta: ENABLED_GROUPS[0],
+      currentResults: [],
+      activeIndex: -1,
+      selectedSpecies: null,
+      observations: [
+        {
+          placeName: 'Hiskjo',
+          speciesGroupId: '11',
+          species: { ...PATTEDYR_LISTE[0] },
+          count: 1,
+        },
+      ],
+      _callbacks: callbacks,
+    };
+
+    const handle = initTale({
+      state,
+      dom,
+      getSpeciesGroup: () => state.selectedSpeciesGroup,
+      getSpeciesGroups: () => ['11', '1', '8'],
+      speciesGroupMeta: () => ENABLED_GROUPS.find((g) => g.id === state.selectedSpeciesGroup) || null,
+      visResultater: () => renderResults(state, dom),
+      oppdaterSkjema: callbacks.updateSectionStates,
+      lagreListe: vi.fn(),
+      visListe: vi.fn(),
+      varsle: vi.fn(),
+      velgArt: (item, opts = {}) => {
+        if (!item) return;
+        if (opts?.preserveResults) {
+          const idx = state.activeIndex >= 0 ? state.activeIndex : 0;
+          chooseItem(idx, state, dom, callbacks, { preserveResults: true, item });
+        } else {
+          state.currentResults = [item];
+          state.activeIndex = 0;
+          chooseItem(0, state, dom, callbacks);
+        }
+      },
+    });
+
+    const say = async (transcript) => {
+      document.querySelector('.tale-knapp[data-tale-felt="art"]').click();
+      recInstance.onresult({ results: [Object.assign([{ transcript }], { isFinal: true })] });
+      await new Promise((r) => setTimeout(r, 30));
+    };
+
+    // 1. Pattedyr med liten feilhøyring (brukar trykkjer i lista -> talelæring lagrast under gruppe '11')
+    await say('raudref');
+    expect(state.selectedSpecies?.taxonName).toBe('rødrev');
+    expect(onSpeciesGroupSwitch).toHaveBeenCalledWith('11', expect.objectContaining({ taxonName: 'rødrev', speciesGroupId: '11' }));
+    expect(dom.resultsEl.querySelector('.result-group-icon')?.textContent).toBe('🦌');
+
+    dom.resultsEl.querySelector('.result-item')?.click();
+    const pairs = getLocalLearnedPairs();
+    expect(pairs).toHaveLength(1);
+    expect(pairs[0].taxonGroup).toBe('11');
+    expect(pairs[0].speciesName.toLowerCase()).toBe('rødrev');
+
+    // 2. Karplante (skal byta aktiv artsgruppe til '1')
+    await say('blåbær');
+    expect(state.selectedSpecies?.taxonName).toBe('blåbær');
+    expect(state.selectedSpeciesGroup).toBe('1');
+    expect(dom.resultsEl.querySelector('.result-group-icon')?.textContent).toBe('🌿');
+
+    // 3. Fugl (skal byta aktiv artsgruppe til '8')
+    await say('blåmeis');
+    expect(state.selectedSpecies?.taxonName).toBe('blåmeis');
+    expect(state.selectedSpeciesGroup).toBe('8');
+    expect(dom.resultsEl.querySelector('.result-group-icon')?.textContent).toBe('🦉');
+
+    // 4. Talekommando frå fuglesida mot eksisterande pattedyr-rad («legg til to rødrev»)
+    await say('legg til to rødrev');
+    expect(state.observations[0].count).toBe(3);
+
+    // 5. Ikkje-avhuka gruppe ('9') skal ikkje gje treff
+    await say('nordfirfisle');
+    expect(state.currentResults).toEqual([]);
+
+    handle.destroy();
+  });
+
+  it('NB-Whisper offline søkjer i valde grupper og byggjer balansert prompt (utan fuglenamn når fugl ikkje er avhuka)', async () => {
+    document.body.innerHTML = `
+      <div id="tale-boble" class="tale-boble" hidden></div>
+      <div class="input-wrap"><input type="text" id="place" value="Hiskjo" /></div>
+      <div class="input-wrap tale-felt-wrap">
+        <input type="text" id="search" />
+        <button type="button" class="tale-knapp" data-tale-felt="art"></button>
+      </div>
+      <div id="results" class="results"></div>
+    `;
+
+    const fetchSpy = vi.fn(async () => { throw new Error('Offline'); });
+    vi.stubGlobal('fetch', fetchSpy);
+    store.network_mode_v1 = 'offline';
+    store[WHISPER_STORAGE_KEY] = JSON.stringify({
+      ready: true,
+      modelId: WHISPER_MODEL_ID,
+      device: 'wasm',
+      dtype: 'q8',
+      downloadedAt: new Date().toISOString(),
+    });
+
+    const capturedPrompts = [];
+    let nextTranscript = 'blåbær';
+
+    class MultiGroupMockWorker {
+      constructor() { this.listeners = new Set(); }
+      addEventListener(type, fn) { if (type === 'message') this.listeners.add(fn); }
+      removeEventListener(type, fn) { if (type === 'message') this.listeners.delete(fn); }
+      emit(data) { for (const fn of this.listeners) fn({ data }); }
+      postMessage(msg) {
+        if (msg.type === 'preload') {
+          queueMicrotask(() => this.emit({ type: 'ready', id: msg.id, device: 'wasm', dtype: 'q8' }));
+        } else if (msg.type === 'transcribe') {
+          capturedPrompts.push(String(msg.options?.initial_prompt || ''));
+          const text = nextTranscript;
+          queueMicrotask(() => this.emit({ type: 'transcript', id: msg.id, text, device: 'wasm', dtype: 'q8', durationMs: 42 }));
+        } else if (msg.type === 'unload') {
+          queueMicrotask(() => this.emit({ type: 'unloaded', id: msg.id }));
+        }
+      }
+      terminate() {}
+    }
+    _setWhisperWorkerFactoryForTests(() => new MultiGroupMockWorker());
+
+    let audioProcessCb = null;
+    class FakeAudioContext {
+      constructor() { this.sampleRate = 16000; this.state = 'running'; this.destination = {}; }
+      resume() { return Promise.resolve(); }
+      createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
+      createScriptProcessor() {
+        const node = {
+          connect() {},
+          disconnect() {},
+          set onaudioprocess(fn) { audioProcessCb = fn; },
+          get onaudioprocess() { return audioProcessCb; },
+        };
+        return node;
+      }
+      close() { return Promise.resolve(); }
+    }
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+    vi.stubGlobal('navigator', {
+      onLine: false,
+      mediaDevices: {
+        getUserMedia: vi.fn(async () => ({ getTracks: () => [{ stop() {}, readyState: 'live', label: 'Mikrofon' }] })),
+      },
+    });
+
+    const feedSpeech = () => {
+      if (!audioProcessCb) return;
+      const samples = new Float32Array(8192);
+      for (let i = 0; i < samples.length; i += 1) samples[i] = 0.25 * Math.sin(i / 8);
+      audioProcessCb({ inputBuffer: { getChannelData: () => samples } });
+    };
+
+    let activeCheckedGroups = ['11', '1', '8'];
+    const state = {
+      selectedSpeciesGroup: '8',
+      enabledSpeciesGroups: ENABLED_GROUPS,
+      groupMeta: ENABLED_GROUPS[0],
+      currentResults: [],
+      activeIndex: -1,
+      selectedSpecies: null,
+      observations: [],
+    };
+    const velgArt = vi.fn((item) => { state.selectedSpecies = item; });
+
+    const handle = initTale({
+      state,
+      dom: {
+        input: document.getElementById('search'),
+        placeInput: document.getElementById('place'),
+        resultsEl: document.getElementById('results'),
+      },
+      postRollMs: 0,
+      getSpeciesGroup: () => state.selectedSpeciesGroup,
+      getSpeciesGroups: () => activeCheckedGroups,
+      speciesGroupMeta: () => ENABLED_GROUPS.find((g) => g.id === state.selectedSpeciesGroup) || null,
+      velgArt,
+      visResultater: vi.fn(),
+      oppdaterSkjema: vi.fn(),
+    });
+
+    const knapp = document.querySelector('.tale-knapp[data-tale-felt="art"]');
+    const recordOnce = async (transcript) => {
+      nextTranscript = transcript;
+      knapp.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+      knapp.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
+      await new Promise((r) => setTimeout(r, 20));
+      feedSpeech();
+      knapp.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+      knapp.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
+      await new Promise((r) => setTimeout(r, 60));
+    };
+
+    // 1. Pattedyr + karplantar + fuglar avhuka -> finn karplante offline og prompt inneheld alle tre grupper
+    await recordOnce('blåbær');
+    expect(state.selectedSpecies?.taxonName).toBe('blåbær');
+    expect(state.selectedSpecies?.speciesGroupId).toBe('1');
+    expect(state.selectedSpecies?._showGroupIcon).toBe(true);
+    expect(capturedPrompts[0]).toContain('pattedyr, karplantar, fuglar');
+    expect(capturedPrompts[0]).toContain('rødrev');
+    expect(capturedPrompts[0]).toContain('blåbær');
+
+    // 2. Berre pattedyr + karplantar avhuka (fuglar fjerna) -> ingen fuglenamn i prompt og «kjøttmeis» blir ikkje funnen
+    activeCheckedGroups = ['11', '1'];
+    state.selectedSpecies = null;
+    await recordOnce('kjøttmeis');
+    expect(state.selectedSpecies).toBeNull();
+    expect(capturedPrompts[1]).toContain('pattedyr, karplantar');
+    expect(capturedPrompts[1]).not.toContain('kjøttmeis');
+    expect(capturedPrompts[1]).not.toContain('lauvsongar');
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    handle.destroy();
+  });
+});
+
 

@@ -111,6 +111,39 @@ describe('whisper-manager kontekstprompter og formatering', () => {
     expect(emptyFuturePrompt).not.toContain('kjøttmeis');
   });
 
+  it('byggjer fleirgruppe-prompt frå valde artsgrupper utan å leka fuglenamn når fugl ikkje er huka av', () => {
+    const multiWithBirds = buildSpeciesInitialPrompt({
+      speciesGroups: ['11', '1', '8'],
+      groupNames: ['Pattedyr', 'Karplantar', 'Fuglar'],
+      month: 6,
+      extraNames: ['elg', 'blåbær', 'rødrev', 'bjørk'],
+      localSpeciesNames: ['grevling'],
+    });
+    expect(multiWithBirds).toContain('Norske artsnamn (pattedyr, karplantar, fuglar):');
+    expect(multiWithBirds).toContain('grevling');
+    expect(multiWithBirds).toContain('elg');
+    expect(multiWithBirds).toContain('blåbær');
+    expect(multiWithBirds).toContain('lauvsongar');
+
+    const multiWithoutBirds = buildSpeciesInitialPrompt({
+      speciesGroups: ['11', '1'],
+      groupNames: ['Pattedyr', 'Karplantar'],
+      month: 6,
+      extraNames: ['elg', 'blåbær', 'rødrev', 'bjørk'],
+    });
+    expect(multiWithoutBirds).toContain('Norske artsnamn (pattedyr, karplantar):');
+    expect(multiWithoutBirds).toContain('elg, blåbær, rødrev, bjørk');
+    expect(multiWithoutBirds).not.toContain('fuglenamn');
+    expect(multiWithoutBirds).not.toContain('kjøttmeis');
+    expect(multiWithoutBirds).not.toContain('lauvsongar');
+
+    const locNoBirds = buildLocalityInitialPrompt([{ name: 'Hiskjo' }], 50, { speciesGroups: ['11', '1'] });
+    expect(locNoBirds).toBe('Norske stadnamn og lokalitetar: Hiskjo.');
+
+    const locWithBirds = buildLocalityInitialPrompt([{ name: 'Hiskjo' }], 50, { speciesGroups: ['11', '8'] });
+    expect(locWithBirds).toBe('Norske stadnamn og fuglelokalitetar: Hiskjo.');
+  });
+
   it('formaterer byte til MB lesbart', () => {
     expect(formatBytesToMB(80 * 1024 * 1024)).toBe('80,0 MB');
     expect(formatBytesToMB(0)).toBe('0,0 MB');

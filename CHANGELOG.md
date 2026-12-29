@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.48.0] - 2026-12-29
+### Lagt til
+- **Talesøk i fleire artsgrupper:** Stemmesøk (både offline NB-Whisper og nettlesartale) søkjer no på tvers av alle avhuka artsgrupper ved fleirval (til dømes pattedyr, karplantar og fuglar), viser artsgruppeikon i trefflista og byter automatisk til rett artsgruppe ved val.
+
 ## [0.47.0] - 2026-12-28
 ### Lagt til
 - **Engelsk hjelpeside:** Lagt til fullstendig engelsk versjon av hjelpesida (`/help.html`) når engelsk språk er valt.

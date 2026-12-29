@@ -116,11 +116,12 @@ export const CURATED_BIRD_SEED_NAMES = [
  * Bygger initial_prompt for Modus A (arter og underarter).
  * Begrenset til maks 50 navn for å holde seg trygt innenfor Whisper sin 224-token-grense.
  * For fugl ('8') brukes sesongbasert/kuratert fugleliste; for alle andre artsgrupper
- * brukes kun artsgruppens egne navn (aldri fuglenavn).
+ * brukes kun artsgruppens egne navn (aldri fuglenavn). Ved fleirval (`speciesGroups` med > 1 gruppe)
+ * kombinerast berre namn frå dei avhuka artsgruppene.
  *
- * @param {string[] | { month?: number, extraNames?: string[], localSpeciesNames?: string[], maxNames?: number, speciesGroup?: string, groupName?: string }} [extraNames]
+ * @param {string[] | { month?: number, extraNames?: string[], localSpeciesNames?: string[], maxNames?: number, speciesGroup?: string, speciesGroups?: string[], groupName?: string, groupNames?: string[] }} [extraNames]
  * @param {number} [maxNames=50]
- * @param {{ month?: number, localSpeciesNames?: string[], speciesGroup?: string, groupName?: string }} [options]
+ * @param {{ month?: number, localSpeciesNames?: string[], speciesGroup?: string, speciesGroups?: string[], groupName?: string, groupNames?: string[] }} [options]
  * @returns {string}
  */
 export function buildSpeciesInitialPrompt(extraNames = [], maxNames = 50, options = {}) {
@@ -129,10 +130,59 @@ export function buildSpeciesInitialPrompt(extraNames = [], maxNames = 50, option
   const resolvedMax = isOptionsObj ? (extraNames.maxNames ?? 50) : maxNames;
   const resolvedMonth = isOptionsObj ? extraNames.month : options?.month;
   const localSpeciesNames = isOptionsObj ? (extraNames.localSpeciesNames || []) : (options?.localSpeciesNames || []);
-  const speciesGroup = String((isOptionsObj ? extraNames.speciesGroup : options?.speciesGroup) || '8').trim() || '8';
+  const rawGroups = isOptionsObj ? extraNames.speciesGroups : options?.speciesGroups;
+  const normalizedGroups = Array.isArray(rawGroups)
+    ? [...new Set(rawGroups.map((g) => String(g ?? '').trim()).filter(Boolean))]
+    : [];
+  const speciesGroup = normalizedGroups.length === 1
+    ? normalizedGroups[0]
+    : (String((isOptionsObj ? extraNames.speciesGroup : options?.speciesGroup) || '8').trim() || '8');
   const groupName = String((isOptionsObj ? extraNames.groupName : options?.groupName) || '').trim();
+  const rawGroupNames = isOptionsObj ? extraNames.groupNames : options?.groupNames;
+  const groupNames = Array.isArray(rawGroupNames)
+    ? [...new Set(rawGroupNames.map((n) => String(n || '').trim()).filter(Boolean))]
+    : [];
 
   const cap = Math.max(1, Math.min(55, Number(resolvedMax) || 50));
+
+  if (normalizedGroups.length > 1) {
+    const seen = new Set();
+    const names = [];
+    const addUnique = (raw) => {
+      const clean = String(raw || '').trim();
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      names.push(clean);
+    };
+
+    for (const raw of [...localSpeciesNames, ...resolvedExtra]) {
+      addUnique(raw);
+      if (names.length >= cap) break;
+    }
+
+    // Fyll eventuelt ledig plass med sesong-/kuraterte fuglenamn berre når fugl ('8') er blant dei valde gruppene
+    if (names.length < cap && normalizedGroups.includes('8')) {
+      const birdPool = (Number.isInteger(Number(resolvedMonth)) && Number(resolvedMonth) >= 1 && Number(resolvedMonth) <= 12)
+        ? buildSeasonalSpeciesSeedNames({
+            month: Number(resolvedMonth),
+            extraNames: [],
+            localSpeciesNames: [],
+            maxNames: cap,
+          })
+        : CURATED_BIRD_SEED_NAMES;
+      for (const raw of birdPool) {
+        addUnique(raw);
+        if (names.length >= cap) break;
+      }
+    }
+
+    const prefix = groupNames.length > 0
+      ? `Norske artsnamn (${groupNames.map((n) => n.toLowerCase()).join(', ')})`
+      : 'Norske artsnamn';
+    return names.length > 0 ? `${prefix}: ${names.join(', ')}.` : `${prefix}.`;
+  }
 
   if (speciesGroup !== '8') {
     const seen = new Set();
@@ -188,15 +238,19 @@ export function buildSpeciesInitialPrompt(extraNames = [], maxNames = 50, option
  *
  * @param {Array<string|{ name?: string }>} localities
  * @param {number} [maxNames=50]
- * @param {{ speciesGroup?: string }} [options]
+ * @param {{ speciesGroup?: string, speciesGroups?: string[] }} [options]
  * @returns {string}
  */
 export function buildLocalityInitialPrompt(localities = [], maxNames = 50, options = {}) {
   const seen = new Set();
   const names = [];
   const cap = Math.max(1, Math.min(55, Number(maxNames) || 50));
+  const rawGroups = Array.isArray(options?.speciesGroups)
+    ? options.speciesGroups.map((g) => String(g ?? '').trim()).filter(Boolean)
+    : [];
   const speciesGroup = String(options?.speciesGroup || '8').trim() || '8';
-  const locPrefix = speciesGroup === '8'
+  const includesBirds = rawGroups.length > 0 ? rawGroups.includes('8') : speciesGroup === '8';
+  const locPrefix = includesBirds
     ? 'Norske stadnamn og fuglelokalitetar'
     : 'Norske stadnamn og lokalitetar';
 
@@ -1330,7 +1384,9 @@ export async function deleteWhisperModel(options = {}) {
  *   speciesSeedNames?: string[],
  *   localSpeciesNames?: string[],
  *   speciesGroup?: string,
+ *   speciesGroups?: string[],
  *   groupName?: string,
+ *   groupNames?: string[],
  *   month?: number,
  *   localities?: Array<string|{ name?: string }>,
  *   language?: string,
@@ -1347,15 +1403,21 @@ export async function transcribeAudioWithWhisper(audioFloat32Array, options = {}
   const mode = options.mode === 'locality' ? 'locality' : 'species';
   const activeMonth = options.month ?? (new Date().getMonth() + 1);
   const speciesGroup = String(options.speciesGroup || '8').trim() || '8';
+  const speciesGroups = Array.isArray(options.speciesGroups)
+    ? [...new Set(options.speciesGroups.map((g) => String(g ?? '').trim()).filter(Boolean))]
+    : undefined;
+  const groupNames = Array.isArray(options.groupNames) ? options.groupNames : undefined;
   const initialPrompt = typeof options.initialPrompt === 'string' && options.initialPrompt.trim()
     ? options.initialPrompt.trim()
     : mode === 'locality'
-      ? buildLocalityInitialPrompt(options.localities || [], 50, { speciesGroup })
+      ? buildLocalityInitialPrompt(options.localities || [], 50, { speciesGroup, speciesGroups })
       : buildSpeciesInitialPrompt(options.speciesSeedNames || [], 50, {
           month: activeMonth,
           localSpeciesNames: options.localSpeciesNames || [],
           speciesGroup,
+          speciesGroups,
           groupName: options.groupName || '',
+          groupNames,
         });
 
   const isWasmFallbackRetry = Boolean(options._isWasmFallbackRetry);
