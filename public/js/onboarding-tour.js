@@ -19,6 +19,7 @@ import { celebrateConfetti } from './celebrate.js';
 
 export const ONBOARDING_STORAGE_KEY = 'kryss_onboarding_done';
 export const TOUR_START_EVENT = 'kryss:start-tour';
+export const TOUR_CLOSED_EVENT = 'kryss:tour-closed';
 
 /**
  * Dei 16 stega i den interaktive omvisinga.
@@ -1643,7 +1644,7 @@ export function startTour({ startAt = 0, adapter = registeredAdapter } = {}) {
  * Lukk omvisinga og gjenopprett brukaren sin ekte tilstand.
  * Å lukka (ferdig, hopp over eller Escape) markerer alltid omvisinga som sett.
  */
-export function closeTour({ fromFinishNavigation = false } = {}) {
+export function closeTour({ fromFinishNavigation = false, fromPagehide = false } = {}) {
   if (!tour) return;
   const activeTour = tour;
   tour = null;
@@ -1671,6 +1672,16 @@ export function closeTour({ fromFinishNavigation = false } = {}) {
   if (!fromFinishNavigation && activeTour.previousFocus && activeTour.previousFocus.isConnected && typeof activeTour.previousFocus.focus === 'function') {
     try {
       activeTour.previousFocus.focus({ preventScroll: true });
+    } catch (e) {
+      /* ignorer */
+    }
+  }
+
+  if (!fromPagehide) {
+    try {
+      document.dispatchEvent(new CustomEvent(TOUR_CLOSED_EVENT, {
+        detail: { fromFinishNavigation, completed: hasCompletedOnboarding() },
+      }));
     } catch (e) {
       /* ignorer */
     }
@@ -1733,7 +1744,7 @@ export function initOnboardingTour({ autoStart = true, adapter = null } = {}) {
   if (!pagehideReady && typeof window !== 'undefined') {
     pagehideReady = true;
     window.addEventListener('pagehide', () => {
-      if (tour) closeTour();
+      if (tour) closeTour({ fromPagehide: true });
     });
   }
 

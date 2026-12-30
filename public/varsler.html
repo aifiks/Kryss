@@ -62,6 +62,27 @@
       </p>
       <div id="melding" class="melding" role="status" aria-live="polite"></div>
       <div id="typer"></div>
+      <div id="nyttaar-push-card" class="varseltype" style="display:none; flex-direction:column; align-items:stretch; gap:10px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:14px;">
+          <div>
+            <div class="varseltype-tittel" data-i18n="nyttaar.push.title">Nyttårs-X – nye funn i din region</div>
+            <div class="varseltype-tekst" data-i18n="nyttaar.push.desc">Få direkte pushvarsel frå nx.ifix.no og rullande toppvarsel når det vert registrert ein ny art i regionen din.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="varsler-nyttaar-push-toggle" aria-label="Nyttårs-X pushvarsel" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <label for="varsler-nyttaar-region" style="font-size:0.84rem; color:var(--muted, #9ca3af);" data-i18n="nyttaar.settings.region_label">Din region i Hordaland</label>
+          <select id="varsler-nyttaar-region" style="min-height:40px; padding:6px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.35); background:transparent; color:inherit; font-size:16px;">
+            <option value="Nordhordland">Nordhordland</option>
+            <option value="Midthordland">Midthordland</option>
+            <option value="Indre Hordaland">Indre Hordaland</option>
+            <option value="Sunnhordland">Sunnhordland</option>
+          </select>
+        </div>
+      </div>
     </div>
 
     <dialog id="ao-dialog">
@@ -95,6 +116,18 @@
         VARSELTYPER, pushStotte, aktiveEmner, settEmner, fornyHosServer, lesValgteEmner,
         slaPaAoMeldinger, slaAvAoMeldinger, aoMeldingerStatus, aoMeldingerTilgjengelig,
       } from './js/push-varsel.js';
+      import {
+        isWithinNyttaarWindow,
+        getSelectedRegion,
+        setSelectedRegion,
+      } from './js/nyttaar-mode.js';
+      import {
+        getNyttaarPushSupport,
+        isNyttaarPushActive,
+        registerNyttaarPush,
+        unregisterNyttaarPush,
+        updateNyttaarPushRegion,
+      } from './js/nyttaar-push.js';
 
       applyTranslations();
       document.documentElement.lang = getLanguage();
@@ -248,6 +281,50 @@
           }
         });
       });
+
+      // Isolert Nyttårs-X pushkort (scope /nx/, kolliderer aldri med Kryss sin rot-SW)
+      const nxCard = document.getElementById('nyttaar-push-card');
+      const nxToggle = document.getElementById('varsler-nyttaar-push-toggle');
+      const nxRegion = document.getElementById('varsler-nyttaar-region');
+      if (nxCard && isWithinNyttaarWindow()) {
+        nxCard.style.display = 'flex';
+        if (nxRegion) {
+          nxRegion.value = getSelectedRegion();
+          nxRegion.addEventListener('change', async () => {
+            setSelectedRegion(nxRegion.value);
+            const res = await updateNyttaarPushRegion(nxRegion.value);
+            if (res.success) vis(t('nyttaar.push.enabled', { region: nxRegion.value }));
+          });
+        }
+        const nxSupport = getNyttaarPushSupport();
+        if (nxToggle) {
+          if (!nxSupport.supported) {
+            nxToggle.disabled = true;
+          } else {
+            nxToggle.checked = await isNyttaarPushActive().catch(() => false);
+            nxToggle.addEventListener('change', async () => {
+              nxToggle.disabled = true;
+              try {
+                if (nxToggle.checked) {
+                  const region = getSelectedRegion();
+                  const res = await registerNyttaarPush(region);
+                  if (res.success) {
+                    vis(t('nyttaar.push.enabled', { region }));
+                  } else {
+                    nxToggle.checked = false;
+                    vis(res.error || '');
+                  }
+                } else {
+                  const res = await unregisterNyttaarPush();
+                  vis(res.success ? t('nyttaar.push.disabled') : (res.error || ''));
+                }
+              } finally {
+                nxToggle.disabled = false;
+              }
+            });
+          }
+        }
+      }
     </script>
   </body>
 </html>

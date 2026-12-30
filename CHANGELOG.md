@@ -1,5 +1,11 @@
 # Endringslogg – Kryss
 
+## [0.49.0] - 2026-12-30
+### Lagt til
+- **Nyttårskryss-modus:** Eige nyttårstema med fyrstegongs-popup etter omvisinga (som set mørkt tema som standard), regionval og innstillingar for Nyttårskryss.
+- **Live stilling og konkurranseside:** Nyttårs-header med oppdatert stilling som opnar `nx.ifix.no` direkte frå appen med same regionval, medan registrerings- og nettverksmodus ligg i botnmenyen.
+- **Feiring og varsel:** Feiring av nye funn med bombe, rakett og konfetti, toppbanner med artsnamn på valt språk for nye funn i regionen din og valfrie pushvarsel.
+
 ## [0.48.0] - 2026-12-29
 ### Lagt til
 - **Talesøk i fleire artsgrupper:** Stemmesøk (både offline NB-Whisper og nettlesartale) søkjer no på tvers av alle avhuka artsgrupper ved fleirval (til dømes pattedyr, karplantar og fuglar), viser artsgruppeikon i trefflista og byter automatisk til rett artsgruppe ved val.

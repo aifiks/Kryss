@@ -119,6 +119,10 @@
         }
 
         /* Grupperte seksjonar */
+        .settings-jump-link[hidden],
+        .settings-section[hidden] {
+          display: none !important;
+        }
         .settings-section {
           margin-top: 20px;
           scroll-margin-top: 12px;
@@ -805,6 +809,12 @@
           font-size: 16px;
           font-family: inherit;
         }
+        /* .settings-row.is-stacked er ei kolonne-flex-rekke; utan denne blir
+           flex-basis: 200px frå .whisper-mic-select til 200px vertikal høgd. */
+        #nyttaar-region-select {
+          flex: 0 0 auto;
+          width: 100%;
+        }
         .whisper-mic-refresh-btn {
           min-height: 44px;
           padding: 8px 12px;
@@ -861,6 +871,7 @@
         <a href="#sec-field" class="settings-jump-link" data-i18n="settings.nav.field">Feltbruk</a>
         <a href="#sec-speech" class="settings-jump-link" data-i18n="settings.nav.speech">Tale</a>
         <a href="#sec-data" class="settings-jump-link" data-i18n="settings.nav.data">Data</a>
+        <a href="#sec-nyttaar" id="settings-nav-nyttaar" class="settings-jump-link" data-i18n="nyttaar.settings.nav" hidden>Nyttårskryss</a>
         <a href="#sec-other" class="settings-jump-link" data-i18n="settings.nav.other">Anna</a>
       </nav>
 
@@ -1258,7 +1269,78 @@
         </div>
       </section>
 
-      <!-- 5. Varsel og tilbakemelding -->
+      <!-- 5. Nyttårskryss (NX) — berre synleg 30.12.2026–03.01.2027, elles i dvale -->
+      <section class="settings-section" id="sec-nyttaar" aria-labelledby="sec-nyttaar-title" hidden>
+        <h2 class="settings-group-title" id="sec-nyttaar-title" data-i18n="nyttaar.settings.group">Nyttårskryss (NX)</h2>
+        <div class="settings-group">
+          <div class="settings-item settings-row">
+            <div class="settings-row-text">
+              <label for="nyttaar-mode-toggle" class="settings-label" data-i18n="nyttaar.settings.mode_label">Nyttårskryss-modus</label>
+              <p class="settings-desc" data-i18n="nyttaar.settings.mode_desc">Konkurransen går 31.12.2026–02.01.2027 på nx.ifix.no. Temaet er tilgjengeleg 30.12.2026–03.01.2027 og vert automatisk skjult etter det.</p>
+              <p class="settings-desc" id="nyttaar-mode-status" role="status" aria-live="polite" style="margin-top:4px;font-weight:600;"></p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="nyttaar-mode-toggle" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="settings-item settings-row is-stacked">
+            <div class="settings-row-text">
+              <label for="nyttaar-region-select" class="settings-label" data-i18n="nyttaar.settings.region_label">Din region i Hordaland</label>
+              <p class="settings-desc" data-i18n="nyttaar.settings.region_desc">Avgjer kva nye funn som utløyser feiring, toppvarsel og pushvarsel.</p>
+            </div>
+            <select id="nyttaar-region-select" class="whisper-mic-select">
+              <option value="Nordhordland">Nordhordland</option>
+              <option value="Midthordland">Midthordland</option>
+              <option value="Indre Hordaland">Indre Hordaland</option>
+              <option value="Sunnhordland">Sunnhordland</option>
+            </select>
+          </div>
+
+          <div class="settings-item settings-row">
+            <div class="settings-row-text">
+              <label for="nyttaar-push-toggle" class="settings-label" data-i18n="nyttaar.settings.push_label">Pushvarsel frå nx.ifix.no</label>
+              <p class="settings-desc" data-i18n="nyttaar.settings.push_desc">Få beskjed frå Nyttårs-X når det kjem nye artar i regionen din (køyrer skilt frå Kryss sine eigne varsel).</p>
+              <p class="settings-desc" id="nyttaar-push-status" role="status" aria-live="polite" style="margin-top:4px;"></p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="nyttaar-push-toggle" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="settings-item settings-row">
+            <div class="settings-row-text">
+              <label for="nyttaar-sound-toggle" class="settings-label" data-i18n="nyttaar.settings.sound_label">Lyd ved feiring</label>
+              <p class="settings-desc" data-i18n="nyttaar.settings.sound_desc">Spelar fuglekvitter og feiringslyd ved nye Nyttårs-X-funn.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="nyttaar-sound-toggle" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="settings-item settings-row">
+            <div class="settings-row-text">
+              <label for="nyttaar-flame-toggle" class="settings-label" data-i18n="nyttaar.settings.flame_label">Flammeeffekt i header</label>
+              <p class="settings-desc" data-i18n="nyttaar.settings.flame_desc">Viser levande flammekant i headeren når Nyttårskryss-modus er aktiv.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="nyttaar-flame-toggle" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="settings-item settings-block">
+            <div class="settings-actions" style="margin-top:0;">
+              <button type="button" id="nyttaar-open-dashboard-btn" class="settings-btn-secondary" data-i18n="nyttaar.settings.open_dashboard_btn">Opna Nyttårs-X (nx.ifix.no) →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Varsel og tilbakemelding -->
       <section class="settings-section" id="sec-other" aria-labelledby="sec-other-title">
         <h2 class="settings-group-title" id="sec-other-title" data-i18n="settings.group.other">Varsel og tilbakemelding</h2>
         <div class="settings-group">
@@ -2034,6 +2116,129 @@
             showSettingsBackupStatus(t('settings.settings_backup.error_generic'), 'error');
           }
         });
+      }
+    </script>
+    <script type="module">
+      import { t } from '/js/i18n.js';
+      import {
+        isWithinNyttaarWindow,
+        isNyttaarModeActive,
+        setNyttaarModeEnabled,
+        getSelectedRegion,
+        setSelectedRegion,
+      } from '/js/nyttaar-mode.js';
+      import {
+        isHeaderFlameEnabled,
+        setHeaderFlameEnabled,
+      } from '/js/nyttaar-effects.js';
+      import {
+        getNyttaarPushSupport,
+        isNyttaarPushActive,
+        registerNyttaarPush,
+        unregisterNyttaarPush,
+        updateNyttaarPushRegion,
+      } from '/js/nyttaar-push.js';
+      import { openNyttaarOverlay } from '/js/nyttaar.js';
+
+      const nyttaarSection = document.getElementById('sec-nyttaar');
+      const nyttaarNavLink = document.getElementById('settings-nav-nyttaar');
+      const inNyttaarWindow = isWithinNyttaarWindow();
+
+      if (nyttaarSection) nyttaarSection.hidden = !inNyttaarWindow;
+      if (nyttaarNavLink) nyttaarNavLink.hidden = !inNyttaarWindow;
+
+      if (inNyttaarWindow) {
+        const modeToggle = document.getElementById('nyttaar-mode-toggle');
+        const modeStatus = document.getElementById('nyttaar-mode-status');
+        const regionSelect = document.getElementById('nyttaar-region-select');
+        const pushToggle = document.getElementById('nyttaar-push-toggle');
+        const pushStatus = document.getElementById('nyttaar-push-status');
+        const soundToggle = document.getElementById('nyttaar-sound-toggle');
+        const flameToggle = document.getElementById('nyttaar-flame-toggle');
+        const openBtn = document.getElementById('nyttaar-open-dashboard-btn');
+
+        function refreshModeUi() {
+          const active = isNyttaarModeActive();
+          if (modeToggle) modeToggle.checked = active;
+          if (modeStatus) {
+            modeStatus.textContent = active
+              ? t('nyttaar.settings.status_season')
+              : t('nyttaar.settings.status_off');
+          }
+        }
+
+        refreshModeUi();
+        if (regionSelect) regionSelect.value = getSelectedRegion();
+        if (soundToggle) soundToggle.checked = localStorage.getItem('nyttaar_sound_enabled_v1') !== 'false';
+        if (flameToggle) flameToggle.checked = isHeaderFlameEnabled();
+
+        if (modeToggle) {
+          modeToggle.addEventListener('change', () => {
+            setNyttaarModeEnabled(modeToggle.checked, { source: 'settings', applyDarkTheme: modeToggle.checked });
+            refreshModeUi();
+          });
+        }
+
+        if (regionSelect) {
+          regionSelect.addEventListener('change', async () => {
+            setSelectedRegion(regionSelect.value);
+            const res = await updateNyttaarPushRegion(regionSelect.value);
+            if (res.success && pushStatus) {
+              pushStatus.textContent = t('nyttaar.push.enabled', { region: regionSelect.value });
+            }
+          });
+        }
+
+        if (soundToggle) {
+          soundToggle.addEventListener('change', () => {
+            try { localStorage.setItem('nyttaar_sound_enabled_v1', soundToggle.checked ? 'true' : 'false'); } catch {}
+          });
+        }
+
+        if (flameToggle) {
+          flameToggle.addEventListener('change', () => {
+            setHeaderFlameEnabled(flameToggle.checked);
+          });
+        }
+
+        if (openBtn) {
+          openBtn.addEventListener('click', () => {
+            openNyttaarOverlay();
+          });
+        }
+
+        if (pushToggle) {
+          const support = getNyttaarPushSupport();
+          if (!support.supported) {
+            pushToggle.disabled = true;
+            if (pushStatus) pushStatus.textContent = support.reason || '';
+          } else {
+            isNyttaarPushActive().then((active) => {
+              pushToggle.checked = active;
+            }).catch(() => {});
+
+            pushToggle.addEventListener('change', async () => {
+              pushToggle.disabled = true;
+              try {
+                if (pushToggle.checked) {
+                  const region = getSelectedRegion();
+                  const res = await registerNyttaarPush(region);
+                  if (res.success) {
+                    if (pushStatus) pushStatus.textContent = t('nyttaar.push.enabled', { region });
+                  } else {
+                    pushToggle.checked = false;
+                    if (pushStatus) pushStatus.textContent = res.error || '';
+                  }
+                } else {
+                  const res = await unregisterNyttaarPush();
+                  if (pushStatus) pushStatus.textContent = res.success ? t('nyttaar.push.disabled') : (res.error || '');
+                }
+              } finally {
+                pushToggle.disabled = false;
+              }
+            });
+          }
+        }
       }
     </script>
   </body>

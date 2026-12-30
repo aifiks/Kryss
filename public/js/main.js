@@ -1816,6 +1816,7 @@ function setupEventListeners() {
       appState.voiceConfirmPending = false;
       delete dom.input.dataset.voiceConfirmPending;
       dom.input.classList.remove('species-selected');
+      try { window.nyttaar?.updateSpeciesAlert?.(null); } catch { /* Ignorer */ }
       updateSectionStates(appState, dom);
     }
 
@@ -1835,6 +1836,7 @@ function setupEventListeners() {
       appState.voiceConfirmPending = false;
       delete dom.input.dataset.voiceConfirmPending;
       dom.input.classList.remove('species-selected');
+      try { window.nyttaar?.updateSpeciesAlert?.(null); } catch { /* Ignorer */ }
       dom.countInput.disabled = true;
       dom.countInput.value = dom.countUnknownCheckbox?.checked ? '' : '1';
       dom.activitySelect.disabled = true;

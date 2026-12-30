@@ -166,6 +166,7 @@
               })();
             </script>
           </div>
+          <a href="/nx/" class="pill nyttaar-pill" id="nyttaar-header-pill" style="display:none; text-decoration:none;" title="Opna Nyttårs-X" aria-label="Nyttårs-X"><span class="nyttaar-pill-full">Nyttårs-X</span><span class="nyttaar-pill-short">Nyttårs-X</span><span class="nyttaar-pill-mini">NX</span></a>
           <button type="button" class="felt-top-btn" id="felt-hand-btn" aria-label="Tommelgrep: Høgre. Trykk for å byta til Venstre." title="Hand: Høgre">H</button>
           <div class="header-actions">
             <a href="/profil.html" id="ao-status-dot" class="ao-status-dot" aria-label="Ikke innlogget mot Artsobservasjoner. Trykk for å logge inn.">Logg inn</a>
@@ -196,6 +197,7 @@
             <details class="header-menu" id="header-menu">
               <summary aria-label="Meny" title="Meny" data-i18n-attr="aria-label:index.menu,title:index.menu"><span aria-hidden="true">⋯</span></summary>
               <nav class="header-menu-links" aria-label="Hovedmeny" data-i18n-attr="aria-label:index.nav_aria">
+                <a href="/nx/" id="nyttaar-menu-link" hidden data-i18n="nyttaar.menu_link">🎇 Nyttårs-X</a>
                 <button type="button" id="arbeidsliste-overfor" hidden data-i18n="index.arbeidsliste.overfor">Fortsett på en annen enhet</button>
                 <button type="button" id="arbeidsliste-hent" data-i18n="index.arbeidsliste.hent">Hent liste fra en annen enhet</button>
                 <button type="button" id="arbeidsliste-lokal" hidden data-i18n="index.arbeidsliste.lokal">Åpne innhentet liste</button>
@@ -704,7 +706,7 @@
       // Versjonert URL: Cloudflare overstyrer origin sin max-age=300 med 4 timer, så
       // en endret /sw.js kan bli liggende i edge-cachen og aldri nå installerte apper.
       // Bruk inline versjon her: /js/version.js kan selv være cachet i gammel versjon.
-      const VERSION = '0.48.0';
+      const VERSION = '0.49.0';
       if ('serviceWorker' in navigator) {
         const hadController = Boolean(navigator.serviceWorker.controller);
         navigator.serviceWorker.register(`/sw.js?v=${VERSION}`, { updateViaCache: 'none' }).catch(() => {});

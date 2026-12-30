@@ -251,6 +251,7 @@ export function renderObservations(observations, obsListEl, buttons, saveState, 
           const speciesName = (deletedObs.species && speciesDisplayName(deletedObs.species)) || t('observations.observasjon');
 
           observations.splice(globalIndex, 1);
+          try { window.nyttaar?.onObservationDeleted?.(deletedObs); } catch { /* Ignorer */ }
           renderObservations(observations, obsListEl, buttons, saveState, options);
           saveState();
 

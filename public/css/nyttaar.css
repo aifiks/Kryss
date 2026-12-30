@@ -1,0 +1,510 @@
+/**
+ * Nyttårskryss-modus (NX) stilark for Kryss.
+ *
+ * Alle header- og tema-endringar er strengt skopa til `body.nyttaar-mode-active`,
+ * slik at appen utanfor Nyttårskryss-modus ser 100 % ut som vanleg Kryss.
+ */
+
+/* ==========================================================================
+   1. Header i Nyttårskryss-modus (tilpassa Kryss sitt tommel-designsystem)
+   ========================================================================== */
+
+body.nyttaar-mode-active .app-header {
+  position: relative;
+  border-bottom-color: rgba(245, 158, 11, 0.42) !important;
+  box-shadow: 0 2px 12px rgba(245, 158, 11, 0.14);
+}
+
+/* Skjul vipelogo, Felt/Etterreg og nettverksmodus i headeren når NX-modus er aktiv
+   — dei to modusvalga vert tilgjengelege i botnmenyen «Meny» for god plass til stillinga. */
+body.nyttaar-mode-active .app-header .app-logo-badge,
+body.nyttaar-mode-active .app-header #mode-pill,
+body.nyttaar-mode-active .app-header #offline-mode-toggle {
+  display: none !important;
+}
+
+body.layout-tommel.page-report.nyttaar-mode-active .app-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+}
+
+body.layout-tommel.page-report.nyttaar-mode-active .app-header .title {
+  flex: 0 0 auto;
+  min-width: 0;
+  gap: 4px;
+}
+
+body.layout-tommel.page-report.nyttaar-mode-active #app-title {
+  margin-right: 0;
+  color: #fde68a !important;
+  letter-spacing: -0.02em;
+}
+
+body.layout-tommel.page-report.nyttaar-mode-active.theme-light #app-title {
+  color: #92400e !important;
+}
+
+body.layout-tommel.page-report.nyttaar-mode-active #felt-hand-btn {
+  order: 2;
+  margin-left: auto;
+  width: 30px !important;
+  height: 30px !important;
+}
+
+body.layout-tommel.page-report.nyttaar-mode-active .header-actions {
+  order: 3;
+  margin-left: 0;
+  gap: 1px !important;
+}
+
+/* Flammekant langs botnen av headeren */
+#nyttaar-header-flame-canvas {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  width: 100%;
+  height: 18px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* === Stillingspille i header for Nyttårs-X === */
+#nyttaar-header-pill {
+  display: none;
+}
+
+body.nyttaar-mode-active #nyttaar-header-pill {
+  position: relative;
+  order: 1;
+  overflow: visible;
+  flex-shrink: 0;
+  white-space: nowrap;
+  min-height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.48);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 4px;
+  text-decoration: none;
+  z-index: 2;
+  transition: background 140ms ease, transform 100ms ease;
+}
+
+body.nyttaar-mode-active #nyttaar-header-pill:hover {
+  background: rgba(245, 158, 11, 0.28);
+}
+
+body.nyttaar-mode-active #nyttaar-header-pill:active {
+  transform: scale(0.96);
+}
+
+body.nyttaar-mode-active.theme-light #nyttaar-header-pill {
+  color: #92400e;
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(217, 119, 6, 0.52);
+}
+
+.nyttaar-pill-num {
+  color: #fef08a;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+body.theme-light .nyttaar-pill-num {
+  color: #141412;
+}
+
+/* Responsiv vising av stillinga: kortform på mobil, kompakt ved smal skjerm */
+.nyttaar-pill-full,
+.nyttaar-pill-mini {
+  display: none;
+}
+
+.nyttaar-pill-short {
+  display: inline;
+}
+
+@media (max-width: 350px) {
+  .nyttaar-pill-short {
+    display: none;
+  }
+  .nyttaar-pill-mini {
+    display: inline;
+  }
+}
+
+.app-header[data-komprimering='2'] .nyttaar-pill-short,
+.app-header[data-komprimering='3'] .nyttaar-pill-short,
+.app-header[data-komprimering='4'] .nyttaar-pill-short {
+  display: none;
+}
+
+.app-header[data-komprimering='2'] .nyttaar-pill-mini,
+.app-header[data-komprimering='3'] .nyttaar-pill-mini,
+.app-header[data-komprimering='4'] .nyttaar-pill-mini {
+  display: inline;
+}
+
+#nyttaar-pill-flame-canvas {
+  position: absolute;
+  left: -8px;
+  top: -8px;
+  width: calc(100% + 16px);
+  height: calc(100% + 16px);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* ==========================================================================
+   2. Fullskjerm Canvas for felteffektar (blokkerer aldri tommel-interaksjon)
+   ========================================================================== */
+
+#nyttaar-effects-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 10000;
+  pointer-events: none;
+  display: none;
+}
+
+/* ==========================================================================
+   3. Artsvarsel i registreringsskjemaet (#nyttaar-species-alert)
+   ========================================================================== */
+
+.nyttaar-species-alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  border-radius: var(--radius-md, 10px);
+  padding: 8px 12px;
+  margin-top: 6px;
+  font-size: 0.82rem;
+  color: var(--felt-ink, var(--color-text, #f4f3ef));
+}
+
+.nyttaar-alert-icon {
+  font-size: 1.25rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.nyttaar-alert-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.nyttaar-alert-text strong {
+  color: #fbbf24;
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+body.theme-light .nyttaar-species-alert {
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #78350f;
+}
+
+body.theme-light .nyttaar-alert-text strong {
+  color: #b45309;
+}
+
+/* ==========================================================================
+   4. Global toppbanner / ticker for nye funn i eigen region
+   ========================================================================== */
+
+:root {
+  --nyttaar-ticker-h: 38px;
+}
+
+.nyttaar-push-ticker {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10005;
+  display: none;
+  align-items: center;
+  min-height: var(--nyttaar-ticker-h);
+  padding-top: env(safe-area-inset-top, 0px);
+  background: linear-gradient(90deg, rgba(20, 18, 14, 0.97), rgba(40, 28, 14, 0.97), rgba(20, 18, 14, 0.97));
+  border-bottom: 2px solid #f59e0b;
+  box-shadow: 0 4px 18px rgba(245, 158, 11, 0.28), 0 2px 8px rgba(0, 0, 0, 0.45);
+  color: #fef3c7;
+  font-size: 0.9rem;
+  font-weight: 700;
+  overflow: hidden;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+/* Flytt hovudinnhaldet ned medan tickeren rullar slik at header-knappane
+   alltid er 100 % synlege og klikkbare! */
+body.layout-tommel.page-report.nyttaar-ticker-visible .shell.shell-main {
+  top: calc(var(--nyttaar-ticker-h) + env(safe-area-inset-top, 0px)) !important;
+}
+
+body.layout-tommel.page-report.nyttaar-ticker-visible .app-header {
+  padding-top: 5px !important;
+}
+
+body.felt-side.nyttaar-ticker-visible {
+  padding-top: calc(var(--nyttaar-ticker-h) + env(safe-area-inset-top, 0px)) !important;
+}
+
+.nyttaar-push-ticker-viewport {
+  flex: 1;
+  min-width: 0;
+  display: block;
+  overflow: hidden;
+  height: 36px;
+  line-height: 36px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  padding: 0;
+  cursor: pointer;
+  mask-image: linear-gradient(to right, transparent 0%, #000 4%, #000 96%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 4%, #000 96%, transparent 100%);
+}
+
+.nyttaar-push-ticker-track {
+  display: inline-block;
+  white-space: nowrap;
+  padding-left: 100%;
+  will-change: transform;
+  animation: nyttaar-ticker-marquee 14s linear infinite;
+}
+
+.nyttaar-push-ticker:hover .nyttaar-push-ticker-track {
+  animation-play-state: paused;
+}
+
+.nyttaar-push-ticker-text {
+  display: inline-block;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.nyttaar-push-ticker-close {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 36px;
+  border: none;
+  border-left: 1px solid rgba(245, 158, 11, 0.35);
+  background: rgba(20, 18, 14, 0.9);
+  color: #fde68a;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+  touch-action: manipulation;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.nyttaar-push-ticker-close:hover,
+.nyttaar-push-ticker-close:focus-visible {
+  background: rgba(245, 158, 11, 0.25);
+  color: #ffffff;
+  outline: none;
+}
+
+@keyframes nyttaar-ticker-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-100%, 0, 0);
+  }
+}
+
+body.theme-light .nyttaar-push-ticker {
+  background: linear-gradient(90deg, #fffbeb, #fef3c7, #fffbeb);
+  border-bottom-color: #d97706;
+  box-shadow: 0 4px 14px rgba(217, 119, 6, 0.22);
+  color: #78350f;
+}
+
+body.theme-light .nyttaar-push-ticker-text {
+  text-shadow: none;
+}
+
+body.theme-light .nyttaar-push-ticker-close {
+  background: rgba(254, 243, 199, 0.95);
+  border-left-color: rgba(217, 119, 6, 0.3);
+  color: #92400e;
+}
+
+/* ==========================================================================
+   5. Fyrstegongs-popup for Nyttårskryss-modus (30.12.2026–02.01.2027)
+   ========================================================================== */
+
+.nyttaar-prompt-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10020;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px 12px calc(16px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+}
+
+@media (min-width: 540px) {
+  .nyttaar-prompt-backdrop {
+    align-items: center;
+  }
+}
+
+.nyttaar-prompt-card {
+  width: 100%;
+  max-width: 420px;
+  background: #1a1a18;
+  color: #f4f3ef;
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  border-radius: 18px;
+  padding: 20px 18px 18px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(245, 158, 11, 0.16);
+  box-sizing: border-box;
+}
+
+.nyttaar-prompt-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  color: #fbbf24;
+  font-size: 0.78rem;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.nyttaar-prompt-title {
+  margin: 0 0 8px;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #fef3c7;
+  line-height: 1.25;
+}
+
+.nyttaar-prompt-body {
+  margin: 0 0 14px;
+  font-size: 0.92rem;
+  line-height: 1.48;
+  color: #d6d3cb;
+}
+
+.nyttaar-prompt-region {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.nyttaar-prompt-region label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #e7e5df;
+}
+
+.nyttaar-prompt-region select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid #46463e;
+  background: #242420;
+  color: #f4f3ef;
+  font-size: 16px;
+  font-family: inherit;
+}
+
+.nyttaar-prompt-hint {
+  margin: 0 0 16px;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: #a8a29e;
+}
+
+.nyttaar-prompt-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.nyttaar-prompt-btn {
+  flex: 1;
+  min-height: 46px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 0.94rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid transparent;
+  touch-action: manipulation;
+}
+
+.nyttaar-prompt-btn.is-secondary {
+  background: #242420;
+  border-color: #46463e;
+  color: #d6d3cb;
+}
+
+.nyttaar-prompt-btn.is-primary {
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  color: #111110;
+}
+
+/* ==========================================================================
+   7. Meny-kort for NX + modusveljar i botnmenyen (felt-layout.js)
+   ========================================================================== */
+
+.felt-option-btn.is-nyttaar-highlight {
+  border-color: rgba(245, 158, 11, 0.5) !important;
+  background: rgba(245, 158, 11, 0.12) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nyttaar-push-ticker-viewport {
+    overflow-x: auto;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+  .nyttaar-push-ticker-track {
+    padding-left: 12px;
+    padding-right: 12px;
+    animation: none !important;
+    transform: none !important;
+  }
+}

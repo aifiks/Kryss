@@ -6553,6 +6553,42 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         : '',
     ].join('');
 
+    const isNxMode = Boolean(document.body && document.body.classList.contains('nyttaar-mode-active'));
+    const modePillEl = document.getElementById('mode-pill');
+    const offlineToggleEl = document.getElementById('offline-mode-toggle');
+    const readModeLabel = () => {
+      const isAfter = localStorage.getItem('afterRegistrationMode') === '1';
+      return isAfter ? t('main.mode.after') : t('main.mode.field');
+    };
+    const readNetLabel = () => {
+      const raw = (offlineToggleEl?.dataset?.networkMode || localStorage.getItem('network_mode_v1') || 'hybrid').trim();
+      if (raw === 'offline') return 'Offline';
+      if (raw === 'online') return 'Online';
+      return 'Hybrid';
+    };
+    const readNxScoreSub = () => {
+      const duel = window.nyttaar?.getStatusData?.()?.duel;
+      if (duel) return `${Number(duel.midthordland) || 0}–${Number(duel.resten) || 0} →`;
+      return '→';
+    };
+
+    const nxMenuItemsHtml = isNxMode
+      ? `
+        <button type="button" id="felt-m-nyttaar" class="felt-option-btn is-nyttaar-highlight">
+          <span class="felt-option-main"><span class="felt-option-icon" aria-hidden="true">🎇</span><span>${escapeHtml(t('nyttaar.menu_link_plain'))}</span></span>
+          <span class="felt-option-sub">${escapeHtml(readNxScoreSub())}</span>
+        </button>
+        <button type="button" id="felt-m-mode-toggle" class="felt-option-btn">
+          <span class="felt-option-main">${menuIcon('<path d="M3 8.5h14"/><path d="M13.5 4.5 17.5 8.5 13.5 12.5"/><path d="M21 15.5H7"/><path d="M10.5 11.5 6.5 15.5 10.5 19.5"/>')}<span>${escapeHtml(t('nyttaar.menu.mode_label'))}</span></span>
+          <span class="felt-option-sub" id="felt-m-mode-val">${escapeHtml(readModeLabel())} ⇄</span>
+        </button>
+        <button type="button" id="felt-m-net-toggle" class="felt-option-btn">
+          <span class="felt-option-main">${menuIcon('<circle cx="12" cy="12" r="9"/><path d="M2 12h20"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M12 3a15 15 0 0 0 0 18"/>')}<span>${escapeHtml(t('nyttaar.menu.network_label'))}</span></span>
+          <span class="felt-option-sub" id="felt-m-net-val">${escapeHtml(readNetLabel())} ⇄</span>
+        </button>
+      `
+      : '';
+
     // Sortert frå nedst til øvst: 1. Innstillingar, 2. Artsobservasjoner, 3. AO-konto, 4. Varsel, 5. Om (+ Hjelp og overføring)
     const html = `
       <div class="felt-option-list">
@@ -6581,6 +6617,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           <span class="felt-option-sub">→</span>
         </a>
         ${transferItemsHtml}
+        ${nxMenuItemsHtml}
         <a href="/settings.html" class="felt-option-btn">
           <span class="felt-option-main">${icons.settings}<span>${escapeHtml(t('settings.title'))}</span></span>
           <span class="felt-option-sub">→</span>
@@ -6589,6 +6626,24 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     `;
 
     openCustomSheet('menu', t('felt.sheet.menu_title'), html, (body) => {
+      body.querySelector('#felt-m-nyttaar')?.addEventListener('click', () => {
+        closeSheet();
+        if (window.nyttaar && typeof window.nyttaar.openDashboard === 'function') {
+          window.nyttaar.openDashboard();
+        } else {
+          window.location.assign('/nx/');
+        }
+      });
+      body.querySelector('#felt-m-mode-toggle')?.addEventListener('click', () => {
+        modePillEl?.click();
+        const valEl = body.querySelector('#felt-m-mode-val');
+        if (valEl) valEl.textContent = `${readModeLabel()} ⇄`;
+      });
+      body.querySelector('#felt-m-net-toggle')?.addEventListener('click', () => {
+        offlineToggleEl?.click();
+        const valEl = body.querySelector('#felt-m-net-val');
+        if (valEl) valEl.textContent = `${readNetLabel()} ⇄`;
+      });
       // Omvisinga bor i onboarding-tour.js; ho lyttar på denne hendinga (løs kopling).
       body.querySelector('#felt-m-tour')?.addEventListener('click', () => {
         closeSheet();

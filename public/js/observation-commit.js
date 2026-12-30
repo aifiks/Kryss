@@ -431,6 +431,11 @@ export function commitObservation(state, dom, callbacks) {
   if (obs.rarityWarning) {
     try { celebrateRareFind(artNavnToast || obs.species.taxonName); } catch { /* Feiring er kosmetisk. */ }
   }
+  try {
+    if (typeof window !== 'undefined' && window.nyttaar && typeof window.nyttaar.onObservationCommitted === 'function') {
+      window.nyttaar.onObservationCommitted(obs, state);
+    }
+  } catch { /* Feiring skal aldri hindra registrering. */ }
   showToast(t(erEnkeltPrivat ? 'registration.added_solo' : 'registration.added', {
     count: count == null ? '' : `${count} `,
     art: artNavnToast,
@@ -450,6 +455,7 @@ export function commitObservation(state, dom, callbacks) {
           showToast(t('registration.undo_failed'), { raw: true, duration: 2500 });
           return;
         }
+        try { window.nyttaar?.onObservationDeleted?.(obs); } catch { /* Ignorer */ }
         document.dispatchEvent(new CustomEvent('privatliste:endret'));
         callbacks.doRenderObservations();
         showToast(t('registration.undone', { art: artNavnToast }), { raw: true });
@@ -466,6 +472,7 @@ export function commitObservation(state, dom, callbacks) {
         showToast(t('registration.undo_failed'), { raw: true, duration: 2500, onUndo: angreRegistrering });
         return;
       }
+      try { window.nyttaar?.onObservationDeleted?.(fjernet); } catch { /* Ignorer */ }
       callbacks.doRenderObservations();
       // Sletting av siste innhentede funn kan ha åpnet privatlista i saveState.
       if (gjenopprett && callbacks.hentListeKontekst?.() === listeKontekst) {

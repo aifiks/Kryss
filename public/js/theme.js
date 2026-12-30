@@ -775,4 +775,67 @@
   } else {
     leggTilFeltSideNav();
   }
+
+  // Nyttårskryss-modus (visingsperiode 30.12.2026–03.01.2027, konkurranse 31.12.2026–02.01.2027):
+  // Set klassa synkront før fyrste teikning for å unngå FOUC, og last berre
+  // nyttaar.js innanfor visingsperioden. Utanom tidsrommet ligg funksjonaliteten
+  // heilt i dvale og alle spor etter konkurransen vert skjulte frå UI.
+  var NX_START = '2026-12-30';
+  var NX_END = '2027-01-03';
+  function getEarlyNxIsoDate() {
+    try {
+      if (window.location && window.location.search) {
+        var p = new URLSearchParams(window.location.search);
+        var q = (p.get('nx_date') || '').trim();
+        if (q === 'clear' || q === 'reset' || q === 'off') {
+          localStorage.removeItem('nyttaar_test_date_v1');
+        } else if (/^\d{4}-\d{2}-\d{2}$/.test(q)) {
+          localStorage.setItem('nyttaar_test_date_v1', q);
+          return q;
+        }
+      }
+      var savedDate = (localStorage.getItem('nyttaar_test_date_v1') || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(savedDate)) return savedDate;
+    } catch (e) {}
+    var d = new Date();
+    var m = String(d.getMonth() + 1);
+    var day = String(d.getDate());
+    return d.getFullYear() + '-' + (m.length < 2 ? '0' + m : m) + '-' + (day.length < 2 ? '0' + day : day);
+  }
+  function isEarlyNxWindow() {
+    var iso = getEarlyNxIsoDate();
+    return iso >= NX_START && iso <= NX_END;
+  }
+  function isEarlyNxActive() {
+    if (!isEarlyNxWindow()) return false;
+    try {
+      var mode = (localStorage.getItem('nyttaar_mode_v1') || '').trim();
+      if (mode === 'season' || mode === 'manual_on' || mode === 'on' || mode === '1' || mode === 'true') return true;
+    } catch (e) {}
+    return false;
+  }
+  var earlyNxActive = isEarlyNxActive();
+  var earlyNxWindow = isEarlyNxWindow();
+  b.classList.toggle('nyttaar-mode-active', earlyNxActive);
+
+  function bootNyttaarIfNeeded() {
+    if (!isEarlyNxWindow()) return;
+    import('/js/nyttaar.js').then(function (mod) {
+      if (mod && typeof mod.initNyttaar === 'function') {
+        mod.initNyttaar();
+      }
+    }).catch(function () {});
+  }
+  if (earlyNxWindow) {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootNyttaarIfNeeded);
+    } else {
+      bootNyttaarIfNeeded();
+    }
+  }
+  window.addEventListener('pageshow', function () {
+    var nowActive = isEarlyNxActive();
+    b.classList.toggle('nyttaar-mode-active', nowActive);
+    if (isEarlyNxWindow()) bootNyttaarIfNeeded();
+  });
 })();

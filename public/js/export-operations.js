@@ -1538,7 +1538,9 @@ export async function handleClear(observations, dom, callbacks) {
     danger: true,
   });
   if (!ok) return;
+  const clearedSnapshot = observations.slice();
   observations.splice(0, observations.length);
+  try { window.nyttaar?.onObservationsCleared?.(clearedSnapshot); } catch { /* Ignorer */ }
   callbacks.doRenderObservations();
   callbacks.saveState();
   showToast(t('export.clear.toast'));

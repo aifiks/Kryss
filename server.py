@@ -23,6 +23,7 @@ import select
 import socket
 import sqlite3
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from socketserver import ThreadingMixIn
@@ -740,11 +741,44 @@ _MAX_BODY_PER_PATH = {
     _TALE_TEKSTPAR_API + '/sesjon': 32 * 1024,
 }
 _MAX_BODY_FELLESTUR_PEER = 2 * 1024 * 1024  # inntil 50 events à 20 KB
+_MAX_BODY_NYTTAAR = 64 * 1024
+
+# Nyttårskryss (standard https://nx.ifix.no; kan overstyrast med NYTTAAR_UPSTREAM_URL)
+NYTTAAR_UPSTREAM_URL = os.environ.get('NYTTAAR_UPSTREAM_URL', 'https://nx.ifix.no').rstrip('/')
+NYTTAAR_CF_ACCESS_CLIENT_ID = os.environ.get('NYTTAAR_CF_ACCESS_CLIENT_ID', '').strip()
+NYTTAAR_CF_ACCESS_CLIENT_SECRET = os.environ.get('NYTTAAR_CF_ACCESS_CLIENT_SECRET', '').strip()
+_NYTTAAR_STATUS_CACHE_TTL = 15.0
+
+
+def _nx_upstream_headers(extra=None):
+    """Bygg HTTP-headere til Nyttårs-X oppstraums, inkl. valfritt Cloudflare Access-token."""
+    headers = dict(extra or {})
+    if NYTTAAR_CF_ACCESS_CLIENT_ID and NYTTAAR_CF_ACCESS_CLIENT_SECRET:
+        headers['CF-Access-Client-Id'] = NYTTAAR_CF_ACCESS_CLIENT_ID
+        headers['CF-Access-Client-Secret'] = NYTTAAR_CF_ACCESS_CLIENT_SECRET
+    return headers
+_nyttaar_status_lock = threading.Lock()
+_nyttaar_status_cache = {'ts': 0.0, 'data': None}
+_NX_ASSET_CACHE_TTL = 300.0
+_NX_ASSET_CACHE_MAX = 128
+_nx_asset_lock = threading.Lock()
+_nx_asset_cache = {}
+_NX_ROOT_PROXY_PATHS = frozenset((
+    '/img/nyttaar-logo.svg',
+    '/img/fuglekonge-krone.png',
+    '/data/nyttaar_historikk.json',
+    '/data/nyttaar_season.json',
+    '/nyttaar-icon-192.png',
+    '/nyttaar-favicon.png',
+    '/nyttaar-favicon.ico',
+))
 
 
 def _max_body_bytes(path):
     if path.startswith('/api/fellestur-peer/'):
         return _MAX_BODY_FELLESTUR_PEER
+    if path.startswith('/api/nyttars-x/') or path.startswith('/api/nyttaar-'):
+        return _MAX_BODY_NYTTAAR
     return _MAX_BODY_PER_PATH.get(path, _MAX_BODY_DEFAULT)
 
 
@@ -1084,6 +1118,10 @@ class Handler(SimpleHTTPRequestHandler):
 
         if parsed.path == '/api/push-unsubscribe':
             self._handle_push_unsubscribe_post()
+            return
+
+        if parsed.path.startswith('/api/nyttars-x/') or parsed.path.startswith('/api/nyttaar-'):
+            self._handle_nyttars_x_post(parsed, lengde)
             return
 
         if parsed.path == '/api/ao-meldingsvakt-paa':
@@ -3744,6 +3782,16 @@ class Handler(SimpleHTTPRequestHandler):
                     'publicKey': push_varsel.hent_offentlig_nokkel(),
                     'aoMeldinger': ao_meldingsvakt.AKTIV,
                 })
+            elif parsed.path.startswith('/api/nyttars-x/') or parsed.path.startswith('/api/nyttaar-'):
+                self._handle_nyttars_x_get(parsed)
+            elif (
+                parsed.path == '/nx'
+                or parsed.path.startswith('/nx/')
+                or parsed.path in ('/nyttaar', '/nyttars-x', '/nyttaar.html')
+            ):
+                self._handle_nx_proxy(parsed)
+            elif parsed.path in _NX_ROOT_PROXY_PATHS:
+                self._proxy_nx_upstream(parsed.path, parsed.query, is_html=False, cache_ttl=_NX_ASSET_CACHE_TTL)
             else:
                 self._handle_static_files(parsed)
         except Exception as e:
@@ -4491,8 +4539,26 @@ class Handler(SimpleHTTPRequestHandler):
 
     def end_headers(self):
         """Legg til Cache-Control headers for å unngå aggressive mobilcache."""
+        allow_sameorigin = getattr(self, '_allow_sameorigin_frame', False)
+        if allow_sameorigin:
+            self._allow_sameorigin_frame = False
+        omit_coop_coep = getattr(self, '_omit_coop_coep', False)
+        if omit_coop_coep:
+            self._omit_coop_coep = False
         for namn, verdi in _bygg_tryggingsheadere():
-            self.send_header(namn, verdi)
+            # Proksierte /nx/-sider treng ikkje SharedArrayBuffer, men embeds som of.ifix.no
+            # manglar CORP/COEP og brukar innloggingsvindauge som vert blokkerte av COEP/COOP.
+            if omit_coop_coep and namn in ('Cross-Origin-Opener-Policy', 'Cross-Origin-Embedder-Policy'):
+                continue
+            if allow_sameorigin and namn == 'X-Frame-Options':
+                self.send_header('X-Frame-Options', 'SAMEORIGIN')
+            elif allow_sameorigin and namn == 'Content-Security-Policy':
+                self.send_header(
+                    'Content-Security-Policy',
+                    verdi.replace("frame-ancestors 'none'", "frame-ancestors 'self'"),
+                )
+            else:
+                self.send_header(namn, verdi)
         # Staging skal aldri havne i søkemotorer og konkurrere med prod
         if APP_NAME_SUFFIX:
             self.send_header('X-Robots-Tag', 'noindex, nofollow')
@@ -4523,6 +4589,346 @@ class Handler(SimpleHTTPRequestHandler):
 
         self._krev_close_om_eintrada()
         super().end_headers()
+
+    @staticmethod
+    def _is_safe_nx_path(path):
+        """Avvis path traversal og ugyldige teikn før proxying til nx.ifix.no."""
+        if not path or not path.startswith('/'):
+            return False
+        lowered = path.lower()
+        if '..' in path or '\\' in path or '\x00' in path or '%2e' in lowered or '%2f' in lowered or '%5c' in lowered:
+            return False
+        return True
+
+    def _handle_nyttars_x_get(self, parsed):
+        """Proxier GET /api/nyttars-x/* og /api/nyttaar-* mot nx.ifix.no."""
+        if parsed.path in ('/api/nyttars-x/status', '/api/nyttaar-status'):
+            self._handle_nyttaar_status_proxy(parsed.query)
+            return
+        if not self._is_safe_nx_path(parsed.path):
+            self._send_json({'error': 'Ugyldig sti'}, status=400)
+            return
+        self._proxy_nx_upstream(parsed.path, parsed.query, is_html=False, cache_ttl=0)
+
+    def _handle_nyttars_x_post(self, parsed, lengde):
+        """Proxier POST /api/nyttars-x/* (t.d. push-abonnement) mot nx.ifix.no."""
+        if not self._is_safe_nx_path(parsed.path):
+            self._send_json({'error': 'Ugyldig sti'}, status=400)
+            return
+        body = self.rfile.read(lengde) if lengde > 0 else b''
+        url = f'{NYTTAAR_UPSTREAM_URL}{parsed.path}'
+        if parsed.query:
+            url = f'{url}?{parsed.query}'
+        try:
+            ctype_in = self.headers.get('Content-Type') or 'application/json'
+            resp = httpx.post(
+                url,
+                content=body,
+                timeout=10.0,
+                headers=_nx_upstream_headers({'Content-Type': ctype_in}),
+            )
+            ctype = resp.headers.get('content-type') or resp.headers.get('Content-Type') or 'application/json; charset=utf-8'
+            self._send_proxied_bytes(resp.content, resp.status_code, ctype, cache_control='no-store')
+        except Exception as e:
+            logger.debug(f'[nyttaar] POST-proxy feila for {parsed.path}: {e}')
+            self._send_json({'ok': False, 'error': 'Kunne ikkje kontakta Nyttårs-X akkurat no'}, status=502)
+
+    def _handle_nx_push_sw(self):
+        """Server dedikert isolert Service Worker for /nx/ pushvarsel."""
+        sw_path = os.path.join(PUBLIC_DIR, 'nx-push-sw.js')
+        try:
+            with open(sw_path, 'rb') as f:
+                raw = f.read()
+        except OSError:
+            self._send_error_response('Service worker manglar', status=404)
+            return
+        self._send_proxied_bytes(
+            raw,
+            200,
+            'application/javascript; charset=utf-8',
+            cache_control='no-cache, no-store, must-revalidate',
+            omit_coop_coep=True,
+            extra_headers={'Service-Worker-Allowed': '/nx/'},
+        )
+
+    def _handle_nx_proxy(self, parsed):
+        """Server nx.ifix.no på same opphav under /nx/* og /nyttaar for saumlaus integrasjon."""
+        if parsed.path == '/nx/sw.js':
+            self._handle_nx_push_sw()
+            return
+        if parsed.path in ('/nx', '/nx/', '/nyttaar', '/nyttars-x', '/nyttaar.html'):
+            self._proxy_nx_upstream('/', parsed.query, is_html=True, cache_ttl=0)
+            return
+        upstream_path = parsed.path[3:]  # strip '/nx'
+        if not self._is_safe_nx_path(upstream_path):
+            self._send_json({'error': 'Ugyldig sti'}, status=400)
+            return
+        _, ext = os.path.splitext(upstream_path)
+        cache_ttl = _NX_ASSET_CACHE_TTL if ext.lower() in ('.css', '.js', '.png', '.svg', '.ico', '.jpg', '.jpeg', '.webp', '.json', '.woff2') else 0
+        self._proxy_nx_upstream(upstream_path, parsed.query, is_html=(ext.lower() in ('', '.html')), cache_ttl=cache_ttl)
+
+    @staticmethod
+    def _rewrite_nx_html(html_text):
+        """Tilpassar proksiert nx.ifix.no-HTML til å køyra saumlaust på same opphav i Kryss.
+
+        Legg inn tre små bruer:
+        1. Fetch-bru: rutar /data/nyttaar_*, /img/nyttaar-*, /css/nyttaar* og /js/nyttaar* til /nx/*.
+        2. SW-scope-bru: rutar serviceWorker.getRegistration('/') og register('/sw.js') til
+           det isolerte scope-et /nx/ (`/nx/sw.js`) så push frå nx.ifix.no aldri kolliderer
+           med Kryss sin eigen Service Worker på `/`.
+        3. Lukke- og synk-bru: knyter tilbakeknappen og Escape til Kryss-overlegget og
+           synkroniserer tema/region ved endring.
+        """
+        html_text = re.sub(r'(href=["\'])/(css/|img/|nyttaar-|manifest\.json)', r'\1/nx/\2', html_text)
+        html_text = re.sub(r'(src=["\'])/(js/|img/|nyttaar-)', r'\1/nx/\2', html_text)
+        html_text = re.sub(r"(from\s+['\"])/js/", r"\1/nx/js/", html_text)
+
+        fetch_and_sw_bridge = (
+            '<script>(function(){'
+            'var f=window.fetch;if(typeof f==="function"){'
+            'window.fetch=function(input,init){'
+            'try{var u=typeof input==="string"?input:(input&&input.url);'
+            'if(typeof u==="string"&&/^\\/(data\\/nyttaar_|img\\/(nyttaar-|fuglekonge-krone\\.png)|css\\/nyttaar|js\\/nyttaar)/.test(u)){'
+            'var r="/nx"+u;input=typeof input==="string"?r:new Request(r,input);'
+            '}}catch(e){}return f.call(this,input,init);};}'
+            'try{var sw=navigator.serviceWorker;if(sw){'
+            'var origGet=typeof sw.getRegistration==="function"?sw.getRegistration.bind(sw):null;'
+            'var origReg=typeof sw.register==="function"?sw.register.bind(sw):null;'
+            'if(origGet){sw.getRegistration=function(scope){'
+            'if(!scope||scope==="/"||scope===window.location.origin+"/"){return origGet("/nx/");}'
+            'return origGet(scope);};}'
+            'if(origReg){sw.register=function(url,opts){'
+            'var s=String(url||"");'
+            'if(s==="/sw.js"||s.indexOf("/sw.js?")===0||s==="/nx/sw.js"){'
+            'return origReg("/nx/sw.js",{scope:"/nx/"});}'
+            'return origReg(url,opts);};}'
+            '}}catch(e){}'
+            'try{var reg=localStorage.getItem("nyttaar_region_v1");'
+            'if(reg==="Nordhordland"||reg==="Midthordland"||reg==="Indre Hordaland"||reg==="Sunnhordland"){'
+            'localStorage.setItem("nyttaar_region_onboarded_v1","1");}'
+            '}catch(e){}'
+            '})();</script>'
+        )
+        close_bridge = (
+            '<style>'
+            '.back-link,.nyttaar-embed .back-link{display:inline-flex!important;}'
+            '.nyttaar-page-shell{padding-top:max(16px,calc(10px + env(safe-area-inset-top,0px)))!important;}'
+            '.nyttaar-embed .nyttaar-page-shell{padding-top:14px!important;}'
+            '@media (min-width:768px){'
+            '.nyttaar-page-shell{padding-top:max(20px,calc(10px + env(safe-area-inset-top,0px)))!important;}'
+            '.nyttaar-embed .nyttaar-page-shell{padding-top:18px!important;}'
+            '}'
+            '</style>'
+            '<script>(function(){'
+            'function hasKryssParent(){'
+            'try{'
+            'if(window.self===window.top)return false;'
+            'return Boolean(window.parent&&window.parent.location&&window.parent.location.origin===window.location.origin'
+            '&&window.parent.document&&window.parent.document.getElementById("nyttaar-overlay"));'
+            '}catch(e){return false;}'
+            '}'
+            'function closeParent(){if(hasKryssParent()){window.parent.postMessage({type:"kryss-nx-close"},window.location.origin);}}'
+            'function resolveReturnHref(){'
+            'try{'
+            'var params=new URLSearchParams(window.location.search);'
+            'var raw=params.get("return")||sessionStorage.getItem("nyttaar_return_url");'
+            'if(!raw&&document.referrer){'
+            'var ref=new URL(document.referrer);'
+            'if(ref.origin===window.location.origin&&!/^\\/(nx(\\/|$)|nyttaar|nyttars-x)/.test(ref.pathname)){raw=ref.href;}'
+            '}'
+            'if(raw){'
+            'var u=new URL(raw,window.location.origin);'
+            'if(u.origin===window.location.origin){'
+            'if(u.hash==="#nyttaar")u.hash="";'
+            'return u.href;'
+            '}'
+            '}'
+            '}catch(e){}'
+            'return "/";'
+            '}'
+            'var btn=document.querySelector(".back-link");'
+            'if(btn){'
+            'btn.href=resolveReturnHref();'
+            'btn.style.setProperty("display","inline-flex","important");'
+            'btn.addEventListener("click",function(e){'
+            'if(hasKryssParent()){e.preventDefault();closeParent();}'
+            '});}'
+            'document.addEventListener("keydown",function(e){'
+            'if(e.key==="Escape"&&hasKryssParent()){'
+            'var openModal=document.querySelector(".nyttaar-modal-backdrop.is-open,.nyttaar-lightbox-backdrop.is-open");'
+            'if(!openModal){closeParent();}'
+            '}});'
+            'window.addEventListener("storage",function(){'
+            'if(hasKryssParent()){window.parent.postMessage({type:"kryss-nx-sync"},window.location.origin);}'
+            '});'
+            '})();</script>'
+        )
+        if '<head>' in html_text:
+            html_text = html_text.replace('<head>', '<head>' + fetch_and_sw_bridge, 1)
+        elif '<head ' in html_text:
+            html_text = re.sub(r'<head[^>]*>', lambda m: m.group(0) + fetch_and_sw_bridge, html_text, count=1)
+        if '</body>' in html_text:
+            html_text = html_text.replace('</body>', close_bridge + '</body>', 1)
+        else:
+            html_text += close_bridge
+        return html_text
+
+    def _send_proxied_bytes(
+        self,
+        raw_bytes,
+        status,
+        content_type,
+        cache_control='no-cache',
+        sameorigin_frame=False,
+        omit_coop_coep=False,
+        content_disposition=None,
+        extra_headers=None,
+    ):
+        payload = raw_bytes
+        compressible = any(t in content_type.lower() for t in ('text/', 'javascript', 'json', 'svg', 'xml'))
+        use_gzip = compressible and len(payload) >= _GZIP_MIN_BYTES and self._klient_aksepterer_gzip()
+        if use_gzip:
+            payload = gzip.compress(payload, compresslevel=6)
+        self._allow_sameorigin_frame = bool(sameorigin_frame)
+        self._omit_coop_coep = bool(omit_coop_coep)
+        self.send_response(status)
+        self.send_header('Content-Type', content_type)
+        if use_gzip:
+            self.send_header('Content-Encoding', 'gzip')
+            self.send_header('Vary', 'Accept-Encoding')
+        if content_disposition:
+            self.send_header('Content-Disposition', content_disposition)
+        if extra_headers:
+            for h_namn, h_verdi in extra_headers.items():
+                self.send_header(h_namn, str(h_verdi))
+        self.send_header('Cache-Control', cache_control)
+        self.send_header('Content-Length', str(len(payload)))
+        self._cache_header_set = True
+        self.end_headers()
+        if self.command != 'HEAD':
+            self.wfile.write(payload)
+
+    def _proxy_nx_upstream(self, upstream_path, query='', is_html=False, cache_ttl=0):
+        """Hentar side eller ressurs frå nx.ifix.no med valfri minnecache og degradert feilsvar."""
+        cache_key = f'{upstream_path}?{query}' if query else upstream_path
+        now = time.monotonic()
+        if cache_ttl > 0:
+            with _nx_asset_lock:
+                hit = _nx_asset_cache.get(cache_key)
+                if hit and (now - hit[0]) < cache_ttl:
+                    self._send_proxied_bytes(
+                        hit[1],
+                        hit[2],
+                        hit[3],
+                        cache_control=f'public, max-age={int(cache_ttl)}',
+                        omit_coop_coep=True,
+                    )
+                    return
+
+        url = f'{NYTTAAR_UPSTREAM_URL}{upstream_path}'
+        if query:
+            url = f'{url}?{query}'
+        try:
+            resp = httpx.get(
+                url,
+                timeout=10.0,
+                follow_redirects=True,
+                headers=_nx_upstream_headers({'Accept': self.headers.get('Accept') or '*/*'}),
+            )
+            ctype = resp.headers.get('content-type') or resp.headers.get('Content-Type') or 'application/octet-stream'
+            raw = resp.content
+            if is_html and resp.status_code == 200 and 'text/html' in ctype.lower():
+                html_text = raw.decode('utf-8', errors='replace')
+                raw = self._rewrite_nx_html(html_text).encode('utf-8')
+                ctype = 'text/html; charset=utf-8'
+            if cache_ttl > 0 and resp.status_code == 200:
+                with _nx_asset_lock:
+                    if len(_nx_asset_cache) >= _NX_ASSET_CACHE_MAX:
+                        _nx_asset_cache.clear()
+                    _nx_asset_cache[cache_key] = (now, raw, resp.status_code, ctype)
+            cc = f'public, max-age={int(cache_ttl)}' if cache_ttl > 0 else 'no-cache, must-revalidate'
+            cdisp = resp.headers.get('content-disposition') or resp.headers.get('Content-Disposition')
+            self._send_proxied_bytes(
+                raw,
+                resp.status_code,
+                ctype,
+                cache_control=cc,
+                sameorigin_frame=is_html,
+                omit_coop_coep=True,
+                content_disposition=cdisp,
+            )
+        except Exception as e:
+            logger.debug(f'[nyttaar] Kunne ikkje proxye {upstream_path} frå {NYTTAAR_UPSTREAM_URL}: {e}')
+            if is_html:
+                fallback = (
+                    '<!doctype html><html lang="nn"><head><meta charset="utf-8">'
+                    '<meta name="viewport" content="width=device-width,initial-scale=1">'
+                    '<title>Nyttårs-X</title>'
+                    '<style>body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;'
+                    'background:#111110;color:#f4f3ef;font-family:system-ui,sans-serif;padding:24px;text-align:center;}'
+                    'a{display:inline-block;margin-top:16px;padding:10px 18px;border-radius:10px;background:#f59e0b;'
+                    'color:#111110;font-weight:700;text-decoration:none;}</style></head><body><div>'
+                    '<h2>Kunne ikkje kontakta Nyttårs-X akkurat no</h2>'
+                    '<p>Sjekk nettverkstilkoplinga og prøv igjen.</p>'
+                    '<a href="/" id="back">Attende til Kryss</a></div>'
+                    '<script>document.getElementById("back").addEventListener("click",function(e){'
+                    'try{if(window.self!==window.top&&window.parent.location.origin===window.location.origin'
+                    '&&window.parent.document.getElementById("nyttaar-overlay")){'
+                    'e.preventDefault();window.parent.postMessage({type:"kryss-nx-close"},window.location.origin);'
+                    '}}catch(err){}});</script>'
+                    '</body></html>'
+                )
+                self._send_proxied_bytes(
+                    fallback.encode('utf-8'),
+                    200,
+                    'text/html; charset=utf-8',
+                    cache_control='no-store',
+                    sameorigin_frame=True,
+                    omit_coop_coep=True,
+                )
+            else:
+                self._send_json({'error': 'Nyttårs-X-ressurs utilgjengeleg'}, status=502)
+
+    def _handle_nyttaar_status_proxy(self, query=''):
+        """Hentar status frå nx.ifix.no med 15s felles minnecache og degradert 200-fallback ved feil."""
+        # Førespurnader med query-parametrar (t.d. ?compact=1 eller ?since=...) frå dashbordet
+        # videresendast direkte så delta- og kompaktformat fungerer utan å blanda med hovudcachen.
+        if query:
+            self._proxy_nx_upstream('/api/nyttars-x/status', query, is_html=False, cache_ttl=0)
+            return
+
+        now = time.monotonic()
+        with _nyttaar_status_lock:
+            cached = _nyttaar_status_cache['data']
+            if cached is not None and (now - _nyttaar_status_cache['ts']) < _NYTTAAR_STATUS_CACHE_TTL:
+                self._send_json(cached)
+                return
+
+        data = None
+        try:
+            resp = httpx.get(
+                f'{NYTTAAR_UPSTREAM_URL}/api/nyttars-x/status',
+                timeout=8.0,
+                follow_redirects=True,
+                headers=_nx_upstream_headers(),
+            )
+            if resp.status_code == 200:
+                parsed_json = resp.json()
+                if isinstance(parsed_json, dict):
+                    data = parsed_json
+        except Exception as e:
+            logger.debug(f'[nyttaar] Kunne ikkje henta status frå {NYTTAAR_UPSTREAM_URL}: {e}')
+
+        with _nyttaar_status_lock:
+            if data is not None:
+                _nyttaar_status_cache['ts'] = now
+                _nyttaar_status_cache['data'] = data
+                payload = data
+            elif _nyttaar_status_cache['data'] is not None:
+                payload = _nyttaar_status_cache['data']
+            else:
+                payload = {'active': False}
+        self._send_json(payload)
 
     def _krev_close_om_eintrada(self):
         """Lukk tilkoplinga etter eitt svar dersom serveren er eintråda (unngår deadlock)."""

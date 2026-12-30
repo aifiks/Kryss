@@ -2,12 +2,13 @@
  * Service Worker for Kryss (PWA app-shell og kartflis-cache).
  */
 
-const CACHE_NAME = 'kryss-v560';
+const CACHE_NAME = 'kryss-v561';
 const MAP_TILE_CACHE_NAME = 'kryss-kartverket-tiles-v1';
 const PASSIVE_TILE_CACHE_NAME = 'kryss-passive-tiles-v1';
 const PASSIVE_TILE_CACHE_MAX_ENTRIES = 400;
 const TRANSFORMERS_CACHE_NAME = 'transformers-cache';
 const WHISPER_RUNTIME_CACHE_NAME = 'kryss-whisper-runtime-v1';
+const NYTTAAR_PUSH_CACHE_NAME = 'nyttaar-push-events-v1';
 const NETWORK_MODE_CACHE_URL = 'https://kryss.local/__network_mode__';
 
 const STATIC_ASSETS = [
@@ -46,6 +47,7 @@ const STATIC_ASSETS = [
 '/css/7-page-specific.css',
 '/css/8-felt-layout.css',
 '/css/9-felt-sider.css',
+'/css/nyttaar.css',
 '/js/theme.js',
 '/js/palette-studio.js',
 '/js/main.js',
@@ -142,11 +144,16 @@ const STATIC_ASSETS = [
 '/js/ao-species-stats.js',
 '/js/mine-arter-filter.js',
 '/js/hordaland-rules.js',
+'/js/nyttaar-mode.js',
+'/js/nyttaar-effects.js',
+'/js/nyttaar-push.js',
+'/js/nyttaar.js',
 '/data/activities.json',
 '/data/norske_arter.json',
 '/data/norske_arter_hierarki.json',
 '/data/ao-hordaland-rules.json',
 '/data/pattedyr_lister.json',
+'/data/nyttaar_arter_180.json',
 '/data/artsgrupper/index.json',
 '/data/artsgrupper/gruppe_1.json',
 '/data/artsgrupper/gruppe_2.json',
@@ -302,7 +309,8 @@ key !== CACHE_NAME &&
 key !== MAP_TILE_CACHE_NAME &&
 key !== PASSIVE_TILE_CACHE_NAME &&
 key !== TRANSFORMERS_CACHE_NAME &&
-key !== WHISPER_RUNTIME_CACHE_NAME
+key !== WHISPER_RUNTIME_CACHE_NAME &&
+key !== NYTTAAR_PUSH_CACHE_NAME
 )
 .map((key) => caches.delete(key)),
 );
@@ -328,7 +336,8 @@ keys
 key !== MAP_TILE_CACHE_NAME &&
 key !== PASSIVE_TILE_CACHE_NAME &&
 key !== TRANSFORMERS_CACHE_NAME &&
-key !== WHISPER_RUNTIME_CACHE_NAME,
+key !== WHISPER_RUNTIME_CACHE_NAME &&
+key !== NYTTAAR_PUSH_CACHE_NAME,
 )
 .map((key) => caches.delete(key)),
 )).catch(() => {});
@@ -417,6 +426,8 @@ try {
 const url = new URL(request.url);
 if (url.origin !== self.location.origin) return false;
 if (url.pathname.startsWith('/api/')) return false;
+if (url.pathname === '/nx' || url.pathname.startsWith('/nx/')) return false;
+if (url.pathname === '/nyttaar' || url.pathname === '/nyttars-x' || url.pathname === '/nyttaar.html') return false;
 if (url.pathname === '/s' || url.pathname.startsWith('/s/')) return false;
 if (url.pathname === '/d' || url.pathname.startsWith('/d/')) return false;
 if (url.pathname.startsWith('/og-bilde/')) return false;
