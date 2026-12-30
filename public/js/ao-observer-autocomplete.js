@@ -59,54 +59,119 @@ export function attachAoObserverAutocomplete(inp, onSelect) {
 
   const dropdown = document.createElement('div');
   dropdown.className = 'medobs-ac-list';
+  dropdown.setAttribute('role', 'listbox');
   wrap.appendChild(dropdown);
 
   let acDebounce = null;
   let acActiveIndex = -1;
-  // Søketreffene fra siste søk, til piltast-/Enter-valg — holdes utenfor DOM-en
-  // fordi klonet DOM-tekst (tidligere løsning) ikke har tilgang til alias.
+  let blurTimer = null;
+  let pointerInDropdown = false;
+  let searchSeq = 0;
+  // Søketreffa frå siste søk, til piltast-/Enter-/Legg til-val — haldne utanfor
+  // DOM-en slik at alias og AO3-ID alltid følgjer med.
   let lastResults = [];
+  let lastQuery = '';
 
   function hideDropdown() {
+    clearTimeout(blurTimer);
     dropdown.classList.remove('show');
     dropdown.innerHTML = '';
     acActiveIndex = -1;
+    pointerInDropdown = false;
+  }
+
+  function findUniqueMatch(rawQuery) {
+    const q = String(rawQuery || '').trim();
+    if (!q || !lastResults.length || q.toLowerCase() !== lastQuery.toLowerCase()) return null;
+    if (lastResults.length === 1) return lastResults[0];
+    const low = q.toLowerCase();
+    const exact = lastResults.filter((u) => (
+      String(u.name || '').trim().toLowerCase() === low
+      || String(u.alias || '').trim().toLowerCase() === low
+    ));
+    return exact.length === 1 ? exact[0] : null;
   }
 
   function selectItem(name, alias, id) {
     const ao3Id = Number(id) > 0 ? Number(id) : null;
+    lastResults = [];
+    lastQuery = '';
     onSelect(name, alias, ao3Id);
     inp.value = '';
     hideDropdown();
   }
 
+  dropdown.addEventListener('pointerdown', () => {
+    pointerInDropdown = true;
+    clearTimeout(blurTimer);
+  });
+  dropdown.addEventListener('touchstart', () => {
+    pointerInDropdown = true;
+    clearTimeout(blurTimer);
+  }, { passive: true });
+  const releasePointer = () => {
+    setTimeout(() => { pointerInDropdown = false; }, 250);
+  };
+  dropdown.addEventListener('pointerup', releasePointer);
+  dropdown.addEventListener('pointercancel', releasePointer);
+  dropdown.addEventListener('touchend', releasePointer, { passive: true });
+
+  document.addEventListener('pointerdown', (e) => {
+    if (dropdown.classList.contains('show') && !wrap.contains(e.target)) {
+      hideDropdown();
+    }
+  });
+
   inp.addEventListener('input', () => {
     const query = inp.value.trim();
-    if (query.length < 3) { hideDropdown(); return; }
+    searchSeq++;
+    lastResults = [];
+    lastQuery = '';
+    if (query.length < 3) {
+      clearTimeout(acDebounce);
+      hideDropdown();
+      return;
+    }
 
     clearTimeout(acDebounce);
+    const seq = searchSeq;
     acDebounce = setTimeout(async () => {
       dropdown.innerHTML = `<div class="medobs-ac-spinner">${escapeHtml(t('medobs.searching'))}</div>`;
       dropdown.classList.add('show');
       acActiveIndex = -1;
 
       const results = await searchObservers(query);
+      if (seq !== searchSeq) return;
       dropdown.innerHTML = '';
       if (results.length === 0) {
+        lastResults = [];
+        lastQuery = query;
         dropdown.innerHTML = `<div class="medobs-ac-spinner">${escapeHtml(t('medobs.no_hits'))}</div>`;
         return;
       }
       results.sort((a, b) => (b.isCoObserver ? 1 : 0) - (a.isCoObserver ? 1 : 0));
       lastResults = results;
+      lastQuery = query;
       results.forEach((user) => {
         const item = document.createElement('div');
         item.className = 'medobs-ac-item';
+        item.setAttribute('role', 'option');
+        item.tabIndex = -1;
         let html = '';
-        if (user.isCoObserver) html += '<span class="ac-fav">★</span>';
+        if (user.isCoObserver) html += '<span class="ac-fav">★</span> ';
         html += escapeHtml(user.name);
-        if (user.city) html += `<span class="ac-city">${escapeHtml(user.city)}</span>`;
+        if (user.city) html += ` <span class="ac-city">${escapeHtml(user.city)}</span>`;
         item.innerHTML = html;
-        item.addEventListener('mousedown', (e) => { e.preventDefault(); selectItem(user.name, user.alias, user.id); });
+        let picked = false;
+        const velg = (e) => {
+          e.preventDefault();
+          if (picked) return;
+          picked = true;
+          clearTimeout(blurTimer);
+          selectItem(user.name, user.alias, user.id);
+        };
+        item.addEventListener('mousedown', velg);
+        item.addEventListener('click', velg);
         dropdown.appendChild(item);
       });
     }, 400);
@@ -116,9 +181,14 @@ export function attachAoObserverAutocomplete(inp, onSelect) {
     const items = dropdown.querySelectorAll('.medobs-ac-item');
     if (e.key === 'Enter' && acActiveIndex < 0) {
       e.preventDefault();
-      onSelect(inp.value);
-      inp.value = '';
-      hideDropdown();
+      const treff = findUniqueMatch(inp.value);
+      if (treff) {
+        selectItem(treff.name, treff.alias, treff.id);
+      } else {
+        onSelect(inp.value);
+        inp.value = '';
+        hideDropdown();
+      }
       return;
     }
     if (!items.length) return;
@@ -141,5 +211,16 @@ export function attachAoObserverAutocomplete(inp, onSelect) {
     }
   });
 
-  inp.addEventListener('blur', () => { setTimeout(hideDropdown, 200); });
+  inp.addEventListener('blur', () => {
+    if (pointerInDropdown) return;
+    clearTimeout(blurTimer);
+    blurTimer = setTimeout(() => {
+      if (!pointerInDropdown) hideDropdown();
+    }, 200);
+  });
+
+  return {
+    resolveUniqueMatch: () => findUniqueMatch(inp.value),
+    hide: hideDropdown,
+  };
 }

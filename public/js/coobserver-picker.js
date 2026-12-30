@@ -65,17 +65,24 @@ export function initCoObserverPicker(els, onChange = () => {}) {
     }
     selected.add(name);
     const idNum = Number(ao3Id) > 0 ? Number(ao3Id) : 0;
-    // Legg navnet til i medobs-lista også, slik at det ligger klart neste gang.
-    // Alias og eventuell ao3Id (fra AO-autocomplete) lagres med.
+    // Legg namnet til i medobs-lista òg, slik at det ligg klart neste gong.
+    // Alias og eventuell ao3Id (frå AO-autocomplete) blir lagra med.
     const master = loadMedobs();
-    const existing = master.find((it) => it.name === name);
+    const lowName = name.toLowerCase();
+    const existing = master.find((it) => it.name === name)
+      || master.find((it) => String(it.name || '').trim().toLowerCase() === lowName);
     if (!existing) {
       const ny = { name, alias: alias || '', active: false };
       if (idNum) ny.ao3Id = idNum;
       master.push(ny);
       saveMedobs(master);
     } else {
+      if (existing.name !== name && selected.has(existing.name)) {
+        selected.delete(existing.name);
+        selected.add(name);
+      }
       let endret = false;
+      if (existing.name !== name) { existing.name = name; endret = true; }
       if (alias && existing.alias !== alias) { existing.alias = alias; endret = true; }
       if (idNum && existing.ao3Id !== idNum) { existing.ao3Id = idNum; endret = true; }
       if (endret) saveMedobs(master);
@@ -84,19 +91,26 @@ export function initCoObserverPicker(els, onChange = () => {}) {
     onChange();
   }
 
+  // Autocomplete mot AO sitt observatørregister — nyttig når personen ikkje
+  // står i medobs-lista frå før. Delt med fellestur.js, sjå ao-observer-autocomplete.js.
+  const ac = attachAoObserverAutocomplete(newNameInput, addCoObserver);
+
   addBtn.addEventListener('click', () => {
-    addCoObserver(newNameInput.value);
+    const treff = ac.resolveUniqueMatch();
+    if (treff) {
+      const ao3Id = Number(treff.id) > 0 ? Number(treff.id) : null;
+      addCoObserver(treff.name, treff.alias, ao3Id);
+    } else {
+      addCoObserver(newNameInput.value);
+    }
     newNameInput.value = '';
+    ac.hide();
   });
 
-  // Gjenoppretting fra server (ensureMedobsRestored() i storage.js) skjer i
-  // bakgrunnen og kan bli ferdig etter at denne listen allerede sto tom —
-  // typisk på en fersk installasjon/ny enhet.
+  // Gjenoppretting frå server (ensureMedobsRestored() i storage.js) skjer i
+  // bakgrunnen og kan bli ferdig etter at denne lista allereie stod tom —
+  // typisk på ein fersk installasjon/ny eining.
   document.addEventListener('medobs:restored', render);
-
-  // Autocomplete mot AO sitt observatørregister — nyttig når personen ikke
-  // står i medobs-lista fra før. Delt med fellestur.js, se ao-observer-autocomplete.js.
-  attachAoObserverAutocomplete(newNameInput, addCoObserver);
 
   return {
     setSelected(items) {

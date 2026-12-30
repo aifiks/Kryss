@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.50.1] - 2026-12-30
+### Retta
+- **Medobservatør ved redigering av funn:** Retta manglande mellomrom og dropdown-stil mellom etternamn og stadnamn i AO-søket, gjorde val av søketreff påliteleg ved trykk på mobil (og med «Legg til»/Enter når det berre finst eitt treff), og sende med AO3-brukar-ID ved lagring slik at valde medobservatørar blir stadfesta utan feil.
+
 ## [0.50.0] - 2026-12-30
 ### Lagt til
 - **Automatisk oppdatering i felt:** Appen sjekkar no etter ny versjon når du opnar han eller kjem tilbake frå bakgrunnen, og lastar automatisk på nytt éin gong når ny versjon er klar — eller viser eit tommelvennleg oppdateringsbanner om du er midt i skriving.

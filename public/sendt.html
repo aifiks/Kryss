@@ -249,15 +249,20 @@
       .gruppe-medobs-liste { margin: 8px 0 14px; }
       .gruppe-medobs-liste label { min-height: 44px; text-transform: none; letter-spacing: normal; }
       .gruppe-medobs-sok { display: flex; gap: 8px; align-items: start; }
-      .gruppe-modal .medobs-ac-wrap { position: relative; flex: 1; min-width: 0; }
-      .gruppe-modal .medobs-ac-list { display: none; position: absolute; left: 0; right: 0; top: 100%;
-        z-index: 5; background: var(--felt-surface, #1a1a18); border: 1px solid var(--felt-border-strong, #46463e);
+      .gruppe-medobs-sok .medobs-ac-wrap { position: relative; flex: 1; min-width: 0; }
+      .gruppe-medobs-sok .medobs-ac-list { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 4px);
+        z-index: 20; background: var(--felt-surface, #1a1a18); border: 1px solid var(--felt-border-strong, #46463e);
         border-radius: 10px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28); max-height: 220px; overflow-y: auto; }
-      .gruppe-modal .medobs-ac-list.show { display: block; }
-      .gruppe-modal .medobs-ac-item { padding: 10px; min-height: 44px; font-size: 0.85rem; cursor: pointer; }
-      .gruppe-modal .medobs-ac-item:hover, .gruppe-modal .medobs-ac-item.active { background: var(--felt-warm-soft, rgba(249, 115, 22, 0.16)); }
-      .gruppe-modal .medobs-ac-spinner { padding: 10px; color: var(--felt-ink-muted, #939085); font-size: 0.85rem; }
-      .gruppe-modal .ac-city { color: var(--felt-ink-muted, #939085); margin-left: 6px; }
+      .gruppe-medobs-sok .medobs-ac-list.show { display: block; }
+      .gruppe-medobs-sok .medobs-ac-item { display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+        padding: 10px 12px; min-height: 44px; font-size: 0.92rem; cursor: pointer;
+        border-bottom: 1px solid var(--felt-border, #2d2d28); }
+      .gruppe-medobs-sok .medobs-ac-item:last-child { border-bottom: 0; }
+      .gruppe-medobs-sok .medobs-ac-item:hover,
+      .gruppe-medobs-sok .medobs-ac-item.active { background: var(--felt-warm-soft, rgba(249, 115, 22, 0.16)); }
+      .gruppe-medobs-sok .medobs-ac-spinner { padding: 10px 12px; color: var(--felt-ink-muted, #939085); font-size: 0.85rem; }
+      .gruppe-medobs-sok .ac-city { color: var(--felt-ink-muted, #939085); font-size: 0.85em; }
+      .gruppe-medobs-sok .ac-fav { color: var(--color-warning, #f59e0b); }
       @media (max-width: 380px) {
         body { padding: 12px; }
         .funn { padding: 8px; gap: 4px; }
@@ -1850,10 +1855,17 @@
         container: document.getElementById('em-medobs-liste'),
         newNameInput: document.getElementById('em-medobs-sok'),
         addBtn: document.getElementById('em-medobs-legg-til'),
+      }, () => {
+        if (emStatus && emStatus.classList.contains('feil')) emSettStatus('');
       });
       const emMedobsSok = document.getElementById('em-medobs-sok');
       const aliasNokkel = (liste) => liste
-        .map((p) => (p && typeof p === 'object' ? p.alias : '').trim().toLowerCase())
+        .map((p) => {
+          if (!p || typeof p !== 'object') return '';
+          const alias = String(p.alias || '').trim().toLowerCase();
+          if (alias) return alias;
+          return Number(p.ao3Id) > 0 ? `id:${Number(p.ao3Id)}` : '';
+        })
         .sort().join('|');
 
       function fyllAlderOgKjonnValg() {
@@ -2611,14 +2623,29 @@
           emMedobsSok.focus();
           return;
         }
+        const t = hentTokens();
+        const harAo3Sesjon = Boolean(t.ao3Cookies && t.ao3UserId);
         const medobs = emMedobs.getSelected();
         if (aliasNokkel(medobs) !== emOkt.opprinneligMedobs) {
-          // Navn alene kan tilhøre flere AO-kontoer. Bare alias sendes.
-          if (medobs.some((p) => typeof p !== 'object' || !p.alias?.trim())) {
+          // Namn aleine kan høyra til fleire AO-kontoar. På AO3 kan eintydig ao3Id
+          // frå AO-søket brukast direkte; på AO2 må kvart val ha AO-alias.
+          if (medobs.some((p) => typeof p !== 'object'
+              || (!p.alias?.trim() && !(harAo3Sesjon && Number(p.ao3Id) > 0)))) {
             emSettStatus(tr('sendt.em_medobs_missing_alias'), 'feil');
             return;
           }
-          endringer.coobservers = { mode: 'replace', aliases: medobs.map((p) => p.alias.trim()) };
+          const medobsEndring = {
+            mode: 'replace',
+            aliases: medobs.map((p) => String(p.alias || p.name || p.ao3Id).trim()),
+          };
+          if (medobs.length > 0 && (harAo3Sesjon || medobs.some((p) => Number(p.ao3Id) > 0))) {
+            medobsEndring.ao3Members = medobs.map((p) => ({
+              ...(Number(p.ao3Id) > 0 ? { ao3Id: Number(p.ao3Id) } : {}),
+              ...(p.alias?.trim() ? { alias: p.alias.trim() } : {}),
+              ...(p.name?.trim() ? { name: p.name.trim() } : {}),
+            }));
+          }
+          endringer.coobservers = medobsEndring;
         }
 
         emLagre.disabled = true;
@@ -2626,8 +2653,6 @@
         emJobber(Object.keys(endringer).length
           ? tr('sendt.em_saving')
           : tr('sendt.em_publishing_back'));
-
-        const t = hentTokens();
         let res;
         try {
           res = await fetch('/api/ao-sighting-save', {

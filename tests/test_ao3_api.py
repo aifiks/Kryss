@@ -246,7 +246,7 @@ def test_ao3_mine_funn_detaljer_lagre_bilde_fjern_og_slett(monkeypatch):
     det = ao3_api.hent_ao3_funn_detaljer({'s': 'ok'}, 17, 9001)
     assert det['ok'] is True
     assert det['via'] == 'ao3'
-    assert det['coobservers'] == [{'alias': 'med1', 'name': 'Med'}]
+    assert det['coobservers'] == [{'alias': 'med1', 'name': 'Med', 'ao3Id': 99}]
 
     lagret = ao3_api.lagre_ao3_funn({'s': 'ok'}, 17, 9001, {'quantity': '5', 'comment': 'Ny'})
     assert lagret['ok'] is True
@@ -649,6 +649,91 @@ def test_ao3_lagre_funn_endrar_klokkeslett_ogsaa_utan_end_date(monkeypatch):
     assert intervall['ok'] is True
     assert intervall['bekreftet'] is True
     assert intervall['ao']['FormattedTime'] == '09:15-11:30'
+
+
+def test_ao3_medobservator_utan_useralias_og_lagring_med_ao3_id(monkeypatch):
+    tilstand = {
+        'id': 9125,
+        'sightingStateType': 'Published',
+        'taxon': {'id': 4617, 'speciesGroupId': 8, 'vernacularName': {'name': 'løvsanger'}, 'scientificName': {'name': 'Phylloscopus trochilus'}},
+        'site': {'id': 300, 'name': 'Melkevika'},
+        'reporter': {'id': 17, 'userAlias': 'rep', 'name': 'Rapportør'},
+        'observers': [{'id': 17, 'userAlias': 'rep', 'name': 'Rapportør'}],
+        'quantity': 1,
+        'activityId': 23,
+        'stageId': None,
+        'genderId': None,
+        'startDate': '2026-12-30T00:00:00Z',
+        'endDate': None,
+        'startTime': None,
+        'endTime': None,
+        'comment': '',
+    }
+    sok_kall = []
+
+    def handter(req):
+        p = req.url.path
+        if p == '/core/Users/Search':
+            q = req.url.params.get('searchRequest', '')
+            sok_kall.append(q)
+            if q in ('Marit dj', 'Marit Djønne'):
+                # Realistisk AO3-svar utan userAlias
+                return httpx.Response(200, json=[{'id': 4321, 'name': 'Marit Djønne', 'city': 'Bremnes'}])
+            return httpx.Response(200, json=[])
+        if p == '/core/Sightings/9125' and req.method == 'GET':
+            return httpx.Response(200, json=tilstand)
+        if p == '/core/Sightings/9125/' and req.method == 'PUT':
+            dto = json.loads(req.content)
+            tilstand['observers'] = [{'id': i, 'name': f'B{i}'} for i in dto['observerIds']]
+            tilstand['sightingStateType'] = 'Unpublished'
+            return httpx.Response(200, json=tilstand)
+        if p == '/core/Sightings/Publish' and req.method == 'PUT':
+            tilstand['sightingStateType'] = 'Published'
+            return httpx.Response(200)
+        return httpx.Response(404)
+
+    _mock_klient(monkeypatch, handter)
+    monkeypatch.setattr(ao3_api, '_omvende_verdilister', lambda gid=8: ({23: 'Stasjonær'}, {}, {}))
+    monkeypatch.setattr(ao3_api, '_verdilister', lambda gid=8: ({'stasjonær': 23}, {'': 0}, {'': 0}))
+
+    # 1. Søket fell tilbake til namn som alias når AO3 manglar userAlias
+    obs = ao3_api.sok_ao3_observatorer({'s': 'ok'}, 'Marit dj')
+    assert obs['via'] == 'ao3'
+    assert obs['results'] == [{
+        'id': 4321,
+        'name': 'Marit Djønne',
+        'alias': 'Marit Djønne',
+        'city': 'Bremnes',
+        'isCoObserver': False,
+    }]
+
+    # 2. Lagring med ao3Id i ao3Members slepp ekstra brukaroppslag og lagrar rett ID
+    sok_kall.clear()
+    res_id = ao3_api.lagre_ao3_funn({'s': 'ok'}, 17, 9125, {
+        'coobservers': {
+            'mode': 'replace',
+            'aliases': ['maritd'],
+            'ao3Members': [{'ao3Id': 4321, 'alias': 'maritd', 'name': 'Marit Djønne'}],
+        },
+    })
+    assert res_id['ok'] is True
+    assert res_id['bekreftet'] is True
+    assert [o['id'] for o in tilstand['observers']] == [17, 4321]
+    assert sok_kall == []
+
+    # 3. Gammalt AO2-alias utan ao3Id fell tilbake til namnesøk når alias-søk gir 0 treff
+    tilstand['observers'] = [{'id': 17, 'userAlias': 'rep', 'name': 'Rapportør'}]
+    res_navn = ao3_api.lagre_ao3_funn({'s': 'ok'}, 17, 9125, {
+        'coobservers': {
+            'mode': 'replace',
+            'aliases': ['gammalt-ao2-alias'],
+            'ao3Members': [{'alias': 'gammalt-ao2-alias', 'name': 'Marit Djønne'}],
+        },
+    })
+    assert res_navn['ok'] is True
+    assert res_navn['bekreftet'] is True
+    assert [o['id'] for o in tilstand['observers']] == [17, 4321]
+    assert sok_kall == ['gammalt-ao2-alias', 'Marit Djønne']
 
 
 

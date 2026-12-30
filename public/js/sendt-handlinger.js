@@ -339,13 +339,27 @@ export function initSendtHandlinger({ hentTokens, onEndring, onFjernet, erOpptat
         return;
       }
       const valgte = medobsVelger.getSelected();
-      if (valgte.some((person) => typeof person !== 'object' || !person.alias?.trim())) {
+      const sesjon = hentTokens();
+      const harAo3 = Boolean(sesjon.ao3Cookies && sesjon.ao3UserId);
+      if (valgte.some((person) => typeof person !== 'object'
+          || (!person.alias?.trim() && !(harAo3 && Number(person.ao3Id) > 0)))) {
         el('status').textContent = t('sendt_actions.medobs_missing_alias');
         return;
       }
       const modus = el('medobs-modus').value;
-      endringer = { coobservers: { mode: modus, aliases: valgte.map((person) => person.alias.trim()) } };
-      const liste = valgte.length ? valgte.map((person) => `${person.name} (${person.alias})`).join('\n')
+      const medobsEndring = {
+        mode: modus,
+        aliases: valgte.map((person) => String(person.alias || person.name || person.ao3Id).trim()),
+      };
+      if (valgte.length > 0 && (harAo3 || valgte.some((person) => Number(person.ao3Id) > 0))) {
+        medobsEndring.ao3Members = valgte.map((person) => ({
+          ...(Number(person.ao3Id) > 0 ? { ao3Id: Number(person.ao3Id) } : {}),
+          ...(person.alias?.trim() ? { alias: person.alias.trim() } : {}),
+          ...(person.name?.trim() ? { name: person.name.trim() } : {}),
+        }));
+      }
+      endringer = { coobservers: medobsEndring };
+      const liste = valgte.length ? valgte.map((person) => (person.alias ? `${person.name} (${person.alias})` : person.name)).join('\n')
         : t('sendt_actions.medobs_none_clear');
       const confirmKey = {
         add: 'sendt_actions.medobs_confirm_add',

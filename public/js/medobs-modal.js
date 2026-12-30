@@ -124,9 +124,9 @@ if (modal && tbody && openBtn && closeBtn && applyAllBtn && addRowBtn) {
           const item = document.createElement('div');
           item.className = 'medobs-ac-item';
           let html = '';
-          if (user.isCoObserver) html += '<span class="ac-fav">★</span>';
+          if (user.isCoObserver) html += '<span class="ac-fav">★</span> ';
           html += esc(user.name);
-          if (user.city) html += `<span class="ac-city">${esc(user.city)}</span>`;
+          if (user.city) html += ` <span class="ac-city">${esc(user.city)}</span>`;
           item.innerHTML = html;
           item.addEventListener('mousedown', (e) => {
             e.preventDefault();

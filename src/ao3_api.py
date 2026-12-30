@@ -676,10 +676,12 @@ def sok_ao3_observatorer(ao3_cookies, sok):
             uid = gyldig_positiv_id(u.get('id'))
             if not uid:
                 continue
+            navn = str(u.get('name') or '').strip()
+            alias = str(u.get('userAlias') or '').strip()
             ut.append({
                 'id': uid,
-                'name': str(u.get('name') or '').strip(),
-                'alias': str(u.get('userAlias') or '').strip(),
+                'name': navn or alias,
+                'alias': alias or navn,
                 'city': str(u.get('city') or '').strip(),
                 'isCoObserver': False,
             })
@@ -1188,7 +1190,11 @@ def hent_ao3_funn_detaljer(ao3_cookies, ao3_user_id, sighting_id):
                 'time_to': (detalj.get('endTime') or '')[:5] or None,
             },
             'coobservers': [
-                {'alias': o['alias'], 'name': o['name']}
+                {
+                    'alias': o['alias'],
+                    'name': o['name'],
+                    **({'ao3Id': int(o['id'])} if gyldig_positiv_id(o.get('id')) else {}),
+                }
                 for o in _formater_observatorar(detalj)
                 if o.get('id') != rap_id
             ],
@@ -1200,17 +1206,45 @@ def hent_ao3_funn_detaljer(ao3_cookies, ao3_user_id, sighting_id):
         return {'ok': False, 'error': 'Kunne ikkje henta funnet frå Artsobservasjonar.'}
 
 
-def _slaa_opp_ao3_brukar(klient, sok_tekst):
-    treff = _ao3_get(klient, '/core/Users/Search', params={'searchRequest': sok_tekst}).json()
+def _eksakte_ao3_brukartreff(treff, maal, bare_alias=False):
     if not isinstance(treff, list):
         raise ValueError('Kunne ikkje lesa observatørsøket hjå Artsobservasjonar.')
-    maal = sok_tekst.strip().casefold()
-    eksakte = [
+    return [
         u for u in treff
         if isinstance(u, dict) and gyldig_positiv_id(u.get('id'))
         and ((u.get('userAlias') or '').strip().casefold() == maal
-             or (u.get('name') or '').strip().casefold() == maal)
+             or (not bare_alias and (u.get('name') or '').strip().casefold() == maal))
     ]
+
+
+def _eksisterande_ao3_observator(detalj, sok_tekst, navn=None):
+    maal = sok_tekst.strip().casefold()
+    navn_maal = str(navn or '').strip().casefold()
+    kandidatar = [
+        o for o in _formater_observatorar(detalj)
+        if gyldig_positiv_id(o.get('id'))
+        and (o['alias'].casefold() == maal
+             or o['name'].casefold() == maal
+             or (navn_maal and o['name'].casefold() == navn_maal))
+    ]
+    if len(kandidatar) == 1:
+        o = kandidatar[0]
+        return {'id': int(o['id']), 'alias': o['alias'], 'name': o['name']}
+    return None
+
+
+def _slaa_opp_ao3_brukar(klient, sok_tekst, navn=None):
+    treff = _ao3_get(klient, '/core/Users/Search', params={'searchRequest': sok_tekst}).json()
+    maal = sok_tekst.strip().casefold()
+    eksakte = _eksakte_ao3_brukartreff(treff, maal)
+    if not eksakte and navn:
+        navn_reinsa = str(navn).strip()
+        navn_maal = navn_reinsa.casefold()
+        if navn_maal and navn_maal != maal:
+            treff_navn = _ao3_get(klient, '/core/Users/Search', params={'searchRequest': navn_reinsa}).json()
+            eksakte = _eksakte_ao3_brukartreff(treff_navn, maal, bare_alias=True)
+            if not eksakte:
+                eksakte = _eksakte_ao3_brukartreff(treff_navn, navn_maal)
     if len(eksakte) != 1:
         raise ValueError('Ein vald AO-medobservatør kunne ikkje stadfestast eintydig. Vel personen på nytt i AO-søket.')
     u = eksakte[0]
@@ -1402,16 +1436,49 @@ def lagre_ao3_funn(ao3_cookies, ao3_user_id, sighting_id, endringer, expected_gr
 
             medobs_endring = None
             if 'coobservers' in endringer:
-                ao_edit.valider_medobs_endring(endringer['coobservers'])
-                aliaser = valider_aliaser(endringer['coobservers']['aliases'])
+                medobs_inn = endringer['coobservers']
+                ao_edit.valider_medobs_endring(medobs_inn)
+                aliaser = valider_aliaser(medobs_inn['aliases'])
                 rap_alias = str(rap.get('userAlias') or '').strip().casefold()
-                treff = [
-                    _slaa_opp_ao3_brukar(klient, a)
-                    for a in aliaser
-                    if a.casefold() != rap_alias
-                ]
+                ao3_medlemmer = medobs_inn.get('ao3Members')
+                treff = []
+                sett_ider = set()
+                if (isinstance(ao3_medlemmer, list) and ao3_medlemmer
+                        and len(ao3_medlemmer) <= 10
+                        and all(isinstance(m, dict) for m in ao3_medlemmer)):
+                    for m in ao3_medlemmer:
+                        m_id = gyldig_positiv_id(m.get('ao3Id'))
+                        m_alias = str(m.get('alias') or '').strip()
+                        m_navn = str(m.get('name') or '').strip()
+                        if m_id:
+                            if m_id == uid or m_id in sett_ider:
+                                continue
+                            sett_ider.add(m_id)
+                            treff.append({
+                                'id': m_id,
+                                'alias': m_alias or m_navn or str(m_id),
+                                'name': m_navn or m_alias or str(m_id),
+                            })
+                            continue
+                        sok = m_alias or m_navn
+                        if not sok or sok.casefold() == rap_alias:
+                            continue
+                        funnen = (_eksisterande_ao3_observator(detalj, sok, navn=m_navn)
+                                  or _slaa_opp_ao3_brukar(klient, sok, navn=m_navn))
+                        if funnen['id'] != uid and funnen['id'] not in sett_ider:
+                            sett_ider.add(funnen['id'])
+                            treff.append(funnen)
+                else:
+                    for a in aliaser:
+                        if a.casefold() == rap_alias:
+                            continue
+                        funnen = (_eksisterande_ao3_observator(detalj, a)
+                                  or _slaa_opp_ao3_brukar(klient, a))
+                        if funnen['id'] != uid and funnen['id'] not in sett_ider:
+                            sett_ider.add(funnen['id'])
+                            treff.append(funnen)
                 ider = [t['id'] for t in treff if t['id'] != uid]
-                modus = endringer['coobservers']['mode']
+                modus = medobs_inn['mode']
                 gamle = [i for i in dto['observerIds'] if i != uid]
                 if modus == 'remove':
                     nye = [i for i in gamle if i not in ider]

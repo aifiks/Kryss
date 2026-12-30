@@ -324,9 +324,9 @@
               item.className = 'medobs-ac-item';
               item.dataset.idx = idx;
               let html = '';
-              if (user.isCoObserver) html += '<span class="ac-fav">★</span>';
+              if (user.isCoObserver) html += '<span class="ac-fav">★</span> ';
               html += escapeHtml(user.name);
-              if (user.city) html += `<span class="ac-city">${escapeHtml(user.city)}</span>`;
+              if (user.city) html += ` <span class="ac-city">${escapeHtml(user.city)}</span>`;
               item.innerHTML = html;
               item.addEventListener('mousedown', (e) => {
                 e.preventDefault();
