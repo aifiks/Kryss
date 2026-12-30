@@ -247,7 +247,8 @@
       .gruppe-resultater { padding-left: 24px; font-size: 0.85rem; overflow-wrap: anywhere; }
       .gruppe-modal .btn-liten.farlig { background: var(--felt-danger, #f87171); border-color: transparent; color: #fff; }
       .gruppe-medobs-liste { margin: 8px 0 14px; }
-      .gruppe-medobs-liste label { min-height: 44px; text-transform: none; letter-spacing: normal; }
+      .gruppe-medobs-liste label { min-height: 44px; text-transform: none; letter-spacing: normal; cursor: pointer; }
+      .gruppe-medobs-liste input[type="checkbox"] { min-height: 0; padding: 0; border: 0; background: transparent; flex: 0 0 auto; }
       .gruppe-medobs-sok { display: flex; gap: 8px; align-items: start; }
       .gruppe-medobs-sok .medobs-ac-wrap { position: relative; flex: 1; min-width: 0; }
       .gruppe-medobs-sok .medobs-ac-list { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 4px);
@@ -339,7 +340,7 @@
       /* ---- Endringsmodal ---- */
       .em-rad { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
       .em-rad label { font-size: 0.82rem; color: var(--felt-ink-muted, #939085); font-weight: 500; }
-      .em-rad input, .em-rad select, .em-rad textarea {
+      .em-rad input:not([type="checkbox"]):not([type="radio"]), .em-rad select, .em-rad textarea {
         font-size: 16px; padding: 9px 11px; border-radius: 10px;
         border: 1px solid var(--felt-search-border, #5e5d53);
         background: var(--felt-search-bg, #242420); color: var(--felt-ink, #f4f3ef); width: 100%;

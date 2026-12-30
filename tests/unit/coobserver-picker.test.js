@@ -102,5 +102,6 @@ describe('coobserver-picker språk', () => {
     const html = readFileSync(resolve(process.cwd(), 'public/sendt.html'), 'utf-8');
     expect(html).toContain('.gruppe-medobs-sok .medobs-ac-list');
     expect(html).toContain('.gruppe-medobs-sok .ac-city');
+    expect(html).toContain('.em-rad input:not([type="checkbox"]):not([type="radio"])');
   });
 });

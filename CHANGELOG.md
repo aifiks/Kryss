@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.50.2] - 2026-12-30
+### Retta
+- **Avkryssingsboks for medobservatør ved redigering:** Fjerna høgt fokus-rektangel rundt avkryssingsboksen ved å hindra at tekstfelt-reglane (min-height: 44px) i Endre-modalen treffer avkryssingsboksar.
+
 ## [0.50.1] - 2026-12-30
 ### Retta
 - **Medobservatør ved redigering av funn:** Retta manglande mellomrom og dropdown-stil mellom etternamn og stadnamn i AO-søket, gjorde val av søketreff påliteleg ved trykk på mobil (og med «Legg til»/Enter når det berre finst eitt treff), og sende med AO3-brukar-ID ved lagring slik at valde medobservatørar blir stadfesta utan feil.
