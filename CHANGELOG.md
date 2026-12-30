@@ -1,5 +1,12 @@
 # Endringslogg – Kryss
 
+## [0.50.0] - 2026-12-30
+### Lagt til
+- **Automatisk oppdatering i felt:** Appen sjekkar no etter ny versjon når du opnar han eller kjem tilbake frå bakgrunnen, og lastar automatisk på nytt éin gong når ny versjon er klar — eller viser eit tommelvennleg oppdateringsbanner om du er midt i skriving.
+- **Fersk lasting via varsellenke:** Lenker med `?_fresh=` (til dømes frå pushvarsel) hentar fersk forside og oppdaterer mellomlageret i online- og hybrid-modus, medan streng offline-modus framleis held seg lokal.
+### Endra
+- **Navigasjonstimeout i hybrid-modus:** Auka nettverksvindauget for forsida og HTML-sider frå 1,5 til 3,5 sekund i hybrid-modus så nye versjonar slår raskare gjennom på vanleg mobilnett.
+
 ## [0.49.0] - 2026-12-30
 ### Lagt til
 - **Nyttårskryss-modus:** Eige nyttårstema med fyrstegongs-popup etter omvisinga (som set mørkt tema som standard), regionval og innstillingar for Nyttårskryss.

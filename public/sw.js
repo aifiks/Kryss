@@ -2,7 +2,7 @@
  * Service Worker for Kryss (PWA app-shell og kartflis-cache).
  */
 
-const CACHE_NAME = 'kryss-v561';
+const CACHE_NAME = 'kryss-v562';
 const MAP_TILE_CACHE_NAME = 'kryss-kartverket-tiles-v1';
 const PASSIVE_TILE_CACHE_NAME = 'kryss-passive-tiles-v1';
 const PASSIVE_TILE_CACHE_MAX_ENTRIES = 400;
@@ -220,6 +220,7 @@ if (timer) clearTimeout(timer);
 const TILE_FETCH_TIMEOUT_MS = 4500;
 const APP_SHELL_FETCH_TIMEOUT_MS = 5500;
 const HYBRID_APP_SHELL_TIMEOUT_MS = 1500;
+const HYBRID_NAVIGATION_TIMEOUT_MS = 3500;
 const EXTERNAL_ASSET_FETCH_TIMEOUT_MS = 5500;
 
 async function fetchWithTimeout(request, init, timeoutMs) {
@@ -783,11 +784,16 @@ return cachedData;
 }
 }
 
-const fetchTimeoutMs = mode === 'hybrid' ? HYBRID_APP_SHELL_TIMEOUT_MS : APP_SHELL_FETCH_TIMEOUT_MS;
+const hasFreshParam = url.searchParams.has('_fresh');
+const isNavigationRequest = request.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html');
+const fetchTimeoutMs = mode === 'hybrid'
+  ? (hasFreshParam ? APP_SHELL_FETCH_TIMEOUT_MS : isNavigationRequest ? HYBRID_NAVIGATION_TIMEOUT_MS : HYBRID_APP_SHELL_TIMEOUT_MS)
+  : APP_SHELL_FETCH_TIMEOUT_MS;
+const fetchCacheMode = (isReloadRequest || hasFreshParam) ? 'reload' : 'no-cache';
 try {
 const netResponse = await fetchWithTimeout(
 request,
-{ cache: isReloadRequest ? 'reload' : 'no-cache' },
+{ cache: fetchCacheMode },
 fetchTimeoutMs,
 );
 const safeResponse = request.mode === 'navigate' && netResponse && netResponse.redirected
@@ -799,6 +805,18 @@ await cache.put(
 request,
 typeof safeResponse.clone === 'function' ? safeResponse.clone() : safeResponse,
 );
+if (hasFreshParam && isNavigationRequest) {
+await cache.put(
+url.pathname,
+typeof safeResponse.clone === 'function' ? safeResponse.clone() : safeResponse,
+);
+if (url.pathname === '/') {
+await cache.put(
+'/index.html',
+typeof safeResponse.clone === 'function' ? safeResponse.clone() : safeResponse,
+);
+}
+}
 if (isI18nAsset && url.search) {
 await cache.put(
 url.pathname,

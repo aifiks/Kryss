@@ -84,6 +84,17 @@ describe('service worker: trykk på varsel', () => {
     await kjor(handlers.notificationclick, { notification: varsel('https://evil.example/') });
     expect(openWindow).toHaveBeenCalledWith('https://example.test/');
   });
+
+  it('tek vare på ?_fresh=nyttaar ved trykk på varsel så gammal PWA lastar fersk forside', async () => {
+    const vindu = { url: 'https://example.test/', focus: vi.fn(async () => {}), postMessage: vi.fn() };
+    vindu.navigate = vi.fn(async () => vindu);
+    const { handlers, openWindow } = worker({ vinduer: [vindu] });
+    await kjor(handlers.notificationclick, { notification: varsel('/?_fresh=nyttaar') });
+    expect(vindu.focus).toHaveBeenCalled();
+    expect(vindu.postMessage).toHaveBeenCalledWith({ type: 'aapne-url', url: 'https://example.test/?_fresh=nyttaar' });
+    expect(vindu.navigate).toHaveBeenCalledWith('https://example.test/?_fresh=nyttaar');
+    expect(openWindow).not.toHaveBeenCalled();
+  });
 });
 
 describe('push-varsel.js', () => {

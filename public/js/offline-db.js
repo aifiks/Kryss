@@ -25,6 +25,7 @@ import {
   PASSIVE_TILE_CACHE_NAME,
 } from './offline-area.js';
 import { haversine } from './utils.js';
+import { t } from './i18n.js';
 
 export const OFFLINE_DB_NAME = 'kryss_offline_db';
 export const OFFLINE_DB_VERSION = 1;
@@ -39,7 +40,7 @@ export const DEFAULT_NETWORK_MODE = 'hybrid';
 // En avvikende URL får nettleseren til å bytte ut workeren ved sidebytte, og da mister
 // den modusen sin fra minnet. Versjonert URL omgår Cloudflares edge-cache av /sw.js,
 // og versjonen oppdateres sammen med de andre treffene ved release.
-export const SERVICE_WORKER_URL = '/sw.js?v=0.49.0';
+export const SERVICE_WORKER_URL = '/sw.js?v=0.50.0';
 
 // Trykk på et push-varsel mens appen er åpen: service workeren ber vinduet bytte
 // side når WindowClient.navigate() ikke virker (appvinduet på iPhone). Bare egne sider.
@@ -181,6 +182,237 @@ export async function syncNetworkModeToServiceWorker(mode) {
   }
 }
 
+export const SW_UPDATE_CHECK_MIN_INTERVAL_MS = 60 * 1000;
+export const SW_AUTO_RELOAD_COOLDOWN_MS = 30 * 1000;
+const SW_LAST_RELOAD_TS_KEY = 'kryss_sw_last_reload_ts';
+const SW_UPDATE_BANNER_ID = 'kryss-sw-update-banner';
+
+let swUpdateListenersBound = false;
+let lastSwUpdateCheckMs = 0;
+let swControllerChangeHandled = false;
+
+/**
+ * Fjern mellombels `?_fresh=...` frå adressefeltet etter tvungen fersk lasting,
+ * utan å røra andre query-parametrar (t.d. `gruppe` eller `nx_date`).
+ */
+export function cleanFreshQueryParam() {
+  try {
+    if (typeof window === 'undefined' || !window.location || !window.location.search) return false;
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('_fresh')) return false;
+    params.delete('_fresh');
+    const qs = params.toString();
+    const cleaned = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash || ''}`;
+    if (window.history && typeof window.history.replaceState === 'function') {
+      window.history.replaceState(null, '', cleaned);
+      return true;
+    }
+  } catch {
+    // Ignorer URL-/history-feil
+  }
+  return false;
+}
+
+function isElementVisible(el) {
+  if (!el || el.hidden) return false;
+  if (el.style && el.style.display === 'none') return false;
+  return true;
+}
+
+/**
+ * Sjekk om brukaren er midt i skriving, opptak, omvising eller ein åpen modal,
+ * slik at me ikkje lastar sida på nytt brått midt i registreringa.
+ */
+export function isUserBusyForAutoReload() {
+  if (typeof document === 'undefined' || !document.body) return false;
+  if (document.body.classList?.contains('felt-kb-open')) return true;
+  if (document.body.dataset?.kryssTour === '1') return true;
+
+  const activeEl = document.activeElement;
+  if (activeEl && activeEl !== document.body && activeEl !== document.documentElement) {
+    const tag = typeof activeEl.tagName === 'string' ? activeEl.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || activeEl.isContentEditable) {
+      return true;
+    }
+  }
+
+  for (const id of ['edit-modal', 'medobs-modal', 'extra-fields-modal', 'photo-editor-modal', 'audio-recording-overlay', 'tale-opptak-overlay']) {
+    const el = document.getElementById(id);
+    if (el && isElementVisible(el) && el.style && el.style.display && el.style.display !== 'none') {
+      return true;
+    }
+  }
+
+  for (const id of ['species-input', 'quick-species-input', 'obs-comment', 'comment', 'notes', 'felt-species-search']) {
+    const el = document.getElementById(id);
+    if (el && typeof el.value === 'string' && el.value.trim().length > 0) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function hasRecentAutoReload(nowMs = Date.now()) {
+  try {
+    if (typeof sessionStorage === 'undefined') return false;
+    const raw = sessionStorage.getItem(SW_LAST_RELOAD_TS_KEY);
+    const ts = raw ? Number(raw) : 0;
+    return Number.isFinite(ts) && ts > 0 && nowMs - ts < SW_AUTO_RELOAD_COOLDOWN_MS;
+  } catch {
+    return false;
+  }
+}
+
+function markAutoReloadTimestamp(nowMs = Date.now()) {
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem(SW_LAST_RELOAD_TS_KEY, String(nowMs));
+    }
+  } catch {
+    // Ignorer lagringsfeil
+  }
+}
+
+/**
+ * Vis eit kompakt, tommelvennleg banner når ein ny versjon er klar men brukaren
+ * held på med noko som ikkje bør avbrytast med automatisk omlasting.
+ */
+export function showSwUpdateReadyBanner({ onReload } = {}) {
+  if (typeof document === 'undefined' || !document.body) return null;
+  const existing = document.getElementById(SW_UPDATE_BANNER_ID);
+  if (existing) return existing;
+
+  const banner = document.createElement('div');
+  banner.id = SW_UPDATE_BANNER_ID;
+  banner.className = 'kryss-sw-update-banner';
+  banner.setAttribute('role', 'status');
+  banner.setAttribute('aria-live', 'polite');
+
+  const text = document.createElement('span');
+  text.className = 'kryss-sw-update-banner__text';
+  text.textContent = t('settings.update.ready_banner');
+
+  const reloadBtn = document.createElement('button');
+  reloadBtn.type = 'button';
+  reloadBtn.className = 'kryss-sw-update-banner__reload';
+  reloadBtn.textContent = t('settings.update.reload_now_btn');
+  reloadBtn.addEventListener('click', () => {
+    markAutoReloadTimestamp();
+    if (typeof onReload === 'function') {
+      onReload();
+    } else if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
+      window.location.reload();
+    }
+  });
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'kryss-sw-update-banner__close';
+  closeBtn.setAttribute('aria-label', t('common.close'));
+  closeBtn.textContent = '×';
+  closeBtn.addEventListener('click', () => {
+    banner.remove();
+  });
+
+  banner.append(text, reloadBtn, closeBtn);
+  document.body.appendChild(banner);
+  return banner;
+}
+
+/**
+ * Sjekk om det ligg ein ny Service Worker på serveren når appen er online.
+ * Begrensa med minimumsintervall for å unngå unødige kall ved raske appbytte.
+ */
+export async function checkForServiceWorkerUpdate({ force = false, now = Date.now() } = {}) {
+  if (isOfflineMode()) return false;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  if (typeof navigator === 'undefined' || !navigator.serviceWorker) return false;
+  if (!force && lastSwUpdateCheckMs > 0 && now - lastSwUpdateCheckMs < SW_UPDATE_CHECK_MIN_INTERVAL_MS) {
+    return false;
+  }
+  if (typeof navigator.serviceWorker.getRegistration !== 'function') return false;
+
+  lastSwUpdateCheckMs = now;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (reg && typeof reg.update === 'function') {
+      await reg.update();
+      return true;
+    }
+  } catch {
+    // Ignorer nettverks- eller oppdateringsfeil
+  }
+  return false;
+}
+
+/**
+ * Koplar opp automatisk SW-oppdatering for både produksjon og utvikling:
+ * - Sjekkar etter ny versjon ved retur frå bakgrunnen, bfcache og `online`.
+ * - Lastar sida på nytt éin gong når ny SW tek over — med mindre brukaren er
+ *   midt i registrering/skriving; då visast eit «Last inn på nytt»-banner.
+ */
+export function setupServiceWorkerAutoUpdate(options = {}) {
+  if (typeof navigator === 'undefined' || !navigator.serviceWorker) return;
+  if (swUpdateListenersBound && !options.forceRebind) return;
+  swUpdateListenersBound = true;
+
+  const hadInitialController =
+    typeof options.hadInitialController === 'boolean'
+      ? options.hadInitialController
+      : Boolean(navigator.serviceWorker.controller);
+  const reloadFn =
+    typeof options.reloadFn === 'function'
+      ? options.reloadFn
+      : () => {
+          if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
+            window.location.reload();
+          }
+        };
+
+  if (typeof navigator.serviceWorker.addEventListener === 'function') {
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadInitialController || swControllerChangeHandled) return;
+      if (isOfflineMode()) return;
+      if (!navigator.serviceWorker.controller) return;
+      if (hasRecentAutoReload()) return;
+
+      swControllerChangeHandled = true;
+      if (isUserBusyForAutoReload()) {
+        showSwUpdateReadyBanner({ onReload: reloadFn });
+        return;
+      }
+      markAutoReloadTimestamp();
+      reloadFn();
+    });
+  }
+
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' || document.hidden === false) {
+        checkForServiceWorkerUpdate().catch(() => {});
+      }
+    });
+  }
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('pageshow', (ev) => {
+      if (ev && ev.persisted) {
+        checkForServiceWorkerUpdate().catch(() => {});
+      }
+    });
+    window.addEventListener('online', () => {
+      checkForServiceWorkerUpdate().catch(() => {});
+    });
+  }
+}
+
+export function resetSwAutoUpdateForTests() {
+  swUpdateListenersBound = false;
+  lastSwUpdateCheckMs = 0;
+  swControllerChangeHandled = false;
+}
+
 /**
  * Registrer Service Worker (alltid med samme URL) og synkroniser lagret nettverksmodus
  * til den. Kalles av alle sider ved innlasting, slik at UI og Service Worker alltid
@@ -188,7 +420,9 @@ export async function syncNetworkModeToServiceWorker(mode) {
  * @returns {Promise<void>}
  */
 export async function initNetworkModeAndServiceWorker() {
+  cleanFreshQueryParam();
   const mode = getNetworkMode();
+  let hadExistingSw = false;
   try {
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && navigator.serviceWorker) {
       // Hvis siden (f.eks. index.html) allerede har registrert /sw.js, ikke overskriv
@@ -202,14 +436,19 @@ export async function initNetworkModeAndServiceWorker() {
         existingReg?.waiting?.scriptURL ||
         existingReg?.active?.scriptURL ||
         '';
-      if (!existingScript.includes('/sw.js')) {
-        await navigator.serviceWorker.register(SERVICE_WORKER_URL).catch(() => {});
+      hadExistingSw = existingScript.includes('/sw.js');
+      if (!hadExistingSw) {
+        await navigator.serviceWorker.register(SERVICE_WORKER_URL, { updateViaCache: 'none' }).catch(() => {});
       }
     }
   } catch {
     // Ignorer dersom Service Worker ikke støttes
   }
   await syncNetworkModeToServiceWorker(mode).catch(() => {});
+  setupServiceWorkerAutoUpdate();
+  if (hadExistingSw) {
+    checkForServiceWorkerUpdate().catch(() => {});
+  }
 }
 
 /**

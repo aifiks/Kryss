@@ -1805,6 +1805,8 @@ export default {
   'settings.update.clearing_cache': 'Ryddar mellomlager for appkode … (observasjonane, innstillingane og dei nedlasta kartflisene dine vert tekne vare på)',
   'settings.update.clearing_status': '⏳ Ryddar mellomlager og hentar fersk versjon...',
   'settings.update.reloading': 'Lastar sida på nytt med fersk kode …',
+  'settings.update.ready_banner': 'Ny versjon av Kryss er klar.',
+  'settings.update.reload_now_btn': 'Last inn på nytt',
 
   // Talesøk etter art og underart (settings.html, index.html, arter.html, tale.js)
   'settings.tale.label': 'Talesøk etter art og lokalitet',

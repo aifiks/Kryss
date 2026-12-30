@@ -661,3 +661,63 @@ it('serialiserer parallelle kall til trimPassiveTileCache() så keys()/delete() 
   expect(entries).toHaveLength(4);
 });
 
+it('brukar romslegare timeout på navigasjon (3500 ms) enn andre app-filer (1500 ms) i hybrid-modus', async () => {
+  await syncNetworkModeToServiceWorker('hybrid');
+  const timeoutValues = [];
+  const fetchMock = vi.fn(async () => new Response('fersk html'));
+  const handlers = {};
+  const context = vm.createContext({
+    self: { addEventListener: (name, fn) => { handlers[name] = fn; }, location: { origin: 'https://example.test' }, skipWaiting: vi.fn(), clients: { claim: vi.fn() } },
+    caches: cachesMock, Response, Headers, URL, fetch: fetchMock, AbortController,
+    setTimeout: (fn, ms) => { timeoutValues.push(ms); return setTimeout(fn, ms); },
+    clearTimeout,
+  });
+  vm.runInContext(source, context);
+
+  const navReq = new Request('https://example.test/', { headers: { Accept: 'text/html' } });
+  await context.handleAppShellFetch(navReq);
+  expect(timeoutValues[0]).toBe(3500);
+
+  const assetReq = new Request('https://example.test/js/main.js');
+  await context.handleAppShellFetch(assetReq);
+  expect(timeoutValues[1]).toBe(1500);
+});
+
+it('handterer ?_fresh= med cache: reload, full timeout og oppdaterer cacha / og /index.html i hybrid-modus', async () => {
+  await syncNetworkModeToServiceWorker('hybrid');
+  const timeoutValues = [];
+  const fetchMock = vi.fn(async () => new Response('heilt ny forside'));
+  const context = vm.createContext({
+    self: { addEventListener: () => {}, location: { origin: 'https://example.test' }, skipWaiting: vi.fn(), clients: { claim: vi.fn() } },
+    caches: cachesMock, Response, Headers, URL, fetch: fetchMock, AbortController,
+    setTimeout: (fn, ms) => { timeoutValues.push(ms); return setTimeout(fn, ms); },
+    clearTimeout,
+  });
+  vm.runInContext(source, context);
+
+  const cache = await cachesMock.open(vm.runInContext('CACHE_NAME', context));
+  await cache.put('/', new Response('gammal forside'));
+  await cache.put('/index.html', new Response('gammal index'));
+
+  const freshReq = new Request('https://example.test/?_fresh=nyttaar');
+  const resp = await context.handleAppShellFetch(freshReq);
+  expect(await resp.text()).toBe('heilt ny forside');
+  expect(fetchMock).toHaveBeenCalledWith(freshReq, expect.objectContaining({ cache: 'reload' }));
+  expect(timeoutValues[0]).toBe(5500);
+  expect(await (await cache.match('/')).text()).toBe('heilt ny forside');
+  expect(await (await cache.match('/index.html')).text()).toBe('heilt ny forside');
+});
+
+it('held ?_fresh= strengt cache-only i offline-modus', async () => {
+  await syncNetworkModeToServiceWorker('offline');
+  const fetchMock = vi.fn(async () => new Response('skal ikkje hentast'));
+  const { context } = worker(fetchMock);
+  const cache = await cachesMock.open(vm.runInContext('CACHE_NAME', context));
+  await cache.put('/', new Response('lokal index'));
+
+  const resp = await context.handleAppShellFetch(new Request('https://example.test/?_fresh=nyttaar'));
+  expect(await resp.text()).toBe('lokal index');
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+

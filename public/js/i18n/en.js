@@ -1734,6 +1734,8 @@ export default {
   'settings.update.clearing_cache': 'Clearing cached app files… (your observations, settings and downloaded map tiles are kept)',
   'settings.update.clearing_status': '⏳ Clearing the cache and loading a fresh version…',
   'settings.update.reloading': 'Reloading with the new version…',
+  'settings.update.ready_banner': 'A new version of Kryss is ready.',
+  'settings.update.reload_now_btn': 'Reload now',
   'settings.tale.label': 'Voice search for species and site',
   'settings.tale.desc': 'Shows a microphone button in the species and site fields. Say a species name, subspecies or site to search locally and offline.',
   'settings.whisper.heading': 'Offline speech recognition',
