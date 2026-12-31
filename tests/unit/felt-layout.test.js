@@ -2248,6 +2248,138 @@ describe('felt-layout (tommelførst rapporteringslayout)', () => {
     }
   });
 
+  it('sentrerer minikartet på same plass og zoom som fullskjermkartet ved retur (kald innlasting) og vernar mot posisjonshopp til ny lokalitet blir vald', async () => {
+    const setViewMock = vi.fn();
+    const mapMock = vi.fn(() => ({
+      setView: setViewMock,
+      flyTo: vi.fn(),
+      getCenter: vi.fn(() => ({ lat: 60.3913, lng: 5.3221 })),
+      getZoom: vi.fn(() => 14),
+      invalidateSize: vi.fn(),
+      on: vi.fn(),
+    }));
+    window.L = {
+      map: mapMock,
+      tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
+      layerGroup: vi.fn(() => ({ addTo: vi.fn(() => ({ clearLayers: vi.fn() })) })),
+      circleMarker: vi.fn(() => ({ addTo: vi.fn() })),
+      marker: vi.fn(() => ({ addTo: vi.fn() })),
+      divIcon: vi.fn((opts) => opts),
+      circle: vi.fn(() => ({ addTo: vi.fn() })),
+      polygon: vi.fn(() => ({ addTo: vi.fn(() => ({ getBounds: vi.fn() })) })),
+    };
+
+    try {
+      localStorage.setItem('mapReturnView_v1', JSON.stringify({ lat: 60.3913, lon: 5.3221, zoom: 14 }));
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildReportDom();
+      dom.placeInput.value = 'Svortland';
+      const state = {
+        observations: [],
+        selectedSpecies: null,
+        currentPlaceName: 'Svortland',
+        currentPlaceId: 42,
+        currentPlaceCoords: { lat: 59.7912, lon: 5.2045 },
+        currentPosition: { lat: 59.79, lon: 5.20, accuracy: 10, isFallback: false },
+      };
+
+      initFeltLayout(state, dom, {});
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // Returvisninga skal vera konsumert éin gong frå localStorage
+      expect(localStorage.getItem('mapReturnView_v1')).toBeNull();
+
+      // Minikartet skal opna på fullskjermkartet sin posisjon og zoom (Bergen), ikkje Svortland
+      expect(mapMock).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          center: [60.3913, 5.3221],
+          zoom: 14,
+        }),
+      );
+      expect(setViewMock).toHaveBeenLastCalledWith([60.3913, 5.3221], 14, { animate: false });
+      expect(state.miniMapView).toEqual({ lat: 60.3913, lon: 5.3221, zoom: 14 });
+
+      const mapCard = document.getElementById('felt-mini-map-card');
+      expect(mapCard.dataset.centerLat).toBe('60.39130');
+      expect(mapCard.dataset.centerLon).toBe('5.32210');
+      expect(mapCard.dataset.zoom).toBe('14');
+
+      // Ei bakgrunnsoppdatering av GPS skal ikkje riva minikartet bort frå fullskjermkartet sin stad
+      setViewMock.mockClear();
+      state.currentPosition = { lat: 59.795, lon: 5.209, accuracy: 8, isFallback: false };
+      document.dispatchEvent(new CustomEvent('lokalitet:posisjon-oppdatert'));
+      expect(setViewMock).not.toHaveBeenCalled();
+
+      // Når brukaren derimot vel ein ny lokalitet, skal minikartet sentrera på den
+      state.currentPlaceName = 'Bliamonumentet';
+      state.currentPlaceId = 99;
+      state.currentPlaceCoords = { lat: 59.8123, lon: 5.1889 };
+      dom.placeInput.value = 'Bliamonumentet';
+      document.dispatchEvent(new CustomEvent('lokalitet:valgt', { detail: { suppressAutoKb: true } }));
+      expect(setViewMock).toHaveBeenLastCalledWith([59.8123, 5.1889], 15, { animate: false });
+    } finally {
+      localStorage.removeItem('mapReturnView_v1');
+      delete window.L;
+    }
+  });
+
+  it('sentrerer minikartet på fullskjermkartet sin plass ved bfcache-retur (pageshow)', async () => {
+    const setViewMock = vi.fn();
+    let currentCenter = { lat: 59.7912, lng: 5.2045 };
+    let currentZoom = 15;
+    window.L = {
+      map: vi.fn(() => ({
+        setView: setViewMock.mockImplementation((coords, z) => {
+          currentCenter = { lat: coords[0], lng: coords[1] };
+          if (typeof z === 'number') currentZoom = z;
+        }),
+        flyTo: vi.fn(),
+        getCenter: vi.fn(() => currentCenter),
+        getZoom: vi.fn(() => currentZoom),
+        invalidateSize: vi.fn(),
+        on: vi.fn(),
+      })),
+      tileLayer: vi.fn(() => ({ addTo: vi.fn() })),
+      layerGroup: vi.fn(() => ({ addTo: vi.fn(() => ({ clearLayers: vi.fn() })) })),
+      circleMarker: vi.fn(() => ({ addTo: vi.fn() })),
+      marker: vi.fn(() => ({ addTo: vi.fn() })),
+      divIcon: vi.fn((opts) => opts),
+      circle: vi.fn(() => ({ addTo: vi.fn() })),
+      polygon: vi.fn(() => ({ addTo: vi.fn(() => ({ getBounds: vi.fn() })) })),
+    };
+
+    try {
+      document.body.classList.add('layout-tommel', 'page-report');
+      const dom = buildReportDom();
+      dom.placeInput.value = 'Svortland';
+      const state = {
+        observations: [],
+        selectedSpecies: null,
+        currentPlaceName: 'Svortland',
+        currentPlaceId: 42,
+        currentPlaceCoords: { lat: 59.7912, lon: 5.2045 },
+      };
+
+      initFeltLayout(state, dom, {});
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // Brukaren kjem tilbake frå fullskjermkartet via nettlesar-tilbake (bfcache)
+      setViewMock.mockClear();
+      localStorage.setItem('mapReturnView_v1', JSON.stringify({ lat: 60.4123, lon: 5.3456, zoom: 13 }));
+      window.dispatchEvent(new Event('pageshow'));
+
+      expect(localStorage.getItem('mapReturnView_v1')).toBeNull();
+      expect(setViewMock).toHaveBeenLastCalledWith([60.4123, 5.3456], 13, { animate: false });
+      expect(state.miniMapView).toEqual({ lat: 60.4123, lon: 5.3456, zoom: 13 });
+    } finally {
+      localStorage.removeItem('mapReturnView_v1');
+      delete window.L;
+    }
+  });
+
   it('holder registreringssiden smal (maks 460 px) for mobilbruk i én kolonne uten oppdeling i flere kolonner', () => {
     const feltCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');
     const pageCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/7-page-specific.css'), 'utf-8');

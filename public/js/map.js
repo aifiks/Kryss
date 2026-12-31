@@ -175,6 +175,15 @@ const backLinkEl = document.getElementById('map-back-btn') || document.querySele
 if (backLinkEl && returnToUrl !== '/') {
   backLinkEl.href = returnToUrl;
 }
+const MAP_RETURN_VIEW_KEY = 'mapReturnView_v1';
+const shouldSyncReturnViewToMiniMap = !isObservationsOverviewMode && (
+  returnToUrl === '/'
+  || returnToUrl.startsWith('/?')
+  || returnToUrl === '/index.html'
+  || returnToUrl.startsWith('/index.html?')
+  || returnToUrl === '/arter.html'
+  || returnToUrl.startsWith('/arter.html?')
+);
 const rawGroupParam = mapUrlParams.get('speciesGroup') || data.speciesGroup || '8';
 const activeSpeciesGroup = /^\d+$/.test(String(rawGroupParam).trim()) ? String(rawGroupParam).trim() : '8';
 const onlyOwnPrivateSites = mapUrlParams.get('mode') === 'private' || activeSpeciesGroup !== '8';
@@ -1874,7 +1883,9 @@ function gaTilSted(lat, lon) {
   map.setView([lat, lon], Math.max(map.getZoom(), SEARCH_ZOOM_LEVEL), { animate: false });
 }
 
-if (!isObservationsOverviewMode && !urlInitialView && data.fokus) {
+// Startutsnittet frå minikartet (initialView) eller URL skal alltid gå framfor
+// data.fokus, slik at fullskjermkartet opnar på nøyaktig same stad som minikartet.
+if (!isObservationsOverviewMode && !initialView && data.fokus) {
   gaTilSted(Number(data.fokus.lat), Number(data.fokus.lon));
   // Berre éin gong: ei omlasting av kartet skal ikkje hoppa tilbake hit.
   try {
@@ -2072,13 +2083,28 @@ window.addEventListener('ao:private-sites-updated', () => {
   }, 120);
 });
 
+let isNavigatingAfterSelection = false;
+
 function lagreSistKartSenter() {
   try {
     const c = map.getCenter();
     if (c && typeof c.lat === 'number' && typeof c.lng === 'number' && !isNaN(c.lat) && !isNaN(c.lng)) {
-      localStorage.setItem('lastMapCenter_v1', JSON.stringify({ lat: c.lat, lon: c.lng }));
+      const z = typeof map.getZoom === 'function' ? map.getZoom() : NaN;
+      const payload = Number.isFinite(z)
+        ? { lat: c.lat, lon: c.lng, zoom: Math.min(19, Math.max(0, z)) }
+        : { lat: c.lat, lon: c.lng };
+      const serialized = JSON.stringify(payload);
+      localStorage.setItem('lastMapCenter_v1', serialized);
+      if (shouldSyncReturnViewToMiniMap && !isNavigatingAfterSelection) {
+        localStorage.setItem(MAP_RETURN_VIEW_KEY, serialized);
+      }
     }
   } catch (e) {}
+}
+
+map.on('zoomend', lagreSistKartSenter);
+if (backLinkEl) {
+  backLinkEl.addEventListener('click', lagreSistKartSenter);
 }
 
 window.addEventListener('pagehide', () => {
@@ -2089,6 +2115,11 @@ window.addEventListener('beforeunload', () => {
   abortActiveMapFetches();
   lagreSistKartSenter();
 });
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') lagreSistKartSenter();
+  });
+}
 
 function handleMapMoveEnd() {
   lagreSistKartSenter();
@@ -2169,6 +2200,10 @@ function selectLocation(locationName, locationId, isMine = false, explicitCoords
   } else {
     localStorage.removeItem('selectedLocationCoords');
   }
+  isNavigatingAfterSelection = true;
+  try {
+    localStorage.removeItem(MAP_RETURN_VIEW_KEY);
+  } catch (_) {}
   window.location.href = byggReturUrlMedSiteId(returnToUrl, locationId);
 }
 window.selectLocation = selectLocation;

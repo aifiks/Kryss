@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.50.3] - 2026-12-31
+### Retta
+- **Kartsynkronisering:** Fullskjermkartet opnar no alltid på same stad og zoom som minikartet, og minikartet sentrerer på same stad og zoom når du går tilbake frå fullskjermkartet.
+
 ## [0.50.2] - 2026-12-30
 ### Retta
 - **Avkryssingsboks for medobservatør ved redigering:** Fjerna høgt fokus-rektangel rundt avkryssingsboksen ved å hindra at tekstfelt-reglane (min-height: 44px) i Endre-modalen treffer avkryssingsboksar.

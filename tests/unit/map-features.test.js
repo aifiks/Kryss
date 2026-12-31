@@ -204,6 +204,17 @@ describe('Map features: default OSM, dynamic attribution, zoom 15, and GPS recen
     expect(nbJs).toContain('trykke på den blå +-knappen like over kartlagsknappen');
     expect(nbJs).not.toContain('trykke på + øverst til høyre');
   });
+
+  it('16. let minikartet sitt initialView gå framfor data.fokus og lagrar senter og zoom i mapReturnView_v1 ved retur til minikartet', () => {
+    expect(mapJs).toContain('if (!isObservationsOverviewMode && !initialView && data.fokus)');
+    expect(mapJs).not.toContain('if (!isObservationsOverviewMode && !urlInitialView && data.fokus)');
+    expect(mapJs).toContain("const MAP_RETURN_VIEW_KEY = 'mapReturnView_v1';");
+    expect(mapJs).toContain('localStorage.setItem(MAP_RETURN_VIEW_KEY, serialized)');
+    expect(mapJs).toContain("map.on('zoomend', lagreSistKartSenter);");
+    expect(mapJs).toContain("backLinkEl.addEventListener('click', lagreSistKartSenter);");
+    expect(mapJs).toContain('isNavigatingAfterSelection = true;');
+    expect(mapJs).toContain('localStorage.removeItem(MAP_RETURN_VIEW_KEY);');
+  });
 });
 
 

@@ -508,6 +508,32 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   siteMapCard.appendChild(miniMapCard);
   listCol.prepend(siteMapCard);
 
+  const MAP_RETURN_VIEW_KEY = 'mapReturnView_v1';
+
+  function consumeFullscreenReturnView() {
+    try {
+      const raw = localStorage.getItem(MAP_RETURN_VIEW_KEY);
+      if (!raw) return null;
+      localStorage.removeItem(MAP_RETURN_VIEW_KEY);
+      const parsed = JSON.parse(raw);
+      if (
+        !parsed
+        || typeof parsed.lat !== 'number' || !Number.isFinite(parsed.lat)
+        || typeof parsed.lon !== 'number' || !Number.isFinite(parsed.lon)
+      ) {
+        return null;
+      }
+      const zoom = typeof parsed.zoom === 'number' && Number.isFinite(parsed.zoom)
+        ? Math.min(19, Math.max(0, parsed.zoom))
+        : null;
+      return zoom !== null
+        ? { lat: parsed.lat, lon: parsed.lon, zoom }
+        : { lat: parsed.lat, lon: parsed.lon };
+    } catch {
+      return null;
+    }
+  }
+
   let miniMap = null;
   let miniMapBaseLayers = null;
   let miniMapActiveBaseLayer = null;
@@ -518,6 +544,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   let hasMiniMapPanes = false;
   let miniMapLastKey = '';
   let miniMapInitStarted = false;
+  let pendingFullscreenReturnView = consumeFullscreenReturnView();
+  let miniMapHasCustomView = Boolean(pendingFullscreenReturnView);
   let cachedOfflineSites = [];
   let suppressNextAutoKbOnSiteSelect = false;
 
@@ -1356,7 +1384,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
   }
 
-  function applyMiniMapView(L, geo, { forceCenter = false, animate = false } = {}) {
+  function applyMiniMapView(L, geo, { forceCenter = false, animate = false, preserveView = false } = {}) {
     if (!miniMap || !L || !geo) return;
     const accent = resolveSiteColor(geo);
     const selectedPaneOpts = hasMiniMapPanes ? { pane: 'miniMapSelectedPane' } : {};
@@ -1517,7 +1545,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       : null;
     renderMiniMapUserMarker(L, userPos);
 
-    if (forceCenter || key !== miniMapLastKey) {
+    if (preserveView) {
+      miniMapLastKey = key;
+    } else if (forceCenter || (!miniMapHasCustomView && key !== miniMapLastKey)) {
       miniMapLastKey = key;
       miniMapRecenterBtn?.classList.remove('is-active');
       if (boundsToFit && (typeof miniMap.flyToBounds === 'function' || typeof miniMap.fitBounds === 'function')) {
@@ -1527,6 +1557,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       } else {
         moveMiniMapTo(geo.lat, geo.lon, getSiteTargetZoom(geo), { animate });
       }
+    } else if (miniMapHasCustomView) {
+      miniMapLastKey = key;
     }
   }
 
@@ -1898,6 +1930,17 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     // Sørg alltid for at brukerens egne private lokaliteter er hentet og tegnet i minikartet,
     // også uten at hovedkartet har vært åpnet først eller når offentlige lokaliteter allerede er lastet.
     refreshPrivateSitesForMiniMap();
+    // Ved retur frå fullskjermkartet hentar me lokalitetar rundt returpunktet
+    // slik at kartutsnittet blir fylt med lokalitetar på den nye staden.
+    if (
+      miniMapHasCustomView
+      && appState.miniMapView
+      && Number.isFinite(appState.miniMapView.lat)
+      && Number.isFinite(appState.miniMapView.lon)
+    ) {
+      fetchAndApplyMiniMapSites(appState.miniMapView.lat, appState.miniMapView.lon, { merge: true });
+      return;
+    }
     const alreadyHasSites = (appState.currentAoSites && appState.currentAoSites.length > 0)
       || (appState.lastBboxSites && appState.lastBboxSites.length > 0);
     if (alreadyHasSites) {
@@ -1928,7 +1971,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           appState.currentPosition = fresh;
           saveLastKnownPosition(fresh);
           if (miniMap && window.L) {
-            const shouldCenterOnGps = !appState.currentPlaceName && !((dom.placeInput && dom.placeInput.value) || '').trim();
+            const shouldCenterOnGps = !miniMapHasCustomView && !appState.currentPlaceName && !((dom.placeInput && dom.placeInput.value) || '').trim();
             applyMiniMapView(window.L, resolveSelectedSiteGeo(), { forceCenter: shouldCenterOnGps, animate: false });
           }
           fetchAndApplyMiniMapSites(fresh.lat, fresh.lon, { merge: true });
@@ -1947,18 +1990,48 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
   }
 
+  function applyFullscreenReturnViewToMiniMap(returnView) {
+    if (!returnView || !Number.isFinite(returnView.lat) || !Number.isFinite(returnView.lon)) return;
+    miniMapHasCustomView = true;
+    const fallbackZoom = miniMap && typeof miniMap.getZoom === 'function'
+      ? miniMap.getZoom()
+      : getSiteTargetZoom(resolveSelectedSiteGeo());
+    const targetZoom = Number.isFinite(returnView.zoom)
+      ? Math.min(19, Math.max(0, returnView.zoom))
+      : (Number.isFinite(fallbackZoom) ? fallbackZoom : 15);
+    if (miniMap && window.L) {
+      pendingFullscreenReturnView = null;
+      moveMiniMapTo(returnView.lat, returnView.lon, targetZoom, { animate: false });
+      applyMiniMapView(window.L, resolveSelectedSiteGeo(), { forceCenter: false, preserveView: true });
+      const movedFar = !lastMiniMapFetchedCenter
+        || haversineMeters(lastMiniMapFetchedCenter.lat, lastMiniMapFetchedCenter.lon, returnView.lat, returnView.lon) >= 150;
+      if (movedFar) {
+        fetchAndApplyMiniMapSites(returnView.lat, returnView.lon, { merge: true });
+      }
+    } else {
+      pendingFullscreenReturnView = { lat: returnView.lat, lon: returnView.lon, zoom: targetZoom };
+      recordMiniMapView(returnView.lat, returnView.lon, targetZoom);
+    }
+  }
+
   function syncMiniMap({ forceCenter = false } = {}) {
     const geo = resolveSelectedSiteGeo();
     const defaultZoom = getSiteTargetZoom(geo);
-    miniMapCard.dataset.centerLat = geo.lat.toFixed(5);
-    miniMapCard.dataset.centerLon = geo.lon.toFixed(5);
+    const activeReturnView = !miniMap ? pendingFullscreenReturnView : null;
+    const viewLat = activeReturnView ? activeReturnView.lat : geo.lat;
+    const viewLon = activeReturnView ? activeReturnView.lon : geo.lon;
+    const viewZoom = activeReturnView && Number.isFinite(activeReturnView.zoom)
+      ? Math.min(19, Math.max(0, activeReturnView.zoom))
+      : defaultZoom;
     if (!miniMap || forceCenter) {
-      miniMapCard.dataset.zoom = String(defaultZoom);
+      miniMapCard.dataset.centerLat = viewLat.toFixed(5);
+      miniMapCard.dataset.centerLon = viewLon.toFixed(5);
+      miniMapCard.dataset.zoom = String(viewZoom);
     }
     miniMapCard.dataset.hasSite = geo.isSite ? 'true' : 'false';
     miniMapCard.dataset.siteColor = geo.isSite ? resolveSiteColor(geo) : '';
     if (!miniMap) {
-      recordMiniMapView(geo.lat, geo.lon, defaultZoom);
+      recordMiniMapView(viewLat, viewLon, viewZoom);
     }
 
     if (miniMap && window.L) {
@@ -1976,13 +2049,19 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       }
       if (!miniMap) {
         const initialGeo = resolveSelectedSiteGeo();
+        const returnView = pendingFullscreenReturnView;
+        const startLat = returnView ? returnView.lat : initialGeo.lat;
+        const startLon = returnView ? returnView.lon : initialGeo.lon;
+        const startZoom = returnView && Number.isFinite(returnView.zoom)
+          ? Math.min(19, Math.max(0, returnView.zoom))
+          : getSiteTargetZoom(initialGeo);
         miniMap = L.map(miniMapCanvas, {
           minZoom: 0,
           maxZoom: 19,
           zoomControl: false,
           attributionControl: false,
-          center: [initialGeo.lat, initialGeo.lon],
-          zoom: getSiteTargetZoom(initialGeo),
+          center: [startLat, startLon],
+          zoom: startZoom,
         });
         if (typeof L.control?.scale === 'function') {
           const miniScaleControl = L.control
@@ -2042,8 +2121,19 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       if (localStorage.getItem('ao_private_sites')) {
         validerOgNullstillSlettaValtLokalitet(loadCachedPrivateSitesList().map((s) => String(s.id)));
       }
-      applyMiniMapView(L, resolveSelectedSiteGeo(), { forceCenter: true });
-      syncMiniMapViewToState();
+      const activeReturnView = pendingFullscreenReturnView;
+      pendingFullscreenReturnView = null;
+      if (activeReturnView) {
+        miniMapHasCustomView = true;
+        const startZoom = Number.isFinite(activeReturnView.zoom)
+          ? Math.min(19, Math.max(0, activeReturnView.zoom))
+          : getSiteTargetZoom(resolveSelectedSiteGeo());
+        applyMiniMapView(L, resolveSelectedSiteGeo(), { forceCenter: false, preserveView: true });
+        moveMiniMapTo(activeReturnView.lat, activeReturnView.lon, startZoom, { animate: false });
+      } else {
+        applyMiniMapView(L, resolveSelectedSiteGeo(), { forceCenter: true });
+        syncMiniMapViewToState();
+      }
       loadOfflineSitesForMiniMap();
       preloadMiniMapSitesOnStartup();
       if (typeof miniMap.invalidateSize === 'function') {
@@ -2064,7 +2154,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (typeof miniMap.invalidateSize === 'function') {
       miniMap.invalidateSize({ animate: false });
     }
-    syncMiniMap({ forceCenter: true });
+    syncMiniMap({ forceCenter: !miniMapHasCustomView });
   }
 
   miniMapLayerBtn?.addEventListener('click', () => {
@@ -2101,6 +2191,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   }
 
   function recenterMiniMapToGpsOrSite() {
+    miniMapHasCustomView = false;
+    pendingFullscreenReturnView = null;
     if (!miniMap || !window.L) {
       syncMiniMap({ forceCenter: true });
       return;
@@ -2320,6 +2412,11 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
   });
   window.addEventListener('pageshow', () => {
+    if (!card.isConnected) return;
+    const returnView = consumeFullscreenReturnView();
+    if (returnView) {
+      applyFullscreenReturnViewToMiniMap(returnView);
+    }
     syncMiniMapWithNetworkOrPref({ forceRedraw: true });
     refreshPrivateSitesForMiniMap({ forceSync: true });
     if (typeof syncActivityUI === 'function') syncActivityUI();
@@ -2327,7 +2424,12 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     if (typeof refreshOpenListSheet === 'function') refreshOpenListSheet();
   });
   document.addEventListener('visibilitychange', () => {
+    if (!card.isConnected) return;
     if (document.visibilityState === 'visible') {
+      const returnView = consumeFullscreenReturnView();
+      if (returnView) {
+        applyFullscreenReturnViewToMiniMap(returnView);
+      }
       syncMiniMapWithNetworkOrPref({ forceRedraw: false });
       refreshPrivateSitesForMiniMap({ forceSync: true });
       if (typeof syncNavAndLabels === 'function') syncNavAndLabels();
@@ -7304,6 +7406,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
 
   document.addEventListener('lokalitet:valgt', (e) => {
     if (!card.isConnected) return;
+    miniMapHasCustomView = false;
+    pendingFullscreenReturnView = null;
     syncMiniMap({ forceCenter: true });
     const hasLocation = Boolean(dom.placeInput && dom.placeInput.value.trim());
     const suppressFromEvent = Boolean(e?.detail?.suppressAutoKb);
