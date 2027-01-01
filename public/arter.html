@@ -384,7 +384,7 @@
 
         </div><!-- /tablet-input-column -->
 
-        <!-- ③ Komplett felles observasjonsliste + ④ Send inn -->
+        <!-- ③ Komplett felles observasjonsliste + Send inn -->
         <div class="tablet-list-column">
         <fieldset class="section-main section-liste">
           <legend>③ Lista di<span id="obs-list-count"></span></legend>
@@ -398,43 +398,60 @@
         </fieldset>
 
         <fieldset class="section-main section-handlinger">
-          <legend>④ Send inn</legend>
+          <legend data-i18n="index.send_legend">Send inn</legend>
           <p id="send-empty-hint" style="display:none;font-size:0.85em;color:var(--muted);margin:0 0 10px;line-height:1.4;" data-i18n="observations.send_empty_hint">
             Registrer minst én observasjon først — da kan du publisere til AO eller dele funnene herfra.
           </p>
           <div class="export-row">
-            <div id="ao-direct-row" style="display:none;">
-              <div id="ao-queue-hint" style="display:none;margin-bottom:8px;padding:8px 10px;border-radius:8px;font-size:0.82rem;line-height:1.4;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.3);"></div>
-              <button class="btn btn-primary-action" id="ao-direct-btn" disabled>
+            <div class="send-primary-group">
+              <div id="ao-direct-row" style="display:none;">
+                <div class="ao-direct-stack">
+                  <div id="ao-queue-hint" style="display:none;margin-bottom:8px;padding:8px 10px;border-radius:8px;font-size:0.82rem;line-height:1.4;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.3);"></div>
+                  <button class="btn btn-primary-action" id="ao-direct-btn" disabled>
+                    <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                    <span data-i18n="index.ao_direct_btn">Publiser på AO</span>
+                  </button>
+                  <label class="ao-direct-auto-clear-label" title="Hopper over spørsmålet om å tømme lista, og tømmer den automatisk med en gang sendingen er bekreftet vellykket" data-i18n-attr="title:index.ao_direct_auto_clear_title">
+                    <input type="checkbox" id="ao-direct-auto-clear" />
+                    <span data-i18n="index.ao_direct_auto_clear">Tøm listen automatisk ved vellykket sending</span>
+                  </label>
+                  <div id="ao-direct-status" style="display:none;margin-top:8px;padding:10px;border-radius:8px;font-size:0.9rem;"></div>
+                </div>
+              </div>
+              <a href="/profil.html" class="btn btn-primary-action" id="ao-login-cta" style="display:none;text-decoration:none;">
                 <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-                <span data-i18n="index.ao_direct_btn">Publiser på AO</span>
-              </button>
-              <label style="font-size:0.8em;color:#b0b0b0;display:flex;align-items:center;gap:4px;user-select:none;margin:6px 0 0;">
-                <input type="checkbox" id="ao-direct-auto-clear" style="margin:0 2px 0 0;vertical-align:middle;" />
-                <span data-i18n="index.ao_direct_auto_clear">Tøm listen automatisk ved vellykket sending</span>
-              </label>
-              <div id="ao-direct-status" style="display:none;margin-top:8px;padding:10px;border-radius:8px;font-size:0.9rem;"></div>
+                <span id="ao-login-cta-text" data-i18n="index.ao_login_cta">Publiser med ett trykk – logg inn</span>
+              </a>
             </div>
-            <a href="/profil.html" class="btn btn-primary-action" id="ao-login-cta" style="display:none;text-decoration:none;">
-              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-              <span id="ao-login-cta-text" data-i18n="index.ao_login_cta">Publiser med ett trykk – logg inn</span>
-            </a>
-            <button class="btn btn-secondary-action" id="copy-open-btn" disabled>
-              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-              <span data-i18n="index.copy_open_btn">Kopier &amp; åpne AO-import</span>
-            </button>
-            <button class="btn btn-secondary-action" id="copy-ao3-btn" disabled>
-              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-              <span data-i18n="index.copy_ao3_btn">Kopier &amp; åpne AO3-import</span>
-            </button>
-            <button class="btn btn-secondary-action" id="share-btn" disabled>
-              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-              <span data-i18n="index.share_btn">Del funnene</span>
-            </button>
-          </div>
-          <div style="margin-top:10px;text-align:center;display:flex;gap:14px;justify-content:center;">
-            <a href="/sendt.html" id="tidligere-sendt-link" class="ui-inline-ico" style="color:var(--muted);font-size:0.8em;text-decoration:none;"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span data-i18n="index.sendt_link">Tidligere sendt</span></a>
-            <a href="/mine-delinger.html" id="mine-delinger-link" class="ui-inline-ico" style="color:var(--muted);font-size:0.8em;text-decoration:none;"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span data-i18n="index.delinger_link">Mine delinger</span></a>
+            <div class="send-secondary-group">
+              <button class="btn btn-secondary-action" id="share-btn" disabled>
+                <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                <span data-i18n="index.share_btn">Del funnene</span>
+              </button>
+              <div class="send-links-row">
+                <a href="/sendt.html" id="tidligere-sendt-link" class="ui-inline-ico"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span data-i18n="index.sendt_link">Tidligere sendt</span></a>
+                <a href="/mine-delinger.html" id="mine-delinger-link" class="ui-inline-ico"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span data-i18n="index.delinger_link">Mine delinger</span></a>
+              </div>
+              <details class="send-manual-import" id="send-manual-import">
+                <summary class="send-manual-import-summary">
+                  <span class="ui-inline-ico">
+                    <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    <span data-i18n="index.manual_import_summary">Manuell import (AO / AO3)</span>
+                  </span>
+                  <svg class="send-manual-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                </summary>
+                <div class="send-manual-import-body">
+                  <button class="btn btn-secondary-action" id="copy-open-btn" disabled>
+                    <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    <span data-i18n="index.copy_open_btn">Kopier &amp; åpne AO-import</span>
+                  </button>
+                  <button class="btn btn-secondary-action" id="copy-ao3-btn" disabled>
+                    <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    <span data-i18n="index.copy_ao3_btn">Kopier &amp; åpne AO3-import</span>
+                  </button>
+                </div>
+              </details>
+            </div>
           </div>
         </fieldset>
         <div style="margin-top:8px;text-align:center;">

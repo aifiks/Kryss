@@ -2377,6 +2377,90 @@ body.theme-light #search:disabled::placeholder {
         min-width: 0;
       }
 
+      .send-primary-group,
+      .send-secondary-group,
+      .ao-direct-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        width: 100%;
+        min-width: 0;
+      }
+
+      .ao-direct-auto-clear-label {
+        font-size: 0.8em;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        user-select: none;
+        margin: 0;
+        line-height: 1.35;
+        cursor: pointer;
+      }
+
+      .ao-direct-auto-clear-label input[type="checkbox"] {
+        margin: 0;
+        flex-shrink: 0;
+      }
+
+      .send-links-row {
+        display: flex;
+        gap: 14px;
+        justify-content: center;
+        align-items: stretch;
+        text-align: center;
+      }
+
+      .send-links-row a {
+        color: var(--muted);
+        font-size: 0.8em;
+        text-decoration: none;
+      }
+
+      .send-manual-import {
+        width: 100%;
+        min-width: 0;
+      }
+
+      .send-manual-import-summary {
+        list-style: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        min-height: 40px;
+        padding: 8px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: transparent;
+        color: var(--muted);
+        font-size: 0.82rem;
+        font-weight: 600;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .send-manual-import-summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .send-manual-chevron {
+        flex-shrink: 0;
+        transition: transform 0.16s ease;
+      }
+
+      .send-manual-import[open] .send-manual-chevron {
+        transform: rotate(180deg);
+      }
+
+      .send-manual-import-body {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-top: 8px;
+      }
+
       .btn {
         border-radius: 999px;
         border: 1px solid rgba(148, 163, 184, 0.55);

@@ -5267,6 +5267,28 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       /body\.layout-tommel\.page-report\s+\.felt-mini-map-alerts\s*\{[^}]*position:\s*absolute;[^}]*bottom:\s*8px;/s
     );
   });
+
+  it('fjernar 4-talet frå Send inn og plasserer Publiser på AO nedst i tommelarket med samanklappbar manuell import', () => {
+    const indexHtml = fs.readFileSync(path.resolve(__dirname, '../../public/index.html'), 'utf-8');
+    const arterHtml = fs.readFileSync(path.resolve(__dirname, '../../public/arter.html'), 'utf-8');
+    const feltCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');
+
+    for (const html of [indexHtml, arterHtml]) {
+      expect(html).not.toContain('④ Send inn');
+      expect(html).toContain('<legend data-i18n="index.send_legend">Send inn</legend>');
+      expect(html).toContain('class="send-primary-group"');
+      expect(html).toContain('class="send-secondary-group"');
+      expect(html).toContain('class="send-manual-import"');
+      expect(html).toContain('id="copy-open-btn"');
+      expect(html).toContain('id="copy-ao3-btn"');
+      expect(html).toContain('id="ao-direct-btn"');
+      expect(html).toContain('id="ao-login-cta"');
+    }
+
+    expect(feltCss).toMatch(/\.felt-sheet\s+\.section-handlinger\s+\.send-secondary-group\s*\{[^}]*order:\s*1;/s);
+    expect(feltCss).toMatch(/\.felt-sheet\s+\.section-handlinger\s+\.send-primary-group\s*\{[^}]*order:\s*2;/s);
+    expect(feltCss).toMatch(/\.felt-sheet\s+\.section-handlinger\s+#ao-direct-btn\s*\{[^}]*order:\s*3;/s);
+  });
 });
 
 

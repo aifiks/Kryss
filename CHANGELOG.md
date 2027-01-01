@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.50.6] - 2027-01-01
+### Endra
+- **Send inn-menyen:** Fjerna 4-talet frå overskrifta «Send inn», samla manuell import (AO og AO3) i ein eigen uttrekkbar seksjon og flytta «Publiser på AO» (og avkryssinga for automatisk tøming) nedst i kortet på mobil, slik at sendeknappen alltid er synleg og lett å nå med tommelen når du har rulla heilt ned.
+
 ## [0.50.5] - 2027-01-01
 ### Endra
 - **Angra-varsel øvst på skjermen:** Flytta varsel- og Angra-boksen etter artsregistrering til øvst på skjermen slik at han ikkje legg seg over arbeidsområdet.

@@ -4661,7 +4661,53 @@ body.layout-tommel.page-report[data-hand="left"] .felt-bottom-nav > :nth-child(4
 
 .felt-sheet .section-handlinger .export-row {
   margin-top: 4px;
+  gap: 10px;
+}
+
+/* Tommelførst rekkjefølgje i Liste / Send-arket: sekundærval øvst og
+   primærknappen «Publiser på AO» forankra nedst, så han alltid er synleg
+   og innan tommelrekkevidde når brukaren har rulla heilt ned. */
+.felt-sheet .section-handlinger .send-secondary-group {
+  order: 1;
   gap: 8px;
+}
+
+.felt-sheet .section-handlinger .send-primary-group {
+  order: 2;
+  padding-top: 10px;
+  border-top: 1px solid var(--felt-border);
+  gap: 8px;
+}
+
+.felt-sheet .section-handlinger .ao-direct-stack {
+  gap: 8px;
+}
+
+.felt-sheet .section-handlinger #ao-queue-hint {
+  order: 1;
+  margin-bottom: 0 !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--felt-warm-border) !important;
+  background: var(--felt-warm-soft) !important;
+  color: var(--felt-ink) !important;
+}
+
+.felt-sheet .section-handlinger #ao-direct-row .ao-direct-auto-clear-label,
+.felt-sheet .section-handlinger #ao-direct-row label {
+  order: 2;
+  color: var(--felt-ink-secondary) !important;
+  min-height: 36px;
+  gap: 8px !important;
+  margin-top: 0 !important;
+}
+
+.felt-sheet .section-handlinger #ao-direct-btn {
+  order: 3;
+}
+
+.felt-sheet .section-handlinger #ao-direct-status {
+  order: 4;
+  margin-top: 0 !important;
 }
 
 .felt-sheet .section-handlinger .btn-primary-action {
@@ -4705,31 +4751,21 @@ body.layout-tommel.page-report[data-hand="left"] .felt-bottom-nav > :nth-child(4
   opacity: 0.45 !important;
 }
 
-.felt-sheet .section-handlinger #ao-queue-hint {
-  border-radius: 10px !important;
-  border: 1px solid var(--felt-warm-border) !important;
-  background: var(--felt-warm-soft) !important;
-  color: var(--felt-ink) !important;
-}
-
-.felt-sheet .section-handlinger #ao-direct-row label {
-  color: var(--felt-ink-secondary) !important;
-  min-height: 36px;
-  gap: 8px !important;
-  margin-top: 8px !important;
-}
-
 .felt-sheet .section-handlinger #ao-direct-row input[type="checkbox"] {
   width: 18px;
   height: 18px;
   accent-color: var(--felt-warm);
 }
 
+.felt-sheet .section-handlinger .send-links-row {
+  gap: 8px;
+}
+
 .felt-sheet .section-handlinger #tidligere-sendt-link,
 .felt-sheet .section-handlinger #mine-delinger-link {
   flex: 1 1 0;
-  min-height: 42px;
-  padding: 0 10px;
+  min-height: 44px;
+  padding: 6px 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4746,6 +4782,26 @@ body.layout-tommel.page-report[data-hand="left"] .felt-bottom-nav > :nth-child(4
   background: var(--felt-warm-soft);
   border-color: var(--felt-warm-border);
   color: var(--felt-warm) !important;
+}
+
+.felt-sheet .section-handlinger .send-manual-import-summary {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--felt-border);
+  background: var(--felt-surface);
+  color: var(--felt-ink-secondary);
+}
+
+.felt-sheet .section-handlinger .send-manual-import[open] .send-manual-import-summary {
+  border-color: var(--felt-warm-border);
+  background: var(--felt-warm-soft);
+  color: var(--felt-warm);
+}
+
+.felt-sheet .section-handlinger .send-manual-import-body {
+  margin-top: 8px;
+  gap: 8px;
 }
 
 .felt-sheet.is-list #clear-btn {
@@ -4826,12 +4882,22 @@ body.layout-tommel.page-report .felt-sheet.is-list .obs-map-all-btn {
   font-size: calc(0.85rem + var(--text-size-offset, 0px)) !important;
 }
 
+body.layout-tommel.page-report .felt-sheet.is-list .section-handlinger .btn span {
+  font-size: 1em;
+}
+
 body.layout-tommel.page-report .felt-sheet.is-list .btn-primary-action {
-  font-size: calc(0.92rem + var(--text-size-offset, 0px)) !important;
+  font-size: calc(0.95rem + var(--text-size-offset, 0px)) !important;
 }
 
 body.layout-tommel.page-report .felt-sheet.is-list .btn-secondary-action {
-  font-size: calc(0.85rem + var(--text-size-offset, 0px)) !important;
+  font-size: calc(0.84rem + var(--text-size-offset, 0px)) !important;
+}
+
+body.layout-tommel.page-report .felt-sheet.is-list .send-manual-import-summary,
+body.layout-tommel.page-report .felt-sheet.is-list .send-links-row a,
+body.layout-tommel.page-report .felt-sheet.is-list .ao-direct-auto-clear-label {
+  font-size: calc(0.8rem + var(--text-size-offset, 0px)) !important;
 }
 
 body.layout-tommel.page-report .felt-sheet.is-list #ao-queue-hint {
