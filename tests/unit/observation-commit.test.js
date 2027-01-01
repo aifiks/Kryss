@@ -363,6 +363,30 @@ describe('commitObservation — sjeldenhetsvarsel-feiring', () => {
     expect(toast.querySelector('button').textContent).toBe('Angra');
   });
 
+  it('beheld obs.rarityWarning for lista sjølv når nyttårskryss undertrykkjer visning og tek over feiringa', () => {
+    const state = nyState();
+    const dom = nyDom();
+    dom.rarityWarning.style.display = '';
+    dom.rarityWarning.classList.add('is-suppressed-by-nyttaar');
+    dom.rarityWarningHeader.textContent = 'Meget sjelden (LRSK)';
+    dom.rarityWarningBody.textContent = 'Krav: Beskrivelse';
+
+    const prevNyttaar = window.nyttaar;
+    const onCommitSpy = vi.fn(() => true);
+    window.nyttaar = { onObservationCommitted: onCommitSpy };
+    try {
+      commitObservation(state, dom, nyeCallbacks());
+      expect(onCommitSpy).toHaveBeenCalledTimes(1);
+      expect(state.observations[0].rarityWarning).toEqual({
+        header: 'Meget sjelden (LRSK)',
+        body: 'Krav: Beskrivelse',
+      });
+      expect(celebrateRareFind).not.toHaveBeenCalled();
+    } finally {
+      window.nyttaar = prevNyttaar;
+    }
+  });
+
   it('viser den vanlige registrerings-toasten for en vanlig registrering', () => {
     const state = nyState();
     const dom = nyDom();

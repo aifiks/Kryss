@@ -448,13 +448,15 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   miniMapCard.id = 'felt-mini-map-card';
   miniMapCard.innerHTML = `
     <div class="felt-mini-map-canvas" id="felt-mini-map"></div>
-    <div class="felt-mini-map-controls">
-      <button type="button" class="felt-mini-map-btn" id="felt-mini-map-layer" aria-label="Bytt kartlag" title="Bytt kartlag">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
-      </button>
-      <button type="button" class="felt-mini-map-btn" id="felt-mini-map-expand" aria-label="Opne fullskjermkart" title="Opne fullskjermkart">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
-      </button>
+    <div class="felt-mini-map-controls" id="felt-mini-map-controls">
+      <div class="felt-mini-map-top-row">
+        <button type="button" class="felt-mini-map-btn" id="felt-mini-map-layer" aria-label="Bytt kartlag" title="Bytt kartlag">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
+        </button>
+        <button type="button" class="felt-mini-map-btn" id="felt-mini-map-expand" aria-label="Opne fullskjermkart" title="Opne fullskjermkart">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+        </button>
+      </div>
       <div class="felt-mini-map-zoom-row">
         <button type="button" class="felt-mini-map-btn" id="felt-mini-map-recenter" aria-label="Sentrer på min posisjon (GPS)" title="Sentrer på min posisjon (GPS)">
           <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><line x1="12" y1="1" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="23"/><line x1="1" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="23" y2="12"/></svg>
@@ -478,11 +480,14 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     <div class="felt-mini-map-attr" id="felt-mini-map-attr">
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
     </div>
+    <div class="felt-mini-map-alerts" id="felt-mini-map-alerts"></div>
   `;
   const miniMapCanvas = miniMapCard.querySelector('#felt-mini-map');
+  const miniMapControls = miniMapCard.querySelector('#felt-mini-map-controls');
   const miniMapLayerBtn = miniMapCard.querySelector('#felt-mini-map-layer');
   const miniMapRecenterBtn = miniMapCard.querySelector('#felt-mini-map-recenter');
   const miniMapExpandBtn = miniMapCard.querySelector('#felt-mini-map-expand');
+  const miniMapZoomGroup = miniMapCard.querySelector('.felt-mini-map-zoom-group');
   const miniMapZoomInBtn = miniMapCard.querySelector('#felt-mini-map-zoom-in');
   const miniMapZoomOutBtn = miniMapCard.querySelector('#felt-mini-map-zoom-out');
   const miniMapToast = miniMapCard.querySelector('#felt-mini-map-toast');
@@ -490,6 +495,18 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   const miniMapSpinnerText = miniMapCard.querySelector('#felt-mini-map-spinner .felt-mini-map-spinner-text');
   const miniMapScaleSlot = miniMapCard.querySelector('#felt-mini-map-scale');
   const miniMapAttr = miniMapCard.querySelector('#felt-mini-map-attr');
+  const miniMapAlerts = miniMapCard.querySelector('#felt-mini-map-alerts');
+
+  // Flytt sjeldenheitsvarsel og eventuelt nyttårskryss-varsel inn flytande nedst i minikartet,
+  // slik at brukaren slepp å rulla i skjemaet rundt artssøkboksen.
+  const floatingRarityEl = dom.rarityWarning || document.getElementById('rarity-warning');
+  if (miniMapAlerts && floatingRarityEl) {
+    miniMapAlerts.appendChild(floatingRarityEl);
+  }
+  const existingNyttaarAlertEl = document.getElementById('nyttaar-species-alert');
+  if (miniMapAlerts && existingNyttaarAlertEl && existingNyttaarAlertEl.parentElement !== miniMapAlerts) {
+    miniMapAlerts.appendChild(existingNyttaarAlertEl);
+  }
 
   // Samlet lokalitet + kart-kort (uten mellomrom og dobbel ramme mellom dem)
   const siteMapCard = document.createElement('div');
@@ -507,6 +524,75 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   siteMapCard.appendChild(emptySiteCard);
   siteMapCard.appendChild(miniMapCard);
   listCol.prepend(siteMapCard);
+
+  // Dersom minikartet har for lite vertikal plass (t.d. når varsel flyt nedst eller på låg skjerm),
+  // legg me kartlagknappen øvst og inn mot senter ved sida av fullskjermkartknappen.
+  // Elles blir knappane forankra nedst og berre lyfta opp nok til å gi lik klaring
+  // over varselboksen (8 px) som mellom nedre kant av minikartet og varselboksen.
+  function syncMiniMapControlsLayout() {
+    if (!miniMapCard || !miniMapControls) return;
+
+    const rarityEl = miniMapAlerts?.querySelector('#rarity-warning') || document.getElementById('rarity-warning');
+    const nyttaarEl = miniMapAlerts?.querySelector('#nyttaar-species-alert') || document.getElementById('nyttaar-species-alert');
+    const isVisibleWithoutSuppress = (el) => {
+      if (!el || el.hidden) return false;
+      if (el.style?.display === 'none') return false;
+      if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+        return window.getComputedStyle(el).display !== 'none';
+      }
+      return true;
+    };
+
+    if (rarityEl && rarityEl.classList) {
+      const nyttaarActive = Boolean(document.body?.classList?.contains('nyttaar-mode-active'));
+      const nyttaarVisible = nyttaarActive && isVisibleWithoutSuppress(nyttaarEl);
+      const shouldSuppress = nyttaarVisible && rarityEl.style?.display !== 'none';
+      if (rarityEl.classList.contains('is-suppressed-by-nyttaar') !== shouldSuppress) {
+        rarityEl.classList.toggle('is-suppressed-by-nyttaar', shouldSuppress);
+        if (shouldSuppress) rarityEl.setAttribute('aria-hidden', 'true');
+        else rarityEl.removeAttribute('aria-hidden');
+      }
+    }
+
+    const hasVisibleAlert = Boolean(
+      miniMapAlerts
+      && Array.from(miniMapAlerts.children).some((el) => {
+        if (el.classList?.contains('is-suppressed-by-nyttaar')) return false;
+        return isVisibleWithoutSuppress(el);
+      })
+    );
+    miniMapCard.classList.toggle('has-floating-alert', hasVisibleAlert);
+
+    const topOffset = 8;
+    const bottomOffset = 8;
+    const alertsH = hasVisibleAlert && miniMapAlerts ? (miniMapAlerts.offsetHeight || 0) : 0;
+    const desiredBottom = hasVisibleAlert && alertsH > 0
+      ? (bottomOffset + alertsH + bottomOffset)
+      : bottomOffset;
+
+    const mapH = miniMapCard.clientHeight || 0;
+    if (mapH <= 0) {
+      miniMapControls.style.setProperty('--felt-mini-map-controls-bottom', `${desiredBottom}px`);
+      return;
+    }
+
+    const btnGap = 6;
+    const layerH = miniMapLayerBtn?.offsetHeight || 40;
+    const expandH = miniMapExpandBtn?.offsetHeight || 40;
+    const zoomH = miniMapZoomGroup?.offsetHeight || 79;
+    const fullStackH = layerH + btnGap + expandH + btnGap + zoomH;
+    const compactStackH = Math.max(layerH, expandH) + btnGap + zoomH;
+
+    const availableH = mapH - topOffset - desiredBottom;
+    const needCompact = availableH < fullStackH;
+    const activeStackH = needCompact ? compactStackH : fullStackH;
+    const maxBottom = Math.max(bottomOffset, mapH - topOffset - activeStackH);
+    const effectiveBottom = Math.min(desiredBottom, maxBottom);
+
+    miniMapControls.style.setProperty('--felt-mini-map-controls-bottom', `${effectiveBottom}px`);
+    miniMapControls.classList.toggle('is-compact', needCompact);
+    siteMapCard.classList.toggle('is-controls-compact', needCompact);
+  }
 
   const MAP_RETURN_VIEW_KEY = 'mapReturnView_v1';
 
@@ -649,6 +735,10 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     const isPrivate = rawPriv === true || rawPriv === 'true';
     const rawSuper = obj.isSuper ?? obj.raw?.isSuper ?? obj.raw?.IsSuper;
     const isSuper = rawSuper === true || rawSuper === 'true';
+    const rawMunicipality = obj.municipality || obj.raw?.municipalityName || obj.raw?.MunicipalityName || null;
+    const municipality = typeof rawMunicipality === 'string' && rawMunicipality.trim() ? rawMunicipality.trim() : null;
+    const rawCounty = obj.county || obj.raw?.countyName || obj.raw?.CountyName || null;
+    const county = typeof rawCounty === 'string' && rawCounty.trim() ? rawCounty.trim() : null;
     return {
       lat,
       lon,
@@ -657,6 +747,8 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
       isMine,
       isPrivate,
       isSuper,
+      ...(municipality ? { municipality } : {}),
+      ...(county ? { county } : {}),
     };
   }
 
@@ -2449,14 +2541,33 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
   if (typeof ResizeObserver === 'function') {
     let resizeRaf = null;
     const mapRo = new ResizeObserver(() => {
-      if (!miniMap) return;
       if (resizeRaf) cancelAnimationFrame(resizeRaf);
       resizeRaf = requestAnimationFrame(() => {
         resizeRaf = null;
-        refreshMiniMapSizeAndCenter();
+        syncMiniMapControlsLayout();
+        if (miniMap) refreshMiniMapSizeAndCenter();
       });
     });
     mapRo.observe(miniMapCard);
+    if (miniMapAlerts) {
+      mapRo.observe(miniMapAlerts);
+    }
+  }
+  window.addEventListener('resize', syncMiniMapControlsLayout);
+  document.addEventListener('kryss:nyttaar-mode-changed', syncMiniMapControlsLayout);
+  if (miniMapAlerts && typeof MutationObserver === 'function') {
+    new MutationObserver(() => {
+      syncMiniMapControlsLayout();
+    }).observe(miniMapAlerts, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['style', 'class', 'hidden'],
+    });
+  }
+  syncMiniMapControlsLayout();
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(syncMiniMapControlsLayout);
   }
 
   // ------------------------------------------------------------------

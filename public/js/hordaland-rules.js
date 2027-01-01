@@ -311,7 +311,7 @@ export function resolveHordalandSiteContext(state) {
   const placeId = state.currentPlaceId != null ? String(state.currentPlaceId) : null;
   let site = null;
   if (placeId) {
-    const pools = [state.currentAoSites, state.unfilteredAoSites];
+    const pools = [state.currentAoSites, state.lastBboxSites, state.unfilteredAoSites];
     for (const pool of pools) {
       if (!Array.isArray(pool)) continue;
       const hit = pool.find((s) => s && s.id != null && String(s.id) === placeId);

@@ -1257,6 +1257,13 @@ input:checked + .slider:before {
   color: var(--accent, #3b82f6);
 }
 
+/* Undertrykk originalt LRSK/NSKF-varsel visuelt når nyttårskryss-varselet er aktivt
+   for same art — innhald og style.display blir bevart slik at obs.rarityWarning
+   framleis blir registrert og vist i «Tidlegare sende». */
+.rarity-warning.is-suppressed-by-nyttaar {
+  display: none !important;
+}
+
 /* === Deaktiverte handlinger i offline-modus === */
 .is-offline-disabled {
   opacity: 0.38 !important;

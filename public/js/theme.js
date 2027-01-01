@@ -715,6 +715,48 @@
     document.documentElement.lang = getEarlyLanguage();
   }
 
+  var LAST_REPORT_URL_KEY = 'kryss_last_report_url_v1';
+
+  function normaliserRapporteringsSti(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== 'string') return null;
+    try {
+      var u = new URL(rawUrl, window.location.origin);
+      if (u.origin !== window.location.origin) return null;
+      if (u.pathname !== '/' && u.pathname !== '/index.html' && u.pathname !== '/arter.html') {
+        return null;
+      }
+      var params = new URLSearchParams(u.search);
+      params.delete('open');
+      params.delete('tab');
+      params.delete('_fresh');
+      var qs = params.toString();
+      var path = u.pathname === '/index.html' ? '/' : u.pathname;
+      return qs ? path + '?' + qs : path;
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  if (b.classList.contains('page-report')) {
+    var gjeldandeRapportSti = normaliserRapporteringsSti(window.location.href);
+    if (gjeldandeRapportSti) {
+      try { sessionStorage.setItem(LAST_REPORT_URL_KEY, gjeldandeRapportSti); } catch (_e) {}
+    }
+  }
+
+  function finnRapporteringsSide() {
+    var fraRef = normaliserRapporteringsSti(document.referrer);
+    if (fraRef) {
+      try { sessionStorage.setItem(LAST_REPORT_URL_KEY, fraRef); } catch (_e) {}
+      return fraRef;
+    }
+    try {
+      var lagra = normaliserRapporteringsSti(sessionStorage.getItem(LAST_REPORT_URL_KEY));
+      if (lagra) return lagra;
+    } catch (_e) {}
+    return '/';
+  }
+
   // Sjekk om me har ei trygg førre side på same opphav å gå attende til.
   function finnForreSide() {
     if (!document.referrer || !window.history || window.history.length <= 1) return null;
@@ -744,9 +786,12 @@
   // (same plassering som botnlinja på rapporteringssida, spegla for venstre hand).
   function leggTilFeltSideNav() {
     if (!b.classList.contains('felt-side') || b.dataset.noSideNav === 'true' || document.querySelector('.felt-side-nav')) return;
+    var direkteTilRapport = b.dataset.backToReport === 'true';
     var kjelde = document.querySelector('a.back-link, a.fb-back, a[data-i18n$="back_link"]');
-    var forre = finnForreSide();
-    var mal = forre || (kjelde && kjelde.getAttribute('href')) || '/';
+    var forre = direkteTilRapport ? null : finnForreSide();
+    var mal = direkteTilRapport
+      ? finnRapporteringsSide()
+      : (forre || (kjelde && kjelde.getAttribute('href')) || '/');
     var nav = document.createElement('nav');
     nav.className = 'felt-side-nav';
     nav.setAttribute('aria-label', 'Navigasjon');
@@ -759,6 +804,17 @@
     }
     nav.appendChild(a);
     b.appendChild(nav);
+
+    // På sider som alltid skal gå rett attende til registreringsbiletet (t.d.
+    // settings.html) peikar me alle attende-lenkjer direkte dit utan history.back(),
+    // slik at eitt trykk alltid er nok sjølv etter seksjonshopp eller undersider.
+    if (direkteTilRapport) {
+      var rapportLenkjer = document.querySelectorAll('a.back-link, a.settings-back-top, .settings-footer-back a');
+      for (var j = 0; j < rapportLenkjer.length; j++) {
+        rapportLenkjer[j].setAttribute('href', mal);
+      }
+      return;
+    }
 
     // Kobl òg den øvste generiske «Tilbake»-lenkja til førre side når ho ikkje
     // er ei eksplisitt «Tilbake til rapportering»-lenkje (t.d. .fb-back).

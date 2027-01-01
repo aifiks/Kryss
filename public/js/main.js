@@ -1353,6 +1353,10 @@ function extractSiteCoords(site) {
   const rawSuper = site.isSuper ?? site.raw?.isSuper ?? site.raw?.IsSuper;
   if (rawSuper === true || rawSuper === 'true') coords.isSuper = true;
   else if (rawSuper === false || rawSuper === 'false') coords.isSuper = false;
+  const municipality = site.municipality || site.raw?.municipalityName || site.raw?.MunicipalityName || null;
+  if (typeof municipality === 'string' && municipality.trim()) coords.municipality = municipality.trim();
+  const county = site.county || site.raw?.countyName || site.raw?.CountyName || null;
+  if (typeof county === 'string' && county.trim()) coords.county = county.trim();
   return coords;
 }
 

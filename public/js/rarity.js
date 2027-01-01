@@ -283,11 +283,43 @@ export function resolveRarityDate(state) {
   return toDateOnly(new Date());
 }
 
+function isNyttaarAlertCurrentlyActive() {
+  if (typeof document === 'undefined' || !document.body) return false;
+  if (!document.body.classList.contains('nyttaar-mode-active')) return false;
+  const nyttaarAlert = document.getElementById('nyttaar-species-alert');
+  if (!nyttaarAlert || nyttaarAlert.hidden) return false;
+  if (nyttaarAlert.style && nyttaarAlert.style.display === 'none') return false;
+  if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+    return window.getComputedStyle(nyttaarAlert).display !== 'none';
+  }
+  return true;
+}
+
+/**
+ * Held visuell undertrykking av `#rarity-warning` synkronisert med Nyttårskryss-varselet:
+ * Når Nyttårskryss-modus er aktiv og begge kriteria gir varsel, blir nyttårsvarsel prioritert
+ * i UI medan `style.display` og tekst på `#rarity-warning` blir ståande slik at `obs.rarityWarning`
+ * og lokal cache framleis gjenspeglar LRSK/NSKF-varselet i «Tidlegare sende».
+ */
+export function syncRaritySuppressionForNyttaar(rarityEl = null) {
+  const el = rarityEl || (typeof document !== 'undefined' ? document.getElementById('rarity-warning') : null);
+  if (!el || !el.classList) return false;
+  const hasRarityContent = el.style?.display !== 'none';
+  const shouldSuppress = hasRarityContent && isNyttaarAlertCurrentlyActive();
+  if (el.classList.contains('is-suppressed-by-nyttaar') !== shouldSuppress) {
+    el.classList.toggle('is-suppressed-by-nyttaar', shouldSuppress);
+    if (shouldSuppress) el.setAttribute('aria-hidden', 'true');
+    else el.removeAttribute('aria-hidden');
+  }
+  return shouldSuppress;
+}
+
 function hideRarityBox(dom) {
   if (dom.rarityWarning) {
     dom.rarityWarning.style.display = 'none';
     if (dom.rarityWarning.dataset) delete dom.rarityWarning.dataset.rarityLevel;
-    dom.rarityWarning.classList?.remove('is-info');
+    dom.rarityWarning.classList?.remove('is-info', 'is-suppressed-by-nyttaar');
+    dom.rarityWarning.removeAttribute?.('aria-hidden');
   }
 }
 
@@ -304,6 +336,7 @@ function showRarityBox(dom, warning, level = 'warning') {
   const iconEl = dom.rarityWarning.querySelector?.('.rarity-warning-icon');
   if (iconEl) iconEl.textContent = isInfo ? 'ℹ️' : '⚠️';
   dom.rarityWarning.style.display = '';
+  syncRaritySuppressionForNyttaar(dom.rarityWarning);
 }
 
 function displayRarityResult(dom, warning, information) {
@@ -318,6 +351,27 @@ function displayRarityResult(dom, warning, information) {
   } else {
     hideRarityBox(dom);
   }
+}
+
+function applyHordalandFallback(target, state, dom, dateStr, seq, { requireOffline = false } = {}) {
+  if (String(state?.selectedSpeciesGroup || '8') !== '8') return false;
+  if (!resolveHordalandSiteContext(state).inHordaland) return false;
+
+  const localAlert = getHordalandOfflineAlert(target, state, dateStr);
+  if (localAlert) {
+    showRarityBox(dom, localAlert.msg, localAlert.level);
+    return true;
+  }
+
+  if (!getLoadedHordalandRules()) {
+    loadHordalandRules().then((loaded) => {
+      if (!loaded || seq !== requestSeq) return;
+      if (requireOffline && !isOfflineMode()) return;
+      const lateAlert = getHordalandOfflineAlert(target, state, dateStr);
+      if (lateAlert) showRarityBox(dom, lateAlert.msg, lateAlert.level);
+    }).catch(() => {});
+  }
+  return false;
 }
 
 function resetRarity(dom) {
@@ -367,8 +421,10 @@ export function checkRarity(state, dom) {
     return;
   }
 
+  const initialHeaders = getAoHeaders();
+  const hasAoAuth = Boolean(initialHeaders['X-AO-Login-Token'] || initialHeaders['X-AO3-Cookies']);
   const speciesKey = taxonId || sp.latinName || sp.scientificName || sp.latin || '';
-  const key = `${speciesKey}::${siteId}::${dateStr}::${mode}`;
+  const key = `${speciesKey}::${siteId}::${dateStr}::${mode}::${hasAoAuth ? 'auth' : 'anon'}`;
   if (key === lastKey) return;
   lastKey = key;
   const seq = ++requestSeq;
@@ -377,8 +433,9 @@ export function checkRarity(state, dom) {
   if (debounceTimer) clearTimeout(debounceTimer);
 
   const cached = taxonId ? getCachedRarity(taxonId, siteId, dateStr, state) : null;
+  const hasCachedAlert = Boolean(cached && (cached.warning || cached.information));
 
-  if (cached && (cached.warning || cached.information)) {
+  if (hasCachedAlert) {
     displayRarityResult(dom, cached.warning, cached.information);
   }
 
@@ -386,18 +443,8 @@ export function checkRarity(state, dom) {
   // Mangler ferskt cacha ValidateSighting-svar, brukes Hordaland-reglene som offline-overstyring.
   if (mode === 'offline') {
     const hasFreshCache = Boolean(cached && !cached.isStale);
-    if (!hasFreshCache && String(state?.selectedSpeciesGroup || '8') === '8' && resolveHordalandSiteContext(state).inHordaland) {
-      const target = taxonId || sp;
-      const offlineAlert = getHordalandOfflineAlert(target, state, dateStr);
-      if (offlineAlert) {
-        showRarityBox(dom, offlineAlert.msg, offlineAlert.level);
-      } else {
-        loadHordalandRules().then((loaded) => {
-          if (!loaded || seq !== requestSeq || !isOfflineMode()) return;
-          const lateAlert = getHordalandOfflineAlert(target, state, dateStr);
-          if (lateAlert) showRarityBox(dom, lateAlert.msg, lateAlert.level);
-        }).catch(() => {});
-      }
+    if (!hasFreshCache) {
+      applyHordalandFallback(taxonId || sp, state, dom, dateStr, seq, { requireOffline: true });
     }
     return;
   }
@@ -405,6 +452,15 @@ export function checkRarity(state, dom) {
   // I hybrid-modus brukes lokal cache uten nettverkskall så lenge den er under 180 dager gammel.
   // I online-modus hentes alltid fersk informasjon fra server.
   if (mode === 'hybrid' && cached && !cached.isStale) {
+    return;
+  }
+
+  // Uinnlogga: aldri nettverkskall mot /api/ao-rarity, men vis lokal Hordaland-regel når fersk cache manglar.
+  if (!hasAoAuth) {
+    const hasFreshCache = Boolean(cached && !cached.isStale);
+    if (!hasFreshCache && !hasCachedAlert) {
+      applyHordalandFallback(taxonId || sp, state, dom, dateStr, seq, { requireOffline: false });
+    }
     return;
   }
 
@@ -428,14 +484,24 @@ export function checkRarity(state, dom) {
         const url = `/api/ao-rarity?taxonId=${encodeURIComponent(fetchTaxonId)}`
           + `&siteId=${encodeURIComponent(siteId)}&date=${encodeURIComponent(dateStr)}`;
         const resp = await fetch(url, { headers });
-        if (!resp.ok) return;
+        if (!resp.ok) {
+          if (seq === requestSeq && !hasCachedAlert) {
+            applyHordalandFallback(fetchTaxonId || sp, state, dom, dateStr, seq, { requireOffline: false });
+          }
+          return;
+        }
 
         const data = await resp.json();
-        if (!data || typeof data !== 'object') return;
+        if (!data || typeof data !== 'object') {
+          if (seq === requestSeq && !hasCachedAlert) {
+            applyHordalandFallback(fetchTaxonId || sp, state, dom, dateStr, seq, { requireOffline: false });
+          }
+          return;
+        }
 
         oppdaterAoTokensFraRespons(data);
 
-        // Husk svaret på telefonen for senere offline- og hybridbruk
+        // Husk svaret på telefonen for senere offline- og hybridbruk (også i Nyttårskryss-modus for «Tidlegare sende»)
         if ('warning' in data || 'information' in data || 'areas' in data) {
           setCachedRarity(fetchTaxonId, siteId, dateStr, data.areas || null, data.warning || null, data.information || null);
         }
@@ -444,9 +510,14 @@ export function checkRarity(state, dom) {
 
         if (data.warning || data.information || 'warning' in data || 'information' in data) {
           displayRarityResult(dom, data.warning || null, data.information || null);
+        } else if (!hasCachedAlert) {
+          applyHordalandFallback(fetchTaxonId || sp, state, dom, dateStr, seq, { requireOffline: false });
         }
       } catch (e) {
-        // Nettverksfeil e.l. - behold eventuelt cacha varsel på skjermen, stille no-op
+        // Nettverksfeil e.l. - behold eventuelt cacha varsel på skjermen, eller bruk lokal Hordaland-regel
+        if (seq === requestSeq && !hasCachedAlert) {
+          applyHordalandFallback(fetchTaxonId || sp, state, dom, dateStr, seq, { requireOffline: false });
+        }
       }
     });
   }, DEBOUNCE_MS);

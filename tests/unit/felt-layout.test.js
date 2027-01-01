@@ -5128,5 +5128,145 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       globalThis.requestAnimationFrame = origRaf;
     }
   });
+
+  it('plasserer sjeldenheitsvarsel og nyttårskryss-varsel flytande nedst i minikartet og skjuler kreditering medan varsel visast', async () => {
+    const dom = buildReportDom();
+    document.body.classList.add('layout-tommel', 'page-report');
+
+    // Legg inn #rarity-warning i skjemaet slik index.html/arter.html gjer
+    const rarityEl = document.createElement('div');
+    rarityEl.id = 'rarity-warning';
+    rarityEl.className = 'rarity-warning';
+    rarityEl.style.display = 'none';
+    document.querySelector('.section-observasjon').appendChild(rarityEl);
+    dom.rarityWarning = rarityEl;
+
+    initFeltLayout(
+      { observations: [], selectedSpecies: null, selectedSpeciesGroup: '8', groupLists: { activities: [] } },
+      dom,
+      { doCommit: vi.fn() }
+    );
+
+    const miniMapCard = document.getElementById('felt-mini-map-card');
+    const alertsWrap = document.getElementById('felt-mini-map-alerts');
+    expect(alertsWrap).toBeTruthy();
+    expect(alertsWrap.parentElement).toBe(miniMapCard);
+    expect(rarityEl.parentElement).toBe(alertsWrap);
+    expect(miniMapCard.classList.contains('has-floating-alert')).toBe(false);
+
+    // Simuler nyttårskryss-varsel innsett via rarityBox.parentNode.insertBefore (som nyttaar.js gjer)
+    const nyttaarEl = document.createElement('div');
+    nyttaarEl.id = 'nyttaar-species-alert';
+    nyttaarEl.className = 'nyttaar-species-alert';
+    nyttaarEl.style.display = 'flex';
+    rarityEl.parentNode.insertBefore(nyttaarEl, rarityEl.nextSibling);
+    expect(nyttaarEl.parentElement).toBe(alertsWrap);
+
+    await Promise.resolve();
+    expect(miniMapCard.classList.contains('has-floating-alert')).toBe(true);
+
+    // Når begge kriteria gir varsel i Nyttårskryss-modus, blir LRSK/NSKF undertrykt visuelt
+    // (utan å setja style.display='none', slik at obs.rarityWarning blir bevart)
+    document.body.classList.add('nyttaar-mode-active');
+    rarityEl.style.display = '';
+    await Promise.resolve();
+    expect(rarityEl.classList.contains('is-suppressed-by-nyttaar')).toBe(true);
+    expect(rarityEl.style.display).toBe('');
+
+    // Når Nyttårskryss-modus blir skrudd av, visast sjeldenheitsvarselet att
+    document.body.classList.remove('nyttaar-mode-active');
+    nyttaarEl.style.display = 'none';
+    document.dispatchEvent(new CustomEvent('kryss:nyttaar-mode-changed', { detail: { active: false } }));
+    await Promise.resolve();
+    expect(rarityEl.classList.contains('is-suppressed-by-nyttaar')).toBe(false);
+    expect(miniMapCard.classList.contains('has-floating-alert')).toBe(true);
+
+    // Skjul sjeldenheitsvarselet òg → has-floating-alert forsvinn
+    rarityEl.style.display = 'none';
+    await Promise.resolve();
+    expect(miniMapCard.classList.contains('has-floating-alert')).toBe(false);
+  });
+
+  it('lyftar kontrollknappane i minikartet berre med lik klaring (8 px) over varselboksen og komprimerer ved lite plass (spegla i venstrehandsmodus)', async () => {
+    const dom = buildReportDom();
+    document.body.classList.add('layout-tommel', 'page-report');
+
+    const rarityEl = document.createElement('div');
+    rarityEl.id = 'rarity-warning';
+    rarityEl.className = 'rarity-warning';
+    rarityEl.style.display = 'none';
+    document.querySelector('.section-observasjon').appendChild(rarityEl);
+    dom.rarityWarning = rarityEl;
+
+    initFeltLayout(
+      { observations: [], selectedSpecies: null, selectedSpeciesGroup: '8', groupLists: { activities: [] } },
+      dom,
+      { doCommit: vi.fn() }
+    );
+
+    const miniMapCard = document.getElementById('felt-mini-map-card');
+    const siteMapCard = document.getElementById('felt-location-map-card');
+    const controls = document.getElementById('felt-mini-map-controls');
+    const alertsWrap = document.getElementById('felt-mini-map-alerts');
+    const topRow = controls.querySelector('.felt-mini-map-top-row');
+
+    expect(topRow).toBeTruthy();
+    expect(Array.from(topRow.children).map((b) => b.id)).toEqual([
+      'felt-mini-map-layer',
+      'felt-mini-map-expand',
+    ]);
+
+    // Utan varsel: forankra nedst (8 px), ikkje kompakt når det er god plass
+    let mockMapH = 300;
+    let mockAlertsH = 0;
+    Object.defineProperty(miniMapCard, 'clientHeight', { configurable: true, get: () => mockMapH });
+    Object.defineProperty(alertsWrap, 'offsetHeight', { configurable: true, get: () => mockAlertsH });
+    window.dispatchEvent(new Event('resize'));
+    expect(controls.style.getPropertyValue('--felt-mini-map-controls-bottom')).toBe('8px');
+    expect(controls.classList.contains('is-compact')).toBe(false);
+    expect(siteMapCard.classList.contains('is-controls-compact')).toBe(false);
+
+    // Med 64 px høg varselboks og god høgd (300 px): lyft berre til 8 + 64 + 8 = 80 px (lik klaring over og under boks), ikkje kompakt
+    mockAlertsH = 64;
+    rarityEl.style.display = 'flex';
+    await Promise.resolve();
+    expect(controls.style.getPropertyValue('--felt-mini-map-controls-bottom')).toBe('80px');
+    expect(controls.classList.contains('is-compact')).toBe(false);
+
+    // Når høgda blir trongare (240 px med 64 px varselboks: 240 - 8 - 80 = 152 < 171) → kompakt, men framleis 80 px frå botn
+    mockMapH = 240;
+    window.dispatchEvent(new Event('resize'));
+    expect(controls.style.getPropertyValue('--felt-mini-map-controls-bottom')).toBe('80px');
+    expect(controls.classList.contains('is-compact')).toBe(true);
+    expect(siteMapCard.classList.contains('is-controls-compact')).toBe(true);
+
+    // Når varselet forsvinn og høgda er stor nok, fell knappane tilbake til 8 px frå botn og vanleg stabel
+    mockAlertsH = 0;
+    rarityEl.style.display = 'none';
+    await Promise.resolve();
+    expect(controls.style.getPropertyValue('--felt-mini-map-controls-bottom')).toBe('8px');
+    expect(controls.classList.contains('is-compact')).toBe(false);
+
+    // Låg minikarthøgd (160 px utan varsel) → kompakt
+    mockMapH = 160;
+    window.dispatchEvent(new Event('resize'));
+    expect(controls.classList.contains('is-compact')).toBe(true);
+
+    // Sjekk CSS-reglar: knappane nedst med CSS-variabel, kompakt topprad + spegling i venstrehandsmodus og flytande varsel nedst
+    const feltCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');
+    expect(feltCss).toMatch(
+      /body\.layout-tommel\.page-report\s+\.felt-mini-map-controls\s*\{[^}]*top:\s*auto;[^}]*bottom:\s*var\(--felt-mini-map-controls-bottom,\s*8px\);/s
+    );
+    expect(feltCss).toMatch(
+      /body\.layout-tommel\.page-report\s+\.felt-mini-map-controls\.is-compact\s+\.felt-mini-map-top-row\s*\{[^}]*flex-direction:\s*row;/s
+    );
+    expect(feltCss).toMatch(
+      /body\.layout-tommel\.page-report\[data-hand="left"\]\s+\.felt-mini-map-controls\.is-compact\s+\.felt-mini-map-top-row\s*\{[^}]*flex-direction:\s*row-reverse;/s
+    );
+    expect(feltCss).toMatch(
+      /body\.layout-tommel\.page-report\s+\.felt-mini-map-alerts\s*\{[^}]*position:\s*absolute;[^}]*bottom:\s*8px;/s
+    );
+  });
 });
+
 

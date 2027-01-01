@@ -488,6 +488,7 @@ export function updateNyttaarUI(data, now = null) {
     dismissPushCelebrationTicker();
     const alertBox = document.getElementById('nyttaar-species-alert');
     if (alertBox) alertBox.style.display = 'none';
+    syncRaritySuppressionByNyttaar(false);
     return;
   }
 
@@ -539,6 +540,7 @@ export function updateNyttaarUI(data, now = null) {
   if (!(data && data.active)) {
     const alertBox = document.getElementById('nyttaar-species-alert');
     if (alertBox) alertBox.style.display = 'none';
+    syncRaritySuppressionByNyttaar(false);
   }
 }
 
@@ -605,6 +607,25 @@ function ensureSpeciesAlertBox() {
 
   rarityBox.parentNode.insertBefore(box, rarityBox.nextSibling);
   return box;
+}
+
+function syncRaritySuppressionByNyttaar(forceActive = null) {
+  if (typeof document === 'undefined') return;
+  const rarityBox = document.getElementById('rarity-warning');
+  if (!rarityBox || !rarityBox.classList) return;
+  const alertBox = document.getElementById('nyttaar-species-alert');
+  const alertVisible = Boolean(
+    alertBox
+    && !alertBox.hidden
+    && alertBox.style.display !== 'none'
+  );
+  const nyttaarOn = forceActive !== null ? Boolean(forceActive) : isNyttaarModeActive();
+  const shouldSuppress = nyttaarOn && alertVisible && rarityBox.style.display !== 'none';
+  if (rarityBox.classList.contains('is-suppressed-by-nyttaar') !== shouldSuppress) {
+    rarityBox.classList.toggle('is-suppressed-by-nyttaar', shouldSuppress);
+    if (shouldSuppress) rarityBox.setAttribute('aria-hidden', 'true');
+    else rarityBox.removeAttribute('aria-hidden');
+  }
 }
 
 const KOMMUNE_TO_REGION = {
@@ -725,14 +746,19 @@ export function evaluateSpeciesEventType(selectedSpecies, userRegion) {
 
 export function updateSpeciesAlert(selectedSpecies) {
   const alertBox = ensureSpeciesAlertBox();
-  if (!alertBox) return;
+  if (!alertBox) {
+    syncRaritySuppressionByNyttaar(false);
+    return;
+  }
   if (!isNyttaarModeActive() || !statusData || !statusData.active || !selectedSpecies || !isBirdSpecies(selectedSpecies)) {
     alertBox.style.display = 'none';
+    syncRaritySuppressionByNyttaar(false);
     return;
   }
 
   if (isIndeterminateSpecies(selectedSpecies)) {
     alertBox.style.display = 'none';
+    syncRaritySuppressionByNyttaar(false);
     return;
   }
 
@@ -740,6 +766,7 @@ export function updateSpeciesAlert(selectedSpecies) {
   const evType = evaluateSpeciesEventType(selectedSpecies, userRegion);
   if (!evType) {
     alertBox.style.display = 'none';
+    syncRaritySuppressionByNyttaar(false);
     return;
   }
 
@@ -761,15 +788,16 @@ export function updateSpeciesAlert(selectedSpecies) {
     if (bodyEl) bodyEl.textContent = t('nyttaar.alert.confetti.body');
   }
   alertBox.style.display = 'flex';
+  syncRaritySuppressionByNyttaar(true);
 }
 
 export function onObservationCommitted(obs, state) {
-  if (!isNyttaarModeActive()) return;
-  if (!statusData || !statusData.active) return;
-  if (!obs || !obs.species) return;
-  if (!isBirdSpecies(obs.species, obs)) return;
-  if (isIndeterminateSpecies(obs.species)) return;
-  if (obs.notSpontaneous || obs.notRefound || obs.notFound) return;
+  if (!isNyttaarModeActive()) return false;
+  if (!statusData || !statusData.active) return false;
+  if (!obs || !obs.species) return false;
+  if (!isBirdSpecies(obs.species, obs)) return false;
+  if (isIndeterminateSpecies(obs.species)) return false;
+  if (obs.notSpontaneous || obs.notRefound || obs.notFound) return false;
 
   try {
     const userRegion = getSelectedRegion();
@@ -778,7 +806,7 @@ export function onObservationCommitted(obs, state) {
     const obsRegion = detectedRegion || userRegion;
 
     const evType = evaluateSpeciesEventType(obs.species, obsRegion);
-    if (!evType) return;
+    if (!evType) return false;
 
     const rawTaxonId = obs.species.taxonId || obs.species.id;
     const numId = rawTaxonId ? Number(rawTaxonId) : null;
@@ -789,7 +817,7 @@ export function onObservationCommitted(obs, state) {
     const spSci = String(obs.species.latin || obs.species.scientificName || obs.species.latinName || '').trim();
 
     const key = `${obsRegion}:${resolvedId || rawTaxonId || spNor.toLowerCase()}`;
-    if (hasCelebratedKey(key)) return;
+    if (hasCelebratedKey(key)) return false;
 
     markCelebratedKey(key);
 
@@ -832,8 +860,10 @@ export function onObservationCommitted(obs, state) {
       municipality: kommune,
       type: evType,
     }], obsRegion);
+    return true;
   } catch {
     // Feiring skal aldri hindra registrering
+    return false;
   }
 }
 

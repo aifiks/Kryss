@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.50.4] - 2027-01-01
+### Endra
+- **Varsel og knappar i minikartet:** Plasserte sjeldenheitsvarsel og nyttårskryss-varsel flytande nedst i minikartet så du slepp å rulla i registreringsskjemaet. Flytta kontrollknappane i minikartet opp, med kartlagknappen øvst inn mot senter ved sida av fullskjermknappen når det er trongt om plassen (spegla i venstrehandsmodus).
+
 ## [0.50.3] - 2026-12-31
 ### Retta
 - **Kartsynkronisering:** Fullskjermkartet opnar no alltid på same stad og zoom som minikartet, og minikartet sentrerer på same stad og zoom når du går tilbake frå fullskjermkartet.

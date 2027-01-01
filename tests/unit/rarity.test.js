@@ -164,3 +164,66 @@ it('beheld warning-nivå når art både er ekte gul-trekant-art og har «Funn sk
   expect(dom.rarityWarningBody.textContent).toContain('Krev LRSK-dokumentasjon');
   expect(dom.rarityWarningBody.textContent).toContain('Funn skjermes');
 });
+
+it('viser lokalt Hordaland-varsel utan /api/ao-rarity-kall når brukaren er uinnlogga i hybrid/online-modus', async () => {
+  localStorage.removeItem('ao_tokens');
+  localStorage.setItem('network_mode_v1', 'hybrid');
+  const { setHordalandRulesForTest } = await import('../../public/js/hordaland-rules.js');
+  setHordalandRulesForTest({
+    '4476': {
+      name: 'rødtoppfuglekonge',
+      sci: 'Regulus ignicapilla',
+      rules: [{ state: 'Meget sjelden (11-100)', warning: '30', committee: 'LRSK', evidence: 'Beskrivelse' }],
+    },
+  });
+  const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+  rarity.checkRarity({
+    selectedSpeciesGroup: '8',
+    selectedSpecies: { taxonId: 4476, taxonName: 'Rødtoppfuglekonge' },
+    currentPlaceId: 7209,
+    currentPlaceCoords: { lat: 59.79, lon: 5.18, municipality: 'Bømlo', county: 'Vestland' },
+    observations: [],
+  }, dom);
+  await vi.advanceTimersByTimeAsync(500);
+
+  expect(fetchSpy).not.toHaveBeenCalled();
+  expect(dom.rarityWarning.style.display).toBe('');
+  expect(dom.rarityWarning.classList.contains('is-suppressed-by-nyttaar')).toBe(false);
+  expect(dom.rarityWarningHeader.textContent).toContain('LRSK');
+  setHordalandRulesForTest(null);
+});
+
+it('undertrykkjer LRSK/NSKF visuelt når nyttårskryss-varsel er aktivt, men lagrar cache og beheld innhald', async () => {
+  document.body.classList.add('nyttaar-mode-active');
+  const nyttaarAlert = document.createElement('div');
+  nyttaarAlert.id = 'nyttaar-species-alert';
+  nyttaarAlert.style.display = 'flex';
+  document.body.appendChild(nyttaarAlert);
+
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      warning: { Header: 'Meget sjelden', Body: 'LRSK · Beskrivelse' },
+      areas: 'Hordaland',
+    }),
+  });
+
+  rarity.checkRarity(state(4476), dom);
+  await vi.advanceTimersByTimeAsync(500);
+
+  // Cache er lagra for «Tidlegare sende», og style.display + tekst står att for obs.rarityWarning
+  expect(rarity.getCachedRarity(4476, 200, date)?.warning?.Header).toBe('Meget sjelden');
+  expect(dom.rarityWarning.style.display).toBe('');
+  expect(dom.rarityWarningHeader.textContent).toBe('Meget sjelden');
+  expect(dom.rarityWarning.classList.contains('is-suppressed-by-nyttaar')).toBe(true);
+
+  // Når nyttårskryss-modus blir skrudd av, blir undertrykkinga fjerna
+  document.body.classList.remove('nyttaar-mode-active');
+  nyttaarAlert.style.display = 'none';
+  rarity.syncRaritySuppressionForNyttaar(dom.rarityWarning);
+  expect(dom.rarityWarning.classList.contains('is-suppressed-by-nyttaar')).toBe(false);
+
+  nyttaarAlert.remove();
+});
+

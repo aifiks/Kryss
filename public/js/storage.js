@@ -1609,6 +1609,12 @@ export function saveCurrentPlace(placeName, placeId = null, placeCoords = null, 
       if (typeof placeCoords.isSuper === 'boolean') {
         coords.isSuper = placeCoords.isSuper;
       }
+      if (typeof placeCoords.municipality === 'string' && placeCoords.municipality.trim()) {
+        coords.municipality = placeCoords.municipality.trim();
+      }
+      if (typeof placeCoords.county === 'string' && placeCoords.county.trim()) {
+        coords.county = placeCoords.county.trim();
+      }
       payload.coords = coords;
     }
     window.localStorage.setItem(CURRENT_PLACE_KEY, JSON.stringify(payload));
@@ -1698,6 +1704,12 @@ function parseStoredPlacePayload(parsed, { forcePrivate = false } = {}) {
       ...(typeof isMine === 'boolean' ? { isMine } : {}),
       ...(typeof isPrivate === 'boolean' ? { isPrivate } : {}),
       ...(typeof parsed.coords.isSuper === 'boolean' ? { isSuper: parsed.coords.isSuper } : {}),
+      ...(typeof parsed.coords.municipality === 'string' && parsed.coords.municipality.trim()
+        ? { municipality: parsed.coords.municipality.trim() }
+        : {}),
+      ...(typeof parsed.coords.county === 'string' && parsed.coords.county.trim()
+        ? { county: parsed.coords.county.trim() }
+        : {}),
     };
   }
   return res;

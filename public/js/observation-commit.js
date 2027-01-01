@@ -428,14 +428,15 @@ export function commitObservation(state, dom, callbacks) {
   callbacks.updateSectionStates();
 
   const etterLagring = utkastSignatur(state, dom);
-  if (obs.rarityWarning) {
-    try { celebrateRareFind(artNavnToast || obs.species.taxonName); } catch { /* Feiring er kosmetisk. */ }
-  }
+  let celebratedByNyttaar = false;
   try {
     if (typeof window !== 'undefined' && window.nyttaar && typeof window.nyttaar.onObservationCommitted === 'function') {
-      window.nyttaar.onObservationCommitted(obs, state);
+      celebratedByNyttaar = Boolean(window.nyttaar.onObservationCommitted(obs, state));
     }
   } catch { /* Feiring skal aldri hindra registrering. */ }
+  if (obs.rarityWarning && !celebratedByNyttaar) {
+    try { celebrateRareFind(artNavnToast || obs.species.taxonName); } catch { /* Feiring er kosmetisk. */ }
+  }
   showToast(t(erEnkeltPrivat ? 'registration.added_solo' : 'registration.added', {
     count: count == null ? '' : `${count} `,
     art: artNavnToast,
