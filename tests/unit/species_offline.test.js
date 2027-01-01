@@ -641,10 +641,10 @@ describe('enrichAoSpeciesResults', () => {
 
     const { sokArter } = await import('../../public/js/species-search.js');
 
-    // Art på Norgeslista 2025 skal gi treff lokalt
-    const treff = await sokArter('portugiserlire', { speciesGroup: '8', userLanguage: 'nn' });
+    // Art på AO-godkjend Norgesliste skal gi treff lokalt
+    const treff = await sokArter('storlire', { speciesGroup: '8', userLanguage: 'nn' });
     expect(treff.source).toBe('offline');
-    expect(treff.results.some((r) => r.scientificName === 'Calonectris borealis')).toBe(true);
+    expect(treff.results.some((r) => r.scientificName === 'Ardenna gravis')).toBe(true);
 
     // Artar utanfor Norgeslista (cettisanger, miltbregne, kastanjekronesanger) skal gi tomt utan /api/species-kall
     for (const term of ['cettisanger', 'Cettia', 'miltbregne', 'kastanjekronesanger']) {

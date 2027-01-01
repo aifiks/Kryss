@@ -23,7 +23,7 @@ import { loadObservations, saveObservations, loadAoSearchRadius, saveAoSearchRad
 import { setStatus, setLocationStatus, showToast, showOfflineNotAvailableDialog, showNoticeDialog, showConfirmDialog, showChoiceDialog, initAndroidExitConfirm, haversine, MODE_SPLASH_DURATION_MS } from './ui.js';
 import { tilpassHeader } from './header-plass.js';
 import { t, applyTranslations } from './i18n.js';
-import { DEFAULT_MAP_CENTER, setAoSiteSuggestions, initLocation, openMap, openMapPage, updateCreateSiteBtnVisibility, initCreateSite } from './location.js';
+import { DEFAULT_MAP_CENTER, setAoSiteSuggestions, initLocation, openMap, openMapPage, updateCreateSiteBtnVisibility, initCreateSite, velgNaermesteLokalitet } from './location.js';
 // Versjonert import: observations.js sitt eget innhold (ikke bare hvilke
 // eksporter den har) endret seg vesentlig i dag (speciesDisplayName-bruk i
 // ③-lista og slett-toasten). En stale cachet kopi av selve FILEN - ikke bare
@@ -1967,6 +1967,24 @@ function setupEventListeners() {
     locPinnedMapBtn.addEventListener('click', apneKartForAktivPlass);
   }
 
+  const locPinnedNaermesteBtn = document.getElementById('loc-pinned-naermeste-btn');
+  if (locPinnedNaermesteBtn) {
+    locPinnedNaermesteBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (locPinnedNaermesteBtn.disabled) return;
+      locPinnedNaermesteBtn.disabled = true;
+      try {
+        await velgNaermesteLokalitet({
+          appState,
+          settLokalitet: makeSetCurrentPlaceAndUpdate(),
+          onlyPrivate: String(appState.selectedSpeciesGroup || '8') !== '8',
+        });
+      } finally {
+        locPinnedNaermesteBtn.disabled = false;
+      }
+    });
+  }
+
   if (dom.aoSizeInput) {
     const aoSizeValueEl = document.getElementById('ao-size-value');
     const renderRadiusValue = (v) => {
@@ -3325,6 +3343,20 @@ window.addEventListener('DOMContentLoaded', () => {
   };
 
   initOnboardingTour({ autoStart: true, adapter: tourAdapter });
+
+  // /?lokasjon=naermeste vel næraste lokalitet med ein gong (t.d. frå snarveg)
+  try {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('lokasjon') === 'naermeste') {
+      url.searchParams.delete('lokasjon');
+      history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+      velgNaermesteLokalitet({
+        appState,
+        settLokalitet: makeSetCurrentPlaceAndUpdate(),
+        onlyPrivate: String(appState.selectedSpeciesGroup || '8') !== '8',
+      });
+    }
+  } catch { /* Ignorer ugyldig URL */ }
 
   // Hvis appen starter i Offline- eller Hybrid-modus, forhåndslast lagrede lokaliteter fra IndexedDB
   if (isOfflineMode() || isHybridMode()) {

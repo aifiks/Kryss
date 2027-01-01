@@ -1027,7 +1027,9 @@
         </div>
         <p><strong>Polygoner, sirkler og klynger:</strong> Fargede omriss er områdelokaliteter (f.eks. innsjøer), stiplede sirkler viser lokalitetens radius/nøyaktighet, og nummererte sirkler samler flere lokaliteter når du zoomer ut. Trykk på et punkt eller område for å velge lokaliteten. Din egen GPS-posisjon vises som en blå prikk.</p>
 
-        <p><strong>Kartlag og kontroller:</strong> Til høyre på minikartet (speiles i venstrehåndsmodus) kan du bytte mellom OpenStreetMap, Kartverket Topo og Kartverket Gråtone, åpne fullskjermkart, hoppe mellom GPS-posisjon («Min posisjon») og valgt lokalitet, og zoome (+/−).</p>
+        <p><strong>Kartlag og kontroller:</strong> Til høyre på minikartet (speiles i venstrehåndsmodus) kan du bytte mellom OpenStreetMap, Kartverket Topo, Kartverket Gråtone og <strong>Satellitt</strong> (krever nett, bytter automatisk til Topo i offline-modus), åpne fullskjermkart, hoppe mellom GPS-posisjon («Min posisjon») og valgt lokalitet, og zoome (+/−). De samme fire kartlagene finnes også i kartvelgeren nederst til venstre på fullskjermkartet.</p>
+
+        <p><strong>Velg nærmeste lokasjon med ett trykk:</strong> Trykk på sikte-knappen (<strong>⌖</strong>) ved siden av lokalitetsnavnet øverst på minikartet (og ved siden av kartknappen i vanlig visning) for å velge nærmeste lokalitet automatisk. Navnet og avstanden vises tydelig et øyeblikk. For andre artsgrupper enn 🦉Fugler velges automatisk nærmeste private lokalitet, og knappen virker også offline med nedlastede lokaliteter.</p>
 
         <p><strong>Panorer for å se andre steder:</strong> Dra kartet dit du vil, så hentes lokalitetene for det nye området automatisk – med samme søkeradius som du allerede har valgt.</p>
 
@@ -1100,7 +1102,7 @@
 
         <h3>Tommeltastatur og talesøk</h3>
         <p>Når du trykker i artsfeltet, åpnes det innebygde norske tommeltastaturet nederst (med Æ, Ø, Å). I verktøylinja øverst på tastaturet kan du dra i håndtaket oppe til venstre for å justere fasong og størrelse, bruke <strong>B −/+</strong> (bredde) og <strong>H −/+</strong> (høyde), eller bytte til vanlig systemtastatur med tastaturknappen. Trykk <strong>Lukk</strong>, <strong>Neste/Lukk</strong> (eller <strong>⌄</strong> ved søkefeltet) for å lukke det. Tommeltastaturet kan også slås av i innstillingene.</p>
-        <p>Artssøket gir treff fra <strong>første bokstav</strong>, og lista vises rett over søkefeltet med de vanligste artene (flest rapporteringer på AO) nederst, nærmest tommelen, og sjeldnere arter lenger opp.</p>
+        <p>Artssøket gir treff fra <strong>første bokstav</strong>, og lista vises rett over søkefeltet med de vanligste artene (flest rapporteringer på AO) nederst, nærmest tommelen, og sjeldnere arter lenger opp. Fuglelista følger Artsobservasjoner, slik at du bare kan velge arter og underarter som AO tar imot, og underarter sendes med navnet AO godtar.</p>
         <p>Trykker du på <strong><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></strong> i søkefeltet (eller <strong>Snakk</strong> i bunnmenyen), kan du snakke inn artsnavn – gjenkjenningen kjører lokalt på enheten og virker også uten mobildekning.</p>
 
         <h3>Antall</h3>
@@ -1181,7 +1183,7 @@
         <p>Trykk på <strong>Detaljer</strong>-boksen til venstre for antall for å åpne «Flere detaljer» <em>før</em> du registrerer. Når du fyller ut et eller flere felt, farges de tilhørende ikonene og et tallmerke viser hvor mange detaljer som er satt på neste registrering. Her finner du:</p>
         <ul>
           <li><strong>Kommentar (synlig for alle)</strong></li>
-          <li><strong>Avkryssinger:</strong> <strong>Usikker artsbestemming</strong>, <strong>Ikke spontan</strong> (<code>AO2</code>), <strong>Interessant kommentar</strong> (<code>AO2</code>), <strong>Ikke gjenfunnet</strong>, <strong>Ikke funnet</strong> og <strong>Andrehåndsopplysning (ikke observert av deg selv)</strong> (<code>AO2</code>)</li>
+          <li><strong>Avkryssinger:</strong> <strong>Usikker artsbestemming</strong>, <strong>Ikke spontan</strong> (<code>AO2</code>), <strong>Interessant kommentar</strong> (<code>AO2</code>), <strong>Ikke gjenfunnet</strong>, <strong>Ikke funnet</strong> og <strong>Andrehåndsopplysning (ikke observert av deg selv)</strong> (sendes direkte via AO3 uten deg som observatør)</li>
           <li><strong>Skjul funn til dato</strong> (datovelger, <code>dd.mm.åååå</code>)</li>
           <li><strong>Privat kommentar (kun synlig for deg selv)</strong> (<code>AO2</code> bare hvis du bruker både offentlig og privat kommentar samtidig)</li>
           <li><strong>Prosjekt</strong> (<strong>Søk etter AO-prosjekt</strong>) – i motsetning til de andre feltene <strong>huskes prosjektet til neste funn</strong></li>
@@ -1195,7 +1197,8 @@
         <h2 id="sende">📤 Sende til Artsobservasjoner</h2>
 
         <h3>Direkte publisering (enklest)</h3>
-        <p>Logg inn med AO-brukeren din under <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → AO-konto</strong>, så kan du publisere observasjonene med én knapp – uten å kopiere CSV manuelt. Appen håndterer innlogging og verifisering automatisk. Under innsendingsknappen kan du hake av <strong>Tøm listen automatisk ved vellykket sending</strong>, eller tømme manuelt med <strong>Tøm liste</strong>. Ligger det funn til gjennomgang hos AO fra før, får du beskjed om at disse ikke publiseres herfra.</p>
+        <p>Logg inn med AO-brukeren din under <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → AO-konto</strong>, så kan du publisere observasjonene med én knapp – uten å kopiere CSV manuelt. Appen håndterer innlogging og verifisering automatisk. Under innsendingsknappen kan du hake av <strong>Tøm listen automatisk ved vellykket sending</strong>, eller tømme manuelt med <strong>Tøm liste</strong>. Vil du unngå å sende ved et uhell, kan du slå på <strong>Spør før sending til AO</strong> i Innstillinger – da ser du hvor mange arter og observasjoner du er i ferd med å sende, og må trykke <strong>Bekreft</strong>.</p>
+        <p>Dersom Artsobservasjoner holder tilbake ett eller flere funn (eller ikke publiserer alt), får du en tydelig beskjed som viser hvilket funn det gjelder og hvorfor. Funnene som ble publisert får <strong>✓</strong> i lista, slik at du ikke sender dem på nytt. Ligger det funn til gjennomgang hos AO fra før, får du beskjed om at disse ikke publiseres herfra.</p>
 
         <h3>Manuell CSV-import</h3>
         <p>Hvis du ikke bruker direkte publisering, kan du kopiere CSV-en og lime inn i AO:</p>
@@ -1314,6 +1317,7 @@
         <h2 id="profil"><svg class="ic-inline" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg> AO-konto (Profil)</h2>
         <p>Åpne innloggingssiden via <strong>Logg inn</strong> (eller initialsirkelen) øverst, eller under <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → AO-konto</strong> i bunnmenyen.</p>
         <p>Bruk helst <strong>e-postadressen</strong> til AO-kontoen din for å publisere direkte via AO3 som standard (AO2 brukes automatisk ved behov). <strong>Passordet lagres aldri</strong> – verken på serveren eller i nettleseren. Kun brukernavn og innloggingssesjon (tokens) blir liggende lokalt på enheten din. Trykk <strong>🚪 Fjern innlogging fra denne enheten</strong> for å slette lagret brukernavn og den aktive sesjonen (vises bare når du er innlogget).</p>
+        <p>Får du ikke logget inn? Dersom Artsobservasjoner avviser innloggingen, vises en hjelpeboks rett under feilmeldingen – med tips (bl.a. øyet i passordfeltet) og snarveier til <strong>Glemt passord?</strong> og <strong>Opprett gratis konto</strong> hos Artsobservasjoner.</p>
 
         <h2 id="artsobservasjoner">📨 Artsobservasjoner – meldinger, lokaliteter og artslister</h2>
         <p>Åpne <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → Artsobservasjoner</strong> (eller trykk <strong>✉️</strong> øverst) for å samle det du ellers må inn på AO for å sjekke:</p>
@@ -1337,6 +1341,7 @@
           <li><strong>Lagring / Offline-data</strong> – se hvor mye lagringsplass som brukes i MB (fordelt på kartfliser og lokaliteter), trykk <strong>Synkroniser offline-områder</strong> eller <strong>Slett offline-data</strong>.</li>
           <li><strong>Aktivitets- og livsstadium-hurtigknapper</strong> – lenker til egne sider for å tilpasse knappene (<strong>Åpne aktivitets-hurtigknapper →</strong> og <strong>Livsstadium (karplanter) →</strong>).</li>
           <li><strong>Tving offline arts-søk</strong> – bruk alltid den lokale artslista.</li>
+          <li><strong>Spør før sending til AO</strong> – viser en bekreftelsesdialog med antall arter og observasjoner før sending, slik at du unngår å sende ved et uhell (av som standard).</li>
           <li><strong>Rund klokkeslett til nærmeste 5 minutter</strong> – gjelder bare feltmodus (av som standard).</li>
           <li><strong>Tillat ukjent antall</strong> (<code>AO2</code>) – lar antall-feltet stå tomt (av som standard).</li>
           <li><strong>Sikkerhetskopi av observasjoner</strong> – last ned observasjoner som JSON-fil (<strong>Last ned sikkerhetskopi</strong>), eventuelt <strong>Last ned innhentet liste</strong> når en slik finnes, og gjenopprett med <strong>Gjenopprett fra fil</strong>.</li>
@@ -1522,7 +1527,9 @@
         </div>
         <p><strong>Polygon, sirklar og klynger:</strong> Farga omriss er områdelokalitetar (t.d. innsjøar), stipla sirklar viser radius/nøyaktigheit for lokaliteten, og nummererte sirklar samlar fleire lokalitetar når du zoomar ut. Trykk på eit punkt eller område for å velja lokaliteten. Di eiga GPS-plassering vert vist som ein blå prikk.</p>
 
-        <p><strong>Kartlag og kontrollar:</strong> Til høgre på minikartet (speglast i venstrehandsmodus) kan du byta mellom OpenStreetMap, Kartverket Topo og Kartverket Gråtone, opna fullskjermkart, hoppa mellom GPS-posisjon («Min posisjon») og vald lokalitet, og zooma (+/−).</p>
+        <p><strong>Kartlag og kontrollar:</strong> Til høgre på minikartet (speglast i venstrehandsmodus) kan du byta mellom OpenStreetMap, Kartverket Topo, Kartverket Gråtone og <strong>Satellitt</strong> (krev nett, byter automatisk til Topo i offline-modus), opna fullskjermkart, hoppa mellom GPS-posisjon («Min posisjon») og vald lokalitet, og zooma (+/−). Dei same fire kartlaga finst òg i kartveljaren nedst til venstre på fullskjermkartet.</p>
+
+        <p><strong>Vel næraste lokalitet med eitt trykk:</strong> Trykk på sikte-knappen (<strong>⌖</strong>) ved sida av lokalitetsnamnet øvst på minikartet (og ved sida av kartknappen i vanleg vising) for å velja næraste lokalitet automatisk. Namnet og avstanden vert viste tydeleg ei kort stund. For andre artsgrupper enn 🦉Fuglar vert automatisk næraste private lokalitet vald, og knappen verkar òg offline med nedlasta lokalitetar.</p>
 
         <p><strong>Panorer for å sjå andre stader:</strong> Dra kartet dit du vil, så vert lokalitetane for det nye området automatisk henta – med same søkjeradius som du alt har valt.</p>
 
@@ -1595,7 +1602,7 @@
 
         <h3>Tommeltastatur og talesøk</h3>
         <p>Når du trykkjer i artsfeltet, opnar det innebygde norske tommeltastaturet nedst (med Æ, Ø, Å). I verktøylinja øvst på tastaturet kan du dra i handtaket oppe til venstre for å justera fasong og storleik, bruka <strong>B −/+</strong> (breidde) og <strong>H −/+</strong> (høgde), eller byta til vanleg systemtastatur med tastaturknappen. Trykk <strong>Lat att</strong>, <strong>Neste/Lat att</strong> (eller <strong>⌄</strong> ved søkjefeltet) for å lukka det. Tommeltastaturet kan òg slåast av i innstillingane.</p>
-        <p>Artssøket gjev treff frå <strong>første bokstav</strong>, og lista vert vist rett over søkjefeltet med dei vanlegaste artane (flest rapporteringar på AO) nedst, nærast tommelen, og sjeldnare artar lenger opp.</p>
+        <p>Artssøket gjev treff frå <strong>første bokstav</strong>, og lista vert vist rett over søkjefeltet med dei vanlegaste artane (flest rapporteringar på AO) nedst, nærast tommelen, og sjeldnare artar lenger opp. Fuglelista følgjer Artsobservasjoner, slik at du berre kan velja artar og underartar som AO tek imot, og underartar vert sende med namnet AO godtek.</p>
         <p>Trykkjer du på <strong><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></strong> i søkjefeltet (eller <strong>Snakk</strong> i botnmenyen), kan du snakka inn artsnamn – attkjenninga køyrer lokalt på eininga og verkar òg utan mobildekning.</p>
 
         <h3>Antal</h3>
@@ -1676,7 +1683,7 @@
         <p>Trykk på <strong>Detaljar</strong>-boksen til venstre for antal for å opna «Fleire detaljar» <em>før</em> du registrerer. Når du fyller ut eitt eller fleire felt, vert dei tilhøyrande ikona farga og eit teljemerke viser kor mange detaljar som er sette på neste registrering. Her finn du:</p>
         <ul>
           <li><strong>Kommentar (synleg for alle)</strong></li>
-          <li><strong>Avkryssingar:</strong> <strong>Usikker artsbestemming</strong>, <strong>Ikkje spontan</strong> (<code>AO2</code>), <strong>Interessant kommentar</strong> (<code>AO2</code>), <strong>Ikkje attfunne</strong>, <strong>Ikkje funne</strong> og <strong>Andrehandsopplysning (ikkje observert av deg sjølv)</strong> (<code>AO2</code>)</li>
+          <li><strong>Avkryssingar:</strong> <strong>Usikker artsbestemming</strong>, <strong>Ikkje spontan</strong> (<code>AO2</code>), <strong>Interessant kommentar</strong> (<code>AO2</code>), <strong>Ikkje attfunne</strong>, <strong>Ikkje funne</strong> og <strong>Andrehandsopplysning (ikkje observert av deg sjølv)</strong> (vert send direkte via AO3 utan deg som observatør)</li>
           <li><strong>Skjul funn til dato</strong> (datoveljar, <code>dd.mm.åååå</code>)</li>
           <li><strong>Privat kommentar (berre synleg for deg sjølv)</strong> (<code>AO2</code> berre om du brukar både offentleg og privat kommentar samstundes)</li>
           <li><strong>Prosjekt</strong> (<strong>Søk etter AO-prosjekt</strong>) – i motsetning til dei andre felta <strong>vert prosjektet hugsa til neste funn</strong></li>
@@ -1690,7 +1697,8 @@
         <h2 id="sende">📤 Senda til Artsobservasjoner</h2>
 
         <h3>Direkte publisering (enklast)</h3>
-        <p>Logg inn med AO-brukaren din under <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → AO-konto</strong>, så kan du publisera observasjonane med éin knapp – utan å kopiera CSV manuelt. Appen handterer innlogging og verifisering automatisk. Under innsendingsknappen kan du haka av <strong>Tøm lista automatisk ved vellukka sending</strong>, eller tøma manuelt med <strong>Tøm liste</strong>. Ligg det funn til gjennomgang hjå AO frå før, får du beskjed om at desse ikkje vert publiserte herifrå.</p>
+        <p>Logg inn med AO-brukaren din under <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → AO-konto</strong>, så kan du publisera observasjonane med éin knapp – utan å kopiera CSV manuelt. Appen handterer innlogging og verifisering automatisk. Under innsendingsknappen kan du haka av <strong>Tøm lista automatisk ved vellukka sending</strong>, eller tøma manuelt med <strong>Tøm liste</strong>. Vil du unngå å senda ved eit uhell, kan du slå på <strong>Spør før sending til AO</strong> i Innstillingar – då ser du kor mange artar og observasjonar du er i ferd med å senda, og må trykkja <strong>Stadfest</strong>.</p>
+        <p>Dersom Artsobservasjoner held tilbake eitt eller fleire funn (eller ikkje publiserer alt), får du ei tydeleg melding som viser kva funn det gjeld og kvifor. Funna som vart publiserte får <strong>✓</strong> i lista, slik at du ikkje sender dei på nytt. Ligg det funn til gjennomgang hjå AO frå før, får du beskjed om at desse ikkje vert publiserte herifrå.</p>
 
         <h3>Manuell CSV-import</h3>
         <p>Om du ikkje brukar direkte publisering, kan du kopiera CSV-en og lima inn i AO:</p>
@@ -1809,6 +1817,7 @@
         <h2 id="profil"><svg class="ic-inline" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg> AO-konto (Profil)</h2>
         <p>Opna innloggingssida via <strong>Logg inn</strong> (eller initialsirkelen) øvst, eller under <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → AO-konto</strong> i botnmenyen.</p>
         <p>Bruk helst <strong>e-postadressa</strong> til AO-kontoen din for å publisera direkte via AO3 som standard (AO2 blir brukt automatisk ved behov). <strong>Passordet vert aldri lagra</strong> – verken på serveren eller i nettlesaren. Berre brukarnamn og innloggingssesjon (tokens) vert liggjande lokalt på eininga di. Trykk <strong>🚪 Fjern innlogging frå denne eininga</strong> for å sletta lagra brukarnamn og den aktive sesjonen (vert berre vist når du er innlogga).</p>
+        <p>Får du ikkje logga inn? Dersom Artsobservasjoner avviser innlogginga, vert det vist ein hjelpeboks rett under feilmeldinga – med tips (bl.a. auget i passordfeltet) og snarvegar til <strong>Gløymt passord?</strong> og <strong>Opprett gratis konto</strong> hjå Artsobservasjoner.</p>
 
         <h2 id="artsobservasjoner">📨 Artsobservasjoner – meldingar, lokalitetar og artslister</h2>
         <p>Opna <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Meny → Artsobservasjoner</strong> (eller trykk <strong>✉️</strong> øvst) for å samla det du elles må inn på AO for å sjekka:</p>
@@ -1832,6 +1841,7 @@
           <li><strong>Lagring / Offline-data</strong> – sjå kor mykje lagringsplass som vert brukt i MB (fordelt på kartfliser og lokalitetar), trykk <strong>Synkroniser offline-område</strong> eller <strong>Slett offline-data</strong>.</li>
           <li><strong>Aktivitets- og livsstadium-snøggknappar</strong> – lenkjer til eigne sider for å tilpassa knappane (<strong>Opna aktivitets-snøggknappar →</strong> og <strong>Livsstadium (karplantar) →</strong>).</li>
           <li><strong>Tving offline artssøk</strong> – bruk alltid den lokale artslista.</li>
+          <li><strong>Spør før sending til AO</strong> – viser ei stadfestingsrute med tal på artar og observasjonar før sending, slik at du unngår å senda ved eit uhell (av som standard).</li>
           <li><strong>Rund klokkeslett til næraste 5 minutt</strong> – gjeld berre feltmodus (av som standard).</li>
           <li><strong>Tillat ukjent antal</strong> (<code>AO2</code>) – lèt antalsfeltet stå tomt (av som standard).</li>
           <li><strong>Tryggingskopi av observasjonar</strong> – last ned observasjonar som JSON-fil (<strong>Last ned tryggingskopi</strong>), eventuelt <strong>Last ned innhenta liste</strong> når ei slik finst, og gjenopprett med <strong>Gjenopprett frå fil</strong>.</li>
@@ -2013,7 +2023,9 @@
         </div>
         <p><strong>Polygons, circles and clusters:</strong> Coloured outlines are area sites (e.g. lakes), dashed circles show the site’s radius/accuracy, and numbered circles cluster nearby sites when you zoom out. Tap a point or area to select the site. Your own GPS position appears as a blue dot.</p>
 
-        <p><strong>Map layers and controls:</strong> On the right side of the mini-map (mirrored in left-handed mode) you can switch between OpenStreetMap, Kartverket Topo and Kartverket Greyscale, open the full-screen map, jump between your GPS position (“My location”) and the selected site, and zoom (+/−).</p>
+        <p><strong>Map layers and controls:</strong> On the right side of the mini-map (mirrored in left-handed mode) you can switch between OpenStreetMap, Kartverket Topo, Kartverket Greyscale and <strong>Satellite</strong> (requires internet, automatically switches to Topo in offline mode), open the full-screen map, jump between your GPS position (“My location”) and the selected site, and zoom (+/−). The same four layers are also available in the layer switcher in the bottom left corner of the full-screen map.</p>
+
+        <p><strong>Select the nearest site with one tap:</strong> Tap the crosshair button (<strong>⌖</strong>) next to the site name at the top of the mini-map (and next to the map button in classic view) to pick the nearest site automatically. The name and distance are displayed clearly for a moment. For species groups other than birds, the nearest private site is picked automatically, and the button also works offline using downloaded sites.</p>
 
         <p><strong>Pan to browse elsewhere:</strong> Drag the map wherever you want and sites for the new area load automatically – using the search radius you already chose.</p>
 
@@ -2086,7 +2098,7 @@
 
         <h3>Thumb keyboard and voice search</h3>
         <p>When you tap the species field, the built-in Norwegian thumb keyboard opens at the bottom (including Æ, Ø, Å). In the toolbar along the top of the keyboard you can drag the handle at top left to adjust shape and size, use <strong>B −/+</strong> (width) and <strong>H −/+</strong> (height), or switch to your regular system keyboard with the keyboard button. Tap <strong>Close</strong>, <strong>Next/Close</strong> (or <strong>⌄</strong> next to the search field) to close it. The thumb keyboard can also be disabled in settings.</p>
-        <p>Species search matches from the <strong>first letter</strong>, showing results just above the search field with the most common species (most reports on AO) at the bottom closest to your thumb, and rarer species further up.</p>
+        <p>Species search matches from the <strong>first letter</strong>, showing results just above the search field with the most common species (most reports on AO) at the bottom closest to your thumb, and rarer species further up. The bird list follows Artsobservasjoner, so you can only select species and subspecies accepted by AO, and subspecies are submitted with the name AO accepts.</p>
         <p>Tap <strong><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg></strong> in the search field (or <strong>Speak</strong> in the bottom bar) to dictate a species name – recognition runs locally on your device and works even without mobile coverage.</p>
 
         <h3>Count</h3>
@@ -2167,7 +2179,7 @@
         <p>Tap the <strong>Details</strong> box left of the count to open “More details” <em>before</em> you record. When one or more fields are filled in, the matching icons light up and a badge shows how many details apply to the next observation. Available fields:</p>
         <ul>
           <li><strong>Comment (visible to everyone)</strong></li>
-          <li><strong>Checkboxes:</strong> <strong>Uncertain identification</strong>, <strong>Not spontaneous</strong> (<code>AO2</code>), <strong>Interesting comment</strong> (<code>AO2</code>), <strong>Not refound</strong>, <strong>Not found</strong> and <strong>Second-hand information (not observed by you)</strong> (<code>AO2</code>)</li>
+          <li><strong>Checkboxes:</strong> <strong>Uncertain identification</strong>, <strong>Not spontaneous</strong> (<code>AO2</code>), <strong>Interesting comment</strong> (<code>AO2</code>), <strong>Not refound</strong>, <strong>Not found</strong> and <strong>Second-hand information (not observed by you)</strong> (submitted directly via AO3 without you as observer)</li>
           <li><strong>Hide sighting until date</strong> (date picker, <code>dd.mm.yyyy</code>)</li>
           <li><strong>Private comment (visible only to you)</strong> (<code>AO2</code> only when using both public and private comments at the same time)</li>
           <li><strong>Project</strong> (<strong>Search AO project</strong>) – unlike the other fields, <strong>the selected project is remembered for the next sighting</strong></li>
@@ -2181,7 +2193,8 @@
         <h2 id="sende">📤 Submitting to Artsobservasjoner</h2>
 
         <h3>Direct publishing (easiest)</h3>
-        <p>Sign in with your AO account under <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Menu → AO account</strong> to publish observations with a single button – no manual CSV copy-paste. The app handles login and verification automatically. Below the submit button you can tick <strong>Clear list automatically after successful submission</strong>, or clear manually with <strong>Clear list</strong>. If you already have observations waiting for review on AO, you will be notified that those are not published from here.</p>
+        <p>Sign in with your AO account under <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Menu → AO account</strong> to publish observations with a single button – no manual CSV copy-paste. The app handles login and verification automatically. Below the submit button you can tick <strong>Clear list automatically after successful submission</strong>, or clear manually with <strong>Clear list</strong>. To avoid sending by mistake, enable <strong>Ask before sending to AO</strong> in Settings – you will see how many species and observations you are about to submit and tap <strong>Confirm</strong>.</p>
+        <p>If Artsobservasjoner holds back one or more observations (or does not publish everything), you get a clear notice showing which sighting is affected and why. Sightings that were published receive a <strong>✓</strong> in the list so you do not send them again. If you already have observations waiting for review on AO, you will be notified that those are not published from here.</p>
 
         <h3>Manual CSV import</h3>
         <p>If you prefer not to publish directly, you can copy the CSV and paste it into AO:</p>
@@ -2299,6 +2312,7 @@
         <h2 id="profil"><svg class="ic-inline" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg> AO account (Profile)</h2>
         <p>Open the login page via <strong>Log in</strong> (or the initials circle) at the top, or under <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Menu → AO account</strong> in the bottom bar.</p>
         <p>Preferably use the <strong>email address</strong> of your AO account to publish directly via AO3 by default (AO2 is used automatically if needed). <strong>Your password is never stored</strong> – neither on the server nor in the browser. Only your username and login session (tokens) remain locally on your device. Tap <strong>🚪 Remove login from this device</strong> to clear the stored username and active session (shown only when signed in).</p>
+        <p>Can’t log in? If Artsobservasjoner rejects your login, a help box appears directly below the error message – with tips (including the eye icon in the password field) and shortcuts to <strong>Forgot password?</strong> and <strong>Create a free account</strong> on Artsobservasjoner.</p>
 
         <h2 id="artsobservasjoner">📨 Artsobservasjoner – messages, sites and species lists</h2>
         <p>Open <strong><svg class="ic-inline" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Menu → Artsobservasjoner</strong> (or tap <strong>✉️</strong> at the top) for shortcuts to things you would otherwise open AO to check:</p>
@@ -2322,6 +2336,7 @@
           <li><strong>Storage / Offline data</strong> – see how much storage is used in MB (split between map tiles and sites), tap <strong>Sync offline areas</strong> or <strong>Delete offline data</strong>.</li>
           <li><strong>Activity and life-stage quick buttons</strong> – links to customise the buttons (<strong>Open activity quick buttons →</strong> and <strong>Life stage (vascular plants) →</strong>).</li>
           <li><strong>Force offline species search</strong> – always use the local species list.</li>
+          <li><strong>Ask before sending to AO</strong> – displays a confirmation dialog showing the number of species and observations before submitting, preventing accidental submissions (off by default).</li>
           <li><strong>Round the time to the nearest 5 minutes</strong> – applies to Field mode only (off by default).</li>
           <li><strong>Allow unknown counts</strong> (<code>AO2</code>) – lets the count field stay empty (off by default).</li>
           <li><strong>Observations backup</strong> – download observations as a JSON file (<strong>Download backup</strong>), optionally <strong>Download the imported list</strong> when available, and restore using <strong>Restore from file</strong>.</li>

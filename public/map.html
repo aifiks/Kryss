@@ -281,6 +281,11 @@
     .leaflet-top.leaflet-left .leaflet-control-attribution a {
       color: #1d4ed8;
     }
+    /* Esri-krediteringa er lengre på mobil: avgrens breidda så ho bryt pent over to linjer */
+    #map.kart-satellitt .leaflet-top.leaflet-left .leaflet-control-attribution {
+      font-size: 10px;
+      max-width: calc(100vw - 84px);
+    }
 
     .map-corner-attribution {
       position: absolute;

@@ -3,8 +3,8 @@
  */
 
 
-import { fetchAoSites, createAoSite, getCachedPrivateSites, ensureAoTokens, ensureAoPrivateSites } from './api.js';
-import { setLocationStatus, haversine } from './ui.js';
+import { fetchAoSites, createAoSite, getCachedPrivateSites, ensureAoTokens, ensureAoPrivateSites, hasActiveAoLogin } from './api.js';
+import { setLocationStatus, haversine, showToast } from './ui.js';
 import { isOfflineMode, getAllOfflineLocations, fetchLocationsWithNetworkMode } from './offline-db.js';
 import { saveLastKnownPosition, loadLastKnownPosition, clearLastKnownPosition } from './storage.js';
 import { t } from './i18n.js';
@@ -1000,3 +1000,118 @@ export function openMapWithTwoPoints(fromPos, toPos, locationName = 'Lokalitet')
 
   window.open(url, '_blank', 'noopener');
 }
+
+function hentGpsForNaermeste(fallback) {
+  return new Promise((resolve) => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      return resolve(fallback || null);
+    }
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy }),
+      () => resolve(fallback || null),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 },
+    );
+  });
+}
+
+/** Rein funksjon: lokaliteten med kortast avstand til posisjonen. */
+export function naermesteLokalitet(posisjon, sites) {
+  if (!posisjon || !Number.isFinite(Number(posisjon.lat)) || !Number.isFinite(Number(posisjon.lon))) return null;
+  let beste = null;
+  for (const s of sites || []) {
+    if (!s || !s.name) continue;
+    const lat = parseFloat(s.lat ?? s.latitude);
+    const lon = parseFloat(s.lon ?? s.longitude);
+    if (Number.isNaN(lat) || Number.isNaN(lon)) continue;
+    const d = haversine(posisjon.lat, posisjon.lon, lat, lon);
+    if (d == null) continue;
+    if (!beste || d < beste.avstand) beste = { site: s, avstand: d };
+  }
+  return beste;
+}
+
+async function egnePrivateMangler() {
+  if (isOfflineMode() || !hasActiveAoLogin()) return false;
+  try { return (await ensureAoPrivateSites()) !== true; } catch { return true; }
+}
+
+export const privatAdvarsel = () => t('tale.privat_advarsel');
+
+/**
+ * Finn lokaliteten nærast der brukaren står (støttar online, hybrid og offline).
+ * For ikkje-fugl-artsgrupper (onlyPrivate=true) blir berre eigne private lokalitetar vurderte.
+ */
+export async function finnNaermeste(fallbackPosisjon, { onlyPrivate = false } = {}) {
+  const [pos, privatMangler] = await Promise.all([
+    hentGpsForNaermeste(fallbackPosisjon),
+    egnePrivateMangler(),
+  ]);
+  if (!pos) return { feil: t('tale.ingen_gps') };
+
+  if (onlyPrivate) {
+    const privateSites = getCachedPrivateSites().map((s) => ({ ...s, isMine: true, isPrivate: true }));
+    for (const radius of [1000, 3000]) {
+      const innanRadius = privateSites.filter((s) => {
+        const lat = parseFloat(s.lat ?? s.latitude);
+        const lon = parseFloat(s.lon ?? s.longitude);
+        if (Number.isNaN(lat) || Number.isNaN(lon)) return false;
+        const d = haversine(pos.lat, pos.lon, lat, lon);
+        return d != null && d <= radius;
+      });
+      const beste = naermesteLokalitet(pos, innanRadius);
+      if (beste) return { ...beste, posisjon: pos, privatMangler };
+    }
+    return { feil: t('tale.ingen_naer') };
+  }
+
+  for (const radius of [1000, 3000]) {
+    let rawSites = [];
+    try {
+      const res = await fetchLocationsWithNetworkMode(pos.lat, pos.lon, radius, {
+        fetchOnline: (lat, lon, r) => fetchAoSites(lat, lon, r),
+      });
+      rawSites = Array.isArray(res?.sites) ? res.sites : [];
+    } catch {
+      rawSites = [];
+    }
+    const sites = mergeAoSitesWithPrivateCache(rawSites, pos, radius);
+    const beste = naermesteLokalitet(pos, sites);
+    if (beste && beste.avstand <= radius) {
+      return { ...beste, posisjon: pos, privatMangler };
+    }
+  }
+  return { feil: t('tale.ingen_naer') };
+}
+
+/**
+ * Finn og vel næraste lokalitet med eitt trykk, og vis ei tydeleg stadfesting på skjermen.
+ */
+export async function velgNaermesteLokalitet({ appState, settLokalitet, onlyPrivate = false }) {
+  showToast(t('main.naermeste.finner'), { raw: true, duration: 10000, stor: true });
+  const fallbackPos = (appState?.currentPosition && !appState.currentPosition.isFallback)
+    ? appState.currentPosition
+    : null;
+  const res = await finnNaermeste(fallbackPos, { onlyPrivate });
+  if (res.feil) {
+    showToast(`❌ ${res.feil}`, { raw: true, duration: 5000, stor: true });
+    return null;
+  }
+  if (appState) {
+    appState.currentPosition = { ...res.posisjon, isFallback: false };
+    saveLastKnownPosition(appState.currentPosition);
+  }
+  settLokalitet(res.site.name, res.site.id ?? null, Boolean(res.site.isMine), res.site);
+  const melding = document.createElement('div');
+  const linje = (tekst, stil) => {
+    const el = document.createElement('div');
+    el.textContent = tekst;
+    el.style.cssText = stil;
+    melding.appendChild(el);
+  };
+  linje(`📍 ${res.site.name}`, 'font-weight:700;overflow-wrap:anywhere;');
+  linje(t('tale.unna', { m: Math.round(res.avstand) }), 'font-size:0.75em;margin-top:4px;');
+  if (res.privatMangler) linje(privatAdvarsel(), 'font-size:0.65em;margin-top:10px;');
+  showToast(melding, { raw: true, duration: res.privatMangler ? 6000 : 3000, stor: true });
+  return res;
+}
+

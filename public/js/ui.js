@@ -37,7 +37,7 @@ export const MODE_SPLASH_DURATION_MS = DEFAULT_TOAST_DURATION_MS * 2; // 3000 ms
  * @param {string} options.borderColor - Overstyr rammefargen (f.eks. advarsel)
  */
 export function showToast(msg, options = {}) {
-  const { onUndo, duration = DEFAULT_TOAST_DURATION_MS, raw = false, borderColor = null } = options;
+  const { onUndo, duration = DEFAULT_TOAST_DURATION_MS, raw = false, borderColor = null, stor = false } = options;
 
   // Lyst tema snur fargene i både toast og Angre-knapp. Leses ved hvert kall,
   // siden toast-elementet gjenbrukes på tvers av temabytte.
@@ -76,14 +76,17 @@ export function showToast(msg, options = {}) {
   clearTimeout(timers.border);
   const generation = ++timers.generation;
 
+  const isNodeMsg = typeof Node !== 'undefined' && msg instanceof Node;
   const isLongMsg = typeof msg === 'string' && msg.length > 42;
   toast.style.background = lysttema ? 'rgba(255,255,255,0.97)' : 'rgba(34,34,34,0.97)';
   toast.style.color = lysttema ? '#1a1a1a' : '#fff';
   toast.style.boxSizing = 'border-box';
-  toast.style.fontSize = isLongMsg ? '0.94rem' : '1.05rem';
+  toast.style.fontSize = stor ? '1.35rem' : (isLongMsg ? '0.94rem' : '1.05rem');
   toast.style.lineHeight = '1.42';
-  toast.style.padding = isLongMsg ? '12px 16px' : '12px 22px';
-  toast.style.width = onUndo ? 'max-content' : (isLongMsg ? 'min(calc(100vw - 32px), 380px)' : '');
+  toast.style.padding = stor ? '18px 24px' : (isLongMsg ? '12px 16px' : '12px 22px');
+  toast.style.borderWidth = stor ? '4px' : '2px';
+  toast.style.textAlign = stor ? 'center' : '';
+  toast.style.width = (onUndo || stor) ? 'max-content' : (isLongMsg ? 'min(calc(100vw - 32px), 380px)' : '');
   toast.style.maxWidth = 'calc(100vw - 24px)';
   toast.style.maxHeight = 'calc(100dvh - 48px)';
   toast.style.overflowY = 'auto';
@@ -95,24 +98,29 @@ export function showToast(msg, options = {}) {
   // Clear existing content
   toast.innerHTML = '';
 
-  // Sett tekst og border
-  const textSpan = document.createElement('span');
-  if (raw) {
-    textSpan.textContent = msg;
+  // Sett tekst eller DOM-node og border
+  if (isNodeMsg) {
     toast.style.borderColor = '#3b82f6';
-  } else if (typeof msg === 'string' && msg.startsWith('Du må')) {
-    textSpan.textContent = msg;
-    toast.style.borderColor = '#ef4444';
-  } else if (typeof msg === 'string' && (msg.startsWith('Slettet') || msg.startsWith('Sletta'))) {
-    textSpan.textContent = msg;
-    toast.style.borderColor = '#f59e0b';
+    toast.appendChild(msg);
   } else {
-    textSpan.textContent = `${msg} registrert`;
-    toast.style.borderColor = '#22c55e';
+    const textSpan = document.createElement('span');
+    if (raw) {
+      textSpan.textContent = msg;
+      toast.style.borderColor = '#3b82f6';
+    } else if (typeof msg === 'string' && msg.startsWith('Du må')) {
+      textSpan.textContent = msg;
+      toast.style.borderColor = '#ef4444';
+    } else if (typeof msg === 'string' && (msg.startsWith('Slettet') || msg.startsWith('Sletta'))) {
+      textSpan.textContent = msg;
+      toast.style.borderColor = '#f59e0b';
+    } else {
+      textSpan.textContent = `${msg} registrert`;
+      toast.style.borderColor = '#22c55e';
+    }
+    toast.appendChild(textSpan);
   }
   // Lar kalleren markere en advarsel (gul) uten å måtte gjette på tekstprefiks
   if (borderColor) toast.style.borderColor = borderColor;
-  toast.appendChild(textSpan);
 
   const isReportPage = Boolean(
     document.body && (

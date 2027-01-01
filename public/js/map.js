@@ -77,6 +77,8 @@ import { initAutocomplete } from './autocomplete.js';
 import {
   OSM_URL_TEMPLATE,
   KARTVERKET_GRAYSCALE_URL_TEMPLATE,
+  SATELLITE_URL_TEMPLATE,
+  SATELLITE_ATTRIBUTION_HTML,
   cancelAllPendingTileLoads,
   clearFallbackTileMemo,
   createCachedTileLayer as createSharedCachedTileLayer,
@@ -573,6 +575,16 @@ const osmLayer = createCachedTileLayer('https://{s}.tile.openstreetmap.org/{z}/{
   crossOrigin: 'anonymous',
 });
 
+// Satellittbilete frå Esri (krev nett). Over zoom 18 blir zoom 18 forstørra.
+const satellittNavn = t('map.satellitt');
+const satellittLayer = createCachedTileLayer(SATELLITE_URL_TEMPLATE, {
+  attribution: SATELLITE_ATTRIBUTION_HTML,
+  minZoom: 0,
+  maxZoom: 19,
+  maxNativeZoom: 18,
+  crossOrigin: 'anonymous',
+});
+
 const siteRadiusPane = map.createPane('siteRadiusPane');
 siteRadiusPane.style.zIndex = 390;
 
@@ -585,10 +597,13 @@ userLocationPane.style.zIndex = 650;
 const pinDropPane = map.createPane('pinDropPane');
 pinDropPane.style.zIndex = 660;
 
+const canonicalBaseLayerName = (name) => (name === satellittNavn ? 'Satellitt' : name);
+
 const baseLayersByName = {
   'OpenStreetMap': osmLayer,
   'Kartverket Topo': kartverketTopoLayer,
   'Kartverket Gråtone': kartverketGrayscaleLayer,
+  'Satellitt': satellittLayer,
 };
 
 let activeTileUrlTemplate = OSM_URL_TEMPLATE;
@@ -611,6 +626,11 @@ if (isOfflineMode()) {
   activeBaseLayerName = 'Kartverket Gråtone';
   activeBaseLayer = kartverketGrayscaleLayer;
   activeTileUrlTemplate = KARTVERKET_GRAYSCALE_URL_TEMPLATE;
+} else if (preferredBaseLayer === 'Satellitt') {
+  satellittLayer.addTo(map);
+  activeBaseLayerName = 'Satellitt';
+  activeBaseLayer = satellittLayer;
+  activeTileUrlTemplate = SATELLITE_URL_TEMPLATE;
 } else {
   osmLayer.addTo(map);
   activeBaseLayer = osmLayer;
@@ -620,6 +640,7 @@ const layersCtrl = L.control.layers({
   'OpenStreetMap': osmLayer,
   'Kartverket Topo': kartverketTopoLayer,
   'Kartverket Gråtone': kartverketGrayscaleLayer,
+  [satellittNavn]: satellittLayer,
 }, null, { position: 'topright', collapsed: true }).addTo(map);
 const layersSlot = document.getElementById('map-slot-layers');
 if (layersSlot && typeof layersCtrl.getContainer === 'function') {
@@ -646,9 +667,11 @@ function syncTopLeftBannersPosition() {
 }
 
 function updateMapAttribution(activeLayerName) {
+  const canonical = canonicalBaseLayerName(activeLayerName);
   const cornerAttr = document.getElementById('map-corner-attribution');
   const leafletAttr = map.getContainer()?.querySelector('.leaflet-control-attribution');
-  if (!activeLayerName || activeLayerName === 'OpenStreetMap') {
+  map.getContainer()?.classList.toggle('kart-satellitt', canonical === 'Satellitt');
+  if (!canonical || canonical === 'OpenStreetMap' || canonical === 'Satellitt') {
     if (cornerAttr) cornerAttr.style.display = 'none';
     if (leafletAttr) leafletAttr.style.display = '';
   } else {
@@ -666,12 +689,14 @@ window.addEventListener('resize', () => {
 });
 
 map.on('baselayerchange', (e) => {
-  updateMapAttribution(e.name);
-  savePreferredBaseLayerName(e.name);
-  activeBaseLayerName = e.name;
-  activeBaseLayer = baseLayersByName[e.name] || activeBaseLayer;
-  if (e.name === 'Kartverket Topo') activeTileUrlTemplate = KARTVERKET_TOPO_URL_TEMPLATE;
-  else if (e.name === 'Kartverket Gråtone') activeTileUrlTemplate = KARTVERKET_GRAYSCALE_URL_TEMPLATE;
+  const canonical = canonicalBaseLayerName(e.name);
+  updateMapAttribution(canonical);
+  savePreferredBaseLayerName(canonical);
+  activeBaseLayerName = canonical;
+  activeBaseLayer = baseLayersByName[canonical] || activeBaseLayer;
+  if (canonical === 'Kartverket Topo') activeTileUrlTemplate = KARTVERKET_TOPO_URL_TEMPLATE;
+  else if (canonical === 'Kartverket Gråtone') activeTileUrlTemplate = KARTVERKET_GRAYSCALE_URL_TEMPLATE;
+  else if (canonical === 'Satellitt') activeTileUrlTemplate = SATELLITE_URL_TEMPLATE;
   else activeTileUrlTemplate = OSM_URL_TEMPLATE;
 });
 updateMapAttribution(activeBaseLayerName);
@@ -703,6 +728,7 @@ function applyNetworkModeToMap({ force = false } = {}) {
     activeBaseLayerName = targetName;
     if (targetName === 'Kartverket Topo') activeTileUrlTemplate = KARTVERKET_TOPO_URL_TEMPLATE;
     else if (targetName === 'Kartverket Gråtone') activeTileUrlTemplate = KARTVERKET_GRAYSCALE_URL_TEMPLATE;
+    else if (targetName === 'Satellitt') activeTileUrlTemplate = SATELLITE_URL_TEMPLATE;
     else activeTileUrlTemplate = OSM_URL_TEMPLATE;
     updateMapAttribution(activeBaseLayerName);
   } else if (activeBaseLayer && typeof activeBaseLayer.redraw === 'function') {

@@ -736,4 +736,56 @@ def test_ao3_medobservator_utan_useralias_og_lagring_med_ao3_id(monkeypatch):
     assert sok_kall == ['gammalt-ao2-alias', 'Marit Djønne']
 
 
+@pytest.mark.parametrize('modus,ao3_id,alias,ventet', [
+    ('add', 72, 'kari', [71, 72]),
+    ('remove', 71, 'ola', []),
+    ('replace', 72, 'kari', [72]),
+])
+def test_rapportoren_settes_ikke_inn_paa_andrehaandsopplysning(monkeypatch, modus, ao3_id, alias, ventet):
+    tilstand = {
+        'id': 9130,
+        'sightingStateType': 'Published',
+        'taxon': {'id': 4372, 'speciesGroupId': 8, 'vernacularName': {'name': 'kjøttmeis'}},
+        'site': {'id': 349566, 'name': 'Test'},
+        'reporter': {'id': 17, 'userAlias': 'rep', 'name': 'Rapportør'},
+        'quantity': 1,
+        'startDate': '2027-01-01T00:00:00',
+        'endDate': '2027-01-01T00:00:00',
+        'startTime': '10:00',
+        'endTime': '10:00',
+        'observers': [{'id': 71, 'userAlias': 'ola', 'name': 'Ola N'}],
+        'observerIds': [71],
+    }
+
+    def handter(req):
+        p = req.url.path
+        if p == '/core/Sightings/9130' and req.method == 'GET':
+            return httpx.Response(200, json=tilstand)
+        if p == '/core/Sightings/9130/' and req.method == 'PUT':
+            dto = json.loads(req.content)
+            tilstand['observerIds'] = dto['observerIds']
+            tilstand['observers'] = [{'id': i, 'userAlias': f'u{i}', 'name': f'B{i}'} for i in dto['observerIds']]
+            tilstand['sightingStateType'] = 'Unpublished'
+            return httpx.Response(200, json=tilstand)
+        if p == '/core/Sightings/Publish' and req.method == 'PUT':
+            tilstand['sightingStateType'] = 'Published'
+            return httpx.Response(200)
+        return httpx.Response(404)
+
+    _mock_klient(monkeypatch, handter)
+    monkeypatch.setattr(ao3_api, '_omvende_verdilister', lambda gid=8: ({23: 'Stasjonær'}, {}, {}))
+    monkeypatch.setattr(ao3_api, '_verdilister', lambda gid=8: ({'stasjonær': 23}, {'': 0}, {'': 0}))
+
+    res = ao3_api.lagre_ao3_funn({'s': 'ok'}, 17, 9130, {
+        'coobservers': {
+            'mode': modus,
+            'aliases': [alias],
+            'ao3Members': [{'ao3Id': ao3_id, 'alias': alias, 'name': alias.title()}],
+        },
+    })
+    assert res['ok'] is True
+    assert tilstand['observerIds'] == ventet
+
+
+
 

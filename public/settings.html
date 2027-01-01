@@ -972,6 +972,17 @@
 
           <div class="settings-item settings-row">
             <div class="settings-row-text">
+              <label for="bekreft-sending" class="settings-label" data-i18n="settings.bekreft_sending.label">Spør før sending til AO</label>
+              <p class="settings-desc" data-i18n="settings.bekreft_sending.desc">Viser eit vindauge med talet på artar og «Stadfest» eller «Avbryt» når du trykkjer Send, så du ikkje sender ved eit uhell. Av som standard.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="bekreft-sending" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="settings-item settings-row">
+            <div class="settings-row-text">
               <label for="show-private-sites-on-map" class="settings-label" data-i18n="settings.private_sites.label">Vis andre sine private lokasjonar</label>
               <p class="settings-desc" data-i18n="settings.private_sites.desc">Viser andre sine private lokasjonar på kartet og i lokasjonsforslaget. Av som standard. Dine eigne lokalitetar visest alltid.</p>
             </div>
@@ -1769,7 +1780,7 @@
       // flyttet til egen profilside i v1.60.21.
       import { t, getLanguage } from './js/i18n.js';
       import { apneInnhentetListe, lagreInnhentetKopi, lesInnhentetListe, lukkInnhentetListe } from './js/arbeidsliste-lokal.js';
-      import { loadAllowUnknownCount, saveAllowUnknownCount, loadRoundTime5, saveRoundTime5 } from './js/storage.js';
+      import { loadAllowUnknownCount, saveAllowUnknownCount, loadRoundTime5, saveRoundTime5, loadBekreftSending, saveBekreftSending } from './js/storage.js';
       import { kobleAo2HjelpeKnapper } from './js/ao2-fields.js';
       import {
         SETTINGS_BACKUP_TYPE,
@@ -1851,6 +1862,15 @@
       allowUnknownCountCb.addEventListener('change', () => {
         saveAllowUnknownCount(allowUnknownCountCb.checked);
       });
+
+      // Spør før sending til AO (ekstra stadfesting før innsending)
+      const bekreftSendingCb = document.getElementById('bekreft-sending');
+      if (bekreftSendingCb) {
+        bekreftSendingCb.checked = loadBekreftSending();
+        bekreftSendingCb.addEventListener('change', () => {
+          saveBekreftSending(bekreftSendingCb.checked);
+        });
+      }
 
       // Vis private lokasjoner på kart
       const privateSitesKey = 'showPrivateSitesOnMap';
@@ -2011,6 +2031,7 @@
         if (taleCb) taleCb.checked = localStorage.getItem('taleKommandoer_v1') !== '0';
         if (roundTime5Cb) roundTime5Cb.checked = loadRoundTime5();
         if (allowUnknownCountCb) allowUnknownCountCb.checked = loadAllowUnknownCount();
+        if (bekreftSendingCb) bekreftSendingCb.checked = loadBekreftSending();
         if (privateSitesCb) privateSitesCb.checked = localStorage.getItem(privateSitesKey) === '1';
       }
 

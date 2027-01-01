@@ -133,7 +133,6 @@ def test_prepare_avviser_ao2_spesifikke_felt(monkeypatch):
              'placeId': 349566, 'count': 1, 'timestamp': '2026-11-14T08:00:00'}
 
     for ekstra in (
-        {'secondhand': True},
         {'interesting': True},
         {'notSpontaneous': True},
         {'comment': 'Offentleg', 'privateComment': 'Privat'},
@@ -493,6 +492,88 @@ def test_ao3_exclude_reporter_stoppar_publisering_viss_utkast_har_rapportor(monk
         'coObservers': [{'name': 'Gunnar Nordmann', 'ao3Id': 88}],
         'excludeReporter': True,
     }
+    res = ao3_import.send_via_ao3(None, None, [funn], ao3_cookies={'s': 'ok'})
+    assert res['code'] == 'ao3_unconfirmed'
+    assert publisert == []
+
+
+@pytest.mark.parametrize('medobs,ventet', [([], []), ([{'name': 'Ola N', 'ao3Id': 71}], [71])])
+def test_andrehaands_sendes_uten_rapportoren_som_observator(monkeypatch, medobs, ventet):
+    opprettet = []
+    publisert = []
+
+    def svar(request):
+        url = request.url.path
+        if url == '/bff/user':
+            return httpx.Response(200, json=[{'type': 'user_account_id', 'value': '4'}, {'type': 'user_id', 'value': '17'}])
+        if url == '/core/Sightings' and request.method == 'POST':
+            felt = json.loads(request.content)
+            fid = 701 + len(opprettet)
+            opprettet.append((fid, felt))
+            return httpx.Response(201, json={'id': fid})
+        if url.startswith('/core/Sightings/') and request.method == 'GET':
+            fid = int(url.rsplit('/', 1)[-1])
+            felt = dict(opprettet)[fid]
+            return httpx.Response(200, json={
+                'id': fid,
+                'site': {'id': 349566},
+                'taxon': {'id': 4370},
+                'quantity': 1,
+                'observers': [{'id': i} for i in felt['observerIds']],
+                'sightingStateType': 'Published' if fid in publisert else 'Unpublished',
+            })
+        if url == '/core/Sightings/Publish':
+            publisert.extend(json.loads(request.content))
+            return httpx.Response(200)
+        return httpx.Response(404)
+
+    opprinnelig_klient = httpx.Client
+    monkeypatch.setattr(ao3_import.httpx, 'Client',
+                        lambda **kwargs: opprinnelig_klient(transport=httpx.MockTransport(svar), **kwargs))
+    monkeypatch.setattr(ao3_import, '_ao3_art', lambda _: {'vernacularName': {'name': 'blåmeis'}, 'speciesGroupId': 8})
+    monkeypatch.setattr(ao3_import, '_verdilister', lambda: ({'stasjonær': 23}, {'': 0}, {'': 0}))
+
+    basis = {'species': {'taxonId': 4370, 'taxonName': 'Blåmeis'}, 'activity': 'Stasjonær',
+             'placeId': 349566, 'count': 1, 'timestamp': '2027-01-01T10:00:00'}
+    res = ao3_import.send_via_ao3(None, None, [
+        {**basis, 'secondhand': True, 'coObservers': medobs},
+        basis,
+    ], ao3_cookies={'s': 'ok'})
+    assert res['success'] is True
+    assert [felt['observerIds'] for _, felt in opprettet] == [ventet, [17]]
+
+
+def test_andrehaands_publiseres_ikke_naar_ao3_setter_inn_rapportoren(monkeypatch):
+    publisert = []
+
+    def svar(request):
+        url = request.url.path
+        if url == '/bff/user':
+            return httpx.Response(200, json=[{'type': 'user_account_id', 'value': '4'}, {'type': 'user_id', 'value': '17'}])
+        if url == '/core/Sightings' and request.method == 'POST':
+            return httpx.Response(201, json={'id': 711})
+        if url == '/core/Sightings/711' and request.method == 'GET':
+            return httpx.Response(200, json={
+                'id': 711,
+                'site': {'id': 349566},
+                'taxon': {'id': 4370},
+                'quantity': 1,
+                'observers': [{'id': 17}],
+                'sightingStateType': 'Unpublished',
+            })
+        if url == '/core/Sightings/Publish':
+            publisert.extend(json.loads(request.content))
+            return httpx.Response(200)
+        return httpx.Response(404)
+
+    opprinnelig_klient = httpx.Client
+    monkeypatch.setattr(ao3_import.httpx, 'Client',
+                        lambda **kwargs: opprinnelig_klient(transport=httpx.MockTransport(svar), **kwargs))
+    monkeypatch.setattr(ao3_import, '_ao3_art', lambda _: {'vernacularName': {'name': 'blåmeis'}, 'speciesGroupId': 8})
+    monkeypatch.setattr(ao3_import, '_verdilister', lambda: ({'stasjonær': 23}, {'': 0}, {'': 0}))
+
+    funn = {'species': {'taxonId': 4370, 'taxonName': 'Blåmeis'}, 'activity': 'Stasjonær',
+            'placeId': 349566, 'count': 1, 'timestamp': '2027-01-01T10:00:00', 'secondhand': True}
     res = ao3_import.send_via_ao3(None, None, [funn], ao3_cookies={'s': 'ok'})
     assert res['code'] == 'ao3_unconfirmed'
     assert publisert == []

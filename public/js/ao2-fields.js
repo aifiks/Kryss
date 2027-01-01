@@ -22,11 +22,6 @@ export const AO2_FIELD_DOCS = Object.freeze({
     titleKey: 'ao2.modal.notSpontaneous.title',
     bodyKey: 'ao2.modal.notSpontaneous.body',
   },
-  secondhand: {
-    labelKey: 'ao2.field.secondhand',
-    titleKey: 'ao2.modal.secondhand.title',
-    bodyKey: 'ao2.modal.secondhand.body',
-  },
   unknownCount: {
     labelKey: 'ao2.field.unknownCount',
     titleKey: 'ao2.modal.unknownCount.title',
@@ -47,7 +42,6 @@ export const AO2_FIELD_DOCS = Object.freeze({
 const REKKEFOLGJE = [
   'interesting',
   'notSpontaneous',
-  'secondhand',
   'unknownCount',
   'bothComments',
   'missingPlaceId',
@@ -63,7 +57,6 @@ export function finnAo2FelterForObs(obs) {
   const funne = [];
   if (obs.interesting) funne.push('interesting');
   if (obs.notSpontaneous) funne.push('notSpontaneous');
-  if (obs.secondhand) funne.push('secondhand');
 
   const fravaer = Boolean(obs.notRefound || obs.notFound);
   const harUgyldigAntal = obs.count === null || obs.count === undefined || Number(obs.count) < 1;

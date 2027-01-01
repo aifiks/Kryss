@@ -1,5 +1,18 @@
 # Endringslogg – Kryss
 
+## [0.51.0] - 2027-01-01
+### Lagt til
+- **Satellittbilete i kartet:** Nytt kartlag «Satellitt» (Esri World Imagery) i både fullskjermkartet og minikartet. Krev nett og byter automatisk til Kartverket Topo i offline-modus.
+- **Vel næraste lokalitet med eitt trykk:** Ny sikte-knapp ved lokalitetsnamnet vel næraste lokalitet automatisk (næraste private lokalitet for andre artsgrupper enn fugl) og viser namn og avstand tydeleg ei kort stund.
+- **Spør før sending til AO:** Nytt val under Innstillingar som viser kor mange artar og observasjonar du er i ferd med å senda, med krav om å trykkja Stadfest så du unngår å senda ved eit uhell.
+### Endra
+- **Hjelp ved avvist AO-innlogging:** Når Artsobservasjoner avviser innlogginga, får du no tydeleg hjelp rett under feilmeldinga med snarvegar til «Gløymt passord?» og «Opprett gratis konto».
+- **Hjelpesider oppdaterte:** Hjelpesidene (bokmål, nynorsk og engelsk), Om-sida og vilkårssida er oppdaterte med dei nye funksjonane og Esri-kreditering.
+### Retta
+- **Underartar og AO-artsliste:** Underartar vert no sende med namnet Artsobservasjoner godtek, namnlause underartar (som intermedius av sildemåke) vert ikkje sende som hovudarten, og fuglelista følgjer AO med fleire nye underartar.
+- **Tydeleg melding ved delvis publisering:** Når AO ikkje publiserer alt, ser du no tydeleg kva funn det gjeld og kvifor, medan funna som vart publiserte får ✓ i lista så du ikkje sender dei på nytt.
+- **Andrehandsopplysningar via AO3:** Andrehandsopplysningar kan no sendast direkte via AO3 utan deg som observatør, og medobservatørar kan endrast i etterkant utan at du vert lagd til.
+
 ## [0.50.6] - 2027-01-01
 ### Endra
 - **Send inn-menyen:** Fjerna 4-talet frå overskrifta «Send inn», samla manuell import (AO og AO3) i ein eigen uttrekkbar seksjon og flytta «Publiser på AO» (og avkryssinga for automatisk tøming) nedst i kortet på mobil, slik at sendeknappen alltid er synleg og lett å nå med tommelen når du har rulla heilt ned.

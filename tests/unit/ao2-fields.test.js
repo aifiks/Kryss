@@ -55,10 +55,13 @@ describe('ao2-fields – deteksjon av AO2-spesifikke felt', () => {
     expect(finnAo2FelterForObs(lagGyldigObs({ count: undefined, notFound: true }))).toEqual([]);
   });
 
-  it('finn alle seks AO2-krav kvar for seg', () => {
+  it('godtek andrehandsopplysning som gyldig i AO3', () => {
+    expect(finnAo2FelterForObs(lagGyldigObs({ secondhand: true }))).toEqual([]);
+  });
+
+  it('finn alle fem AO2-krav kvar for seg', () => {
     expect(finnAo2FelterForObs(lagGyldigObs({ interesting: true }))).toEqual(['interesting']);
     expect(finnAo2FelterForObs(lagGyldigObs({ notSpontaneous: true }))).toEqual(['notSpontaneous']);
-    expect(finnAo2FelterForObs(lagGyldigObs({ secondhand: true }))).toEqual(['secondhand']);
     expect(finnAo2FelterForObs(lagGyldigObs({ count: null }))).toEqual(['unknownCount']);
     expect(finnAo2FelterForObs(lagGyldigObs({ count: 0 }))).toEqual(['unknownCount']);
     expect(finnAo2FelterForObs(lagGyldigObs({ comment: 'A', privateComment: 'B' }))).toEqual(['bothComments']);
@@ -256,11 +259,11 @@ describe('direkte innsending med AO3 som standard og AO2 ved AO2-felt', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    const obs = [lagGyldigObs({ secondhand: true, interesting: true })];
+    const obs = [lagGyldigObs({ notSpontaneous: true, interesting: true })];
     await handleDirectSend(obs, dom, callbacks);
 
     expect(dom.aoDirectStatus.textContent).toContain('Interessant');
-    expect(dom.aoDirectStatus.textContent).toContain('Andrehands');
+    expect(dom.aoDirectStatus.textContent).toContain('Ikkje spontan');
   });
 
   it('viser lenkje til AO2-innlogging når brukaren berre har AO3 og sender funn med AO2-felt', async () => {

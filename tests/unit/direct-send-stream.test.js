@@ -420,12 +420,11 @@ describe('SSE Stream Parsing og Error in input stream resiliens', () => {
     });
 
     it.each([
-      ['nb', '1 observasjon ble <b>ikke</b> publisert og ligger til gjennomgang på AO', 'Det som ligger igjen kan publiseres manuelt', 'Åpne gjennomgang'],
-      ['nn', '1 observasjon vart <b>ikkje</b> publisert og ligg til gjennomgang på AO', 'Det som ligg att kan publiserast manuelt', 'Opne gjennomgang'],
+      ['nb', '1 observasjon ble IKKE publisert', 'Det som ikke ble publisert, ligger under «Kontroller funn» hos AO', 'Åpne «Kontroller funn» hos AO'],
+      ['nn', '1 observasjon vart IKKJE publisert', 'Det som ikkje vart publisert, ligg under «Kontroller funn» hjå AO', 'Opna «Kontroller funn» hjå AO'],
     ])('viser delvis publisert / gjennomgangsmelding på %s', async (lang, expectedHeldBack, expectedPrefix, expectedLink) => {
       store['app_language_v1'] = lang;
       store['ao_username'] = 'testbruker';
-      store['ao_tokens'] = JSON.stringify({ loginToken: 'tok123', authCookie: 'cook123' });
       store['ao_tokens'] = JSON.stringify({ loginToken: 'tok123', authCookie: 'cook123' });
 
       const observations = [
@@ -433,6 +432,7 @@ describe('SSE Stream Parsing og Error in input stream resiliens', () => {
         { species: { taxonName: 'Ekorn' }, speciesGroupId: 11, count: 1, placeName: 'Fana', timestamp: '2026-11-19T12:05:00' },
       ];
       const { dom } = lagTestDom();
+      dom.aoDirectStatus = document.createElement('div');
       const callbacks = { doRenderObservations: vi.fn(), saveState: vi.fn() };
       const payload = {
         phase: 'done',
@@ -457,11 +457,11 @@ describe('SSE Stream Parsing og Error in input stream resiliens', () => {
 
       await handleDirectSend(observations, dom, callbacks);
 
-      expect(dom.aoDirectStatus.innerHTML).toContain('✅ 1 observasjon publisert.');
-      expect(dom.aoDirectStatus.innerHTML).toContain(expectedHeldBack);
-      expect(dom.aoDirectStatus.innerHTML).toContain('ekorn 19.11.2026');
-      expect(dom.aoDirectStatus.innerHTML).toContain(expectedPrefix);
-      expect(dom.aoDirectStatus.innerHTML).toContain(expectedLink);
+      expect(dom.aoDirectStatus.textContent).toContain('✅ 1 observasjon er publisert');
+      expect(dom.aoDirectStatus.textContent).toContain(expectedHeldBack);
+      expect(dom.aoDirectStatus.textContent).toContain('ekorn 19.11.2026');
+      expect(dom.aoDirectStatus.textContent).toContain(expectedPrefix);
+      expect(dom.aoDirectStatus.textContent).toContain(expectedLink);
     });
 
     it('viser egen in-app bekreftelsesdialog (ikke window.confirm) ved ny sending av identisk uavklart funn', async () => {

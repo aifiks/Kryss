@@ -209,10 +209,10 @@ describe('Steg 2 – Integrasjon med offline-databasen (norske_arter.json) og an
     const filePath = path.resolve(process.cwd(), 'public/data/norske_arter.json');
     const realSpeciesList = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
 
-    // Verifiser at nye 2025-artar finst og at artar utanfor Norgeslista er borte
-    expect(realSpeciesList.find((s) => s.latin === 'Calonectris borealis')?.nameNob).toBe('portugiserlire');
-    expect(realSpeciesList.find((s) => s.latin === 'Leiothlypis peregrina')?.nameNob).toBe('møllparula');
-    expect(realSpeciesList.find((s) => s.latin === 'Turdus ruficollis')).toBeUndefined();
+    // Verifiser at AO-godkjende artar finst og at artar AO ikkje godtek er borte
+    expect(realSpeciesList.find((s) => s.latin === 'Ardenna gravis')?.nameNob).toBe('storlire');
+    expect(realSpeciesList.find((s) => s.latin === 'Turdus ruficollis')?.nameNob).toBe('rødstrupetrost');
+    expect(realSpeciesList.find((s) => s.latin === 'Calonectris borealis')).toBeUndefined();
     expect(realSpeciesList.find((s) => s.latin === 'Cettia cetti')).toBeUndefined();
 
     // Søk på "raud" i full offline-database skal gje vanlege artar øvst og aldri treffe isabellavarsler

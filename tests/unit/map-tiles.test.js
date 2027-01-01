@@ -355,10 +355,19 @@ describe('map-tiles.js (delt kartgrunnlag og offline flis-cache)', () => {
       expect(getBaseLayerAttributionHtml('OpenStreetMap')).toContain('© OpenStreetMap');
       expect(getBaseLayerAttributionHtml('Kartverket Topo')).toContain('© Kartverket');
       expect(getBaseLayerAttributionHtml('Kartverket Gråtone')).toContain('© Kartverket');
+      expect(getBaseLayerAttributionHtml('Satellitt')).toContain('Esri');
     } finally {
       window.caches = origCaches;
       URL.createObjectURL = origCreateObjectURL;
       URL.revokeObjectURL = origRevokeObjectURL;
     }
+  });
+
+  it('støttar Satellitt-laget frå Esri, lagrar preferansen og fell tilbake til Topo i offline-modus', () => {
+    savePreferredBaseLayerName('Satellitt');
+    expect(loadPreferredBaseLayerName()).toBe('Satellitt');
+    expect(resolveInitialBaseLayerName({ offline: false })).toBe('Satellitt');
+    expect(resolveInitialBaseLayerName({ offline: true })).toBe('Kartverket Topo');
+    expect(getBaseLayerAttributionHtml('Satellitt')).toContain('Esri');
   });
 });

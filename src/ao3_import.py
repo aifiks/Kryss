@@ -9,6 +9,8 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
+from src.ao_artsnavn import ao_artsnavn
+
 
 AO3 = 'https://mobil.artsobservasjoner.no'
 AO3_LOGIN = 'https://login.artsobservasjoner.no'
@@ -288,7 +290,7 @@ def _velg_ao3_lisens(funn, standard_lisens=None, konto_lisens=None):
 def _prepare_med_tilbehor(funn):
     """Klargjer AO3-utkastfelt + vedlegg/medobservatørar for éin observasjon."""
     # Felt som ikkje er støtta i AO3 sitt direkte utkast-API går via AO2 / manuell import.
-    if any(funn.get(k) for k in ('secondhand', 'interesting', 'notSpontaneous')):
+    if any(funn.get(k) for k in ('interesting', 'notSpontaneous')):
         raise _KanIkkeSende('Desse felta krev AO2 eller manuell AO3-import.')
     if funn.get('comment') and funn.get('privateComment'):
         raise _KanIkkeSende('Både offentleg og privat merknad samstundes krev AO2 eller manuell AO3-import.')
@@ -325,7 +327,7 @@ def _prepare_med_tilbehor(funn):
 
     ao3_art = _ao3_art(takson)
     navn = ((ao3_art.get('vernacularName') or {}).get('name') or '').strip().casefold()
-    if ao3_art['speciesGroupId'] != gruppe_id or navn != art['taxonName'].strip().casefold():
+    if ao3_art['speciesGroupId'] != gruppe_id or navn != ao_artsnavn(art).strip().casefold():
         raise _KanIkkeSende('Namn og ID på arten kunne ikkje verifiserast i AO3.')
 
     verdier_tuple = _verdilister(gruppe_id) if gruppe_id != 8 else _verdilister()
@@ -395,12 +397,14 @@ def _prepare_med_tilbehor(funn):
 
     bilde = _dekod_bilde(funn['photo']) if funn.get('photo') else None
     medobs = _normaliser_medobservatorer(funn.get('coObservers'))
+    is_secondhand = bool(funn.get('secondhand'))
     exclude_reporter = bool(funn.get('excludeReporter'))
-    if exclude_reporter and not medobs:
+    if exclude_reporter and not is_secondhand and not medobs:
         raise _KanIkkeSende('Funn utan deg som observatør må ha minst éin medobservatør.')
     return felter, {
         'photo': bilde,
         'co_observers': medobs,
+        'secondhand': is_secondhand,
         'exclude_reporter': exclude_reporter,
         'media_license': funn.get('mediaLicense'),
         'site_key': site_key,
@@ -441,15 +445,19 @@ def send_via_ao3(epost, passord, observasjoner, *, media_license=None, ao3_cooki
             brukar_cache = {}
             observator_lister = []
             for funn_obs, (_, tilbehor) in zip(observasjoner, klargjort):
+                is_secondhand = bool(tilbehor.get('secondhand'))
                 exclude_reporter = bool(tilbehor.get('exclude_reporter'))
-                ider_for_funn = [] if exclude_reporter else [observatør]
+                uten_rapportor = exclude_reporter or is_secondhand
+                # Andrehandsopplysning: AO3 har ikkje merket, men viser slike funn utan rapportøren
+                # som observatør. Set AO3 rapportøren inn likevel, stoppar kontrollen under publiseringa.
+                ider_for_funn = [] if uten_rapportor else [observatør]
                 for person in tilbehor['co_observers']:
                     uid = _finn_medobservator_id(klient, person, brukar_cache)
-                    if exclude_reporter and uid == observatør:
+                    if uten_rapportor and uid == observatør:
                         continue
                     if uid not in ider_for_funn:
                         ider_for_funn.append(uid)
-                if not ider_for_funn:
+                if exclude_reporter and not is_secondhand and not ider_for_funn:
                     raise _KanIkkeSende('Funn utan deg som observatør manglar gyldig medobservatør i AO3.')
                 lisens = _velg_ao3_lisens(funn_obs, standard_lisens=media_license, konto_lisens=konto_lisens)
                 observator_lister.append((ider_for_funn, tilbehor['photo'], lisens))
@@ -494,12 +502,12 @@ def send_via_ao3(epost, passord, observasjoner, *, media_license=None, ao3_cooki
                     forventa_site_id = ny_site_id
                 else:
                     forventa_site_id = felter['siteId']
-                exclude_reporter = bool(tilbehor.get('exclude_reporter'))
+                uten_rapportor = bool(tilbehor.get('exclude_reporter') or tilbehor.get('secondhand'))
                 if (detalj['id'] != funn_id or detalj['site']['id'] != forventa_site_id
                         or detalj['taxon']['id'] != felter['taxonId']
                         or detalj.get('quantity') != felter['quantity']
                         or not set(obs_ider).issubset(detalj_obs_ider)
-                        or (exclude_reporter and observatør in detalj_obs_ider)
+                        or (uten_rapportor and observatør in detalj_obs_ider)
                         or not detalj['sightingStateType'] or detalj['sightingStateType'] == 'Published'):
                     raise _KanIkkeSende('AO3-utkastet kunne ikkje verifiserast.')
                 if bilde is not None:

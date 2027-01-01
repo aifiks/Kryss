@@ -23,6 +23,11 @@ export { KARTVERKET_TOPO_URL_TEMPLATE, MAP_TILE_CACHE_NAME, PASSIVE_TILE_CACHE_N
 export const OSM_URL_TEMPLATE = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 export const KARTVERKET_GRAYSCALE_URL_TEMPLATE =
   'https://cache.kartverket.no/v1/wmts/1.0.0/topograatone/default/webmercator/{z}/{y}/{x}.png';
+// Satellittbilete frå Esri (krev nett; over zoom 18 blir zoom 18 forstørra).
+export const SATELLITE_URL_TEMPLATE =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+export const SATELLITE_ATTRIBUTION_HTML =
+  'Powered by <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> | Esri, Vantor, Earthstar Geographics, and the GIS User Community';
 
 // Gjennomsiktig 1×1 PNG: tom flis uten nettverkskall.
 export const BLANK_TILE_DATA_URL =
@@ -33,6 +38,7 @@ export const MAP_BASELAYER_ORDER = [
   'OpenStreetMap',
   'Kartverket Topo',
   'Kartverket Gråtone',
+  'Satellitt',
 ];
 
 const FALLBACK_MIN_ZOOM = 8;
@@ -165,6 +171,7 @@ export function resolveInitialBaseLayerName({ offline = isOfflineMode() } = {}) 
 export function getBaseLayerUrlTemplate(layerName) {
   if (layerName === 'Kartverket Topo') return KARTVERKET_TOPO_URL_TEMPLATE;
   if (layerName === 'Kartverket Gråtone') return KARTVERKET_GRAYSCALE_URL_TEMPLATE;
+  if (layerName === 'Satellitt') return SATELLITE_URL_TEMPLATE;
   return OSM_URL_TEMPLATE;
 }
 
@@ -172,11 +179,15 @@ export function getBaseLayerAttributionHtml(layerName) {
   if (!layerName || layerName === 'OpenStreetMap') {
     return '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>';
   }
+  if (layerName === 'Satellitt') {
+    return SATELLITE_ATTRIBUTION_HTML;
+  }
   return '<a href="https://www.kartverket.no/" target="_blank" rel="noopener">© Kartverket</a>';
 }
 
 export function getProviderForTemplate(template) {
   if (template === OSM_URL_TEMPLATE) return 'osm';
+  if (template === SATELLITE_URL_TEMPLATE) return 'esri';
   return 'kartverket';
 }
 
@@ -818,9 +829,23 @@ export function createBaseMapLayers(L, hooks = {}) {
     hooks,
   );
 
+  const satellittLayer = createCachedTileLayer(
+    L,
+    SATELLITE_URL_TEMPLATE,
+    {
+      attribution: SATELLITE_ATTRIBUTION_HTML,
+      minZoom: 0,
+      maxZoom: 19,
+      maxNativeZoom: 18,
+      crossOrigin: 'anonymous',
+    },
+    hooks,
+  );
+
   return {
     OpenStreetMap: osmLayer,
     'Kartverket Topo': kartverketTopoLayer,
     'Kartverket Gråtone': kartverketGrayscaleLayer,
+    Satellitt: satellittLayer,
   };
 }

@@ -40,6 +40,8 @@ import {
   saveAllowUnknownCount,
   loadRoundTime5,
   saveRoundTime5,
+  loadBekreftSending,
+  saveBekreftSending,
   loadAoSearchRadius,
   saveAoSearchRadius,
   loadLocationSortMode,
@@ -426,6 +428,7 @@ export function buildSettingsBackupPayload({ nowMs = Date.now() } = {}) {
       fieldAndMap: {
         roundTime5: loadRoundTime5(),
         allowUnknownCount: loadAllowUnknownCount(),
+        bekreftSending: loadBekreftSending(),
         showPrivateSitesOnMap: safeGetItem('showPrivateSitesOnMap') === '1',
         forceOfflineSpecies: safeGetItem('forceOfflineSpecies') === '1',
         taleKommandoer: safeGetItem('taleKommandoer_v1') !== '0',
@@ -616,7 +619,7 @@ export function parseAndValidateSettingsBackup(jsonText, { nowMs = Date.now() } 
   // 5. Feltregistrering og kart
   if (s.fieldAndMap && typeof s.fieldAndMap === 'object' && !Array.isArray(s.fieldAndMap)) {
     const fm = {};
-    for (const boolKey of ['roundTime5', 'allowUnknownCount', 'showPrivateSitesOnMap', 'forceOfflineSpecies', 'taleKommandoer', 'aoDirectAutoClear']) {
+    for (const boolKey of ['roundTime5', 'allowUnknownCount', 'bekreftSending', 'showPrivateSitesOnMap', 'forceOfflineSpecies', 'taleKommandoer', 'aoDirectAutoClear']) {
       if (typeof s.fieldAndMap[boolKey] === 'boolean') {
         fm[boolKey] = s.fieldAndMap[boolKey];
       }
@@ -874,6 +877,7 @@ export function applySettingsBackup(normalized, { nowMs = Date.now() } = {}) {
     const fm = normalized.fieldAndMap;
     if (typeof fm.roundTime5 === 'boolean') saveRoundTime5(fm.roundTime5);
     if (typeof fm.allowUnknownCount === 'boolean') saveAllowUnknownCount(fm.allowUnknownCount);
+    if (typeof fm.bekreftSending === 'boolean') saveBekreftSending(fm.bekreftSending);
     if (typeof fm.showPrivateSitesOnMap === 'boolean') {
       if (fm.showPrivateSitesOnMap) safeSetItem('showPrivateSitesOnMap', '1');
       else safeRemoveItem('showPrivateSitesOnMap');

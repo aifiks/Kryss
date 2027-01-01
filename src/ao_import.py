@@ -6,6 +6,7 @@ Brukes av ao_import_httpx.py for direkte import til Artsobservasjoner.no.
 
 from datetime import datetime
 
+from src.ao_artsnavn import ao_artsnavn
 from src.species_groups import hent_csv_mal
 
 # Empirisk verifisert 2026-09-10 — se samme kommentar ved AO_BOOL_TRUE i
@@ -75,12 +76,7 @@ def observations_to_csv(observations, species_group_id='8'):
 
     # Data-rader
     for obs in observations:
-        # Species kan være objekt med taxonName
-        species = obs.get('species', '')
-        if isinstance(species, dict):
-            species_name = species.get('taxonName', '')
-        else:
-            species_name = str(species) if species else ''
+        species_name = ao_artsnavn(obs.get('species'))
 
         # Dato/tid fra timestamp (ISO format)
         date_str = ''

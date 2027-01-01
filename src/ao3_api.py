@@ -1479,6 +1479,9 @@ def lagre_ao3_funn(ao3_cookies, ao3_user_id, sighting_id, endringer, expected_gr
                             treff.append(funnen)
                 ider = [t['id'] for t in treff if t['id'] != uid]
                 modus = medobs_inn['mode']
+                # Rapportøren blir ståande når medobservatørane blir bytte, men blir ikkje sett inn
+                # på ei andrehandsopplysning der rapportøren ikkje alt er observatør.
+                behold_rap = [uid] if uid in dto['observerIds'] else []
                 gamle = [i for i in dto['observerIds'] if i != uid]
                 if modus == 'remove':
                     nye = [i for i in gamle if i not in ider]
@@ -1486,7 +1489,7 @@ def lagre_ao3_funn(ao3_cookies, ao3_user_id, sighting_id, endringer, expected_gr
                     nye = list(dict.fromkeys([*gamle, *ider]))
                 else:
                     nye = list(dict.fromkeys(ider))
-                dto['observerIds'] = [uid, *nye]
+                dto['observerIds'] = [*behold_rap, *nye]
                 medobs_endring = {
                     'mode': modus,
                     'aliases': [t['alias'] for t in treff],

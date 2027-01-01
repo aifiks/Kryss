@@ -45,7 +45,7 @@ _FLAGGFELT = frozenset({
 })
 _ART_TEKST = frozenset({
     'taxonName', 'scientificNameHtml', 'scientificName', 'latin', 'latinName',
-    'norwegian', 'norwegianName', 'nynorsk', 'nameNno', 'nameNob',
+    'norwegian', 'norwegianName', 'nynorsk', 'nameNno', 'nameNob', 'aoNavn',
     'displayName', 'label', 'navn', 'parentNameNno', 'parentNameNob',
     'source', 'gruppeType', '_groupIcon', '_groupName',
 })

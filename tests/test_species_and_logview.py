@@ -102,19 +102,19 @@ def test_species_artskart2_reserve_filtrerer_gruppe_og_norge(monkeypatch):
 
         def json(self):
             return [
-                # Fugleart på Norgeslista 2025 -> SKAL med
+                # Fugleart på AO-godkjend Norgesliste -> SKAL med
                 {
-                    'ValidScientificNameId': 154861,
-                    'TaxonId': 154861,
-                    'PrefferedPopularname': 'portugiserlire',
-                    'ValidScientificName': 'Calonectris borealis',
+                    'ValidScientificNameId': 3994,
+                    'TaxonId': 3994,
+                    'PrefferedPopularname': 'storlire',
+                    'ValidScientificName': 'Ardenna gravis',
                     'TaxonGroupId': 8,
                     'ExistsInCountry': True,
                     'CategoryValue': 22,
                     'SubSpecies': None,
                     'IsDeleted': False,
                 },
-                # Fugleart som ikkje står på Norgeslista 2025 -> SKAL bort
+                # Fugleart som ikkje står på AO-godkjend Norgesliste -> SKAL bort
                 {
                     'ValidScientificNameId': 154958,
                     'TaxonId': 115649,
@@ -174,7 +174,7 @@ def test_species_artskart2_reserve_filtrerer_gruppe_og_norge(monkeypatch):
                     'SubSpecies': None,
                     'IsDeleted': False,
                 },
-                # Underart på Norgeslista 2025 -> berre med når dont_include_sub='false'
+                # Underart på AO-godkjend Norgesliste -> berre med når dont_include_sub='false'
                 {
                     'ValidScientificNameId': 999001,
                     'TaxonId': 999001,
@@ -207,17 +207,17 @@ def test_species_artskart2_reserve_filtrerer_gruppe_og_norge(monkeypatch):
 
     monkeypatch.setattr('src.api_handlers.httpx.Client', FakeClient)
 
-    # Fuglesøk utan underartar: berre portugiserlire (Norgeslista 2025)
-    res_fugl = handle_species_search('portugis', dont_include_sub='true', species_group='8')
+    # Fuglesøk utan underartar: berre storlire (AO-godkjend Norgesliste)
+    res_fugl = handle_species_search('storli', dont_include_sub='true', species_group='8')
     assert '/Taxon/PickerSearch' in kalla_urler[0]
     assert 'artskart2.artsdatabanken.no' in kalla_urler[1]
-    assert [r['taxonName'] for r in res_fugl] == ['portugiserlire']
-    assert res_fugl[0]['taxonId'] == 154861
+    assert [r['taxonName'] for r in res_fugl] == ['storlire']
+    assert res_fugl[0]['taxonId'] == 3994
     assert res_fugl[0]['speciesGroupId'] == '8'
 
-    # Fuglesøk med underartar: portugiserlire + Norgeslista-underarten coburni
-    res_med_sub = handle_species_search('portugis', dont_include_sub='false', species_group='8')
-    assert [r['taxonId'] for r in res_med_sub] == [154861, 999001]
+    # Fuglesøk med underartar: storlire + AO-godkjend underart coburni
+    res_med_sub = handle_species_search('storli', dont_include_sub='false', species_group='8')
+    assert [r['taxonId'] for r in res_med_sub] == [3994, 999001]
 
     # Pattedyrsøk (AO gruppe '11' -> Artskart2 TaxonGroupId 51): berre elg, aldri fugl/bregne
     res_pattedyr = handle_species_search('elg', dont_include_sub='true', species_group='11')

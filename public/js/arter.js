@@ -54,6 +54,7 @@ import {
   openMapPage,
   updateCreateSiteBtnVisibility,
   initCreateSite,
+  velgNaermesteLokalitet,
 } from './location.js';
 import { renderObservations } from './observations.js';
 import { samleFunnPerLokalitet, samleKjenteLokaliteterForFunnKart, byggReturTilListeUrl } from './funn-kart.js';
@@ -1020,6 +1021,23 @@ function setupEventListeners() {
   }
   if (dom.locPinnedMapBtn) {
     dom.locPinnedMapBtn.addEventListener('click', apneKartForAktivGruppe);
+  }
+  const locPinnedNaermesteBtn = document.getElementById('loc-pinned-naermeste-btn');
+  if (locPinnedNaermesteBtn) {
+    locPinnedNaermesteBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (locPinnedNaermesteBtn.disabled) return;
+      locPinnedNaermesteBtn.disabled = true;
+      try {
+        await velgNaermesteLokalitet({
+          appState,
+          settLokalitet: settValgtPrivatLokalitet,
+          onlyPrivate: erIkkeFuglAktiv(),
+        });
+      } finally {
+        locPinnedNaermesteBtn.disabled = false;
+      }
+    });
   }
   if (dom.locChangeBtn) {
     dom.locChangeBtn.addEventListener('click', expandLocation);

@@ -188,6 +188,7 @@ describe('Tryggingskopi av appinnstillingar (settings-backup.js)', () => {
     expect(payload.settings.fieldAndMap).toEqual({
       roundTime5: true,
       allowUnknownCount: true,
+      bekreftSending: false,
       showPrivateSitesOnMap: true,
       forceOfflineSpecies: true,
       taleKommandoer: false,

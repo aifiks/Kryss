@@ -1723,7 +1723,7 @@ def test_ao_login_endpoint(monkeypatch):
         ({'allowAo3': False}, 503, True, 503, 'ao2_unavailable_before_import', False),
         ({'allowAo3': True, 'arbeidslisteEier': 'eier'}, 503, True, 503, 'ao2_unavailable_before_import', False),
         ({'allowAo3': True, 'includePrivateSites': True}, 401, True, 200, None, True),
-        ({'allowAo3': True}, 401, False, 401, None, True),
+        ({'allowAo3': True}, 401, False, 401, 'ao_innlogging_avvist', True),
     ],
 )
 def test_ao_login_reserve(monkeypatch, data, ao2_status, ao3_ok, forventet_status, forventet_kode, forventet_ao3):
@@ -1759,6 +1759,21 @@ def test_ao_login_reserve(monkeypatch, data, ao2_status, ao3_ok, forventet_statu
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+@pytest.mark.parametrize('fra_ao, kode', [
+    ('Feil epost, brukernavn eller passord.', 'ao_innlogging_avvist'),
+    ('Innlogging feilet - kontroller brukernavn og passord', 'ao_innlogging_avvist'),
+    ('Kontoen er sperret.', None),
+])
+def test_avvist_innlogging_forklarer_hva_brukeren_kan_gjore(fra_ao, kode):
+    from server import _innlogging_avvist
+    svar = _innlogging_avvist(fra_ao)
+    assert svar.get('code') == kode
+    if kode:
+        assert 'Glemt passord' in svar['error'] and 'Har du ikke konto' in svar['error']
+    else:
+        assert svar['error'] == fra_ao
 
 
 def test_ao_login_epost_blokkerer_ikkje_pa_treg_ao2(monkeypatch):

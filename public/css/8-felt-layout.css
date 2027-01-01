@@ -958,6 +958,30 @@ body.layout-tommel.page-report #loc-pinned .loc-change-btn {
   display: none !important;
 }
 
+body.layout-tommel.page-report #loc-pinned .loc-pinned-map-btn.loc-pinned-naermeste-btn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  margin-left: 2px;
+  border-radius: 999px;
+  background: var(--felt-subtle, rgba(255, 255, 255, 0.08));
+  border: 1px solid var(--felt-border, rgba(255, 255, 255, 0.16));
+  color: var(--felt-ink);
+}
+body.layout-tommel.page-report #loc-pinned .loc-pinned-naermeste-btn .ikon-naermeste {
+  width: 17px;
+  height: 17px;
+  color: var(--felt-warm, var(--accent));
+}
+body.layout-tommel.page-report #loc-pinned .loc-pinned-naermeste-btn:disabled {
+  opacity: 0.5;
+}
+
 body.layout-tommel.page-report .felt-site-empty-btn {
   height: auto !important;
   min-height: 32px !important;

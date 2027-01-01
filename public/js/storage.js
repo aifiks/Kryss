@@ -646,6 +646,28 @@ export function loadRoundTime5() {
 }
 
 /**
+ * Lagra om appen skal spørja «Stadfest / Avbryt» før funn blir sende til AO.
+ * Av som standard. Vern mot å trykkja Send ved eit uhell.
+ * @param {boolean} value
+ */
+export function saveBekreftSending(value) {
+  try {
+    window.localStorage.setItem('bekreft_sending_v1', value ? '1' : '0');
+  } catch (e) {
+    console.warn('Kunne ikkje lagra valet om stadfesting før sending', e);
+  }
+}
+
+/** @returns {boolean} true dersom appen skal spørja før funn blir sende til AO */
+export function loadBekreftSending() {
+  try {
+    return window.localStorage.getItem('bekreft_sending_v1') === '1';
+  } catch (e) {
+    return false;
+  }
+}
+
+/**
  * Last om antall-feltet kan stå tomt ved registrering.
  * @returns {boolean}
  */

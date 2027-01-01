@@ -56,7 +56,7 @@
         </p>
         <p style="font-size:0.82em;color:var(--muted,#aaa);margin:0 0 14px 0;" data-i18n-html="settings.ao_login.desc2">
           Har du ikke AO-bruker?
-          <a href="https://www.artsobservasjoner.no/UserAccount" target="_blank" rel="noopener"
+          <a href="https://login.artsobservasjoner.no/account/register" target="_blank" rel="noopener"
             style="color:var(--felt-warm,#f97316);text-decoration:underline;">Opprett gratis konto på Artsobservasjoner.no ↗</a>
         </p>
         <p style="font-size:0.82em;color:var(--muted,#aaa);margin:0 0 14px 0;">
@@ -85,6 +85,19 @@
           <span data-i18n="settings.ao_login.login_btn">Logg inn</span>
         </button>
         <div id="ao-login-status" style="display:none;margin-top:8px;padding:10px;border-radius:8px;font-size:0.85em;"></div>
+        <!-- Blir berre vist når Artsobservasjoner avviser innlogginga, ikkje når AO er nede. -->
+        <section id="ao-login-hjelp" class="ny-ao-bruker" hidden>
+          <h4 class="ny-ao-bruker-tittel" data-i18n="profile.login_help.heading">Slik kjem du inn</h4>
+          <ol class="ny-ao-bruker-steg">
+            <li data-i18n="profile.login_help.step1">Bruk same e-post og passord som på artsobservasjoner.no. Kryss har ingen eigen konto.</li>
+            <li data-i18n="profile.login_help.step2">Trykk på auget i passordfeltet, og sjå at passordet er rett skrive.</li>
+          </ol>
+          <a href="https://www.artsobservasjoner.no/UserAccount/ResetPasswordReq" target="_blank" rel="noopener"
+            class="btn btn-primary-action ny-ao-bruker-knapp" data-i18n="profile.login_help.forgot">Gløymt passord? Lag eit nytt ↗</a>
+          <a href="https://login.artsobservasjoner.no/account/register" target="_blank" rel="noopener"
+            class="btn ny-ao-bruker-knapp" data-i18n="profile.login_help.register">Har du ikkje konto? Opprett gratis ↗</a>
+          <a href="/feedback.html" class="btn ny-ao-bruker-knapp" data-i18n="profile.login_help.contact">Får du det ikkje til? Skriv til oss</a>
+        </section>
         <button type="button" id="clear-ao-login" class="ui-inline-ico"
           style="display:none;margin-top:10px;width:100%;padding:9px;border-radius:8px;border:1px solid var(--felt-danger-border,rgba(239,68,68,0.35));background:transparent;color:var(--felt-danger,var(--muted,#aaa));font-size:0.92em;cursor:pointer;justify-content:center;">
           <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
@@ -117,6 +130,7 @@
       const aoUsernameInput = document.getElementById('ao-username');
       const aoPasswordInput = document.getElementById('ao-password');
       const togglePasswordBtn = document.getElementById('toggle-ao-password');
+      const loginHjelp = document.getElementById('ao-login-hjelp');
       const sessionOverviewEl = document.getElementById('ao-session-overview');
       const contextNoticeEl = document.getElementById('ao-login-context-notice');
 
@@ -301,6 +315,7 @@
           return;
         }
 
+        loginHjelp.hidden = true;
         testLoginBtn.disabled = true;
         testLoginBtn.textContent = t('settings.ao_login.logging_in');
         loginStatus.style.cssText = `display:block;margin-top:8px;padding:10px;border-radius:8px;font-size:0.85em;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.3);color:${_sc('info')};`;
@@ -379,7 +394,11 @@
               ? t('settings.ao_login.ao_nede')
               : t('settings.ao_login.ao_nede_epost'));
           } else if (resp.status === 401 && !username.includes('@')) {
+            loginHjelp.hidden = false;
             throw new Error(t('settings.ao_login.ao3_requires_email'));
+          } else if (result.code === 'ao_innlogging_avvist') {
+            loginHjelp.hidden = false;
+            throw new Error(t('settings.ao_login.avvist'));
           } else {
             throw new Error(result.error || t('settings.ao_login.failed'));
           }
@@ -418,6 +437,7 @@
         aoPasswordInput.value = '';
         loginStatus.style.cssText = `display:block;margin-top:8px;padding:10px;border-radius:8px;font-size:0.85em;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.3);color:${_sc('info')};`;
         loginStatus.textContent = t('settings.ao_login.cleared');
+        loginHjelp.hidden = true;
         updateClearLoginVisibility();
         renderSesjonsOversikt();
       });
