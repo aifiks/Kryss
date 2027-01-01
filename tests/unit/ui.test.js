@@ -45,26 +45,30 @@ describe('toast med angre', () => {
     expect(document.querySelector('#registered-toast button').disabled).toBe(false);
   });
 
-  it('plasserer toast med Angra øvst på skjermen i tommelmodus så han ikkje dekkjer arbeidsområdet', () => {
+  it('plasserer toast med Angra midt i minikartet under lokalitetsnamnet så han ikkje dekkjer header eller arbeidsområdet', () => {
     document.body.className = 'layout-tommel page-report';
-    const row = document.createElement('div');
-    row.id = 'art-antall-row';
-    row.getBoundingClientRect = () => ({ top: 420, bottom: 472, left: 0, right: 390, width: 390, height: 52 });
-    document.body.appendChild(row);
+    const miniMap = document.createElement('div');
+    miniMap.id = 'felt-mini-map-card';
+    miniMap.getBoundingClientRect = () => ({ top: 96, bottom: 392, left: 0, right: 390, width: 390, height: 296 });
+    document.body.appendChild(miniMap);
+
+    const pinned = document.createElement('div');
+    pinned.id = 'loc-pinned';
+    pinned.getBoundingClientRect = () => ({ top: 104, bottom: 152, left: 60, right: 330, width: 270, height: 48 });
+    document.body.appendChild(pinned);
 
     showToast('Registrert', { raw: true, duration: 2500, onUndo: vi.fn() });
     const toast = document.getElementById('registered-toast');
-    expect(toast.style.top).toBe('calc(8px + env(safe-area-inset-top, 0px))');
-    expect(toast.style.transform).toContain('translate(-50%, 0)');
-    expect(toast.style.transformOrigin).toBe('center top');
+    expect(toast.style.top).toBe('272px');
+    expect(toast.style.transform).toContain('translate(-50%, -50%)');
     document.body.className = '';
   });
 
-  it('flyttar topp-toast under nyttårs-tickeren når han er synleg', () => {
+  it('fell tilbake under toppheader og nyttårs-ticker når minikartet ikkje er synleg', () => {
     document.body.className = 'layout-tommel page-report nyttaar-ticker-visible';
     showToast('Registrert', { raw: true, duration: 2500, onUndo: vi.fn() });
     const toast = document.getElementById('registered-toast');
-    expect(toast.style.top).toBe('calc(8px + var(--nyttaar-ticker-h, 38px) + env(safe-area-inset-top, 0px))');
+    expect(toast.style.top).toBe('calc(104px + var(--nyttaar-ticker-h, 38px) + env(safe-area-inset-top, 0px))');
     expect(toast.style.transform).toContain('translate(-50%, 0)');
     document.body.className = '';
   });

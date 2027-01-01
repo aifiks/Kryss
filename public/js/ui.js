@@ -123,8 +123,15 @@ export function showToast(msg, options = {}) {
           || document.querySelector('.felt-search-field')))
     )
   );
-  const anchorAtTop = Boolean(onUndo || isReportPage);
-  const baseTranslate = anchorAtTop ? 'translate(-50%, 0)' : 'translate(-50%, -50%)';
+  const anchorInMiniMap = Boolean(onUndo || isReportPage);
+  const miniMapEl = anchorInMiniMap
+    ? (document.getElementById('felt-mini-map-card') || document.querySelector('.felt-location-map-card'))
+    : null;
+  const miniMapRect = miniMapEl && typeof miniMapEl.getBoundingClientRect === 'function'
+    ? miniMapEl.getBoundingClientRect()
+    : null;
+  const hasVisibleMiniMap = Boolean(miniMapRect && miniMapRect.height > 0);
+  const baseTranslate = (!hasVisibleMiniMap && anchorInMiniMap) ? 'translate(-50%, 0)' : 'translate(-50%, -50%)';
 
   // Legg til undo-knapp hvis onUndo er gitt
   let undoBtn = null;
@@ -171,20 +178,40 @@ export function showToast(msg, options = {}) {
     toast.appendChild(undoBtn);
   }
 
-  // På rapporteringssida og ved Angra-toast: legg toasten øvst på skjermen
-  // slik at han aldri legg seg over arbeidsområdet (artssøk, treffliste, aktivitetar).
+  // På rapporteringssida og ved Angra-toast: legg toasten i minikartet under
+  // toppheader og lokalitetsnamnet (og godt over søkefeltet/arbeidsområdet).
   // På undersider utan søkefelt (t.d. Fellestur): sentrer trygt i synleg viewport
   // så lange meldingar aldri blir klipte i toppkanten.
-  toast.style.transformOrigin = anchorAtTop ? 'center top' : 'center center';
-  if (anchorAtTop) {
+  toast.style.transformOrigin = (!hasVisibleMiniMap && anchorInMiniMap) ? 'center top' : 'center center';
+  if (hasVisibleMiniMap) {
+    const locPinned = document.getElementById('loc-pinned');
+    const emptySiteCard = document.querySelector('.felt-site-empty-card');
+    const pinnedEl = (locPinned && locPinned.style.display !== 'none') ? locPinned : emptySiteCard;
+    const pinnedRect = pinnedEl && pinnedEl.style.display !== 'none' && typeof pinnedEl.getBoundingClientRect === 'function'
+      ? pinnedEl.getBoundingClientRect()
+      : null;
+    const bandTop = pinnedRect && pinnedRect.height > 0 && pinnedRect.bottom > miniMapRect.top && pinnedRect.bottom < miniMapRect.bottom - 20
+      ? pinnedRect.bottom
+      : miniMapRect.top;
+    const centerY = Math.round((bandTop + miniMapRect.bottom) / 2);
+    toast.style.top = `${Math.max(56, centerY)}px`;
+  } else if (anchorInMiniMap) {
+    const headerEl = document.querySelector('.app-header');
+    const headerRect = headerEl && typeof headerEl.getBoundingClientRect === 'function'
+      ? headerEl.getBoundingClientRect()
+      : null;
     const hasNyttaarTicker = Boolean(document.body && document.body.classList.contains('nyttaar-ticker-visible'));
     const vvOffsetTop = window.visualViewport && window.visualViewport.offsetTop > 0
       ? Math.round(window.visualViewport.offsetTop)
       : 0;
-    const baseTopPx = 8 + vvOffsetTop;
-    toast.style.top = hasNyttaarTicker
-      ? `calc(${baseTopPx}px + var(--nyttaar-ticker-h, 38px) + env(safe-area-inset-top, 0px))`
-      : `calc(${baseTopPx}px + env(safe-area-inset-top, 0px))`;
+    if (headerRect && headerRect.bottom > 0) {
+      toast.style.top = `${Math.round(headerRect.bottom + 56)}px`;
+    } else {
+      const baseTopPx = 104 + vvOffsetTop;
+      toast.style.top = hasNyttaarTicker
+        ? `calc(${baseTopPx}px + var(--nyttaar-ticker-h, 38px) + env(safe-area-inset-top, 0px))`
+        : `calc(${baseTopPx}px + env(safe-area-inset-top, 0px))`;
+    }
   } else if (window.visualViewport) {
     const vv = window.visualViewport;
     toast.style.top = `${Math.round(vv.offsetTop + vv.height / 2)}px`;
