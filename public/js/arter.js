@@ -29,6 +29,7 @@ import {
   saveCurrentPlace,
   loadCurrentPlace,
   clearCurrentPlace,
+  isPrivatePlace,
   resolveCurrentPlaceForSpeciesGroup,
   lesArbeidslisteForOverforing,
   loadAllowUnknownCount,
@@ -110,7 +111,7 @@ import {
   normaliserArtsgruppeLister,
 } from './gruppe-skjema.js';
 import { initArtsgruppeVelger, urlForArtsgruppe } from './species-group-nav.js';
-import { getActiveSearchGroupIds, isMultiSelectEnabled, getCheckedSpeciesGroupIds } from './species-group-prefs.js';
+import { getActiveSearchGroupIds, isMultiSelectEnabled, getCheckedSpeciesGroupIds, shouldShowOnlyPrivateSites } from './species-group-prefs.js';
 import { initTale } from './tale.js';
 import { initFeltLayout } from './felt-layout.js';
 import { initOnboardingTour } from './onboarding-tour.js';
@@ -267,9 +268,14 @@ function erIkkeFuglAktiv() {
   return String(appState.selectedSpeciesGroup || '').trim() !== '8';
 }
 
+function skalKunVisaPrivateLokalitetar() {
+  return shouldShowOnlyPrivateSites(appState.selectedSpeciesGroup || '', appState.enabledSpeciesGroups);
+}
+
 function oppdaterPrivatLokalitetVarsel() {
   if (!dom.privateSiteNotice) return;
-  if (!erIkkeFuglAktiv()) {
+  const krevPrivatNo = skalKunVisaPrivateLokalitetar() || (erIkkeFuglAktiv() && Boolean(appState.selectedSpecies));
+  if (!krevPrivatNo) {
     dom.privateSiteNotice.style.display = 'none';
     return;
   }
@@ -431,7 +437,7 @@ function settValgtPrivatLokalitet(name, siteId = null, isMine = true, siteObj = 
     ? { ...coords, _placeName: (name || '').trim().toLowerCase(), _placeId: siteId != null ? String(siteId) : null }
     : null;
   appState.currentPlaceIsMine = finalIsMine;
-  const tillattLokalitet = !erIkkeFuglAktiv() || appState.currentPlaceIsMine;
+  const tillattLokalitet = !skalKunVisaPrivateLokalitetar() || appState.currentPlaceIsMine;
   if (tillattLokalitet) {
     saveCurrentPlace(name, siteId, coords, { isMine: finalIsMine, isPrivate: finalIsPrivate });
   }
@@ -452,7 +458,7 @@ function settValgtPrivatLokalitet(name, siteId = null, isMine = true, siteObj = 
 
 function hentUfiltrerteLokaliteterForGruppe() {
   const privateSites = getCachedPrivateSites().map((s) => ({ ...s, isMine: true, isPrivate: true }));
-  if (erIkkeFuglAktiv()) return privateSites;
+  if (skalKunVisaPrivateLokalitetar()) return privateSites;
   if (Array.isArray(appState.lastBboxSites) && appState.lastBboxSites.length > 0) return appState.lastBboxSites;
   if (Array.isArray(appState.unfilteredAoSites) && appState.unfilteredAoSites.length > 0) return appState.unfilteredAoSites;
   if (Array.isArray(appState.currentAoSites) && appState.currentAoSites.length > 0) return appState.currentAoSites;
@@ -460,7 +466,7 @@ function hentUfiltrerteLokaliteterForGruppe() {
 }
 
 function oppdaterPrivatLokalitetsDropdown({ notifyMiniMap = true } = {}) {
-  const onlyMine = erIkkeFuglAktiv();
+  const onlyMine = skalKunVisaPrivateLokalitetar();
   const baseSites = hentUfiltrerteLokaliteterForGruppe();
   const visDropdown = !erEtterregistreringsmodus();
   if (!baseSites.length) {
@@ -520,7 +526,7 @@ function hentGpsOgOppdaterPrivate() {
             if (ok) oppdaterPrivatLokalitetsDropdown();
           })
           .catch(() => {});
-        if (!erIkkeFuglAktiv()) {
+        if (!skalKunVisaPrivateLokalitetar()) {
           const radius = Math.max(1000, Number(appState.currentAoSizeMeters) || 1000);
           fetchLocationsWithNetworkMode(appState.currentPosition.lat, appState.currentPosition.lon, radius, {
             ensureTokens: ensureAoPrivateSites,
@@ -695,7 +701,7 @@ function getCallbacks() {
         avvelgIkkePrivatLokalitetVedIkkeFugl(meta);
         oppdaterPrivatLokalitetsDropdown();
         oppdaterPrivatLokalitetVarsel();
-        if (!erIkkeFuglAktiv() && !isOfflineMode()) {
+        if (!skalKunVisaPrivateLokalitetar() && !isOfflineMode()) {
           const hasPublicPool =
             (Array.isArray(appState.lastBboxSites) && appState.lastBboxSites.some((s) => s && !s.isMine)) ||
             (Array.isArray(appState.unfilteredAoSites) && appState.unfilteredAoSites.some((s) => s && !s.isMine));
@@ -708,7 +714,7 @@ function getCallbacks() {
               persistOpportunistic: true,
             })
               .then((res) => {
-                if (erIkkeFuglAktiv()) return;
+                if (skalKunVisaPrivateLokalitetar()) return;
                 const sites = Array.isArray(res?.sites) ? res.sites : [];
                 if (sites.length > 0) {
                   appState.lastBboxSites = sites;
@@ -769,14 +775,14 @@ function apneKartForAktivGruppe(ryddVentende = true) {
   } else {
     consumePendingSpeciesDraft();
   }
-  const erIkkeFugl = erIkkeFuglAktiv();
+  const kunPrivate = skalKunVisaPrivateLokalitetar();
   const privateSites = getCachedPrivateSites().map((s) => ({ ...s, isMine: true, isPrivate: true }));
-  const sitesForMap = erIkkeFugl
+  const sitesForMap = kunPrivate
     ? privateSites
     : (appState.currentAoSites && appState.currentAoSites.length > 0 ? appState.currentAoSites : privateSites);
   const returnTo = urlForArtsgruppe(appState.selectedSpeciesGroup);
   const mapOptions = {
-    ...(erIkkeFugl ? { hideOthersPrivate: true } : {}),
+    ...(kunPrivate ? { hideOthersPrivate: true } : {}),
     ...(appState.miniMapView
       && typeof appState.miniMapView.lat === 'number'
       && typeof appState.miniMapView.lon === 'number'
@@ -1032,7 +1038,7 @@ function setupEventListeners() {
         await velgNaermesteLokalitet({
           appState,
           settLokalitet: settValgtPrivatLokalitet,
-          onlyPrivate: erIkkeFuglAktiv(),
+          onlyPrivate: skalKunVisaPrivateLokalitetar(),
         });
       } finally {
         locPinnedNaermesteBtn.disabled = false;
@@ -1143,6 +1149,35 @@ function setupEventListeners() {
       }
       callbacks.onSpeciesGroupSwitch(activeGroupIds[0]);
     }
+    if (skalKunVisaPrivateLokalitetar()) {
+      avvelgIkkePrivatLokalitetVedIkkeFugl(appState.groupMeta);
+    }
+    oppdaterPrivatLokalitetsDropdown();
+    oppdaterPrivatLokalitetVarsel();
+    if (!skalKunVisaPrivateLokalitetar() && !isOfflineMode()) {
+      const hasPublicPool =
+        (Array.isArray(appState.lastBboxSites) && appState.lastBboxSites.some((s) => s && !s.isMine)) ||
+        (Array.isArray(appState.unfilteredAoSites) && appState.unfilteredAoSites.some((s) => s && !s.isMine));
+      const pos = appState.currentPosition || loadLastKnownPosition();
+      if (!hasPublicPool && pos && typeof pos.lat === 'number' && typeof pos.lon === 'number') {
+        const radius = Math.max(1000, Number(appState.currentAoSizeMeters) || 1000);
+        fetchLocationsWithNetworkMode(pos.lat, pos.lon, radius, {
+          ensureTokens: ensureAoPrivateSites,
+          fetchOnline: fetchAoSitesCached,
+          persistOpportunistic: true,
+        })
+          .then((res) => {
+            if (skalKunVisaPrivateLokalitetar()) return;
+            const sites = Array.isArray(res?.sites) ? res.sites : [];
+            if (sites.length > 0) {
+              appState.lastBboxSites = sites;
+              appState.unfilteredAoSites = sites;
+              oppdaterPrivatLokalitetsDropdown();
+            }
+          })
+          .catch(() => {});
+      }
+    }
     if (dom.input && dom.input.value.trim() && !appState.selectedSpecies) {
       fetchResults(dom.input.value, appState, dom, callbacks);
     }
@@ -1150,7 +1185,7 @@ function setupEventListeners() {
   });
 
   document.addEventListener('felt:mini-map-sites-loaded', (e) => {
-    if (!erIkkeFuglAktiv() && (e?.detail?.count || 0) > 0) {
+    if (!skalKunVisaPrivateLokalitetar() && (e?.detail?.count || 0) > 0) {
       oppdaterPrivatLokalitetsDropdown({ notifyMiniMap: false });
     }
   });
@@ -1238,18 +1273,21 @@ function setupEventListeners() {
     if (e.persisted) {
       hentOgFjernVentendeKartvalg();
       hentOgFjernVentendeEditKartvalg();
+      const egneIder = hentEgnePrivateIder();
       const { place: lagretPrivat } = resolveCurrentPlaceForSpeciesGroup(
-        appState.selectedSpeciesGroup,
-        hentEgnePrivateIder()
+        skalKunVisaPrivateLokalitetar() ? appState.selectedSpeciesGroup : '8',
+        egneIder
       );
       if (lagretPrivat) {
+        const erEgen = isPrivatePlace(lagretPrivat, egneIder);
         const coords = lagretPrivat.coords || findPrivateSiteCoordsInState(lagretPrivat.placeName, lagretPrivat.placeId);
+        const erPrivat = erEgen || Boolean(lagretPrivat.isPrivate || coords?.isPrivate);
         appState.currentPlaceName = lagretPrivat.placeName;
         appState.currentPlaceId = lagretPrivat.placeId;
         appState.currentPlaceCoords = coords
-          ? { ...coords, isMine: true, isPrivate: true, _placeName: lagretPrivat.placeName.trim().toLowerCase(), _placeId: lagretPrivat.placeId != null ? String(lagretPrivat.placeId) : null }
+          ? { ...coords, isMine: erEgen, isPrivate: erPrivat, _placeName: lagretPrivat.placeName.trim().toLowerCase(), _placeId: lagretPrivat.placeId != null ? String(lagretPrivat.placeId) : null }
           : null;
-        appState.currentPlaceIsMine = true;
+        appState.currentPlaceIsMine = erEgen;
         if (dom.placeInput) {
           dom.placeInput.value = lagretPrivat.placeName;
           dom.placeInput.dataset.autofilled = 'true';
@@ -1333,7 +1371,7 @@ function setupEventListeners() {
     const placeName = ((e.detail && e.detail.placeName) || '').trim();
     if (!placeName) return;
     const placeId = (e.detail && e.detail.placeId) || null;
-    if (erIkkeFuglAktiv() && !erIdEgenPrivat(placeId)) {
+    if (skalKunVisaPrivateLokalitetar() && !erIdEgenPrivat(placeId)) {
       showToast(dom.privateSiteNotice ? dom.privateSiteNotice.textContent : '', {
         raw: true,
         borderColor: '#f59e0b',
@@ -1499,21 +1537,23 @@ async function init() {
       editKartvalg = { ...ventendeEdit, placeName: selectedLocation, placeId: parsedId };
     } else if (ventendeGruppe && visitExists(appState.observations, ventendeGruppe.visitKey)) {
       gruppeKartvalg = { ...ventendeGruppe, sted: { navn: selectedLocation, id: parsedId } };
-    } else if (selectedLocationIsMine === '1' || erIdEgenPrivat(parsedId)) {
+    } else if (selectedLocationIsMine === '1' || erIdEgenPrivat(parsedId) || !skalKunVisaPrivateLokalitetar()) {
+      const erEgenPrivat = selectedLocationIsMine === '1' || erIdEgenPrivat(parsedId);
       let mapCoords = null;
       try {
         const rawCoords = localStorage.getItem('selectedLocationCoords');
-        if (rawCoords) mapCoords = extractPrivateSiteCoords(JSON.parse(rawCoords));
+        if (rawCoords) mapCoords = extractPrivateSiteCoords(JSON.parse(rawCoords), { defaultPrivate: erEgenPrivat });
       } catch (_) {}
       const coords = mapCoords || findPrivateSiteCoordsInState(selectedLocation, parsedId);
+      const erPrivat = erEgenPrivat || Boolean(coords?.isPrivate);
       appState.currentPlaceName = selectedLocation;
       appState.currentPlaceId = parsedId;
       appState.currentPlaceCoords = coords
-        ? { ...coords, _placeName: selectedLocation.trim().toLowerCase(), _placeId: parsedId != null ? String(parsedId) : null }
+        ? { ...coords, isMine: erEgenPrivat, isPrivate: erPrivat, _placeName: selectedLocation.trim().toLowerCase(), _placeId: parsedId != null ? String(parsedId) : null }
         : null;
-      appState.currentPlaceIsMine = true;
+      appState.currentPlaceIsMine = erEgenPrivat;
       autoOpenSearch = true;
-      saveCurrentPlace(selectedLocation, parsedId, coords, { isMine: true, isPrivate: true });
+      saveCurrentPlace(selectedLocation, parsedId, coords, { isMine: erEgenPrivat, isPrivate: erPrivat });
       if (dom.placeInput) {
         dom.placeInput.value = selectedLocation;
         dom.placeInput.dataset.autofilled = 'true';
@@ -1530,19 +1570,23 @@ async function init() {
     editKartvalg = ventendeEdit;
   }
   if (!selectedLocation || gruppeKartvalg || editKartvalg) {
-    // Behald vald lokalitet dersom ho er privat; nullstill berre dersom ho er ålmenn (grøn)
+    // Behald vald lokalitet dersom fugl er med i fleirval eller lokaliteten er privat;
+    // nullstill berre dersom ho er ålmenn (grøn) og berre private lokalitetar skal visast.
+    const egneIder = hentEgnePrivateIder();
     const { place: lagretPrivat } = resolveCurrentPlaceForSpeciesGroup(
-      appState.selectedSpeciesGroup,
-      hentEgnePrivateIder()
+      skalKunVisaPrivateLokalitetar() ? appState.selectedSpeciesGroup : '8',
+      egneIder
     );
     if (lagretPrivat) {
+      const erEgen = isPrivatePlace(lagretPrivat, egneIder);
       const coords = lagretPrivat.coords || findPrivateSiteCoordsInState(lagretPrivat.placeName, lagretPrivat.placeId);
+      const erPrivat = erEgen || Boolean(lagretPrivat.isPrivate || coords?.isPrivate);
       appState.currentPlaceName = lagretPrivat.placeName;
       appState.currentPlaceId = lagretPrivat.placeId;
       appState.currentPlaceCoords = coords
-        ? { ...coords, isMine: true, isPrivate: true, _placeName: lagretPrivat.placeName.trim().toLowerCase(), _placeId: lagretPrivat.placeId != null ? String(lagretPrivat.placeId) : null }
+        ? { ...coords, isMine: erEgen, isPrivate: erPrivat, _placeName: lagretPrivat.placeName.trim().toLowerCase(), _placeId: lagretPrivat.placeId != null ? String(lagretPrivat.placeId) : null }
         : null;
-      appState.currentPlaceIsMine = true;
+      appState.currentPlaceIsMine = erEgen;
       if (dom.placeInput) {
         dom.placeInput.value = lagretPrivat.placeName;
         dom.placeInput.dataset.autofilled = 'true';
@@ -1567,7 +1611,7 @@ async function init() {
   updateSubtaxaCheckboxState();
   oppdaterPrivatLokalitetVarsel();
 
-  if (appState.currentPlaceName && appState.currentPlaceIsMine) {
+  if (appState.currentPlaceName && (!skalKunVisaPrivateLokalitetar() || appState.currentPlaceIsMine)) {
     collapseLocation();
   }
 

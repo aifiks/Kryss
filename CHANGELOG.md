@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.51.1] - 2027-01-01
+### Endra
+- **Lokalitetar ved fleirval i søk:** Både ålmenne (grøne) og eigne private (gule) lokalitetar blir no alltid viste i minikartet, fullskjermkartet, lokalitetslista, søk og «Næraste» når fugl er blant dei avhuka artsgruppene — òg rett etter eit funn i ei anna artsgruppe.
+
 ## [0.51.0] - 2027-01-01
 ### Lagt til
 - **Satellittbilete i kartet:** Nytt kartlag «Satellitt» (Esri World Imagery) i både fullskjermkartet og minikartet. Krev nett og byter automatisk til Kartverket Topo i offline-modus.

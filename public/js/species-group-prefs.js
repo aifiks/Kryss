@@ -297,6 +297,32 @@ export function getActiveSearchGroupIds(currentGroupId = '8', allGroups = null) 
 }
 
 /**
+ * Returner true dersom fugl ('8') er blant dei aktive artsgruppene i søk —
+ * anten som aktiv artsgruppe i einkeltval, eller blant dei avhuka artsgruppene
+ * for fleirval i søk.
+ *
+ * @param {string|number} [currentGroupId='8']
+ * @param {Array<Object>|null} [allGroups=null]
+ * @returns {boolean}
+ */
+export function isBirdIncludedInSearch(currentGroupId = '8', allGroups = null) {
+  return getActiveSearchGroupIds(currentGroupId, allGroups).includes('8');
+}
+
+/**
+ * Returner true når lokalitetsvising skal avgrensast til berre eigne private
+ * (gule) lokalitetar. Både ålmenne (grøne) og eigne private (gule) lokalitetar
+ * skal alltid visast dersom fugl ('8') er aktiv eller avhuka for fleirval i søk.
+ *
+ * @param {string|number} [currentGroupId='8']
+ * @param {Array<Object>|null} [allGroups=null]
+ * @returns {boolean}
+ */
+export function shouldShowOnlyPrivateSites(currentGroupId = '8', allGroups = null) {
+  return !isBirdIncludedInSearch(currentGroupId, allGroups);
+}
+
+/**
  * Send hending på document når artsgruppe-innstillingar er endra.
  * @param {Object} detail
  */

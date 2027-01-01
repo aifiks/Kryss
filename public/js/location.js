@@ -9,6 +9,7 @@ import { isOfflineMode, getAllOfflineLocations, fetchLocationsWithNetworkMode } 
 import { saveLastKnownPosition, loadLastKnownPosition, clearLastKnownPosition } from './storage.js';
 import { t } from './i18n.js';
 import { initStedsnavnForslag } from './stedsnavn.js';
+import { shouldShowOnlyPrivateSites } from './species-group-prefs.js';
 
 /**
  * Standard kartsenter (Svortland, Bømlo) som brukes når brukerens GPS-posisjon
@@ -724,8 +725,12 @@ export function openMapPage(userPosition, sites, sizeMeters, speciesGroup = '8',
   const safeReturnTo = (typeof returnTo === 'string' && returnTo.startsWith('/') && !returnTo.startsWith('//'))
     ? returnTo
     : '/';
+  const explicitOnlyPrivate = typeof options?.onlyPrivate === 'boolean' ? options.onlyPrivate : null;
+  const onlyPrivate = explicitOnlyPrivate !== null
+    ? explicitOnlyPrivate
+    : shouldShowOnlyPrivateSites(effectiveSpeciesGroup);
   let sitesToStore = Array.isArray(sites) ? sites : [];
-  if (effectiveSpeciesGroup !== '8') {
+  if (onlyPrivate) {
     sitesToStore = sitesToStore.filter(s => s && s.isMine);
   }
 
@@ -803,8 +808,10 @@ export function openMapPage(userPosition, sites, sizeMeters, speciesGroup = '8',
   // window.open('_blank') brøt ut av PWA-en på iOS (åpnet Safari i stedet for
   // å bli værende i den installerte app-konteksten).
   const params = new URLSearchParams();
-  if (effectiveSpeciesGroup !== '8') {
+  if (onlyPrivate) {
     params.set('mode', 'private');
+    params.set('speciesGroup', effectiveSpeciesGroup);
+  } else if (effectiveSpeciesGroup !== '8') {
     params.set('speciesGroup', effectiveSpeciesGroup);
   }
   if (safeReturnTo !== '/') {

@@ -79,7 +79,7 @@ import {
 import { hentAoMeldinger, totalAoMeldinger } from './ao-messages.js';
 import { artsgruppeVisningsnavn, byttAktivArtsgruppe, fyllArtsgruppeSkjema, normaliserArtsgruppeLister } from './gruppe-skjema.js';
 import { initArtsgruppeVelger } from './species-group-nav.js';
-import { getActiveSearchGroupIds } from './species-group-prefs.js';
+import { getActiveSearchGroupIds, shouldShowOnlyPrivateSites } from './species-group-prefs.js';
 import { initModalTastatur } from './modal-tastatur.js';
 import { initTale } from './tale.js';
 import { initAoStatus } from './ao-status.js';
@@ -292,14 +292,13 @@ function handleOpenMapImmediately(options = {}) {
     }
   }
 
-  const gid = String(appState.selectedSpeciesGroup || '8').trim();
   const mergedOptions = {
     ...(appState.miniMapView
       && typeof appState.miniMapView.lat === 'number'
       && typeof appState.miniMapView.lon === 'number'
       ? { initialView: { ...appState.miniMapView } }
       : {}),
-    ...(gid !== '8' ? { hideOthersPrivate: true } : {}),
+    ...(skalKunVisaPrivateLokalitetar() ? { hideOthersPrivate: true } : {}),
     ...(options || {}),
   };
 
@@ -1126,6 +1125,10 @@ function erIkkeFuglAktiv() {
   return String(appState.selectedSpeciesGroup || '8').trim() !== '8';
 }
 
+function skalKunVisaPrivateLokalitetar() {
+  return shouldShowOnlyPrivateSites(appState.selectedSpeciesGroup || '8', appState.enabledSpeciesGroups);
+}
+
 function erValgtLokalitetEgenPrivat() {
   const name = (appState.currentPlaceName || dom.placeInput?.value || '').trim();
   if (!name) return false;
@@ -1149,7 +1152,8 @@ function erValgtLokalitetEgenPrivat() {
 
 function oppdaterPrivatLokalitetVarsel() {
   if (!dom.privateSiteNotice) return;
-  if (!erIkkeFuglAktiv()) {
+  const krevPrivatNo = skalKunVisaPrivateLokalitetar() || (erIkkeFuglAktiv() && Boolean(appState.selectedSpecies));
+  if (!krevPrivatNo) {
     dom.privateSiteNotice.style.display = 'none';
     return;
   }
@@ -1162,7 +1166,7 @@ function oppdaterPrivatLokalitetVarsel() {
 function oppdaterLokalitetsforslagForGruppe() {
   if (!dom.placeInput) return;
   const baseSites = hentUfiltrerteLokaliteter();
-  const onlyMine = erIkkeFuglAktiv();
+  const onlyMine = skalKunVisaPrivateLokalitetar();
   if (!baseSites.length && !onlyMine) return;
   const vis = !erEtterregistreringsmodus();
   appState.currentAoSites = setAoSiteSuggestions(
@@ -1227,7 +1231,7 @@ function handlePrivateSitesUpdatedInLocation() {
     makeSetCurrentPlaceAndUpdate(),
     appState.currentAoSizeMeters,
     appState.locationSortMode,
-    erIkkeFuglAktiv()
+    skalKunVisaPrivateLokalitetar()
   );
   updateLocationTuningVisibility();
 }
@@ -1257,7 +1261,7 @@ function expandLocation() {
   const visDropdown = !erEtterregistreringsmodus();
   const baseSites = hentUfiltrerteLokaliteter();
   const hadCachedSites = !!(baseSites.length && dom.placeInput);
-  if (hadCachedSites || erIkkeFuglAktiv()) {
+  if (hadCachedSites || skalKunVisaPrivateLokalitetar()) {
     appState.currentAoSites = setAoSiteSuggestions(
       baseSites,
       appState.currentPosition,
@@ -1267,7 +1271,7 @@ function expandLocation() {
       makeSetCurrentPlaceAndUpdate(),
       appState.currentAoSizeMeters,
       appState.locationSortMode,
-      erIkkeFuglAktiv()
+      skalKunVisaPrivateLokalitetar()
     );
     updateLocationTuningVisibility();
   }
@@ -1532,7 +1536,7 @@ function handlePositionUpdate(position, sites, radiusUsed = appState.currentAoSi
     makeSetCurrentPlaceAndUpdate(),
     radiusForMerge,
     appState.locationSortMode,
-    erIkkeFuglAktiv()
+    skalKunVisaPrivateLokalitetar()
   );
   if (!isOfflineMode() && appState.currentAoSites && appState.currentAoSites.length > 0) {
     saveOpportunisticOfflineLocations(appState.currentAoSites).catch(() => {});
@@ -1563,7 +1567,7 @@ function handlePositionUpdate(position, sites, radiusUsed = appState.currentAoSi
         && typeof appState.miniMapView.lon === 'number'
         ? { initialView: { ...appState.miniMapView } }
         : {}),
-      ...(erIkkeFuglAktiv() ? { hideOthersPrivate: true } : {}),
+      ...(skalKunVisaPrivateLokalitetar() ? { hideOthersPrivate: true } : {}),
     };
     savePendingSpeciesDraft(appState, dom);
     openMapPage(mapCenter, appState.currentAoSites, appState.currentAoSizeMeters, appState.selectedSpeciesGroup, '/', mapOptions);
@@ -1591,7 +1595,7 @@ function setLocationSortMode(mode) {
       makeSetCurrentPlaceAndUpdate(),
       appState.currentAoSizeMeters,
       appState.locationSortMode,
-      erIkkeFuglAktiv()
+      skalKunVisaPrivateLokalitetar()
     );
   }
 }
@@ -1909,6 +1913,11 @@ function setupEventListeners() {
       }
       callbacks.onSpeciesGroupSwitch(activeGroupIds[0]);
     }
+    if (skalKunVisaPrivateLokalitetar()) {
+      avvelgOffentligLokalitetVedIkkeFugl(appState.groupMeta);
+    }
+    oppdaterLokalitetsforslagForGruppe();
+    oppdaterPrivatLokalitetVarsel();
     if (dom.input && dom.input.value.trim() && !appState.selectedSpecies) {
       fetchResults(dom.input.value, appState, dom, callbacks);
     }
@@ -1916,7 +1925,7 @@ function setupEventListeners() {
   });
 
   document.addEventListener('felt:mini-map-sites-loaded', (e) => {
-    if (!erIkkeFuglAktiv() && (e?.detail?.count || 0) > 0) {
+    if (!skalKunVisaPrivateLokalitetar() && (e?.detail?.count || 0) > 0) {
       oppdaterLokalitetsforslagForGruppe();
     }
   });
@@ -1977,7 +1986,7 @@ function setupEventListeners() {
         await velgNaermesteLokalitet({
           appState,
           settLokalitet: makeSetCurrentPlaceAndUpdate(),
-          onlyPrivate: String(appState.selectedSpeciesGroup || '8') !== '8',
+          onlyPrivate: skalKunVisaPrivateLokalitetar(),
         });
       } finally {
         locPinnedNaermesteBtn.disabled = false;
@@ -2744,7 +2753,7 @@ function setupOfflineModeToggle() {
             makeSetCurrentPlaceAndUpdate(),
             appState.currentAoSizeMeters,
             appState.locationSortMode,
-            erIkkeFuglAktiv()
+            skalKunVisaPrivateLokalitetar()
           );
           updateLocationTuningVisibility();
         }
@@ -2773,7 +2782,7 @@ function setupOfflineModeToggle() {
             makeSetCurrentPlaceAndUpdate(),
             appState.currentAoSizeMeters,
             appState.locationSortMode,
-            erIkkeFuglAktiv()
+            skalKunVisaPrivateLokalitetar()
           );
           updateLocationTuningVisibility();
         }
@@ -3142,7 +3151,7 @@ window.addEventListener('DOMContentLoaded', () => {
         makeSetCurrentPlaceAndUpdate(),
         appState.currentAoSizeMeters || 1000,
         appState.locationSortMode || 'standard',
-        erIkkeFuglAktiv(),
+        skalKunVisaPrivateLokalitetar(),
       );
       document.dispatchEvent(new CustomEvent('lokalitet:posisjon-oppdatert'));
       feltApi?.syncMiniMap({ forceCenter: true });
@@ -3353,7 +3362,7 @@ window.addEventListener('DOMContentLoaded', () => {
       velgNaermesteLokalitet({
         appState,
         settLokalitet: makeSetCurrentPlaceAndUpdate(),
-        onlyPrivate: String(appState.selectedSpeciesGroup || '8') !== '8',
+        onlyPrivate: skalKunVisaPrivateLokalitetar(),
       });
     }
   } catch { /* Ignorer ugyldig URL */ }

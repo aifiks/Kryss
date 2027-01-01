@@ -74,6 +74,7 @@ import {
 } from './offline-db.js';
 import { initStedsnavnForslag } from './stedsnavn.js';
 import { initAutocomplete } from './autocomplete.js';
+import { shouldShowOnlyPrivateSites } from './species-group-prefs.js';
 import {
   OSM_URL_TEMPLATE,
   KARTVERKET_GRAYSCALE_URL_TEMPLATE,
@@ -188,7 +189,7 @@ const shouldSyncReturnViewToMiniMap = !isObservationsOverviewMode && (
 );
 const rawGroupParam = mapUrlParams.get('speciesGroup') || data.speciesGroup || '8';
 const activeSpeciesGroup = /^\d+$/.test(String(rawGroupParam).trim()) ? String(rawGroupParam).trim() : '8';
-const onlyOwnPrivateSites = mapUrlParams.get('mode') === 'private' || activeSpeciesGroup !== '8';
+const onlyOwnPrivateSites = mapUrlParams.get('mode') === 'private' || shouldShowOnlyPrivateSites(activeSpeciesGroup);
 const hideOthersPrivateInMap = Boolean(data.hideOthersPrivate);
 
 const PRIVATE_SHAPES_CACHE_KEY = 'ao_private_shapes_v1';
@@ -1952,7 +1953,7 @@ if (kartSok && kartSokInput && !isObservationsOverviewMode) {
     },
     () => { const c = map.getCenter(); return { lat: c.lat, lon: c.lng }; },
     () => activeSpeciesGroup,
-    { hideOthersPrivate: hideOthersPrivateInMap },
+    { hideOthersPrivate: hideOthersPrivateInMap, onlyPrivate: onlyOwnPrivateSites },
   );
 }
 

@@ -493,7 +493,10 @@ function handleEditModalMapClick() {
   const returnTo = (typeof window !== 'undefined' && window.location && window.location.pathname.includes('arter.html'))
     ? `${window.location.pathname}${window.location.search || ''}`
     : '/';
-  openMapPage(userPos, lastGpsSites, 1000, groupId, returnTo, { hideOthersPrivate: true });
+  openMapPage(userPos, lastGpsSites, 1000, groupId, returnTo, {
+    hideOthersPrivate: true,
+    onlyPrivate: groupId !== '8',
+  });
 }
 
 function closeModal() {
@@ -609,7 +612,10 @@ function ensureInit() {
         return lastGpsPosition || loadLastKnownPosition() || null;
       },
       () => normaliserObsGruppeId(currentObservations && currentObservations[currentIdx]),
-      { hideOthersPrivate: true },
+      {
+        hideOthersPrivate: true,
+        onlyPrivate: () => normaliserObsGruppeId(currentObservations && currentObservations[currentIdx]) !== '8',
+      },
     );
     els.place.addEventListener('input', () => {
       selectedPlaceId = null;

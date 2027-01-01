@@ -8,6 +8,7 @@ import { kontoKontekst, sammeKontoKontekst } from './arbeidsliste-sesjon.js';
 // Versjonert import: hard avhengighet til en navngitt eksport.
 import { aoAuthHeaders, ensureAoPrivateSites, getCachedPrivateSites, hasFreshPrivateSitesCache, loggInnMedLagretLegitimasjon, oppdaterAoTokensFraRespons } from './api.js';
 import { t } from './i18n.js';
+import { shouldShowOnlyPrivateSites } from './species-group-prefs.js';
 
 // Serveren kan ikke lenger fornye en sesjon på brukernavn alene — passordet er
 // bundet til logintokenet (v1.60.18), og rader lagret før bindingen er fjernet.
@@ -166,7 +167,12 @@ export function initAutocomplete(placeInput, onSelect, getPosition = null, getSp
 
     const pos = getPosition && getPosition();
     const speciesGroup = String((getSpeciesGroup && getSpeciesGroup()) || '8');
-    const onlyPrivate = speciesGroup !== '8';
+    const explicitOnlyPrivate = typeof options?.onlyPrivate === 'function'
+      ? Boolean(options.onlyPrivate())
+      : (typeof options?.onlyPrivate === 'boolean' ? options.onlyPrivate : null);
+    const onlyPrivate = explicitOnlyPrivate !== null
+      ? explicitOnlyPrivate
+      : shouldShowOnlyPrivateSites(speciesGroup);
     const isOwnPrivateResult = (s) => {
       if (!s) return false;
       if (isMineResult(s)) return true;

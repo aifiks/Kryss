@@ -97,6 +97,32 @@ it('viser og velger kun egne private lokaliteter når artsgruppe ikke er fugl', 
   expect(onSelect).toHaveBeenCalledWith('Skogen min private', 12, true, { lat: 60, lon: 5 });
 });
 
+it('viser både ålmenne (grøne) og eigne private (gule) lokalitetar når fugl er avhuka i fleirval sjølv om aktiv artsgruppe er pattedyr', async () => {
+  cleanup();
+  localStorage.setItem('speciesGroupsMultiSelect_v1', '1');
+  localStorage.setItem('speciesGroupsChecked_v1', JSON.stringify(['8', '11']));
+  onSelect = vi.fn();
+  cleanup = initAutocomplete(input, onSelect, null, () => '11');
+
+  await saveOpportunisticOfflineLocations([
+    { id: 10, name: 'Skogen offentlig', lat: 60, lon: 5, isPrivate: false, isMine: false },
+    { id: 12, name: 'Skogen min private', lat: 60, lon: 5, isPrivate: true, isMine: true },
+  ]);
+
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(response([
+    { id: 20, value: 'Skogen AO offentlig', presentationvalue: 'Skogen AO offentlig', isPrivate: false },
+    { id: 22, value: 'Skogen AO min gule', presentationvalue: 'Skogen AO min gule', isPrivate: true, ColorString: '#ffff00' },
+  ]));
+
+  await type('Skogen');
+  expect(items()).toEqual([
+    '⭐ Skogen min private★ Min',
+    '⭐ Skogen AO min gule★ Min',
+    'Skogen offentlig',
+    'Skogen AO offentlig',
+  ]);
+});
+
 describe('sortLocationAutocompleteResults', () => {
   it('sorterer egne private før superlokasjoner og offentlige treff', () => {
     const results = sortLocationAutocompleteResults([

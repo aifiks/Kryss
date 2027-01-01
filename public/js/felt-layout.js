@@ -58,6 +58,7 @@ import {
 } from './fellestur-client.js';
 import * as apiModule from './api.js';
 import { chooseItem } from './species-search.js';
+import { getActiveSearchGroupIds } from './species-group-prefs.js';
 import {
   MAP_BASELAYER_ORDER,
   MAP_BASELAYER_STORAGE_KEY,
@@ -787,8 +788,20 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     );
   }
 
+  function getActiveSearchGroups() {
+    if (typeof callbacks?.getSpeciesGroups === 'function') {
+      const list = callbacks.getSpeciesGroups();
+      if (Array.isArray(list) && list.length > 0) {
+        return list.map((id) => String(id).trim()).filter(Boolean);
+      }
+    }
+    return getActiveSearchGroupIds(getActiveSpeciesGroupId(), appState.enabledSpeciesGroups || null);
+  }
+
   function isPrivateOnlySpeciesGroup() {
-    return getActiveSpeciesGroupId() !== '8';
+    // Både ålmenne (grøne) og eigne private (gule) lokalitetar skal alltid visast
+    // dersom fugl ('8') er aktiv eller avhuka for fleirval i søk.
+    return !getActiveSearchGroups().includes('8');
   }
 
   function resolveSelectedSiteGeo() {
@@ -3229,7 +3242,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
           }))
       : [];
     if (opts.length === 0) {
-      if (isPrivateOnlySpeciesGroup()) return [];
+      if (getActiveSpeciesGroupId() !== '8') return [];
       return BIRD_AGE_ORDER.map((a) => ({ value: a.value, label: a.label, title: a.value }));
     }
     const byValue = new Map(opts.map((o) => [o.value, o]));
@@ -7595,7 +7608,7 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
     }
     syncAll();
   });
-  document.addEventListener('speciesgroup:switched', () => {
+  function syncMiniMapForSpeciesGroupChange() {
     if (!card.isConnected) return;
     syncAll();
     syncMiniMap({ forceCenter: false });
@@ -7613,7 +7626,9 @@ export function initFeltLayout(appState, dom, callbacks, options = {}) {
         loadOfflineSitesForMiniMap();
       }
     }
-  });
+  }
+  document.addEventListener('speciesgroup:switched', syncMiniMapForSpeciesGroupChange);
+  document.addEventListener('species-groups:changed', syncMiniMapForSpeciesGroupChange);
   document.addEventListener('obs:utkast-gjenopprettet', () => {
     if (!card.isConnected) return;
     suppressNextAgeScrollAnim = true;

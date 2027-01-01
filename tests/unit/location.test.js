@@ -253,6 +253,26 @@ describe('openMapPage', () => {
     const saved = readMapData();
     expect(saved.speciesGroup).toBe('11');
     expect(saved.sites.map((s) => s.id)).toEqual([3]);
+    expect(window.location.href).toContain('mode=private');
+  });
+
+  it('beheld både ålmenne (grøne) og eigne private (gule) lokalitetar i openMapPage når fugl er avhuka i fleirval', () => {
+    localStorageStore.speciesGroupsMultiSelect_v1 = '1';
+    localStorageStore.speciesGroupsChecked_v1 = JSON.stringify(['8', '11']);
+    const sites = [
+      { id: 1, name: 'Offentlig', lat: 58.781, lon: 5.621, isMine: false, isPrivate: false },
+      { id: 3, name: 'Min private', lat: 58.781, lon: 5.621, isMine: true, isPrivate: true },
+    ];
+    openMapPage({ lat: 58.78, lon: 5.62, accuracy: 10 }, sites, 1000, '11');
+    const saved = readMapData();
+    expect(saved.speciesGroup).toBe('11');
+    expect(saved.sites.map((s) => s.id)).toEqual([1, 3]);
+    expect(window.location.href).not.toContain('mode=private');
+
+    // Eksplisitt onlyPrivate (t.d. redigering av eit lagra pattedyrfunn) skal framleis avgrensa til eigne private
+    openMapPage({ lat: 58.78, lon: 5.62, accuracy: 10 }, sites, 1000, '11', '/', { onlyPrivate: true });
+    expect(readMapData().sites.map((s) => s.id)).toEqual([3]);
+    expect(window.location.href).toContain('mode=private');
   });
 
   it('lagrer initialView fra minikartet i mapData og filtrerer store lokalitetslister rundt minikartets senter', () => {

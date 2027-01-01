@@ -4355,7 +4355,7 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
     expect(document.getElementById('felt-gender-group').hidden).toBe(true);
   });
 
-  it('skjuler grøne lokalitetar på minikartet når anna enn fugl blir valt i fleirval og viser dei att ved fugl', async () => {
+  it('viser alltid både grøne og gule lokalitetar på minikartet når fugl er avhuka i fleirval, og skjuler grøne når fugl ikkje er avhuka', async () => {
     const plottedDots = [];
     const layerGroupMock = vi.fn(() => {
       const grp = { clearLayers: vi.fn() };
@@ -4393,6 +4393,7 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       const greenPublicSite = { id: 777, name: 'Herdla', lat: 60.55, lon: 4.95, isMine: false, isPrivate: false };
       const otherPublicSite = { id: 778, name: 'Skogsøy', lat: 60.56, lon: 4.96, isMine: false, isPrivate: false };
       const ownPrivateSite = { id: 888, name: 'Min hage', lat: 60.54, lon: 4.94, isMine: true, isPrivate: true };
+      let checkedGroups = ['8', '14', '4'];
       const appState = {
         observations: [],
         selectedSpeciesGroup: '8',
@@ -4409,7 +4410,7 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
 
       initFeltLayout(appState, dom, {
         getSpeciesGroup: () => appState.selectedSpeciesGroup,
-        getSpeciesGroups: () => ['8', '14', '4'],
+        getSpeciesGroups: () => checkedGroups,
         doCommit: vi.fn(),
       });
       await Promise.resolve();
@@ -4419,7 +4420,7 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       expect(plottedDots.some((d) => d.latlng[0] === 60.56)).toBe(true);
       expect(plottedDots.some((d) => d.latlng[0] === 60.54)).toBe(true);
 
-      // Byt til Fisk ('14') og av-vel den grøne lokaliteten
+      // Byt til Fisk ('14') medan fugl ('8') framleis er avhuka i fleirval -> både grøne og gule skal framleis visast
       plottedDots.length = 0;
       appState.selectedSpeciesGroup = '14';
       appState.selectedSpecies = { taxonName: 'Havpadde', speciesGroupId: '14' };
@@ -4427,25 +4428,34 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       appState.currentPlaceId = null;
       appState.currentPlaceCoords = null;
       dom.placeInput.value = '';
-      appState.currentAoSites = [ownPrivateSite];
       appState.groupLists = { activities: [{ label: 'Gytende', value: '50' }] };
       document.dispatchEvent(new CustomEvent('speciesgroup:switched', {
         detail: { groupId: '14', groupMeta: { id: '14', nameNb: 'Fisker', defaultPills: [] }, groupLists: appState.groupLists },
       }));
 
-      // Berre eigen privat lokalitet (60.54) skal teiknast — grøne (60.55 / 60.56) skal vera skjulte
+      expect(plottedDots.some((d) => d.latlng[0] === 60.54)).toBe(true);
+      expect(plottedDots.some((d) => d.latlng[0] === 60.55)).toBe(true);
+      expect(plottedDots.some((d) => d.latlng[0] === 60.56)).toBe(true);
+      expect(document.getElementById('felt-site-empty-card').style.display).toBe('flex');
+
+      // Fjern fugl ('8') frå dei avhuka fleirvalsgruppene -> berre eigen privat (60.54) skal teiknast
+      plottedDots.length = 0;
+      checkedGroups = ['14', '4'];
+      appState.currentAoSites = [ownPrivateSite];
+      document.dispatchEvent(new CustomEvent('species-groups:changed', {
+        detail: { checkedIds: checkedGroups, multiSelect: true },
+      }));
+
       expect(plottedDots.some((d) => d.latlng[0] === 60.54)).toBe(true);
       expect(plottedDots.some((d) => d.latlng[0] === 60.55)).toBe(false);
       expect(plottedDots.some((d) => d.latlng[0] === 60.56)).toBe(false);
-      expect(document.getElementById('felt-site-empty-card').style.display).toBe('flex');
 
-      // Byt tilbake til Fugl ('8') -> grøne lokalitetar kjem tilbake på minikartet
+      // Huk av fugl ('8') att i fleirval (sjølv om aktiv gruppe framleis er '14') -> grøne kjem straks tilbake
       plottedDots.length = 0;
-      appState.selectedSpeciesGroup = '8';
+      checkedGroups = ['8', '14', '4'];
       appState.currentAoSites = [greenPublicSite, otherPublicSite, ownPrivateSite];
-      appState.groupLists = { activities: [{ label: 'Stasjonær', value: '23' }] };
-      document.dispatchEvent(new CustomEvent('speciesgroup:switched', {
-        detail: { groupId: '8', groupMeta: { id: '8', nameNb: 'Fugler', defaultPills: [] }, groupLists: appState.groupLists },
+      document.dispatchEvent(new CustomEvent('species-groups:changed', {
+        detail: { checkedIds: checkedGroups, multiSelect: true },
       }));
 
       expect(plottedDots.some((d) => d.latlng[0] === 60.55)).toBe(true);
@@ -4924,7 +4934,7 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
     expect(state.selectedSpecies?.taxonId).toBe(4221);
   });
 
-  it('tilpassar lokalitetstypane på minikartet automatisk etter valt artsgruppe før lokalitet er vald', async () => {
+  it('held grøne og gule lokalitetar synlege når pattedyr er valt og fugl er avhuka i fleirval, men skjuler grøne når fugl ikkje er avhuka', async () => {
     const plottedDots = [];
     const layerGroupMock = vi.fn(() => {
       const grp = { clearLayers: vi.fn() };
@@ -4959,6 +4969,7 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       const ownPrivateSite = { id: 888, name: 'Min hage', lat: 60.54, lon: 4.94, isMine: true, isPrivate: true };
       const othersPrivateSite = { id: 999, name: 'Nabo privat', lat: 60.545, lon: 4.945, isMine: false, isPrivate: true };
       localStorage.setItem('showPrivateSitesOnMap', '1');
+      let checkedGroups = ['8', '11'];
 
       const appState = {
         observations: [],
@@ -4974,7 +4985,7 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
 
       initFeltLayout(appState, dom, {
         getSpeciesGroup: () => appState.selectedSpeciesGroup,
-        getSpeciesGroups: () => ['8', '11'],
+        getSpeciesGroups: () => checkedGroups,
         doCommit: vi.fn(),
       });
       await Promise.resolve();
@@ -4985,7 +4996,8 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       expect(plottedDots.some((d) => d.latlng[0] === 60.54)).toBe(true);
       expect(plottedDots.some((d) => d.latlng[0] === 60.545)).toBe(true);
 
-      // Brukar vel pattedyr ('11') før lokalitet -> minikartet skjul grøne og andre sine private, viser berre eigne private
+      // Brukar registrerer eitt pattedyr ('11') medan fugl ('8') framleis er avhuka i fleirval ->
+      // både ålmenne (grøne) og eigne private (gule) lokalitetar skal framleis visast
       plottedDots.length = 0;
       appState.selectedSpeciesGroup = '11';
       appState.selectedSpecies = { taxonId: 9001, taxonName: 'Elg', speciesGroupId: '11' };
@@ -4996,11 +5008,23 @@ describe('pattedyr i tommelmodus (speciesGroupId = 11)', () => {
       await Promise.resolve();
 
       expect(plottedDots.some((d) => d.latlng[0] === 60.54)).toBe(true);
+      expect(plottedDots.some((d) => d.latlng[0] === 60.552 && d.fillColor === '#22c55e')).toBe(true);
+
+      // Utan fugl i fleirval (t.d. berre pattedyr ['11']) -> minikartet skjuler grøne og andre sine private
+      plottedDots.length = 0;
+      checkedGroups = ['11'];
+      document.dispatchEvent(new CustomEvent('species-groups:changed', {
+        detail: { checkedIds: ['11'], multiSelect: true },
+      }));
+      await Promise.resolve();
+
+      expect(plottedDots.some((d) => d.latlng[0] === 60.54)).toBe(true);
       expect(plottedDots.some((d) => d.latlng[0] === 60.552)).toBe(false);
       expect(plottedDots.some((d) => d.latlng[0] === 60.545)).toBe(false);
 
-      // Brukar byter tilbake til fugl ('8') før lokalitet -> grøne lokalitetar kjem automatisk attende
+      // Byt tilbake til fugl ('8') -> grøne lokalitetar kjem automatisk attende
       plottedDots.length = 0;
+      checkedGroups = ['8', '11'];
       appState.selectedSpeciesGroup = '8';
       appState.selectedSpecies = { taxonId: 4221, taxonName: 'Svarttrost', speciesGroupId: '8' };
       appState.groupLists = { activities: [{ label: 'Stasjonær', value: '23' }] };

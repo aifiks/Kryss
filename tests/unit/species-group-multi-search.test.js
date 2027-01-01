@@ -657,4 +657,41 @@ describe('sokArter – fleirval på tvers av artsgrupper', () => {
       document.removeEventListener('speciesgroup:switched', onSwitchListener);
     }
   });
+
+  it('shouldShowOnlyPrivateSites viser alltid både ålmenne og private lokalitetar når fugl (8) er avhuka i fleirval', async () => {
+    const {
+      isBirdIncludedInSearch,
+      shouldShowOnlyPrivateSites,
+      setMultiSelectEnabled,
+      toggleCheckedSpeciesGroup,
+    } = await import('../../public/js/species-group-prefs.js');
+
+    const groupsForTest = [
+      { id: '8', nameNb: 'Fugler', nameNn: 'Fuglar', icon: '🦉', enabled: true },
+      { id: '11', nameNb: 'Pattedyr', nameNn: 'Pattedyr', icon: '🦌', enabled: true },
+      { id: '1', nameNb: 'Karplanter', nameNn: 'Karplantar', icon: '🌿', enabled: true },
+    ];
+
+    // Einkeltval (fleirval AV): fugl ('8') viser begge, pattedyr ('11') berre private
+    setMultiSelectEnabled(false, groupsForTest, '8');
+    expect(isBirdIncludedInSearch('8', groupsForTest)).toBe(true);
+    expect(shouldShowOnlyPrivateSites('8', groupsForTest)).toBe(false);
+    expect(isBirdIncludedInSearch('11', groupsForTest)).toBe(false);
+    expect(shouldShowOnlyPrivateSites('11', groupsForTest)).toBe(true);
+
+    // Fleirval PÅ med fugl + pattedyr avhuka: sjølv etter eit pattedyrfunn (aktiv gruppe '11')
+    // skal både ålmenne (grøne) og eigne private (gule) lokalitetar visast
+    setMultiSelectEnabled(true, groupsForTest, '8');
+    toggleCheckedSpeciesGroup('11', groupsForTest, '8');
+    expect(isBirdIncludedInSearch('11', groupsForTest)).toBe(true);
+    expect(shouldShowOnlyPrivateSites('11', groupsForTest)).toBe(false);
+    expect(shouldShowOnlyPrivateSites('11', null)).toBe(false);
+
+    // Fleirval PÅ utan fugl avhuka (berre pattedyr + karplantar): kun eigne private
+    toggleCheckedSpeciesGroup('1', groupsForTest, '11');
+    toggleCheckedSpeciesGroup('8', groupsForTest, '11');
+    expect(isBirdIncludedInSearch('11', groupsForTest)).toBe(false);
+    expect(shouldShowOnlyPrivateSites('11', groupsForTest)).toBe(true);
+    expect(shouldShowOnlyPrivateSites('11', null)).toBe(true);
+  });
 });
