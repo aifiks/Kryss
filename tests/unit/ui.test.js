@@ -45,7 +45,7 @@ describe('toast med angre', () => {
     expect(document.querySelector('#registered-toast button').disabled).toBe(false);
   });
 
-  it('plasserer toast med Angre rett over søkefeltet i tommelmodus', () => {
+  it('plasserer toast med Angra øvst på skjermen i tommelmodus så han ikkje dekkjer arbeidsområdet', () => {
     document.body.className = 'layout-tommel page-report';
     const row = document.createElement('div');
     row.id = 'art-antall-row';
@@ -54,8 +54,18 @@ describe('toast med angre', () => {
 
     showToast('Registrert', { raw: true, duration: 2500, onUndo: vi.fn() });
     const toast = document.getElementById('registered-toast');
-    expect(toast.style.top).toBe('412px');
-    expect(toast.style.transform).toContain('translate(-50%, -100%)');
+    expect(toast.style.top).toBe('calc(8px + env(safe-area-inset-top, 0px))');
+    expect(toast.style.transform).toContain('translate(-50%, 0)');
+    expect(toast.style.transformOrigin).toBe('center top');
+    document.body.className = '';
+  });
+
+  it('flyttar topp-toast under nyttårs-tickeren når han er synleg', () => {
+    document.body.className = 'layout-tommel page-report nyttaar-ticker-visible';
+    showToast('Registrert', { raw: true, duration: 2500, onUndo: vi.fn() });
+    const toast = document.getElementById('registered-toast');
+    expect(toast.style.top).toBe('calc(8px + var(--nyttaar-ticker-h, 38px) + env(safe-area-inset-top, 0px))');
+    expect(toast.style.transform).toContain('translate(-50%, 0)');
     document.body.className = '';
   });
 

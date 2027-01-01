@@ -114,18 +114,17 @@ export function showToast(msg, options = {}) {
   if (borderColor) toast.style.borderColor = borderColor;
   toast.appendChild(textSpan);
 
-  const isTommel = Boolean(document.body && document.body.classList.contains('layout-tommel'));
-  const searchRow = isTommel
-    ? (document.getElementById('art-antall-row')
-      || document.getElementById('search')
-      || document.querySelector('.felt-search-field'))
-    : null;
-  const searchRect =
-    searchRow && typeof searchRow.getBoundingClientRect === 'function'
-      ? searchRow.getBoundingClientRect()
-      : null;
-  const anchorOverSearch = Boolean(isTommel && searchRect && searchRect.top > 0);
-  const baseTranslate = anchorOverSearch ? 'translate(-50%, -100%)' : 'translate(-50%, -50%)';
+  const isReportPage = Boolean(
+    document.body && (
+      document.body.classList.contains('page-report')
+      || (document.body.classList.contains('layout-tommel')
+        && (document.getElementById('art-antall-row')
+          || document.getElementById('search')
+          || document.querySelector('.felt-search-field')))
+    )
+  );
+  const anchorAtTop = Boolean(onUndo || isReportPage);
+  const baseTranslate = anchorAtTop ? 'translate(-50%, 0)' : 'translate(-50%, -50%)';
 
   // Legg til undo-knapp hvis onUndo er gitt
   let undoBtn = null;
@@ -172,11 +171,20 @@ export function showToast(msg, options = {}) {
     toast.appendChild(undoBtn);
   }
 
-  // I tommelmodus på rapporteringssida: plasser toasten rett over søkefeltet.
+  // På rapporteringssida og ved Angra-toast: legg toasten øvst på skjermen
+  // slik at han aldri legg seg over arbeidsområdet (artssøk, treffliste, aktivitetar).
   // På undersider utan søkefelt (t.d. Fellestur): sentrer trygt i synleg viewport
   // så lange meldingar aldri blir klipte i toppkanten.
-  if (anchorOverSearch) {
-    toast.style.top = `${Math.max(12, Math.round(searchRect.top - 8))}px`;
+  toast.style.transformOrigin = anchorAtTop ? 'center top' : 'center center';
+  if (anchorAtTop) {
+    const hasNyttaarTicker = Boolean(document.body && document.body.classList.contains('nyttaar-ticker-visible'));
+    const vvOffsetTop = window.visualViewport && window.visualViewport.offsetTop > 0
+      ? Math.round(window.visualViewport.offsetTop)
+      : 0;
+    const baseTopPx = 8 + vvOffsetTop;
+    toast.style.top = hasNyttaarTicker
+      ? `calc(${baseTopPx}px + var(--nyttaar-ticker-h, 38px) + env(safe-area-inset-top, 0px))`
+      : `calc(${baseTopPx}px + env(safe-area-inset-top, 0px))`;
   } else if (window.visualViewport) {
     const vv = window.visualViewport;
     toast.style.top = `${Math.round(vv.offsetTop + vv.height / 2)}px`;

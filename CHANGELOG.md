@@ -1,5 +1,9 @@
 # Endringslogg – Kryss
 
+## [0.50.5] - 2027-01-01
+### Endra
+- **Angra-varsel øvst på skjermen:** Flytta varsel- og Angra-boksen etter artsregistrering til øvst på skjermen slik at han ikkje legg seg over arbeidsområdet.
+
 ## [0.50.4] - 2027-01-01
 ### Endra
 - **Varsel og knappar i minikartet:** Plasserte sjeldenheitsvarsel og nyttårskryss-varsel flytande nedst i minikartet så du slepp å rulla i registreringsskjemaet. Flytta kontrollknappane i minikartet opp, med kartlagknappen øvst inn mot senter ved sida av fullskjermknappen når det er trongt om plassen (spegla i venstrehandsmodus).
