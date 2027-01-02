@@ -1,9 +1,11 @@
 """Direkte innsending via AO3 si ordinære innlogging og rapporteringsskjema."""
 
 import base64
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, time, timezone
 from functools import lru_cache
 from html.parser import HTMLParser
+import threading
 from urllib.parse import urljoin
 from zoneinfo import ZoneInfo
 
@@ -17,6 +19,11 @@ AO3_LOGIN = 'https://login.artsobservasjoner.no'
 _AO3_HEADERS = {'X-CSRF': '1', 'Accept': 'application/json', 'Origin': AO3}
 _AO3_UPLOAD_HEADERS = {'X-CSRF': '1', 'Accept': 'application/json', 'Origin': AO3}
 _OSLO = ZoneInfo('Europe/Oslo')
+# Avgrensa parallellitet tilsvarande éin nettlesar mot same vert, så lengre
+# lister går 5–6× raskare utan å belasta Artsobservasjoner unødig.
+_AO3_MAX_WORKERS = 6
+_OPPSLAG_LAAS = threading.Lock()
+_OPPSLAG_KLIENT = None
 
 _AO3_LISENSER = {
     '10': 'CC_BY_4',
@@ -35,6 +42,27 @@ _AO3_LISENSER = {
 
 class _KanIkkeSende(ValueError):
     pass
+
+
+class _Ao3AuthUtlopt(Exception):
+    pass
+
+
+def _oppslagsklient():
+    """Gjenbrukt HTTP-klient for arts- og verdilisteoppslag så me slepp ny TLS per art."""
+    global _OPPSLAG_KLIENT
+    if _OPPSLAG_KLIENT is None:
+        with _OPPSLAG_LAAS:
+            if _OPPSLAG_KLIENT is None:
+                _OPPSLAG_KLIENT = httpx.Client(
+                    timeout=8,
+                    headers={**_AO3_HEADERS, 'User-Agent': 'Kryss (rapportering)'},
+                    limits=httpx.Limits(
+                        max_connections=_AO3_MAX_WORKERS + 2,
+                        max_keepalive_connections=_AO3_MAX_WORKERS + 2,
+                    ),
+                )
+    return _OPPSLAG_KLIENT
 
 
 class _Innloggingsskjema(HTMLParser):
@@ -160,8 +188,8 @@ def logg_inn_pa_ao3(epost, passord, *, med_lokaliteter=False, med_sesjon=True):
 
 @lru_cache(maxsize=16)
 def _verdilister(gruppe_id=8):
-    svar = httpx.get(AO3 + '/lists/Lists/GetAllLists', params={'languageCode': 'nb'},
-                     headers=_AO3_HEADERS, timeout=8).raise_for_status().json()
+    svar = _oppslagsklient().get(AO3 + '/lists/Lists/GetAllLists', params={'languageCode': 'nb'},
+                                 headers=_AO3_HEADERS, timeout=8).raise_for_status().json()
     gruppe = {navn: next((r for r in svar[navn] if r['speciesGroupId'] == gruppe_id), {})
               for navn in ('speciesGroupActivities', 'speciesGroupStages', 'speciesGroupGenders',
                            'speciesGroupUnits', 'speciesGroupDiscoveryMethods')}
@@ -181,8 +209,8 @@ def _verdilister(gruppe_id=8):
 
 @lru_cache(maxsize=2048)
 def _ao3_art(takson_id):
-    return httpx.get(f'{AO3}/core/Taxons/{takson_id}/Information', headers=_AO3_HEADERS,
-                     timeout=8).raise_for_status().json()
+    return _oppslagsklient().get(f'{AO3}/core/Taxons/{takson_id}/Information', headers=_AO3_HEADERS,
+                                 timeout=8).raise_for_status().json()
 
 
 def _lokal_tid(verdi):
@@ -416,12 +444,182 @@ def _prepare(funn):
     return felter
 
 
-def send_via_ao3(epost, passord, observasjoner, *, media_license=None, ao3_cookies=None):
+def _forhandshent_oppslag(observasjoner, *, max_workers=_AO3_MAX_WORKERS):
+    """Førehandshent ukjende artar og verdilister parallelt før utkast blir laga."""
+    takson_ider = []
+    sett_takson = set()
+    grupper = []
+    sett_grupper = set()
+    for funn in observasjoner:
+        if not isinstance(funn, dict):
+            continue
+        art = funn.get('species')
+        if not isinstance(art, dict):
+            continue
+        try:
+            tid = int(art.get('taxonId') or 0)
+        except (TypeError, ValueError):
+            tid = 0
+        if tid >= 1 and tid not in sett_takson:
+            sett_takson.add(tid)
+            takson_ider.append(tid)
+        try:
+            gid = int(funn.get('speciesGroupId') or art.get('speciesGroupId') or 8)
+        except (TypeError, ValueError):
+            gid = 8
+        if gid not in sett_grupper:
+            sett_grupper.add(gid)
+            grupper.append(gid)
+
+    oppgaver = [(lambda tid=tid: _ao3_art(tid)) for tid in takson_ider]
+    oppgaver.extend(
+        (lambda gid=gid: _verdilister(gid) if gid != 8 else _verdilister())
+        for gid in grupper
+    )
+    if len(oppgaver) <= 1 or max_workers <= 1:
+        return
+
+    with ThreadPoolExecutor(max_workers=min(max_workers, len(oppgaver))) as pool:
+        futures = [pool.submit(fn) for fn in oppgaver]
+        for fut in futures:
+            try:
+                fut.result()
+            except Exception:
+                # Lat _prepare_med_tilbehor kasta nøyaktig rett feil i hovudtråden.
+                pass
+
+
+def _slett_upubliserte_utkast(klient, ider):
+    """Best-effort opprydding av upubliserte utkast dersom brukaren avbryt før publisering."""
+    if not ider:
+        return
+
+    def _slett_ein(funn_id):
+        try:
+            klient.delete(f'{AO3}/core/Sightings/{funn_id}', headers=_AO3_HEADERS)
+        except Exception:
+            pass
+
+    if len(ider) == 1:
+        _slett_ein(ider[0])
+        return
+    with ThreadPoolExecutor(max_workers=min(_AO3_MAX_WORKERS, len(ider))) as pool:
+        list(pool.map(_slett_ein, ider))
+
+
+def _opprett_og_verifiser_utkast(
+    klient,
+    felter,
+    tilbehor,
+    obs_ider,
+    bilde,
+    lisens,
+    observatør,
+    *,
+    har_allereie_utkast,
+    stopp_sjekk,
+):
+    """Opprett, verifiser og last opp eventuelt bilete for eitt AO3-utkast."""
+    if stopp_sjekk():
+        return None
+    svar = klient.post(AO3 + '/core/Sightings',
+                       json={**felter, 'observerIds': obs_ider}, headers=_AO3_HEADERS)
+    if svar.status_code in (401, 403) and not har_allereie_utkast():
+        raise _Ao3AuthUtlopt()
+    if svar.status_code != 201:
+        raise _KanIkkeSende('AO3 stadfeste ikkje opprettinga av utkastet.')
+    svar_data = svar.json()
+    funn_id = svar_data['id']
+    if type(funn_id) is not int or funn_id <= 0:
+        raise _KanIkkeSende('AO3 gav inga eintydig kvittering for utkastet.')
+    if stopp_sjekk():
+        return (funn_id, None, True)
+
+    detalj = klient.get(f'{AO3}/core/Sightings/{funn_id}', headers=_AO3_HEADERS).raise_for_status().json()
+    detalj_obs_ider = {o['id'] for o in detalj['observers']}
+    ny_site_id = None
+    if felter['siteId'] == 0:
+        ny_site_id = (
+            svar_data.get('siteId')
+            or (svar_data.get('site') or {}).get('id')
+            or (detalj.get('site') or {}).get('id')
+        )
+        if type(ny_site_id) is not int or ny_site_id <= 0:
+            raise _KanIkkeSende('AO3 returnerte ikkje gyldig siteId for den nye lokaliteten.')
+        forventa_site_id = ny_site_id
+    else:
+        forventa_site_id = felter['siteId']
+    uten_rapportor = bool(tilbehor.get('exclude_reporter') or tilbehor.get('secondhand'))
+    if (detalj['id'] != funn_id or detalj['site']['id'] != forventa_site_id
+            or detalj['taxon']['id'] != felter['taxonId']
+            or detalj.get('quantity') != felter['quantity']
+            or not set(obs_ider).issubset(detalj_obs_ider)
+            or (uten_rapportor and observatør in detalj_obs_ider)
+            or not detalj['sightingStateType'] or detalj['sightingStateType'] == 'Published'):
+        raise _KanIkkeSende('AO3-utkastet kunne ikkje verifiserast.')
+
+    if bilde is not None:
+        if stopp_sjekk():
+            return (funn_id, ny_site_id, True)
+        mime, filnamn, raadata = bilde
+        bilde_svar = klient.post(
+            f'{AO3}/core/MediaFiles/UploadImages',
+            params={'sightingId': funn_id},
+            data={'sightingId': str(funn_id), 'MediaFiles[0].ImageLicense': lisens},
+            files={'MediaFiles[0].File': (filnamn, raadata, mime)},
+            headers=_AO3_UPLOAD_HEADERS,
+            timeout=30,
+        )
+        if bilde_svar.status_code >= 400:
+            raise _KanIkkeSende('AO3 godtok ikkje bildeopplastinga for utkastet.')
+    return (funn_id, ny_site_id, False)
+
+
+def _verifiser_publisert_alle(klient, ider, *, max_workers=_AO3_MAX_WORKERS):
+    """Kontroller at AO3 stadfestar publisert status for alle funna (parallelt ved >1 funn)."""
+    def _sjekk_ein(funn_id):
+        detalj = klient.get(f'{AO3}/core/Sightings/{funn_id}', headers=_AO3_HEADERS).raise_for_status().json()
+        if detalj.get('sightingStateType') != 'Published':
+            raise _KanIkkeSende('AO3 stadfeste ikkje publisering av alle funna.')
+
+    if len(ider) <= 1 or max_workers <= 1:
+        for funn_id in ider:
+            _sjekk_ein(funn_id)
+        return
+
+    with ThreadPoolExecutor(max_workers=min(max_workers, len(ider))) as pool:
+        futures = [pool.submit(_sjekk_ein, funn_id) for funn_id in ider]
+        for fut in as_completed(futures):
+            fut.result()
+
+
+def send_via_ao3(epost, passord, observasjoner, *, media_license=None, ao3_cookies=None,
+                 progress_cb=None, cancel_event=None, max_workers=_AO3_MAX_WORKERS):
     """Opprett, last opp eventuelle bilete og verifiser berre denne sendinga sine utkast før publisering."""
+    def _meld(event):
+        if progress_cb:
+            try:
+                progress_cb(event)
+            except Exception:
+                pass
+
+    def _avbroten():
+        return bool(cancel_event is not None and cancel_event.is_set())
+
     innsending_startet = False
+    totalt = len(observasjoner)
+    arbeidar_tak = max(1, int(max_workers or 1))
     try:
+        _forhandshent_oppslag(observasjoner, max_workers=arbeidar_tak)
         klargjort = [_prepare_med_tilbehor(funn) for funn in observasjoner]
-        klient_kwargs = {'timeout': 12, 'headers': {'User-Agent': 'Kryss (rapportering)'}}
+        klient_kwargs = {
+            'timeout': 12,
+            'headers': {'User-Agent': 'Kryss (rapportering)'},
+            'limits': httpx.Limits(
+                max_connections=arbeidar_tak + 2,
+                max_keepalive_connections=arbeidar_tak + 2,
+            ),
+        }
         if ao3_cookies:
             klient_kwargs['cookies'] = ao3_cookies
         with httpx.Client(**klient_kwargs) as klient:
@@ -440,11 +638,16 @@ def send_via_ao3(epost, passord, observasjoner, *, media_license=None, ao3_cooki
                 raise _KanIkkeSende('AO3 gav ikkje ein gyldig observatør-ID.')
             konto_lisens = identitet.get('media_license_id')
 
+            if _avbroten():
+                return {'success': False, 'cancelled': True, 'code': 'ao3_cancelled', 'via': 'ao3'}
+
             # Løys alle medobservatørar FØR me opprettar utkast, så ei fleirtydig eller
             # ukjend oppføring aldri etterlèt uferdige utkast hjå AO3.
             brukar_cache = {}
             observator_lister = []
             for funn_obs, (_, tilbehor) in zip(observasjoner, klargjort):
+                if _avbroten():
+                    return {'success': False, 'cancelled': True, 'code': 'ao3_cancelled', 'via': 'ao3'}
                 is_secondhand = bool(tilbehor.get('secondhand'))
                 exclude_reporter = bool(tilbehor.get('exclude_reporter'))
                 uten_rapportor = exclude_reporter or is_secondhand
@@ -462,9 +665,41 @@ def send_via_ao3(epost, passord, observasjoner, *, media_license=None, ao3_cooki
                 lisens = _velg_ao3_lisens(funn_obs, standard_lisens=media_license, konto_lisens=konto_lisens)
                 observator_lister.append((ider_for_funn, tilbehor['photo'], lisens))
 
-            ider = []
             oppretta_lokalitet_ider = {}
-            for (felter, tilbehor), (obs_ider, bilde, lisens) in zip(klargjort, observator_lister):
+            oppretta_ider = []
+            oppretta_sett = set()
+            ider_per_indeks = {}
+            ferdige = 0
+            laas = threading.Lock()
+            stopp_event = threading.Event()
+
+            def _stopp_eller_avbroten():
+                return stopp_event.is_set() or _avbroten()
+
+            def _har_utkast():
+                with laas:
+                    return bool(oppretta_ider)
+
+            def _registrer_utkast(idx, funn_id, site_key, ny_site_id, *, avbroten_undervegs):
+                nonlocal ferdige
+                with laas:
+                    if funn_id in oppretta_sett:
+                        raise _KanIkkeSende('AO3 gav inga eintydig kvittering for utkastet.')
+                    oppretta_sett.add(funn_id)
+                    oppretta_ider.append(funn_id)
+                    if site_key is not None and ny_site_id is not None:
+                        oppretta_lokalitet_ider[site_key] = ny_site_id
+                    if avbroten_undervegs:
+                        return
+                    ider_per_indeks[idx] = funn_id
+                    ferdige += 1
+                    ferdig_no = ferdige
+                _meld({'phase': 'importing', 'done': ferdig_no, 'total': totalt, 'remaining': totalt - ferdig_no})
+
+            def _send_eitt(idx, felter, tilbehor, obs_ider, bilde, lisens):
+                nonlocal innsending_startet
+                if _stopp_eller_avbroten():
+                    return
                 site_key = tilbehor.get('site_key')
                 if site_key is not None and site_key in oppretta_lokalitet_ider:
                     felter = {
@@ -475,60 +710,77 @@ def send_via_ao3(epost, passord, observasjoner, *, media_license=None, ao3_cooki
                             'isPolygon': False, 'polygonCoordinates': None, 'accuracy': 200,
                         },
                     }
-
                 innsending_startet = True
-                svar = klient.post(AO3 + '/core/Sightings',
-                                  json={**felter, 'observerIds': obs_ider}, headers=_AO3_HEADERS)
-                if svar.status_code in (401, 403) and not len(ider):
-                    return {'success': False, 'code': 'ao3_needs_login', 'needsLogin': True}
-                if svar.status_code != 201:
-                    raise _KanIkkeSende('AO3 stadfeste ikkje opprettinga av utkastet.')
-                svar_data = svar.json()
-                funn_id = svar_data['id']
-                if type(funn_id) is not int or funn_id <= 0 or funn_id in ider:
-                    raise _KanIkkeSende('AO3 gav inga eintydig kvittering for utkastet.')
-                detalj = klient.get(f'{AO3}/core/Sightings/{funn_id}', headers=_AO3_HEADERS).raise_for_status().json()
-                detalj_obs_ider = {o['id'] for o in detalj['observers']}
-                if felter['siteId'] == 0:
-                    ny_site_id = (
-                        svar_data.get('siteId')
-                        or (svar_data.get('site') or {}).get('id')
-                        or (detalj.get('site') or {}).get('id')
-                    )
-                    if type(ny_site_id) is not int or ny_site_id <= 0:
-                        raise _KanIkkeSende('AO3 returnerte ikkje gyldig siteId for den nye lokaliteten.')
-                    if site_key is not None:
-                        oppretta_lokalitet_ider[site_key] = ny_site_id
-                    forventa_site_id = ny_site_id
-                else:
-                    forventa_site_id = felter['siteId']
-                uten_rapportor = bool(tilbehor.get('exclude_reporter') or tilbehor.get('secondhand'))
-                if (detalj['id'] != funn_id or detalj['site']['id'] != forventa_site_id
-                        or detalj['taxon']['id'] != felter['taxonId']
-                        or detalj.get('quantity') != felter['quantity']
-                        or not set(obs_ider).issubset(detalj_obs_ider)
-                        or (uten_rapportor and observatør in detalj_obs_ider)
-                        or not detalj['sightingStateType'] or detalj['sightingStateType'] == 'Published'):
-                    raise _KanIkkeSende('AO3-utkastet kunne ikkje verifiserast.')
-                if bilde is not None:
-                    mime, filnamn, raadata = bilde
-                    bilde_svar = klient.post(
-                        f'{AO3}/core/MediaFiles/UploadImages',
-                        params={'sightingId': funn_id},
-                        data={'sightingId': str(funn_id), 'MediaFiles[0].ImageLicense': lisens},
-                        files={'MediaFiles[0].File': (filnamn, raadata, mime)},
-                        headers=_AO3_UPLOAD_HEADERS,
-                        timeout=30,
-                    )
-                    if bilde_svar.status_code >= 400:
-                        raise _KanIkkeSende('AO3 godtok ikkje bildeopplastinga for utkastet.')
-                ider.append(funn_id)
+                utfall = _opprett_og_verifiser_utkast(
+                    klient, felter, tilbehor, obs_ider, bilde, lisens, observatør,
+                    har_allereie_utkast=_har_utkast,
+                    stopp_sjekk=_stopp_eller_avbroten,
+                )
+                if utfall is None:
+                    return
+                funn_id, ny_site_id, avbroten_undervegs = utfall
+                _registrer_utkast(idx, funn_id, site_key, ny_site_id, avbroten_undervegs=avbroten_undervegs)
 
+            # Skil ut første funn per ny privat lokalitet slik at lokaliteten alltid
+            # blir oppretta éin gong og får sin siteId før resten på same lokalitet går parallelt.
+            nye_lokaliteter_forste = []
+            sett_site_keys = set()
+            uavhengige = []
+            for idx, ((felter, tilbehor), (obs_ider, bilde, lisens)) in enumerate(
+                zip(klargjort, observator_lister)
+            ):
+                oppgave = (idx, felter, tilbehor, obs_ider, bilde, lisens)
+                site_key = tilbehor.get('site_key')
+                if site_key is not None and site_key not in sett_site_keys:
+                    sett_site_keys.add(site_key)
+                    nye_lokaliteter_forste.append(oppgave)
+                else:
+                    uavhengige.append(oppgave)
+
+            _meld({'phase': 'importing', 'done': 0, 'total': totalt, 'remaining': totalt})
+
+            try:
+                for oppgave in nye_lokaliteter_forste:
+                    if _avbroten():
+                        _slett_upubliserte_utkast(klient, oppretta_ider)
+                        return {'success': False, 'cancelled': True, 'code': 'ao3_cancelled', 'via': 'ao3'}
+                    _send_eitt(*oppgave)
+
+                # For 1–2 funn gir sekvensiell køyring minimal overhead og heilt deterministisk rekkjefølgje;
+                # frå 3 funn og oppover køyrer me avgrensa parallelt (opptil _AO3_MAX_WORKERS).
+                if len(uavhengige) <= 2 or arbeidar_tak <= 1:
+                    for oppgave in uavhengige:
+                        if _avbroten():
+                            _slett_upubliserte_utkast(klient, oppretta_ider)
+                            return {'success': False, 'cancelled': True, 'code': 'ao3_cancelled', 'via': 'ao3'}
+                        _send_eitt(*oppgave)
+                else:
+                    første_feil = None
+                    with ThreadPoolExecutor(max_workers=min(arbeidar_tak, len(uavhengige))) as pool:
+                        futures = [pool.submit(_send_eitt, *oppgave) for oppgave in uavhengige]
+                        for fut in as_completed(futures):
+                            try:
+                                fut.result()
+                            except Exception as exc:
+                                stopp_event.set()
+                                if første_feil is None:
+                                    første_feil = exc
+                    if _avbroten():
+                        _slett_upubliserte_utkast(klient, oppretta_ider)
+                        return {'success': False, 'cancelled': True, 'code': 'ao3_cancelled', 'via': 'ao3'}
+                    if første_feil is not None:
+                        raise første_feil
+            except _Ao3AuthUtlopt:
+                return {'success': False, 'code': 'ao3_needs_login', 'needsLogin': True}
+
+            if _avbroten():
+                _slett_upubliserte_utkast(klient, oppretta_ider)
+                return {'success': False, 'cancelled': True, 'code': 'ao3_cancelled', 'via': 'ao3'}
+
+            ider = [ider_per_indeks[i] for i in range(totalt)]
+            _meld({'phase': 'publishing', 'done': totalt, 'total': totalt})
             klient.put(AO3 + '/core/Sightings/Publish', json=ider, headers=_AO3_HEADERS).raise_for_status()
-            for funn_id in ider:
-                detalj = klient.get(f'{AO3}/core/Sightings/{funn_id}', headers=_AO3_HEADERS).raise_for_status().json()
-                if detalj.get('sightingStateType') != 'Published':
-                    raise _KanIkkeSende('AO3 stadfeste ikkje publisering av alle funna.')
+            _verifiser_publisert_alle(klient, ider, max_workers=arbeidar_tak)
             resultat = {'success': True, 'published': True, 'count': len(ider), 'via': 'ao3'}
             if oppretta_lokalitet_ider:
                 resultat['createdSites'] = {

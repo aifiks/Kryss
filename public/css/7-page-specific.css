@@ -2387,7 +2387,7 @@ body.theme-light #search:disabled::placeholder {
         min-width: 0;
       }
 
-      .ao-direct-countdown {
+      .ao-direct-sending {
         position: relative;
         overflow: hidden;
         width: 100%;
@@ -2399,16 +2399,21 @@ body.theme-light #search:disabled::placeholder {
         box-sizing: border-box;
       }
 
-      .ao-direct-countdown-fill {
+      .ao-direct-sending-fill {
         position: absolute;
         inset: 0 auto 0 0;
         width: 0%;
         background: var(--color-accent-soft);
         pointer-events: none;
-        transition: width 80ms linear;
+        transition: width 180ms ease-out;
       }
 
-      .ao-direct-countdown-row {
+      .ao-direct-sending-fill.is-indeterminate {
+        width: 100%;
+        opacity: 0.45;
+      }
+
+      .ao-direct-sending-row {
         position: relative;
         z-index: 1;
         display: flex;
@@ -2420,7 +2425,7 @@ body.theme-light #search:disabled::placeholder {
         box-sizing: border-box;
       }
 
-      .ao-direct-countdown-label {
+      .ao-direct-sending-label {
         display: inline-flex;
         align-items: center;
         gap: 8px;
@@ -2429,15 +2434,22 @@ body.theme-light #search:disabled::placeholder {
         font-variant-numeric: tabular-nums;
       }
 
-      .ao-direct-countdown-ico {
-        flex-shrink: 0;
-        color: var(--color-accent);
-      }
-
-      .ao-direct-countdown-text {
+      .ao-direct-sending-text {
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+      }
+
+      .ao-direct-sending-timer {
+        flex-shrink: 0;
+        padding: 2px 7px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border-color);
+        background: var(--color-surface);
+        color: var(--color-text-muted);
+        font-size: 0.82em;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
       }
 
       .ao-direct-cancel-btn {
@@ -2462,27 +2474,50 @@ body.theme-light #search:disabled::placeholder {
         color: var(--color-error);
       }
 
-      .ao-direct-countdown-track {
+      .ao-direct-cancel-btn:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+
+      .ao-direct-sending-track {
         position: absolute;
         left: 0;
         right: 0;
         bottom: 0;
         height: 4px;
         background: var(--border-color);
+        overflow: hidden;
         pointer-events: none;
       }
 
-      .ao-direct-countdown-bar {
+      .ao-direct-sending-bar {
+        position: relative;
         height: 100%;
         width: 0%;
         background: var(--color-accent);
-        transition: width 80ms linear;
+        transition: width 180ms ease-out;
+      }
+
+      .ao-direct-sending-bar.is-indeterminate {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 40%;
+        transition: none;
+        animation: ao-progress-slide 1.1s ease-in-out infinite;
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .ao-direct-countdown-fill,
-        .ao-direct-countdown-bar {
+        .ao-direct-sending-fill,
+        .ao-direct-sending-bar {
           transition: none;
+        }
+
+        .ao-direct-sending-bar.is-indeterminate {
+          animation: none;
+          left: 0;
+          width: 100%;
+          opacity: 0.55;
         }
       }
 

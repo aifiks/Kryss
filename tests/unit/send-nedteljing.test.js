@@ -4,23 +4,42 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   handleDirectSend,
   aoSendingPagar,
-  avbrytAktivSendNedteljing,
-  SEND_COUNTDOWN_MS,
 } from '../../public/js/export-operations.js';
 import { setLanguage } from '../../public/js/i18n.js';
 
-const funn = (taxonName = 'Gråspurv') => ({
-  species: { taxonName, taxonId: 1 },
+const funn = (taxonName = 'Gråspurv', id = 1) => ({
+  species: { taxonName, taxonId: id },
   count: 1,
   placeName: 'Herdla',
   placeId: 123,
-  timestamp: '2026-08-26T09:00:00',
+  timestamp: `2026-08-26T09:0${id}:00`,
 });
 
-describe('tidtakar med framdrift og avbryt-knapp ved Send til AO', () => {
+function lagKontrollertSseStraum() {
+  const encoder = new TextEncoder();
+  let controllerRef = null;
+  const stream = new ReadableStream({
+    start(controller) {
+      controllerRef = controller;
+    },
+  });
+  return {
+    response: new Response(stream, {
+      status: 200,
+      headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+    }),
+    sendEvent(obj) {
+      controllerRef.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
+    },
+    close() {
+      controllerRef.close();
+    },
+  };
+}
+
+describe('tidtakar, framdrift og Avbryt-knapp på Send til AO-knappen', () => {
   let dom;
   let callbacks;
-  let fetchMock;
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -44,111 +63,156 @@ describe('tidtakar med framdrift og avbryt-knapp ved Send til AO', () => {
       doRenderObservations: vi.fn(),
       saveState: vi.fn(),
     };
-    fetchMock = vi.fn(async (url) => {
-      if (url === '/api/ao3-import') {
-        return new Response(JSON.stringify({ success: true, via: 'ao3', published: true, count: 1 }), { status: 200 });
-      }
-      return new Response('{}', { status: 200 });
-    });
-    vi.stubGlobal('fetch', fetchMock);
   });
 
   afterEach(() => {
-    avbrytAktivSendNedteljing();
     vi.useRealTimers();
     vi.unstubAllGlobals();
     document.body.innerHTML = '';
   });
 
-  it('endrar knappen til tidtakar med framdrift og Avbryt-knapp, og sender først når tida går ut', async () => {
-    const obs = [funn()];
-    const sendPromise = handleDirectSend(obs, dom, callbacks, { countdownMs: SEND_COUNTDOWN_MS });
+  it('startar sendinga med ein gong, tel opp tid og oppdaterer framdrift direkte på knappen utan boks under', async () => {
+    const sse = lagKontrollertSseStraum();
+    const fetchMock = vi.fn(async (url, opts) => {
+      expect(url).toBe('/api/ao3-import');
+      expect(opts.headers.Accept).toContain('text/event-stream');
+      return sse.response;
+    });
+    vi.stubGlobal('fetch', fetchMock);
 
-    const countdown = document.getElementById('ao-direct-countdown');
-    const progress = countdown.querySelector('[role="progressbar"]');
-    const fill = countdown.querySelector('.ao-direct-countdown-fill');
-    const bar = countdown.querySelector('.ao-direct-countdown-bar');
+    const obs = [funn('Gråspurv', 1), funn('Kjøttmeis', 2), funn('Blåmeis', 3)];
+    const sendPromise = handleDirectSend(obs, dom, callbacks);
+
+    // Knappen er bytt ut med tidtakar + framdrift + Avbryt-knapp, og statusboksen under er skjult
+    const sendingWrap = document.getElementById('ao-direct-sending');
+    const textEl = sendingWrap.querySelector('.ao-direct-sending-text');
+    const timerEl = sendingWrap.querySelector('.ao-direct-sending-timer');
     const cancelBtn = document.getElementById('ao-direct-cancel-btn');
+    const progress = sendingWrap.querySelector('[role="progressbar"]');
 
     expect(dom.aoDirectBtn.hidden).toBe(true);
-    expect(countdown).not.toBeNull();
-    expect(countdown.textContent).toContain('Sender om 3 s');
+    expect(dom.aoDirectStatus.style.display).toBe('none');
+    expect(sendingWrap).not.toBeNull();
+    expect(textEl.textContent).toBe('Sender til AO: 0/3');
+    expect(timerEl.textContent).toBe('0 s');
     expect(cancelBtn.textContent).toBe('Avbryt');
-    expect(progress.getAttribute('aria-valuenow')).toBe('0');
     expect(aoSendingPagar()).toBe(true);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    // Etter 1 sekund: 2 s att og ~33 % framdrift
+    // Tidtakar tel oppover (ikkje nedteljing) medan sending pågår
     await vi.advanceTimersByTimeAsync(1000);
-    expect(countdown.textContent).toContain('Sender om 2 s');
-    expect(Number(progress.getAttribute('aria-valuenow'))).toBeGreaterThanOrEqual(30);
-    expect(fill.style.width).not.toBe('0%');
-    expect(bar.style.width).not.toBe('0%');
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(timerEl.textContent).toBe('1 s');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(timerEl.textContent).toBe('3 s');
+    await vi.advanceTimersByTimeAsync(62000);
+    expect(timerEl.textContent).toBe('1:05');
 
-    // Etter 2 sekund: 1 s att og ~67 % framdrift
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(countdown.textContent).toContain('Sender om 1 s');
-    expect(Number(progress.getAttribute('aria-valuenow'))).toBeGreaterThanOrEqual(65);
-    expect(fetchMock).not.toHaveBeenCalled();
+    // SSE-hendingar oppdaterer X/N og framdriftslinja direkte på knappen
+    sse.sendEvent({ phase: 'importing', done: 1, total: 3, remaining: 2 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(textEl.textContent).toBe('Sender til AO: 1/3');
+    expect(progress.getAttribute('aria-valuenow')).toBe('30');
+    expect(dom.aoDirectStatus.style.display).toBe('none');
 
-    // Når tida går ut (3 s): nedteljaren forsvinn og sendinga går til AO
-    await vi.advanceTimersByTimeAsync(1000);
+    sse.sendEvent({ phase: 'importing', done: 2, total: 3, remaining: 1 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(textEl.textContent).toBe('Sender til AO: 2/3');
+    expect(progress.getAttribute('aria-valuenow')).toBe('60');
+
+    sse.sendEvent({ phase: 'publishing', done: 3, total: 3 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(textEl.textContent).toBe('Publiserer 3/3 …');
+    expect(progress.getAttribute('aria-valuenow')).toBe('95');
+
+    sse.sendEvent({ phase: 'done', success: true, via: 'ao3', published: true, count: 3 });
+    sse.close();
     await sendPromise;
 
-    expect(document.getElementById('ao-direct-countdown')).toBeNull();
+    expect(document.getElementById('ao-direct-sending')).toBeNull();
     expect(dom.aoDirectBtn.hidden).toBe(false);
-    expect(fetchMock).toHaveBeenCalledWith('/api/ao3-import', expect.objectContaining({ method: 'POST' }));
-    expect(obs[0].sentTs).toBeTruthy();
+    expect(dom.aoDirectBtn.disabled).toBe(false);
     expect(aoSendingPagar()).toBe(false);
+    expect(obs.every((o) => Boolean(o.sentTs))).toBe(true);
   });
 
-  it('stoppar sendinga og gjenopprettar knappen ved trykk på Avbryt', async () => {
-    const obs = [funn()];
-    const sendPromise = handleDirectSend(obs, dom, callbacks, { countdownMs: SEND_COUNTDOWN_MS });
+  it('avbryt aktiv sending når brukaren trykkjer Avbryt før publisering og gjenopprettar knappen', async () => {
+    let fangaSignal = null;
+    const fetchMock = vi.fn((url, opts) => new Promise((_, reject) => {
+      fangaSignal = opts.signal;
+      opts.signal.addEventListener('abort', () => {
+        const err = new Error('The user aborted a request.');
+        err.name = 'AbortError';
+        reject(err);
+      });
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const obs = [funn('Gråspurv', 1), funn('Kjøttmeis', 2)];
+    const sendPromise = handleDirectSend(obs, dom, callbacks);
 
     await vi.advanceTimersByTimeAsync(1000);
-    expect(document.getElementById('ao-direct-countdown')).not.toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(document.getElementById('ao-direct-sending')).not.toBeNull();
+    expect(fangaSignal.aborted).toBe(false);
 
     document.getElementById('ao-direct-cancel-btn').click();
     await sendPromise;
 
-    expect(document.getElementById('ao-direct-countdown')).toBeNull();
+    expect(fangaSignal.aborted).toBe(true);
+    expect(document.getElementById('ao-direct-sending')).toBeNull();
     expect(dom.aoDirectBtn.hidden).toBe(false);
     expect(dom.aoDirectBtn.disabled).toBe(false);
+    expect(dom.aoDirectStatus.style.display).toBe('none');
     expect(aoSendingPagar()).toBe(false);
-
-    // Sjølv om meir tid går, skal ingenting sendast
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(fetchMock).not.toHaveBeenCalled();
     expect(obs[0].sentTs).toBeUndefined();
+    expect(localStorage.getItem('ao_unresolved_send')).toBeNull();
   });
 
-  it('avbryt nedteljinga ved Escape-tasten utan å senda', async () => {
-    const obs = [funn()];
-    const sendPromise = handleDirectSend(obs, dom, callbacks, { countdownMs: SEND_COUNTDOWN_MS });
+  it('varslar om å kontrollera AO dersom brukaren avbryt etter at publisering har starta', async () => {
+    const encoder = new TextEncoder();
+    let controllerRef = null;
+    const stream = new ReadableStream({
+      start(controller) {
+        controllerRef = controller;
+      },
+    });
+    const fetchMock = vi.fn(async (_url, opts) => {
+      opts.signal.addEventListener('abort', () => {
+        const err = new Error('The user aborted a request.');
+        err.name = 'AbortError';
+        try { controllerRef.error(err); } catch (_) { /* ignorer */ }
+      });
+      return new Response(stream, {
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
 
-    expect(document.getElementById('ao-direct-countdown')).not.toBeNull();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    const obs = [funn('Gråspurv', 1)];
+    const sendPromise = handleDirectSend(obs, dom, callbacks);
+
+    controllerRef.enqueue(encoder.encode(`data: ${JSON.stringify({ phase: 'publishing', done: 1, total: 1 })}\n\n`));
+    await vi.advanceTimersByTimeAsync(0);
+
+    document.getElementById('ao-direct-cancel-btn').click();
     await sendPromise;
 
-    expect(document.getElementById('ao-direct-countdown')).toBeNull();
+    expect(document.getElementById('ao-direct-sending')).toBeNull();
     expect(dom.aoDirectBtn.hidden).toBe(false);
-    expect(dom.aoDirectBtn.disabled).toBe(false);
-
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(dom.aoDirectStatus.style.display).toBe('block');
+    expect(dom.aoDirectStatus.textContent).toContain('Kontroller funna hjå Artsobservasjoner');
   });
 
-  it('koplar både hovudsida og artsgruppesida til nedteljingstidtakaren og tommel-layout', () => {
+  it('koplar hovudsida, artsgruppesida, tommel-layout og full breidd på lokalitetsboksen i minikartet', () => {
     const mainJs = fs.readFileSync(path.resolve(__dirname, '../../public/js/main.js'), 'utf-8');
     const arterJs = fs.readFileSync(path.resolve(__dirname, '../../public/js/arter.js'), 'utf-8');
     const feltCss = fs.readFileSync(path.resolve(__dirname, '../../public/css/8-felt-layout.css'), 'utf-8');
 
-    expect(mainJs).toContain('countdownMs: SEND_COUNTDOWN_MS');
-    expect(arterJs).toContain('countdownMs: SEND_COUNTDOWN_MS');
-    expect(feltCss).toMatch(/\.felt-sheet\s+\.section-handlinger\s+#ao-direct-countdown\s*\{[^}]*order:\s*3;/s);
-    expect(feltCss).toContain('body.layout-tommel.page-report[data-hand="left"] .felt-sheet .section-handlinger .ao-direct-countdown-row');
+    expect(mainJs).not.toContain('SEND_COUNTDOWN_MS');
+    expect(arterJs).not.toContain('SEND_COUNTDOWN_MS');
+    expect(feltCss).toMatch(/\.felt-sheet\s+\.section-handlinger\s+#ao-direct-sending\s*\{[^}]*order:\s*3;/s);
+    expect(feltCss).toContain('body.layout-tommel.page-report[data-hand="left"] .felt-sheet .section-handlinger .ao-direct-sending-row');
+    expect(feltCss).toMatch(/body\.layout-tommel\.page-report\s+#loc-pinned\.loc-pinned,[\s\S]*?max-width:\s*calc\(100%\s*-\s*16px\);/);
+    expect(feltCss).not.toContain('max-width: calc(100% - 204px)');
   });
 });

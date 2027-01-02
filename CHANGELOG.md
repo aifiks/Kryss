@@ -1,5 +1,14 @@
 # Endringslogg – Kryss
 
+## [0.52.2] - 2027-01-02
+### Endra
+- **Raskare sending av lengre lister til AO:** Artsoppslag, oppretting og verifisering av utkast, publiseringskontroll og opprydding ved avbryting går no parallelt med opptil 6 samtidige tilkoplingar mot AO3, slik at større lister blir sende 5–6 gonger raskare.
+
+## [0.52.1] - 2027-01-02
+### Endra
+- **Tidtakar og framdrift på Send til AO-knappen:** Ved trykk på «Publiser på AO» startar sendinga med ein gong, og sjølve knappen viser framdrift (t.d. «Sender til AO: 4/11»), oppteljande tidtakar og Avbryt-knapp — utan eigen framdriftsboks under.
+- **Full breidd på lokalitetsboksen i minikartet:** Lokalitetsboksen øvst i minikartet kan no bruka heile skjermbreidda ved lange lokalitetsnamn.
+
 ## [0.52.0] - 2027-01-02
 ### Lagt til
 - **Tidtakar før sending til AO:** Etter trykk på «Publiser på AO» blir knappen til ein tidtakar med framdriftslinje og Avbryt-knapp, slik at du enkelt kan stoppa sendinga før funna blir publiserte.

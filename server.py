@@ -2829,6 +2829,54 @@ class Handler(SimpleHTTPRequestHandler):
         if sender_allerede:
             self._send_json({'success': False, 'code': 'ao3_unconfirmed'}, status=409)
             return
+        wants_stream = 'text/event-stream' in (self.headers.get('Accept') or '').lower()
+        if wants_stream:
+            self.protocol_version = 'HTTP/1.1'
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/event-stream; charset=utf-8')
+            self.send_header('Cache-Control', 'no-cache, no-transform')
+            self.send_header('X-Accel-Buffering', 'no')
+            self._cors_header()
+            self.send_header('Transfer-Encoding', 'chunked')
+            self.send_header('Connection', 'close')
+            self.close_connection = True
+            self.end_headers()
+
+            cancel_event = threading.Event()
+
+            def emit(event):
+                try:
+                    payload = f'data: {json.dumps(event)}\n\n'.encode('utf-8')
+                    chunk_header = f'{len(payload):X}\r\n'.encode('ascii')
+                    self.wfile.write(chunk_header + payload + b'\r\n')
+                    self.wfile.flush()
+                except Exception:
+                    # Klienten kopla frå (t.d. trykte Avbryt) — stopp før publisering.
+                    cancel_event.set()
+
+            try:
+                resultat = send_via_ao3(
+                    epost, passord, observasjoner,
+                    media_license=media_license, ao3_cookies=ao3_cookies,
+                    progress_cb=emit, cancel_event=cancel_event,
+                )
+                if resultat.get('success'):
+                    logger.info('[AO3-IMPORT] AO3 stadfeste publisering av %d funn.', resultat['count'])
+                    _tell_bilder_ved_sending(observasjoner, resultat)
+                    emit({'phase': 'done', **resultat})
+                else:
+                    logger.warning('[AO3-IMPORT] Direkte AO3-sending: %s.', resultat.get('code'))
+                    emit({'phase': 'error', **resultat})
+            finally:
+                with _ao3_sending_laas:
+                    _aktive_ao3_sendinger.remove(konto)
+                try:
+                    self.wfile.write(b'0\r\n\r\n')
+                    self.wfile.flush()
+                except Exception:
+                    pass
+            return
+
         try:
             resultat = send_via_ao3(
                 epost, passord, observasjoner,
@@ -2939,6 +2987,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.close_connection = True
         self.end_headers()
 
+        cancel_event = threading.Event()
+
         def emit(event):
             try:
                 payload = f'data: {json.dumps(event)}\n\n'.encode('utf-8')
@@ -2946,19 +2996,22 @@ class Handler(SimpleHTTPRequestHandler):
                 self.wfile.write(chunk_header + payload + b'\r\n')
                 self.wfile.flush()
             except Exception:
-                pass  # Klienten kan ha koblet fra — la importen fullføre uansett
+                cancel_event.set()  # Klienten kopla frå
 
         logger.info(f'[AO-IMPORT-STREAM] Mottatt {len(observations)} observasjoner, area={area_id}, har_ao3={ao3_cookies is not None}')
         try:
             if ao3_cookies:
-                emit({'phase': 'importing', 'message': 'Sender til Artsobservasjoner (AO3)...'})
-                ao3_res = send_via_ao3(None, None, observations, media_license=media_license, ao3_cookies=ao3_cookies)
+                emit({'phase': 'importing', 'done': 0, 'total': len(observations), 'remaining': len(observations)})
+                ao3_res = send_via_ao3(
+                    None, None, observations, media_license=media_license, ao3_cookies=ao3_cookies,
+                    progress_cb=emit, cancel_event=cancel_event,
+                )
                 if ao3_res.get('success'):
                     _tell_bilder_ved_sending(observations, ao3_res)
                     emit({'phase': 'done', **ao3_res})
                     logger.info(f'[AO3-IMPORT-STREAM] Ferdig: {ao3_res}')
                     return
-                if ao3_res.get('code') == 'ao3_unconfirmed' or not (login_token and auth_cookie):
+                if ao3_res.get('cancelled') or ao3_res.get('code') == 'ao3_unconfirmed' or not (login_token and auth_cookie):
                     emit({'phase': 'error', **ao3_res})
                     return
                 logger.warning(f'[AO3-IMPORT-STREAM] AO3 feila før sending ({ao3_res.get("code")}), fell tilbake til AO2')
