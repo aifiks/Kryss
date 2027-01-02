@@ -2387,6 +2387,105 @@ body.theme-light #search:disabled::placeholder {
         min-width: 0;
       }
 
+      .ao-direct-countdown {
+        position: relative;
+        overflow: hidden;
+        width: 100%;
+        min-height: 52px;
+        border-radius: var(--radius-md);
+        border: 1px solid var(--border-color-strong);
+        background: var(--color-card-bg);
+        color: var(--color-text);
+        box-sizing: border-box;
+      }
+
+      .ao-direct-countdown-fill {
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 0%;
+        background: var(--color-accent-soft);
+        pointer-events: none;
+        transition: width 80ms linear;
+      }
+
+      .ao-direct-countdown-row {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        min-height: 50px;
+        padding: 4px 4px 7px 14px;
+        box-sizing: border-box;
+      }
+
+      .ao-direct-countdown-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .ao-direct-countdown-ico {
+        flex-shrink: 0;
+        color: var(--color-accent);
+      }
+
+      .ao-direct-countdown-text {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .ao-direct-cancel-btn {
+        flex-shrink: 0;
+        min-height: 44px;
+        min-width: 84px;
+        padding: 0 14px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border-color-strong);
+        background: var(--color-card-bg);
+        color: var(--color-text);
+        font-size: 0.9rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+      }
+
+      .ao-direct-cancel-btn:hover,
+      .ao-direct-cancel-btn:active {
+        background: var(--color-error-soft);
+        border-color: var(--color-error);
+        color: var(--color-error);
+      }
+
+      .ao-direct-countdown-track {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 4px;
+        background: var(--border-color);
+        pointer-events: none;
+      }
+
+      .ao-direct-countdown-bar {
+        height: 100%;
+        width: 0%;
+        background: var(--color-accent);
+        transition: width 80ms linear;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .ao-direct-countdown-fill,
+        .ao-direct-countdown-bar {
+          transition: none;
+        }
+      }
+
       .ao-direct-auto-clear-label {
         font-size: 0.8em;
         color: var(--muted);

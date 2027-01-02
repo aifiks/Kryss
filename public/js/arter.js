@@ -87,6 +87,7 @@ import {
   oppdaterAoKoHint,
   aoSendingPagar,
   syncAo3PendingConfirmBanner,
+  SEND_COUNTDOWN_MS,
 } from './export-operations.js';
 import { kobleAo2HjelpeKnapper } from './ao2-fields.js';
 import { openShareDialog } from './share.js';
@@ -1217,7 +1218,7 @@ function setupEventListeners() {
 
   if (dom.aoDirectBtn) {
     dom.aoDirectBtn.addEventListener('click', () => {
-      handleDirectSend(appState.observations, dom, callbacks);
+      handleDirectSend(appState.observations, dom, callbacks, { countdownMs: SEND_COUNTDOWN_MS });
     });
   }
 

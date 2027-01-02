@@ -55,7 +55,7 @@ import {
 // species-search.js alltid slår gjennom utan gammal nettlesarcache.
 import { fetchResults, renderResults, chooseItem, updateSubtaxaCheckboxState } from './species-search.js';
 import { commitObservation, renderActivityPills } from './observation-commit.js';
-import { handleExport, handleCopy, handleCopyAndOpen, handleCopyAo3, handleClear, handleDirectSend, oppdaterAoKoHint, aoSendingPagar, syncAo3PendingConfirmBanner }
+import { handleExport, handleCopy, handleCopyAndOpen, handleCopyAo3, handleClear, handleDirectSend, oppdaterAoKoHint, aoSendingPagar, syncAo3PendingConfirmBanner, SEND_COUNTDOWN_MS }
   from './export-operations.js';
 import { kobleAo2HjelpeKnapper } from './ao2-fields.js';
 import { openShareDialog } from './share.js';
@@ -2040,7 +2040,7 @@ function setupEventListeners() {
   if (dom.shareBtn) dom.shareBtn.addEventListener('click', () => openShareDialog(appState.observations));
   kobleAo2HjelpeKnapper();
   if (dom.clearBtn) dom.clearBtn.addEventListener('click', () => handleClear(appState.observations, dom, callbacks));
-  if (dom.aoDirectBtn) dom.aoDirectBtn.addEventListener('click', () => handleDirectSend(appState.observations, dom, callbacks));
+  if (dom.aoDirectBtn) dom.aoDirectBtn.addEventListener('click', () => handleDirectSend(appState.observations, dom, callbacks, { countdownMs: SEND_COUNTDOWN_MS }));
   if (dom.showAllOnMapBtn) dom.showAllOnMapBtn.addEventListener('click', handleShowAllOnMap);
 
   if (dom.aoDirectAutoClear) {

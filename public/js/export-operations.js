@@ -20,7 +20,10 @@ import {
 
 export { syncAo3PendingConfirmBanner };
 
+export const SEND_COUNTDOWN_MS = 3000;
+
 let senderTilAo = false;
+let aktivNedteljing = null;
 const UAVKLARTE_AO_FUNN = 'ao_uavklarte_funn_v1';
 let uavklarteFunnUtenLagring = null;
 
@@ -130,7 +133,143 @@ function oppdaterUavklarteFunn(funn, uavklart) {
 }
 
 export function aoSendingPagar() {
-  return senderTilAo;
+  return Boolean(senderTilAo || aktivNedteljing);
+}
+
+export function avbrytAktivSendNedteljing() {
+  if (aktivNedteljing) aktivNedteljing.avbryt();
+}
+
+/**
+ * Gjer «Publiser på AO»-knappen om til ein tidtakar med framdrift og
+ * Avbryt-knapp før sjølve innsendinga til AO startar.
+ * @param {object} dom
+ * @param {number} durationMs
+ * @returns {Promise<boolean>} sant når tidtakaren løper ut, usant ved avbryt
+ */
+function _visSendNedteljing(dom, durationMs = SEND_COUNTDOWN_MS) {
+  const btn = dom?.aoDirectBtn;
+  if (!btn || typeof btn.insertAdjacentElement !== 'function' || !btn.parentNode) {
+    return Promise.resolve(true);
+  }
+  if (!Number.isFinite(durationMs) || durationMs <= 0) {
+    return Promise.resolve(true);
+  }
+
+  return new Promise((resolve) => {
+    const eksisterande = btn.parentNode.querySelector('#ao-direct-countdown');
+    if (eksisterande) eksisterande.remove();
+
+    const wrap = document.createElement('div');
+    wrap.id = 'ao-direct-countdown';
+    wrap.className = 'ao-direct-countdown';
+
+    const fill = document.createElement('div');
+    fill.className = 'ao-direct-countdown-fill';
+    fill.setAttribute('aria-hidden', 'true');
+    fill.style.width = '0%';
+
+    const track = document.createElement('div');
+    track.className = 'ao-direct-countdown-track';
+    track.setAttribute('role', 'progressbar');
+    track.setAttribute('aria-valuemin', '0');
+    track.setAttribute('aria-valuemax', '100');
+    track.setAttribute('aria-valuenow', '0');
+    track.setAttribute('aria-label', t('export.countdown_progress_label'));
+
+    const bar = document.createElement('div');
+    bar.className = 'ao-direct-countdown-bar';
+    bar.style.width = '0%';
+    track.appendChild(bar);
+
+    const row = document.createElement('div');
+    row.className = 'ao-direct-countdown-row';
+
+    const label = document.createElement('span');
+    label.className = 'ao-direct-countdown-label';
+    label.setAttribute('role', 'status');
+    label.setAttribute('aria-live', 'polite');
+
+    const totalSek = Math.max(1, Math.ceil(durationMs / 1000));
+    label.innerHTML =
+      '<svg class="ui-ico ao-direct-countdown-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+      + '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/>'
+      + '</svg>';
+
+    const textEl = document.createElement('span');
+    textEl.className = 'ao-direct-countdown-text';
+    textEl.textContent = t('export.countdown_sending', { seconds: totalSek });
+    label.appendChild(textEl);
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.id = 'ao-direct-cancel-btn';
+    cancelBtn.className = 'ao-direct-cancel-btn';
+    cancelBtn.textContent = t('common.cancel');
+
+    row.append(label, cancelBtn);
+    wrap.append(fill, row, track);
+
+    btn.hidden = true;
+    btn.insertAdjacentElement('afterend', wrap);
+
+    const startTs = Date.now();
+    let sisteSek = totalSek;
+    let avslutta = false;
+    let intervallId = null;
+    let timeoutId = null;
+
+    const oppdaterFramdrift = () => {
+      if (avslutta) return;
+      const forlopt = Math.max(0, Date.now() - startTs);
+      const igjen = Math.max(0, durationMs - forlopt);
+      const pct = Math.min(100, Math.round((forlopt / durationMs) * 100));
+      fill.style.width = `${pct}%`;
+      bar.style.width = `${pct}%`;
+      track.setAttribute('aria-valuenow', String(pct));
+      const sek = Math.max(1, Math.ceil(igjen / 1000));
+      if (sek !== sisteSek) {
+        sisteSek = sek;
+        textEl.textContent = t('export.countdown_sending', { seconds: sek });
+      }
+    };
+
+    const ryddOpp = (fullfort) => {
+      if (avslutta) return;
+      avslutta = true;
+      if (intervallId != null) clearInterval(intervallId);
+      if (timeoutId != null) clearTimeout(timeoutId);
+      document.removeEventListener('keydown', vedTast);
+      if (aktivNedteljing && aktivNedteljing.avbryt === avbryt) {
+        aktivNedteljing = null;
+      }
+      wrap.remove();
+      btn.hidden = false;
+      resolve(fullfort);
+    };
+
+    const avbryt = () => {
+      ryddOpp(false);
+      btn.disabled = false;
+      btn.focus?.({ preventScroll: true });
+    };
+
+    const vedTast = (e) => {
+      if (e.key === 'Escape') avbryt();
+    };
+
+    aktivNedteljing = { avbryt };
+    cancelBtn.addEventListener('click', avbryt);
+    document.addEventListener('keydown', vedTast);
+
+    intervallId = setInterval(oppdaterFramdrift, 50);
+    timeoutId = setTimeout(() => {
+      fill.style.width = '100%';
+      bar.style.width = '100%';
+      track.setAttribute('aria-valuenow', '100');
+      ryddOpp(true);
+    }, durationMs);
+  });
 }
 
 function _statusColor(type) {
@@ -962,12 +1101,12 @@ function visDelvisSending(dom, resultat, antallMerket) {
   boks.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
 }
 
-export async function handleDirectSend(observations, dom, callbacks) {
+export async function handleDirectSend(observations, dom, callbacks, { countdownMs = 0 } = {}) {
   if (typeof document !== 'undefined' && document.body?.dataset?.kryssTour === '1') {
     showToast(t('tour.demo_send_blocked'));
     return;
   }
-  if (!observations.length || senderTilAo) return;
+  if (!observations.length || senderTilAo || aktivNedteljing) return;
 
   const username = localStorage.getItem('ao_username');
   let tokens = {};
@@ -1084,6 +1223,25 @@ export async function handleDirectSend(observations, dom, callbacks) {
 
   const harEpostBrukarnamn = username.includes('@');
   const kanBrukaAo3Primert = hasAo3 && !innhentet && !ao2Vurdering.kreverAo2;
+
+  if (countdownMs > 0) {
+    const listeForNedteljing = JSON.stringify(observations);
+    if (dom.aoDirectStatus) {
+      dom.aoDirectStatus.style.display = 'none';
+    }
+    const fullfort = await _visSendNedteljing(dom, countdownMs);
+    if (!fullfort) {
+      showToast(t('export.countdown_cancelled'));
+      return;
+    }
+    if (!observations.length || !sammeListe() || !sammeKontoKontekst(konto)
+        || JSON.stringify(observations) !== listeForNedteljing) {
+      if (dom.aoDirectBtn) {
+        dom.aoDirectBtn.disabled = !observations.length || Boolean(hentAktivFellestur());
+      }
+      return;
+    }
+  }
 
   dom.aoDirectBtn.disabled = true;
   _renderProgress(
